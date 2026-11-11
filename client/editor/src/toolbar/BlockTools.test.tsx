@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
@@ -10,6 +10,8 @@ import { SiblingSelection } from "../canvas/block-selection";
 import { findById } from "../serialize/ids";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
+import type { MediaService } from "../media/service";
+import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
@@ -32,15 +34,20 @@ const THREE = {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
 
-async function setup(select: (canvas: Canvas) => void, fixed = false, definitions = CORE_BLOCKS) {
+async function setup(
+  select: (canvas: Canvas) => void,
+  fixed = false,
+  definitions = CORE_BLOCKS,
+  media?: MediaService,
+) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   host.className = "npe-app__canvas";
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
-  const canvas = createCanvas(host, { definitions, tree: THREE });
-  const store = createStore(canvas, null);
+  const canvas = createCanvas(host, { definitions, tree: THREE, media });
+  const store = createStore(canvas, null, media);
   canvas.view.setProps({
     dispatchTransaction(tr) {
       canvas.view.updateState(canvas.view.state.apply(tr));
@@ -93,6 +100,19 @@ function button(root: ParentNode, label: string): HTMLButtonElement {
 
 function click(root: ParentNode, label: string): void {
   button(root, label).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
+const switcherLabel = (title: string) => sprintf(__("BlockTools.ChangeBlockTypeOrStyle"), title);
+
+async function openTransformMenu(ui: HTMLElement, title: string): Promise<HTMLElement> {
+  await act(async () => click(ui, switcherLabel(title)));
+  const menu = document.body.querySelector<HTMLElement>('[role="menu"]');
+  expect(menu).not.toBeNull();
+  return menu!;
+}
+
+function menuLabels(menu: HTMLElement): string[] {
+  return [...menu.querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent!.trim());
 }
 
 describe("区块工具栏（WordPress 式）", () => {
@@ -355,7 +375,6 @@ describe("区块工具栏（WordPress 式）", () => {
       c.setTree({ v: 1, blocks: [heading] });
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 2)));
     }, false, definitions);
-    const switcherLabel = (title: string) => `${title}：更改区块类型或样式`;
     const expectIcon = (title: string, level: number) => {
       const expected = document.createElement("div");
       render(<WpIcon name={`heading-level-${level}`} />, expected);
@@ -395,6 +414,99 @@ describe("区块工具栏（WordPress 式）", () => {
       expect(canvas.view.dom.querySelector("h3#route.is-style-boxed")).not.toBeNull();
       await open("三级标题");
       expect(button(menu(), "带框").getAttribute("aria-checked")).toBe("true");
+    } finally {
+      canvas.destroy();
+    }
+  });
+
+  it("视频与 GIF 变体按当前类型提供切换，切回视频时只恢复播放控件", async () => {
+    const video = {
+      id: "route-video", type: "core/video",
+      attrs: {
+        src: "/media/route.mp4", poster: "/media/route.jpg", caption: "<strong>路线</strong>",
+        anchor: "route", playsInline: false, preload: "metadata",
+      },
+    };
+    const gifAttrs = { controls: false, autoplay: true, loop: true, muted: true, playsInline: true };
+    const { canvas, ui } = await setup((c) => {
+      c.setTree({ v: 1, blocks: [{
+        id: "group", type: "core/group", attrs: { allowedBlocks: ["core/image", "core/video"] },
+        children: [video],
+      }] });
+      const { pos } = findById(c.view.state.doc, video.id)!;
+      c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, pos)));
+    }, true);
+    try {
+      const currentAttrs = () => findById(canvas.view.state.doc, video.id)!.node.attrs;
+      const originalAttrs = currentAttrs();
+      const videoTitle = __("Video.Video");
+      const gifTitle = __("Video.Gif");
+      const videoMenu = await openTransformMenu(ui, videoTitle);
+      expect(menuLabels(videoMenu)).not.toContain(videoTitle);
+      await act(async () => click(videoMenu, gifTitle));
+      expect(currentAttrs()).toEqual({ ...originalAttrs, ...gifAttrs });
+
+      const gifMenu = await openTransformMenu(ui, gifTitle);
+      expect(menuLabels(gifMenu)).not.toContain(gifTitle);
+      await act(async () => click(gifMenu, videoTitle));
+      expect(currentAttrs()).toEqual({ ...originalAttrs, ...gifAttrs, controls: true });
+      expect(canvas.getTree().blocks[0]?.children?.[0]).toMatchObject({
+        id: video.id, type: video.type, attrs: { caption: video.attrs.caption },
+      });
+      expect(button(ui, switcherLabel(videoTitle))).toBeDefined();
+    } finally {
+      canvas.destroy();
+    }
+  });
+
+  it("GIF 图片只用匹配的伴生视频转换，保留块 ID、锚点和富文本图注", async () => {
+    const animated = mediaInfo(43, {
+      url: "/media/43.gif", mimeType: "image/gif", width: 640, height: 360,
+      animatedVideoUrl: "/media/43-animated.mp4", animatedVideoPosterUrl: "/media/43-poster.png",
+    });
+    const media = fakeMediaService({ items: {
+      41: mediaInfo(41, { url: "/media/41.gif", mimeType: "image/gif" }),
+      42: animated,
+      43: animated,
+    } });
+    const caption = "<strong>路线</strong>预览";
+    const blocks = [41, 42, 43].map((id) => ({
+      id: `image-${id}`, type: "core/image",
+      attrs: { media: id, src: `/media/${id}.gif`, caption, anchor: `route-${id}` },
+    }));
+    const select = (c: Canvas, id: number) => {
+      const { pos } = findById(c.view.state.doc, `image-${id}`)!;
+      c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, pos)));
+    };
+    const { canvas, ui } = await setup((c) => {
+      c.setTree({ v: 1, blocks });
+      select(c, 41);
+    }, true, CORE_BLOCKS, media);
+    try {
+      const imageTitle = __("Image.Image");
+      const videoTitle = __("Video.Video");
+      for (const id of [41, 42]) {
+        await act(async () => select(canvas, id));
+        const menu = await openTransformMenu(ui, imageTitle);
+        expect(media.calls).toContain(`get:${id}`);
+        expect(menuLabels(menu)).not.toContain(videoTitle);
+        await act(async () => click(ui, switcherLabel(imageTitle)));
+      }
+
+      await act(async () => select(canvas, 43));
+      const menu = await openTransformMenu(ui, imageTitle);
+      expect(media.calls).toContain("get:43");
+      await act(async () => click(menu, videoTitle));
+      expect(canvas.getTree().blocks[2]).toMatchObject({
+        id: "image-43", type: "core/video",
+        attrs: {
+          media: 43, caption, anchor: "route-43", src: animated.animatedVideoUrl,
+          poster: animated.animatedVideoPosterUrl, width: 640, height: 360,
+          controls: false, autoplay: true, loop: true, muted: true,
+        },
+      });
+      expect(findById(canvas.view.state.doc, "image-43")!.node.attrs.playsInline).toBe(true);
+      expect(button(ui, switcherLabel(__("Video.Gif")))).toBeDefined();
     } finally {
       canvas.destroy();
     }

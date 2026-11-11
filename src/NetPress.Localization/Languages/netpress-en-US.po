@@ -19691,6 +19691,10 @@ msgstr "This video could not be found. It has been deleted from the Media Librar
 msgid "Video.Video"
 msgstr "Video"
 
+#. 视频区块的循环动图变体
+msgid "Video.Gif"
+msgstr "GIF"
+
 #. 已删除视频
 #: client/editor/src/canvas/views/video.ts:197
 msgid "Video.VideoDeleted"

@@ -3,6 +3,9 @@ import { columnsFromLayout, gridFromColumns } from "./column-transforms";
 import { directMediaReplacement, directMediaTransformNames, isMediaLayout } from "./media-transforms";
 import { __ } from "@netpress/editor-sdk";
 import { fileMedia, fileMediaScopes } from "./file";
+import { gifImageId, gifVideoSource } from "./gif-video";
+import { safeAddress } from "./figure-html";
+import type { MediaInfo } from "../media/service";
 import { finiteBlocked } from "./finite";
 import { finiteTemplate } from "./finite";
 import { editingDocument, type EditingContext } from "./editing-mode";
@@ -646,6 +649,33 @@ export function containerTransformOptions(codec: Codec, target: BlockTarget): Bl
         target.parent.canReplaceWith(target.index, target.index + 1, type)) options.push(definition);
   }
   return options;
+}
+
+/** 仅当前媒体附件已有伴生视频的 GIF 图片可以转换。 */
+export function transformGifImage(codec: Codec, media: MediaInfo): Command {
+  return (state, dispatch, view) => {
+    const target = blockTarget(state);
+    const span = blockSpan(state);
+    const type = codec.schema.nodes.core_video;
+    const src = gifVideoSource(media);
+    if (!target || target.node.type.name !== "core_image" || gifImageId(target.node.attrs) !== media.id || !src ||
+        !type || !span || span.count !== 1 || span.from !== target.pos || !canReplaceContainer(state, span, type) ||
+        finiteBlocked(state, target.pos, true) || Object.keys(bindingsOf(target.node)).length ||
+        (view && (!view.editable || view.isDestroyed))) return false;
+    if (!dispatch) return true;
+
+    const { id, align, anchor, className, margin, customMargin, lock } = target.node.attrs;
+    const poster = media.animatedVideoPosterUrl;
+    const video = type.createChecked({
+      id, align, anchor, className, margin, customMargin, lock,
+      [NAME_ATTR]: target.node.attrs[NAME_ATTR], [VISIBILITY_ATTR]: target.node.attrs[VISIBILITY_ATTR],
+      media: media.id, src, poster: poster && safeAddress(poster) ? poster : "", width: media.width, height: media.height,
+      controls: false, loop: true, autoplay: true, muted: true, playsInline: true,
+    }, target.node.content);
+    const tr = closeHistory(state.tr).replaceWith(span.from, span.to, video);
+    dispatch(tr.setSelection(NodeSelection.create(tr.doc, span.from)).scrollIntoView());
+    return true;
+  };
 }
 
 /**

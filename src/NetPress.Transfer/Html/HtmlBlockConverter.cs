@@ -1192,6 +1192,10 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             ("playsInline", video.HasAttribute("playsinline")),
             ("src", Rewrite(src, options)),
             ("poster", Rewrite(video.GetAttribute("poster"), options)),
+            ("width", Int(source, "width") is > 0 and var savedWidth ? savedWidth :
+                int.TryParse(video.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null),
+            ("height", Int(source, "height") is > 0 and var savedHeight ? savedHeight :
+                int.TryParse(video.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out var height) && height > 0 ? height : null),
             ("autoplay", video.HasAttribute("autoplay") ? true : null),
             ("loop", video.HasAttribute("loop") ? true : null),
             ("muted", video.HasAttribute("muted") ? true : null),

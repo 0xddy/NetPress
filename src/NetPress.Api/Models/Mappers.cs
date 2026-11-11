@@ -67,6 +67,8 @@ public static class Mappers
 
         return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants)
         {
+            AnimatedVideoUrl = item.AnimatedVideoUrl,
+            AnimatedVideoPosterUrl = item.AnimatedVideoPosterUrl,
             Description = item.Description,
             Artist = item.Artist,
             Album = item.Album,

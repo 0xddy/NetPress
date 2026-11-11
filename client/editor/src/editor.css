@@ -893,6 +893,7 @@ input.npe-file {
   display: block;
   width: 100%;
   max-width: 100%;
+  height: auto;
 }
 
 .npe-video[data-state="empty"] .npe-video__body,

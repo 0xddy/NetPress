@@ -4126,7 +4126,7 @@ describe("检查器 · 区块标签", () => {
       ui.querySelector<HTMLInputElement>(`.npe-video-settings input[id$='-${name}']`)!;
     expect(control("playsInline").checked).toBe(true);
     expect(control("controls").checked).toBe(true);
-    for (const name of ["autoplay", "loop", "controls"]) {
+    for (const name of ["autoplay", "loop"]) {
       control(name).click();
       await flush();
     }
@@ -4148,7 +4148,6 @@ describe("检查器 · 区块标签", () => {
       autoplay: true,
       loop: true,
       muted: true,
-      controls: false,
       preload: "none",
       poster: "/poster.jpg",
       pluginHint: { keep: true },
@@ -4189,6 +4188,10 @@ describe("检查器 · 区块标签", () => {
     await flush();
     expect(control("playsInline").disabled).toBe(true);
     expect(ui.querySelector<HTMLButtonElement>(".npe-video-settings button")!.disabled).toBe(true);
+    control("controls").click();
+    await flush();
+    expect(canvas.view.state.doc.firstChild!.attrs.controls).toBe(false);
+    expect(ui.querySelector(".npe-video-settings")).toBeNull();
   });
 
   it.each(["core/separator", "core/paragraph", "core/heading", "core/code", "core/quote"])(

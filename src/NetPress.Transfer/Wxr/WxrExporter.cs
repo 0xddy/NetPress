@@ -827,7 +827,9 @@ public sealed class WxrExporter : IWxrExporter, IWordPressBlockWriter
             else if (block.Type == "core/video")
             {
                 using var document = new HtmlParser().ParseDocument((await _blocks.RenderBlockAsync(block, SavedRenderOptions, cancellationToken)).Html.Value);
-                wpBlock = RootAuthoringTransfer.Export(block, document.Body?.FirstElementChild?.InnerHtml ?? "");
+                var figure = document.Body?.FirstElementChild;
+                figure?.QuerySelector("figcaption")?.ClassList.Add("wp-element-caption");
+                wpBlock = RootAuthoringTransfer.Export(block, figure?.InnerHtml ?? "");
             }
             else if (block.Type == "core/gallery")
             {

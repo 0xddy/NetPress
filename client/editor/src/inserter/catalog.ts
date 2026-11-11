@@ -34,7 +34,8 @@ export interface CatalogItem {
 /** 按顺序列变体；有默认变体时省略重复的区块入口。 */
 export function catalogItems(definition: BlockDefinition): CatalogItem[] {
   const plugin = isPluginBlock(definition);
-  const items: CatalogItem[] = definition.variations?.some((variation) => variation.isDefault) ? [] : [
+  const variations = definition.name === "core/video" ? [] : definition.variations ?? [];
+  const items: CatalogItem[] = variations.some((variation) => variation.isDefault) ? [] : [
     {
       definition,
       key: definition.name,
@@ -44,7 +45,7 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
       plugin,
     },
   ];
-  for (const variation of definition.variations ?? [])
+  for (const variation of variations)
     items.push({
       definition,
       variation,

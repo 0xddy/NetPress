@@ -65,6 +65,7 @@ import { QueryPanel } from "./query/QueryPanel";
 import { QueryPaginationPanel } from "./query/QueryPaginationPanel";
 import { BindingsPanel } from "./bindings/BindingsPanel";
 import { VideoSettingsPanel } from "./VideoSettingsPanel";
+import { isGifVideo } from "../canvas/gif-video";
 import { ListInspector } from "./ListInspector";
 import { ToggleControl } from "./controls";
 import { ToggleControl as SidebarToggle } from "../app/sidebar/controls/controls";
@@ -622,7 +623,7 @@ export function BlockPanel({
         ]
       : []),
     ...(definition.name === "core/video"
-      ? ["tracks", "poster", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
+      ? ["tracks", "poster", "width", "height", "autoplay", "loop", "muted", "controls", "playsInline", "preload"]
       : []),
     ...(sidebar && definition.name === "core/paragraph" ? ["dropCap"] : []),
     ...(module?.autoInspector && typeof module.autoInspector === "object"
@@ -942,7 +943,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {populatedVideo && dataSection !== "styles" && autoInspector && (
+        {populatedVideo && !isGifVideo(node.attrs) && dataSection !== "styles" && autoInspector && (
           <VideoSettingsPanel
             key={prefix}
             store={store}

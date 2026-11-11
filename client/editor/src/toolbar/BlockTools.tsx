@@ -7,6 +7,8 @@ import { IconToolbar } from "./IconToolbar";
 import { POST_COMMENTS, transformPostComments } from "../canvas/post-comments";
 import { activeBlockVariation } from "../canvas/names";
 import { closeHistory } from "prosemirror-history";
+import { gifImageId, isGifVideo } from "../canvas/gif-video";
+import type { MediaInfo } from "../media/service";
 /**
  * 区块工具栏（照 WordPress 7.1 的 block-editor-block-contextual-toolbar）：浮在当前区块左上方，
  * 随选中区块一起滚动。白底、1px 深色边、圆角 2、高 48，组之间一条 1px 竖线。
@@ -16,7 +18,7 @@ import { closeHistory } from "prosemirror-history";
  * 键盘：Alt F10 把焦点放进工具栏，← → 在按钮之间走。
  */
 import type { ComponentChildren } from "preact";
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Command, EditorState } from "prosemirror-state";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import {
@@ -34,6 +36,7 @@ import {
   setBlockAttr,
   setBlockAttrs,
   transformBlock,
+  transformGifImage,
   transformColumnsToGrid,
   transformOptions,
   wrapBlocks,
@@ -876,6 +879,23 @@ function SingleBlockTools(props: SingleProps) {
 
   // 「变换为 / 包进」
   const removable = canRemoveBlock(props.state, target.pos);
+  const gifId = definition?.name === "core/image" ? gifImageId(target.node.attrs) : null;
+  const [gifMedia, setGifMedia] = useState<MediaInfo | null>(null);
+  useEffect(() => {
+    if (gifId === null) return;
+    let current = true;
+    void store.media.get(gifId).then(item => {
+      if (current) setGifMedia(item);
+    }).catch(() => { if (current) setGifMedia(null); });
+    return () => { current = false; };
+  }, [store.media, gifId]);
+  const gifTransform = gifMedia?.id === gifId && removable ? transformGifImage(codec, gifMedia) : null;
+  const toGifVideo = gifTransform && can(gifTransform) ? gifTransform : null;
+  const videoVariation = definition?.name === "core/video" && removable
+    ? definition.variations?.find(item => item.name === (isGifVideo(target.node.attrs) ? "video" : "gif")) : undefined;
+  const videoTransform = videoVariation && !Object.keys(videoVariation.attributes).some(name => bindingsOf(target.node)[name])
+    ? setBlockAttrs(videoVariation.attributes) : null;
+  const videoChange = videoTransform && can(videoTransform) ? videoTransform : null;
   const comments = POST_COMMENTS.some(name => name === definition?.name);
   const transform = (name: string) => comments && POST_COMMENTS.some((item) => item === name)
     ? transformPostComments(codec, name) : transformBlock(codec, name);
@@ -902,8 +922,14 @@ function SingleBlockTools(props: SingleProps) {
   const variationAttribute = definition?.name === "core/social-link" ? "service" : definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
-      label: transforms.length > 0 || headingLevels.length > 0 || grid ? __("BlockToolbar.TransformTo") : undefined,
+      label: transforms.length > 0 || headingLevels.length > 0 || grid || videoChange || toGifVideo ? __("BlockToolbar.TransformTo") : undefined,
       items: [
+        ...(videoVariation && videoChange ? [{
+          id: `variation:${videoVariation.name}`, label: videoVariation.title, icon: videoVariation.icon ?? "video",
+          iconPosition: "leading" as const,
+          onSelect: () => run((state, dispatch, editor) => videoChange(state,
+            dispatch ? tr => dispatch(closeHistory(tr)) : undefined, editor)),
+        }] : []),
         ...headingLevels.map((item) => {
           const change = setBlockAttr("level", item.attributes.level);
           return {
@@ -957,6 +983,10 @@ function SingleBlockTools(props: SingleProps) {
                 definition?.name === "core/shortcode" ? undefined : sprintf(__("BlockTools.TransformedTo"), option.title),
               ),
           })),
+        ...(toGifVideo ? [{
+          id: "core/video", label: __("Video.Video"), icon: "video", iconPosition: "leading" as const,
+          onSelect: () => run(toGifVideo, sprintf(__("BlockTools.TransformedTo"), __("Video.Video"))),
+        }] : []),
         ...(grid ? [{
           id: grid.name,
           label: grid.title,
@@ -985,7 +1015,7 @@ function SingleBlockTools(props: SingleProps) {
     }] : []),
   ];
   const switchable =
-    headingLevels.length > 0 || headingStyles.length > 0 || !!grid ||
+    headingLevels.length > 0 || headingStyles.length > 0 || !!grid || !!videoChange || !!toGifVideo ||
     ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || canWrapInGroup;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。

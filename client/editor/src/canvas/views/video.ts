@@ -5,7 +5,7 @@
  * - 上传中：地址是 blob: 预览 → 预览 + 「上传中…」遮罩；
  * - 找不到：有媒体 ID 但媒体库查不到 → 提示条 + 更换 / 删除区块；
  * - 正常：原生播放器供作者播放、暂停及拖动进度，说明在播放器外就地编辑。
- *   与参考站一致，编辑播放器只应用 controls 与海报，不强加前台自动播放等设置。
+ *   普通视频使用原生控件；GIF 变体在编辑时也静音循环播放。
  */
 import { h, render } from "preact";
 import { bindingsOf } from "../../bindings/service";
@@ -18,6 +18,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isUploading, uploadInto } from "../files";
 import { canRemoveBlock } from "../locks";
+import { isGifVideo } from "../gif-video";
 import {
   el,
   fileInput,
@@ -162,10 +163,22 @@ export class VideoView implements NodeView {
 
   private video(): HTMLVideoElement {
     const video = el("video");
-    const { src, poster } = this.node.attrs;
+    const { src, poster, width, height } = this.node.attrs;
     if (typeof src === "string" && src) video.setAttribute("src", src);
     if (typeof poster === "string" && poster) video.setAttribute("poster", poster);
     if (this.node.attrs.controls !== false) video.setAttribute("controls", "");
+    if (Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0) {
+      video.width = width;
+      video.height = height;
+      video.style.aspectRatio = `${width} / ${height}`;
+    }
+    if (isGifVideo(this.node.attrs)) {
+      video.autoplay = true;
+      video.loop = true;
+      video.defaultMuted = true;
+      video.muted = true;
+      video.playsInline = true;
+    }
     video.addEventListener("mousedown", (event) => {
       // 原生控件事件会重定向到 video：只同步区块选择，不取消默认行为或抢走播放器焦点。
       event.stopPropagation();
@@ -226,11 +239,8 @@ export class VideoView implements NodeView {
       if (this.destroyed) return;
       if (this.node.attrs.media !== media) return;
       this.checked = { id: media, found: info !== null };
-      if (info && !this.node.attrs.src) {
-        this.setAttrs({ src: info.url });
-        return;
-      }
-      this.render();
+      if (info && !this.node.attrs.src) this.setAttrs({ src: info.animatedVideoUrl ?? info.url });
+      if (!info) this.render();
     });
   }
 

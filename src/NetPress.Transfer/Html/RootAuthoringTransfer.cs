@@ -178,9 +178,14 @@ internal static class RootAuthoringTransfer
                 attrs["style"] = style;
             }
         }
-        else if (block.Type == "core/video" && block.GetInt32("media") is > 0 and var media)
+        else if (block.Type == "core/video")
         {
-            attrs["id"] = media;
+            if (block.GetInt32("media") is > 0 and var media)
+                attrs["id"] = media;
+            if (block.GetInt32("width") is > 0 and var width)
+                attrs["width"] = width;
+            if (block.GetInt32("height") is > 0 and var height)
+                attrs["height"] = height;
         }
         else if (block.Type == "core/embed")
         {

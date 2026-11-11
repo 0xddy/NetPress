@@ -38,6 +38,8 @@ export interface MediaInfo {
   readonly artwork?: MediaArtwork | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
+  readonly animatedVideoUrl?: string | undefined;
+  readonly animatedVideoPosterUrl?: string | undefined;
   /** 真生成了的派生档，按档名索引（`thumbnail` / `medium` / `large`……）。 */
   readonly variants?: Readonly<Record<string, MediaVariant>> | undefined;
   /** 这一次从媒体窗口选的「附件显示设置」；查媒体库得到的项没有（不缓存）。 */
@@ -207,6 +209,8 @@ export function imageAttrsFrom(media: PickedMedia): Record<string, unknown> {
 
 /** `GET /media/{id}` / `POST /media` 的回应。 */
 interface MediaResponse {
+  readonly animatedVideoUrl?: string | null;
+  readonly animatedVideoPosterUrl?: string | null;
   readonly artist?: string | null;
   readonly album?: string | null;
   readonly year?: number | null;
@@ -241,6 +245,8 @@ function fromResponse(body: MediaResponse): MediaInfo {
     width: body.width ?? undefined,
     height: body.height ?? undefined,
     variants: body.variants,
+    ...(body.animatedVideoUrl ? { animatedVideoUrl: body.animatedVideoUrl } : {}),
+    ...(body.animatedVideoPosterUrl ? { animatedVideoPosterUrl: body.animatedVideoPosterUrl } : {}),
   };
 }
 

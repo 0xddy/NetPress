@@ -7363,6 +7363,76 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task GIF替代视频经公开WXR保留尺寸海报和播放属性()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var contents = services.GetRequiredService<IContentStore>();
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        const string slug = "gif-video-public";
+        const string src = "https://media.example.test/animation.mp4";
+        const string poster = "https://media.example.test/animation.png";
+        var source = XDocument.Parse($$"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+            <channel><title>视频迁移</title><link>https://source.invalid</link><wp:wxr_version>1.2</wp:wxr_version><item>
+            <title>GIF 替代视频</title><wp:post_id>1120001</wp:post_id><wp:post_name>{{slug}}</wp:post_name><wp:post_type>post</wp:post_type><wp:status>draft</wp:status>
+            <content:encoded><![CDATA[<!-- wp:video {"width":321,"height":179} -->
+            <figure class="wp-block-video"><video src="{{src}}" poster="{{poster}}" width="321" height="179" style="aspect-ratio:321 / 179" autoplay loop muted playsinline></video><figcaption class="wp-element-caption"><strong>动画说明</strong></figcaption></figure>
+            <!-- /wp:video -->]]></content:encoded></item></channel></rss>
+            """);
+        await ImportAndVerifyVideoAsync(source, slug);
+
+        using var output = new MemoryStream();
+        Assert.Equal(1, await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct));
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"));
+        var markup = item.Element(content + "encoded")!.Value;
+        Assert.Contains("<!-- wp:video", markup, StringComparison.Ordinal);
+        Assert.Contains("\"width\":321,\"height\":179", markup, StringComparison.Ordinal);
+        using var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        var video = Assert.Single(html.QuerySelectorAll("figure.wp-block-video > video"));
+        Assert.Equal(src, video.GetAttribute("src"));
+        Assert.Equal(poster, video.GetAttribute("poster"));
+        Assert.Equal("321", video.GetAttribute("width"));
+        Assert.Equal("179", video.GetAttribute("height"));
+        Assert.Equal("aspect-ratio:321 / 179", video.GetAttribute("style"));
+        foreach (var flag in new[] { "autoplay", "loop", "muted", "playsinline" })
+            Assert.True(video.HasAttribute(flag), flag);
+        Assert.False(video.HasAttribute("controls"));
+        Assert.Equal("<strong>动画说明</strong>", Assert.Single(html.QuerySelectorAll("figcaption.wp-element-caption")).InnerHtml);
+
+        // 去掉本站保存的私有区块树，再由公开正文恢复区块。
+        item.Elements(wp + "postmeta").Remove();
+        const string roundtripSlug = slug + "-roundtrip";
+        SetVariant(item, wp, roundtripSlug, first: false);
+        await ImportAndVerifyVideoAsync(exported, roundtripSlug);
+
+        async Task ImportAndVerifyVideoAsync(XDocument wxr, string postSlug)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(wxr.ToString()));
+            var report = await importer.ImportAsync(input, new WxrImportOptions(), Ct);
+            Assert.Empty(report.Problems);
+            Assert.Equal(1, report.Contents);
+            var imported = await contents.FindAsync("post", postSlug, Ct);
+            Assert.NotNull(imported);
+            var block = Assert.Single(imported.Body.Blocks);
+            Assert.Equal("core/video", block.Type);
+            Assert.Equal(src, block.GetString("src"));
+            Assert.Equal(poster, block.GetString("poster"));
+            Assert.Equal("<strong>动画说明</strong>", block.GetString("caption"));
+            Assert.Equal(321, block.GetInt32("width"));
+            Assert.Equal(179, block.GetInt32("height"));
+            foreach (var flag in new[] { "autoplay", "loop", "muted", "playsInline" })
+                Assert.True(block.GetBoolean(flag), flag);
+            Assert.False(block.GetBoolean("controls", fallback: true));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

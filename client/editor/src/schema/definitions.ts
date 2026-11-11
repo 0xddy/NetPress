@@ -917,8 +917,14 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     category: "media",
     icon: "video",
     supports: { align: ["none", "left", "center", "right", "wide", "full"], anchor: true },
+    variations: [
+      { name: "video", get title() { return __("Video.Video"); }, attributes: { controls: true } },
+      { name: "gif", get title() { return __("Video.Gif"); }, attributes: { controls: false, loop: true, autoplay: true, muted: true, playsInline: true } },
+    ],
     attributes: {
       keepEmptyFrame: { type: "boolean", default: false },
+      width: { type: "number" },
+      height: { type: "number" },
       media: {
         type: "media",
         get title() {

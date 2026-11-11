@@ -6,6 +6,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { NAME_ATTR } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import { definitionOf } from "./blocks";
+import { isGifVideo } from "./gif-video";
 
 /** 自定义显示名称；空字符串表示沿用默认标签，不裁剪用户输入的空白。 */
 export function blockName(node: Node): string {
@@ -42,6 +43,9 @@ export function setBlockName(codec: Codec, id: string, name: string): Command {
 
 /** 区块的当前变体供侧栏、工具栏与列表共用。 */
 export function activeBlockVariation(definition: BlockDefinition, node: Node) {
+  if (definition.name === "core/video") {
+    return definition.variations?.find(item => item.name === (isGifVideo(node.attrs) ? "gif" : "video"));
+  }
   const key = definition.name === "core/social-link" ? "service"
     : definition.name === "core/embed" ? "provider"
     : definition.name === "core/heading" ? "level"

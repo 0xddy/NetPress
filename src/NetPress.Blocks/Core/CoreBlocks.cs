@@ -395,6 +395,8 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Media("media", I18n.Mark("InserterLibrary.Media")))
             .Attribute(BlockAttributeDefinition.Url("src", I18n.Mark("Common.URL")))
             .Attribute(BlockAttributeDefinition.Url("poster", I18n.Mark("Common.Cover")))
+            .Attribute(BlockAttributeDefinition.Number("width") with { Default = null })
+            .Attribute(BlockAttributeDefinition.Number("height") with { Default = null })
             .Attribute(BlockAttributeDefinition.RichText("caption", I18n.Mark("Common.Description")))
             .Attribute(BlockAttributeDefinition.List("tracks", BlockAttributeType.Record, I18n.Mark("VideoTracks.Title")))
             .Attribute(BlockAttributeDefinition.Boolean("autoplay", I18n.Mark("Common.Autoplay")))
@@ -404,6 +406,8 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("playsInline", I18n.Mark("VideoSettings.PlaysInline"), defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("preload", ["none", "metadata", "auto"], I18n.Mark("VideoSettings.Preload")) with { Default = null })
             .Attribute(BlockAttributeDefinition.Boolean("keepEmptyFrame"))
+            .Variation("video", I18n.Mark("Video.Video"), new { controls = true }, "video")
+            .Variation("gif", I18n.Mark("Video.Gif"), new { controls = false, loop = true, autoplay = true, muted = true, playsInline = true }, "video")
             .Content(BlockContent.None)
             .RenderWith<VideoBlock>());
 

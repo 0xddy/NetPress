@@ -178,7 +178,12 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         try
         {
             // 先缩放和写文件，再开启短事务；内容行和媒体行同时提交。
-            var derived = await DeriveAsync(_store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), type.Mime, path, cancellationToken, created: created);
+            var content = buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+            var derived = await DeriveAsync(_store, content, type.Mime, path, cancellationToken, created: created);
+            if (type.Mime == "image/gif")
+            {
+                await DeriveAnimationAsync(content, path, derived.Variants, created, cancellationToken);
+            }
             var artwork = await PrepareArtworkAsync(audio?.Cover, stem, upload.AuthorId, created, cancellationToken);
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
             var (cover, addedCover) = await SaveArtworkAsync(artwork, created, cancellationToken);
@@ -421,7 +426,13 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         var store = ConfiguredFileStores.For(_store, item.Storage);
-        foreach (var path in item.Variants.Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal))
+        var variants = await _db.MediaFiles.Where(f => f.ContentId == id).Select(static f => f.Variants).SingleOrDefaultAsync(cancellationToken);
+        if (variants is null)
+        {
+            return false;
+        }
+
+        foreach (var path in DeserializeVariants(variants).Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal))
         {
             try
             {
@@ -498,6 +509,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        KeepAnimation(row.Variants, derived.Variants);
         row.Variants = SerializeVariants(derived.Variants);
         if (derived.SourceWidth > 0 && derived.SourceHeight > 0)
         {
@@ -509,37 +521,46 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         return await GetAsync(id, cancellationToken);
     }
 
-    private MediaItem Map(Content content, MediaFileRecord file) => new()
+    private MediaItem Map(Content content, MediaFileRecord file)
     {
-        Id = content.Id,
-        Uid = content.Uid,
-        Title = content.Title,
-        Slug = content.Slug,
-        Alt = file.Alt,
-        Caption = file.Caption,
-        Description = content.Fields.GetText(MediaContentType.DescriptionField),
-        Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
-        Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
-        Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
-        TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.TrackNumberField) : null,
-        Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.GenreField) : null,
-        DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
-        FileName = file.FileName,
-        Storage = file.Storage,
-        Path = file.Path,
-        MimeType = file.MimeType,
-        Size = file.Size,
-        Width = file.Width,
-        Height = file.Height,
-        Sha256 = file.Sha256,
-        FocalPoint = file.FocalX is { } x && file.FocalY is { } y ? (x, y) : null,
-        Variants = DeserializeVariants(file.Variants),
-        AuthorId = content.AuthorId,
-        AttachedTo = file.AttachedTo,
-        OriginalPath = file.OriginalPath,
-        Url = ConfiguredFileStores.For(_store, file.Storage).PublicUrl(file.Path),
-        CreatedAt = content.CreatedAt,
-    };
+        var variants = DeserializeVariants(file.Variants);
+        var store = ConfiguredFileStores.For(_store, file.Storage);
+        variants.Remove(AnimatedVideo, out var video);
+        variants.Remove(AnimatedPoster, out var poster);
+        return new MediaItem
+        {
+            Id = content.Id,
+            Uid = content.Uid,
+            Title = content.Title,
+            Slug = content.Slug,
+            Alt = file.Alt,
+            Caption = file.Caption,
+            Description = content.Fields.GetText(MediaContentType.DescriptionField),
+            Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
+            Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
+            Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
+            TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.TrackNumberField) : null,
+            Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.GenreField) : null,
+            DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
+            FileName = file.FileName,
+            Storage = file.Storage,
+            Path = file.Path,
+            MimeType = file.MimeType,
+            Size = file.Size,
+            Width = file.Width,
+            Height = file.Height,
+            Sha256 = file.Sha256,
+            FocalPoint = file.FocalX is { } x && file.FocalY is { } y ? (x, y) : null,
+            Variants = variants,
+            AnimatedVideoUrl = video is null ? null : store.PublicUrl(video.Path),
+            AnimatedVideoPosterUrl = poster is null ? null : store.PublicUrl(poster.Path),
+            AuthorId = content.AuthorId,
+            AttachedTo = file.AttachedTo,
+            OriginalPath = file.OriginalPath,
+            Url = store.PublicUrl(file.Path),
+            CreatedAt = content.CreatedAt,
+        };
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MediaMonth>> MonthsAsync(CancellationToken cancellationToken = default)
@@ -650,6 +671,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
                 }
 
                 variants[ImageSizes.Thumbnail] = new MediaVariant(thumbnailPath, thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
+                KeepAnimation(row.Variants, variants);
                 row.Variants = SerializeVariants(variants);
             }
             else
@@ -680,6 +702,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
                 row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(result.Content.Span));
                 row.Width = result.Width;
                 row.Height = result.Height;
+                KeepAnimation(row.Variants, fresh);
                 row.Variants = SerializeVariants(fresh);
             }
 
@@ -722,6 +745,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(source));
             row.Width = dimensions.Item1 > 0 ? dimensions.Item1 : null;
             row.Height = dimensions.Item2 > 0 ? dimensions.Item2 : null;
+            KeepAnimation(row.Variants, derived.Variants);
             row.Variants = SerializeVariants(derived.Variants);
             await _db.SaveChangesAsync(cancellationToken);
         }

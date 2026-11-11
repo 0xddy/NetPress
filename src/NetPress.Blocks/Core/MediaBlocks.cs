@@ -202,10 +202,20 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs;
         var source = "";
+        var poster = attrs?.Poster;
         if (attrs?.Media is { } id && id > 0 && context.Services.GetService<IMediaLibrary>() is { } library)
         {
             context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
-            source = (await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false))?.Url ?? "";
+            var item = await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false);
+            if (item?.AnimatedVideoUrl is { } animation)
+            {
+                source = animation;
+                poster ??= item.AnimatedVideoPosterUrl;
+            }
+            else if (item is not null && item.MimeType != "image/gif")
+            {
+                source = item.Url;
+            }
         }
 
         if (source.Length == 0)
@@ -220,9 +230,24 @@ public sealed class VideoBlock : BlockRenderer<VideoAttrs>
 
         var html = new StringBuilder(192);
         html.Append("<figure").Append(context.Wrapper("np-video")).Append("><video src=\"").Append(Html.Escape(source)).Append('"');
-        if (attrs?.Poster is { Length: > 0 } poster)
+        if (poster is { Length: > 0 })
         {
             html.Append(" poster=\"").Append(Html.Escape(poster)).Append('"');
+        }
+
+        var width = context.Inner.Block.GetInt32("width");
+        var height = context.Inner.Block.GetInt32("height");
+        if (width > 0)
+        {
+            html.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+        if (height > 0)
+        {
+            html.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+        if (width > 0 && height > 0)
+        {
+            html.Append(" style=\"aspect-ratio:").Append(width.ToString(CultureInfo.InvariantCulture)).Append(" / ").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
         if (attrs?.Controls != false)

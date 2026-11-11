@@ -226,6 +226,14 @@ public sealed record CsrfResponse(string Token, string HeaderName);
 /// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
 public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
 {
+    /// <summary>动画 GIF 的伴生视频地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AnimatedVideoUrl { get; set; }
+
+    /// <summary>动画 GIF 的伴生视频海报地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AnimatedVideoPosterUrl { get; set; }
+
     /// <summary>音频艺术家。</summary>
     public string? Artist { get; set; }
 

@@ -5541,6 +5541,7 @@ internal static class SourceMessages
         ["UserList.YouHaveSpecifiedThisUserForDeletion"] = ["\u60A8\u5DF2\u6307\u5B9A\u5220\u9664\u6B64\u7528\u6237\uFF1A"],
         ["Users.EditNamed"] = ["\u7F16\u8F91\u7528\u6237 {0}"],
         ["Video.DropVideo"] = ["\u62D6\u653E\u89C6\u9891\u3001\u4E0A\u4F20\u6216\u4ECE\u5A92\u4F53\u5E93\u4E2D\u9009\u62E9\u3002"],
+        ["Video.Gif"] = ["GIF"],
         ["Video.InsertURL"] = ["\u4ECE URL \u63D2\u5165"],
         ["Video.PasteURL"] = ["\u7C98\u8D34\u6216\u952E\u5165 URL"],
         ["Video.ThisVideoCouldNotBeFoundItHasBeenDeleted"] = ["\u89C6\u9891\u627E\u4E0D\u5230\u4E86\uFF0C\u5A92\u4F53\u5E93\u91CC\u5DF2\u7ECF\u5220\u9664\u3002"],

@@ -154,6 +154,12 @@ public sealed record MediaItem
     /// <summary>派生尺寸。</summary>
     public IReadOnlyDictionary<string, MediaVariant> Variants { get; init; } = new Dictionary<string, MediaVariant>(StringComparer.Ordinal);
 
+    /// <summary>动画 GIF 的伴生视频地址；没有生成时为空。</summary>
+    public string? AnimatedVideoUrl { get; init; }
+
+    /// <summary>动画 GIF 的伴生视频海报地址。</summary>
+    public string? AnimatedVideoPosterUrl { get; init; }
+
     /// <summary>上传者。</summary>
     public long? AuthorId { get; init; }
 
@@ -186,6 +192,7 @@ public sealed record MediaItem
         && Url == other.Url && CreatedAt == other.CreatedAt
         && Artist == other.Artist && Album == other.Album && Year == other.Year && TrackNumber == other.TrackNumber && Genre == other.Genre
         && DurationSeconds == other.DurationSeconds && Artwork == other.Artwork
+        && AnimatedVideoUrl == other.AnimatedVideoUrl && AnimatedVideoPosterUrl == other.AnimatedVideoPosterUrl
         && Variants.Count == other.Variants.Count && Variants.All(v => other.Variants.TryGetValue(v.Key, out var variant) && variant == v.Value);
 
     /// <inheritdoc />
