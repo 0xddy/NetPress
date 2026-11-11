@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace NetPress.Blocks;
@@ -29,7 +30,9 @@ public sealed class FiniteBlock : BlockRenderer
             case "core/details":
                 context.Services.GetService<FiniteAssets>()?.Enqueue();
                 var summary = block.GetString("summary");
-                return new Html($"<details{context.Wrapper("wp-block-details")}{(block.GetBoolean("showContent") ? " open" : "")}{Attribute("name", block.GetString("name"))}><summary>{Inline(context, string.IsNullOrEmpty(summary) ? PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Finite.Details")].Value : summary)}</summary>{context.ChildrenHtml.Value}</details>\n");
+                var open = block.GetBoolean("showContent");
+                var details = $"<details{context.Wrapper("wp-block-details")}{(open ? " open" : "")}{Attribute("name", block.GetString("name"))}><summary>{Inline(context, string.IsNullOrEmpty(summary) ? PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Finite.Details")].Value : summary)}</summary>{context.ChildrenHtml.Value}</details>";
+                return new Html((open ? details : LowerImagePriority(details)) + "\n");
             case "core/accordion":
                 context.Services.GetService<FiniteAssets>()?.Enqueue();
                 var children = await context.RenderChildrenAsync(new Dictionary<string, object?>
@@ -74,6 +77,21 @@ public sealed class FiniteBlock : BlockRenderer
             default:
                 return Html.Empty;
         }
+    }
+
+    private static string LowerImagePriority(string html)
+    {
+        if (!html.Contains("<img", StringComparison.OrdinalIgnoreCase))
+            return html;
+
+        using var document = new HtmlParser().ParseDocument(html);
+        var images = document.QuerySelectorAll("img");
+        if (images.Length == 0)
+            return html;
+
+        foreach (var image in images)
+            image.SetAttribute("fetchpriority", "low");
+        return document.Body!.InnerHtml;
     }
 
     private static Html Heading(BlockRenderContext context)

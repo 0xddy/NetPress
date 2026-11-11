@@ -1056,6 +1056,22 @@ public sealed class CoreBlockRendererHtmlTests
                 accessor.HttpContext = previous;
             }
         });
+        await Check("收起详情的图片优先级", async () =>
+        {
+            var visibleImage = Make("image", """{"src":"/visible.jpg","alt":"可见图片"}""");
+            var embeddedImage = Make("image", """{"src":"/embedded.jpg","alt":"内层图片"}""");
+            var collapsed = Make("details", """{"summary":"关闭"}""", Make("group", children: [
+                Make("details", """{"summary":"内层","showContent":true}""", embeddedImage),
+            ]));
+            var images = new BlockTree
+            {
+                Blocks = [visibleImage, collapsed, Make("details", """{"summary":"展开","showContent":true}""", embeddedImage)],
+            };
+            using var document = new HtmlParser().ParseDocument((await renderer.RenderDocumentAsync(images, cancellationToken: Ct)).Html.Value);
+            var rendered = document.QuerySelectorAll("img");
+            Assert.Equal(new string?[] { null, "low", null }, rendered.Select(image => image.GetAttribute("fetchpriority")));
+            Assert.Equal(new[] { "/visible.jpg", "/embedded.jpg", "/embedded.jpg" }, rendered.Select(image => image.GetAttribute("src")));
+        });
         await Check("文件定义与空源", async () =>
         {
             var definition = Assert.Single(registry.All, value => value.Name == "core/file");

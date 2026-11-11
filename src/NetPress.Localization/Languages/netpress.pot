@@ -9354,7 +9354,7 @@ msgstr ""
 
 #: client/editor/src/schema/finite-definitions.ts:21
 #: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs:10
-#: src/NetPress.Blocks/Core/FiniteBlock.cs:32
+#: src/NetPress.Blocks/Core/FiniteBlock.cs:34
 msgid "Finite.Details"
 msgstr ""
 
@@ -9484,7 +9484,7 @@ msgstr ""
 msgid "Finite.TabTitle"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/FiniteBlock.cs:96
+#: src/NetPress.Blocks/Core/FiniteBlock.cs:114
 msgid "Finite.TabbedContent"
 msgstr ""
 

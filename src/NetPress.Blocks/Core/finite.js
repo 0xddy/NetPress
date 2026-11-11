@@ -30,15 +30,38 @@
     }
   };
   const reveal = target => {
-    for (let panel = target.closest?.(".wp-block-accordion-panel"); panel; panel = panel.parentElement?.closest(".wp-block-accordion-panel")) {
-      const item = panel.parentElement;
-      if (item?.classList.contains("wp-block-accordion-item")) openItem(item, true);
+    let opened;
+    let child;
+    for (let element = target; element; child = element, element = element.parentElement) {
+      if (element.classList?.contains("wp-block-accordion-panel")) {
+        const item = element.parentElement;
+        if (item?.classList.contains("wp-block-accordion-item")) {
+          if (element.hidden) opened ??= "disclosure";
+          openItem(item, true);
+        }
+      } else if (element.matches?.(".wp-block-tab-panel[hidden]")) {
+        const root = element.closest(rootTabs);
+        const index = root ? tabButtons(root).findIndex(button => button.getAttribute("aria-controls") === element.id) : -1;
+        if (index >= 0) { activate(root, index); opened = "tab"; }
+      } else if (element.matches?.("details.wp-block-details:not([open])") && child && child !== element.querySelector(":scope > summary")) {
+        element.open = true;
+        opened ??= "disclosure";
+      }
     }
-    for (let panel = target.closest?.(".wp-block-tab-panel"); panel; panel = panel.parentElement?.closest(".wp-block-tab-panel")) {
-      const root = panel.closest(rootTabs);
-      const index = root ? tabButtons(root).findIndex(button => button.getAttribute("aria-controls") === panel.id) : -1;
-      if (root && index >= 0) activate(root, index);
-    }
+    return opened;
+  };
+  const hashTarget = () => {
+    if (location.hash.length <= 1) return;
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    return document.getElementById(id);
+  };
+  const hash = () => {
+    const target = hashTarget();
+    const opened = target && reveal(target);
+    if (!opened) return;
+    const smooth = opened === "tab" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: smooth ? "smooth" : "instant" });
   };
   document.addEventListener("click", event => {
     const toggle = event.target.closest?.(".wp-block-accordion-heading__toggle");
@@ -49,7 +72,14 @@
     }
     const tab = event.target.closest?.('.wp-block-tab-list [role="tab"]');
     const root = tab?.closest(rootTabs);
-    if (root) { event.preventDefault(); activate(root, tabButtons(root).indexOf(tab)); }
+    if (root) { event.preventDefault(); activate(root, tabButtons(root).indexOf(tab)); return; }
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // 重复访问同一片段没有 hashchange。先揭开目标，让浏览器完成默认的链接导航。
+    const link = event.target.closest?.("a[href]:not([download])");
+    if (link?.hash && link.href === location.href && (!link.target || link.target === "_self")) {
+      const target = hashTarget();
+      if (target) reveal(target);
+    }
   });
   document.addEventListener("keydown", event => {
     const tab = event.target.closest?.('.wp-block-tab-list [role="tab"]');
@@ -75,10 +105,6 @@
     buttons[index].focus();
   });
   document.addEventListener("beforematch", event => reveal(event.target), true);
-  const hash = () => {
-    if (location.hash.length <= 1) return;
-    try { const target = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (target) reveal(target); } catch { /* 无效片段不影响其它容器。 */ }
-  };
   const refresh = () => { document.querySelectorAll(rootTabs).forEach(root => activate(root, Number.parseInt(root.dataset.npActiveTab, 10) || 0)); hash(); };
   window.addEventListener("hashchange", hash);
   document.addEventListener("netpress:content-updated", refresh);
