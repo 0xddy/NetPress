@@ -1528,4 +1528,12 @@
 </tbody></table>
 <p>32 个访客入口在 1440、768、390px 完成 96 对、192 次实际加载。对照标题、导航、查询结果、溢出及主要区域坐标，主区、页眉、页脚测量最大差值 0.82px。桌面和手机实际操作包括 38 对分页、40 对列表跳正文、14 对相邻文章、10 对空搜索、8 对标签跳归档、7 对手机导航、22 对图片灯箱和 2 对 404 搜索。按原版 <code>blocks/navigation/style.css:208–211,499–503</code> 与 <code>blocks/image/style.css:386–431</code> 核对普通及减少动态效果。本站保留灯箱 Escape 关闭和焦点回放大按钮，两次原版测试使用关闭按钮。评论表单本轮检查呈现。两端真实文章编辑器在 1440、390px 的标签链接均为行内 31px，Column 换行规则一致。</p>
 <p>随附主题 1.0.23。Debug 和 Release 均零警告，两配置各通过 842 项，59 项按条件跳过。空白格式、CLI、健康端点和匿名首页通过。G 盘证据 <code>w117-freeze.json</code>、<code>w117-comparison-accepted.json</code>、<code>w117-author-style.json</code> 和 <code>w117-accepted-*-vertical-single-390.jpg</code>。本轮使用 Chromium，独立静态首页与文章页配置、月和年归档以及站点编辑器多实体流程仍可按各自入口复查。</p>
+<h2 id="shared-template-part-and-navigation-drafts">TT5-W118 跨画布的模板部件与导航草稿</h2>
+<p>基准 <code>6f67be98</code>，Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5367、验收 5370。核读原版 <code>edit-site.js:17008–17043</code>、<code>editor.js:78259–78332,82344–82364,82459–82464</code> 和 <code>core-data.js:18206–18228,18365–18405,18440–18458</code>。两宽先核对模板、模板部件、导航、页面、样板与样式的跨区草稿和分项保存，再合批修复共享实体的画布差异。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W118-A 模板部件草稿分裂</td><td>模板内、其他引用模板与独立部件共用区块文档、撤销历史和服务器版本。1440／390px 均实测从两个模板打开同一草稿，双向进入独立画布，撤销重做，一次保存两处文字。分项保存只更新部件。干净重开读回外部更新，带草稿的真实 409 保留本地内容。拖放后从独立部件仍可联合撤销重做。桌面联合保存成功，手机冲突时两份正式内容均保留。现有联合保存一次提交一个父模板，部件已有另一模板的待保存移动时需要先保存该组。</td></tr>
+<tr><td>W118-B 导航画布读到旧草稿</td><td>模板内引用、目录结构和独立导航画布接入同一个菜单草稿及版本。两宽均实测双向切换即时读到重排、连续两次保存、匿名页读回以及另一会话写入后返回 409。跨区待审显示一个菜单项。</td></tr>
+</tbody></table>
+<p>原版三类和本站六类草稿跨区流程按各自入口复验。本站两宽均实测单独保存页面、冲突项保留且另一个选中项成功、重试、取消复核、退出放弃和返回深链接。原版写入由隔离夹具限制，测试夹具已回收。G 盘证据 <code>w118-freeze.json</code>、<code>w118-np-shared-part-accepted.json</code>、<code>w118-np-shared-navigation-accepted.json</code>、<code>w118-np-linked-accepted.json</code> 和 <code>w118-np-cross-section-accepted.json</code>。</p>
+<p>编辑器最终全量 1079 项通过，首轮的输入法时序测试经定向及最终全量复跑通过。同步原文清单引用后，Debug／Release 构建零警告，两配置全量各 842 项通过、59 项按条件跳过。类型、正式资源、变更文件 ESLint、空白格式、CLI、健康端点和匿名首页通过。</p>
 </article></main></body></html>

@@ -41,7 +41,8 @@ export function isPublished(status: string): boolean {
 /** 有其他站点实体待保存时先复核；当前文档可以直接保存。 */
 export function workspaceNeedsReview(app: AppServices, pending: number): boolean {
   return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot ||
-    app.data.type.name === "navigation" || navigationOverlays(app).linkedParts.size || pending > Number(app.post.isDirty())));
+    app.data.type.name === "navigation" || app.sharedTemplatePart?.hasLinkedChanges ||
+    navigationOverlays(app).linkedParts.size || pending > Number(app.post.isDirty())));
 }
 
 /** 发布时间在将来（主按钮叫「计划…」）。 */

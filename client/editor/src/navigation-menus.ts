@@ -28,6 +28,9 @@ export interface MenuDraft {
   body: BlockTree;
   saved: string;
   publishPending: boolean;
+  title?: string;
+  conflict?: boolean;
+  savedAt?: number;
 }
 type Context = MountContext | BlockEditContext;
 export class NavigationMenus {
@@ -52,9 +55,26 @@ export class NavigationMenus {
     return this.context.user.capabilities.includes("site:themes");
   }
   get pending() {
-    return [...this.drafts.values()].filter(
-      (draft) => JSON.stringify(draft.body) !== draft.saved || draft.publishPending,
-    );
+    return [...this.drafts.values()].filter(draft => this.dirty(draft));
+  }
+  dirty(draft: MenuDraft) {
+    return draft.publishPending || draft.title !== undefined || JSON.stringify(draft.body) !== draft.saved;
+  }
+  openDocument(record: MenuRecord): MenuDraft {
+    let draft = this.drafts.get(record.id);
+    if (!draft) {
+      draft = { record, body: record.body, saved: JSON.stringify(record.body), publishPending: false };
+      this.drafts.set(record.id, draft);
+    } else if (!this.dirty(draft) && !this.busy && record.version > draft.record.version) {
+      Object.assign(draft, { record, body: record.body, saved: JSON.stringify(record.body), conflict: false });
+      this.refresh();
+    }
+    return draft;
+  }
+  editDocument(draft: MenuDraft, body: BlockTree) {
+    if (JSON.stringify(draft.body) === JSON.stringify(body)) return;
+    draft.body = body;
+    this.refresh();
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -101,13 +121,7 @@ export class NavigationMenus {
       .then((record) => {
         if (!record.body || !Array.isArray(record.body.blocks))
           throw new Error(__("Navigation.MenuLoadFailed"));
-        const draft = {
-          record,
-          body: record.body,
-          saved: JSON.stringify(record.body),
-          publishPending: false,
-        };
-        this.drafts.set(id, draft);
+        const draft = this.openDocument(record);
         this.errors.delete(id);
         this.refresh();
         return draft;
@@ -155,12 +169,13 @@ export class NavigationMenus {
     this.notify();
     return record;
   }
-  async save(draft: MenuDraft) {
+  async save(draft: MenuDraft, status = "published") {
     if (!this.editable) return;
     if (this.busy) throw new Error(__("Actions.SavingFailed"));
     this.busy = true;
     this.notify();
     const body = draft.body;
+    const title = draft.title ?? draft.record.title;
     try {
       const record = await apiFetch<MenuRecord>(
         this.context,
@@ -169,18 +184,25 @@ export class NavigationMenus {
           method: "PUT",
           body: {
             version: draft.record.version,
-            title: draft.record.title,
+            title,
             body,
-            status: "published",
+            status,
           },
         },
       );
+      const latestTitle = draft.title ?? draft.record.title;
       draft.record = record;
       draft.saved = JSON.stringify(body);
-      draft.publishPending = false;
+      if (status === "published") draft.publishPending = false;
+      if (latestTitle === title || latestTitle === record.title) delete draft.title;
+      else draft.title = latestTitle;
+      draft.conflict = false;
+      draft.savedAt = Date.now();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409)
+      if (error instanceof ApiError && (error.status === 409 || error.status === 412)) {
+        draft.conflict = true;
         throw new Error(__("Navigation.MenuConflict"));
+      }
       throw error;
     } finally {
       this.busy = false;
@@ -190,6 +212,8 @@ export class NavigationMenus {
   discard(draft: MenuDraft) {
     draft.publishPending = false;
     draft.body = JSON.parse(draft.saved) as BlockTree;
+    delete draft.title;
+    draft.conflict = false;
     this.refresh();
   }
   attach(view: EditorView, codec: Codec) {

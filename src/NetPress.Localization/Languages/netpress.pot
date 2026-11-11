@@ -638,31 +638,32 @@ msgstr ""
 msgid "Accountresetpassword.ResetPassword"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:133
+#: client/editor/src/app/actions.ts:134
 msgid "Actions.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:95
-#: client/editor/src/app/actions.ts:152
+#: client/editor/src/app/actions.ts:96
+#: client/editor/src/app/actions.ts:153
 msgid "Actions.ItemUpdated"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:181
+#: client/editor/src/app/actions.ts:182
 msgid "Actions.Published"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:180
+#: client/editor/src/app/actions.ts:181
 msgid "Actions.PublishedPrivately"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:26
-#: client/editor/src/app/actions.ts:61
-#: client/editor/src/app/navigation-overlays.ts:301
-#: client/editor/src/app/navigation-overlays.ts:340
-#: client/editor/src/app/navigation-overlays.ts:343
-#: client/editor/src/app/navigation-overlays.ts:349
-#: client/editor/src/app/navigation-overlays.ts:352
-#: client/editor/src/app/navigation-overlays.ts:378
+#: client/editor/src/app/actions.ts:62
+#: client/editor/src/app/navigation-overlays.ts:350
+#: client/editor/src/app/navigation-overlays.ts:354
+#: client/editor/src/app/navigation-overlays.ts:396
+#: client/editor/src/app/navigation-overlays.ts:399
+#: client/editor/src/app/navigation-overlays.ts:405
+#: client/editor/src/app/navigation-overlays.ts:408
+#: client/editor/src/app/navigation-overlays.ts:439
 #: client/editor/src/app/secondary/ListViewPanel.tsx:53
 #: client/editor/src/app/sidebar/RegionTab.tsx:70
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:74
@@ -674,10 +675,11 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:52
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:57
 #: client/editor/src/app/template-part-actions.ts:42
+#: client/editor/src/app/workspace-navigation.ts:79
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:34
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:57
 #: client/editor/src/inspector/SharedNavigationControl.tsx:75
-#: client/editor/src/navigation-menus.ts:160
+#: client/editor/src/navigation-menus.ts:174
 #: client/editor/src/related-discussions.ts:136
 #: client/editor/src/related-discussions.ts:142
 #: client/npui/src/behaviors/site-workspace.ts:312
@@ -685,27 +687,27 @@ msgstr ""
 msgid "Actions.SavingFailed"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:178
+#: client/editor/src/app/actions.ts:179
 msgid "Actions.Scheduled"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:176
+#: client/editor/src/app/actions.ts:177
 msgid "Actions.SubmittedForReview"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:202
+#: client/editor/src/app/actions.ts:203
 msgid "Actions.SwitchedToDraft"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:149
-#: client/editor/src/app/actions.ts:185
+#: client/editor/src/app/actions.ts:150
+#: client/editor/src/app/actions.ts:186
 #: client/editor/src/app/header/Header.tsx:210
 #: client/editor/src/app/sidebar/PublishPanel.tsx:129
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:59
 msgid "Actions.View"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:130
+#: client/editor/src/app/actions.ts:131
 msgid "Actions.ViewPreview"
 msgstr ""
 
@@ -3773,7 +3775,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:425
+#: client/editor/src/app/mount.ts:447
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:213
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
@@ -8959,7 +8961,7 @@ msgstr ""
 msgid "Errors.Rejected"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:61
+#: client/editor/src/app/actions.ts:62
 msgid "Errors.SaveFailedWithReason"
 msgstr ""
 
@@ -10438,7 +10440,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:325
+#: client/editor/src/app/mount.ts:340
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:145
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -15099,7 +15101,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:505
+#: client/editor/src/app/mount.ts:529
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15193,7 +15195,7 @@ msgid "Navigation.CustomLink"
 msgstr ""
 
 #: client/editor/src/inspector/SharedNavigationControl.tsx:97
-#: client/editor/src/navigation-menus.ts:141
+#: client/editor/src/navigation-menus.ts:155
 msgid "Navigation.DefaultMenuTitle"
 msgstr ""
 
@@ -15280,7 +15282,7 @@ msgstr ""
 msgid "Navigation.Menu"
 msgstr ""
 
-#: client/editor/src/navigation-menus.ts:183
+#: client/editor/src/navigation-menus.ts:204
 msgid "Navigation.MenuConflict"
 msgstr ""
 
@@ -15293,17 +15295,17 @@ msgid "Navigation.MenuIcon"
 msgstr ""
 
 #: client/editor/src/inspector/SharedNavigationControl.tsx:40
-#: client/editor/src/navigation-menus.ts:83
-#: client/editor/src/navigation-menus.ts:87
-#: client/editor/src/navigation-menus.ts:96
 #: client/editor/src/navigation-menus.ts:103
-#: client/editor/src/navigation-menus.ts:120
-#: client/editor/src/navigation-menus.ts:130
+#: client/editor/src/navigation-menus.ts:107
+#: client/editor/src/navigation-menus.ts:116
+#: client/editor/src/navigation-menus.ts:123
+#: client/editor/src/navigation-menus.ts:134
+#: client/editor/src/navigation-menus.ts:144
 msgid "Navigation.MenuLoadFailed"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:299
-#: client/editor/src/navigation-menus.ts:119
+#: client/editor/src/navigation-menus.ts:133
 msgid "Navigation.MenuMissing"
 msgstr ""
 
@@ -15348,7 +15350,7 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:330
+#: client/editor/src/app/navigation-overlays.ts:386
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:48
 msgid "Navigation.OverlayConflict"
 msgstr ""
@@ -15469,13 +15471,14 @@ msgstr ""
 msgid "Navigation.Submenus"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:93
+#: client/editor/src/app/actions.ts:94
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:418
-#: client/editor/src/app/navigation-overlays.ts:220
+#: client/editor/src/app/mount.ts:440
+#: client/editor/src/app/navigation-overlays.ts:251
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:222
+#: client/editor/src/app/workspace-template-part.ts:109
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
@@ -15682,12 +15685,12 @@ msgstr ""
 msgid "Notes.ViewNotes"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:127
+#: client/editor/src/app/actions.ts:128
 msgid "Notices.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:94
-#: client/editor/src/app/actions.ts:148
+#: client/editor/src/app/actions.ts:95
+#: client/editor/src/app/actions.ts:149
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:287
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:218
 msgid "Notices.ItemUpdated"
@@ -18190,7 +18193,7 @@ msgstr ""
 #: client/editor/src/app/canvas/CustomFields.tsx:124
 #: client/editor/src/app/post.ts:387
 #: client/editor/src/app/post.ts:453
-#: client/editor/src/app/region.ts:155
+#: client/editor/src/app/region.ts:172
 msgid "Post.SavingFailed"
 msgstr ""
 
@@ -20451,7 +20454,7 @@ msgstr ""
 msgid "RefControl.Searching"
 msgstr ""
 
-#: client/editor/src/app/region.ts:178
+#: client/editor/src/app/region.ts:196
 msgid "Region.RegionsCannotBeMovedToTheTrash"
 msgstr ""
 
@@ -21010,7 +21013,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:432
+#: client/editor/src/app/mount.ts:454
 #: client/editor/src/app/sidebar/post/rows.tsx:422
 #: client/editor/src/app/sidebar/post/rows.tsx:428
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
@@ -21820,7 +21823,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:322
+#: client/editor/src/app/mount.ts:337
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22032,7 +22035,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:446
+#: client/editor/src/app/mount.ts:468
 #: client/editor/src/schema/definitions.ts:1810
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -22316,7 +22319,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:439
+#: client/editor/src/app/mount.ts:461
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:161
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22340,7 +22343,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:440
+#: client/editor/src/app/mount.ts:462
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:168
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -24190,12 +24193,13 @@ msgstr ""
 msgid "TemplateWorkbench.FrontPage"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:161
+#: client/editor/src/app/navigation-overlays.ts:190
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:299
+#: client/editor/src/app/navigation-overlays.ts:348
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:208
+#: client/editor/src/app/workspace-template-part.ts:92
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""
 
@@ -24204,8 +24208,10 @@ msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:20
-#: client/editor/src/app/navigation-overlays.ts:330
-#: client/editor/src/app/navigation-overlays.ts:349
+#: client/editor/src/app/navigation-overlays.ts:354
+#: client/editor/src/app/navigation-overlays.ts:386
+#: client/editor/src/app/navigation-overlays.ts:405
+#: client/editor/src/app/workspace-template-part.ts:114
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
 

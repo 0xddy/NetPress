@@ -19,6 +19,9 @@ import { setElementTextColor, elementTextColor } from "../schema/elements";
 import { canvasPalette } from "../canvas/views/image-duotone";
 import { loadPalette } from "../inspector/palette";
 import type { EditorNote } from "./notes/service";
+import { pendingWorkspaceChanges } from "../../../site-workspace";
+import { navigationMenus } from "../navigation-menus";
+import { navigationOverlays } from "./navigation-overlays";
 
 const context: MountContext = {
   apiBase: "/api/v1",
@@ -110,6 +113,97 @@ function enter(source: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("模板内与独立画布的部件和导航只保留一份草稿及保存版本", async () => {
+  const user = { ...context.user, id: 118, capabilities: ["site:themes"] };
+  const workspaceContext = { ...context, user };
+  const partPath = "/admin/template-workbench/parts/w118-header";
+  const partBody = { v: 1 as const, blocks: [{ id: "w118-text", type: "core/paragraph", attrs: { text: "页眉" } }] };
+  const part = { body: partBody, title: "共享页眉", entityVersion: { id: 77, version: 7 }, version: 7, updatedAt: null };
+  const menuBody = { v: 1 as const, blocks: [
+    { id: "w118-nav", type: "core/navigation-link", attrs: { label: "菜单", url: "/first", kind: "custom" } },
+  ] };
+  const fetchBefore = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url);
+    if (!path.endsWith(partPath) && !path.endsWith("/content/navigation/78")) return fetchBefore(url, init);
+    if (init?.method !== "PUT") return Response.json(part);
+    const body = JSON.parse(String(init.body));
+    requests.push({ url: path, body });
+    return Response.json(path.endsWith(partPath)
+      ? { ...part, body: body.body, entityVersion: { id: 77, version: 8 }, version: 8 }
+      : { ...body, id: 78, version: Number(body.version) + 1 });
+  });
+  const region = { theme: "test", themeName: "test", name: "template", label: "模板", apiPath: "/template",
+    saved: true, defaultBody: null, versioned: true,
+    parts: [{ name: "w118-header", label: part.title, apiPath: partPath }] };
+  const owners: MountedApp[] = [];
+  const open = (page: EditorPageData, record: Parameters<typeof startApp>[4]) => {
+    const app = startApp(host, workspaceContext, page, CORE_BLOCKS, record, undefined, true);
+    owners.push(app);
+    return app;
+  };
+  try {
+    let template!: MountedApp;
+    await act(async () => {
+      mounted.destroy();
+      template = open({ ...data, region }, { ...emptyPost("region"), status: "published" });
+    });
+    const overlays = navigationOverlays(template.services);
+    const inline = await overlays.preparePart("w118-header");
+    expect(inline).not.toBeNull();
+    const edit = inline!.store.canvas.view;
+    await act(async () => {
+      edit.dispatch(edit.state.tr.insertText("内联", 1));
+      template.detach();
+    });
+    let standalone!: MountedApp;
+    await act(async () => {
+      standalone = open({ ...data, region: { ...region, name: "w118-header", label: part.title,
+        apiPath: partPath, partHistory: true, parts: [] } },
+      { ...emptyPost("region"), ...part, status: "published" });
+    });
+    expect(standalone.services.store.canvas.view).toBe(edit);
+    await act(async () => {
+      edit.dispatch(edit.state.tr.insertText("独立", 1));
+      expect(undo(edit.state, edit.dispatch)).toBe(true);
+      expect(edit.state.doc.textContent).toBe("内联页眉");
+      expect(redo(edit.state, edit.dispatch)).toBe(true);
+      const pending = pendingWorkspaceChanges().filter(change => change.title() === part.title);
+      expect(pending).toHaveLength(1);
+      expect(await pending[0]!.save()).toBe(true);
+    });
+    expect(requests.at(-1)?.body).toMatchObject({ entityVersion: { id: 77, version: 7 },
+      body: { blocks: [{ attrs: { text: "独立内联页眉" } }] } });
+    expect(overlays.dirty(inline!)).toBe(false);
+    await act(async () => standalone.destroy());
+    owners.pop();
+
+    const menus = navigationMenus(workspaceContext);
+    const draft = menus.openDocument({ id: 78, title: "共享导航", status: "published", version: 3, body: menuBody });
+    menus.editDocument(draft, { ...menuBody, blocks: [{ ...menuBody.blocks[0]!, attrs: { ...menuBody.blocks[0]!.attrs, url: "/inline" } }] });
+    let navigation!: MountedApp;
+    await act(async () => {
+      navigation = open({ ...data, contentId: 78, type: { ...data.type, name: "navigation" } },
+        { ...emptyPost("navigation"), ...draft.record });
+    });
+    const nav = navigation.services.store.canvas.view;
+    expect(nav.state.doc.firstChild?.attrs.url).toBe("/inline");
+    await act(async () => {
+      nav.dispatch(nav.state.tr.setNodeAttribute(0, "url", "/standalone"));
+      expect(draft.body.blocks[0]?.attrs?.url).toBe("/standalone");
+      await menus.save(draft);
+      nav.dispatch(nav.state.tr.setNodeAttribute(0, "url", "/again"));
+      await menus.save(draft);
+    });
+    expect(requests.slice(-2).map(request => request.body.version)).toEqual([3, 4]);
+    expect(navigation.services.post.get().record.version).toBe(5);
+    expect(navigation.services.post.isDirty()).toBe(false);
+  } finally {
+    await act(async () => { for (const app of owners.reverse()) app.destroy(); });
+    delete window.netpressSiteWorkspace;
+  }
+});
 
 it("当前文章未保存的正文图变化只刷新启用回退的特色图预览", async () => {
   const previews: { block: Block; context: PreviewContext }[] = [];

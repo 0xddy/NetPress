@@ -32,6 +32,7 @@ export function readRegionEntityVersion(record: RegionRecord): RegionEntityVersi
 
 interface RegionJson {
   readonly body?: BlockTree;
+  readonly title?: string | null;
   readonly entityVersion?: RegionEntityVersion | null;
   readonly version?: number;
   readonly updatedAt?: string | null;
@@ -56,7 +57,7 @@ export async function loadRegion(
   const base = emptyPost("region");
   return {
     ...base,
-    title: region.label,
+    title: region.partHistory ? json.title ?? region.label : region.label,
     status: "published",
     body: json.body ?? region.defaultBody ?? base.body,
     version: json.version ?? 0,
@@ -90,8 +91,12 @@ export interface LinkedSaveOutcome extends SaveOutcome {
   readonly parts?: Readonly<Record<string, LinkedPartSnapshot>>;
 }
 
+export interface RegionStore extends PostStore {
+  acceptSaved(snapshot: LinkedPartSnapshot, sentBody: BlockTree, title?: string): void;
+}
+
 /** 建区域存取（PostStore 接口）。 */
-export function createRegionStore(options: RegionStoreOptions): PostStore {
+export function createRegionStore(options: RegionStoreOptions): RegionStore {
   const listeners = new Set<() => void>();
   let state: PostState = {
     record: options.initial,
@@ -109,6 +114,18 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
   let generation = 0;
   let baseline = JSON.stringify(options.getBody());
   let unsaved = state.bodyDirty;
+  const acceptSaved = (snapshot: LinkedPartSnapshot, sentBody: BlockTree, title = state.record.title) => {
+    baseline = JSON.stringify(sentBody);
+    unsaved = false;
+    set({
+      record: { ...state.record, ...snapshot, title },
+      bodyDirty: JSON.stringify(options.getBody()) !== baseline,
+      saving: null,
+      savedAt: Date.now(),
+      error: null,
+      conflict: false,
+    });
+  };
   const save = async (parts?: readonly LinkedPartWrite[]): Promise<LinkedSaveOutcome> => {
     if (state.saving) return { ok: false };
     set({ saving: "save", error: null });
@@ -160,6 +177,7 @@ export function createRegionStore(options: RegionStoreOptions): PostStore {
     }
   };
   return {
+    acceptSaved,
     get: () => state,
     current: () => ({ ...state.record, ...state.edits }),
     edit(edits) {

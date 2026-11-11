@@ -11,7 +11,7 @@ import { newId } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
-import { createCanvas } from "../canvas/create";
+import { createCanvas, type Canvas } from "../canvas/create";
 import { coverColorProjection } from "../canvas/cover-color";
 import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
@@ -42,6 +42,9 @@ import { createAutosaveHub, type AppServices } from "./services";
 import { createUiStore } from "./ui";
 import { navigationOverlays } from "./navigation-overlays";
 import { isPublished } from "./actions";
+import { setTemplatePartContentOnly } from "../canvas/editing-mode";
+import { loadWorkspaceTemplatePart, workspaceSiteServices, workspaceTemplatePart } from "./workspace-template-part";
+import { connectWorkspaceNavigation } from "./workspace-navigation";
 import { isWorkspaceUrl, notifyWorkspace, registerWorkspaceSource, type WorkspaceChange } from "../../../site-workspace";
 
 /** 起好的外壳（测试用）。 */
@@ -62,23 +65,29 @@ export function startApp(
   bindingEditors?: Readonly<Record<string, string>>,
   workspace = false,
 ): MountedApp {
+  const sharedTemplatePart = workspace && data.region?.partHistory
+    ? workspaceTemplatePart(context, data.region, record, { definitions, bindingEditors, imageDefaultSize: data.site.imageDefaultSize })
+    : undefined;
   // 钩子区块实体化进内容（同 WP 编辑器拿到的内容已插好钩子区块）；正文的根是 core/post-content，区域的根不是锚点
   const known = new Map(definitions.map((definition) => [definition.name, definition]));
-  record = {
+  if (!sharedTemplatePart) record = {
     ...record,
     body: materializeHooks(known, record.body, data.region || data.type.name === "navigation" ? null : POST_CONTENT),
   };
   const navigationDocument = data.type.name === "navigation" && !data.region;
-  const canvasHost = document.createElement("div");
+  const menus = workspace && navigationDocument ? navigationMenus(context) : undefined;
+  const menu = menus?.editable && record.id !== null ? menus.openDocument({ ...record, id: record.id }) : undefined;
+  if (menu) record = { ...record, ...menu.record, body: menu.body };
+  const canvasHost = sharedTemplatePart?.host ?? document.createElement("div");
   const announcementHost = document.createElement("np-editor-announcer");
   announcementHost.style.display = "contents";
   const announcer = createAnnouncer(announcementHost);
   let activeElement: HTMLElement | null = null;
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
-  const media = createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
+  const media = sharedTemplatePart?.canvas.media ?? createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
   const plugins = createPluginSupport(context, content, bindingEditors);
   const refreshMediaPreview = () => plugins.preview.invalidate?.();
-  media.changes?.addEventListener("change", refreshMediaPreview);
+  if (!sharedTemplatePart) media.changes?.addEventListener("change", refreshMediaPreview);
   if (data.region) plugins.preview.setContext?.({
     contentId: data.region.sampleContentId ?? null, contentType: null,
     templateSlug: data.region.templateSlug ?? data.region.name,
@@ -138,10 +147,11 @@ export function startApp(
     post?.edit({ [field]: value });
     autosave.current?.markChanged();
   });
-  const siteIdentity = new SiteIdentityStore(context);
-  const relatedDiscussions = new RelatedDiscussions(context);
+  const { siteIdentity, relatedDiscussions } = workspace ? workspaceSiteServices(context) : {
+    siteIdentity: new SiteIdentityStore(context), relatedDiscussions: new RelatedDiscussions(context),
+  };
   const discussionChanges = new EventTarget();
-  const canvas = createCanvas(canvasHost, {
+  const canvas: Canvas = sharedTemplatePart?.canvas ?? createCanvas(canvasHost, {
     isIsolatedEditor: !!data.region,
     inlinePatternSections: data.region?.versioned && !data.region.partHistory ? true : undefined,
     regionNavigation: !!data.region || (!navigationDocument && data.type.name !== "navigation-overlay"),
@@ -173,7 +183,8 @@ export function startApp(
       pendingHtml = nextPendingHtml;
       if (isInitialMathProjection(transaction)) {
         post?.applyMathProjection?.(canvas.getTree());
-      } else if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
+      } else if (transaction.docChanged && !transaction.getMeta("workspaceNavigationSync") &&
+          !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
         const coverProjection = transaction.getMeta(coverColorProjection) === true;
         const body = coverProjection || isHistoryTransaction(transaction) ? canvas.getTree() : undefined;
         if (coverProjection && body && post?.applyCoverProjection?.(body)) return;
@@ -205,7 +216,7 @@ export function startApp(
         ),
     });
   };
-  post = data.region
+  post = sharedTemplatePart?.post ?? (data.region
     ? createRegionStore({
         context,
         region: data.region,
@@ -224,10 +235,12 @@ export function startApp(
           content.id = created.id;
           if (created.id !== null && !navigationDocument) startAutosave(created.id);
         },
-      });
+      }));
+  const sharedNavigation = menus && menu ? connectWorkspaceNavigation(menus, menu, canvas, post) : undefined;
+  if (sharedNavigation) post = sharedNavigation.post;
   // 所有保存入口（包括直接调用文章服务）共享源码提交门禁。
   const persistedPost = post;
-  post = {
+  if (!sharedTemplatePart) post = {
     ...persistedPost,
     isDirty: () => persistedPost.isDirty() || hasPendingHtml(canvas.view.state),
     async save(kind, status) {
@@ -312,6 +325,8 @@ export function startApp(
     data,
     context,
     workspace,
+    ...(sharedTemplatePart && { sharedTemplatePart }),
+    ...(sharedNavigation && { sharedNavigation: true }),
     notices: createNotices(),
     announce: announcer.announce,
     autosave,
@@ -332,6 +347,7 @@ export function startApp(
   root.className = "npe-app-root";
   root.style.display = "block";
   let stopPreferences: (() => void) | undefined;
+  const unsubscribePart = sharedTemplatePart?.subscribe(transaction => store?.notify(transaction));
   void loadPalette(context.apiBase).then((palette) => store?.setPalette(palette));
   if (record.id === null && data.type.supports.includes("title")) {
     queueMicrotask(() => element.querySelector<HTMLElement>(".npe-post-title")?.focus());
@@ -340,6 +356,10 @@ export function startApp(
     services,
     attach(target) {
       activeElement = target;
+      if (sharedTemplatePart) {
+        setTemplatePartContentOnly(canvas.view, false);
+        canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+      }
       target.append(announcementHost, root);
       const navigationPanel = target.hasAttribute("data-np-navigation-workspace")
         ? target.closest("[data-np-navigation-manager]")?.querySelector<HTMLElement>("[data-nav-workspace-panel]")
@@ -358,7 +378,7 @@ export function startApp(
     destroy() {
       app.detach();
       navigationOverlays(services).destroy();
-      relatedDiscussions.dispose();
+      if (!workspace) relatedDiscussions.dispose();
       globals.destroy();
       unsubscribePreview();
       patternUpdates?.close();
@@ -366,7 +386,9 @@ export function startApp(
       postText?.destroy();
       if (previewTimer !== null) clearTimeout(previewTimer);
       autosave.current?.destroy();
-      canvas.destroy();
+      unsubscribePart?.();
+      sharedNavigation?.disconnect();
+      if (!sharedTemplatePart) canvas.destroy();
       announcer.destroy();
     },
   };
@@ -405,7 +427,7 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
       label: data.type.label,
       title: () => [post.current().title || data.region?.label || data.type.label,
         ...[...overlays.linkedParts].map(session => session.record.title)].join(" / "),
-      dirty: () => post.isDirty() || overlays.linkedParts.size > 0,
+      dirty: () => (!app.services.sharedTemplatePart && !app.services.sharedNavigation && post.isDirty()) || overlays.linkedParts.size > 0,
       async save() {
         if (overlays.linkedParts.size) return overlays.saveLinkedParts();
         const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
@@ -413,7 +435,7 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
         return result.ok;
       },
     }];
-    for (const session of overlays.pending) if (!linked.has(session)) changes.push({
+    for (const session of overlays.pending) if (!linked.has(session) && !session.part?.shared) changes.push({
       key: entityKey(context, session.part?.apiPath ?? `navigation-overlay:${session.record.theme}:${session.record.slug}`),
       label: __("Navigation.TemplatePart"),
       title: () => session.record.title,
@@ -423,12 +445,12 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
     for (const menu of menus.pending) changes.push({
       key: entityKey(context, "navigation", menu.record.id),
       label: __("CommandPalette.Navigation"),
-      title: () => menu.record.title,
+      title: () => menu.title ?? menu.record.title,
       dirty: () => menus.pending.includes(menu),
       async save() { await menus.save(menu); return true; },
     });
     for (const item of related?.pending ?? []) changes.push({
-      key: `${key}:discussion:${item.key}`,
+      key: entityKey(context, `discussion:${item.key}`),
       label: __("Rows.Discussion"),
       title: () => item.owner.title,
       dirty: () => related!.pending.some((draft) => draft.key === item.key),
@@ -442,7 +464,7 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
       async save() { await globals.save(); return true; },
     });
     for (const field of siteIdentity?.pending ?? []) changes.push({
-      key: `${key}:identity:${field}`,
+      key: entityKey(context, `site-identity:${field}`),
       label: __("SetupPage.SiteTitle"),
       title: () => String(siteIdentity!.get()[field]),
       dirty: () => siteIdentity!.pending.includes(field),
@@ -453,7 +475,7 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   return {
     app,
     pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || overlays.linkedParts.size > 0 || globals.pending ||
-      menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
+      overlays.hasLinkedHistory || menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
     destroy() {
       unregister();
       for (const unsubscribe of subscriptions) unsubscribe?.();
@@ -481,13 +503,15 @@ export function mountApp(
     app = retained.app;
     Object.assign(app.services.data.urls, data.urls);
     app.attach(element);
+    if (data.region?.partHistory && app.services.sharedTemplatePart?.canRefresh)
+      void loadWorkspaceTemplatePart(context, data.region).catch(() => {});
   } else {
     void (async () => {
       try {
         const [catalog, record] = await Promise.all([
           loadCatalog(context.apiBase),
           data.region
-            ? loadRegion(context, data.region)
+            ? (key !== null && data.region.partHistory ? loadWorkspaceTemplatePart : loadRegion)(context, data.region)
             : data.contentId === null
               ? Promise.resolve({ ...emptyPost(data.type.name), commentsOpen: data.type.defaultCommentsOpen ?? true })
               : loadPost(context, data.type.name, data.contentId, data),

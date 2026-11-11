@@ -11,7 +11,9 @@ import { createModuleRegistry } from "../plugins/modules";
 import { createPatternService } from "../patterns/service";
 import { createMediaService } from "../media/service";
 import type { AppServices } from "./services";
-import type { RegionEntityVersion } from "./region";
+import { readRegionEntityVersion, type RegionEntityVersion } from "./region";
+import { emptyPost } from "./post";
+import { findWorkspaceTemplatePart, workspaceTemplatePart, type WorkspaceTemplatePart } from "./workspace-template-part";
 import { createUiStore } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
@@ -35,6 +37,7 @@ export interface OverlaySession {
   readonly app: AppServices;
   savedBody: string;
   savedTitle: string;
+  release?: () => void;
 }
 
 interface TemplatePartSession {
@@ -43,6 +46,7 @@ interface TemplatePartSession {
   readonly historyPath?: string | undefined;
   readonly classicHistoryUrl?: string | undefined;
   entityVersion: RegionEntityVersion | null;
+  readonly shared?: WorkspaceTemplatePart;
 }
 
 export interface TemplatePartRecord {
@@ -73,6 +77,7 @@ export class NavigationOverlays {
   };
   notify = () => { for (const listener of this.listeners) listener(); };
   dirty(session: OverlaySession) {
+    if (session.part?.shared) return session.part.shared.post.isDirty();
     return session.record.title !== session.savedTitle || hasPendingHtml(session.store.state) ||
       JSON.stringify(session.store.canvas.getTree()) !== session.savedBody;
   }
@@ -80,6 +85,7 @@ export class NavigationOverlays {
   get linkedParts() {
     return new Set([...this.partMoves].filter(([move]) => move.applied !== move.saved).map(([, session]) => session));
   }
+  get hasLinkedHistory() { return this.partMoves.size > 0; }
   async open(record: OverlayRecord) {
     this.partRequest?.abort();
     this.show(this.session(record), null);
@@ -108,7 +114,17 @@ export class NavigationOverlays {
     const part = region?.versioned ? region.parts?.find((item) => item.name === name) : null;
     if (!region || !part) return null;
     const existing = this.partSession(name);
-    if (existing) return existing;
+    if (existing && !existing.part?.shared?.canRefresh) return existing;
+    const inWorkspace = existing?.part?.shared ?? (this.root.workspace ? findWorkspaceTemplatePart(this.root.context, part.apiPath) : undefined);
+    const previous = inWorkspace?.post.get().record;
+    if (inWorkspace && !inWorkspace.canRefresh) {
+      const current = inWorkspace.post.get().record;
+      return this.session({ theme: region.theme, slug: `part:${name}`, title: current.title,
+        body: current.body, version: current.version, updatedAt: current.updatedAt }, {
+        name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl,
+        entityVersion: readRegionEntityVersion(current), shared: inWorkspace,
+      });
+    }
     const pending = this.partLoads.get(name);
     if (pending) return pending.result;
     const request = new AbortController();
@@ -116,8 +132,20 @@ export class NavigationOverlays {
       .then((json) => {
         if (request.signal.aborted) return null;
         const { entityVersion, ...record } = json;
-        const session = this.session({ ...record, theme: region.theme, slug: `part:${part.name}`, title: part.label },
-          { name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl, entityVersion });
+        const title = record.title ?? part.label;
+        const initial = { ...emptyPost("region"), ...record, title, status: "published", entityVersion };
+        if (inWorkspace && previous) inWorkspace.refresh(initial, previous);
+        const shared = this.root.workspace ? workspaceTemplatePart(this.root.context, {
+          theme: region.theme, themeName: region.themeName, name, label: title, apiPath: part.apiPath,
+          saved: entityVersion !== null, defaultBody: null, versioned: true, partHistory: true,
+        }, initial, {
+          definitions: [...this.root.store.canvas.codec.definitions.values()],
+          imageDefaultSize: this.root.data.site.imageDefaultSize,
+          bindingModules: this.root.store.canvas.plugins?.bindingModules,
+        }) : undefined;
+        const session = this.session({ ...record, theme: region.theme, slug: `part:${part.name}`, title },
+          { name, apiPath: part.apiPath, historyPath: part.historyPath, classicHistoryUrl: part.classicHistoryUrl, entityVersion,
+            ...(shared && { shared }) });
         this.notify();
         return session;
       }).finally(() => this.partLoads.delete(name));
@@ -144,7 +172,8 @@ export class NavigationOverlays {
   }
   transferPart(name: string, referencePos: number, source: DragSource, targetDoc: PmNode, drop: DropTarget) {
     const session = this.partSession(name);
-    if (!session || !this.root.post.saveLinkedTemplate || this.busy || this.root.post.get().saving) return false;
+    if (!session || !this.root.post.saveLinkedTemplate || this.busy || this.root.post.get().saving ||
+        session.part?.shared?.post.get().saving || session.part?.shared?.linkedToOther(this)) return false;
     const from = this.root.store.canvas;
     const to = session.store.canvas;
     const rootDoc = from.view.state.doc;
@@ -161,6 +190,7 @@ export class NavigationOverlays {
       () => this.root.notices.notify(__("TemplateWorkbench.LinkedHistoryBlocked")), this.notify);
     if (!moved) return false;
     this.partMoves.set(moved, session);
+    session.part?.shared?.trackLinkedChanges(this, () => this.linkedParts.has(session));
     from.view.dispatch(closeHistory(from.view.state.tr));
     to.view.dispatch(closeHistory(to.view.state.tr));
     this.selectListDocument(remove.mapping.map(referencePos), name);
@@ -174,9 +204,10 @@ export class NavigationOverlays {
     const key = `${record.theme}//${record.slug}`;
     let session = this.sessions.get(key);
     if (!session) {
-      const host = document.createElement("div");
+      const shared = part?.shared;
+      const host = shared?.host ?? document.createElement("div");
       const context = this.root.context;
-      const media = createMediaService(context);
+      const media = shared?.canvas.media ?? createMediaService(context);
       const contentType = part ? null : "navigation-overlay";
       const preview = createPreviewClient({ apiBase: context.apiBase, csrf: context.csrf, contentId: null, contentType });
       const updatePreview = () => preview.setContext?.(part ? {
@@ -188,7 +219,7 @@ export class NavigationOverlays {
           body: this.sessions.get(key)?.store.canvas.getTree() ?? record.body },
       });
       updatePreview();
-      const canvas = createCanvas(host, {
+      const canvas = shared?.canvas ?? createCanvas(host, {
         ...(part ? { isIsolatedEditor: true, regionNavigation: true, partContentOnly: true } : {}),
         relatedDiscussions: this.root.store.canvas.relatedDiscussions,
         queryDiscussion: this.root.store.canvas.discussion,
@@ -222,6 +253,20 @@ export class NavigationOverlays {
           metaBoxes: null },
       };
       session = { record, ...(part ? { part } : {}), host, store, app, savedBody: JSON.stringify(canvas.getTree()), savedTitle: record.title };
+      if (shared && part) {
+        const owned = session;
+        const update = () => {
+          const current = shared.post.get().record;
+          part.entityVersion = readRegionEntityVersion(current);
+          owned.record = { ...owned.record, title: current.title, body: current.body,
+            version: current.version, updatedAt: current.updatedAt };
+          this.notify();
+        };
+        const unsubscribePost = shared.post.subscribe(update);
+        const unsubscribeCanvas = shared.subscribe(transaction => { store.notify(transaction); this.notify(); });
+        owned.release = () => { unsubscribeCanvas(); unsubscribePost(); };
+        update();
+      }
       this.sessions.set(key, session);
     }
     return session;
@@ -247,7 +292,11 @@ export class NavigationOverlays {
     this.inlineAnchor = anchor;
     this.focusInlineCanvas = focus;
     if (previous?.part && previous !== session) setTemplatePartContentOnly(previous.store.canvas.view, true);
-    if (session.part) setTemplatePartContentOnly(session.store.canvas.view, anchor !== null);
+    if (session.part) {
+      const { view: partView } = session.store.canvas;
+      setTemplatePartContentOnly(partView, anchor !== null);
+      if (session.part.shared) partView.dispatch(closeHistory(partView.state.tr));
+    }
     this.notify();
   }
   close(restoreFocus = false) {
@@ -299,6 +348,13 @@ export class NavigationOverlays {
     if (this.linkedParts.has(session)) throw new Error(__("TemplateWorkbench.LinkedMove"));
     if (!flushBlockHtml(session.store.canvas.view, session.store.canvas.codec))
       throw new Error(__("Actions.SavingFailed"));
+    if (session.part?.shared) {
+      const outcome = await session.part.shared.post.save("save");
+      if (!outcome.ok) throw new Error(session.part.shared.post.get().conflict
+        ? __("TemplateWorkbench.PartConflict") : outcome.message ?? __("Actions.SavingFailed"));
+      this.root.store.canvas.plugins?.preview.invalidate?.();
+      return;
+    }
     const body = session.store.canvas.getTree();
     const title = session.record.title;
     try {
@@ -350,9 +406,13 @@ export class NavigationOverlays {
     for (const { session, slug, body } of payload) {
       const snapshot = outcome.parts[slug];
       if (!snapshot) throw new Error(__("Actions.SavingFailed"));
-      session.part!.entityVersion = snapshot.entityVersion;
-      session.record = { ...session.record, body: snapshot.body, version: snapshot.version, updatedAt: snapshot.updatedAt };
-      session.savedBody = JSON.stringify(body);
+      const part = session.part!;
+      if (part.shared) part.shared.post.acceptSaved(snapshot, body);
+      else {
+        part.entityVersion = snapshot.entityVersion;
+        session.record = { ...session.record, body: snapshot.body, version: snapshot.version, updatedAt: snapshot.updatedAt };
+        session.savedBody = JSON.stringify(body);
+      }
       const { view } = session.store.canvas;
       if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
     }
@@ -368,6 +428,7 @@ export class NavigationOverlays {
     session.part.entityVersion = restored.entityVersion;
     session.record = { ...session.record, title, body: restored.body, version: restored.version, updatedAt: restored.updatedAt };
     session.store.canvas.setTree(restored.body);
+    session.part.shared?.post.acceptSaved(restored, session.store.canvas.getTree(), title);
     session.savedBody = JSON.stringify(session.store.canvas.getTree());
     session.savedTitle = title;
     session.store.notify();
@@ -398,7 +459,10 @@ export class NavigationOverlays {
     this.partRequest?.abort();
     for (const { request } of this.partLoads.values()) request.abort();
     this.partLoads.clear();
-    for (const session of this.sessions.values()) session.store.canvas.destroy();
+    for (const session of this.sessions.values()) {
+      if (session.part?.shared) session.release?.();
+      else session.store.canvas.destroy();
+    }
     this.sessions.clear();
     this.listeners.clear();
   }

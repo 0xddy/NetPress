@@ -12,6 +12,7 @@ import type { Notices } from "./components/Snackbars";
 import type { EditorPageData } from "./data";
 import type { PostState, PostStore } from "./post";
 import type { UiStore } from "./ui";
+import type { WorkspaceTemplatePart } from "./workspace-template-part";
 
 /** 自动保存的状态（顶栏「正在保存…」）。 */
 export interface AutosaveState {
@@ -59,6 +60,8 @@ export interface AppServices {
   readonly data: EditorPageData;
   readonly context: MountContext;
   readonly workspace?: boolean;
+  readonly sharedTemplatePart?: WorkspaceTemplatePart;
+  readonly sharedNavigation?: boolean;
   readonly notices: Notices;
   readonly announce: (text: string) => void;
   readonly autosave: AutosaveHub;
