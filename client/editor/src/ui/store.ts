@@ -24,8 +24,9 @@ export interface EditorStore {
   readonly media: MediaService;
   /** 当前文档状态。 */
   readonly state: EditorState;
-  /** 画布仍只有 ProseMirror 建立时的占位选区。 */
-  readonly hasInitialSelection: boolean;
+  /** 正文已有作者选中的区块或光标，供画布之外的控件定位。 */
+  readonly hasBlockSelection: boolean;
+  setBlockSelectionActive(active: boolean): void;
   /** 当前主题的预设（异步取回，取回前是空的）。 */
   readonly palette: ThemePalette;
   /** 换一份预设并通知。 */
@@ -45,7 +46,7 @@ export function createStore(
 ): EditorStore {
   const listeners = new Set<(transaction?: Transaction) => void>();
   let palette: ThemePalette = EMPTY_PALETTE;
-  let hasInitialSelection = true;
+  let hasBlockSelection = false;
   return {
     canvas,
     context,
@@ -53,8 +54,13 @@ export function createStore(
     get state() {
       return canvas.view.state;
     },
-    get hasInitialSelection() {
-      return hasInitialSelection;
+    get hasBlockSelection() {
+      return hasBlockSelection;
+    },
+    setBlockSelectionActive(active) {
+      if (hasBlockSelection === active) return;
+      hasBlockSelection = active;
+      for (const listener of listeners) listener();
     },
     get palette() {
       return palette;
@@ -83,7 +89,7 @@ export function createStore(
       return () => listeners.delete(listener);
     },
     notify(transaction) {
-      if (transaction?.selectionSet) hasInitialSelection = false;
+      if (transaction?.selectionSet) hasBlockSelection = true;
       for (const listener of listeners) listener(transaction);
     },
   };

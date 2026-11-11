@@ -87,7 +87,11 @@ export function PostTitle() {
         onCompositionEnd={() => { composing.current = false; onInput(); }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        onFocus={() => { closePostTextHistory(app.store.canvas.view); app.ui.set({ sidebarTab: "post" }); }}
+        onFocus={() => {
+          closePostTextHistory(app.store.canvas.view);
+          app.store.setBlockSelectionActive(false);
+          app.ui.set({ sidebarTab: "post" });
+        }}
       />
     </div>
   );

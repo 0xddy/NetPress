@@ -239,7 +239,6 @@ export function Header({ covered = false, onBack }: {
           aria-keyshortcuts={usesAppleKeyboard() ? "Shift+Meta+," : "Control+Shift+,"}
           pressed={ui.sidebarOpen && ui.notesArea === null}
           aria-expanded={ui.sidebarOpen && ui.notesArea === null}
-          onMouseDown={keep}
           onClick={() => app.ui.set({ notesArea: null, sidebarOpen: ui.notesArea !== null || !ui.sidebarOpen })}
         />}
         <PublishButton />

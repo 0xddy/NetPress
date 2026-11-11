@@ -187,7 +187,7 @@ export function ListView(props: ListViewProps) {
   };
   const cursorEntry = entries[cursor];
   const cursorLocal = cursorEntry && isActive(cursorEntry) ? cursorEntry.local : -1;
-  const selection = props.partEditor && store.hasInitialSelection ? null : selectedRows(rows, state, props.rootId);
+  const selection = props.partEditor && !store.hasBlockSelection ? null : selectedRows(rows, state, props.rootId);
 
   // 折叠其它分支时保留首个目标的完整祖先链，选区不写回画布。
   const collapseOthers = (fromCanvas = false): boolean => {

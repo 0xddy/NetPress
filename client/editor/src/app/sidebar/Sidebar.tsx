@@ -44,9 +44,8 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
       }
       focusOnOpen.current = compact;
       const { view } = app.store.canvas;
-      // ProseMirror keeps a default selection even before the author enters the canvas.
-      const sidebarTab = current.mode === "visual" && (current.sidebarTab === "block" || view.hasFocus()) &&
-        blockTarget(view.state) ? "block" : "post";
+      const sidebarTab = current.mode === "visual" && app.store.hasBlockSelection && blockTarget(view.state)
+        ? "block" : "post";
       app.ui.set({ sidebarOpen: true, notesArea: null, sidebarTab });
     };
     const { events } = app.store.canvas;
@@ -88,7 +87,8 @@ export function Sidebar({ covered = false }: { readonly covered?: boolean } = {}
       target?.focus({ preventScroll: true });
       if (target && view.dom.ownerDocument.activeElement === target) return;
     }
-    if (ui.mode === "visual" && ui.sidebarTab === "block" && blockTarget(view.state) && !view.dom.closest("[inert], [hidden]")) {
+    if (ui.mode === "visual" && ui.sidebarTab === "block" && app.store.hasBlockSelection && blockTarget(view.state) &&
+        !view.dom.closest("[inert], [hidden]")) {
       view.focus();
       if (view.hasFocus()) return;
     }

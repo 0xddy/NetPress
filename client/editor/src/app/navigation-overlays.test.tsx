@@ -306,7 +306,7 @@ it("父模板概览按引用展开共享部件，切换选区时保留独立草�
 });
 
 it("模板插入器和区块选项选择已存部件，替换保持引用 ID 和属性并可撤销", async () => {
-  let onTransaction: ((transaction: Transaction) => void) | undefined;
+  let onTransaction: ((transaction: Transaction) => void) | null = null;
   const { app: original, canvas } = setup([{
     name: "core/template-part", title: "模板组件", category: "theme", icon: "layout",
     content: { kind: "none" },
@@ -327,7 +327,7 @@ it("模板插入器和区块选项选择已存部件，替换保持引用 ID 和
   const initial = treeToDoc(canvas.codec, { v: 1, blocks: [header, ...canvas.getTree().blocks] });
   const { view } = canvas;
   const replace = view.state.tr.replaceWith(0, view.state.doc.content.size, initial.content);
-  view.dispatch(replace.setSelection(NodeSelection.create(replace.doc, 0)).setMeta("addToHistory", false));
+  view.dispatch(replace.setMeta("addToHistory", false));
   const post = createRegionStore({ context: original.context, region, getBody: () => canvas.getTree(),
     initial: { ...emptyPost("region"), title: region.label, status: "published", body: canvas.getTree() } });
   const app: AppServices = {
@@ -338,6 +338,7 @@ it("模板插入器和区块选项选择已存部件，替换保持引用 ID 和
     app.store.notify(transaction);
     if (transaction.docChanged) post.markBodyChanged();
   };
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
   const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ items: [], html: "" }));
   vi.stubGlobal("fetch", fetcher);
   const host = document.createElement("div");

@@ -711,6 +711,77 @@ it("窄屏从概览选择区块并关闭设置后能继续编辑，概览收起�
   expect(mounted.services.post.isDirty()).toBe(false);
 });
 
+it("顶栏插入跟随活动段落，标题与初次打开时追加到正文末尾，空正文替换占位段落", async () => {
+  viewport(390);
+  const fetchDefault = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith("/blocks/bindings")
+      ? Response.json({ items: [] })
+      : fetchDefault(url, init),
+  );
+  const first: Block = { id: "first", type: "core/paragraph", attrs: { text: "第一段" } };
+  const nested: Block = { id: "nested", type: "core/paragraph", attrs: { text: "嵌套首段" } };
+  const sibling: Block = { id: "sibling", type: "core/paragraph", attrs: { text: "嵌套次段" } };
+  const group: Block = { id: "group", type: "core/group", children: [nested, sibling] };
+  const last: Block = { id: "last", type: "core/paragraph", attrs: { text: "末段" } };
+  const restart = (blocks: Block[]) => act(async () => {
+    mounted.destroy();
+    mounted = startApp(host, context, { ...data, type: { ...data.type, supports: ["body", "title"] } },
+      CORE_BLOCKS, { ...emptyPost("posts"), id: 7, body: { v: 1, blocks } });
+  });
+  const canvas = () => mounted.services.store.canvas;
+  const blocks = () => canvas().getTree().blocks;
+  const button = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!;
+  const insertHeading = async () => {
+    const toggle = button(".npe-header__inserter-toggle");
+    await act(async () => toggle.click());
+    await act(async () => button('.npe-inserter-panel [data-key="core/heading"]').click());
+    await act(async () => {
+      await vi.waitFor(() => expect(document.activeElement).toBe(canvas().view.dom));
+    });
+    expect(mounted.services.ui.get().secondary).toBeNull();
+  };
+  const selectParagraph = (id: string) => act(async () => {
+    const { view } = canvas();
+    const { doc, tr } = view.state;
+    const { pos } = findById(doc, id)!;
+    view.focus();
+    view.dispatch(tr.setSelection(TextSelection.create(doc, pos + 1)));
+  });
+  const heading = { id: expect.any(String), type: "core/heading" };
+
+  await restart([first, group, last]);
+  await insertHeading();
+  expect(blocks()).toMatchObject([first, group, last, heading]);
+  const appended = blocks().at(-1)!;
+
+  await selectParagraph(first.id);
+  await act(async () => button(".npe-header__sidebar-toggle").click());
+  await act(async () => button(`.npe-app__sidebar [aria-label="${__("Sidebar.CloseSettings")}"]`).click());
+  expect(document.activeElement).toBe(canvas().view.dom);
+  await insertHeading();
+  expect(blocks()).toMatchObject([first, heading, group, last, appended]);
+  const afterFirst = blocks()[1]!;
+
+  await selectParagraph(nested.id);
+  await insertHeading();
+  expect(blocks()).toMatchObject([first, afterFirst, {
+    id: group.id, children: [nested, heading, sibling],
+  }, last, appended]);
+  const updatedGroup = blocks()[2]!;
+
+  await selectParagraph(nested.id);
+  await act(async () => host.querySelector<HTMLElement>(".npe-post-title")!.focus());
+  await insertHeading();
+  expect(blocks()).toMatchObject([first, afterFirst, updatedGroup, last, appended, heading]);
+
+  await restart([]);
+  expect(canvas().view.state.doc.firstChild?.type.name).toBe("core_paragraph");
+  await insertHeading();
+  expect(canvas().view.state.doc.childCount).toBe(1);
+  expect(blocks()).toMatchObject([heading]);
+});
+
 it("正文与按钮输入按浮动、顶部和手机模式切换工具栏，导航、选区与标题焦点同步", async ({
   onTestFinished,
 }) => {

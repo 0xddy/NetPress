@@ -125,6 +125,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       const focused = document.activeElement;
       // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
       if (focused?.closest(".npe-c-modal, .npe-image-editor, dialog.np-picker[open]")) return;
+      if (view.dom.contains(focused)) store.setBlockSelectionActive(true);
       setTitleFocused(titleHost.contains(focused));
       if (focused === null || titleHost.contains(focused)) {
         setActive(false);

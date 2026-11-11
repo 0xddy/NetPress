@@ -4,6 +4,7 @@
  * 分类面板滑出来时右侧栏自动收起（同 WP：插入器变宽到 630，设置栏让位）。
  */
 import { useCallback, useEffect } from "preact/hooks";
+import { isEmptyParagraph } from "../../canvas/blocks";
 import { insertFocusTarget } from "../../canvas/inserted-block-focus";
 import { groupInsertAt } from "../../canvas/group-appender";
 import { useEditorState } from "../../ui/store";
@@ -19,11 +20,14 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
   const ui = useUi(app.ui);
   const post = usePost(app.post);
   const compact = useViewportMatch("(max-width: 781px)");
-  useEditorState(app.store);
+  const { doc } = useEditorState(app.store);
   const anchoredAt = ui.insertParentId
     ? groupInsertAt(app.store.canvas.view, ui.insertParentId)
     : ui.insertAt;
   const invalidAnchor = ui.insertParentId !== null && anchoredAt === null;
+  // 标题与刚打开的正文没有活动区块。保留空文档首段的替换行为。
+  const emptyBody = doc.childCount === 1 && doc.firstChild !== null && isEmptyParagraph(doc.firstChild);
+  const at = anchoredAt ?? (app.store.hasBlockSelection || emptyBody ? undefined : doc.content.size);
   useEffect(() => {
     if (invalidAnchor) app.ui.set({ secondary: null, insertAt: null });
   }, [invalidAnchor, app]);
@@ -40,7 +44,7 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
     <div class="npe-secondary__fill npe-inserter-panel">
       <InserterLibrary
         store={app.store}
-        at={anchoredAt ?? undefined}
+        at={at}
         tab={ui.inserterTab}
         onTab={(tab: InserterTab) => app.ui.set({ inserterTab: tab })}
         onClose={onClose}
@@ -51,10 +55,19 @@ export function InserterPanel({ onClose }: { readonly onClose: () => void }) {
           open: (at, onInserted) => openTemplatePartInserter(app, at, onInserted),
         } : undefined}
         onInserted={(origin) => {
-          if (compact && (origin || insertFocusTarget(app.store.canvas.view))) {
-            // 插入后焦点交给区块配置。手动收起时才回工具栏入口。
-            app.ui.set({ secondary: null, insertAt: null });
-          } else if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });
+          if (!compact) {
+            if (app.ui.get().insertAt !== null) app.ui.set({ insertAt: null });
+            return;
+          }
+          const { view } = app.store.canvas;
+          const selection = view.state.selection;
+          app.ui.set({ secondary: null, insertAt: null });
+          // 等全屏次栏解除画布的 inert；有配置字段的区块由画布插件接手。
+          if (origin || insertFocusTarget(view)) return;
+          view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
+            if (!view.isDestroyed && view.state.selection.eq(selection) && !view.dom.closest("[inert], [hidden]"))
+              view.focus();
+          });
         }}
         onPanel={onPanel}
       />
