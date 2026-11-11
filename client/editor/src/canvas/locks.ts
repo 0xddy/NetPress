@@ -16,6 +16,11 @@ export interface BlockLock {
 export type TemplateLock = "all" | "insert" | "contentOnly" | false;
 const paragraph = nodeName("core/paragraph");
 
+/** 手风琴条目和标签组的直属外壳由专用命令维护。 */
+export function hasFixedChildren(node: Node | null): boolean {
+  return node?.type.name === "core_accordion_item" || node?.type.name === "core_tabs";
+}
+
 function paragraphs(parent: Node): number {
   let count = 0;
   parent.forEach(child => { if (child.type.name === paragraph) count++; });
@@ -41,10 +46,11 @@ export function templateLockFor(context: EditingContext, parentPos: number | nul
 }
 
 /** 单项显式 true / false 覆盖父容器的模板锁。 */
-export function lockAt(context: EditingContext, pos: number): BlockLock {
+function resolveBlockLock(context: EditingContext, pos: number, includeFixedChildren: boolean): BlockLock {
   const doc = editingDocument(context);
   const node = doc.nodeAt(pos);
   const $pos = doc.resolve(pos);
+  if (includeFixedChildren && hasFixedChildren($pos.parent)) return { move: true, remove: true };
   const parentPos = $pos.depth > 0 ? $pos.before() : null;
   const inherited = templateLockFor(context, parentPos);
   const mode = blockEditingMode(context, pos);
@@ -63,6 +69,10 @@ export function lockAt(context: EditingContext, pos: number): BlockLock {
   };
 }
 
+export function lockAt(context: EditingContext, pos: number): BlockLock {
+  return resolveBlockLock(context, pos, true);
+}
+
 export function canMoveBlock(context: EditingContext, pos: number): boolean {
   return !lockAt(context, pos).move;
 }
@@ -74,6 +84,12 @@ export function canRemoveBlock(context: EditingContext, pos: number): boolean {
 }
 
 export function canInsertChildren(context: EditingContext, parentPos: number | null, types?: readonly NodeType[]): boolean {
+  if (parentPos !== null && hasFixedChildren(editingDocument(context).nodeAt(parentPos))) return false;
+  return canInsertByTemplateLock(context, parentPos, types);
+}
+
+/** 检查作者与编辑模式的锁，供专用命令补齐缺失的标签外壳。 */
+export function canInsertByTemplateLock(context: EditingContext, parentPos: number | null, types?: readonly NodeType[]): boolean {
   if (isTemplatePartContentOnly(context)) {
     if (templateLockFor(context, parentPos) !== false ||
         parentPos !== null && hasExplicitEditingLock(context, parentPos)) return false;
@@ -175,7 +191,7 @@ function addedChildren(before: Node, after: Node): NodeType[] {
 
 function permitsChildren(state: EditorState, parentPos: number | null, before: Node, after: Node): boolean {
   const added = addedChildren(before, after);
-  if (added.length && !canInsertChildren(state, parentPos, added)) return false;
+  if (added.length && !canInsertByTemplateLock(state, parentPos, added)) return false;
   return !isTemplatePartContentOnly(state) || partContentContainer(state, parentPos) ||
     paragraphs(before) === 0 || paragraphs(after) > 0;
 }
@@ -223,7 +239,8 @@ function permitsTransaction(tr: Transaction, state: EditorState): boolean {
       (nextParent?.node.type === parent!.node.type &&
         nextParent.pos === tr.mapping.map(parent!.pos, 1));
     if (parentStayed) {
-      const lock = lockAt(state, old.pos);
+      // 固定外壳按直属结构检查，移动整个条目或标签组时不限制内部位置映射。
+      const lock = resolveBlockLock(state, old.pos, false);
       if (lock.remove && (!sameType || current?.parent !== old.parent)) return false;
       if (
         lock.move &&

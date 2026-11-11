@@ -23,7 +23,9 @@ function AccordionLevelMenu(props: SegmentProps) {
 
 export function FiniteControls(props: SegmentProps) {
   const state = props.store.canvas.view.state;
-  const root = finiteAncestor(state, "tabs") ?? finiteAncestor(state, "accordion");
+  const tabGroup = finiteAncestor(state, "tabs");
+  const accordion = finiteAncestor(state, "accordion");
+  const root = !tabGroup || (accordion && accordion.pos > tabGroup.pos) ? accordion : tabGroup;
   if (!root || props.contentOnly) return null;
   const id = root.node.attrs.id;
   const tabs = root.node.type.name === "core_tabs";

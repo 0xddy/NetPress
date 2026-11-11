@@ -12,7 +12,7 @@ import { findById, newId } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
 import { bindingsOf } from "../bindings/service";
 import { setBlockMarkup } from "./blocks";
-import { canInsertChildren, canMoveBlock, canRemoveBlock } from "./locks";
+import { canInsertByTemplateLock, canInsertChildren, canMoveBlock, canRemoveBlock, hasFixedChildren } from "./locks";
 import { blockEditingMode, editingDocument, templateEditingLock, type EditingContext } from "./editing-mode";
 
 interface LocalState { readonly open: ReadonlyMap<string, boolean>; readonly tabs: ReadonlyMap<string, number> }
@@ -67,7 +67,18 @@ export function finiteAttrs(id: string, patch: Record<string, unknown>): Command
     const target = findById(state.doc, id);
     if (!target || view?.editable === false || finiteBlocked(state, target.pos)) return false;
     if (Object.keys(patch).some(key => bindingsOf(target.node)[key])) return false;
-    dispatch?.(setBlockMarkup(closeHistory(state.tr), target.pos, { ...target.node.attrs, ...patch }));
+    if (dispatch) {
+      const tr = setBlockMarkup(closeHistory(state.tr), target.pos, { ...target.node.attrs, ...patch });
+      const level = patch.headingLevel;
+      if (is(target.node, "accordion") && typeof level === "number") {
+        target.node.forEach((item, itemOffset) => item.forEach((heading, headingOffset) => {
+          const pos = target.pos + itemOffset + headingOffset + 2;
+          if (is(heading, "accordion-heading") && heading.attrs.level !== level && !bindingsOf(heading).level && !finiteBlocked(state, pos))
+            setBlockMarkup(tr, pos, { ...heading.attrs, level });
+        }));
+      }
+      dispatch(tr);
+    }
     return true;
   };
 }
@@ -107,7 +118,7 @@ export function finiteTemplate(schema: Schema, name: string, attrs?: Record<stri
   if (name === "core/tabs") return make("tabs", [make("tab-list", [schema.nodes[TAB_LABEL]!.create(), schema.nodes[TAB_LABEL]!.create()]), make("tab-panels", [panel(), panel()])], attrs ?? undefined);
   return null;
 }
-export type FiniteAction = "add" | "remove" | "before" | "after";
+export type FiniteAction = "add" | "insert-after" | "remove" | "before" | "after";
 /** 标签和正文按身份一起移动；一次替换产生一笔撤销，未知属性与绑定随原节点保留。 */
 export function finiteStructure(id: string, action: FiniteAction): Command {
   return (state, dispatch, view) => {
@@ -119,10 +130,19 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
     const children: Node[] = []; root.forEach(child => children.push(child));
     let listIndex = children.findIndex(child => is(child, "tab-list"));
     let panelsIndex = children.findIndex(child => is(child, "tab-panels"));
-    if (tabs && (!children[listIndex] || !children[panelsIndex])) {
-      if (action !== "add" || !canInsertChildren(state, target.pos)) return false;
-      if (listIndex < 0) { listIndex = children.length; children.push(state.schema.nodes[nodeName("core/tab-list")]!.create({ id: newId() })); }
-      if (panelsIndex < 0) { panelsIndex = children.length; children.push(state.schema.nodes[nodeName("core/tab-panels")]!.create({ id: newId() })); }
+    const adding = action === "add" || action === "insert-after";
+    const completing = tabs && (listIndex < 0 || panelsIndex < 0);
+    if (completing) {
+      if (!adding || !canInsertByTemplateLock(state, target.pos)) return false;
+      if (listIndex < 0) {
+        listIndex = panelsIndex < 0 ? children.length : panelsIndex;
+        children.splice(listIndex, 0, state.schema.nodes[nodeName("core/tab-list")]!.create({ id: newId() }));
+        if (panelsIndex >= 0) panelsIndex++;
+      }
+      if (panelsIndex < 0) {
+        panelsIndex = listIndex + 1;
+        children.splice(panelsIndex, 0, state.schema.nodes[nodeName("core/tab-panels")]!.create({ id: newId() }));
+      }
     }
     const list = children[listIndex]; const panels = children[panelsIndex];
     if (tabs && bindingsOf(list!).tabs) return false;
@@ -137,10 +157,10 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
     if (index < 0) index = Math.max(0, items.length - 1);
     const containerPos = tabs ? target.pos + 1 + children.slice(0, panelsIndex).reduce((sum, n) => sum + n.nodeSize, 0) : target.pos;
     const itemPos = containerPos + 1 + items.slice(0, index).reduce((sum, n) => sum + n.nodeSize, 0);
-    if (action === "add") {
-      if (!canInsertChildren(state, tabs && !target.node.content.eq(Fragment.fromArray(children)) ? target.pos : containerPos)) return false;
+    if (adding) {
+      if (!completing && !canInsertChildren(state, containerPos)) return false;
       const item = tabs ? state.schema.nodes[nodeName("core/tab-panel")]!.create({ id: newId() }, state.schema.nodes[nodeName("core/paragraph")]!.create()) : finiteTemplate(state.schema, "core/accordion-item")!;
-      const insertIndex = Math.min(index + 1, items.length);
+      const insertIndex = action === "add" ? items.length : Math.min(index + 1, items.length);
       items.splice(insertIndex, 0, item); if (tabs) labels.splice(insertIndex, 0, state.schema.nodes[TAB_LABEL]!.create()); index = insertIndex;
     } else if (action === "remove") {
       if ((tabs && items.length <= 1) || !items[index] || !canRemoveBlock(state, itemPos) || !canInsertChildren(state, containerPos)) return false;
@@ -161,7 +181,7 @@ export function finiteStructure(id: string, action: FiniteAction): Command {
       replacement = root.type.create({ ...root.attrs, activeTabIndex }, children);
     } else replacement = root.copy(Fragment.fromArray(items));
     if (dispatch) {
-      const tr = closeHistory(state.tr).replaceWith(target.pos, target.pos + root.nodeSize, replacement).setMeta("finiteStructure", true);
+      const tr = closeHistory(state.tr).replaceWith(target.pos, target.pos + root.nodeSize, replacement).setMeta("finiteStructure", id);
       if (tabs) tr.setMeta(finiteKey, { tab: id, index });
       const focus = tabs ? target.pos + 2 + children.slice(0, listIndex).reduce((sum, n) => sum + n.nodeSize, 0) + labels.slice(0, index).reduce((sum, n) => sum + n.nodeSize, 0) + 1 : target.pos + 1 + items.slice(0, index).reduce((sum, n) => sum + n.nodeSize, 0) + 2;
       tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(focus, tr.doc.content.size))));
@@ -231,13 +251,20 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
         return DecorationSet.create(state.doc, decorations);
       },
       handleClick(view, pos, event) {
-        const target = event.target instanceof Element ? event.target : null;
-        if (!target?.closest('[role="tab"]')) return false;
-        const $pos = view.state.doc.resolve(pos);
-        for (let d = $pos.depth; d > 0; d--) if (is($pos.node(d), "tabs")) {
-          const listDepth = d + 1;
-          selectFiniteTab($pos.node(d).attrs.id, $pos.index(listDepth))(view.state, view.dispatch, view); break;
+        const label = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="tab"]') : null;
+        if (!label || event.shiftKey) return false;
+        const { state } = view;
+        const $label = state.doc.resolve(view.posAtDOM(label, 0));
+        if ($label.parent.type.name !== TAB_LABEL) return false;
+        if (view.editable && label.isContentEditable) {
+          // 切换预览和安放光标共用选区，避免先更新装饰时恢复到旧位置。
+          const caret = Math.max($label.start(), Math.min(pos, $label.end()));
+          view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, caret)).setMeta("addToHistory", false));
+          view.focus();
+          return true;
         }
+        const tabs = $label.node($label.depth - 2);
+        selectFiniteTab(tabs.attrs.id, $label.index($label.depth - 1))(state, view.dispatch, view);
         return false;
       },
       handleKeyDown(view, event) {
@@ -252,7 +279,7 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
         if (is(parent, "accordion-heading")) return true;
         if (parent.type.name === TAB_LABEL) {
           const root = finiteAncestor(state, "tabs");
-          if (root && state.selection.$from.parentOffset === parent.content.size) finiteStructure(root.node.attrs.id, "add")(state, view.dispatch, view);
+          if (root && state.selection.$from.parentOffset === parent.content.size) finiteStructure(root.node.attrs.id, "insert-after")(state, view.dispatch, view);
           return true;
         }
         if (parent.type.name !== DETAILS_SUMMARY) return false;
@@ -269,6 +296,11 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
       state.doc.descendants((node, pos) => {
         if (!["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name))) return;
         const next = findById(tr.doc, node.attrs.id)?.node;
+        if (!history && next?.type === node.type && hasFixedChildren(node) && tr.getMeta("finiteStructure") !== node.attrs.id &&
+            (node.childCount !== next.childCount || node.content.content.some((child, index) => {
+              const after = next.child(index);
+              return after.type !== child.type || after.attrs.id !== child.attrs.id;
+            }))) allowed = false;
         // 保留仍存在的标签组的最后一个面板；整组删除、旧空容器和历史恢复仍可用。
         if (!history && next && is(node, "tabs") && is(next, "tabs") && hasTabPanels(node) && !hasTabPanels(next)) allowed = false;
         if (next && !node.content.eq(next.content) && finiteBlocked(state, pos)) allowed = false;

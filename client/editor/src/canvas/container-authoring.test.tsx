@@ -7,7 +7,7 @@ import { __ } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { closeHistory, undo, undoDepth } from "prosemirror-history";
-import { NodeSelection, type Command } from "prosemirror-state";
+import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { expect, it, vi } from "vitest";
 import canonicalAuthoring from "../../../../src/NetPress.Blocks/Core/authoring-supports.json";
 import { layoutStyle } from "../schema/layout";
@@ -24,6 +24,7 @@ import { CoverSegment } from "../toolbar/CoverControls";
 import { createStore } from "../ui/store";
 import { blockTarget, definitionOf, setBlockAttrs } from "./blocks";
 import { createCanvas } from "./create";
+import { canInsertChildren, canMoveBlock, canRemoveBlock } from "./locks";
 
 it("容器、八类共享作者、图库表格与查询七块整场景：默认提示、双轴兼容、比例高度历史、布局隔离及真实样式往返", async () => {
   const host = document.body.appendChild(document.createElement("div"));
@@ -1235,7 +1236,7 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
     const finite = createCanvas(finiteHost, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [
       { id: "finite-details", type: "core/details", attrs: { summary: "摘要", allowedBlocks: ["core/paragraph"] }, children: [{ id: "finite-details-body", type: "core/paragraph", attrs: { text: "正文" } }] },
       { id: "finite-tabs", type: "core/tabs", children: [{ id: "finite-list", type: "core/tab-list", attrs: { tabs: [{ label: "第一项" }, { label: "第二项" }] } }, { id: "finite-panels", type: "core/tab-panels", children: [{ id: "finite-first", type: "core/tab-panel", attrs: { label: "第一项" }, children: [{ id: "finite-one-body", type: "core/paragraph", attrs: { text: "第一正文" } }] }, { id: "finite-second", type: "core/tab-panel", attrs: { label: "第二项" }, children: [{ id: "finite-two-body", type: "core/paragraph", attrs: { text: "第二正文" } }] }] }] },
-      { id: "finite-accordion", type: "core/accordion", attrs: { backgroundImage: { url: "/finite.jpg", id: 3 }, backgroundSize: "contain", backgroundPosition: "25% 75%", backgroundRepeat: "no-repeat", backgroundAttachment: "fixed" }, children: [{ id: "finite-item", type: "core/accordion-item", children: [{ id: "finite-item-heading", type: "core/accordion-heading", attrs: { title: "标题" } }, { id: "finite-item-panel", type: "core/accordion-panel", attrs: { allowedBlocks: [] }, children: [{ id: "finite-panel-existing", type: "core/paragraph", attrs: { text: "已有限制正文" } }] }] }] },
+      { id: "finite-accordion", type: "core/accordion", attrs: { backgroundImage: { url: "/finite.jpg", id: 3 }, backgroundSize: "contain", backgroundPosition: "25% 75%", backgroundRepeat: "no-repeat", backgroundAttachment: "fixed" }, children: [{ id: "finite-item", type: "core/accordion-item", children: [{ id: "finite-item-heading", type: "core/accordion-heading", attrs: { title: "标题", level: 3 } }, { id: "finite-item-panel", type: "core/accordion-panel", attrs: { allowedBlocks: [] }, children: [{ id: "finite-panel-existing", type: "core/paragraph", attrs: { text: "已有限制正文" } }] }] }] },
     ] } });
     try {
       const details = findById(finite.view.state.doc, "finite-details")!;
@@ -1254,6 +1255,18 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       expect(accordionElement.style.backgroundAttachment).toBe("fixed");
       const summary = finiteHost.querySelector("summary");
       const before = JSON.stringify(finite.getTree());
+      for (const id of ["finite-list", "finite-panels", "finite-item-heading", "finite-item-panel"]) {
+        const { pos, node } = findById(finite.view.state.doc, id)!;
+        expect(canMoveBlock(finite.view.state, pos)).toBe(false);
+        expect(canRemoveBlock(finite.view.state, pos)).toBe(false);
+        finite.view.dispatch(finite.view.state.tr.delete(pos, pos + node.nodeSize));
+        expect(JSON.stringify(finite.getTree())).toBe(before);
+      }
+      const fixedTabs = findById(finite.view.state.doc, "finite-tabs")!;
+      expect(canInsertChildren(finite.view.state, fixedTabs.pos)).toBe(false);
+      const fixedList = findById(finite.view.state.doc, "finite-list")!;
+      finite.view.dispatch(finite.view.state.tr.insert(fixedList.pos, fixedList.node.type.create({ id: "duplicate-list" })));
+      expect(JSON.stringify(finite.getTree())).toBe(before);
       toggleFinite("finite-details")(finite.view.state, finite.view.dispatch, finite.view);
       selectFiniteTab("finite-tabs", 1)(finite.view.state, finite.view.dispatch, finite.view);
       expect(JSON.stringify(finite.getTree())).toBe(before);
@@ -1263,6 +1276,18 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       expect(moved.children![1]!.children!.map(item => item.id)).toEqual(["finite-second", "finite-first"]);
       expect(moved.attrs!.activeTabIndex).toBe(1);
       expect(moved.children![0]!.attrs!.tabs).toEqual([{ label: "第二项" }, { label: "第一项" }]);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(JSON.stringify(finite.getTree())).toBe(before);
+      selectFiniteTab("finite-tabs", 0)(finite.view.state, finite.view.dispatch, finite.view);
+      expect(finiteStructure("finite-tabs", "add")(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      expect(finite.getTree().blocks[1]!.children![0]!.attrs!.tabs).toEqual([{ label: "第一项" }, { label: "第二项" }, { label: "" }]);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      selectFiniteTab("finite-tabs", 0)(finite.view.state, finite.view.dispatch, finite.view);
+      const labelList = findById(finite.view.state.doc, "finite-list")!;
+      const labelEnd = labelList.pos + 2 + labelList.node.firstChild!.content.size;
+      finite.view.dispatch(finite.view.state.tr.setSelection(TextSelection.create(finite.view.state.doc, labelEnd)));
+      finite.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(finite.getTree().blocks[1]!.children![0]!.attrs!.tabs).toEqual([{ label: "第一项" }, { label: "" }, { label: "第二项" }]);
       expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
       expect(JSON.stringify(finite.getTree())).toBe(before);
       expect(finiteDefaultTab("finite-second", true)(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
@@ -1290,10 +1315,21 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
       expect(finiteAttrs("finite-accordion", { autoclose: true })(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
       expect(finite.view.state.selection).toMatchObject({ from: accordion.pos, node: { attrs: { id: "finite-accordion", autoclose: true } } });
       expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(finiteAttrs("finite-accordion", { headingLevel: 4 })(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      expect(findById(finite.view.state.doc, "finite-item-heading")!.node.attrs.level).toBe(4);
+      expect(undo(finite.view.state, finite.view.dispatch)).toBe(true);
+      expect(findById(finite.view.state.doc, "finite-item-heading")!.node.attrs.level).toBe(3);
       finite.view.setProps({ editable: () => false });
       expect(finiteStructure("finite-tabs", "add")(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
       expect(finiteAttrs("finite-tabs", { activeTabIndex: 1 })(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
       expect(finiteDefaultTab("finite-second", true)(finite.view.state, finite.view.dispatch, finite.view)).toBe(false);
+      finite.view.setProps({ editable: () => true });
+      const panels = finite.getTree().blocks[1]!.children![1]!;
+      finite.setTree({ v: 1, blocks: [{ id: "legacy-tabs", type: "core/tabs", children: [panels] }] });
+      expect(finiteStructure("legacy-tabs", "add")(finite.view.state, finite.view.dispatch, finite.view)).toBe(true);
+      const completed = finite.getTree().blocks[0]!.children!;
+      expect(completed.map(block => block.type)).toEqual(["core/tab-list", "core/tab-panels"]);
+      expect(completed[1]!.children!.slice(0, 2)).toEqual(panels.children);
     } finally { finite.destroy(); finiteHost.remove(); }
     const serialized = JSON.stringify(canvas.getTree());
     visitorFiniteNavigation();

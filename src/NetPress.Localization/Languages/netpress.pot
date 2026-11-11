@@ -9364,7 +9364,7 @@ msgstr ""
 msgid "Finite.DetailsDescription"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:202
+#: client/editor/src/canvas/finite.ts:222
 msgid "Finite.HeadingPlaceholder"
 msgstr ""
 
@@ -9373,19 +9373,19 @@ msgid "Finite.IconPosition"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:1232
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemAdd"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemRemove"
 msgstr ""
 
@@ -9427,23 +9427,23 @@ msgstr ""
 msgid "Finite.ShowIcon"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:201
+#: client/editor/src/canvas/finite.ts:221
 msgid "Finite.SummaryHelp"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:201
+#: client/editor/src/canvas/finite.ts:221
 msgid "Finite.SummaryPlaceholder"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.TabAdd"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.TabAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.TabBefore"
 msgstr ""
 
@@ -9477,11 +9477,11 @@ msgstr ""
 msgid "Finite.TabPanelsDescription"
 msgstr ""
 
-#: client/editor/src/toolbar/FiniteControls.tsx:34
+#: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.TabRemove"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:226
+#: client/editor/src/canvas/finite.ts:246
 msgid "Finite.TabTitle"
 msgstr ""
 

@@ -1250,8 +1250,9 @@ export function buildSchema(definitions: readonly BlockDefinition[], topLevelBlo
   if (definitions.some(d => d.name === "core/tab-list")) nodes[TAB_LABEL] = {
     attrs: { extra: { default: null } }, content: "inline*", selectable: false, defining: true, isolating: true,
     marks: Object.keys(MARKS).filter(name => name !== "link").join(" "),
-    parseDOM: [{ tag: ".wp-block-tab-list > button" }],
-    toDOM: () => ["button", { type: "button", role: "tab", class: "wp-block-tab-list__tab" }, 0],
+    parseDOM: [{ tag: ".wp-block-tab-list > :is(button, [role='tab'])" }],
+    // 作者画布需要文字光标，访客按钮由服务端单独渲染。
+    toDOM: () => ["div", { role: "tab", class: "wp-block-tab-list__tab" }, 0],
   };
   if (definitions.some(d => d.name === "core/file")) for (const [name, button] of [[FILE_NAME, false], [FILE_DOWNLOAD, true]] as const) nodes[name] = {
     content: "inline*", selectable: false, defining: true, isolating: true,
