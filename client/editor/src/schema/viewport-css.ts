@@ -7,6 +7,7 @@ import type { BlockDefinition } from "./definitions";
 import { dimensionStyle } from "./dimensions";
 import { scopedElements } from "./elements";
 import {
+  authoredFlowMargins,
   blockGapAxesStyle,
   blockGapValue,
   buttonGapStyle,
@@ -18,6 +19,7 @@ import {
   layoutStyle,
   readGridSpan,
 } from "./layout";
+import { LAYOUT_PREVIEW_CLASS, isPreviewLayoutProperty } from "./layout-preview";
 import { shadowCss } from "./shadow";
 import { SPACING_SIDES, spacingAttrs, spacingNames } from "./spacing";
 import { typographyStyle, type FluidTypography } from "./typography";
@@ -138,6 +140,10 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
     const inherited = typography?.split(";").map(item => item.slice(0, item.indexOf(":")) + ":inherit") ?? [];
     if (colors?.split(";").some(item => item.startsWith("color:"))) inherited.push("color:inherit");
     if (inherited.length) rules.push({ selector: `${selector} > .npe-post-leaf__body > :first-child`, css: inherited.join(";") });
+    const margins = declarations(spacing);
+    const resets = ["top", "bottom"].filter(side => margins.has(`margin-${side}`))
+      .map(side => `--npe-query-title-margin-${side}:0px`);
+    if (resets.length) rules.push({ selector, css: resets.join(";") });
   }
   if (definition.attributes.elements || definition.supports?.elementColors?.length) {
     const elements = scopedElements(attrs.elements);
@@ -232,7 +238,7 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
     const left = spacingReference(axes.left);
     if (supports.layout && (effective?.type == null || effective.type === "default" || effective.type === "constrained")) {
       const row = buttonGapValue(top);
-      if (row !== null) rules.push({ selector: `${container}>*`, css: `--np-parent-block-gap:${row}` });
+      if (row !== null) rules.push({ selector: `${container}>*`, css: `--np-parent-block-gap:${row};${authoredFlowMargins(true)}` });
     } else {
       const css = buttonGapStyle({ top, left }, definition.name === "core/gallery");
       if (css) rules.push({ selector: container, css });
@@ -339,7 +345,11 @@ export function viewportStyleCss(definition: BlockDefinition, attrs: Attrs, sett
       const selector = rule.scopedElements
         ? rule.selector.replaceAll(root, `${prefix}.${className}`)
         : prefix + rule.selector.replaceAll(root, `.${className}`);
-      return `${selector}{${body}}`;
+      const layout = LAYOUT_PREVIEW_CLASS[definition.name] && rule.selector === root
+        ? body.split(";").filter(entry => isPreviewLayoutProperty(entry.split(":")[0]!)).join(";")
+        : "";
+      const preview = layout ? `${prefix}[data-npe-layout-preview="${className}"]{${layout}}` : "";
+      return `${selector}{${body}}${preview}`;
     }).join("");
     if (!viewport || !css) return css;
     const condition = viewport === "@mobile" ? `width <= ${mobile}` :

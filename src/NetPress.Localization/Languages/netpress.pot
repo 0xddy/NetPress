@@ -5530,7 +5530,7 @@ msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: client/editor/src/canvas/views/post-leaf.tsx:329
+#: client/editor/src/canvas/views/post-leaf.tsx:336
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:37
 #: client/npui/src/behaviors/media-library.ts:790
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
@@ -11521,7 +11521,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:419
 #: client/editor/src/canvas/views/image.ts:403
 #: client/editor/src/canvas/views/image.ts:432
-#: client/editor/src/canvas/views/post-leaf.tsx:334
+#: client/editor/src/canvas/views/post-leaf.tsx:341
 #: client/editor/src/canvas/views/site-logo.ts:46
 #: client/editor/src/canvas/views/site-logo.ts:79
 #: client/editor/src/canvas/views/site-logo.ts:101
@@ -16953,11 +16953,11 @@ msgstr ""
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:218
+#: client/editor/src/canvas/views/plugin.tsx:245
 msgid "Plugin.LoadingTheEditorModule"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:167
+#: client/editor/src/canvas/views/plugin.tsx:171
 msgid "Plugin.Plugin"
 msgstr ""
 
@@ -18466,7 +18466,7 @@ msgstr ""
 msgid "PostDateSettings.Transform"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:69
+#: client/editor/src/canvas/views/post-leaf.tsx:70
 msgid "PostExcerpt.ExcerptText"
 msgstr ""
 
@@ -18537,7 +18537,7 @@ msgstr ""
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:59
+#: client/editor/src/canvas/views/post-leaf.tsx:60
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
@@ -18564,7 +18564,7 @@ msgstr ""
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:61
+#: client/editor/src/canvas/views/post-leaf.tsx:62
 msgid "PostLeafSettings.MoreText"
 msgstr ""
 
@@ -18573,14 +18573,14 @@ msgstr ""
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:71
-#: client/editor/src/canvas/views/post-leaf.tsx:274
+#: client/editor/src/canvas/views/post-leaf.tsx:72
+#: client/editor/src/canvas/views/post-leaf.tsx:281
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:472
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:69
-#: client/editor/src/canvas/views/post-leaf.tsx:254
+#: client/editor/src/canvas/views/post-leaf.tsx:70
+#: client/editor/src/canvas/views/post-leaf.tsx:261
 msgid "PostLeafSettings.NoTitle"
 msgstr ""
 
@@ -20361,7 +20361,7 @@ msgstr ""
 msgid "ReadMore.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:59
+#: client/editor/src/canvas/views/post-leaf.tsx:60
 #: client/editor/src/schema/definitions.ts:1602
 #: client/editor/src/schema/schema.ts:404
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:794

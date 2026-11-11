@@ -351,11 +351,13 @@ export function layoutStyle(
   };
   const left = padding("Left");
   const right = padding("Right");
+  const authoredGap = definition.supports.blockGap ? blockGapValue(attrs) : null;
   const gap =
-    (definition.supports.blockGap ? blockGapValue(attrs) : null) ??
+    authoredGap ??
     defaultGap ??
     "var(--np-style-block-gap,1.2rem)";
-  const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|");
+  const signature = [mode, content ?? "", wide ?? "", justify, gap, left, right].join("|") +
+    (authoredGap !== null ? "|authored-gap" : "");
   const className = layoutClassName(signature);
   let css = `.${className}>*{--np-parent-block-gap:${gap};`;
   if (mode === "constrained") {
@@ -365,8 +367,12 @@ export function layoutStyle(
     css += `--np-parent-margin-right:${justify === "right" ? "0" : "auto"};`;
     css += `--np-parent-padding-left:${left};--np-parent-padding-right:${right};`;
   }
-  return { className, mode: mode === "default" ? "flow" : mode, css: css + "}" };
+  return { className, mode: mode === "default" ? "flow" : mode, css: css + authoredFlowMargins(authoredGap !== null) + "}" };
 }
+
+export const authoredFlowMargins = (authored: boolean): string => authored
+  ? "--np-parent-flow-margin-start:var(--np-flow-first-child-margin,var(--np-parent-block-gap));--np-parent-flow-margin-end:0px"
+  : "--np-parent-flow-margin-start:initial;--np-parent-flow-margin-end:initial";
 
 function layoutClassName(signature: string): string {
   return `np-layout-${btoa(signature).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_")}`;

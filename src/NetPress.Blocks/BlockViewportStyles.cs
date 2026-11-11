@@ -275,7 +275,7 @@ internal static partial class BlockViewportStyles
             if (supports.Layout && (Text(effective, "type") is null or "default" or "constrained"))
             {
                 if (BlockLayout.Spacing(top) is { } row)
-                    rules.Add(new Rule(container + ">*", "--np-parent-block-gap:" + row));
+                    rules.Add(new Rule(container + ">*", "--np-parent-block-gap:" + row + ";" + BlockLayout.AuthoredFlowMargins(true)));
             }
             else
             {

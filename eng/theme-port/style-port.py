@@ -421,7 +421,17 @@ def compile_node(node: dict, selectors: list[str], settings: dict, root=False, n
                 targets = [":where(" + ",".join(targets) + ")"]
         output += compile_node(style, targets, settings, native=("element" if root and element != "button" else None))
     for block, style in node.get("blocks", {}).items():
-        output += compile_node(style, descendants(None if root else selectors, block_selectors(block)), settings, native=(block if root and block in NATIVE_BLOCKS else None))
+        targets = descendants(None if root else selectors, block_selectors(block))
+        output += compile_node(style, targets, settings, native=(block if root and block in NATIVE_BLOCKS else None))
+        if root and block in ("core/comment-author-name", "core/comment-content"):
+            spacing = declarations(style)
+            # 原版主题间距由显式组间距、首尾子项规则和作者区块间距覆盖。
+            flow = {}
+            if "margin-top" in spacing:
+                flow["margin-top"] = f"var(--np-parent-flow-margin-start,var(--np-flow-first-child-margin,{spacing['margin-top']}))"
+            if "margin-bottom" in spacing:
+                flow["margin-bottom"] = f"var(--np-parent-flow-margin-end,var(--np-flow-last-child-margin,{spacing['margin-bottom']}))"
+            output += rule([":where(.is-layout-flow,.is-layout-constrained)>" + target for target in targets], flow)
     if not root:
         for name, style in node.get("variations", {}).items():
             output += compile_node(style, [s + ".is-style-" + name for s in selectors], settings, button=(button or native == "core/button"))
@@ -485,6 +495,7 @@ BASE_CSS = """/* 布局和可访问性基线；设计值由可切换的 theme st
 body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 *,*::before,*::after{box-sizing:inherit}
 :where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
+.np-comment-content>p{margin-block:revert}
 :where(.np-query-no-results)>p{margin-block:1em}
 :where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
@@ -538,7 +549,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.24",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.25",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],

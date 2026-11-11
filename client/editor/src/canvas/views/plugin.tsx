@@ -16,6 +16,10 @@ import { blockEditProps } from "../../plugins/props";
 import { ModuleSlot } from "../../plugins/ModuleSlot";
 import { forgetModuleFailure, moduleFailed } from "../../plugins/module-errors";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { flexItemStyle, readGridSpan } from "../../schema/layout";
+import { LAYOUT_PREVIEW_CLASS, isPreviewLayoutProperty } from "../../schema/layout-preview";
+import { spacingAttrs } from "../../schema/spacing";
+import { viewportStyleClass } from "../../schema/viewport-css";
 import type { Codec } from "../../serialize/json";
 import { el, inChrome } from "./chrome";
 import type { ViewContext } from "./types";
@@ -196,6 +200,29 @@ export class PluginBlockView implements NodeView {
     if (this.previewSuspended) return;
     const state = this.state();
     this.dom.dataset.state = state;
+    const layoutClass = LAYOUT_PREVIEW_CLASS[this.definition.name];
+    if (layoutClass) {
+      const attrs = this.node.attrs;
+      const customCss = this.definition.attributes.customCss && attrs.customCss;
+      // 自定义选择器的间距仍由原渲染元素承载。
+      const customMargin = typeof customCss === "string" && /(?:^|[;{])\s*margin(?:-[a-z-]+)?\s*:/i.test(customCss);
+      const plainPreview = !customMargin && (state === "preview" || state === "static");
+      this.dom.classList.toggle(layoutClass, plainPreview);
+      this.dom.style.cssText = plainPreview
+        ? [spacingAttrs(this.definition, attrs, true).style?.split(";")
+            .filter(entry => isPreviewLayoutProperty(entry.split(":")[0]!)).join(";"),
+          flexItemStyle(attrs.flexItem)].filter(Boolean).join(";")
+        : "";
+      const previousGrid = this.dom.dataset.npePreviewGrid;
+      if (previousGrid) this.dom.classList.remove(previousGrid);
+      const grid = plainPreview && readGridSpan(attrs.gridSpan, attrs.gridPosition);
+      if (grid) {
+        this.dom.classList.add(grid.className);
+        this.dom.dataset.npePreviewGrid = grid.className;
+      } else delete this.dom.dataset.npePreviewGrid;
+      if (plainPreview) this.dom.dataset.npeLayoutPreview = viewportStyleClass(this.definition, attrs) ?? "";
+      else delete this.dom.dataset.npeLayoutPreview;
+    }
     const plugins = this.context.plugins;
     if (state === "static" || !plugins) {
       const initialHtml = this.options.initialHtml?.(this.node);

@@ -300,7 +300,8 @@ public sealed class BlockLayoutTests
         Assert.Contains("--np-style-block-gap:var(--np-spacing-roomy)", cssResponse.Body, StringComparison.Ordinal);
         Assert.Contains("--np-spacing-roomy:3rem", inlineCss + cssResponse.Body, StringComparison.Ordinal);
         Assert.Contains("margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))", cssResponse.Body, StringComparison.Ordinal);
-        Assert.Contains(">:first-child{margin-block-start:0}", cssResponse.Body, StringComparison.Ordinal);
+        Assert.Contains(">:first-child{--np-flow-first-child-margin:0px;margin-block-start:0}", cssResponse.Body, StringComparison.Ordinal);
+        Assert.Contains(">:last-child{--np-flow-last-child-margin:0px;margin-block-end:0}", cssResponse.Body, StringComparison.Ordinal);
         Assert.Contains(".is-layout-constrained>.alignwide{max-width:var(--np-parent-wide,var(--np-layout-wide,none))}", cssResponse.Body, StringComparison.Ordinal);
         Assert.Contains("margin-left:calc(var(--np-parent-padding-left,0px)*-1)!important", cssResponse.Body, StringComparison.Ordinal);
         Assert.Contains("margin-right:calc(var(--np-parent-padding-right,0px)*-1)!important", cssResponse.Body, StringComparison.Ordinal);
@@ -331,6 +332,16 @@ public sealed class BlockLayoutTests
             Assert.EndsWith("}", rule, StringComparison.Ordinal);
             var declarations = rule[(rule.IndexOf('{') + 1)..^1].Split(';', StringSplitOptions.RemoveEmptyEntries);
             var wanted = new List<string> { "--np-parent-block-gap:" + appearance.Gap };
+            if (appearance.Gap == DefaultGap)
+            {
+                wanted.Add("--np-parent-flow-margin-start:initial");
+                wanted.Add("--np-parent-flow-margin-end:initial");
+            }
+            else
+            {
+                wanted.Add("--np-parent-flow-margin-start:var(--np-flow-first-child-margin,var(--np-parent-block-gap))");
+                wanted.Add("--np-parent-flow-margin-end:0px");
+            }
             if (appearance.Mode == "constrained")
             {
                 wanted.AddRange([

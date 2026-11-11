@@ -35,10 +35,16 @@
 }
 
 .npe-app .npe-query-template .np-post-title {
-  margin-block: 0.83em;
   color: inherit;
   font-weight: 400;
   line-height: var(--npa-wp-canvas-title-line-height);
+}
+
+/* 未设布局的查询项沿用语义标题的浏览器间距。画布中的作者间距仍由可选中的外层承担。 */
+.npe-canvas .np-post-template > .npe-query-template__active > .npe-post-leaf.np-post-title >
+  .npe-post-leaf__body > :is(h1, h2, h3, h4, h5, h6, p) {
+  margin-block-start: var(--npe-query-title-margin-top, revert);
+  margin-block-end: var(--npe-query-title-margin-bottom, revert);
 }
 
 .npe-app .npe-query-template .np-post-date {

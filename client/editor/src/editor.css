@@ -1197,6 +1197,24 @@ input.npe-file {
   border-radius: var(--npa-r-md);
 }
 
+.npe-plugin[data-npe-layout-preview] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.npe-plugin[data-npe-layout-preview] > .npe-plugin__body > :is(.npe-preview, .npe-plugin__static) {
+  white-space: normal;
+}
+
+/* 预览的根只负责内容外观，外层节点是父布局中的直接子项。 */
+.npe-canvas .npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview, .npe-plugin__static) >
+  :is(.np-block-avatar, .np-post-date, .np-comment-date, .np-comment-author-name, .np-comment-content) {
+  /* stylelint-disable-next-line declaration-no-important -- 覆盖服务端内联和设备间距，防止外层已应用的间距叠加。 */
+  margin: 0 !important;
+}
+
 .npe-plugin__tag {
   position: absolute;
   top: -9px;

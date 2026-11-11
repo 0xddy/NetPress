@@ -10,6 +10,7 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { borderDeclarations } from "../../schema/border";
 import { canvasTypographyStyle } from "../../schema/typography";
+import { spacingAttrs } from "../../schema/spacing";
 import { serializeInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
 import { insertParagraph } from "../blocks";
@@ -177,6 +178,12 @@ export class PostLeafView implements NodeView {
     this.dom.classList.toggle("ProseMirror-selectednode", selected);
     this.dom.id = attrs.id ?? "";
     this.dom.style.cssText = `${attrs.style ?? ""};${canvasTypographyStyle(this.definition, this.node.attrs) ?? ""}`;
+    if (this.field === "title") {
+      const margins = spacingAttrs(this.definition, this.node.attrs, true).style?.split(";") ?? [];
+      for (const side of ["top", "bottom"])
+        if (margins.some(value => value.startsWith(`margin-${side}:`)))
+          this.dom.style.setProperty(`--npe-query-title-margin-${side}`, "0px");
+    }
     this.dom.style.textAlign = this.node.attrs.textAlign ?? "";
     this.editor?.update(this.node);
     this.paintPrefix();

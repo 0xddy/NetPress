@@ -1703,4 +1703,14 @@
 <p>四次内容保存均为 200，18 次匿名页面检查和四次归档跳转通过。配对检查通过 614 条断言，两站共回收 20 项临时内容、账号及术语。图像几何使用主题图片替代外部 Gravatar 响应，图片地址、替代文字、链接和行为来自两站。本站保留访客头像新标签的 noopener 和画布中的纯文本作者名。桌面默认头像紧跟标签块时，实际垂直空隙为原版 19px、本站 32px，记录在共享画布默认块间距后续批次。</p>
 <p>Debug／Release 全量各 847 项通过、59 项按条件跳过，构建零警告。编辑器全量 1085 项通过，最后的术语键盘修复另通过 66 项相关检查。类型、ESLint、Stylelint、格式、5685 条原文、CLI 与宿主冒烟通过。</p>
 <p>G 盘证据 <code>w135-freeze.json</code>、<code>w135-native-source.txt</code>、<code>w135-baseline-{wp,np}.json</code>、<code>w135-discovery-ops-{wp,np}.json</code>、<code>w135-final-{wp,np}.json</code>、<code>w135-browser-accepted.json</code> 和 <code>w135-verification.json</code>。</p>
+<h2 id="contextual-preview-layout-spacing">TT5-W136 文章元信息、查询项与评论的布局间距</h2>
+<p>基准 <code>7e9ee3a6</code>。原版为 Docker WordPress 7.1.3 和二〇二五 1.5，本站修前 5407、最终验收 5409。核读原版 <code>wp-includes/block-supports/layout.php:517–550,672–702</code> 的流式与受限布局，<code>post-title.php:34–55</code>、<code>avatar.php:18–96</code>、<code>comment-content.php:16–61</code> 的渲染，以及块编辑器、二〇二五的单篇模板、评论样板和 <code>theme.json</code>。先采集两站完整布局基线，再冻结并集中修复。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W136-A／E-039 预览外框与块间距</td><td>头像、日期与评论内容预览由画布外层参与布局，预览内部的样式、选中和头像缩放继续作用于原控件。桌面标签到头像实测 32.2px 降至 19.2px，匹配原版。显式零、手机 3px、行布局、网格及受限布局通过核对。</td></tr>
+<tr><td>W136-B／E-039 查询项标题</td><td>无布局的查询项按语义标题恢复浏览器默认间距。两条查询结果的 H2、H3、H4 及作者给定的桌面零值和手机间距，在活动画布、只读预览和访客页配对验证。</td></tr>
+<tr><td>W136-C／E-039 评论模板间距</td><td>显式组间距优先于主题默认值，恢复评论正文的段落间距。两条真实评论分别含单段和双段，桌面、平板和手机的 26／22／14px 作者设置、默认组的 5／20px、行高和段落位置均通过对照。主题 1.0.25 的基础样式和 23 个风格使用同一生成规则。</td></tr>
+</tbody></table>
+<p>两站各核对四个编辑器画布和六个匿名页面。桌面从文档概览选中头像，移位、撤销、重做、保存、重开和访客读回通过，两次保存均为 200。1939 条配对断言通过，十项临时文章、页面和术语已回收，评论随文章清理。头像几何使用同一张主题图片替代外部 Gravatar 响应。</p>
+<p>Debug／Release 构建零警告。两配置全量各 846 项通过、59 项按条件跳过，布局测试的 CSS 断言同步后，各自定向通过最后一项。编辑器全量 1085 项通过，保留头像自定义 CSS 外边距后定向六项通过。类型、定向静态检查、格式、5685 条原文及 CLI／宿主冒烟通过。</p>
+<p>G 盘证据 <code>w136-freeze.json</code>、<code>w136-native-source.txt</code>、<code>w136-baseline-{wp,np}.json</code>、<code>w136-final-{wp,np}.json</code>、<code>w136-browser-final.json</code> 和 <code>w136-verification.json</code>。</p>
 </article></main></body></html>

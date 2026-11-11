@@ -245,10 +245,12 @@ internal static partial class BlockLayout
         justify = justify is "left" or "right" ? justify : "center";
         var left = Padding(supports, attrs, "Left");
         var right = Padding(supports, attrs, "Right");
-        var gap = (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap ?? "var(--np-style-block-gap,1.2rem)";
+        var authoredGap = supports.BlockGap ? Gap(attrs) : null;
+        var gap = authoredGap ?? defaultGap ?? "var(--np-style-block-gap,1.2rem)";
 
         // 固定顺序、仅 ASCII 的已校验值；前端使用同一编码，不依赖区块 ID 或请求次序。
-        var signature = string.Join('|', mode, content ?? "", wide ?? "", justify, gap, left, right);
+        var signature = string.Join('|', mode, content ?? "", wide ?? "", justify, gap, left, right)
+            + (authoredGap is not null ? "|authored-gap" : "");
         var key = ClassName(signature);
         var css = new StringBuilder('.' + key + ">*{--np-parent-block-gap:" + gap + ";");
         if (mode == "constrained")
@@ -261,8 +263,12 @@ internal static partial class BlockLayout
             css.Append("--np-parent-padding-right:").Append(right).Append(';');
         }
 
-        return new Style(key, mode == "default" ? "flow" : mode, css.Append('}').ToString());
+        return new Style(key, mode == "default" ? "flow" : mode, css.Append(AuthoredFlowMargins(authoredGap is not null)).Append('}').ToString());
     }
+
+    internal static string AuthoredFlowMargins(bool authored) => authored
+        ? "--np-parent-flow-margin-start:var(--np-flow-first-child-margin,var(--np-parent-block-gap));--np-parent-flow-margin-end:0px"
+        : "--np-parent-flow-margin-start:initial;--np-parent-flow-margin-end:initial";
 
     private static string ClassName(string signature) =>
         "np-layout-" + Convert.ToBase64String(Encoding.ASCII.GetBytes(signature)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
