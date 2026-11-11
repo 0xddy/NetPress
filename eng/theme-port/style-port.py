@@ -501,6 +501,7 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 .np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
 @media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
 .np-group.is-layout-flex>.alignwide{margin-inline:0}
+.np-column{word-break:break-word;overflow-wrap:break-word}
 .np-cover:is(.has-position-top-center,.has-position-bottom-center)>.np-cover__inner.is-layout-constrained{width:100%}
 :where(.np-button,.np-block-button,.wp-element-button){border-radius:9999px;cursor:pointer;text-align:center}
 .np-button-box{max-width:100%}
@@ -511,7 +512,6 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 .np-block-code>code{display:block;margin:0;padding:0;background:none;font:inherit;overflow-wrap:break-word;white-space:break-spaces;direction:ltr;text-align:initial}
 ul.is-style-checkmark-list{list-style-type:"\u2713"}
 ul.is-style-checkmark-list li{padding-inline-start:1ch}
-:where(.np-post-terms.is-style-post-terms-1)>a{display:inline-block}
 .skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
 .np-navigation__list>.np-navigation-item>.np-navigation-item__content{display:block}
@@ -536,7 +536,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.20",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.23",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
