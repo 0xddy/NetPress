@@ -4,6 +4,7 @@
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Command } from "prosemirror-state";
 import {
+  containerTransformOptions,
   transformBlock,
   transformOptions,
   wrapBlocks,
@@ -23,7 +24,8 @@ export function typeMenuItems(
   const definition = definitionOf(codec, target.node.type);
   const items: MenuItem[] = [];
   const transforms = definition
-    ? transformOptions(codec, target).filter((option) => can(transformBlock(codec, option.name)))
+    ? [...transformOptions(codec, target), ...containerTransformOptions(codec, target)]
+      .filter((option) => can(transformBlock(codec, option.name)))
     : [];
   if (transforms.length > 0) {
     items.push(menuLabel(__("BlockToolbar.TransformTo")));
@@ -40,21 +42,16 @@ export function typeMenuItems(
           ),
       });
   }
-  const wraps: MenuItem[] = [];
-  for (const name of ["core/group", "core/columns"] as const) {
-    const wrapper = codec.definitions.get(name);
-    if (!wrapper || !can(wrapBlocks(codec, name))) continue;
-    wraps.push({
-      id: `wrap:${name}`,
-      label: wrapper.title,
-      icon: wrapper.icon,
-      onSelect: () =>
-        run(wrapBlocks(codec, name), sprintf(__("BlockTools.WrappedIn"), wrapper.title)),
-    });
-  }
-  if (wraps.length > 0) {
+  const group = codec.definitions.get("core/group");
+  const wrapInGroup = wrapBlocks(codec, "core/group");
+  if (group && can(wrapInGroup)) {
     if (items.length > 0) items.push(SEPARATOR);
-    items.push(menuLabel(__("BlockPanel.WrapIn")), ...wraps);
+    items.push(menuLabel(__("BlockPanel.WrapIn")), {
+      id: "wrap:core/group",
+      label: group.title,
+      icon: group.icon,
+      onSelect: () => run(wrapInGroup, sprintf(__("BlockTools.WrappedIn"), group.title)),
+    });
   }
   return items;
 }
@@ -62,5 +59,6 @@ export function typeMenuItems(
 /** 有可变换的类型吗（按钮名用「变换为」还是「包进」）。 */
 export function hasTransforms(codec: Codec, target: BlockTarget): boolean {
   const definition = definitionOf(codec, target.node.type);
-  return definition !== undefined && transformOptions(codec, target).length > 0;
+  return definition !== undefined &&
+    (transformOptions(codec, target).length > 0 || containerTransformOptions(codec, target).length > 0);
 }

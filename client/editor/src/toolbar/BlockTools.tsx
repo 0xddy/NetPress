@@ -23,6 +23,7 @@ import {
   blockRange,
   blockSpan,
   blockTarget,
+  containerTransformOptions,
   definitionOf,
   duplicateBlocks,
   insertParagraph,
@@ -303,6 +304,18 @@ export function BlockTools(props: BlockToolsProps) {
   const hidden =
     visibilitySelection.length > 0 &&
     visibilitySelection.every((item) => isBlockHidden(codec, item.node, currentViewport(state)));
+  const multiTransforms = range && !hidden
+    ? ["core/pullquote", "core/playlist", "core/columns", "core/details"].flatMap((name) => {
+        const definition = codec.definitions.get(name);
+        const command = transformBlock(codec, name);
+        return definition && can(command) ? [{
+          id: name,
+          label: definition.title,
+          icon: definition.icon,
+          onSelect: () => run(command, sprintf(__("BlockTools.TransformedTo"), definition.title)),
+        }] : [];
+      })
+    : [];
   const openVisibility =
     visibilitySelection.length > 0 && props.onVisibilityBlock
       ? () => props.onVisibilityBlock?.(visibilitySelection.map((item) => item.id))
@@ -691,12 +704,13 @@ export function BlockTools(props: BlockToolsProps) {
                 <span class="npe-wbt__count">
                   {sprintf(__("BlockToolbar.Blocks"), range.count)}
                 </span>
-                {!hidden && (can(transformBlock(codec, "core/pullquote")) || can(transformBlock(codec, "core/playlist"))) && (
-                  <ToolbarMenu label={__("BlockToolbar.TransformTo")} icon="pullquote"
-                    groups={[{ items: [{ name: "core/pullquote", title: __("Pullquote.Title"), icon: "pullquote" }, { name: "core/playlist", title: __("Playlist.Title"), icon: "audio" }]
-                      .filter(item => can(transformBlock(codec, item.name))).map(item => ({ id: item.name, label: item.title, icon: item.icon,
-                        onSelect: () => run(transformBlock(codec, item.name), sprintf(__("BlockTools.TransformedTo"), item.title)) })) }]}
-                    onClose={focus} />
+                {multiTransforms.length > 0 && (
+                  <ToolbarMenu
+                    label={__("BlockToolbar.TransformTo")}
+                    icon={multiTransforms[0]!.icon}
+                    groups={[{ items: multiTransforms }]}
+                    onClose={focus}
+                  />
                 )}
                 {hidden ? (
                   <ToolbarButton
@@ -861,16 +875,21 @@ function SingleBlockTools(props: SingleProps) {
   // 「变换为 / 包进」
   const removable = canRemoveBlock(props.state, target.pos);
   const comments = POST_COMMENTS.some(name => name === definition?.name);
-  const transform = (name: string) => comments ? transformPostComments(codec, name) : transformBlock(codec, name);
+  const transform = (name: string) => comments && POST_COMMENTS.some((item) => item === name)
+    ? transformPostComments(codec, name) : transformBlock(codec, name);
+  const commentTransforms = comments ? POST_COMMENTS.flatMap((name) => {
+    const item = codec.definitions.get(name);
+    return item && name !== definition?.name ? [item] : [];
+  }) : [];
   const transforms = definition
-    ? (comments ? POST_COMMENTS.flatMap(name => { const item = codec.definitions.get(name); return item && name !== definition.name ? [item] : []; }) : transformOptions(codec, target)).filter(
+    ? [...(comments ? commentTransforms : transformOptions(codec, target)), ...containerTransformOptions(codec, target)].filter(
         (option) =>
           (option.name === definition.name || removable) && ((!comments && definition.name !== "core/shortcode") || view.editable) && can(transform(option.name)),
       )
     : [];
-  const wraps = (["core/group", "core/columns"] as const)
-    .map((name) => ({ name, wrapper: codec.definitions.get(name) }))
-    .filter((item) => item.wrapper !== undefined && can(wrapBlocks(codec, item.name)));
+  const group = codec.definitions.get("core/group");
+  const wrapInGroup = wrapBlocks(codec, "core/group");
+  const canWrapInGroup = group && can(wrapInGroup);
   const heading = definition?.name === "core/heading";
   const headingLevels = heading && removable ? (definition.variations ?? []).filter((item) =>
     /^h[1-6]$/.test(item.name) && item.attributes.level !== target.node.attrs.level) : [];
@@ -936,16 +955,13 @@ function SingleBlockTools(props: SingleProps) {
       ],
     },
     {
-      label: wraps.length > 0 ? __("BlockPanel.WrapIn") : undefined,
-      items: wraps.map((item) => ({
-        id: `wrap:${item.name}`,
-        label: item.wrapper!.title,
+      label: canWrapInGroup ? __("BlockPanel.WrapIn") : undefined,
+      items: canWrapInGroup ? [{
+        id: "wrap:core/group",
+        label: group.title,
         onSelect: () =>
-          run(
-            wrapBlocks(codec, item.name),
-            sprintf(__("BlockTools.WrappedIn"), item.wrapper!.title),
-          ),
-      })),
+          run(wrapInGroup, sprintf(__("BlockTools.WrappedIn"), group.title)),
+      }] : [],
     },
     ...(headingStyles.length > 0 ? [{
       label: __("BlockStyles.Styles"),
@@ -958,7 +974,7 @@ function SingleBlockTools(props: SingleProps) {
   ];
   const switchable =
     headingLevels.length > 0 || headingStyles.length > 0 ||
-    ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || wraps.length > 0;
+    ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || canWrapInGroup;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
   const separateTextAlign = ["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name", "core/comments-title", "core/comment-author-name", "core/comment-date", "core/comment-content", "core/comment-edit-link", "core/comment-reply-link", "core/post-navigation-link", "core/query-title", "core/site-title", "core/site-tagline", "core/verse", "core/term-name", "core/term-description", "core/post-author-biography", "core/post-time-to-read", "core/post-comments-form", ...POST_COMMENTS].includes(definition?.name ?? "");

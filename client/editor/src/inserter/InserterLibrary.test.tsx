@@ -408,8 +408,15 @@ describe("区块库", () => {
     switcher.click();
     await flush();
     const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.textContent).toContain(__("BlockToolbar.TransformTo"));
     expect(menu.textContent).toContain(__("BlockPanel.WrapIn"));
-    expect(menu.querySelector('[role="menuitemradio"]')).toBeNull();
+    expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((option) => option.textContent)).toEqual([
+      __("Blocks.Columns"),
+      __("Finite.Details"),
+    ]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((option) => option.textContent)).toEqual([
+      __("Common.Group"),
+    ]);
   });
 
   it("多列里只能放栏：栏排最前，别的画淡不能点", () => {

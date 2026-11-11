@@ -20,7 +20,7 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { TABLE_SETUP, canvasModel, hasPlainInlineContent, PLAYLIST_CAPTION } from "../schema/canvas";
+import { DETAILS_SUMMARY, TABLE_SETUP, canvasModel, hasPlainInlineContent, PLAYLIST_CAPTION } from "../schema/canvas";
 import { colorCounterpart } from "../schema/colors";
 import { spacingBindingBlocked, SPACING_ATTRIBUTES } from "../schema/spacing";
 import { layoutBindingBlocked } from "../schema/layout";
@@ -345,47 +345,60 @@ export function insertParagraph(where: "before" | "after"): Command {
   };
 }
 
-/** 把选中的区块包进分组或多列（多列：第一栏放选中的，再给一个空栏）。 */
+const CONTAINER_TRANSFORMS = ["core/columns", "core/details"] as const;
+
+/** 将同级区块包进容器，保留原子树和区块 ID。 */
 export function wrapBlocks(
   codec: Codec,
-  name: "core/group" | "core/columns",
+  name: "core/group" | (typeof CONTAINER_TRANSFORMS)[number],
   layout?: Readonly<Record<string, unknown>>,
 ): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const span = blockSpan(state);
     const type = codec.schema.nodes[nodeName(name)];
-    if (!span || !type) return false;
+    if (!span || !type || (view && (view.isDestroyed || !view.editable))) return false;
+    const structuralTransform = name !== "core/group";
     const $from = state.doc.resolve(span.from);
     if (
+      (structuralTransform && span.count === 1 && $from.nodeAfter?.type === type) ||
+      (name === "core/columns" && span.count > 6) ||
       !canChangeBlocks(state, span.from, span.to, "remove") ||
-      !canInsertChildren(state, $from.depth > 0 ? $from.before() : null)
+      !canInsertChildren(state, $from.depth > 0 ? $from.before() : null, structuralTransform ? [type] : undefined) ||
+      !allowsAncestor(state.doc, span.from, type) ||
+      !allowsBlockTypes(span.parent, [type]) ||
+      !span.parent.canReplaceWith(span.index, span.index + span.count, type)
     )
       return false;
     const content = state.doc.slice(span.from, span.to).content;
-    let wrapper: Node | null | undefined;
+    // 变换事务先分配新 ID，避免补号事务重映射容器的节点选区。
+    const wrapperAttrs = structuralTransform && dispatch ? { id: newId() } : null;
+    let wrapper: Node;
     try {
       if (name === "core/columns") {
         const column = codec.schema.nodes[nodeName("core/column")];
-        const second = column?.createAndFill(null, codec.schema.nodes[nodeName("core/paragraph")]?.createAndFill() ?? undefined);
-        if (!column || !second) return false;
-        wrapper = type.createChecked(null, [column.createChecked(null, content), second]);
+        if (!column) return false;
+        const width = `${Number((100 / span.count).toFixed(2))}%`;
+        const columns: Node[] = [];
+        content.forEach((child) => columns.push(column.createChecked({ id: dispatch ? newId() : null, width }, child)));
+        wrapper = type.createChecked(wrapperAttrs, columns);
+      } else if (name === "core/details") {
+        const summary = codec.schema.nodes[DETAILS_SUMMARY];
+        if (!summary) return false;
+        wrapper = type.createChecked(wrapperAttrs, Fragment.from(summary.create()).append(content));
       } else {
         wrapper = type.createChecked(layout ? { id: newId(), layout } : null, content);
       }
     } catch {
       return false;
     }
-    if (
-      !allowsBlockTypes(span.parent, [type]) ||
-      !span.parent.canReplaceWith(span.index, span.index + span.count, type)
-    )
-      return false;
     if (dispatch) {
-      const tr = state.tr.replaceWith(span.from, span.to, wrapper);
+      const tr = state.tr;
+      if (structuralTransform) closeHistory(tr);
+      tr.replaceWith(span.from, span.to, wrapper);
       // 包进新容器是变换；已按移除锁检查，不把它当作跨容器拖动。
       tr.setMeta("npe.block-wrap", { from: span.from, to: span.to });
       tr.setSelection(
-        layout
+        structuralTransform || layout
           ? NodeSelection.create(tr.doc, span.from)
           : Selection.near(tr.doc.resolve(span.from + 1), 1),
       );
@@ -519,7 +532,7 @@ function canFlatten(codec: Codec, node: Node): boolean {
   return valid;
 }
 
-/** 当前区块能变成哪些类型；原子区块仅开放已实现的原生变换。 */
+/** 当前区块能直接变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
   if (from?.name === "core/shortcode") {
@@ -573,6 +586,18 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
   );
 }
 
+/** 通用容器变换保留原区块，独立于直接类型变换。 */
+export function containerTransformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
+  const options: BlockDefinition[] = [];
+  for (const name of CONTAINER_TRANSFORMS) {
+    const definition = codec.definitions.get(name);
+    const type = codec.schema.nodes[nodeName(name)];
+    if (definition && type && target.node.type !== type && allowsBlockTypes(target.parent, [type]) &&
+        target.parent.canReplaceWith(target.index, target.index + 1, type)) options.push(definition);
+  }
+  return options;
+}
+
 /**
  * 变换当前区块：段落 / 标题 / 代码之间换类型保留文字；变成列表时每段一项；变成引用时每段一段；
  * 列表 / 引用变回文本区块时每段一个。同类型只改属性（有序 ↔ 无序、标题级别）。第一个产出的区块沿用原 id。
@@ -585,6 +610,7 @@ export function transformBlock(
   return (state, dispatch, view) => {
     if (toName === "core/gallery" && blockTarget(state)?.node.type.name === "core_shortcode") return convertShortcodeGallery(codec)(state, dispatch, view);
     if (view && (view.isDestroyed || !view.editable)) return false;
+    if (toName === "core/columns" || toName === "core/details") return wrapBlocks(codec, toName)(state, dispatch, view);
     const toType = codec.schema.nodes[nodeName(toName)];
     const toDefinition = codec.definitions.get(toName);
     const fileTarget = blockTarget(state);

@@ -1443,4 +1443,14 @@
 <p>两站在 1440px／390px 实际插入全部六级、搜索 H4、输入 <code>/h6</code>、修改级别及样式、保存和重开。本站两宽完成 H3→H5 的撤销重做。22 对访客标题标签、文本、锚点及计算字号一致。原版公开 WXR 导入本站后重新导出，11 个标题由原版解析为有效块。导入后的访客页在两宽保持 H1–H6 以及带 Subtitle 样式的 H5、锚点、粗体和链接。</p>
 <p>两站两宽的锁定标题均可应用 Annotation，级别变换入口隐藏。测试夹具已回收。编辑器最终 1067 项通过，正式资源、类型、静态检查、CLI 和宿主通过。Debug／Release 最终构建均零警告。全量首轮各 840 项通过、59 项条件跳过，重新生成区块参考后两配置各复验通过 1 项。空白格式检查通过。</p>
 <p>原版标题工具栏还有 Details 等结构变换入口，与本站的通用结构变换菜单仍有差异。验收资料位于 G 盘 <code>w108-freeze.json</code>、<code>w108-verification.json</code>、<code>w108-{wp,np}-locked.json</code> 和 <code>w108-public-wxr.json</code>。</p>
+<h2 id="details-and-columns-transforms">TT5-W109 折叠详情与分栏变换</h2>
+<p>基准 <code>80623804</code>。核读真实 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>block-library.js:16159–16244,24448–24602</code>、<code>block-editor.js:59989–60147</code>，以及本站的选区、锁、容器定义和公开转换。原版 8096，本站修前 5350，验收 5352。原版可对单个区块或一段同级区块执行这两种通用变换。</p>
+<table><thead><tr><th>范围</th><th>处理与验证</th></tr></thead><tbody>
+<tr><td>W109-A 折叠详情</td><td>单选和多选切换器提供 Details。新摘要为空，文章打开时默认收起。选中的完整区块按顺序成为折叠内容，保留区块 ID、标题锚点、链接、引用和列表。选中已有的单个 Details 时隐藏同类变换。</td></tr>
+<tr><td>W109-B 分栏</td><td>Columns 进入单选和多选的变换菜单。一个至六个区块各占一个等宽栏。单个区块生成一栏，六块均为 16.67%，七块时隐藏 Columns 并保留 Details。访客桌面端横向等分，手机端堆叠。选中已有的单个 Columns 时隐藏同类变换。</td></tr>
+<tr><td>W109-C 权限、选区与持久化</td><td>变换遵循移除锁、模板锁和父容器限制，保留 Group 入口。转换事务给新容器及单栏分配 ID，直接选中新容器。覆盖撤销、重做、保存、重开，验证键盘展开、收起和后台摘要编辑。</td></tr>
+</tbody></table>
+<p>1440px／390px 共 22 对真实编辑器结果和八对访客结果通过。公开 WXR 从原版导入本站，再导出由原版解析，13 个区块全部有效。原版实际保存空摘要后生成空 <code>summary</code>，本站访客端沿用可见的本地化 Details 标签。测试文章和原版解析草稿均已回收。</p>
+<p>编辑器 1069 项测试通过，类型、正式资源、变更文件静态检查、空白格式、CLI 和宿主通过。Debug／Release 最终构建均零警告。Debug 全量 841 项通过、59 项条件跳过。Release 首轮 840 项通过、59 项跳过，一项既有主题更新测试失败；首次定向复验遇到临时目录访问被拒，换用 G 盘独立目录后通过。整仓 ESLint 在既有文件上仍有八处错误。G 盘证据 <code>w109-freeze.json</code>、<code>w109-verification.json</code>、<code>w109-public-wxr.json</code> 和 <code>w109-release-theme-final.log</code>。</p>
+<p>原版 Grid 和 Media &amp; Text 转 Columns 有优先匹配的专用规则，留待按实际页面操作集中核对。引用与 Pullquote 等直接变换仍需各自核对内容语义。</p>
 </article></main></body></html>

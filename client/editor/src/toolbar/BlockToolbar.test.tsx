@@ -199,7 +199,7 @@ describe("区块工具栏", () => {
     await flush();
     expect(
       [...ui.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent),
-    ).toEqual(["段落", "标题", "列表", "引用", "引文", "代码"]);
+    ).toEqual(["段落", "标题", "列表", "引用", "引文", "代码", __("Blocks.Columns"), __("Finite.Details")]);
     ui.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click();
     await flush();
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[1]!.type).toBe("core/paragraph");
@@ -310,7 +310,7 @@ describe("区块工具栏", () => {
     await flush();
     const menu = ui.querySelector('[role="menu"]')!;
     const items = [...menu.querySelectorAll('[role="menuitemradio"]')].map((i) => i.textContent);
-    expect(items).toEqual(["段落", "标题", "列表", "引用", "引文", "代码"]);
+    expect(items).toEqual(["段落", "标题", "列表", "引用", "引文", "代码", __("Blocks.Columns"), __("Finite.Details")]);
     expect(menu.querySelector('[aria-checked="true"]')!.textContent).toBe("标题");
     expect(menu.textContent).toContain("包进");
     (menu.querySelector('[role="menuitemradio"]') as HTMLElement).dispatchEvent(
@@ -461,7 +461,7 @@ describe("区块工具栏", () => {
     expect(document.querySelector('.npe-pdlg[role="dialog"]')).toBeNull();
   });
 
-  it("原子只有静态类型标，没有变换菜单；选项里能删除", async () => {
+  it("原子分隔符可变为栏目或详情、包进组，选项里能删除", async () => {
     const { ui, canvas } = await setup((c) => {
       const separator = c.codec.definitions.get("core/separator")!;
       const node = c.schema.nodes.core_separator!.create();
@@ -470,8 +470,19 @@ describe("区块工具栏", () => {
       void separator;
     });
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("分隔符");
-    expect(ui.querySelector('[aria-label="分隔符，变换为"]')).toBeNull();
-    expect(ui.querySelector('[aria-label="分隔符，包进"]')).not.toBeNull();
+    click(ui, "分隔符，变换为");
+    await flush();
+    const menu = ui.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent)).toEqual([
+      __("Blocks.Columns"),
+      __("Finite.Details"),
+    ]);
+    expect(menu.textContent).toContain(__("BlockPanel.WrapIn"));
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+      __("Common.Group"),
+    ]);
+    click(ui, "分隔符，变换为");
+    await flush();
     click(ui, "选项");
     await flush();
     const labels = [...ui.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);

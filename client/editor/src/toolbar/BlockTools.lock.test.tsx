@@ -1,6 +1,7 @@
 import { __, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { undo } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
@@ -181,7 +182,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
     await click(button(ui, "二级标题：更改区块类型或样式"));
     expect(menuLabels()).toEqual([
       "一级标题", "三级标题", "四级标题", "五级标题", "六级标题",
-      "段落", "列表", "引用", "引文", "代码", "组", "栏目",
+      "段落", "列表", "引用", "引文", "代码", "栏目", __("Finite.Details"), "组",
     ]);
     const target = blockTarget(canvas.view.state)!;
     expect(transformOptions(canvas.codec, target).map(item => item.name)).toContain("core/pullquote");
@@ -297,6 +298,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
     });
     expect(button(ui, "拖动")).not.toBeNull();
     expect(button(ui, __("GroupLayout.Group"))).toBeNull();
+    expect(button(ui, __("BlockToolbar.TransformTo"))).toBeNull();
     await click(button(ui, "选项"));
     expect(menuLabels()).toEqual([
       "复制",
@@ -314,6 +316,16 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(button(ui, "上移")).toBeNull();
     expect(button(ui, "下移")).toBeNull();
     expect(button(ui, __("GroupLayout.Group"))).not.toBeNull();
+    const before = canvas.getTree();
+    await click(button(ui, __("BlockToolbar.TransformTo")));
+    expect(menuLabels()).toEqual(["栏目", __("Finite.Details")]);
+    await click(menuItem(__("Finite.Details")));
+    const details = canvas.getTree().blocks[0]!;
+    expect(details.type).toBe("core/details");
+    expect(details.children).toEqual(before.blocks.slice(0, 2));
+    await act(() => {
+      expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    });
     await click(button(ui, __("GroupLayout.Group")));
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks[0]!.type).toBe("core/group");
     expect(button(ui, "拖动")).not.toBeNull();

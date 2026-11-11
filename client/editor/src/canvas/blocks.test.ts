@@ -36,6 +36,7 @@ import { SiblingSelection } from "./block-selection";
 import {
   blockRange,
   blockTarget,
+  containerTransformOptions,
   duplicateBlocks,
   extendBlockSelection,
   insertBlock,
@@ -3044,19 +3045,154 @@ describe("前后插入与包进", () => {
       host.remove();
     }
   });
-
-  it("包进多列：第一栏放选中的，再给一个空栏", () => {
-    const next = run(wrapBlocks(codec, "core/columns"), stateOf(THREE, inHeading))!;
-    const blocks = docToTree(codec, next.doc).blocks;
-    expect(blocks.map((b) => b.type)).toEqual(["core/paragraph", "core/columns", "core/paragraph"]);
-    const columns = blocks[1]!.children!;
-    expect(columns).toHaveLength(2);
-    expect(columns[0]!.children!.map((b) => b.type)).toEqual(["core/heading"]);
-    expect(columns[1]!.children!.map((b) => b.type)).toEqual(["core/paragraph"]);
-  });
 });
 
 describe("变换", () => {
+  it("单块可变为详情或一列满宽栏目，容器选项独立于直接变换", () => {
+    const state = stateOf(THREE, inHeading);
+    const target = blockTarget(state)!;
+    const options = containerTransformOptions(codec, target).map((option) => option.name);
+    expect(options).toEqual(["core/columns", "core/details"]);
+    const direct = transformOptions(codec, target).map((option) => option.name);
+    expect(direct.filter((name) => options.includes(name))).toEqual([]);
+    const heading = docToTree(codec, state.doc).blocks[1]!;
+
+    const next = run(transformBlock(codec, "core/columns"), state)!;
+    const blocks = docToTree(codec, next.doc).blocks;
+    expect(blocks.map((b) => b.type)).toEqual(["core/paragraph", "core/columns", "core/paragraph"]);
+    expect(blocks[1]!.children).toEqual([
+      expect.objectContaining({
+        type: "core/column",
+        attrs: { width: "100%" },
+        children: [heading],
+      }),
+    ]);
+    expect(next.selection.eq(NodeSelection.create(next.doc, target.pos))).toBe(true);
+
+    const details = run(transformBlock(codec, "core/details"), state)!;
+    expect(types(details)).toEqual(["core/paragraph", "core/details", "core/paragraph"]);
+    expect(docToTree(codec, details.doc).blocks[1]!.children).toEqual([heading]);
+    expect(details.selection.eq(NodeSelection.create(details.doc, target.pos))).toBe(true);
+  });
+
+  it("混合内容的同级多选变为详情或栏目，保留子树、选区历史和保存结果", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1,
+        blocks: [{
+          id: "parent",
+          type: "core/group",
+          children: [
+            { id: "before", type: "core/paragraph", attrs: { text: "前文" } },
+            {
+              id: "text",
+              type: "core/paragraph",
+              attrs: { text: '<strong>重点</strong><a href="/route">路线</a>' },
+            },
+            { id: "image", type: "core/image", attrs: { src: "/route.png", alt: "路线图" } },
+            {
+              id: "nested",
+              type: "core/group",
+              children: [{ id: "heading", type: "core/heading", attrs: { text: "嵌套标题", level: 3 } }],
+            },
+            { id: "after", type: "core/paragraph", attrs: { text: "后文" } },
+          ],
+        }],
+      },
+    });
+    const { view } = canvas;
+    const before = canvas.getTree();
+    const children = before.blocks[0]!.children!;
+    const selected = children.slice(1, 4);
+    try {
+      for (const type of ["core/details", "core/columns"]) {
+        const { doc } = view.state;
+        const start = findById(doc, "text")!.pos;
+        const end = findById(doc, "nested")!.pos;
+        const selection = SiblingSelection.betweenBlocks(doc, end, start);
+        view.dispatch(view.state.tr.setSelection(selection));
+        const command = transformBlock(canvas.codec, type);
+        expect(command(view.state, view.dispatch, view)).toBe(true);
+        const saved = canvas.getTree();
+        const wrapper = saved.blocks[0]!.children![1]!;
+        expect(saved.blocks[0]!.children).toEqual([children[0], wrapper, children[4]]);
+        expect(wrapper.type).toBe(type);
+        expect(view.state.selection.eq(NodeSelection.create(view.state.doc, start))).toBe(true);
+        if (type === "core/details") {
+          expect(wrapper.children).toEqual(selected);
+          const details = DOMSerializer.fromSchema(view.state.schema)
+            .serializeNode(view.state.doc.nodeAt(start)!) as HTMLElement;
+          expect(details.querySelector("summary")?.textContent).toBe("");
+          expect(details.hasAttribute("open")).toBe(false);
+        } else {
+          expect(wrapper.children).toEqual(selected.map((child) => expect.objectContaining({
+            type: "core/column",
+            attrs: { width: "33.33%" },
+            children: [child],
+          })));
+        }
+        expect(command(view.state, view.dispatch, view)).toBe(false);
+        expect(undo(view.state, view.dispatch)).toBe(true);
+        expect(canvas.getTree()).toEqual(before);
+        expect(view.state.selection.eq(selection)).toBe(true);
+        expect(redo(view.state, view.dispatch)).toBe(true);
+        expect(canvas.getTree()).toEqual(saved);
+        expect(view.state.selection.eq(NodeSelection.create(view.state.doc, start))).toBe(true);
+        canvas.setTree(JSON.parse(JSON.stringify(saved)));
+        expect(canvas.getTree()).toEqual(saved);
+        canvas.setTree(before);
+      }
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
+  it("栏目最多接受六块，结构变换受移除锁、模板锁和父级白名单约束", () => {
+    const blocks = Array.from({ length: 7 }, (_, index) => ({
+      id: `p${index}`,
+      type: "core/paragraph",
+      attrs: { text: `第 ${index + 1} 段` },
+    }));
+    const state = stateOf(JSON.stringify({ v: 1, blocks }));
+    const select = (doc: Node, last: number) =>
+      SiblingSelection.betweenBlocks(doc, 0, findById(doc, `p${last}`)!.pos);
+    const six = state.apply(state.tr.setSelection(select(state.doc, 5)));
+    const columns = transformBlock(codec, "core/columns");
+    const next = run(columns, six)!;
+    expect(docToTree(codec, next.doc).blocks[0]!.children!.map((column) => [
+      column.attrs?.width, column.children?.[0]?.id,
+    ])).toEqual(blocks.slice(0, 6).map((block) => ["16.67%", block.id]));
+    expect(run(columns, state.apply(state.tr.setSelection(select(state.doc, 6))))).toBeNull();
+
+    const paragraph = blocks[0]!;
+    const restricted = [
+      { ...paragraph, attrs: { ...paragraph.attrs, lock: { remove: true } } },
+      {
+        id: "quote",
+        type: "core/quote",
+        attrs: { allowedBlocks: ["core/paragraph"] },
+        children: [paragraph],
+      },
+      {
+        id: "template",
+        type: "core/group",
+        attrs: { templateLock: "insert" },
+        children: [{ ...paragraph, attrs: { ...paragraph.attrs, lock: { remove: false } } }],
+      },
+    ];
+    for (const block of restricted) {
+      const selected = stateOf(JSON.stringify({ v: 1, blocks: [block] }), (doc) =>
+        NodeSelection.create(doc, findById(doc, paragraph.id)!.pos),
+      );
+      expect(run(columns, selected)).toBeNull();
+      expect(run(transformBlock(codec, "core/details"), selected)).toBeNull();
+    }
+  });
+
   it("标题变段落保留文字与 id", () => {
     const next = run(transformBlock(codec, "core/paragraph"), stateOf(THREE, inHeading))!;
     const blocks = docToTree(codec, next.doc).blocks;
