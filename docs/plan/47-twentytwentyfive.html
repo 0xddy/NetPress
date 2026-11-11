@@ -1393,4 +1393,14 @@
 </tbody></table>
 <p>修前 NetPress 5344，验收 5345，原版 8096。官方导入器加载本站 WXR，在原版 1440px 块编辑器修改文章嵌套段落、390px 块编辑器清空页面，分别保存并由原版重新导出。两条记录导回后，文章保留分组和未编辑的两段 ID，页面为零正文块。本站两种内容均在 1440px／390px 重开块编辑器并以匿名访客访问，八个视图通过。两次重复导入各跳过一项，两站六条测试内容及临时导入器副本已清理。G 盘证据为 <code>w103-freeze.json</code>、<code>w103-discovery-roundtrip.json</code>、<code>w103-accepted-roundtrip.json</code> 和两阶段 WXR 文件。</p>
 <p>Debug／Release 最终构建均零警告。全量首轮每种配置 825 项通过、59 项条件跳过，头像作者映射用例因夹具导出后直接改写两份正文而失败。夹具改用真实导出的私有区块 ID 标识两条导入路径，两种配置复验各通过 1 项。WXR 集成回归覆盖原样备份、公开编辑和重排、明确清空、旧备份、缺正文元素、私有树失配及重复导入。CLI 安装、宿主健康、匿名首页和空白格式通过。</p>
+<h2 id="video-source-variants-and-tiktok">TT5-W104 TikTok 视频与 YouTube 三类分享地址</h2>
+<p>基准 <code>fa39d7bb</code>。核读实际 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>class-wp-oembed.php:56–110</code>，以及 <code>block-library.js:6529–6590,25417–25738</code> 的比例计算与变体登记。原版 8096、修前本站 5345、验收 5346。原版在 1440px／390px 用专用区块插入四个公开来源，双向切换尺寸适配、保存并重开。两种宽度的保存比例均依次为 9:16、9:16、4:3、16:9。<a href="https://developers.tiktok.com/docs/en/embed-videos">TikTok oEmbed</a>，<a href="https://developers.google.com/youtube/player_parameters">YouTube 播放器参数</a>。</p>
+<table><thead><tr><th>范围</th><th>处理与实测</th></tr></thead><tbody>
+<tr><td>W104-A TikTok 公开视频</td><td>补公开视频长链接的专用插入、粘贴与原版视频播放器。公开地址保存为可编辑链接，固定尺寸 325×578px，响应式比例 9:16。原版 API 可为不存在的数字 ID 返回标记，样本可播放性以浏览器为准。</td></tr>
+<tr><td>W104-B YouTube Shorts、直播、播放列表</td><td>保留三种分享路径并接入官方播放器。直播缺少数值字段时，从官方 oEmbed 的播放器标签读取整数宽高。播放列表只接受一个有效 ID。直接粘贴后保存与源地址相符的尺寸，正文撤销与选区沿用编辑器流程。</td></tr>
+<tr><td>W104-C 公开迁移及固定尺寸</td><td>保存原生 <code>video</code> 类型、提供者和比例。以原版保存的公开正文制作关闭响应式的 WXR 夹具，导入后两宽的八个固定尺寸与原版一致。直播为 500×375px 和 330×375px，竖屏 Shorts 为 422×750px 和 330×750px。</td></tr>
+</tbody></table>
+<p>本站两宽完成四个来源的专用插入、尺寸双向切换、保存和重开，直接粘贴竖屏 Shorts 后在正文保存中得到 422×750px。两站各八个匿名响应式播放器尺寸一致，均为同一公开样本。本站两份公开 WXR 含两块粘贴结果，由原版解析为十个有效嵌入，保留来源、类型和对应比例。测试文章及解析夹具均已回收。</p>
+<p>两站在 1440px／390px 均对 YouTube Shorts 和播放列表实际点击播放，八次测得持续进度。直播样本的播放器在两站两宽均提示录制不可用。TikTok 最终自动播放探测在两站两宽均收到 429。Vimeo 的对照样本取得播放器和部分媒体响应，未测得连续进度。Anghami 原版播放器返回 406，Animoto oEmbed 返回 403，现有 Mixcloud 列表样本返回 404。播放证据为 <code>w104-site-{wp,np}-playback{,-video}-final.json</code>，各项均保留其原版响应边界。</p>
+<p>G 盘证据为 <code>w104-freeze.json</code>、<code>w104-wp-oembed.json</code>、<code>w104-site-{wp,np}-{baseline,variants-baseline}.json</code>、<code>w104-author-wp-guest.json</code>、<code>w104-author-np-final.json</code> 和 <code>w104-fixed-import.json</code>。Debug／Release 构建均零警告，全量各 836 项通过、59 项条件跳过，编辑器全量 1039 项通过。正式编辑器资源、类型、样式、改动文件静态检查、格式、CLI 安装、宿主健康与匿名首页通过。</p>
 </article></main></body></html>

@@ -1008,6 +1008,13 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
         icon: "social:youtube",
       },
       {
+        name: "tiktok",
+        get title() { return __("Embed.TikTokTitle"); },
+        get description() { return __("Embed.TikTokDescription"); },
+        attributes: { provider: "tiktok" },
+        icon: "social:tiktok",
+      },
+      {
         name: "spotify",
         get title() { return __("Embed.SpotifyTitle"); },
         get description() { return __("Embed.SpotifyDescription"); },

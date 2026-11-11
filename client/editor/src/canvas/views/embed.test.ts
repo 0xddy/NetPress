@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
-import type { Node } from "prosemirror-model";
+import { EditorState, NodeSelection, TextSelection, type Plugin } from "prosemirror-state";
+import { Slice, type Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
 import { history, undo } from "prosemirror-history";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,8 @@ import type { EmbedInfo, MediaService } from "../../media/service";
 import { CORE_BLOCKS, indexDefinitions } from "../../schema/definitions";
 import { buildSchema } from "../../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../../serialize/json";
+import { createPastePlugin } from "../../paste";
+import { idsPlugin } from "../create";
 import { imageCaptionPlugin, toggleEmbedCaption, editingImageCaption } from "../image-caption";
 import { EmbedView } from "./embed";
 import { EMBED_EDIT_EVENT, createNodeViews } from "./index";
@@ -78,10 +80,17 @@ function open(attrs: Record<string, unknown>, fake: Fake): { view: EditorView; d
 }
 
 function openDoc(doc: Node, fake: Fake): { view: EditorView; dom: HTMLElement } {
+  const view = mount(doc, fake);
+  const dom = view.dom.querySelector(".npe-embed");
+  if (!(dom instanceof HTMLElement)) throw new Error("没有嵌入节点视图");
+  return { view, dom };
+}
+
+function mount(doc: Node, fake: Fake, plugins: readonly Plugin[] = []): EditorView {
   const element = document.createElement("div");
   document.body.appendChild(element);
   const view = new EditorView(element, {
-    state: EditorState.create({ doc, plugins: [history(), imageCaptionPlugin()] }),
+    state: EditorState.create({ doc, plugins: [history(), imageCaptionPlugin(), ...plugins] }),
     nodeViews: createNodeViews({
       media: fake.media,
       announce: (text) => fake.said.push(text),
@@ -89,9 +98,7 @@ function openDoc(doc: Node, fake: Fake): { view: EditorView; dom: HTMLElement } 
     }),
   });
   views.push(view);
-  const dom = element.querySelector(".npe-embed");
-  if (!(dom instanceof HTMLElement)) throw new Error("没有嵌入节点视图");
-  return { view, dom };
+  return view;
 }
 
 async function flush(times = 4): Promise<void> {
@@ -432,6 +439,77 @@ describe("嵌入节点视图", () => {
     }));
     expect(reopened.dom.classList.contains("np-embed--spotify-responsive")).toBe(true);
     expect(reopened.dom.classList.contains("np-embed--rich")).toBe(false);
+  });
+
+  it("粘贴 TikTok 和三种 YouTube 视频地址时，同源尺寸随原地址保存，缩放切换后仍可一次撤销粘贴", async () => {
+    const tiktok = CORE_BLOCKS.find(({ name }) => name === "core/embed")!
+      .variations!.find(({ name }) => name === "tiktok")!;
+    expect(tiktok).toMatchObject({ attributes: { provider: "tiktok" }, icon: "social:tiktok" });
+    const fixtures = [
+      ["tiktok", "https://www.tiktok.com/@scout2015/video/6718335390845095173", 325, 578, "9 / 16"],
+      ["youtube", "https://www.youtube.com/shorts/k5Z7sFwFF7Q", 422, 750, "9 / 16"],
+      ["youtube", "https://www.youtube.com/live/jfKfPfyJRdk", 500, 375, "4 / 3"],
+      ["youtube", "https://www.youtube.com/playlist?list=PL2aBZuCeDwlRaF6AIey7ulmW1X0SHI1mQ", 500, 281, "16 / 9"],
+    ] as const;
+    for (const [provider, canonical, width, height, ratio] of fixtures) {
+      const url = canonical + (canonical.includes("?") ? "&" : "?") + "share=1";
+      const playback = { url: canonical, width, height, kind: "video" } as const;
+      const player = provider === "tiktok" ? "https://www.tiktok.com/player/v1/6718335390845095173"
+        : "https://www.youtube-nocookie.com/embed/example";
+      const fake = fakeMedia();
+      const resolve = vi.spyOn(fake.media, "resolveEmbed").mockResolvedValue({
+        provider, url: canonical, playback, title: null,
+        html: `<iframe src="${player}" width="${width}" height="${height}"></iframe>`,
+      });
+      const view = mount(treeToDoc(codec, null), fake, [idsPlugin(), createPastePlugin(codec)]);
+      const event = {
+        clipboardData: { getData: (type: string) => (type === "text/plain" ? url : "") },
+      } as unknown as ClipboardEvent;
+      expect(view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty))).toBe(true);
+      const selection = view.state.selection;
+      const id = view.state.doc.firstChild!.attrs.id;
+      await flush();
+      expect(resolve.mock.calls).toEqual([[url, true]]);
+      expect(view.state.selection.eq(selection)).toBe(true);
+      expect(view.state.doc.firstChild!.attrs.id).toBe(id);
+      expect(attrs(view)).toMatchObject({ provider, url, playback: { ...playback, url } });
+      const dom = view.dom.querySelector<HTMLElement>(".npe-embed")!;
+      expect(dom.dataset.embedResizable).toBe("true");
+      expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe(ratio);
+      for (const allowResponsive of [false, true]) {
+        view.dispatch(view.state.tr.setNodeAttribute(0, "allowResponsive", allowResponsive).setMeta("addToHistory", false));
+        expect(dom.classList.contains("np-embed--fixed")).toBe(!allowResponsive);
+      }
+      if (provider === "tiktok") {
+        expect(dom.style.getPropertyValue("--np-embed-width")).toBe("325px");
+        expect(dom.style.getPropertyValue("--np-embed-height")).toBe("578px");
+      }
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(docToTree(codec, view.state.doc).blocks.map(({ type }) => type)).toEqual(["core/paragraph"]);
+    }
+  });
+
+  it("自动粘贴解析完成时保留已写入的尺寸，也不把旧地址的尺寸写入新地址", async () => {
+    const url = "https://www.youtube.com/shorts/k5Z7sFwFF7Q";
+    const source: EmbedInfo = {
+      url, provider: "youtube", title: null,
+      playback: { url, width: 422, height: 750, kind: "video" },
+      html: '<iframe width="500" height="281"></iframe>',
+    };
+    const fake = fakeMedia();
+    const waiting: ((info: EmbedInfo) => void)[] = [];
+    vi.spyOn(fake.media, "resolveEmbed").mockImplementationOnce(() => new Promise((resolve) => waiting.push(resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => waiting.push(resolve)));
+    const authored = open({ url }, fake).view;
+    const changed = open({ url }, fake).view;
+    const playback = { url, width: 320, height: 240, kind: "video" };
+    authored.dispatch(authored.state.tr.setNodeAttribute(0, "playback", playback));
+    changed.dispatch(changed.state.tr.setNodeAttribute(0, "url", VIMEO));
+    for (const resolve of waiting) resolve(source);
+    await flush();
+    expect(attrs(authored)).toMatchObject({ url, playback });
+    expect(attrs(changed).url).toBe(VIMEO);
+    expect(attrs(changed).playback ?? null).toBeNull();
   });
 
   it("地址不再支持：保留原地址表单、重试与转换为链接", async () => {

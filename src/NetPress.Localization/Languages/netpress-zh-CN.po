@@ -7644,6 +7644,14 @@ msgstr "嵌入 SoundCloud 内容。"
 msgid "Embed.TedTitle"
 msgstr "TED"
 
+#. TikTok
+msgid "Embed.TikTokTitle"
+msgstr "TikTok"
+
+#. 嵌入 TikTok 视频。
+msgid "Embed.TikTokDescription"
+msgstr "嵌入 TikTok 视频。"
+
 #. 嵌入 TED 视频。
 #: client/editor/src/schema/definitions.ts:1041
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:418

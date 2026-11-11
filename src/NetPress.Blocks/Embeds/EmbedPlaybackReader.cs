@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using AngleSharp.Html.Parser;
 using NetPress.Caching;
 
 namespace NetPress.Blocks;
@@ -47,6 +49,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             return _reverbNation is null ? null : await _reverbNation.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
         if (embed.Provider == "speaker-deck")
             return _visual is null ? null : await _visual.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
+        if (embed.Provider == "tiktok" && address.Host == "www.tiktok.com")
+            return EmbedResolver.TikTokPlayback(embed.Url);
 
         var endpoint = (embed.Provider, address.Host) switch
         {
@@ -98,21 +102,46 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         var expectedProvider = embed.Provider == "pocket-casts" ? "Pocket Casts" : embed.Provider;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("provider_name", out var provider) ||
             provider.ValueKind != JsonValueKind.String || !string.Equals(provider.GetString(), expectedProvider, StringComparison.OrdinalIgnoreCase) ||
-            !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
-            !root.TryGetProperty("width", out var width) || width.ValueKind != JsonValueKind.Number || !width.TryGetInt32(out var w) ||
-            !root.TryGetProperty("height", out var height) || height.ValueKind != JsonValueKind.Number || !height.TryGetInt32(out var h))
+            !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
         {
             throw new InvalidDataException();
         }
-        var playback = new EmbedPlayback(embed.Url, w, h, type.GetString()!);
+        var (width, height) = ReadSize(root, embed.Provider);
+        var playback = new EmbedPlayback(embed.Url, width, height, type.GetString()!);
         var expectedKind = embed.Provider switch
         {
             "spotify" => playback.Kind,
             "soundcloud" or "mixcloud" or "pocket-casts" => "rich",
             _ => "video",
         };
-        return w > 0 && h > 0 && playback.Matches(embed.Url) && playback.Kind == expectedKind
+        return width > 0 && height > 0 && playback.Matches(embed.Url) && playback.Kind == expectedKind
             ? playback : throw new InvalidDataException();
+    }
+
+    private static (int Width, int Height) ReadSize(JsonElement root, string provider)
+    {
+        if (root.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out var width) &&
+            root.TryGetProperty("height", out var h) && h.ValueKind == JsonValueKind.Number && h.TryGetInt32(out var height))
+        {
+            return (width, height);
+        }
+
+        // YouTube 直播的 oEmbed 可以只在播放器标签里给出尺寸。此处只取整数，不使用远端标记。
+        if (provider != "youtube" || !root.TryGetProperty("html", out var html) || html.ValueKind != JsonValueKind.String)
+            return default;
+
+        using var document = new HtmlParser().ParseDocument(html.GetString()!);
+        var iframe = document.Body?.FirstElementChild;
+        if (iframe?.LocalName != "iframe" || !Uri.TryCreate(iframe.GetAttribute("src"), UriKind.Absolute, out var player) ||
+            player.Scheme != "https" || player.Host != "www.youtube.com" || !player.IsDefaultPort || player.UserInfo.Length != 0 ||
+            !player.AbsolutePath.StartsWith("/embed/", StringComparison.Ordinal))
+        {
+            return default;
+        }
+
+        return int.TryParse(iframe.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out width) &&
+            int.TryParse(iframe.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out height)
+            ? (width, height) : default;
     }
 
     public void Dispose() => _client.Dispose();

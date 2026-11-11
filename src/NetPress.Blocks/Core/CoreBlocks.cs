@@ -411,6 +411,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Boolean("allowResponsive", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Record("playback"))
             .Variation("youtube", I18n.Mark("Embed.YouTubeTitle"), new { provider = "youtube" }, "social:youtube", I18n.Mark("Embed.YouTubeDescription"))
+            .Variation("tiktok", I18n.Mark("Embed.TikTokTitle"), new { provider = "tiktok" }, "social:tiktok", I18n.Mark("Embed.TikTokDescription"))
             .Variation("spotify", I18n.Mark("Embed.SpotifyTitle"), new { provider = "spotify" }, "social:spotify", I18n.Mark("Embed.SpotifyDescription"))
             .Variation("vimeo", I18n.Mark("Embed.VimeoTitle"), new { provider = "vimeo" }, "social:vimeo", I18n.Mark("Embed.VimeoDescription"))
             .Variation("dailymotion", I18n.Mark("Embed.DailymotionTitle"), new { provider = "dailymotion" }, "embed-dailymotion", I18n.Mark("Embed.DailymotionDescription"))

@@ -1665,6 +1665,8 @@ internal static class SourceMessages
         ["Embed.SpotifyTitle"] = ["Spotify \u5D4C\u5165"],
         ["Embed.TedDescription"] = ["\u5D4C\u5165 TED \u89C6\u9891\u3002"],
         ["Embed.TedTitle"] = ["TED"],
+        ["Embed.TikTokDescription"] = ["\u5D4C\u5165 TikTok \u89C6\u9891\u3002"],
+        ["Embed.TikTokTitle"] = ["TikTok"],
         ["Embed.VideoPressDescription"] = ["\u5D4C\u5165 VideoPress \u89C6\u9891\u3002"],
         ["Embed.VideoPressTitle"] = ["VideoPress"],
         ["Embed.VimeoDescription"] = ["\u5D4C\u5165 Vimeo \u89C6\u9891\u3002"],

@@ -149,6 +149,59 @@ describe("粘贴视频地址", () => {
     expect(blocks(view).map((block) => block.type)).toEqual(["core/embed"]);
   });
 
+  it("仅为符合边界的 TikTok 视频及 YouTube Shorts、直播和播放列表读取播放器资料", () => {
+    const view = open();
+    const addresses = [
+      "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+      "http://tiktok.com/@a._z/video/6718335390845095173/?share=1#video",
+      "https://www.youtube.com/shorts/k5Z7sFwFF7Q",
+      "https://m.youtube.com/live/jfKfPfyJRdk?t=10",
+      "https://www.youtube.com/playlist?list=PL2aBZuCeDwlRaF6AIey7ulmW1X0SHI1mQ",
+      "http://youtube.com:80/playlist/?share=1&LIST=abcdef_%2D12#list",
+      `https://youtube.com/playlist?list=${"a".repeat(100)}`,
+    ];
+    for (const url of [
+      "https://www.tiktok.com/@scout2015",
+      "https://www.tiktok.com/@a/video/6718335390845095173",
+      `https://www.tiktok.com/@${"a".repeat(25)}/video/6718335390845095173`,
+      "https://www.tiktok.com/@test-name/video/6718335390845095173",
+      "https://www.tiktok.com/@scout2015/video/671833539084509517",
+      "https://www.tiktok.com/@scout2015/video/67183353908450951730",
+      "https://www.tiktok.com/@scout2015/video/6718335390845095173/archive",
+      "https://vm.tiktok.com/@scout2015/video/6718335390845095173",
+      "https://tiktok.com.example.org/@scout2015/video/6718335390845095173",
+      "https://user@www.tiktok.com/@scout2015/video/6718335390845095173",
+      "https://www.tiktok.com:8443/@scout2015/video/6718335390845095173",
+      "https://www.youtube.com/shorts/k5Z7sFwFF7",
+      "https://www.youtube.com/live/jfKfPfyJRdk0",
+      "https://youtu.be/shorts/k5Z7sFwFF7Q",
+      "https://www.youtube.com/playlist#list=PL2aBZuCeDwlR",
+      "https://www.youtube.com/playlist?list=123456789",
+      `https://www.youtube.com/playlist?list=${"a".repeat(101)}`,
+      "https://www.youtube.com/playlist?list=abcdef%201234",
+      "https://www.youtube.com/playlist?list=abcdef.1234",
+      "https://www.youtube.com/playlist?list=abcdef1234&list=abcdef1234",
+      "https://www.youtube.com/playlist?list=abcdef1234&%4CIST=",
+      "https://www.youtube.com/playlist/extra?list=abcdef1234",
+      "https://www.youtube.com:8443/playlist?list=abcdef1234",
+      "https://www.youtube.com.example.org/playlist?list=abcdef1234",
+    ]) {
+      expect(paste(view, url), url).toBe(false);
+      expect(supportsPastedEmbedPlayback(url), url).toBe(false);
+    }
+    for (const url of addresses) {
+      expect(paste(view, url), url).toBe(true);
+      expect(supportsPastedEmbedPlayback(url), url).toBe(true);
+    }
+    expect(blocks(view).map((block) => [block.type, block.attrs?.url])).toEqual(
+      addresses.map((url) => ["core/embed", url]),
+    );
+    for (const url of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "http://youtu.be/dQw4w9WgXcQ"]) {
+      expect(paste(view, url), url).toBe(true);
+      expect(supportsPastedEmbedPlayback(url), url).toBe(false);
+    }
+  });
+
   it.each([
     "https://vimeo.com/76979871/8272103f6e",
     "https://player.vimeo.com/video/76979871?dnt=1&h=8272103f6e",

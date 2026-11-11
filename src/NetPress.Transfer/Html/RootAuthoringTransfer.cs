@@ -119,7 +119,7 @@ internal static class RootAuthoringTransfer
             ? EmbedPlayback.Read(dimensions, url) : null;
         var nativeEmbedType = providerName switch
         {
-            "youtube" or "vimeo" or "dailymotion" or "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
+            "youtube" or "tiktok" or "vimeo" or "dailymotion" or "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
             "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
             "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
@@ -129,7 +129,8 @@ internal static class RootAuthoringTransfer
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
         if (nativeEmbedType is "video" or "wp-embed")
         {
-            SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio: "wp-embed-aspect-16-9");
+            var defaultRatio = providerName == "tiktok" ? "wp-embed-aspect-9-16" : "wp-embed-aspect-16-9";
+            SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio);
         }
         else if (providerName == "spotify" && nativeEmbedType == "rich")
         {

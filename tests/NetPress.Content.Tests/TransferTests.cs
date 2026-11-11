@@ -1555,7 +1555,7 @@ public sealed class TransferTests
     }
 
     [Fact]
-    public async Task VideoPressWordPressTv及PocketCasts经公开WXR保留可编辑嵌入()
+    public async Task 视频与播客经公开WXR往返保留可编辑嵌入()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -1565,18 +1565,31 @@ public sealed class TransferTests
         var converter = new HtmlBlockConverter();
         const string slug = "w99-public-embeds";
         const string caption = "<strong>播放说明</strong>";
+        const string tiktok = "https://www.tiktok.com/@scout2015/video/6718335390845095173";
+        const string youtubeShorts = "https://www.youtube.com/shorts/dQw4w9WgXcQ";
+        const string portraitAspect = "wp-embed-aspect-9-16";
         var embeds = new (string Provider, string Url, string Type, bool Responsive, string? Aspect)[]
         {
             ("videopress", "https://videopress.com/v/4llYxnAK?at=24&autoplay=1&loop=1", "video", true, "wp-embed-aspect-16-9"),
             ("wordpress-tv", "https://wordpress.tv/2025/12/03/state-of-the-word-2025/", "video", false, null),
             ("pocket-casts", "https://pca.st/0dy6", "rich", true, null),
+            ("tiktok", tiktok, "video", true, portraitAspect),
+            ("tiktok", tiktok, "video", false, null),
+            ("youtube", youtubeShorts, "video", true, portraitAspect),
+            ("youtube", "https://www.youtube.com/live/dQw4w9WgXcQ", "video", true, "wp-embed-aspect-16-9"),
+            ("youtube", "https://www.youtube.com/playlist?list=PL_AbCdEf012-34", "video", false, null),
         };
         var native = string.Concat(embeds.Select(embed =>
         {
             var providerSlug = NativeProviderSlug(embed.Provider);
             var attrs = new JsonObject { ["url"] = embed.Url, ["className"] = "author-" + embed.Provider };
-            if (embed.Provider == "wordpress-tv")
+            if (embed.Provider is "wordpress-tv" or "youtube")
+            {
                 attrs["providerNameSlug"] = providerSlug;
+                attrs["type"] = embed.Type;
+            }
+            if (embed.Url == youtubeShorts)
+                attrs["className"] = $"author-youtube {embed.Aspect} wp-has-aspect-ratio";
             if (!embed.Responsive)
                 attrs["allowResponsive"] = false;
             return $"<!-- wp:embed {attrs.ToJsonString()} -->"
@@ -1612,17 +1625,38 @@ public sealed class TransferTests
         Assert.DoesNotContain("playback", markup, StringComparison.Ordinal);
         AssertEditable(converter.Convert(markup));
         using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
-        Assert.Equal(embeds.Length, document.QuerySelectorAll("figure.wp-block-embed").Length);
-        foreach (var embed in embeds)
+        var figures = document.QuerySelectorAll("figure.wp-block-embed");
+        Assert.Equal(embeds.Length, figures.Length);
+        foreach (var (embed, figure) in embeds.Zip(figures))
         {
             var providerSlug = NativeProviderSlug(embed.Provider);
-            var figure = document.QuerySelector($"figure.wp-block-embed-{providerSlug}.is-provider-{providerSlug}.is-type-{embed.Type}.author-{embed.Provider}");
-            Assert.NotNull(figure);
+            Assert.Contains("wp-block-embed-" + providerSlug, figure.ClassList);
+            Assert.Contains("is-provider-" + providerSlug, figure.ClassList);
+            Assert.Contains("is-type-" + embed.Type, figure.ClassList);
+            Assert.Contains("author-" + embed.Provider, figure.ClassList);
             Assert.Equal(embed.Url, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
             Assert.Equal(caption, figure.QuerySelector("figcaption.wp-element-caption")!.InnerHtml);
             Assert.Equal(embed.Aspect is not null, figure.ClassList.Contains("wp-has-aspect-ratio"));
-            if (embed.Aspect is { } aspect)
-                Assert.Contains(aspect, figure.ClassList);
+            Assert.Equal(embed.Aspect, figure.ClassList.SingleOrDefault(token => token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)));
+        }
+
+        // 只用公开正文重新导入，验证比例和固定状态不依赖 NetPress 的私有快照。
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        const string roundtripSlug = slug + "-roundtrip";
+        item.Element(wp + "post_name")!.Value = roundtripSlug;
+        item.Element(wp + "post_id")!.Value = "1040001";
+        using var roundtrip = new MemoryStream(Encoding.UTF8.GetBytes(exported.ToString()));
+        var roundtripReport = await services.GetRequiredService<IWxrImporter>().ImportAsync(roundtrip, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+        Assert.Empty(roundtripReport.Problems);
+        Assert.Equal(1, roundtripReport.Contents);
+        var restored = await services.GetRequiredService<IContentStore>().FindAsync("post", roundtripSlug, Ct);
+        Assert.NotNull(restored);
+        AssertEditable(restored.Body);
+        Assert.DoesNotContain("runtime.invalid", restored.Body.ToJson(), StringComparison.Ordinal);
+        foreach (var (_, block) in embeds.Zip(restored.Body.Blocks).Where(static pair => pair.First.Aspect == portraitAspect))
+        {
+            Assert.Contains(portraitAspect, block.GetString("className"), StringComparison.Ordinal);
         }
 
         foreach (var (url, provider) in new[]

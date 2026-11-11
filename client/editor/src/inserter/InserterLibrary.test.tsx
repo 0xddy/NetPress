@@ -308,6 +308,7 @@ describe("区块库", () => {
     expect(keys.filter((key) => key?.startsWith("core/embed"))).toEqual([
       "core/embed",
       "core/embed#youtube",
+      "core/embed#tiktok",
       "core/embed#spotify",
       "core/embed#vimeo",
       "core/embed#dailymotion",
@@ -325,6 +326,7 @@ describe("区块库", () => {
   });
 
   it.each([
+    ["tiktok", "TikTok", "TikTok", "social:tiktok"],
     ["dailymotion", "Dailymotion", "Dailymotion", "embed-dailymotion"],
     ["mixcloud", "Mixcloud", "Mixcloud", "audio"],
     ["reverbnation", "ReverbNation", "ReverbNation", "audio"],

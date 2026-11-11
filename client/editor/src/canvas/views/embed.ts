@@ -16,7 +16,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
-import { isMixcloudShow, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
+import { isMixcloudShow, pastedVideoProviderOf, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -39,6 +39,7 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   },
   wordpress: "WordPress",
   youtube: "YouTube",
+  get tiktok() { return __("Embed.TikTokTitle"); },
   vimeo: "Vimeo",
   spotify: "Spotify",
   soundcloud: "SoundCloud",
@@ -449,6 +450,7 @@ export class EmbedView implements NodeView {
         if (!this.current(generation, url)) return;
         this.pending = null;
         this.resolved = { url, info, failed: false };
+        if (info && !provider && pastedVideoProviderOf(url) === info.provider) this.savePastedPlayback(url, info);
         this.render();
       })
       .catch(() => {
@@ -457,6 +459,18 @@ export class EmbedView implements NodeView {
         this.resolved = { url, info: null, failed: true };
         this.render();
       });
+  }
+
+  /** 粘贴保留原分享地址，播放器尺寸随区块一起保存。 */
+  private savePastedPlayback(url: string, info: EmbedInfo): void {
+    const target = this.target();
+    const playback = info.playback;
+    if (!target || target.node.attrs.playback != null || !this.definition.attributes.playback ||
+        !validPlayback(playback, info.url, info.provider) || playback.kind !== "video" || playback.width === 0) return;
+    this.setAttrs({
+      provider: info.provider,
+      playback: { url, width: playback.width, height: playback.height, kind: playback.kind },
+    }, false);
   }
 
   /** 进编辑态：预填当前地址并聚焦。 */
@@ -606,15 +620,20 @@ export class EmbedView implements NodeView {
     return generation === this.generation && !!target && urlOf(target.node) === original;
   }
 
-  private setAttrs(patch: Record<string, unknown>): boolean {
+  private setAttrs(patch: Record<string, unknown>, addToHistory = true): boolean {
     const target = this.target();
     if (!this.view.editable || !target || bindingsOf(target.node).url || bindingsOf(target.node).provider) return false;
     const { node, pos } = target;
+    const tr = this.view.state.tr;
+    if (addToHistory) tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch });
+    else {
+      // 属性步骤不替换节点边界，保留正在选中的区块和正文选区。
+      for (const [name, value] of Object.entries(patch)) tr.setNodeAttribute(pos, name, value);
+      tr.setMeta("addToHistory", false);
+    }
     this.applying = true;
     try {
-      this.view.dispatch(
-        this.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch }),
-      );
+      this.view.dispatch(tr);
     } finally {
       this.applying = false;
     }

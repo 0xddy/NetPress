@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Web;
 using AngleSharp.Dom;
 using AngleSharp.Html;
 using AngleSharp.Html.Parser;
@@ -1205,7 +1206,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
         {
             "wordpress-tv" or "reverbnation" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
-            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" => provider,
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" or "tiktok" => provider,
             _ => null,
         });
         if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
@@ -1215,7 +1216,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch
             {
                 "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
-                "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
+                "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" or "tiktok" => "video",
                 _ => NativeVisualEmbedType(url, slug),
             });
             var typeClass = nativeType is null ? null : "is-type-" + nativeType;
@@ -1532,14 +1533,18 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         return align is "center" or "right" || ((tableCell || allowLeft) && align == "left") ? align : null;
     }
 
-    private static bool IsEmbedUrl(Uri url) => EmbedHosts.Contains(url.Host) || url.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
-        InferEmbedProvider(url) is not null;
+    private static bool IsEmbedUrl(Uri url) => url.Host is "youtube.com" or "www.youtube.com" or "m.youtube.com" && IsYouTubePlaylistPath(url)
+        ? InferEmbedProvider(url) == "youtube"
+        : EmbedHosts.Contains(url.Host) || url.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) || InferEmbedProvider(url) is not null;
 
     internal static string? InferEmbedProvider(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
         ? InferEmbedProvider(uri) : null;
 
     private static string? InferEmbedProvider(Uri url) => url.Scheme is "http" or "https" ? url.Host.ToLowerInvariant() switch
     {
+        "youtube.com" or "www.youtube.com" or "m.youtube.com" when IsYouTubeShare(url) => "youtube",
+        "youtu.be" when url.IsDefaultPort && url.UserInfo.Length == 0 && YouTubeShortLinkPath().IsMatch(url.AbsolutePath) => "youtube",
+        "tiktok.com" or "www.tiktok.com" when url.IsDefaultPort && url.UserInfo.Length == 0 && TikTokVideoPath().IsMatch(url.AbsolutePath) => "tiktok",
         "soundcloud.com" or "www.soundcloud.com" or "m.soundcloud.com" => "soundcloud",
         "ted.com" or "www.ted.com" or "embed.ted.com" when TedUrlPattern().IsMatch(url.OriginalString) => "ted",
         "videopress.com" or "video.wordpress.com" when VideoPressUrlPattern().IsMatch(url.OriginalString) => "videopress",
@@ -1599,6 +1604,24 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
         return match.Groups["player"].Success ? "https://www.ted.com" + match.Groups["path"].Value : url;
     }
+
+    private static bool IsYouTubePlaylistPath(Uri url) => url.AbsolutePath.TrimEnd('/') == "/playlist";
+
+    private static bool IsYouTubeShare(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0 &&
+        (IsYouTubePlaylistPath(url) ? HttpUtility.ParseQueryString(url.Query).GetValues("list") is [var id] && YouTubeListId().IsMatch(id)
+            : YouTubeSharePath().IsMatch(url.AbsolutePath));
+
+    [GeneratedRegex(@"\A/(?:watch|(?:shorts|live)/[a-z0-9_-]{11})/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeSharePath();
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{10,100}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeListId();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{11}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeShortLinkPath();
+
+    [GeneratedRegex(@"\A/@[a-z0-9._]{2,24}/video/[0-9]{19}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TikTokVideoPath();
 
     [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/(?:lang/(?<language>(?-i:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}))/)?(?<slug>[a-z0-9_-]{1,160})/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TedUrlPattern();

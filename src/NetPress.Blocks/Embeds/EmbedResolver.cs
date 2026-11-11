@@ -43,6 +43,8 @@ public sealed record EmbedProvider
 public sealed partial class EmbedResolver : IEmbedResolver
 {
     private const string TedLanguagePattern = @"[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}";
+    private const int TikTokWidth = 325;
+    private const int TikTokHeight = 578;
 
     /// <summary>核心内置的提供者，按匹配顺序。</summary>
     public static IReadOnlyList<EmbedProvider> DefaultProviders { get; } =
@@ -59,10 +61,18 @@ public sealed partial class EmbedResolver : IEmbedResolver
         {
             Name = "youtube",
             Title = I18n.Mark("EmbedResolver.YouTubeVideo"),
-            Match = static url => Capture(YouTube(), url),
-            Player = static id => $"https://www.youtube-nocookie.com/embed/{id}",
-            BackgroundPlayer = static id => $"https://www.youtube-nocookie.com/embed/{id}?autoplay=1&mute=1&loop=1&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0&playlist={id}",
-            Canonical = static id => $"https://www.youtube.com/watch?v={id}",
+            Match = YouTubeAddress,
+            Player = YouTubePlayer,
+            BackgroundPlayer = YouTubeBackgroundPlayer,
+            Canonical = YouTubeShareAddress,
+        },
+        new EmbedProvider
+        {
+            Name = "tiktok",
+            Title = I18n.Mark("Embed.TikTokTitle"),
+            Match = static url => Capture(TikTok(), url),
+            Player = static path => $"https://www.tiktok.com/player/v1/{path[(path.LastIndexOf('/') + 1)..]}?embed_from=oembed&music_info=1&description=1&autoplay=1&muted=1",
+            Canonical = static path => $"https://www.tiktok.com/{path}",
         },
         new EmbedProvider
         {
@@ -170,6 +180,7 @@ public sealed partial class EmbedResolver : IEmbedResolver
             var size = provider.Name switch
             {
                 "bilibili" or "youtube" or "vimeo" or "dailymotion" or "videopress" => " width=\"500\" height=\"281\"",
+                "tiktok" => FormattableString.Invariant($" width=\"{TikTokWidth}\" height=\"{TikTokHeight}\""),
                 "spotify" => id.StartsWith("track/", StringComparison.OrdinalIgnoreCase) || id.StartsWith("episode/", StringComparison.OrdinalIgnoreCase)
                     ? " width=\"100%\" height=\"152\"" : " width=\"100%\" height=\"352\"",
                 "soundcloud" => id.Contains('/') && !id.Contains("/sets/", StringComparison.OrdinalIgnoreCase)
@@ -181,6 +192,8 @@ public sealed partial class EmbedResolver : IEmbedResolver
             };
             var playerOptions = provider.Name switch
             {
+                "youtube" => " allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\"",
+                "tiktok" => " allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share\"",
                 "vimeo" => " allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\"",
                 "spotify" => " allow=\"autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture\"",
                 "soundcloud" => " allow=\"autoplay; encrypted-media\"",
@@ -203,6 +216,55 @@ public sealed partial class EmbedResolver : IEmbedResolver
         var match = pattern.Match(url);
         return match.Success ? match.Groups[1].Value : null;
     }
+
+    private static string? YouTubeAddress(string url)
+    {
+        var match = YouTube().Match(url);
+        if (match.Success)
+        {
+            var videoId = match.Groups["id"].Value;
+            return match.Groups["route"].Success ? match.Groups["route"].Value.ToLowerInvariant() + "/" + videoId : videoId;
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var playlist) || playlist.Scheme is not ("http" or "https") ||
+            !playlist.IsDefaultPort || playlist.UserInfo.Length != 0 || url.Contains('\\', StringComparison.Ordinal) ||
+            playlist.Host is not ("youtube.com" or "www.youtube.com" or "m.youtube.com") || playlist.AbsolutePath.TrimEnd('/') != "/playlist")
+        {
+            return null;
+        }
+
+        var query = QueryHelpers.ParseQuery(playlist.Query);
+        return query.TryGetValue("list", out var value) && value.Count == 1 && value[0] is { } id && YouTubeListId().IsMatch(id)
+            ? "playlist/" + id : null;
+    }
+
+    private static string YouTubeShareAddress(string address)
+    {
+        var slash = address.IndexOf('/');
+        if (slash < 0)
+            return $"https://www.youtube.com/watch?v={address}";
+        return address.StartsWith("playlist/", StringComparison.Ordinal) ? $"https://www.youtube.com/playlist?list={address[(slash + 1)..]}"
+            : $"https://www.youtube.com/{address}";
+    }
+
+    private static string YouTubePlayer(string address)
+    {
+        var id = address[(address.IndexOf('/') + 1)..];
+        return address.StartsWith("playlist/", StringComparison.Ordinal) ? $"https://www.youtube-nocookie.com/embed/videoseries?list={id}"
+            : $"https://www.youtube-nocookie.com/embed/{id}";
+    }
+
+    private static string YouTubeBackgroundPlayer(string address)
+    {
+        const string options = "autoplay=1&mute=1&loop=1&controls=0&showinfo=0&modestbranding=1&playsinline=1&rel=0";
+        var player = YouTubePlayer(address);
+        return address.StartsWith("playlist/", StringComparison.Ordinal) ? player + "&" + options
+            : $"{player}?{options}&playlist={address[(address.IndexOf('/') + 1)..]}";
+    }
+
+    internal static EmbedPlayback TikTokPlayback(string url) => new(url, TikTokWidth, TikTokHeight, "video");
+
+    internal static bool IsYouTubeVariant(string url) => YouTubeAddress(url)?.Contains('/', StringComparison.Ordinal) == true;
 
     private static string? VimeoAddress(string url)
     {
@@ -315,8 +377,14 @@ public sealed partial class EmbedResolver : IEmbedResolver
     private static partial Regex Bilibili();
 
     // watch?v=、youtu.be/、shorts/ 三种写法，ID 固定 11 位
-    [GeneratedRegex(@"^https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})(?:[/?&#].*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\Ahttps?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|(?<route>shorts|live)/)|youtu\.be/)(?<id>[A-Za-z0-9_-]{11})(?:[/?&#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex YouTube();
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{10,100}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeListId();
+
+    [GeneratedRegex(@"\Ahttps?://(?:www\.)?tiktok\.com/(@[a-z0-9._]{2,24}/video/[0-9]{19})/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TikTok();
 
     // 分享页尾部和播放器 h 参数都可能携带非公开视频所需的哈希。
     [GeneratedRegex(@"\Ahttps?://(?:www\.|player\.)?vimeo\.com/(?:video/)?(?<id>[0-9]{6,12})(?:/(?<hash>[a-z0-9]{6,32}))?/?(?<query>\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -6,6 +6,30 @@
 
 /** 两段路径是节目，单段资料页由专用变体手动插入。 */
 const MIXCLOUD_SHOW = /^https?:\/\/(?:www\.)?mixcloud\.com\/[a-z0-9_-]{1,100}\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i;
+const TIKTOK_VIDEO = /^https?:\/\/(?:www\.)?tiktok\.com\/@[a-z0-9._]{2,24}\/video\/[0-9]{19}\/?(?:[?#].*)?$/i;
+const YOUTUBE_SHORT_OR_LIVE = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/(?:shorts|live)\/[a-z0-9_-]{11}(?:[/?&#].*)?$/i;
+
+/** 播放列表可带分享参数，list 只允许出现一次。 */
+function isYouTubePlaylist(url: string): boolean {
+  if (!/^https?:\/\/(?:www\.|m\.)?youtube\.com[/:]/i.test(url) || url.includes("\\")) return false;
+  let address: URL;
+  try {
+    address = new URL(url);
+  } catch {
+    return false;
+  }
+  if (address.username || address.password || address.port || address.pathname.replace(/\/+$/, "") !== "/playlist") return false;
+  const ids = [...address.searchParams].filter(([key]) => key.toLowerCase() === "list");
+  const [id] = ids;
+  return ids.length === 1 && id !== undefined && /^[a-z0-9_-]{10,100}$/i.test(id[1]);
+}
+
+/** 这些视频分享路径在粘贴解析后保存播放器尺寸。 */
+export function pastedVideoProviderOf(url: string): "tiktok" | "youtube" | null {
+  if (TIKTOK_VIDEO.test(url)) return "tiktok";
+  if (YOUTUBE_SHORT_OR_LIVE.test(url) || isYouTubePlaylist(url)) return "youtube";
+  return null;
+}
 
 /** Mixcloud 节目使用独立的响应式比例。 */
 export function isMixcloudShow(url: string): boolean {
@@ -69,7 +93,8 @@ const PATTERNS: readonly RegExp[] = [
 
 /** 来源尚未写入时，按粘贴白名单决定是否一并读取播放器资料。 */
 export function supportsPastedEmbedPlayback(url: string): boolean {
-  return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url)) || visualEmbedProviderOf(url) === "speaker-deck";
+  return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) !== null ||
+    visualEmbedProviderOf(url) === "speaker-deck";
 }
 
 /** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */
@@ -77,5 +102,5 @@ export function embedUrlOf(text: string): string | null {
   const url = text.trim();
   // 单行、整段就是一个地址：中间有空白的（一句话里带链接）不算
   if (url === "" || /\s/.test(url)) return null;
-  return PATTERNS.some((pattern) => pattern.test(url)) || visualEmbedProviderOf(url) ? url : null;
+  return PATTERNS.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) || visualEmbedProviderOf(url) ? url : null;
 }

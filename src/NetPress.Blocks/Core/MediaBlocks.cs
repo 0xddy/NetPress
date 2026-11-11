@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -382,8 +383,23 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             else
             {
                 var speakerDeck = embed.Provider == "speaker-deck";
-                var playback = speakerDeck || embed.Provider is "youtube" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"
+                var playback = speakerDeck || embed.Provider is "youtube" or "tiktok" or "vimeo" or "spotify" or "soundcloud" or "ted" or "videopress" or "wordpress-tv" or "pocket-casts"
                     ? EmbedPlayback.Read(context.TypedAttrs.Playback, context.TypedAttrs.Url) : null;
+                if (playback is null && embed.Provider == "tiktok")
+                    playback = EmbedResolver.TikTokPlayback(embed.Url);
+                if (playback is null && embed.Provider == "youtube" && EmbedResolver.IsYouTubeVariant(embed.Url) &&
+                    context.Services.GetService<IEmbedPlaybackReader>() is { } reader)
+                {
+                    // 从原版 WXR 迁入的块只有 URL 和尺寸偏好。固定模式仍需播放器的原始宽高。
+                    try
+                    {
+                        playback = await reader.ReadAsync(embed, context.CancellationToken).ConfigureAwait(false);
+                    }
+                    catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+                    {
+                        // 播放器暂不可用时仍保留来源及导入的比例类。
+                    }
+                }
                 if (playback is null && embed.Provider == "wordpress-tv" && context.Services.GetService<WordPressTvEmbedResolver>() is { } wordPressTv)
                     playback = await wordPressTv.PlaybackAsync(embed.Url, context.CancellationToken).ConfigureAwait(false);
                 if (playback is null && speakerDeck && context.Services.GetService<VisualEmbedResolver>() is { } visual)

@@ -131,6 +131,22 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Contains("--np-embed-width:422px;--np-embed-height:750px;--np-embed-ratio:9/16", portrait.Html.Value, StringComparison.Ordinal);
         var changedSource = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://vimeo.com/76979871", "playback": { "url": "https://vimeo.com/1114019396", "width": 422, "height": 750, "kind": "video" } } }""");
         Assert.DoesNotContain("--np-embed-height", changedSource.Html.Value, StringComparison.Ordinal);
+        foreach (var responsive in new[] { true, false })
+        {
+            var tiktok = await RenderAsync(JsonSerializer.Serialize(new
+            {
+                type = "core/embed",
+                attrs = new { url = "https://www.tiktok.com/@scout2015/video/6718335390845095173", allowResponsive = responsive },
+            }));
+            using var tiktokDocument = new HtmlParser().ParseDocument(tiktok.Html.Value);
+            var figure = Assert.Single(tiktokDocument.QuerySelectorAll("figure.np-embed--tiktok.np-embed--has-size"));
+            Assert.Equal(!responsive, figure.ClassList.Contains("np-embed--fixed"));
+            Assert.Contains("--np-embed-width:325px;--np-embed-height:578px;--np-embed-ratio:9/16", figure.GetAttribute("style"), StringComparison.Ordinal);
+            var frame = Assert.Single(figure.QuerySelectorAll("iframe"));
+            Assert.Equal("https://www.tiktok.com/player/v1/6718335390845095173?embed_from=oembed&music_info=1&description=1&autoplay=1&muted=1", frame.GetAttribute("src"));
+            Assert.Equal("325", frame.GetAttribute("width"));
+            Assert.Equal("578", frame.GetAttribute("height"));
+        }
         var album = await RenderAsync("""{ "type": "core/embed", "attrs": { "url": "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy" } }""");
         Assert.Contains("np-embed--spotify-responsive", album.Html.Value, StringComparison.Ordinal);
         Assert.Contains("width=\"100%\" height=\"352\"", album.Html.Value, StringComparison.Ordinal);
@@ -1298,7 +1314,9 @@ public sealed class EmbedResolverTests
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=10", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
     [InlineData("https://youtu.be/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
-    [InlineData("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/shorts/dQw4w9WgXcQ?si=example", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/shorts/dQw4w9WgXcQ")]
+    [InlineData("https://m.youtube.com/live/dQw4w9WgXcQ?si=example", "youtube", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://www.youtube.com/live/dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/playlist?si=example&list=PL_AbCdEf012-34#share", "youtube", "https://www.youtube-nocookie.com/embed/videoseries?list=PL_AbCdEf012-34", "https://www.youtube.com/playlist?list=PL_AbCdEf012-34")]
     public void 认识的地址生成iframe(string url, string provider, string player, string canonical)
     {
         var result = Resolver.Resolve(url);
@@ -1307,8 +1325,11 @@ public sealed class EmbedResolverTests
         Assert.Equal(provider, result.Provider);
         Assert.Equal(canonical, result.Url);
         Assert.False(string.IsNullOrEmpty(result.Title));
+        var permissions = provider == "youtube"
+            ? " allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\""
+            : "";
         Assert.Equal(
-            $"<iframe src=\"{player.Replace("&", "&amp;", StringComparison.Ordinal)}\" width=\"500\" height=\"281\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{result.Title}\"></iframe>",
+            $"<iframe src=\"{player.Replace("&", "&amp;", StringComparison.Ordinal)}\" width=\"500\" height=\"281\" loading=\"lazy\" allowfullscreen scrolling=\"no\" frameborder=\"0\" title=\"{result.Title}\"{permissions}></iframe>",
             result.Html.Value);
     }
 
@@ -1320,6 +1341,14 @@ public sealed class EmbedResolverTests
     [InlineData("https://www.bilibili.com/video/av12345")]
     [InlineData("https://www.youtube.com/watch?v=short")]
     [InlineData("https://www.youtube.com/watch?v=waytoolongid123")]
+    [InlineData("https://www.youtube.com.evil.test/live/dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com.evil.test/playlist?list=PL_AbCdEf012-34")]
+    [InlineData("https://www.youtube.com/playlist?list=PL_AbCdEf012-34&LIST=PL_AbCdEf012-34")]
+    [InlineData("https://www.youtube.com/playlist?list=PL_AbCdEf012%2F34")]
+    [InlineData("https://www.tiktok.com.evil.test/@scout2015/video/6718335390845095173")]
+    [InlineData("https://www.tiktok.com/@scout2015/video/6718335390845095173/extra")]
+    [InlineData("https://www.tiktok.com/player/v1/6718335390845095173")]
+    [InlineData("https://vm.tiktok.com/Zexample/")]
     [InlineData("https://vimeo.com/abc")]
     [InlineData("https://vimeo.com/123456789/abc123?h=def456")]
     [InlineData("https://player.vimeo.com/video/123456789?h=abc123&h=abc123")]
@@ -1558,6 +1587,35 @@ public sealed class EmbedResolverTests
         Assert.Equal("https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity", ted.Url);
         Assert.Equal("16-9", (await reader.ReadAsync(ted, ct))?.Aspect);
         Assert.StartsWith("https://www.ted.com/services/v1/oembed.json?maxwidth=600", handler.Requests[^1], StringComparison.Ordinal);
+
+        const string tiktokUrl = "https://www.tiktok.com/@scout2015/video/6718335390845095173";
+        var tiktok = Assert.IsType<EmbedResult>(Resolver.Resolve("http://tiktok.com/@scout2015/video/6718335390845095173/?share=1"));
+        Assert.Equal(tiktokUrl, tiktok.Url);
+        var requestCount = handler.Requests.Count;
+        Assert.Equal(new EmbedPlayback(tiktokUrl, 325, 578, "video"), await reader.ReadAsync(tiktok, ct));
+        Assert.Equal(requestCount, handler.Requests.Count);
+
+        const string shortsUrl = "https://www.youtube.com/shorts/dQw4w9WgXcQ";
+        var shorts = Assert.IsType<EmbedResult>(Resolver.Resolve(shortsUrl));
+        handler.Body = """{"provider_name":"YouTube","type":"video","width":422,"height":750,"html":"<iframe src='https://attacker.example'></iframe>"}""";
+        Assert.Equal(new EmbedPlayback(shortsUrl, 422, 750, "video"), await reader.ReadAsync(shorts, ct));
+
+        const string liveUrl = "https://www.youtube.com/live/dQw4w9WgXcQ";
+        var live = Assert.IsType<EmbedResult>(Resolver.Resolve(liveUrl));
+        foreach (var (player, width) in new[]
+        {
+            ("https://www.youtube.com.evil.test/embed/dQw4w9WgXcQ", "560"),
+            ("http://www.youtube.com/embed/dQw4w9WgXcQ", "560"),
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "560"),
+            ("https://www.youtube.com/embed/dQw4w9WgXcQ", "560px"),
+        })
+        {
+            handler.Body = $$"""{"provider_name":"YouTube","type":"video","html":"<iframe src='{{player}}' width='{{width}}' height='315'></iframe>"}""";
+            Assert.Null(await reader.ReadAsync(live, ct));
+        }
+        handler.Body = """{"provider_name":"YouTube","type":"video","html":"<iframe src='https://www.youtube.com/embed/dQw4w9WgXcQ?remote=1' width='560' height='315' onload='remote()'></iframe><script>remote()</script>"}""";
+        Assert.Equal(new EmbedPlayback(liveUrl, 560, 315, "video"), await reader.ReadAsync(live, ct));
+        Assert.Equal($"https://www.youtube.com/oembed?maxwidth=500&maxheight=750&url={Uri.EscapeDataString(liveUrl)}&dnt=1&format=json", handler.Requests[^1]);
         Assert.Null(Resolver.Resolve("https://soundcloud.com.evil.test/forss/flickermood"));
         Assert.Null(Resolver.Resolve("https://www.ted.com/speakers/sir_ken_robinson"));
     }
