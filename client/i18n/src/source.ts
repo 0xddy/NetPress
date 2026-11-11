@@ -2157,6 +2157,8 @@ export const sourceMessages: Record<string, string> = {
   "PreviewDropdown.StyleTabletOnly": "\u4EC5\u8BBE\u7F6E\u5E73\u677F\u6392\u7248\u3002",
   "PreviewDropdown.Tablet": "\u5E73\u677F\u7535\u8111",
   "PreviewDropdown.View": "\u67E5\u770B",
+  "PreviewDropdown.ViewSite": "\u67E5\u770B\u7AD9\u70B9",
+  "PreviewDropdown.ViewSiteOpensNewWindow": "\u67E5\u770B\u7AD9\u70B9\uFF08\u5728\u65B0\u6807\u7B7E\u9875\u6253\u5F00\uFF09",
   "PublishButton.Publishing": "\u6B63\u5728\u53D1\u5E03\u2026",
   "PublishButton.Saving": "\u6B63\u5728\u4FDD\u5B58\u2026",
   "PublishButton.Schedule": "\u8BA1\u5212\u2026",

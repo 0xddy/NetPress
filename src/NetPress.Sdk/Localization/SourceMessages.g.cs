@@ -3823,6 +3823,8 @@ internal static class SourceMessages
         ["PreviewDropdown.StyleTabletOnly"] = ["\u4EC5\u8BBE\u7F6E\u5E73\u677F\u6392\u7248\u3002"],
         ["PreviewDropdown.Tablet"] = ["\u5E73\u677F\u7535\u8111"],
         ["PreviewDropdown.View"] = ["\u67E5\u770B"],
+        ["PreviewDropdown.ViewSite"] = ["\u67E5\u770B\u7AD9\u70B9"],
+        ["PreviewDropdown.ViewSiteOpensNewWindow"] = ["\u67E5\u770B\u7AD9\u70B9\uFF08\u5728\u65B0\u6807\u7B7E\u9875\u6253\u5F00\uFF09"],
         ["PrivacySettingsPage.ChooseAPageAsThisSiteSPrivacyPolicyOr"] = ["\u9009\u4E00\u4E2A\u9875\u9762\u505A\u672C\u7AD9\u70B9\u7684\u9690\u79C1\u653F\u7B56\uFF0C\u6216\u65B0\u5EFA\u4E00\u4E2A\u3002\u9875\u9762\u7684\u5185\u5BB9\u7531\u4F60\u81EA\u5DF1\u5199\uFF0C\u53D1\u5E03\u540E\u624D\u5BF9\u8BBF\u5BA2\u53EF\u89C1\u3002"],
         ["PrivacySettingsPage.CreateADraftPageNamedPrivacyPolicyWithAStarter"] = ["\u5EFA\u4E00\u4E2A\u8349\u7A3F\u9875\u300C\u9690\u79C1\u653F\u7B56\u300D\uFF0C\u5E26\u4E00\u4EFD\u521D\u7A3F\uFF0C\u5EFA\u597D\u5C31\u6253\u5F00\u5B83\u3002"],
         ["PrivacySettingsPage.CreateANewPrivacyPolicyPage"] = ["\u521B\u5EFA\u65B0\u7684\u9690\u79C1\u653F\u7B56\u9875\u9762"],

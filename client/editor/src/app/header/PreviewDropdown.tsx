@@ -1,9 +1,9 @@
 /**
  * 预览下拉（照 WordPress 的 PreviewDropdown）：按钮图标跟着当前设备（桌面 / 平板 / 手机）；
- * 菜单第一组选画布宽度（单选，打勾），第二组「在新标签页中预览 ↗」（先存后看）。
+ * 内容可在新标签页预览，模板可打开站点首页，独立部件使用设备画布查看。
  */
 import { useViewportMatch } from "../components/useViewportMatch";
-import { __, WpIcon } from "@netpress/editor-sdk";
+import { __ } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import { blockTarget } from "../../canvas/blocks";
 import { openPreview, previewUrl } from "../actions";
@@ -16,6 +16,7 @@ export function PreviewDropdown() {
   const app = useApp();
   const ui = useUi(app.ui);
   const post = usePost(app.post);
+  const region = app.data.region;
   const DEVICES: readonly {
     readonly id: DeviceType;
     readonly label: string;
@@ -42,12 +43,13 @@ export function PreviewDropdown() {
     },
   ];
   const phone = useViewportMatch("(max-width: 599px)");
+  const compact = useViewportMatch("(max-width: 781px)");
   if (phone) {
+    if (region) return null;
     const id = post.record.id;
-    const iconOnly = !!app.data.region?.parts?.length;
     return (
       <a
-        class={`npe-preview-link npe-c-button is-compact${iconOnly ? " has-icon" : ""}`}
+        class="npe-preview-link npe-c-button is-compact"
         {...(id === null ? { role: "link", tabIndex: 0 } : { href: previewUrl(id) })}
         target="np-preview"
         rel="noopener"
@@ -68,7 +70,7 @@ export function PreviewDropdown() {
           openPreview(app);
         }}
       >
-        {iconOnly ? <WpIcon name="external" size={20} /> : __("ContentEdit.Preview")}
+        {__("ContentEdit.Preview")}
       </a>
     );
   }
@@ -118,14 +120,23 @@ export function PreviewDropdown() {
           ],
         },
         {
-          items: [
+          items: !region ? [
             {
               id: "preview",
               label: __("PreviewDropdown.PreviewInNewTab"),
               icon: "external",
               onSelect: () => openPreview(app),
             },
-          ],
+          ] : region.templateSlug && !compact ? [
+            {
+              id: "view-site",
+              label: __("PreviewDropdown.ViewSite"),
+              ariaLabel: __("PreviewDropdown.ViewSiteOpensNewWindow"),
+              icon: "external",
+              href: "/",
+              target: "_blank",
+            },
+          ] : [],
         },
       ]}
     />

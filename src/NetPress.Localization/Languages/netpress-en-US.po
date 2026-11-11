@@ -14440,6 +14440,16 @@ msgstr "Tablet"
 msgid "PreviewDropdown.View"
 msgstr "View"
 
+#. 查看站点
+#: client/editor/src/app/header/PreviewDropdown.tsx:133
+msgid "PreviewDropdown.ViewSite"
+msgstr "View site"
+
+#. 查看站点（在新标签页打开）
+#: client/editor/src/app/header/PreviewDropdown.tsx:134
+msgid "PreviewDropdown.ViewSiteOpensNewWindow"
+msgstr "View site (opens in a new tab)"
+
 #: client/editor/src/app/header/PreviewDropdown.tsx:99
 msgid "PreviewDropdown.ResponsiveStyles"
 msgstr "Responsive styles"

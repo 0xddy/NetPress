@@ -223,6 +223,7 @@ export async function trash(app: AppServices): Promise<boolean> {
  * 新窗口在点击的同步阶段先开好（不然会被拦），存好后再换地址。
  */
 export function openPreview(app: AppServices): void {
+  if (app.data.region || app.overlayRoot) return;
   const { view, codec } = app.store.canvas;
   if (!flushBlockHtml(view, codec)) return;
   const currentId = app.post.get().record.id;

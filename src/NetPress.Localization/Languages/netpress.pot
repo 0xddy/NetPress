@@ -5778,7 +5778,7 @@ msgstr ""
 msgid "ContentEdit.PasswordsMayBeAtMostCharacters"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:71
+#: client/editor/src/app/header/PreviewDropdown.tsx:73
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:478
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:50
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1040
@@ -19247,65 +19247,65 @@ msgstr ""
 msgid "Preview.ThisBlock"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:27
+#: client/editor/src/app/header/PreviewDropdown.tsx:28
 #: client/editor/src/inspector/BlockPanel.tsx:667
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:57
 msgid "PreviewDropdown.Desktop"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:39
+#: client/editor/src/app/header/PreviewDropdown.tsx:40
 #: client/editor/src/inspector/BlockPanel.tsx:670
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:124
+#: client/editor/src/app/header/PreviewDropdown.tsx:126
 msgid "PreviewDropdown.PreviewInNewTab"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:54
+#: client/editor/src/app/header/PreviewDropdown.tsx:56
 msgid "PreviewDropdown.PreviewOpensNewWindow"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:29
+#: client/editor/src/app/header/PreviewDropdown.tsx:30
 msgid "PreviewDropdown.PreviewTheDesktopViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:41
+#: client/editor/src/app/header/PreviewDropdown.tsx:42
 msgid "PreviewDropdown.PreviewTheMobileViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:35
+#: client/editor/src/app/header/PreviewDropdown.tsx:36
 msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:103
+#: client/editor/src/app/header/PreviewDropdown.tsx:105
 msgid "PreviewDropdown.ResponsiveStyles"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:104
+#: client/editor/src/app/header/PreviewDropdown.tsx:106
 msgid "PreviewDropdown.ResponsiveStylesDescription"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:29
+#: client/editor/src/app/header/PreviewDropdown.tsx:30
 msgid "PreviewDropdown.StyleAllViewports"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:41
+#: client/editor/src/app/header/PreviewDropdown.tsx:42
 msgid "PreviewDropdown.StyleMobileOnly"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:35
+#: client/editor/src/app/header/PreviewDropdown.tsx:36
 msgid "PreviewDropdown.StyleTabletOnly"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:33
+#: client/editor/src/app/header/PreviewDropdown.tsx:34
 #: client/editor/src/inspector/BlockPanel.tsx:669
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:58
 msgid "PreviewDropdown.Tablet"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:82
+#: client/editor/src/app/header/PreviewDropdown.tsx:84
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:235
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
 #: src/NetPress.Admin/Components/Pages/Terms.razor:193
@@ -19313,6 +19313,14 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:101
 msgid "PreviewDropdown.View"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:133
+msgid "PreviewDropdown.ViewSite"
+msgstr ""
+
+#: client/editor/src/app/header/PreviewDropdown.tsx:134
+msgid "PreviewDropdown.ViewSiteOpensNewWindow"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:33

@@ -14440,6 +14440,16 @@ msgstr "平板电脑"
 msgid "PreviewDropdown.View"
 msgstr "查看"
 
+#. 查看站点
+#: client/editor/src/app/header/PreviewDropdown.tsx:133
+msgid "PreviewDropdown.ViewSite"
+msgstr "查看站点"
+
+#. 查看站点（在新标签页打开）
+#: client/editor/src/app/header/PreviewDropdown.tsx:134
+msgid "PreviewDropdown.ViewSiteOpensNewWindow"
+msgstr "查看站点（在新标签页打开）"
+
 #: client/editor/src/app/header/PreviewDropdown.tsx:99
 msgid "PreviewDropdown.ResponsiveStyles"
 msgstr "响应式样式"

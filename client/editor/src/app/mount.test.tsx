@@ -2725,6 +2725,84 @@ it("手机预览链接先存新草稿，失败关闭空白页，键盘重试后�
   expect(document.activeElement).toBe(input);
 });
 
+it("模板画布的宽屏站点链接支持键盘聚焦，独立部件保留设备查看", async () => {
+  const resize = viewport(782);
+  const restart = async (region: NonNullable<EditorPageData["region"]>) => {
+    await act(async () => {
+      mounted.destroy();
+      mounted = startApp(host, context, { ...data, contentId: null, region }, CORE_BLOCKS, {
+        ...emptyPost("region"), status: "published",
+        body: { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "原文" } }] },
+      });
+    });
+  };
+  const toggle = () => host.querySelector<HTMLButtonElement>(".npe-preview-dropdown button");
+  const siteLink = () => document.querySelector<HTMLAnchorElement>('a[role="menuitem"][target="_blank"]');
+  const device = () => document.querySelector<HTMLButtonElement>('[role="menuitemradio"]');
+  const region = { theme: "test", themeName: "test", name: "home", label: "模板", apiPath: "/template",
+    saved: true, defaultBody: null, versioned: true };
+  await restart({ ...region, templateSlug: "home" });
+  act(() => toggle()!.click());
+  expect(siteLink()?.getAttribute("href")).toBe("/");
+  expect(siteLink()?.relList.contains("noopener")).toBe(true);
+  expect(siteLink()?.getAttribute("aria-label")).toBe(__("PreviewDropdown.ViewSiteOpensNewWindow"));
+  expect(siteLink()?.textContent).toBe(__("PreviewDropdown.ViewSite"));
+  device()!.focus();
+  act(() => {
+    device()!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+  });
+  expect(document.activeElement).toBe(siteLink());
+
+  const app = mounted.services;
+  const { view } = app.store.canvas;
+  act(() => view.dispatch(view.state.tr.insertText("修改", 1)));
+  expect(app.post.isDirty()).toBe(true);
+  expect(siteLink()?.getAttribute("href")).toBe("/");
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const save = vi.spyOn(app.post, "save");
+  openPreview(app);
+  expect(opened).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+
+  act(() => resize(781));
+  expect(document.querySelector('[role="menuitem"]')).toBeNull();
+  act(() => resize(599));
+  expect(toggle()).toBeNull();
+  expect(host.querySelector(".npe-preview-link")).toBeNull();
+
+  act(() => resize(782));
+  await restart({ ...region, name: "header", label: "页眉", apiPath: "/part", partHistory: true });
+  act(() => toggle()!.click());
+  expect(device()).not.toBeNull();
+  expect(document.querySelector('[role="menuitem"]')).toBeNull();
+  openPreview(mounted.services);
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("内容画布的覆盖层不触发外层文章的预览或保存", async () => {
+  const app = mounted.services;
+  const overlays = navigationOverlays(app);
+  const fetcher = vi.mocked(fetch);
+  const fallbackFetch = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation((url, init) => String(url).endsWith("/blocks/bindings")
+    ? Promise.resolve(Response.json({ items: [] }))
+    : fallbackFetch(url, init));
+  await act(async () => {
+    app.post.edit({ title: "待保存文章" });
+    await overlays.open({ theme: "test", slug: "header", title: "覆盖层", version: 1, body: { v: 1, blocks: [] } });
+  });
+  const overlay = overlays.active!.app;
+  expect(overlay.data.region).toBeUndefined();
+  expect(overlay.post.isDirty()).toBe(true);
+  const opened = vi.spyOn(window, "open").mockReturnValue(null);
+  const save = vi.spyOn(app.post, "save");
+  const autosave = vi.spyOn(app.autosave.current!, "flush");
+  openPreview(overlay);
+  expect(opened).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(autosave).not.toHaveBeenCalled();
+});
+
 
 it("导航管理入口按扁平索引定位，追加临时链接沿用真实编辑保存与撤销，普通文章忽略菜单参数", async () => {
   const menuBody = { v: 1 as const, blocks: [
