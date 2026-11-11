@@ -2582,10 +2582,10 @@ it("查看菜单开启设备排版，平板与手机分别撤销和重置，保�
   };
   await setBreakpoints({ mobile: "30rem", tablet: "480.5px" });
   await choose("menuitemradio", "PreviewDropdown.Tablet");
-  expect(canvasWidth()).toBe("480.5px");
-  act(() => app.ui.set({ regionPreviewWidth: 620 }));
+  expect(canvasWidth()).toBe("480.25px");
+  act(() => app.ui.set({ canvasPreviewWidth: 620 }));
   await setBreakpoints({ mobile: "31rem", tablet: "calc(50em + 2px)" });
-  expect(app.ui.get()).toMatchObject({ device: "desktop", regionPreviewWidth: null });
+  expect(app.ui.get()).toMatchObject({ device: "desktop", canvasPreviewWidth: null });
   expect(canvasWidth()).toBe("");
   toggleMenu();
   expect(menuChoice("menuitemradio", "PreviewDropdown.Tablet")).toBeUndefined();

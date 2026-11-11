@@ -26,7 +26,11 @@ it("主题流体字号在画布应用而不会写进正文或撤销历史", () =
   document.body.append(host);
   canvas = createCanvas(host, {
     definitions: CORE_BLOCKS,
-    tree: { v: 1, blocks: [{ id: "fluid", type: "core/paragraph", attrs: { text: "Fluid", customFontSize: "160px" } }] },
+    tree: { v: 1, blocks: [
+      { id: "fluid", type: "core/paragraph", attrs: { text: "Fluid", customFontSize: "160px",
+        viewportStyles: { "@mobile": { typography: { fontSize: "34px" } } } } },
+      { id: "viewport-height", type: "core/paragraph", attrs: { text: "Viewport height", customFontSize: "4vh" } },
+    ] },
   });
   const store = createStore(canvas, null);
   const stored = canvas.getTree();
@@ -34,6 +38,8 @@ it("主题流体字号在画布应用而不会写进正文或撤销历史", () =
   store.setPalette({ ...empty, fluidTypography: { minViewport: 320, maxViewport: 1340, minFontSize: 14 } });
   expect(host.querySelector("style[data-np-layout]")?.textContent)
     .toContain("--npe-font-size-160px:clamp(72.137px, 4.509rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 8.614), 160px)");
+  expect(host.querySelector("style[data-np-layout]")?.textContent).toContain("font-size:34px!important");
+  expect(host.querySelectorAll(".npe-doc p")[1]?.getAttribute("style")).toContain("--npe-preview-viewport-height-unit");
   expect(canvas.getTree()).toEqual(stored);
   expect(undoDepth(canvas.view.state)).toBe(0);
   store.setPalette(empty);

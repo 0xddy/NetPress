@@ -1593,4 +1593,14 @@
 <p>本站 1440／390px 指针拖放覆盖两个新方向及重复引用，六次保存均为 200，全部完成撤销重做、重开和访客检查。390px 模拟目标部件外部更新返回 409，两个部件均保持服务端冲突前的状态，本地拖放仍待保存。桌面独立页眉能读到联动草稿，待保存时恢复修订会提示联合保存。保存对话框只勾选两个部件后，模板版本及已发布内容维持原值，从目录返回仍可继续编辑未勾选的模板草稿。复验英文界面的撤销和恢复提示，中文提示也由真实页面语言包测试覆盖。三项正向拖放及冲突回归通过。</p>
 <p>编辑器 160 个文件、1080 项通过。首轮已有文章标题输入法的时序用例失败，完整复跑通过。Debug／Release 各 844 项通过、59 项按条件跳过，构建零警告。类型、正式编辑器资源、定向 ESLint、格式、5669 条原文清单、CLI 与宿主冒烟通过。临时分类、模板和部件均已回收。G 盘证据 <code>w124-freeze.json</code>、<code>w124-native-source-sha256.txt</code>、<code>w124-wp-discovery-*.json</code>、<code>w124-np-verified.json</code>、<code>w124-np-localized-between.json</code> 和 <code>w124-verification.json</code>。</p>
 <p>回查 W123 报告的桌面字号差异。原版 <code>block-supports/typography.php:464–536</code> 用 iframe 视口计算流式字号，本站 <code>CssScope.cs:127–134</code> 将它换算为画布容器单位。两端统一侧栏开关后，1440、1280、1024、390px 的分类模板 H2、H4、H5 实测字号均相同。1440px 两端关侧栏时 H2 同为 32px，开侧栏时画布同为 1160px、H2 同为 31.29px。此前比较的两组数据处于不同侧栏状态。证据 <code>w125-fluid-canvas-baseline.json</code>。</p>
+<h2 id="device-preview-sizing-and-typography">TT5-W125 设备预览画布与局部字号</h2>
+<p>基准 <code>68cb0e51</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5383、第一轮验收 5384、最终 5385。核读原版 <code>editor.js:6833–6882,78593–78623,81094–81251,94772–94790,94958–95054</code> 的设备宽度、拖动和高度插值，核对编辑器 CSS 的留边与减少动效，以及 <code>block-supports/states.php:352–391</code> 的设备样式编译。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W125-A 平板预览挤满侧栏剩余宽度</td><td>设备预览四周留 24px 并按可用画布尺寸计算居中高度。1024px 侧栏开启后，文章和页面的平板由 744px 改为原版 696px。1440px 关侧栏的两端平板画布为 781×698px。宽度变化 400ms、高度变化 200ms，减少动态效果时停用过渡。</td></tr>
+<tr><td>W125-B 设备预览缺少两侧调整把手</td><td>文章、页面、分类模板和独立部件均实际操作。右侧按一次左方向键，781px 变为 761px。指针向内拖 155px，画布缩到 451px，菜单选中手机并套用手机样式。设备操作本身保持已保存正文原值。本站保留紧凑桌面宽度的设备菜单和已有 Home／End 键。</td></tr>
+<tr><td>W125-C 设备显式字号被再次流式换算</td><td>画布与访客端直接使用设备或交互状态里的显式字号，主题预设仍用令牌，基础自定义字号仍可流式变化。修前匿名 768px 的 26px 显示 20.86px，390px 的 34px 显示 21.91px。修后文章和页面在两站各完成一次实际输入手机字号 38px、保存 200、重开与访客检查。手机 38px、平板 26px、桌面 20px 各自保留。</td></tr>
+</tbody></table>
+<p>1440／1024／768／390px 共 32 次作者画布加载、32 次匿名加载。在两端可比较的 60 对预览里，画布宽度和七个标题、预设、显式字号样本一致到采集精度。两端的 <code>4vh</code> 在 698px 高的平板画布同为 27.92px，拖到 612px 高后同为 24.48px。两端调整画布和切换设备均保持正文原值。原版在 768px 隐藏三档设备菜单，本站继续提供该操作。</p>
+<p>编辑器 160 个文件、1080 项通过。Debug／Release 构建零警告，各 845 项通过、59 项按条件跳过。类型、正式资源、定向 ESLint、Stylelint、格式、原文清单、CLI 与宿主冒烟通过。临时夹具已回收。G 盘证据 <code>w125-freeze.json</code>、<code>w125-device-matrix-verified-final.json</code>、<code>w125-device-matrix-verified-template.json</code>、<code>w125-device-resize-accepted.json</code>、<code>w125-device-resize-template-final.json</code>、<code>w125-device-resize-height-units-final.json</code>、<code>w125-device-matrix-responsive-before.json</code>、<code>w125-responsive-author.json</code> 和 <code>w125-verification.json</code>。</p>
+<p>新标签页预查另有待修项。1440px 原版模板「查看站点」打开首页，独立部件没有另页预览。本站模板及独立部件在 1440／390px 点击另页预览，均发出 200 写入，随后关闭空白窗口。证据 <code>w126-preview-entry-baseline.json</code>。待继续对照文章、页面、模板、独立部件的路由、草稿及权限。</p>
 </article></main></body></html>

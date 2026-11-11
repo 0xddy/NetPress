@@ -8,6 +8,7 @@ import { useViewportMatch } from "../components/useViewportMatch";
 import { __ } from "@netpress/editor-sdk";
 import { createPortal } from "preact";
 import { useEffect, useId, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { closeHistory } from "prosemirror-history";
 import { GapInserter } from "../../inserter/GapInserter";
 import { SlashMenu } from "../../inserter/SlashMenu";
 import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
@@ -31,7 +32,7 @@ import { useApp } from "../services";
 import { useUi, type DeviceType } from "../ui";
 import { CodeEditor } from "./CodeEditor";
 import { PostTitle } from "./PostTitle";
-import { MIN_REGION_WIDTH, RegionResizeHandle, useRegionWidthLimit } from "./RegionResizeHandle";
+import { MIN_PREVIEW_WIDTH, RegionResizeHandle, useCanvasLimits } from "./RegionResizeHandle";
 import { SectionOverview } from "./SectionOverview";
 
 export interface CanvasProps {
@@ -48,8 +49,20 @@ function devicePreviewWidth(device: DeviceType, breakpoints: ViewportBreakpoints
   const width = viewportBreakpointPixels(upper);
   const lower = device === "tablet" && breakpoints.mobile !== undefined
     ? viewportBreakpointPixels(breakpoints.mobile) : 0;
-  // 常规预览取上界减 1px。区间不足 1px 时使用包含在区间内的上界。
-  return width - 1 > lower ? width - 1 : width;
+  return width - Math.min(1, (width - lower) / 2);
+}
+
+function deviceAtWidth(width: number, breakpoints: ViewportBreakpoints): DeviceType {
+  if (breakpoints.mobile !== undefined && width <= viewportBreakpointPixels(breakpoints.mobile)) return "mobile";
+  if (breakpoints.tablet !== undefined && width <= viewportBreakpointPixels(breakpoints.tablet)) return "tablet";
+  return "desktop";
+}
+
+/** 画布越窄越接近竖屏比例，宽预览最多铺满舞台的可用高度。 */
+function previewHeight(width: number, available: { width: number; height: number }): number {
+  const progress = Math.max(0, Math.min(1, (width - MIN_PREVIEW_WIDTH) / (available.width - MIN_PREVIEW_WIDTH)));
+  const aspect = (1 - progress) * 9 / 16 + progress * available.width / available.height;
+  return Math.min(Math.round(width / aspect), available.height);
 }
 
 /** 画布区。 */
@@ -67,9 +80,21 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const desktopRegion = regionStage && !phone && ui.device === "desktop";
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const frameId = useId();
-  const widthLimit = useRegionWidthLimit(desktopRegion ? stage : null);
-  const previewWidth = ui.regionPreviewWidth;
-  const deviceWidth = inlinePart ? undefined : devicePreviewWidth(ui.device, ui.viewportBreakpoints);
+  const requestedWidth = inlinePart || ui.zoomedOut || ui.mode !== "visual" ? undefined
+    : ui.canvasPreviewWidth ?? devicePreviewWidth(ui.device, ui.viewportBreakpoints);
+  const previewWidth = requestedWidth === undefined ? undefined : Math.max(requestedWidth, MIN_PREVIEW_WIDTH);
+  const hasDevicePreview = previewWidth !== undefined;
+  const resizeCanvas = desktopRegion || hasDevicePreview;
+  const limits = useCanvasLimits(resizeCanvas ? stage : null);
+  const height = previewWidth !== undefined && limits.width > MIN_PREVIEW_WIDTH && limits.height > 0
+    ? previewHeight(previewWidth, limits) : undefined;
+  const resizePreview = (width: number, complete: boolean) => {
+    // 原版在距外框 80px 时还原全宽，可用尺寸已经扣除了两侧共 48px。
+    const canvasPreviewWidth = complete && width >= limits.width - 32 ? null : width;
+    const device = canvasPreviewWidth === null ? "desktop" : deviceAtWidth(width, ui.viewportBreakpoints);
+    if (ui.responsiveStyles && device !== ui.device) view.dispatch(closeHistory(view.state.tr));
+    app.ui.set({ canvasPreviewWidth, device });
+  };
   const [typing, setTyping] = useState(false);
   const [toolbarFocusFrom, setToolbarFocusFrom] = useState<HTMLElement | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
@@ -362,25 +387,25 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
     ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree));
   const canvas = (
     <div
-      class={inlinePart ? "npe-inline-part-canvas" : `npe-app__canvas is-device-${ui.device}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
-      ref={regionStage ? setStage : null}
+      class={inlinePart ? "npe-inline-part-canvas" : `npe-app__canvas is-device-${ui.device}${hasDevicePreview ? " is-device-preview" : ""}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
+      ref={resizeCanvas ? setStage : null}
       style={{
-        ...(deviceWidth !== undefined && { "--npe-device-preview-width": `${deviceWidth}px` }),
-        ...(desktopRegion && previewWidth !== null && { "--npe-region-preview-width": `${previewWidth}px` }),
+        ...(previewWidth !== undefined && { "--npe-device-preview-width": `${previewWidth}px` }),
+        ...(height !== undefined && { "--npe-device-preview-height": `${height}px`, "--npe-preview-viewport-height-unit": `${height / 100}px` }),
       }}
       role="region"
       aria-label={__("Canvas.EditorCanvas")}
     >
-      {desktopRegion && widthLimit > MIN_REGION_WIDTH && (
+      {resizeCanvas && limits.width > MIN_PREVIEW_WIDTH && (
         <div key="region-resizers" class="npe-region-resizers">
           {(["left", "right"] as const).map((side) => (
             <RegionResizeHandle
               key={side}
               side={side}
               frameId={frameId}
-              width={Math.min(widthLimit, previewWidth ?? widthLimit)}
-              limit={widthLimit}
-              onChange={(regionPreviewWidth) => app.ui.set({ regionPreviewWidth })}
+              width={Math.min(limits.width, previewWidth ?? limits.width)}
+              limit={limits.width}
+              onChange={resizePreview}
             />
           ))}
         </div>
@@ -388,7 +413,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       {ui.mode === "code" && <CodeEditor />}
       <div
         key="frame"
-        id={regionStage ? frameId : undefined}
+        id={resizeCanvas ? frameId : undefined}
         class={`npe-app__frame npe-body ${typing ? "is-typing" : ""}`}
         ref={setBody}
         hidden={ui.mode === "code"}

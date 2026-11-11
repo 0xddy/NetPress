@@ -3195,12 +3195,12 @@ msgstr ""
 msgid "CalendarBlock.Title"
 msgstr ""
 
-#: client/editor/src/app/canvas/RegionResizeHandle.tsx:42
+#: client/editor/src/app/canvas/RegionResizeHandle.tsx:48
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryCanvas.razor:17
 msgid "Canvas.DragToResize"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:372
+#: client/editor/src/app/canvas/Canvas.tsx:397
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
@@ -19259,7 +19259,7 @@ msgstr ""
 msgid "PreviewDropdown.Mobile"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:126
+#: client/editor/src/app/header/PreviewDropdown.tsx:124
 msgid "PreviewDropdown.PreviewInNewTab"
 msgstr ""
 
@@ -19279,11 +19279,11 @@ msgstr ""
 msgid "PreviewDropdown.PreviewTheTabletViewport"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:105
+#: client/editor/src/app/header/PreviewDropdown.tsx:103
 msgid "PreviewDropdown.ResponsiveStyles"
 msgstr ""
 
-#: client/editor/src/app/header/PreviewDropdown.tsx:106
+#: client/editor/src/app/header/PreviewDropdown.tsx:104
 msgid "PreviewDropdown.ResponsiveStylesDescription"
 msgstr ""
 

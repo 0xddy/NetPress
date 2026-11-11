@@ -90,11 +90,9 @@ export function PreviewDropdown() {
             radio: true,
             checked: ui.device === device.id,
             onSelect: () => {
-              if (ui.responsiveStyles && ui.device !== device.id) view.dispatch(closeHistory(view.state.tr));
-              app.ui.set({
-                device: device.id,
-                ...(app.data.region && { regionPreviewWidth: null }),
-              });
+              if (ui.device === device.id) return;
+              if (ui.responsiveStyles) view.dispatch(closeHistory(view.state.tr));
+              app.ui.set({ device: device.id, canvasPreviewWidth: null, zoomedOut: false });
             },
           })),
         },

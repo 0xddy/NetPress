@@ -116,8 +116,9 @@ export function typographyStyle(
 }
 
 export function canvasTypographyStyle(definition: BlockDefinition, attrs: Readonly<Record<string, unknown>>): string | null {
-  return typographyStyle(definition, attrs, (size) => {
+  const style = typographyStyle(definition, attrs, (size) => {
     const property = canvasFontSizeProperty(size);
-    return property ? `var(${property},${size})` : canvasViewportCss(size);
+    return property ? `var(${property},${size})` : size;
   });
+  return style === null ? null : canvasViewportCss(style, true);
 }

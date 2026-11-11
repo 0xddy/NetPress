@@ -638,10 +638,10 @@ html:has(.npe-app) {
   background: var(--npa-wp-surface);
 }
 
-.npe-app__canvas.is-device-tablet,
-.npe-app__canvas.is-device-mobile {
-  padding: 72px 0;
-  background: var(--npa-wp-separator);
+@media (prefers-reduced-motion: no-preference) {
+  .npe-app__canvas {
+    transition: padding 0.2s ease-out;
+  }
 }
 
 .npe-app__canvas.is-zoomed-out > .npe-app__frame {
@@ -703,20 +703,6 @@ html:has(.npe-app) {
   transition: width 0.4s cubic-bezier(0.46, 0.03, 0.52, 0.96);
 }
 
-.is-device-tablet > .npe-app__frame {
-  width: var(--npe-device-preview-width, 781px);
-  max-width: 100%;
-  border-radius: var(--npa-wp-r-md);
-  box-shadow: var(--npa-wp-shadow-frame);
-}
-
-.is-device-mobile > .npe-app__frame {
-  width: var(--npe-device-preview-width, 479px);
-  max-width: 100%;
-  border-radius: var(--npa-wp-r-md);
-  box-shadow: var(--npa-wp-shadow-frame);
-}
-
 /* 区域舞台：短内容的自动边距平分余量，长内容耗尽余量后从上方开始滚动。 */
 .npe-app__canvas.is-region-stage {
   --npe-region-stage-gutter: 24px;
@@ -727,18 +713,10 @@ html:has(.npe-app) {
   background: var(--npa-wp-canvas-backdrop);
 }
 
-.is-region-stage.is-device-tablet {
-  --npe-region-preview-width: var(--npe-device-preview-width, 781px);
-}
-
-.is-region-stage.is-device-mobile {
-  --npe-region-preview-width: var(--npe-device-preview-width, 479px);
-}
-
 .is-region-stage > .npe-app__frame,
 .npe-region-resizers {
   flex: none;
-  width: var(--npe-region-preview-width, 100%);
+  width: 100%;
   max-width: 100%;
   margin-inline: auto;
 }
@@ -747,7 +725,8 @@ html:has(.npe-app) {
   margin-block: auto;
 }
 
-.is-region-stage:has(.npe-region-resizer:focus) > .npe-app__frame {
+.is-region-stage:not(.is-device-preview):has(.npe-region-resizer:focus) > .npe-app__frame,
+.is-device-preview:has(.npe-region-resizer:active) > .npe-app__frame {
   transition: none;
 }
 
@@ -797,13 +776,43 @@ html:has(.npe-app) {
 }
 
 @media (max-width: 599px) {
-  .npe-app__canvas.is-region-stage {
+  .npe-app__canvas.is-region-stage:not(.is-device-preview) {
     padding: 0 0 24px;
     background: var(--npa-wp-surface);
   }
 
-  .is-region-stage > .npe-app__frame {
+  .is-region-stage:not(.is-device-preview) > .npe-app__frame {
     margin-block: 0;
+  }
+}
+
+.npe-app__canvas.is-device-preview {
+  --npe-region-stage-gutter: 24px;
+  --npe-region-stage-inset: 24px;
+
+  padding: var(--npe-region-stage-inset) var(--npe-region-stage-gutter);
+  overflow: hidden;
+  background: var(--npa-wp-canvas-backdrop);
+}
+
+.is-device-preview > .npe-app__frame,
+.is-device-preview > .npe-region-resizers {
+  width: var(--npe-device-preview-width);
+}
+
+.is-device-preview > .npe-app__frame {
+  flex: none;
+  max-width: 100%;
+  height: var(--npe-device-preview-height, 100%);
+  margin-block: auto;
+  overflow: auto;
+  border-radius: var(--npa-wp-r-md);
+  box-shadow: var(--npa-wp-shadow-frame);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-device-preview > .npe-app__frame {
+    transition: width 0.4s cubic-bezier(0.46, 0.03, 0.52, 0.96), height 0.2s ease-out;
   }
 }
 

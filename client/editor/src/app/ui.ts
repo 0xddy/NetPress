@@ -64,8 +64,8 @@ export interface UiState extends EditorPreferences {
   readonly viewportBreakpoints: ViewportBreakpoints;
   /** 仅本次编辑会话按设备设置排版。 */
   readonly responsiveStyles: boolean;
-  /** 区域桌面画布的自定义宽度，null 表示铺满可用宽度。 */
-  readonly regionPreviewWidth: number | null;
+  /** 拖动预览后的自定义宽度，null 使用当前设备的默认宽度。 */
+  readonly canvasPreviewWidth: number | null;
   readonly mode: "visual" | "code";
   /** 打开的对话框（「keyboard-shortcuts」等）。 */
   readonly modal: string | TemplatePartPickerRequest | null;
@@ -150,7 +150,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     device: "desktop",
     viewportBreakpoints: DEFAULT_VIEWPORT_BREAKPOINTS,
     responsiveStyles: false,
-    regionPreviewWidth: null,
+    canvasPreviewWidth: null,
     mode: "visual",
     modal: null,
     lockBlockId: null,
@@ -177,7 +177,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
       const next = { ...state, ...patch };
       if (next.device !== "desktop" && next.viewportBreakpoints[next.device] === undefined) {
         next.device = "desktop";
-        next.regionPreviewWidth = null;
+        next.canvasPreviewWidth = null;
       }
       if ("insertAt" in patch && !("insertParentId" in patch)) next.insertParentId = null;
       const compact = compactViewport();

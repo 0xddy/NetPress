@@ -20,7 +20,7 @@ import {
 } from "./layout";
 import { shadowCss } from "./shadow";
 import { SPACING_SIDES, spacingAttrs, spacingNames } from "./spacing";
-import { fluidFontSize, typographyStyle, type FluidTypography } from "./typography";
+import { typographyStyle, type FluidTypography } from "./typography";
 import { canvasViewportCss } from "./canvas-css";
 import {
   BUTTON_STYLE_STATES,
@@ -311,12 +311,8 @@ export function viewportStyleCss(definition: BlockDefinition, attrs: Attrs, sett
       const value = rule.buttonWidth === undefined
         ? rule.css : buttonWidthStyle(rule.buttonWidth, settings.buttonWidths, true);
       if (!value) return "";
-      const important = canvasViewportCss(value).split(";").map((entry) => {
-        const fluid = settings.fluidTypography;
-        return fluid && entry.startsWith("font-size:")
-          ? `font-size:${canvasViewportCss(fluidFontSize(entry.slice(10), fluid))}!important`
-          : `${entry}!important`;
-      }).join(";");
+      // 设备和交互状态中的显式值由原版样式引擎直接输出，预设继续引用主题令牌。
+      const important = canvasViewportCss(value, true).split(";").map(entry => `${entry}!important`).join(";");
       const selector = rule.scopedElements
         ? rule.selector.replaceAll(root, `${prefix}.${className}`)
         : prefix + rule.selector.replaceAll(root, `.${className}`);

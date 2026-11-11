@@ -102,6 +102,50 @@ public sealed class TwentyTwentyFiveTests
         };
     }
 
+    /// <summary>真实主题的正文保留流式基础字号、设备固定字号和设备字号预设。</summary>
+    [Fact]
+    public async Task 设备字号保留显式值而基础字号仍随主题流式缩放()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, Theme, SiteFactory.BundledThemesPath, Ct);
+        await using var scope = site.CreateScope();
+        var content = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("page")
+        {
+            Title = "Viewport typography",
+            Slug = "viewport-typography",
+            Status = ContentStatus.Published,
+            Body = BlockTree.Parse("""
+                {"v":1,"blocks":[
+                  {"type":"core/paragraph","attrs":{"text":"设备字号","className":"viewport-custom-font","customFontSize":"20px","viewportStyles":{
+                    "@tablet":{"typography":{"fontSize":"26px"}},
+                    "@mobile":{"typography":{"fontSize":"34px"}}
+                  }}},
+                  {"type":"core/paragraph","attrs":{"text":"设备预设字号","className":"viewport-preset-font","viewportStyles":{
+                    "@tablet":{"typography":{"fontSize":"35px;display:none","lineHeight":1.8}},
+                    "@mobile":{"typography":{"fontSize":"var:preset|font-size|large"}}
+                  }}}
+                ]}
+                """),
+        }, Ct);
+        Assert.NotNull(content.Content);
+
+        var response = await site.SendAsync("/viewport-typography", Ct);
+        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        Assert.Contains("np-twentytwentyfive", response.Body, StringComparison.Ordinal);
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(response.Body);
+        var custom = Assert.Single(document.QuerySelectorAll(".np-post-content p.viewport-custom-font"));
+        var preset = Assert.Single(document.QuerySelectorAll(".np-post-content p.viewport-preset-font"));
+        var customClass = Assert.Single(custom.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+        var presetClass = Assert.Single(preset.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+        Assert.Matches(@"^font-size:clamp\(.+, 20px\)$", custom.GetAttribute("style"));
+
+        var css = string.Join('\n', document.QuerySelectorAll("head style").Select(static style => style.TextContent));
+        Assert.Contains($"@media (480px < width <= 782px){{.{customClass}{{font-size:26px!important}}}}", css, StringComparison.Ordinal);
+        Assert.Contains($"@media (width <= 480px){{.{customClass}{{font-size:34px!important}}}}", css, StringComparison.Ordinal);
+        Assert.Contains($"@media (480px < width <= 782px){{.{presetClass}{{line-height:1.8!important}}}}", css, StringComparison.Ordinal);
+        Assert.Contains($"@media (width <= 480px){{.{presetClass}{{font-size:var(--np-font-size-large)!important}}}}", css, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task 完整主题在原生页面区域和风格切换中工作()
     {
