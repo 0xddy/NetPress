@@ -351,7 +351,8 @@ public static class BlockBaseCss
         .np-image:where(.is-style-rounded){border-radius:9999px}
         .np-image:where(.is-style-rounded) :where(a,.npe-image__body,img){border-radius:inherit}
         :where(.np-image,.np-post-featured-image) img{box-sizing:border-box}
-        :where(.np-image,.np-post-featured-image) img:where(.has-border-color,[style^="border-color"],[style*=";border-color"],[style*="; border-color"],[style^="border-width"],[style*=";border-width"],[style*="; border-width"]){border-style:solid}
+        :where(.np-image,.np-post-featured-image) img:where(.has-border-color,[style^="border-color"],[style*=";border-color"],[style*="; border-color"],[style^="border-width"],[style*=";border-width"],[style*="; border-width"]),
+        :where(.np-post-featured-image__overlay):where(.has-border-color,[style*=";border-width"]){border-style:solid}
         .np-image.aligncenter img{margin-left:auto;margin-right:auto}
         .np-image.alignleft,.np-image.alignright{max-width:50%}
         .np-image figcaption,.np-gallery figcaption{margin-top:.5em;font-size:.875em;opacity:.8;text-align:center}

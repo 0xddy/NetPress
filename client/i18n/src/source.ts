@@ -2572,6 +2572,7 @@ export const sourceMessages: Record<string, string> = {
   "SiteLogo.Title": "\u7AD9\u70B9 Logo",
   "SiteLogo.UseAsIcon": "\u7528\u4F5C\u7AD9\u70B9\u56FE\u6807",
   "SiteLogo.Width": "\u56FE\u50CF\u5BBD\u5EA6",
+  "SiteSettingsPage.DateFormat": "\u65E5\u671F\u683C\u5F0F",
   "Sizes.Medium": "\u4E2D\u7B49",
   "SlashMenu.InsertBlock": "\u63D2\u5165\u533A\u5757",
   "Snackbars.DismissThisNotice": "\u5FFD\u7565\u6B64\u901A\u77E5",

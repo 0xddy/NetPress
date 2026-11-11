@@ -10,7 +10,7 @@ internal static class ImageEffects
     internal static bool SupportsBorder(BlockDefinition definition) => definition.Attributes.Any(static attribute => attribute.Name is "border" or "borderTop" or "borderRight" or "borderBottom" or "borderLeft" or "borderRadius")
         || definition.Supports.BorderControls.Any(static value => value is "color" or "width" or "style" or "radius");
 
-    internal static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs)
+    internal static BlockWrapperAttributes Build(BlockDefinition definition, JsonElement attrs, bool includeShadow = true)
     {
         var classes = new List<string>();
         var declarations = new List<string>();
@@ -25,7 +25,7 @@ internal static class ImageEffects
             }
             declarations.AddRange(border.Select(static entry => entry.Key + ":" + entry.Value));
         }
-        if (definition.Supports.Shadow && attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("shadow", out var value)
+        if (includeShadow && definition.Supports.Shadow && attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty("shadow", out var value)
             && value.ValueKind == JsonValueKind.String && BlockShadow.Css(value.GetString()) is { } shadow)
         {
             declarations.Add("box-shadow:" + shadow);

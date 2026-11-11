@@ -138,6 +138,7 @@ internal static partial class BlockViewportStyles
         var supports = definition.Supports;
         var selector = Root + pseudo;
         var table = definition.Name == "core/table";
+        var featured = definition.Name == "core/post-featured-image";
         var contentSelector = table ? selector + ">table" : selector;
         var projected = Project(state);
         var attrs = JsonSerializer.SerializeToElement(projected, BlockRenderer.JsonOptions);
@@ -174,7 +175,11 @@ internal static partial class BlockViewportStyles
             }
         }
         if (ImageEffects.SupportsBorder(definition))
-            AddBorder(rules, ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector, attrs, table);
+        {
+            var borderSelector = featured ? selector + " :is(img,.np-post-featured-image__overlay)"
+                : ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector;
+            AddBorder(rules, borderSelector, attrs, preserveInlineStyle: table || featured);
+        }
         if (supports.Shadow && BlockShadow.Css(Text(state, "shadow")) is { } shadow)
         {
             if (ImageEffects.TargetsImage(definition.Name))
@@ -348,14 +353,14 @@ internal static partial class BlockViewportStyles
         return result;
     }
 
-    private static void AddBorder(List<Rule> rules, string selector, JsonElement attrs, bool table)
+    private static void AddBorder(List<Rule> rules, string selector, JsonElement attrs, bool preserveInlineStyle)
     {
         var declarations = BlockBorder.Declarations(attrs);
         if (declarations.Count == 0)
             return;
         var result = declarations.Select(static item => item.Key + ":" + item.Value).ToList();
-        // 表格的缺省实线应让位于内层已有的边框样式。
-        var fallbacks = table ? [] : result;
+        // 内层表格或特色图的缺省实线应让位于已有的边框样式。
+        var fallbacks = preserveInlineStyle ? [] : result;
         foreach (var prefix in Sides.Select(static side => "border-" + side).Prepend("border"))
         {
             if (!declarations.ContainsKey(prefix + "-style") &&
@@ -367,7 +372,7 @@ internal static partial class BlockViewportStyles
                     fallbacks.Add(prefix + "-style:solid");
             }
         }
-        if (table && fallbacks.Count > 0)
+        if (preserveInlineStyle && fallbacks.Count > 0)
             rules.Add(new Rule(selector, string.Join(';', fallbacks), IsFallback: true));
         rules.Add(new Rule(selector, string.Join(';', result)));
     }

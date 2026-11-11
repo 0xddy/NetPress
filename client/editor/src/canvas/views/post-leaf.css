@@ -51,3 +51,14 @@
 .npe-post-leaf__entity[hidden] {
   display: none;
 }
+
+.npe-post-featured-placeholder {
+  display: flex;
+  min-block-size: 7rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--npa-sp-3);
+  padding: var(--npa-sp-4);
+  border: 1px dashed var(--npa-wp-border);
+}

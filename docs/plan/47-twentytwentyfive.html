@@ -1639,4 +1639,16 @@
 </tbody></table>
 <p>两端 1440／390px 文章编辑器共四次改字号、保存 200 并重开，验证基础／平板／手机值和双表头分组。两端 1440／768／390px 共六次匿名访问，表格字号为 19／21／27px，边框为 2px 虚线、3px 虚线、4px 点线。手机分栏父块和首栏为 20／23px，颜色、留白、12／18px 行列间距及堆叠一致。1440px 初次打开时，本站桌面画布仍测到较小的基础流式字号，最终样本的分栏为 20.7262／22px，表格为 17.4259／18px。设备样式明确设左右外边距为 0 的夹具，在本站访客模板中仍从容器左缘开始，原版 768／390px 起点分别为 38.39／30px。</p>
 <p>浏览器记录通过 614 条断言，临时内容已回收。编辑器 160 个文件、1085 项通过。Debug／Release 构建零警告，全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5671 条原文及 CLI／宿主冒烟通过。G 盘证据 <code>w129-freeze.json</code>、<code>w129-native-source-sha256.txt</code>、<code>w129-final-combined-wp.json</code>、<code>w129-final-accepted-np.json</code>、<code>w129-browser-accepted.json</code> 与 <code>w129-verification.json</code>。</p>
+<h2 id="dynamic-post-title-date-featured-image">TT5-W130 文章标题、日期与特色图的动态上下文</h2>
+<p>基准 <code>c4c2c539</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5392、验收 5394。核读三块的安装版声明、<code>post-title.php:19–57</code>、<code>post-date.php:23–90</code>、<code>post-featured-image.php:19–201</code>、<code>block-library.js:58383–58550,59656–60000</code> 及二〇二五 <code>theme.json:378–426</code>、<code>templates/single.html:1–10</code> 和 <code>patterns/template-query-loop.php:20–23</code>。复用 W41 的真实单篇模板证据，本批在同一篇文章同时验证单篇内容上下文与两项查询上下文。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W130-A／E-039 画布标题丢失文字样式</td><td>语义标题和查询首项链接继承作者颜色。显式设备排版作用于当前标题，手机字距为 2px。查询次项和公开页使用相同的作者值。</td></tr>
+<tr><td>W130-B／E-039 设备渐变透出基础底色</td><td>手机半透明渐变替换基础纯色。透明端的计算底色为透明，桌面仍显示基础纯色。</td></tr>
+<tr><td>W130-C／E-039 特色图遮罩遗漏边框</td><td>图片与遮罩共用基础和设备边框，阴影应用于图片。匿名桌面、平板、手机的圆角为 6／9／12px，40% 遮罩颜色与不透明度对齐。</td></tr>
+<tr><td>W130-D／E-039 单篇画布缺少媒体操作</td><td>单篇特色图区块提供媒体库、上传及移除，空位提供媒体库入口。操作写当前文章的特色图草稿。查询块里的特色图按各自文章读取，第二项可回退到正文首图。</td></tr>
+<tr><td>W130-E／E-039 日期格式面板混用语言</td><td>日期格式组具有可读名称。英文浏览器资源补齐格式选择、自定义示例、变体切换等译文。实测从自定义日期恢复站点格式，再选择 <code>d/m/Y</code> 并开启链接。</td></tr>
+</tbody></table>
+<p>两端在 1440px 编辑器从媒体库取消与替换，在 390px 编辑器移除、保存、重开，并从画布空位重新添加。NetPress 的窄屏空位以真实触摸打开媒体库，原版以键盘 Enter 打开。两端六次保存均返回 200。匿名 1440／768／390px 共六次加载，标题、日期和图片链接落到各自的文章。另在本站验证工具栏直传返回 201，保存 200，重开和三宽匿名页读到新图。未保存的媒体改动留在编辑器草稿中。</p>
+<p>配对记录 1090 条断言通过。原版编辑器的查询次项显示 2024-06-15，本站编辑器及两端匿名页显示 2024-06-16。桌面初次打开时的基础流式字号和图片外层宽度仍有差异。媒体操作本批验证普通文章编辑器的当前文章，模板工作区的示例文章编辑另有验收入口。</p>
+<p>编辑器全量 160 个文件、1085 项通过，触摸修正后相关 66 项复验通过。Debug／Release 构建零警告，两配置全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 与 Stylelint、资源构建、格式、5671 条原文及 CLI／宿主冒烟通过。临时文章和媒体已回收。G 盘证据 <code>w130-freeze.json</code>、<code>w130-native-source-sha256.txt</code>、<code>w130-final-verified-{wp,np}.json</code>、<code>w130-browser-accepted.json</code>、<code>w130-upload-np.json</code> 与 <code>w130-verification.json</code>。</p>
 </article></main></body></html>

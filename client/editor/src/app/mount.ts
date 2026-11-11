@@ -166,6 +166,11 @@ export function startApp(
         ? document.querySelector<HTMLFormElement>(data.metaBoxes.selector)
         : null,
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
+    setFeaturedMediaId: !data.region && data.type.supports.includes("featuredImage") ? id => {
+      if (!post || canvas.view.isDestroyed || !canvas.view.editable) return;
+      post.edit({ featuredMediaId: id });
+      autosave.current?.markChanged();
+    } : undefined,
     discussion: data.region ? undefined : {
       changes: discussionChanges,
       get: () => ({ contentId: (post?.current() ?? record).id, contentType: data.type.name, commentsOpen: (post?.current() ?? record).commentsOpen, supportsComments: data.type.supports.includes("comments") }),

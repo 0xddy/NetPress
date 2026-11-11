@@ -8,10 +8,12 @@ import type { PostTextField } from "../../post-text";
 import { nodeName } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
+import { borderDeclarations } from "../../schema/border";
 import { canvasTypographyStyle } from "../../schema/typography";
 import { serializeInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
 import { insertParagraph } from "../blocks";
+import { chooseFeaturedMedia, editableFeaturedBlock } from "../featured-media";
 import { closePostTextHistory, editPostText } from "../post-text";
 import { safeAddress } from "../figure-html";
 import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
@@ -35,6 +37,7 @@ export class PostLeafView implements NodeView {
   private identity: { id: number; type: string } | null = null;
   private excerptSource = "";
   private entityTarget: HTMLElement | undefined;
+  private featuredPlaceholder: HTMLElement | undefined;
   private key = "";
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
@@ -221,6 +224,9 @@ export class PostLeafView implements NodeView {
         const template = document.createElement("template"); template.innerHTML = html;
         const root = template.content.querySelector<HTMLElement>(`.np-${this.definition.name.slice(5)}`);
         if (!root) { this.placeholder(); return; }
+        if (this.definition.name === "core/post-featured-image" && !root.querySelector("img")) {
+          this.placeholder(); return;
+        }
         const id = Number(root.dataset.npPostId), type = root.dataset.npPostType;
         this.identity = root.hasAttribute("data-np-post-id") && Number.isFinite(id) && type ? { id, type } : null;
         this.excerptSource = root.dataset.npExcerptSource ?? "";
@@ -249,6 +255,7 @@ export class PostLeafView implements NodeView {
           // 显式文字外观从区块根继承，未设置时仍使用当前标题级别的默认字形。
           for (const name of ["font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-transform", "text-decoration"])
             if (this.dom.style.getPropertyValue(name)) heading.style.setProperty(name, "inherit");
+          if (this.dom.classList.contains("has-text-color")) heading.style.color = "inherit";
           this.body.append(heading);
         } else {
           this.body.append(...Array.from(root.childNodes));
@@ -272,6 +279,10 @@ export class PostLeafView implements NodeView {
   private placeholder() {
     this.identity = null; this.entityTarget = undefined; this.entitySlot.remove();
     this.styles.textContent = "";
+    if (this.definition.name === "core/post-featured-image") {
+      this.paintFeaturedPlaceholder();
+      return;
+    }
     const label = document.createElement("span"); label.className = "npe-post-leaf__placeholder";
     label.textContent = this.definition.title;
     this.body.replaceChildren(label);
@@ -284,6 +295,39 @@ export class PostLeafView implements NodeView {
       this.body.replaceChildren(container); this.attachEntity();
     }
     this.attachSlot();
+  }
+  private paintFeaturedPlaceholder() {
+    const frame = this.featuredPlaceholder ??= document.createElement("div");
+    if (!frame.firstChild) {
+      frame.className = "npe-post-featured-placeholder";
+      const label = document.createElement("span");
+      label.className = "npe-post-leaf__placeholder";
+      label.textContent = this.definition.title;
+      frame.append(label);
+    }
+    frame.style.cssText = "";
+    for (const [name, value] of Object.entries(borderDeclarations(this.node.attrs))) frame.style.setProperty(name, value);
+    const id = String(this.node.attrs.id);
+    const existing = frame.querySelector("button");
+    const canChoose = this.context.setFeaturedMediaId && this.context.media.canPick &&
+      !this.context.featuredMediaId?.() && editableFeaturedBlock(this.view, id);
+    if (!canChoose) existing?.remove();
+    else if (!existing) {
+      const button = document.createElement("button");
+      button.className = "np-btn";
+      button.type = "button";
+      button.textContent = __("Content.SetFeaturedImage");
+      button.addEventListener("mousedown", event => { event.preventDefault(); event.stopPropagation(); });
+      button.addEventListener("click", () => {
+        button.disabled = true;
+        void chooseFeaturedMedia(this.view, id, this.context)
+          .catch(error => this.context.announce(error instanceof Error ? error.message : __("ImageReplace.Failed")))
+          .finally(() => { button.disabled = false; });
+      });
+      frame.append(button);
+    }
+    // 首次预览返回空图时复用空位，保留正在操作的按钮和焦点。
+    if (this.body.firstElementChild !== frame) this.body.replaceChildren(frame);
   }
   private readonly featuredChanged = () => { this.key = ""; this.paint(); };
   private attachSlot() {

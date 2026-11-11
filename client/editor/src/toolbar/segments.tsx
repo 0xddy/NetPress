@@ -77,6 +77,7 @@ import { CoverSegment } from "./CoverControls";
 import { SiteLogoSegment } from "./SiteLogoControls";
 import { PageListEdit } from "../inspector/PageListPanel";
 import { PostDateControls } from "./PostDateControls";
+import { PostFeaturedImageControls } from "./PostFeaturedImageControls";
 import { AppContext, type AppServices } from "../app/services";
 import { templateParts, useOpenTemplatePart } from "../app/template-part-actions";
 
@@ -143,6 +144,8 @@ export function BlockSegment(props: SegmentProps) {
       return <SiteIdentitySegment {...props} />;
     case "core/post-date":
       return <PostDateControls {...props} />;
+    case "core/post-featured-image":
+      return <PostFeaturedImageControls key={String(props.target.node.attrs.id)} {...props} />;
     case "core/freeform": {
       const id = props.target.node.attrs.id;
       if (typeof id !== "string") return null;

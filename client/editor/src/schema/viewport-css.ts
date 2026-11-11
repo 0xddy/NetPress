@@ -88,22 +88,25 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
   const selector = state ? `${root}:is(${state},[data-npe-style-state="${state.slice(1)}"])` : root;
   const table = definition.name === "core/table";
   const contentSelector = table ? `${selector}>table` : selector;
-  const image = definition.name === "core/image" || definition.name === "core/post-featured-image";
+  const featured = definition.name === "core/post-featured-image";
+  const image = definition.name === "core/image" || featured;
   const effectsSelector = image ? `${selector} img` : contentSelector;
+  const borderSelector = featured
+    ? `${selector} :is(img,.np-post-featured-image__overlay,.npe-post-featured-placeholder)` : effectsSelector;
   if (borderAttributes(definition).length) {
     const border = borderDeclarations(attrs);
     const css = new Map<string, string>();
     const defaults = new Map<string, string>();
     for (const prefix of ["border", ...SPACING_SIDES.map((side) => `border-${side}`)]) {
       if (!border[`${prefix}-style`] && (border[`${prefix}-color`] || border[`${prefix}-width`])) {
-        if (table) defaults.set(`${prefix}-style`, "solid");
+        if (table || featured) defaults.set(`${prefix}-style`, "solid");
         else if (prefix === "border") css.set("border-style", "solid");
         else border[`${prefix}-style`] = "solid";
       }
     }
-    if (defaults.size) rules.push({ selector: effectsSelector, css: serialize(defaults), fallback: true });
+    if (defaults.size) rules.push({ selector: borderSelector, css: serialize(defaults), fallback: true });
     for (const [property, value] of Object.entries(border)) css.set(property, value);
-    if (css.size) rules.push({ selector: effectsSelector, css: serialize(css) });
+    if (css.size) rules.push({ selector: borderSelector, css: serialize(css) });
   }
   const shadow = definition.supports?.shadow && shadowCss(attrs.shadow);
   if (image && shadow) rules.push({ selector: effectsSelector, css: `box-shadow:${shadow}` });
@@ -116,15 +119,23 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
   });
   const spacing = spacingAttrs(definition, attrs, true).style;
   if (table && spacing) rules.push({ selector, css: spacing });
+  const typography = typographyStyle(definition, attrs);
+  const colors = colorAttrs(definition, attrs, true).style;
   const css = [
-    typographyStyle(definition, attrs),
-    colorAttrs(definition, attrs, true).style,
+    typography,
+    colors,
     ...background,
     !table ? spacing : null,
     dimensionStyle(definition, attrs),
     !image && shadow ? `box-shadow:${shadow}` : null,
   ].filter(Boolean).join(";");
   if (css) rules.push({ selector: contentSelector, css });
+  if (definition.name === "core/post-title") {
+    // 画布的语义标题嵌在节点视图内，只有显式作用域值才覆盖标题级别的主题排版。
+    const inherited = typography?.split(";").map(item => item.slice(0, item.indexOf(":")) + ":inherit") ?? [];
+    if (colors?.split(";").some(item => item.startsWith("color:"))) inherited.push("color:inherit");
+    if (inherited.length) rules.push({ selector: `${selector} > .npe-post-leaf__body > :first-child`, css: inherited.join(";") });
+  }
   if (definition.attributes.elements || definition.supports?.elementColors?.length) {
     const elements = scopedElements(attrs.elements);
     if (elements) {

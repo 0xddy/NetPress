@@ -582,15 +582,18 @@ public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttr
             if (!BlockGradient.IsValid(gradient) && context.Block.GetString("gradient") is { Length: > 0 } preset)
                 gradient = palette?.Gradients.FirstOrDefault(item => item.Slug == preset)?.Value;
 
-            image.Append("<span class=\"np-post-featured-image__overlay\" aria-hidden=\"true\" style=\"opacity:")
-                .Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture));
+            var border = ImageEffects.Build(context.Definition, context.Attrs, includeShadow: false);
+            var overlayStyle = new StringBuilder("opacity:").Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture));
+            if (border.Style is { } borderStyle)
+                overlayStyle.Append(';').Append(borderStyle);
             if (gradient is not null && BlockGradient.IsValid(gradient))
-                image.Append(";background-color:transparent;background-image:").Append(Html.Escape(gradient));
+                overlayStyle.Append(";background-color:transparent;background-image:").Append(gradient);
             else if (BlockDuotone.TryColor(overlay, out var color))
-                image.Append(CultureInfo.InvariantCulture, $";background-color:#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
+                overlayStyle.Append(CultureInfo.InvariantCulture, $";background-color:#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
             else
-                image.Append(";background-color:#000");
-            image.Append("\"></span>");
+                overlayStyle.Append(";background-color:#000");
+            image.Append("<span").Append((border with { Style = overlayStyle.ToString() }).ToAttributes("np-post-featured-image__overlay"))
+                .Append(" aria-hidden=\"true\"></span>");
         }
         var newTab = context.TypedAttrs?.LinkTarget == "_blank";
         var rel = context.TypedAttrs?.Rel ?? "";

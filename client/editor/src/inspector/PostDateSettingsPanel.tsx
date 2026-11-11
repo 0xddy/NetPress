@@ -159,7 +159,7 @@ export function PostDateSettingsPanel({
         </DropMenu>
       </div>
       <Box title={__("PostDateSettings.Title")} sidebar={sidebar}>
-        <div class="npe-post-date-settings">
+        <div class="npe-post-date-settings" role="group" aria-label={__("SiteSettingsPage.DateFormat")}>
           <ToggleControl
             id={`${prefix}-date-default`}
             label={__("PostDateSettings.DefaultFormat")}

@@ -14178,12 +14178,15 @@ msgstr "{0} submenu"
 msgid "Navigation.View"
 msgstr "View"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:179
 msgid "PostDateSettings.ChooseFormat"
 msgstr "Choose a format"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:188
 msgid "PostDateSettings.Custom"
 msgstr "Custom"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:198
 msgid "PostDateSettings.CustomFormat"
 msgstr "Custom format"
 
@@ -14191,9 +14194,12 @@ msgstr "Custom format"
 msgid "PostDateSettings.DefaultFormat"
 msgstr "Default format"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:168
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:208
 msgid "PostDateSettings.Example"
 msgstr "Example: %s"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:201
 msgid "PostDateSettings.FormatHelp"
 msgstr "Enter a date or time format string."
 
@@ -14205,6 +14211,7 @@ msgid_plural "PostDateSettings.Minutes"
 msgstr[0] "{0} minute"
 msgstr[1] "{0} minutes"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:140
 msgid "PostDateSettings.ModifiedDate"
 msgstr "Modified Date"
 
@@ -14219,11 +14226,14 @@ msgstr "Post Date"
 msgid "PostDateSettings.PostDateDescription"
 msgstr "Displays the publishing date of a post."
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:161
 msgid "PostDateSettings.Title"
 msgstr "Settings"
 
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:134
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:158
 msgid "PostDateSettings.Transform"
-msgstr "Transform variation"
+msgstr "Transform to variation"
 
 #. 字段有误
 #: client/editor/src/app/post.ts:234
@@ -17334,6 +17344,7 @@ msgstr "{0} (custom)"
 
 #. 日期格式
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:70
+#: client/editor/src/inspector/PostDateSettingsPanel.tsx:162
 msgid "SiteSettingsPage.DateFormat"
 msgstr "Date Format"
 

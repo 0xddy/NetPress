@@ -34,7 +34,12 @@ namespace NetPress.Contents.Tests;
 public sealed class QueryLoopBindingTests
 {
     private const long TitleFillContentId = long.MaxValue - 42;
-    private const string Loop = """{"v":1,"blocks":[{"type":"core/query","attrs":{"taxonomy":"category","terms":"news","perPage":3},"children":[{"type":"core/post-template","children":[{"type":"core/post-title","attrs":{"level":3,"isLink":true}},{"type":"core/post-date"},{"type":"core/post-excerpt"},{"type":"core/post-featured-image","attrs":{"size":"full"}},{"type":"core/post-author","attrs":{"prefix":"作者："}},{"type":"core/cover","attrs":{"useFeaturedImage":true,"src":"/stale-background.mp4","backgroundType":"video","dimRatio":50},"children":[{"type":"core/paragraph","attrs":{"text":"特色封面正文"}}]}]}]}]}""";
+    private const string FeaturedImageAttrs = """
+        {"isLink":true,"size":"full","linkTarget":"_blank","rel":"opener nofollow","aspectRatio":"4/3","width":"32vw","height":"12rem","scale":"fill","dimRatio":35,"customOverlayColor":"#123456","customGradient":"linear-gradient(90deg,#123456,#abcdef)",
+         "border":{"width":"3px","color":"#345678","style":"dashed"},"borderRadius":{"all":"10px"},"shadow":"1px 2px 3px #123456",
+         "viewportStyles":{"@mobile":{"border":{"width":"5px","radius":"14px"}}}}
+        """;
+    private const string Loop = """{"v":1,"blocks":[{"type":"core/query","attrs":{"taxonomy":"category","terms":"news","perPage":3},"children":[{"type":"core/post-template","children":[{"type":"core/post-title","attrs":{"level":3,"isLink":true}},{"type":"core/post-date"},{"type":"core/post-excerpt"},{"type":"core/post-featured-image","attrs": """ + FeaturedImageAttrs + """},{"type":"core/post-author","attrs":{"prefix":"作者："}},{"type":"core/cover","attrs":{"useFeaturedImage":true,"src":"/stale-background.mp4","backgroundType":"video","dimRatio":50},"children":[{"type":"core/paragraph","attrs":{"text":"特色封面正文"}}]}]}]}]}""";
 
     private const string Inherit = """{"v":1,"blocks":[{"type":"core/query","attrs":{"inherit":true},"children":[{"type":"core/post-template","children":[{"type":"core/post-title"}]}]}]}""";
 
@@ -89,7 +94,6 @@ public sealed class QueryLoopBindingTests
         Assert.Contains("新闻四的正文。", home, StringComparison.Ordinal);   // 没写摘要从正文截
         Assert.Contains("第三篇的摘要", home, StringComparison.Ordinal);
         Assert.Contains("无法提供摘要。这是一篇受保护的文章。", home, StringComparison.Ordinal);
-        Assert.Equal(1, home.Split("<figure class=\"np-post-featured-image\">").Length - 1);
         Assert.Equal(3, home.Split("<span class=\"np-post-author__prefix\">作者：</span>").Length - 1);
 
         // 同一模板里的封面读取每篇文章的特色图；无特色图的兄弟节点保留文字且不串用背景。
@@ -102,7 +106,13 @@ public sealed class QueryLoopBindingTests
         Assert.Equal(3, covers.Length);
         Assert.All(covers, static item => Assert.Equal("特色封面正文", item.QuerySelector(".np-cover__inner p")!.TextContent));
         var coverImage = Assert.Single(homeDocument.QuerySelectorAll(".np-cover > img.np-cover__media"));
-        var featuredImage = homeDocument.QuerySelector(".np-post-featured-image img")!;
+        var featuredFigure = Assert.Single(homeDocument.QuerySelectorAll("figure.np-post-featured-image"));
+        var featuredImage = Assert.Single(featuredFigure.QuerySelectorAll("img"));
+        var featuredOverlay = Assert.Single(featuredFigure.QuerySelectorAll(".np-post-featured-image__overlay"));
+        AssertFeaturedImageEffects(featuredImage.GetAttribute("style")!, featuredOverlay.GetAttribute("style")!);
+        var viewportClass = Assert.Single(featuredFigure.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+        var borderSelector = $".{viewportClass} :is(img,.np-post-featured-image__overlay)";
+        Assert.Contains($"@media (width <= 480px){{{borderSelector}{{border-style:solid}}{borderSelector}{{border-width:5px!important;border-radius:14px!important}}}}", home, StringComparison.Ordinal);
         Assert.Equal(featuredImage.GetAttribute("src"), coverImage.GetAttribute("src"));
         Assert.Equal(featuredImage.GetAttribute("src") + " 1w", featuredImage.GetAttribute("srcset"));
         Assert.Equal("auto, (max-width: 1px) 100vw, 1px", featuredImage.GetAttribute("sizes"));
@@ -431,7 +441,7 @@ public sealed class QueryLoopBindingTests
         }
         Assert.Equal("", (await renderer.RenderBlockAsync(gallery, new BlockRenderOptions { Context = PostData.ContextFor(other) }, Ct)).Html.Value);
 
-        var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.SerializeToElement(new { isLink = true, size = "full", linkTarget = "_blank", rel = "opener nofollow", aspectRatio = "4/3", width = "32vw", height = "12rem", scale = "fill", dimRatio = 35, customOverlayColor = "#123456", customGradient = "linear-gradient(90deg,#123456,#abcdef)" }) };
+        var featured = new Block { Type = "core/post-featured-image", Attrs = JsonSerializer.Deserialize<JsonElement>(FeaturedImageAttrs) };
         const string draftTitle = "B1 当前草稿 & 特色图";
         using (var preview = await PreviewAsync(featured, owner.Id, new { title = draftTitle, featuredMediaId = images[1].Id }))
         {
@@ -444,6 +454,7 @@ public sealed class QueryLoopBindingTests
             foreach (var declaration in new[] { "aspect-ratio:4/3", "width:32vw", "height:12rem", "object-fit:fill" })
                 Assert.Contains(declaration, style, StringComparison.Ordinal);
             var overlay = preview.QuerySelector(".np-post-featured-image__overlay")!.GetAttribute("style")!;
+            AssertFeaturedImageEffects(style, overlay);
             Assert.Contains("opacity:0.35", overlay, StringComparison.Ordinal);
             Assert.Contains("background-color:transparent", overlay, StringComparison.Ordinal);
             Assert.Contains("background-image:linear-gradient(90deg,#123456,#abcdef)", overlay, StringComparison.Ordinal);
@@ -527,6 +538,17 @@ public sealed class QueryLoopBindingTests
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             return new HtmlParser().ParseDocument(ApiClient.Json(response).GetProperty("html").GetString()!);
         }
+    }
+
+    private static void AssertFeaturedImageEffects(string imageStyle, string overlayStyle)
+    {
+        foreach (var declaration in new[] { "border-color:#345678", "border-style:dashed", "border-width:3px", "border-radius:10px" })
+        {
+            Assert.Contains(declaration, imageStyle, StringComparison.Ordinal);
+            Assert.Contains(declaration, overlayStyle, StringComparison.Ordinal);
+        }
+        Assert.Contains("box-shadow:1px 2px 3px #123456", imageStyle, StringComparison.Ordinal);
+        Assert.DoesNotContain("box-shadow:", overlayStyle, StringComparison.Ordinal);
     }
 
     /// <summary>同站点贯通标题链接、两种摘要模式与组合作者的动态资料和头像设置。</summary>

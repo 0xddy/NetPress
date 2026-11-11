@@ -128,6 +128,7 @@ export interface CanvasOptions {
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
+  readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
   readonly definitions: readonly BlockDefinition[];
   /** 初始内容。 */
@@ -167,6 +168,7 @@ export interface Canvas {
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
+  readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   readonly view: EditorView;
   readonly schema: Schema;
   readonly codec: Codec;
@@ -500,6 +502,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       queryDiscussion: options.queryDiscussion, relatedDiscussions: options.relatedDiscussions,
       siteIdentity: options.siteIdentity, announce, events: viewEvents,
       plugins: options.plugins, patterns, featuredMediaId: options.featuredMediaId,
+      setFeaturedMediaId: options.setFeaturedMediaId,
       bindingForm: options.bindingForm, regionNavigation: options.regionNavigation,
       insidePatternInstance: !!options.patternInstance,
     }, codec, options.definitions,
@@ -643,6 +646,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     bindingForm: options.bindingForm,
     view,
     featuredMediaId: options.featuredMediaId,
+    setFeaturedMediaId: options.setFeaturedMediaId,
     relatedDiscussions: options.relatedDiscussions,
     schema,
     codec,

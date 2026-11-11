@@ -328,6 +328,8 @@ public static class StyleCss
             foreach (var effect in effects)
                 declarations.Remove(effect);
             AppendRule(css, type == "core/icon" ? selector + " > svg" : selector + " img", effects);
+            if (type == "core/post-featured-image")
+                AppendRule(css, selector + " .np-post-featured-image__overlay", effects.Where(static value => value.StartsWith("border", StringComparison.Ordinal)).ToList());
         }
         AppendRule(css, selector, declarations);
         if (StyleMerge.Get(block, "blockGap") is { ValueKind: JsonValueKind.String } gap &&

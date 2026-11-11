@@ -34,6 +34,7 @@ export interface ViewContext {
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
+  readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   readonly media: MediaService;
   /** 读屏播报（上传成功 / 失败、换了图）。 */
   readonly announce: (text: string) => void;
