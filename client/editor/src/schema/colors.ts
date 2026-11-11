@@ -103,7 +103,8 @@ export function colorAttrs(
   add(definition.supports?.textColor, "textColor", "customTextColor", "has-text-color", "color");
   if (supported) {
     if (presetGradient || customGradient) {
-      const replacesBackground = ["core/table", "core/post-title", "core/post-excerpt", "core/read-more"].includes(definition.name);
+      const replacesBackground = ["core/table", "core/post-title", "core/post-excerpt", "core/read-more",
+        "core/post-author", "core/post-author-name", "core/post-author-biography", "core/post-terms"].includes(definition.name);
       const property = inlinePresets && replacesBackground ? "background" : "background-image";
       if (presetGradient && inlinePresets && definition.name !== "core/separator")
         declarations.push(`${property}:var(--wp--preset--gradient--${presetGradient})`);

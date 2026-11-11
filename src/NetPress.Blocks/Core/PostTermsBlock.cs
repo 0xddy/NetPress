@@ -37,7 +37,8 @@ public sealed class PostTermsBlock : BlockRenderer
         context.AddCacheTag(CacheTags.Contents);
         var scope = context.Context.GetValueOrDefault(PostTermsReadScope.Key) as PostTermsReadScope ?? new PostTermsReadScope([]);
         var assigned = await scope.ReadAsync(context, content.Id).ConfigureAwait(false);
-        if (!assigned.TryGetValue(name, out var terms) || terms.Count == 0)
+        var terms = assigned.GetValueOrDefault(name) ?? [];
+        if (terms.Count == 0 && !(context.Options.Preview && context.Context.ContainsKey(BlockContextKeys.Query)))
             return Html.Empty;
         var items = terms.OrderBy(static term => term.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static term => term.Id).ToArray();
         var links = items.Select(term => router.TermArchiveFor(term.Taxonomy, term.Slug)).ToArray();
@@ -46,6 +47,16 @@ public sealed class PostTermsBlock : BlockRenderer
         var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
         var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
         AppendAffix("prefix");
+        if (items.Length == 0)
+        {
+            var key = name switch
+            {
+                "category" => NetPress.Localization.I18n.Mark("PostTerms.NoCategories"),
+                "tag" => NetPress.Localization.I18n.Mark("PostTerms.NoTags"),
+                _ => NetPress.Localization.I18n.Mark("TermsQuery.NoTerms"),
+            };
+            html.Append(Html.Escape(PostData.Translator(context.Services)[key].Value));
+        }
         var separator = context.Block.GetString("separator") ?? ", ";
         if (separator is "" or "0")
             separator = " ";

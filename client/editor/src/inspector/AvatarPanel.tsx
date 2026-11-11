@@ -10,6 +10,7 @@ import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
 import type { BlockDefinition } from "../schema/definitions";
+import type { MountContext } from "../context";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { NumberControl, ToggleControl } from "./controls";
@@ -97,6 +98,21 @@ function AvatarUser({ store, node, prefix, disabled, onChange }: {
   readonly store: EditorStore; readonly node: Node; readonly prefix: string; readonly disabled: boolean;
   readonly onChange: (id: number | undefined) => void;
 }) {
+  const value = typeof node.attrs.userId === "number" ? node.attrs.userId : undefined;
+  const located = findById(store.canvas.view.state.doc, String(node.attrs.id));
+  const marker = located && (store.canvas.view.nodeDOM(located.pos) as HTMLElement | null)?.querySelector<HTMLElement>("[data-np-avatar-name]");
+  const initialLabel = marker && marker.dataset.npAvatarUser === String(value) ? marker.dataset.npAvatarName : undefined;
+  return <AuthorCombobox context={store.context} prefix={prefix} label={__("Avatar.User")} help={__("Avatar.UserHelp")}
+    value={value} initialLabel={initialLabel} disabled={disabled} clearable onChange={onChange} />;
+}
+
+/** 复用可搜索的作者选项；头像可以清空，文章始终选中一位作者。 */
+export function AuthorCombobox({ context, prefix, label, help, value, initialLabel, disabled, clearable, onChange }: {
+  readonly context: MountContext | null; readonly prefix: string; readonly label: string;
+  readonly help?: string; readonly value: number | undefined; readonly initialLabel: string | undefined;
+  readonly disabled?: boolean; readonly clearable?: boolean;
+  readonly onChange: (id: number | undefined) => void;
+}) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<readonly { id: number; name: string }[]>([]);
@@ -105,11 +121,7 @@ function AvatarUser({ store, node, prefix, disabled, onChange }: {
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const [known, setKnown] = useState<Record<number, string>>({});
-  const context = store.context;
-  const value = typeof node.attrs.userId === "number" ? node.attrs.userId : undefined;
-  const located = findById(store.canvas.view.state.doc, String(node.attrs.id));
-  const marker = located && (store.canvas.view.nodeDOM(located.pos) as HTMLElement | null)?.querySelector<HTMLElement>("[data-np-avatar-name]");
-  const label = value === undefined ? "" : known[value] ?? (marker?.dataset.npAvatarUser === String(value) ? marker.dataset.npAvatarName : undefined) ?? String(value);
+  const selectedName = value === undefined ? "" : known[value] ?? initialLabel ?? String(value);
   useEffect(() => {
     if (!open || !context || disabled) return;
     const controller = new AbortController();
@@ -125,9 +137,9 @@ function AvatarUser({ store, node, prefix, disabled, onChange }: {
   }, [context, query, open, disabled, retry]);
   const choose = (id: number | undefined) => { if (!disabled) { onChange(id); setOpen(false); setQuery(""); } };
   return <div class="npe-avatar-user">
-    <label for={`${prefix}-userId`}>{__("Avatar.User")}</label>
-    <input id={`${prefix}-userId`} role="combobox" autoComplete="off" value={open ? query : label} disabled={disabled}
-      aria-expanded={open && !disabled} aria-controls={`${prefix}-users`} aria-autocomplete="list" aria-describedby={`${prefix}-user-help`}
+    <label for={`${prefix}-userId`}>{label}</label>
+    <input id={`${prefix}-userId`} role="combobox" autoComplete="off" value={open ? query : selectedName} disabled={disabled}
+      aria-expanded={open && !disabled} aria-controls={`${prefix}-users`} aria-autocomplete="list" aria-describedby={help ? `${prefix}-user-help` : undefined}
       aria-activedescendant={open && items[active] ? `${prefix}-user-${active}` : undefined}
       onFocus={() => { setQuery(""); setOpen(true); }}
       onInput={event => { setQuery(event.currentTarget.value); setOpen(true); }}
@@ -137,9 +149,9 @@ function AvatarUser({ store, node, prefix, disabled, onChange }: {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setActive(Math.max(0, Math.min(items.length - 1, active + (event.key === "ArrowDown" ? 1 : -1)))); }
         if (event.key === "Enter" && open && items[active]) { event.preventDefault(); choose(items[active]!.id); }
       }} />
-    {value !== undefined && <button type="button" disabled={disabled} aria-label={__("RefControl.Clear")} onClick={() => choose(undefined)}>×</button>}
-    <p id={`${prefix}-user-help`}>{__("Avatar.UserHelp")}</p>
-    {open && !disabled && <div id={`${prefix}-users`} role="listbox" aria-label={__("Avatar.User")} aria-busy={loading}>
+    {clearable && value !== undefined && <button type="button" disabled={disabled} aria-label={__("RefControl.Clear")} onClick={() => choose(undefined)}>×</button>}
+    {help && <p id={`${prefix}-user-help`}>{help}</p>}
+    {open && !disabled && <div id={`${prefix}-users`} role="listbox" aria-label={label} aria-busy={loading}>
       {items.map((item, index) => <button type="button" role="option" id={`${prefix}-user-${index}`} key={item.id} aria-selected={value === item.id}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(item.id)}>{item.name}</button>)}
       {failed && <button type="button" onClick={() => setRetry(value => value + 1)}>{__("Preview.Retry")}</button>}

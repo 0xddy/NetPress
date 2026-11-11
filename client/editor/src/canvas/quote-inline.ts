@@ -93,7 +93,8 @@ export class QuoteInlineEditor {
       this.notify("close");
       return true;
     };
-    const excerptEdge = (end: boolean, extend = false): Command => (state, dispatch) => {
+    const inlineTerms = node.type.name === nodeName("core/post-terms");
+    const fieldEdge = (end: boolean, extend = false): Command => (state, dispatch) => {
       const position = end ? state.doc.content.size : 0;
       const selection = TextSelection.create(state.doc, extend ? state.selection.anchor : position, position);
       dispatch?.(state.tr.setSelection(selection));
@@ -116,11 +117,18 @@ export class QuoteInlineEditor {
               "Mod-z": parentHistory(undo),
               "Shift-Mod-z": parentHistory(redo),
               "Mod-y": parentHistory(redo),
-              ...(plain && options?.attribute === "excerpt" ? {
-                "Mod-Home": excerptEdge(false),
-                "Mod-End": excerptEdge(true),
-                "Mod-Shift-Home": excerptEdge(false, true),
-                "Mod-Shift-End": excerptEdge(true, true),
+              ...(inlineTerms || plain && options?.attribute === "excerpt" ? {
+                "Mod-Home": fieldEdge(false),
+                "Mod-End": fieldEdge(true),
+                "Mod-Shift-Home": fieldEdge(false, true),
+                "Mod-Shift-End": fieldEdge(true, true),
+              } : {}),
+              // 同一视觉行有两个可编辑槽；浏览器默认的行末可能落进另一个槽。
+              ...(inlineTerms ? {
+                Home: fieldEdge(false),
+                End: fieldEdge(true),
+                "Shift-Home": fieldEdge(false, true),
+                "Shift-End": fieldEdge(true, true),
               } : {}),
               Enter: (state, dispatch) => {
                 if (

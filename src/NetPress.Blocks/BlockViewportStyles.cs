@@ -139,6 +139,7 @@ internal static partial class BlockViewportStyles
         var selector = Root + pseudo;
         var table = definition.Name == "core/table";
         var featured = definition.Name == "core/post-featured-image";
+        var avatar = definition.Name == "core/avatar";
         var contentSelector = table ? selector + ">table" : selector;
         var projected = Project(state);
         var attrs = JsonSerializer.SerializeToElement(projected, BlockRenderer.JsonOptions);
@@ -177,8 +178,9 @@ internal static partial class BlockViewportStyles
         if (ImageEffects.SupportsBorder(definition))
         {
             var borderSelector = featured ? selector + " :is(img,.np-post-featured-image__overlay)"
-                : ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector;
-            AddBorder(rules, borderSelector, attrs, preserveInlineStyle: table || featured || definition.Name is "core/post-excerpt" or "core/read-more");
+                : avatar || ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector;
+            AddBorder(rules, borderSelector, attrs, preserveInlineStyle: table || featured || avatar || definition.Name is
+                "core/post-excerpt" or "core/read-more" or "core/post-author" or "core/post-author-name" or "core/post-author-biography" or "core/post-terms");
         }
         if (supports.Shadow && BlockShadow.Css(Text(state, "shadow")) is { } shadow)
         {

@@ -184,7 +184,7 @@ type InspectorTab = "content" | "list" | "settings" | "styles";
 const IMAGE_TABS: readonly InspectorTab[] = ["content", "settings", "styles"];
 const SETTINGS_TABS: readonly InspectorTab[] = ["settings", "styles"];
 const ACCORDION_TABS: readonly InspectorTab[] = ["list", ...SETTINGS_TABS];
-const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author"]);
+const DATA_SETTINGS_STYLES = new Set(["core/comments", "core/latest-comments", "core/terms-query", "core/term-name", "core/tag-cloud", "core/embed", "core/post-title", "core/post-date", "core/post-excerpt", "core/post-featured-image", "core/post-author", "core/post-author-name"]);
 
 /** 区块标签。 */
 export function BlockPanel({

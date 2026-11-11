@@ -1907,7 +1907,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/avatar.ts:16
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:825
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:829
 msgid "Avatar.Default"
 msgstr ""
 
@@ -1917,15 +1917,15 @@ msgid "Avatar.Description"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/AvatarBlock.cs:110
 msgid "Avatar.ForName"
 msgstr ""
 
-#: client/editor/src/inspector/AvatarPanel.tsx:45
+#: client/editor/src/inspector/AvatarPanel.tsx:46
 msgid "Avatar.LinkToProfile"
 msgstr ""
 
-#: client/editor/src/inspector/AvatarPanel.tsx:45
+#: client/editor/src/inspector/AvatarPanel.tsx:46
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
 msgid "Avatar.OpenNewTab"
 msgstr ""
 
@@ -1933,9 +1933,9 @@ msgstr ""
 msgid "Avatar.Resize"
 msgstr ""
 
-#: client/editor/src/inspector/AvatarPanel.tsx:45
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:99
+#: client/editor/src/inspector/AvatarPanel.tsx:46
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:84
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:116
 msgid "Avatar.Size"
 msgstr ""
 
@@ -1944,13 +1944,12 @@ msgstr ""
 msgid "Avatar.Title"
 msgstr ""
 
-#: client/editor/src/inspector/AvatarPanel.tsx:45
-#: client/editor/src/inspector/AvatarPanel.tsx:128
-#: client/editor/src/inspector/AvatarPanel.tsx:142
+#: client/editor/src/inspector/AvatarPanel.tsx:46
+#: client/editor/src/inspector/AvatarPanel.tsx:105
 msgid "Avatar.User"
 msgstr ""
 
-#: client/editor/src/inspector/AvatarPanel.tsx:141
+#: client/editor/src/inspector/AvatarPanel.tsx:105
 msgid "Avatar.UserHelp"
 msgstr ""
 
@@ -5252,7 +5251,7 @@ msgstr ""
 #: client/editor/src/canvas/views/pattern-instance.tsx:296
 #: client/editor/src/inspector/ArchivesPanel.tsx:64
 #: client/editor/src/inspector/AudioSettingsPanel.tsx:82
-#: client/editor/src/inspector/AvatarPanel.tsx:72
+#: client/editor/src/inspector/AvatarPanel.tsx:73
 #: client/editor/src/inspector/BreadcrumbsPanel.tsx:58
 #: client/editor/src/inspector/CategoriesPanel.tsx:126
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:89
@@ -5617,7 +5616,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:969
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:973
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -6145,7 +6144,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:99
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:143
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:979
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:983
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -6577,7 +6576,7 @@ msgid "Cover.SelectPosterImage"
 msgstr ""
 
 #: client/editor/src/inspector/ArchivesPanel.tsx:61
-#: client/editor/src/inspector/AvatarPanel.tsx:70
+#: client/editor/src/inspector/AvatarPanel.tsx:71
 #: client/editor/src/inspector/BlockPanel.tsx:742
 #: client/editor/src/inspector/BreadcrumbsPanel.tsx:55
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
@@ -6606,8 +6605,8 @@ msgstr ""
 #: client/editor/src/inspector/PlaylistPanel.tsx:127
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:31
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:32
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:77
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:78
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:93
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:113
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:125
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:127
@@ -7259,7 +7258,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:568
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:970
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:974
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -7979,7 +7978,7 @@ msgstr ""
 #: client/editor/src/inspector/OverlayColorPanel.tsx:103
 #: client/editor/src/inspector/OverlayColorPanel.tsx:109
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:73
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:81
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:96
 #: client/editor/src/inspector/SpacerSettings.tsx:31
 #: client/editor/src/inspector/VideoSettingsPanel.tsx:190
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:143
@@ -10025,7 +10024,7 @@ msgid "GallerySettings.RandomOrder"
 msgstr ""
 
 #: client/editor/src/inspector/ArchivesPanel.tsx:69
-#: client/editor/src/inspector/AvatarPanel.tsx:74
+#: client/editor/src/inspector/AvatarPanel.tsx:75
 #: client/editor/src/inspector/BreadcrumbsPanel.tsx:63
 #: client/editor/src/inspector/CategoriesPanel.tsx:136
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:90
@@ -10041,7 +10040,7 @@ msgstr ""
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:93
 #: client/editor/src/inspector/PageListPanel.tsx:189
 #: client/editor/src/inspector/PlaylistPanel.tsx:146
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:100
 #: client/editor/src/inspector/PostTimeToReadPanel.tsx:153
 #: client/editor/src/inspector/RssPanel.tsx:71
 #: client/editor/src/inspector/SearchPanel.tsx:61
@@ -11420,7 +11419,6 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:778
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:249
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
 #: client/editor/src/schema/definitions.ts:1790
 #: client/editor/src/toolbar/ImageLinkControl.tsx:384
@@ -18426,11 +18424,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:979
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:983
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:975
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:979
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18534,7 +18532,7 @@ msgstr ""
 msgid "PostLeafSettings.AuthorDeprecated"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:33
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:45
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:840
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
@@ -18543,7 +18541,7 @@ msgstr ""
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:92
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:107
 msgid "PostLeafSettings.LegacyExcerpt"
 msgstr ""
 
@@ -18551,18 +18549,18 @@ msgstr ""
 msgid "PostLeafSettings.Level"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:70
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:105
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:122
 msgid "PostLeafSettings.LinkAuthor"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:70
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:105
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:85
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:122
 msgid "PostLeafSettings.LinkTitle"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:68
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:93
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:83
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:108
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
 
@@ -18570,8 +18568,8 @@ msgstr ""
 msgid "PostLeafSettings.MoreText"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:68
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:91
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:83
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:106
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
@@ -18590,23 +18588,23 @@ msgstr ""
 msgid "PostLeafSettings.Paragraph"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:38
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:50
 msgid "PostLeafSettings.Recreate"
 msgstr ""
 
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:46
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:109
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:126
 msgid "PostLeafSettings.Rel"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:98
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:84
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:115
 msgid "PostLeafSettings.ShowAvatar"
 msgstr ""
 
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:69
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:103
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:84
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:120
 msgid "PostLeafSettings.ShowBio"
 msgstr ""
 
@@ -18851,10 +18849,12 @@ msgid "PostTerms.Loading"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-terms.tsx:337
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs:54
 msgid "PostTerms.NoCategories"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-terms.tsx:337
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs:55
 msgid "PostTerms.NoTags"
 msgstr ""
 
@@ -18950,11 +18950,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:854
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:858
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:852
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:856
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -19255,7 +19255,7 @@ msgstr ""
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
 #: client/editor/src/inserter/PatternsPanel.tsx:195
-#: client/editor/src/inspector/AvatarPanel.tsx:145
+#: client/editor/src/inspector/AvatarPanel.tsx:157
 #: client/editor/src/inspector/CategoriesPanel.tsx:152
 #: client/editor/src/inspector/LatestPostsPanel.tsx:513
 #: client/npui/src/behaviors/media-picker.ts:1171
@@ -19603,7 +19603,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1009
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1013
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -20448,7 +20448,7 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/RefControl.tsx:173
 #: client/editor/src/classic/color-control.ts:89
-#: client/editor/src/inspector/AvatarPanel.tsx:140
+#: client/editor/src/inspector/AvatarPanel.tsx:152
 #: client/editor/src/inspector/ShadowControl.tsx:156
 #: client/editor/src/inspector/colors/ColorRow.tsx:184
 #: client/editor/src/inspector/colors/GradientRow.tsx:448
@@ -20974,6 +20974,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:374
 #: client/editor/src/app/sidebar/post/rows.tsx:378
 #: client/editor/src/inspector/LatestPostsPanel.tsx:520
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:27
 #: client/editor/src/inspector/query/QueryPanel.tsx:304
 #: client/editor/src/inspector/query/QueryPanel.tsx:680
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:556
@@ -24837,6 +24838,7 @@ msgid "TermsQuery.NoBrackets"
 msgstr ""
 
 #: client/editor/src/canvas/views/query.ts:145
+#: src/NetPress.Blocks/Core/PostTermsBlock.cs:56
 msgid "TermsQuery.NoTerms"
 msgstr ""
 
@@ -26656,7 +26658,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:968
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:972
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -26665,7 +26667,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:967
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:971
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -26708,7 +26710,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:971
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:975
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""
@@ -27835,7 +27837,7 @@ msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:777
-#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:71
+#: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
 #: client/editor/src/toolbar/WpLinkPopover.tsx:471
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""

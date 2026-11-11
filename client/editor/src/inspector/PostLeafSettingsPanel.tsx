@@ -1,20 +1,32 @@
 /** 动态文章叶的原生设置；文字槽位由画布编辑，外观仍交给共享能力面板。 */
 import { __, sprintf } from "@netpress/editor-sdk";
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
 import { recreatePostAuthor } from "../canvas/author-recreate";
 import { Button } from "../app/components/Button";
+import { AppContext, usePost, type AppServices } from "../app/services";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
+import { queryContext } from "../canvas/query";
 import type { BlockDefinition } from "../schema/definitions";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { ImageDuotoneControl } from "../toolbar/ImageDuotoneControl";
+import { AuthorCombobox } from "./AvatarPanel";
 import { RangeNumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
 import { QuerySection } from "./query/QueryPanel";
 
 export const POST_LEAVES = ["core/post-title", "core/post-excerpt", "core/post-author", "core/post-author-name"];
+
+function CurrentPostAuthor({ app, prefix }: { readonly app: AppServices; readonly prefix: string }) {
+  usePost(app.post);
+  const { authorId, id } = app.post.current();
+  if (id === null) return null;
+  const name = app.data.authors.find(author => author.id === authorId)?.name;
+  return <AuthorCombobox context={app.context} prefix={prefix} label={__("Rows.Author")} value={authorId ?? undefined}
+    initialLabel={name} onChange={author => { if (author !== undefined && app.post.current().id === id) app.post.edit({ authorId: author }); }} />;
+}
 export function postTitleLevels(node: Node): number[] {
   const configured: unknown = node.attrs.levelOptions;
   return Array.isArray(configured)
@@ -46,9 +58,12 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
 }) {
   const title = definition.name === "core/post-title";
   const author = definition.name === "core/post-author";
+  const authorName = definition.name === "core/post-author-name";
   const excerpt = definition.name === "core/post-excerpt";
+  const app = useContext(AppContext);
   const [hidden, setHidden] = useState<readonly string[]>([]);
-  const shown = (key: string) => excerpt || !hidden.includes(key);
+  const resetInPlace = title || authorName || excerpt;
+  const shown = (key: string) => resetInPlace || !hidden.includes(key);
   const view = store.canvas.view;
   const can = (key: string) => !view.isDestroyed && view.editable
     && findById(view.state.doc, String(node.attrs.id))?.node === node
@@ -68,14 +83,14 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
   const labels: Record<string, string> = { excerptLength: __("PostLeafSettings.MaxWords"), showMoreOnNewLine: __("PostLeafSettings.NewLine"),
     showAvatar: __("PostLeafSettings.ShowAvatar"), avatarSize: __("Avatar.Size"), showBio: __("PostLeafSettings.ShowBio"),
     isLink: title ? __("PostLeafSettings.LinkTitle") : __("PostLeafSettings.LinkAuthor"),
-    linkTarget: title ? __("WpLinkPopover.OpenInNewTab") : __("ImageLink.OpenInNewWindow"), rel: __("PostLeafSettings.Rel") };
+    linkTarget: title ? __("WpLinkPopover.OpenInNewTab") : __("Avatar.OpenNewTab"), rel: __("PostLeafSettings.Rel") };
   const keys = Object.keys(defaults).filter(key => (key !== "linkTarget" && key !== "rel" || node.attrs.isLink)
     && (key !== "avatarSize" || node.attrs.showAvatar));
   const modified = (key: string) => (node.attrs[key] ?? defaults[key]) !== defaults[key];
   // 摘要只重置可写的修改项，保留尚未切换到字数规则的旧摘要。
   const resetExcerpt = excerpt ? Object.fromEntries(keys.filter(key => modified(key) && can(key)).map(key => [key, defaults[key]])) : {};
   return <QuerySection title={__("Cover.Settings")} menu={[
-    { label: excerpt ? __("Cover.Settings") : undefined, items: keys.map(key => title || excerpt ? {
+    { label: excerpt ? __("Cover.Settings") : undefined, items: keys.map(key => resetInPlace ? {
       id: key, label: labels[key]!, checked: modified(key) ? undefined : true,
       disabled: !can(key) || !modified(key), accessibleWhenDisabled: true,
       ariaLabel: modified(key) ? sprintf(__("DimensionsPanel.Reset"), labels[key]!) : undefined,
@@ -84,7 +99,7 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
       onSelect: () => { if (shown(key)) change({ [key]: defaults[key] }); setHidden(shown(key) ? [...hidden, key] : hidden.filter(item => item !== key)); } }) },
     { items: [{ id: "reset-all", label: __("GallerySettings.ResetAll"),
       disabled: excerpt ? Object.keys(resetExcerpt).length === 0 : !Object.keys(defaults).every(can) ||
-        (title && !Object.keys(defaults).some(modified)), accessibleWhenDisabled: excerpt,
+        (title || authorName) && !Object.keys(defaults).some(modified), accessibleWhenDisabled: excerpt || authorName,
       onSelect: () => { if (excerpt) change(resetExcerpt); else { change(defaults); setHidden([]); } } }] },
   ]}>
     {excerpt ? <>
@@ -95,6 +110,8 @@ export function PostLeafSettingsPanel({ store, node, definition, prefix, announc
         onChange={value => change({ excerptLength: Math.min(100, Math.max(10, Number(value) || 10)) })} />
     </> : <>
       {author && <>
+        {app && target && view.editable && app.data.can.editOthers && app.data.type.supports.includes("author") &&
+          !app.workspace && !app.overlayRoot && !app.data.region && !queryContext(view.state, target.pos) && <CurrentPostAuthor app={app} prefix={prefix} />}
         {toggle("showAvatar", __("PostLeafSettings.ShowAvatar"), true)}
         {node.attrs.showAvatar && shown("avatarSize") && <SelectControl id={`${prefix}-avatarSize`} label={__("Avatar.Size")}
           value={String(node.attrs.avatarSize ?? 48)} segmented={false} disabled={!can("avatarSize")}

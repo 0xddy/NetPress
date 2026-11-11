@@ -493,9 +493,9 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     expect(found("leaf-author-name").node.attrs.linkTarget).toBe("_blank");
     await act(() => settingsMenu().click());
     expect(document.body.querySelectorAll(".npe-c-menu__item")).toHaveLength(3);
-    await act(() => menuItem(__("ImageLink.OpenInNewWindow")).click());
+    await act(() => menuItem(__("Avatar.OpenNewTab")).click());
     expect(found("leaf-author-name").node.attrs.linkTarget).toBe("_self");
-    expect(sidebar.querySelector('[id$="-linkTarget"]')).toBeNull();
+    expect(targetToggle()).not.toBeNull();
     await act(() => settingsMenu().click());
     await act(() => menuItem(__("GallerySettings.ResetAll")).click());
     expect(found("leaf-author-name").node.attrs.isLink).toBe(false);
@@ -636,6 +636,13 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     const savedInline = inline("prefix"),
       initialCalls = preview.mock.calls.filter(([block]) => block.id === "terms").length;
     savedInline.dispatch(savedInline.state.tr.insertText("前缀 "));
+    savedInline.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
+    expect(savedInline.state.selection.head).toBe(0);
+    savedInline.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "End", shiftKey: true, bubbles: true, cancelable: true }));
+    expect(savedInline.state.selection.from).toBe(0);
+    expect(savedInline.state.selection.to).toBe(savedInline.state.doc.content.size);
+    savedInline.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    expect(savedInline.state.selection.empty).toBe(true);
     patch("separator", " | ");
     context = {
       ...context,

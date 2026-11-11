@@ -1692,4 +1692,15 @@
 <p>两站各验收 1440px 文章和 390px 页面画布。四次保存均为 200，重开读回摘要、链接文案、最大字数和打开目标。1440／768／390px 共有 18 次匿名页面核对，手机从查询列表点入第二篇。配对检查通过 178 条断言，八项临时内容已回收。本站基准 5401，验收 5405。</p>
 <p>编辑器全量 1085 项通过。Debug／Release 全量各 846 项通过、59 项按条件跳过。设备样式和键盘修订后，编辑器定向 14 项及 Release 定向 9 项通过，两配置构建零警告。Release 初轮两个主题包相关测试失败，缩短 G 盘测试临时路径后该配置全量通过。</p>
 <p>G 盘证据 <code>w134-freeze.json</code>、<code>w134-native-source.txt</code>、<code>w134-baseline-{wp,np}.json</code>、<code>w134-final-accepted-{wp,np}.json</code>、<code>w134-browser-accepted.json</code> 和 <code>w134-verification.json</code>。</p>
+<h2 id="post-author-avatar-terms">TT5-W135 文章作者、头像与术语</h2>
+<p>基准 <code>dae10da1</code>。原版为 Docker WordPress 7.1.3 和二〇二五 1.5，本站修前 5405、验收 5407。核读安装版 <code>post-author.php:18–65</code>、<code>post-author-name.php:18–45</code>、<code>post-author-biography.php:18–35</code>、<code>avatar.php:18–108</code>、<code>post-terms.php:18–60</code>、同名区块声明、CSS 和 <code>block-library.js:56551–56646,56928–57056,57196–57265,60966–61162</code>。检查二〇二五的署名、新闻博客分类和纯文本单篇标签样板。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W135-A／E-039 头像边框落在容器上</td><td>全局圆角及设备边框应用到图片，容器承担布局与留白。作者头像平板继承基础虚线，手机应用点线。主题 1.0.24 的基础样式和 23 个风格由生成器校对。桌面鼠标实拖 109px，手机画布调整至 97px，保存重开读回。</td></tr>
+<tr><td>W135-B／E-039 单篇换作者及作者链接</td><td>有改派权限的当前内容可从旧作者块搜索并换作者，文章草稿中的名称、简介和头像同步更新，查询模板继续取每条内容的作者。独立作者名分开设置和样式，重置新标签目标保留控件。画布链接是伪链接，访客链接进入各自的作者归档。旧作者组合中的访客头像使用空替代文字。</td></tr>
+<tr><td>W135-C／E-039 查询空标签、文字边界及简介换行</td><td>只读查询行保留空标签提示和原有前后缀，访客继续省略空标签和空简介。独立简介保留换行，旧作者组合按原版行内排版。术语前后缀的 Home、End 及 Shift 选区留在当前槽，桌面和手机在画布改前缀，保存读回分隔符及富文本。</td></tr>
+<tr><td>W135-D／E-039 部分设备样式覆盖</td><td>作者名、简介、旧作者及文章术语的平板宽度保留原边框样式，手机渐变替换基础背景。访客链接颜色与画布对照，分类和作者归档均通过实际触摸访问。</td></tr>
+</tbody></table>
+<p>四次内容保存均为 200，18 次匿名页面检查和四次归档跳转通过。配对检查通过 614 条断言，两站共回收 20 项临时内容、账号及术语。图像几何使用主题图片替代外部 Gravatar 响应，图片地址、替代文字、链接和行为来自两站。本站保留访客头像新标签的 noopener 和画布中的纯文本作者名。桌面默认头像紧跟标签块时，实际垂直空隙为原版 19px、本站 32px，记录在共享画布默认块间距后续批次。</p>
+<p>Debug／Release 全量各 847 项通过、59 项按条件跳过，构建零警告。编辑器全量 1085 项通过，最后的术语键盘修复另通过 66 项相关检查。类型、ESLint、Stylelint、格式、5685 条原文、CLI 与宿主冒烟通过。</p>
+<p>G 盘证据 <code>w135-freeze.json</code>、<code>w135-native-source.txt</code>、<code>w135-baseline-{wp,np}.json</code>、<code>w135-discovery-ops-{wp,np}.json</code>、<code>w135-final-{wp,np}.json</code>、<code>w135-browser-accepted.json</code> 和 <code>w135-verification.json</code>。</p>
 </article></main></body></html>

@@ -107,7 +107,7 @@ public sealed class AvatarBlock : BlockRenderer
         var filter = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         html.Append("<img class=\"avatar np-post-author__avatar-image\" src=\"").Append(Html.Escape(source))
             .Append("\" srcset=\"").Append(Html.Escape(retina)).Append(" 2x\" alt=\"")
-            .Append(Html.Escape(PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("Avatar.ForName"), user.DisplayName].Value))
+            .Append(context.Options.Preview ? Html.Escape(user.DisplayName) : "")
             .Append("\" width=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append("\" height=\"").Append(size.ToString(CultureInfo.InvariantCulture)).Append('"');
         if (filter is not null)
             html.Append(" style=\"filter:url(#").Append(filter).Append(")\"");

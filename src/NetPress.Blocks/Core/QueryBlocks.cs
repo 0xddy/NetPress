@@ -813,7 +813,11 @@ public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
         var translator = PostData.Translator(context.Services);
         var name = Html.Escape(author?.DisplayName ?? translator[NetPress.Localization.I18n.Mark("PostAuthor.TemplatePlaceholder")].Value);
         if (author is not null && context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
-            name = "<a href=\"" + Html.Escape(router.AuthorArchiveFor(author.Slug)) + "\" target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\">" + name + "</a>";
+        {
+            var link = context.Options.Preview ? "#author-pseudo-link" : Html.Escape(router.AuthorArchiveFor(author.Slug));
+            var target = context.Options.Preview ? "" : " target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\"";
+            name = "<a href=\"" + link + "\"" + target + ">" + name + "</a>";
+        }
         var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
         var attrs = context.TypedAttrs;
         var classes = "np-post-author" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");

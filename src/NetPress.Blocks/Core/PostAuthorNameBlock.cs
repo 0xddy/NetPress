@@ -46,7 +46,10 @@ public sealed class PostAuthorNameBlock : BlockRenderer
         {
             var url = preview ? "#author-pseudo-link" : author is not null ? context.Services.GetService<IPermalinkRouter>()?.AuthorArchiveFor(author.Slug) : null;
             if (url is not null)
-                name = "<a class=\"np-post-author-name__link\" href=\"" + Html.Escape(url) + "\" target=\"" + Html.Escape(context.Block.GetString("linkTarget") ?? "_self") + "\">" + name + "</a>";
+            {
+                var target = preview ? "" : " target=\"" + Html.Escape(context.Block.GetString("linkTarget") ?? "_self") + "\"";
+                name = "<a class=\"np-post-author-name__link\" href=\"" + Html.Escape(url) + "\"" + target + ">" + name + "</a>";
+            }
         }
         var classes = "np-post-author-name" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
         return new Html("<div" + context.Wrapper(classes) + ">" + name + "</div>\n");

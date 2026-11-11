@@ -18,7 +18,8 @@ internal static partial class BlockColors
         Add(supports.TextColor, "textColor", "customTextColor", "has-text-color", "color");
         if (presetGradient is not null || rawGradient is not null)
         {
-            var property = inlinePresets && definition.Name is ("core/table" or "core/post-title" or "core/post-excerpt" or "core/read-more")
+            var property = inlinePresets && definition.Name is ("core/table" or "core/post-title" or "core/post-excerpt" or "core/read-more"
+                or "core/post-author" or "core/post-author-name" or "core/post-author-biography" or "core/post-terms")
                 ? "background" : "background-image";
             if (presetGradient is not null && inlinePresets && !separator)
                 declarations.Add($"{property}:var(--wp--preset--gradient--{presetGradient})");

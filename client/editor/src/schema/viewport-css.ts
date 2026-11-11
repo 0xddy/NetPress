@@ -89,8 +89,10 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
   const table = definition.name === "core/table";
   const contentSelector = table ? `${selector}>table` : selector;
   const featured = definition.name === "core/post-featured-image";
-  const preserveBorderStyle = table || featured || definition.name === "core/post-excerpt" || definition.name === "core/read-more";
-  const image = definition.name === "core/image" || featured;
+  const avatar = definition.name === "core/avatar";
+  const preserveBorderStyle = table || featured || avatar || ["core/post-excerpt", "core/read-more", "core/post-author",
+    "core/post-author-name", "core/post-author-biography", "core/post-terms"].includes(definition.name);
+  const image = definition.name === "core/image" || featured || avatar;
   const effectsSelector = image ? `${selector} img` : contentSelector;
   const borderSelector = featured
     ? `${selector} :is(img,.np-post-featured-image__overlay,.npe-post-featured-placeholder)` : effectsSelector;

@@ -875,7 +875,7 @@ public sealed class QueryLoopBindingTests
             var link = Assert.Single(document.QuerySelectorAll(".np-post-author-name a"));
             Assert.Equal(draftAuthor == editor.Id ? editor.DisplayName : author.DisplayName, link.TextContent);
             Assert.Equal("#author-pseudo-link", link.GetAttribute("href"));
-            Assert.Equal("_blank", link.GetAttribute("target"));
+            Assert.False(link.HasAttribute("target"));
         }
         Assert.Equal(original.AuthorId, (await contents.GetAsync(postId, Ct))!.AuthorId);
         Assert.Contains(Html.Escape(author.DisplayName), (await renderer.RenderBlockAsync(plain, options, Ct)).Html.Value, StringComparison.Ordinal);

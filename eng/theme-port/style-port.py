@@ -90,7 +90,7 @@ NATIVE_BLOCKS = {
     "core/paragraph", "core/heading", "core/list", "core/quote", "core/code",
     "core/buttons", "core/button", "core/separator", "core/group", "core/columns",
     "core/column", "core/query-pagination", "core/post-author-name", "core/post-date",
-    "core/post-featured-image", "core/navigation",
+    "core/post-featured-image", "core/avatar", "core/navigation",
 }
 NATIVE_SPACING_BLOCKS = {"core/paragraph", "core/heading", "core/list", "core/quote", "core/code", "core/button"}
 BUTTON_VARIANT_PROPERTIES = {
@@ -457,7 +457,6 @@ def compile_styles(document: dict, block_styles: list[dict]) -> dict:
     css += rule([".np-button.is-style-outline", ".np-block-button.is-style-outline"], button_properties({"background-color": "transparent", "color": "currentColor", "border-style": "solid"}))
     for name, style in source.get("blocks", {}).get("core/button", {}).get("variations", {}).items():
         css += compile_node(style, [s + ".is-style-" + name for s in block_selectors("core/button")], settings, button=True)
-    css += ".np-block-avatar img{border-radius:inherit}\n"
     result["css"] = css
     return result
 
@@ -539,7 +538,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.23",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.24",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],

@@ -314,7 +314,7 @@ public static class StyleCss
             AppendRule(css, selector + " > .np-post-excerpt__excerpt", columns);
         }
 
-        if (type is "core/image" or "core/post-featured-image" or "core/icon")
+        if (type is "core/image" or "core/post-featured-image" or "core/avatar" or "core/icon")
         {
             var effects = declarations.Where(static value => value.StartsWith("border", StringComparison.Ordinal) ||
                 value.StartsWith("box-shadow:", StringComparison.Ordinal)).ToList();

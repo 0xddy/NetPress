@@ -45,6 +45,10 @@
   display: block;
 }
 
+.npe-post-leaf .np-post-author__bio {
+  white-space: normal;
+}
+
 .npe-post-leaf .np-post-author__avatar img {
   max-width: none;
 }
