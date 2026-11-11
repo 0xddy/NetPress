@@ -113,7 +113,7 @@ public static class BlockBaseCss
         .np-media-text{display:grid;grid-template-columns:50% auto;grid-template-rows:auto;box-sizing:border-box;direction:ltr}
         .np-media-text>.np-media-text__media{grid-column:1;grid-row:1;margin:0;min-width:0;align-self:center}.np-media-text>.np-media-text__content{grid-column:2;grid-row:1;min-width:0;padding:0 8%;align-self:center;word-break:break-word}
         .np-media-text.has-media-on-the-right>.np-media-text__media{grid-column:2}.np-media-text.has-media-on-the-right>.np-media-text__content{grid-column:1}
-        .np-media-text>.np-media-text__media :is(img,video){display:block;max-width:100%;height:auto;vertical-align:middle}.np-media-text>.np-media-text__media a{display:block}
+        .np-media-text>.np-media-text__media :is(img,video){display:block;width:100%;max-width:100%;height:auto;vertical-align:middle}.np-media-text>.np-media-text__media a{display:block}
         .np-media-text.is-vertically-aligned-top>:is(.np-media-text__media,.np-media-text__content){align-self:start}.np-media-text.is-vertically-aligned-bottom>:is(.np-media-text__media,.np-media-text__content){align-self:end}
         .np-media-text.is-image-fill-element>.np-media-text__media{position:relative;height:100%;min-height:250px}
         .np-media-text.is-image-fill-element>.np-media-text__media>a{height:100%}

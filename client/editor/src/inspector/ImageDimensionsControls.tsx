@@ -18,6 +18,7 @@ import {
 } from "../schema/dimensions";
 import type { EditorStore } from "../ui/store";
 import type { MenuEntry } from "../app/components/DropdownMenu";
+import { FocalPointControl } from "./FocalPointControl";
 import "./ImageDimensionsControls.css";
 
 const dimension = (raw: unknown) => {
@@ -124,7 +125,6 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
     node.attrs.scale === "cover" || node.attrs.scale === "contain" ? node.attrs.scale : null;
   const [lastScale, setLastScale] = useState<string | null>(scale);
   const [lastRatio, setLastRatio] = useState<string | null>(ratio);
-  const drag = useRef<number | null>(null);
   const identity = JSON.stringify([
     node.attrs.id,
     bindingsOf(node),
@@ -219,8 +219,12 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
   const showScale = showRatio && !sizedLayout && (!!ratio || !!(width && height));
   const showFocal = !!source && !!scale;
   const point = imageFocalPoint(node.attrs.focalPoint) ?? { x: 0.5, y: 0.5 };
-  const setPoint = (x: number, y: number) =>
-    apply({ focalPoint: { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) } });
+  const focalCurrent = () => {
+    if (!can({ focalPoint: point })) return false;
+    const live = findById(store!.canvas.view.state.doc, String(node.attrs.id))?.node;
+    return !!live && live.attrs.scale === node.attrs.scale && live.attrs.media === node.attrs.media &&
+      imageSource(live.attrs) === imageSource(node.attrs) && (!binding || binding.read() === source);
+  };
   const labels = {
     aspectRatio: __("GallerySettings.AspectRatio"),
     width: __("Common.Width"),
@@ -359,87 +363,18 @@ export function useImageDimensions(store: EditorStore | undefined, node: Node, p
               </p>
             </fieldset>
           )}
-          {showFocal && (
-            <div class="npe-image-dimensions__field">
-              <span>{labels.focalPoint}</span>
-              <button
-                class="npe-image-dimensions__focal"
-                type="button"
-                aria-label={labels.focalPoint}
-                disabled={!can({ focalPoint: point })}
-                onPointerDown={(event) => {
-                  if (event.button !== 0) return;
-                  drag.current = event.pointerId;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  if (rect.width && rect.height)
-                    setPoint(
-                      (event.clientX - rect.left) / rect.width,
-                      (event.clientY - rect.top) / rect.height,
-                    );
-                }}
-                onPointerMove={(event) => {
-                  if (drag.current !== event.pointerId) return;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  if (rect.width && rect.height)
-                    setPoint(
-                      (event.clientX - rect.left) / rect.width,
-                      (event.clientY - rect.top) / rect.height,
-                    );
-                }}
-                onPointerUp={(event) => {
-                  drag.current = null;
-                  if (event.currentTarget.hasPointerCapture(event.pointerId))
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                }}
-                onPointerCancel={() => {
-                  drag.current = null;
-                }}
-                onLostPointerCapture={() => {
-                  drag.current = null;
-                }}
-                onKeyDown={(event) => {
-                  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
-                    return;
-                  event.preventDefault();
-                  const step = event.shiftKey ? 0.1 : 0.01;
-                  setPoint(
-                    point.x +
-                      (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0),
-                    point.y +
-                      (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0),
-                  );
-                }}
-              >
-                <img src={source} alt="" draggable={false} />
-                <span style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }} />
-              </button>
-              <div class="npe-image-dimensions__pair">
-                {(["x", "y"] as const).map((axis) => (
-                  <label key={axis} class="npe-image-dimensions__field">
-                    <span>{axis === "x" ? __("Cover.FocalLeft") : __("Cover.FocalTop")}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="1"
-                      value={Math.round(point[axis] * 100)}
-                      disabled={!can({ focalPoint: point })}
-                      onInput={(event) => {
-                        if (
-                          event.currentTarget.value !== "" &&
-                          !event.currentTarget.validity.badInput
-                        )
-                          setPoint(
-                            axis === "x" ? Number(event.currentTarget.value) / 100 : point.x,
-                            axis === "y" ? Number(event.currentTarget.value) / 100 : point.y,
-                          );
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
+          {showFocal && store && (
+            <FocalPointControl
+              key={JSON.stringify([identity, source, scale, node.attrs.media, focalCurrent()])}
+              prefix={prefix}
+              blockId={String(node.attrs.id)}
+              events={store.canvas.events}
+              source={source}
+              disabled={!focalCurrent()}
+              value={point}
+              isCurrent={focalCurrent}
+              onChange={(focalPoint) => apply({ focalPoint }, true)}
+            />
           )}
         </div>
       ) : null,

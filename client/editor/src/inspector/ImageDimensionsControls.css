@@ -107,33 +107,7 @@
   border-color: var(--npa-wp-text);
   color: var(--npa-wp-text);
 }
-.npe-image-dimensions__focal {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: var(--npa-wp-surface-subtle);
-  cursor: crosshair;
-  touch-action: none;
-}
-.npe-image-dimensions__focal img {
-  display: block;
-  width: 100%;
-  height: auto;
-  pointer-events: none;
-}
-.npe-image-dimensions__focal > span {
-  position: absolute;
-  width: 40px;
-  height: 40px;
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--npa-wp-surface);
-  border-radius: var(--npa-wp-r-full);
-  background: color-mix(in srgb, var(--npa-wp-surface) 40%, transparent);
-  pointer-events: none;
-}
+
 
 .npe-image-resolution__select {
   margin: 0;

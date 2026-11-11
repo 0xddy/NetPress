@@ -1,50 +1,59 @@
 import { __ } from "@netpress/editor-sdk";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { focalPreviewEvent, type FocalPreview } from "../canvas/focal-point";
 import { normalizeBackgroundImage } from "../schema/background";
-import type { CoverFocalPoint } from "../schema/cover";
+import type { FocalPoint } from "../schema/dimensions";
 import { NumberControl } from "./controls";
+import "./FocalPointControl.css";
 
-interface CoverFocalPointControlProps {
+interface FocalPointControlProps {
   readonly prefix: string;
+  readonly blockId: string;
+  readonly events: EventTarget;
   readonly source: string;
   readonly poster?: unknown;
-  readonly video: boolean;
+  readonly video?: boolean;
   readonly disabled: boolean;
-  readonly value: CoverFocalPoint;
-  readonly onPreview: (point: CoverFocalPoint | null) => void;
-  readonly onChange: (point: CoverFocalPoint) => void;
+  readonly value: FocalPoint;
+  readonly isCurrent?: () => boolean;
+  readonly onChange: (point: FocalPoint) => void;
 }
 
-function percentPoint(x: number, y: number, step = 100): CoverFocalPoint {
+function percentPoint(x: number, y: number, step = 100): FocalPoint {
   const round = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * step) / step;
   return { x: round(x), y: round(y) };
 }
 
 /** 拖动过程只更新画布与控件，结束时才提交一次焦点。 */
-export function CoverFocalPointControl({
-  prefix, source, poster, video, disabled, value, onPreview, onChange,
-}: CoverFocalPointControlProps) {
-  const drag = useRef<{ pointer: number; point: CoverFocalPoint } | null>(null);
+export function FocalPointControl({
+  prefix, blockId, events, source, poster, video, disabled, value, isCurrent, onChange,
+}: FocalPointControlProps) {
+  const drag = useRef<{ pointer: number; point: FocalPoint } | null>(null);
   const gridTimer = useRef<number | undefined>(undefined);
-  const [draft, setDraft] = useState<CoverFocalPoint | null>(null);
+  const [draft, setDraft] = useState<FocalPoint | null>(null);
   const [grid, setGrid] = useState(false);
   const point = draft ?? value;
   const preview = normalizeBackgroundImage({ url: source })?.url;
   const still = normalizeBackgroundImage({ url: poster })?.url;
   const heading = `${prefix}-focal-heading`;
+  const onPreview = (point: FocalPoint | null) => {
+    events.dispatchEvent(new CustomEvent<FocalPreview>(focalPreviewEvent, {
+      detail: { id: blockId, point },
+    }));
+  };
 
   useLayoutEffect(() => () => {
     window.clearTimeout(gridTimer.current);
     if (drag.current) onPreview(null);
-  }, [onPreview]);
+  }, [events, blockId]);
 
   const showGrid = () => {
     window.clearTimeout(gridTimer.current);
     setGrid(true);
     gridTimer.current = window.setTimeout(() => setGrid(false), 600);
   };
-  const commit = (next: CoverFocalPoint) => {
-    if (next.x === value.x && next.y === value.y) return;
+  const commit = (next: FocalPoint) => {
+    if (isCurrent?.() === false || (next.x === value.x && next.y === value.y)) return;
     showGrid();
     onChange(next);
   };
@@ -54,14 +63,14 @@ export function CoverFocalPointControl({
       ? percentPoint((event.clientX - left) / width, (event.clientY - top) / height, event.shiftKey ? 10 : 100)
       : value;
   };
-  const move = (next: CoverFocalPoint) => {
+  const move = (next: FocalPoint) => {
     if (!drag.current) return;
     drag.current.point = next;
     setDraft(next);
     onPreview(next);
     showGrid();
   };
-  const finish = (target: HTMLButtonElement, next: CoverFocalPoint | null) => {
+  const finish = (target: HTMLButtonElement, next: FocalPoint | null) => {
     const active = drag.current;
     if (!active) return;
     drag.current = null;
@@ -77,11 +86,11 @@ export function CoverFocalPointControl({
       {preview && (
         <button
           type="button"
-          class={`npe-cover-focal${draft ? " is-dragging" : ""}`}
+          class={`npe-focal-point${draft ? " is-dragging" : ""}`}
           aria-labelledby={heading}
           disabled={disabled}
           onPointerDown={(event) => {
-            if (event.button !== 0 || drag.current) return;
+            if (event.button !== 0 || drag.current || isCurrent?.() === false) return;
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
             event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -90,7 +99,9 @@ export function CoverFocalPointControl({
             move(next);
           }}
           onPointerMove={(event) => {
-            if (drag.current?.pointer === event.pointerId) move(locate(event.currentTarget, event));
+            if (drag.current?.pointer !== event.pointerId) return;
+            if (isCurrent?.() === false) finish(event.currentTarget, null);
+            else move(locate(event.currentTarget, event));
           }}
           onPointerUp={(event) => {
             if (drag.current?.pointer === event.pointerId)
@@ -124,15 +135,15 @@ export function CoverFocalPointControl({
           {video
             ? <video src={preview} poster={still} autoplay muted loop playsinline aria-hidden="true" />
             : <img src={preview} alt="" draggable={false} />}
-          {grid && <span class="npe-cover-focal__grid" aria-hidden="true" />}
+          {grid && <span class="npe-focal-point__grid" aria-hidden="true" />}
           <span
-            class="npe-cover-focal__marker"
+            class="npe-focal-point__marker"
             aria-hidden="true"
             style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
           />
         </button>
       )}
-      <div class="npe-cover-coordinates">
+      <div class="npe-focal-point__coordinates">
         <NumberControl
           id={`${prefix}-focal-x`}
           label={__("Cover.FocalLeft")}

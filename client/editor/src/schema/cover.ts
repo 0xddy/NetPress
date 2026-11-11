@@ -2,26 +2,10 @@ import { colord } from "colord";
 import type { ThemePalette } from "@netpress/editor-sdk";
 import type { DOMOutputSpec } from "prosemirror-model";
 import { normalizeBackgroundImage } from "./background";
+import { focalPosition } from "./dimensions";
 import { parseGradient } from "./gradient";
 
 type Attrs = Readonly<Record<string, unknown>>;
-
-export interface CoverFocalPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-export function readCoverFocalPoint(raw: unknown): CoverFocalPoint {
-  const point = raw as Partial<CoverFocalPoint> | null;
-  const clamp = (value: unknown) =>
-    typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
-  return { x: clamp(point?.x), y: clamp(point?.y) };
-}
-
-export function coverMediaPosition(raw: unknown): string {
-  const { x, y } = readCoverFocalPoint(raw);
-  return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`;
-}
 
 export function coverSolid(attrs: Attrs, palette?: ThemePalette): unknown {
   return attrs.overlayColor
@@ -69,7 +53,7 @@ export function coverBackground(attrs: Attrs, url: unknown, alt: string): DOMOut
   if (attrs.backgroundType === "embed-video" && !attrs.useFeaturedImage) return null;
   const safe = normalizeBackgroundImage({ url })?.url;
   if (!safe) return null;
-  const point = coverMediaPosition(attrs.focalPoint);
+  const point = focalPosition(attrs.focalPoint);
   const className = "np-cover__media";
   if (attrs.backgroundType === "video" && !attrs.useFeaturedImage) {
     const poster = normalizeBackgroundImage({ url: attrs.poster })?.url;

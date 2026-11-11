@@ -5,9 +5,11 @@ import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view"
 import { bindingsOf } from "../../bindings/service";
 import type { MediaInfo } from "../../media/service";
 import type { BlockDefinition } from "../../schema/definitions";
+import { focalPosition, type FocalPoint } from "../../schema/dimensions";
 import { mediaTextDOM, mediaTextLayout } from "../../schema/media-text";
 import { wrapperAttrs } from "../../schema/supports";
-import { setMediaTextAttrs, setMediaTextMedia, toggleMediaTextFeatured } from "../media-text";
+import { focalPreviewEvent, type FocalPreview } from "../focal-point";
+import { mediaTextWidthPreviewEvent, setMediaTextAttrs, setMediaTextMedia, toggleMediaTextFeatured, type MediaTextWidthPreview } from "../media-text";
 import { el, fileInput, placeholderBox } from "./chrome";
 import type { ViewContext } from "./types";
 import "./media-text.css";
@@ -27,6 +29,7 @@ export class MediaTextView implements NodeView {
   private destroyed = false;
   private wrapperClasses: string[] = [];
   private cancelDrag: (() => void) | undefined;
+  private focalPreview: FocalPoint | null = null;
   private uploadExpected: { node: Node; generation: number } | undefined;
 
   constructor(
@@ -96,6 +99,7 @@ export class MediaTextView implements NodeView {
       void this.choose(event.dataTransfer.files[0]);
     });
     context.events.addEventListener("npe:featured-media", this.featuredChanged);
+    context.events.addEventListener(focalPreviewEvent, this.previewFocalPoint);
     this.refresh();
   }
 
@@ -118,6 +122,20 @@ export class MediaTextView implements NodeView {
   private readonly featuredChanged = () => {
     if (this.node.attrs.useFeaturedImage) this.refresh();
   };
+
+  private readonly previewFocalPoint = (event: Event) => {
+    const preview = (event as CustomEvent<FocalPreview>).detail;
+    if (!preview || preview.id !== this.node.attrs.id) return;
+    this.focalPreview = preview.point;
+    this.paintFocalPoint();
+  };
+
+  private paintFocalPoint(): void {
+    const img = this.media.querySelector("img");
+    const { focalPoint, imageFill } = this.node.attrs;
+    if (img)
+      img.style.objectPosition = imageFill === true ? focalPosition(this.focalPreview ?? focalPoint) : "";
+  }
 
   private refresh(): void {
     if (this.destroyed) return;
@@ -243,6 +261,7 @@ export class MediaTextView implements NodeView {
       }
       if (this.handle.parentElement !== this.media) this.media.append(this.handle);
     }
+    if (this.focalPreview) this.paintFocalPoint();
     this.handle.hidden = this.empty || !this.canResize();
     this.handle.dataset.side = layout.right ? "left" : "right";
     this.handle.setAttribute("aria-valuenow", String(layout.width));
@@ -322,6 +341,13 @@ export class MediaTextView implements NodeView {
     this.dom.style.gridTemplateColumns =
       this.node.attrs.mediaPosition === "right" ? `auto ${width}%` : `${width}% auto`;
     this.handle.setAttribute("aria-valuenow", String(width));
+    this.publishWidth(width);
+  }
+
+  private publishWidth(width: number | null): void {
+    this.context.events.dispatchEvent(new CustomEvent<MediaTextWidthPreview>(mediaTextWidthPreviewEvent, {
+      detail: { id: String(this.node.attrs.id), width },
+    }));
   }
 
   private readonly startResize = (event: PointerEvent) => {
@@ -379,6 +405,7 @@ export class MediaTextView implements NodeView {
       document.removeEventListener("keydown", key);
       window.removeEventListener("blur", cancel);
       this.cancelDrag = undefined;
+      this.publishWidth(null);
     };
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", finish);
@@ -443,5 +470,6 @@ export class MediaTextView implements NodeView {
     this.generation++;
     this.cancelDrag?.();
     this.context.events.removeEventListener("npe:featured-media", this.featuredChanged);
+    this.context.events.removeEventListener(focalPreviewEvent, this.previewFocalPoint);
   }
 }

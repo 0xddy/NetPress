@@ -1,14 +1,15 @@
 /** 媒体和文本的设置随当前媒体类型变化，特色图使用文章实时来源。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import type { ComponentChildren } from "preact";
 import { closeHistory } from "prosemirror-history";
 import { bindingsOf } from "../bindings/service";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
-import { setMediaTextAttrs } from "../canvas/media-text";
+import { mediaTextWidthPreviewEvent, setMediaTextAttrs, type MediaTextWidthPreview } from "../canvas/media-text";
 import { variantOf, type MediaInfo } from "../media/service";
 import type { BlockDefinition } from "../schema/definitions";
+import { readFocalPoint } from "../schema/dimensions";
 import { findById } from "../serialize/ids";
 import type { EditorStore } from "../ui/store";
 import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
@@ -17,6 +18,7 @@ import { SupportsPanels } from "./supports";
 import { AllowedBlocksDialog } from "./AllowedBlocksDialog";
 import { DropdownMenu } from "../app/components/DropdownMenu";
 import { Button } from "../app/components/Button";
+import { FocalPointControl } from "./FocalPointControl";
 import "./MediaTextPanel.css";
 
 export function MediaTextPanel({
@@ -41,13 +43,11 @@ export function MediaTextPanel({
   const [featuredId, setFeaturedId] = useState(store.canvas.featuredMediaId?.());
   const [widthDraft, setWidthDraft] = useState<number | null>(null);
   const heading = useRef<HTMLDivElement>(null);
-  const cancelDrag = useRef<(() => void) | null>(null);
-  const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const [allowedOpen, setAllowedOpen] = useState(false);
   const attrs = node.attrs,
     id = String(attrs.id);
   const featured = attrs.useFeaturedImage === true;
-  const image = attrs.mediaType === "image";
+  const image = featured || attrs.mediaType === "image";
   const mediaId = featured ? featuredId : attrs.mediaId;
   const media = loadedMedia?.id === mediaId ? loadedMedia : null;
   useEffect(() => {
@@ -72,7 +72,17 @@ export function MediaTextPanel({
       cancelled = true;
     };
   }, [store, mediaId]);
-  const source = featured ? media?.url || "" : attrs.mediaUrl || "";
+  const variant = media ? variantOf(media, attrs.mediaSizeSlug).url : "";
+  const source = featured ? variant : attrs.mediaUrl || variant;
+  useEffect(() => {
+    setWidthDraft(null);
+    const update = (event: Event) => {
+      const preview = (event as CustomEvent<MediaTextWidthPreview>).detail;
+      if (preview?.id === id) setWidthDraft(preview.width);
+    };
+    store.canvas.events.addEventListener(mediaTextWidthPreviewEvent, update);
+    return () => store.canvas.events.removeEventListener(mediaTextWidthPreviewEvent, update);
+  }, [store, id]);
   const disabled = (...keys: string[]) =>
     !store.canvas.view.editable || keys.some((key) => !!bindingsOf(node)[key]);
   const change = (patch: Readonly<Record<string, unknown>>) => {
@@ -154,122 +164,16 @@ export function MediaTextPanel({
     change(patch);
     heading.current?.querySelector<HTMLButtonElement>("button")?.focus();
   };
-  useLayoutEffect(() => {
-    cancelDrag.current?.();
-    return () => cancelDrag.current?.();
-  }, [
-    store,
-    id,
-    source,
-    featuredId,
-    attrs.mediaId,
-    attrs.mediaType,
-    attrs.imageFill,
-    attrs.useFeaturedImage,
-    JSON.stringify(bindingsOf(node)),
-    store.canvas.view.editable,
-  ]);
-  const point = preview ?? attrs.focalPoint ?? { x: 0.5, y: 0.5 };
-  const x = Math.max(0, Math.min(1, Number(point.x) || 0));
-  const y = Math.max(0, Math.min(1, Number(point.y) || 0));
-  const setPoint = (left: number, top: number) =>
-    change({
-      focalPoint: {
-        x: Math.max(0, Math.min(1, left)),
-        y: Math.max(0, Math.min(1, top)),
-      },
-    });
-  const startDrag = (event: PointerEvent & { currentTarget: HTMLButtonElement }) => {
-    if (!can({ focalPoint: attrs.focalPoint }) || !image || !attrs.imageFill || !source) return;
-    cancelDrag.current?.();
-    const button = event.currentTarget;
-    const owner = button.ownerDocument;
+  const focalDisabled = disabled("focalPoint");
+  const point = readFocalPoint(attrs.focalPoint);
+  const bindingIdentity = JSON.stringify(bindingsOf(node));
+  const focalCurrent = () => {
     const view = store.canvas.view;
-    const expected = node;
-    const pointerId = event.pointerId;
-    let latest = { x, y };
-    let finished = false;
-    const valid = () => {
-      const current = findById(view.state.doc, id)?.node;
-      return (
-        !!current &&
-        current.attrs.imageFill === true &&
-        JSON.stringify(bindingsOf(current)) === JSON.stringify(bindingsOf(expected)) &&
-        (!featured || store.canvas.featuredMediaId?.() === featuredId) &&
-        setMediaTextAttrs(id, { focalPoint: latest }, expected)(view.state, undefined, view)
-      );
-    };
-    const imageElement = () => {
-      const found = findById(view.state.doc, id);
-      const dom = found && view.nodeDOM(found.pos);
-      return dom instanceof owner.defaultView!.HTMLElement
-        ? dom.querySelector<HTMLImageElement>(".np-media-text__media img")
-        : null;
-    };
-    const restore = () => {
-      const current = findById(view.state.doc, id)?.node;
-      const img = imageElement();
-      const point = current?.attrs.focalPoint ?? { x: 0.5, y: 0.5 };
-      if (img)
-        img.style.objectPosition =
-          current?.attrs.imageFill === true
-            ? `${Math.round(point.x * 100)}% ${Math.round(point.y * 100)}%`
-            : "";
-    };
-    const finish = (commit: boolean) => {
-      if (finished) return;
-      finished = true;
-      owner.removeEventListener("pointermove", move);
-      owner.removeEventListener("pointerup", up);
-      owner.removeEventListener("pointercancel", cancel);
-      owner.removeEventListener("keydown", key);
-      unsubscribe();
-      cancelDrag.current = null;
-      setPreview(null);
-      if (commit && valid())
-        setMediaTextAttrs(id, { focalPoint: latest }, expected)(view.state, view.dispatch, view);
-      restore();
-    };
-    const move = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
-      if (!valid()) {
-        finish(false);
-        return;
-      }
-      const rect = button.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      latest = {
-        x: Math.max(0, Math.min(1, (next.clientX - rect.left) / rect.width)),
-        y: Math.max(0, Math.min(1, (next.clientY - rect.top) / rect.height)),
-      };
-      setPreview(latest);
-      const img = imageElement();
-      if (img)
-        img.style.objectPosition = `${Math.round(latest.x * 100)}% ${Math.round(latest.y * 100)}%`;
-    };
-    const up = (next: PointerEvent) => {
-      if (next.pointerId === pointerId) {
-        move(next);
-        finish(true);
-      }
-    };
-    const cancel = () => finish(false);
-    const key = (next: KeyboardEvent) => {
-      if (next.key === "Escape") {
-        next.preventDefault();
-        finish(false);
-      }
-    };
-    const unsubscribe = store.subscribe(() => {
-      if (!valid()) finish(false);
-    });
-    cancelDrag.current = cancel;
-    owner.addEventListener("pointermove", move);
-    owner.addEventListener("pointerup", up);
-    owner.addEventListener("pointercancel", cancel);
-    owner.addEventListener("keydown", key);
-    event.preventDefault();
-    move(event);
+    const current = findById(view.state.doc, id)?.node;
+    return !!current && current.attrs.imageFill === true &&
+      JSON.stringify(bindingsOf(current)) === bindingIdentity &&
+      (!featured || store.canvas.featuredMediaId?.() === featuredId) &&
+      can({ focalPoint: point });
   };
   return (
     <>
@@ -330,7 +234,7 @@ export function MediaTextPanel({
                 <NumberControl
                   id={`${prefix}-media-width`}
                   label={__("MediaText.Width")}
-                  value={attrs.mediaWidth ?? 50}
+                  value={widthDraft ?? attrs.mediaWidth ?? 50}
                   min={15}
                   max={85}
                   disabled={disabled("mediaWidth")}
@@ -369,58 +273,17 @@ export function MediaTextPanel({
                 />
               )}
               {image && attrs.imageFill && source && (
-                <>
-                  <p>{__("Cover.FocalPoint")}</p>
-                  <button
-                    type="button"
-                    class="npe-media-text-focal"
-                    aria-label={__("Cover.FocalPoint")}
-                    disabled={disabled("focalPoint")}
-                    style={{ backgroundImage: `url(${JSON.stringify(source)})` }}
-                    onPointerDown={startDrag}
-                    onKeyDown={(event) => {
-                      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
-                        return;
-                      event.preventDefault();
-                      setPoint(
-                        x +
-                          (event.key === "ArrowLeft"
-                            ? -0.01
-                            : event.key === "ArrowRight"
-                              ? 0.01
-                              : 0),
-                        y +
-                          (event.key === "ArrowUp" ? -0.01 : event.key === "ArrowDown" ? 0.01 : 0),
-                      );
-                    }}
-                  >
-                    <span style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />
-                  </button>
-                  <div class="npe-media-text-coordinates">
-                    <NumberControl
-                      id={`${prefix}-x`}
-                      label={__("Cover.FocalLeft")}
-                      value={Math.round(x * 100)}
-                      min={0}
-                      max={100}
-                      disabled={disabled("focalPoint")}
-                      onChange={(value) => {
-                        if (value !== null) setPoint(value / 100, y);
-                      }}
-                    />
-                    <NumberControl
-                      id={`${prefix}-y`}
-                      label={__("Cover.FocalTop")}
-                      value={Math.round(y * 100)}
-                      min={0}
-                      max={100}
-                      disabled={disabled("focalPoint")}
-                      onChange={(value) => {
-                        if (value !== null) setPoint(x, value / 100);
-                      }}
-                    />
-                  </div>
-                </>
+                <FocalPointControl
+                  key={JSON.stringify([id, source, featuredId, mediaId, bindingIdentity, focalDisabled])}
+                  prefix={prefix}
+                  blockId={id}
+                  events={store.canvas.events}
+                  source={source}
+                  disabled={focalDisabled}
+                  value={point}
+                  isCurrent={focalCurrent}
+                  onChange={(focalPoint) => change({ focalPoint })}
+                />
               )}
               {image && !featured && source && (
                 <TextControl

@@ -1,5 +1,6 @@
 import type { DOMOutputSpec } from "prosemirror-model";
 import { normalizeBackgroundImage } from "./background";
+import { focalPosition } from "./dimensions";
 import { imageAnchor, readImageAnchor } from "./image-link";
 
 type Attrs = Readonly<Record<string, unknown>>;
@@ -13,11 +14,6 @@ export function mediaTextLayout(attrs: Attrs) {
   const right = attrs.mediaPosition === "right";
   const video = attrs.useFeaturedImage !== true && attrs.mediaType === "video";
   const fill = attrs.imageFill === true;
-  const point = attrs.focalPoint as { x?: unknown; y?: unknown } | null;
-  const percent = (value: unknown) =>
-    (typeof value === "number" && Number.isFinite(value)
-      ? Math.max(0, Math.min(1, value)) * 100
-      : 50) + "%";
   const alignment = ["top", "center", "bottom"].includes(String(attrs.verticalAlignment))
     ? " is-vertically-aligned-" + attrs.verticalAlignment
     : "";
@@ -27,7 +23,7 @@ export function mediaTextLayout(attrs: Attrs) {
     video,
     fill,
     columns: right ? `auto ${width}%` : `${width}% auto`,
-    point: percent(point?.x) + " " + percent(point?.y),
+    point: focalPosition(attrs.focalPoint),
     classes:
       "np-media-text" +
       (right ? " has-media-on-the-right" : "") +

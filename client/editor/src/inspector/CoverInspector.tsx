@@ -1,18 +1,17 @@
 /** 封面设置与样式对应 WordPress 两个检查器标签。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import type { BlockDefinition } from "../schema/definitions";
 import { bindingsOf } from "../bindings/service";
-import { coverFocalPreviewEvent, type CoverFocalPreview } from "../canvas/cover";
 import { variantOf, type MediaInfo } from "../media/service";
 import { imageSource } from "../schema/schema";
-import { readCoverFocalPoint, type CoverFocalPoint } from "../schema/cover";
+import { readFocalPoint } from "../schema/dimensions";
 import { coverPatch } from "../toolbar/CoverControls";
 import type { EditorStore } from "../ui/store";
 import { Box, SupportsPanels } from "./supports";
 import { SelectControl, TextControl, ToggleControl } from "./controls";
-import { CoverFocalPointControl } from "./CoverFocalPointControl";
+import { FocalPointControl } from "./FocalPointControl";
 import { OverlayColorPanel } from "./OverlayColorPanel";
 import { PosterImageControl } from "./PosterImageControl";
 import type { ComponentChildren } from "preact";
@@ -78,11 +77,6 @@ export function CoverInspector({
     if (view.editable) coverPatch(id, patch)(view.state, view.dispatch, view);
   };
   const focalDisabled = Boolean(disabled("focalPoint"));
-  const previewFocalPoint = useCallback((point: CoverFocalPoint | null) => {
-    store.canvas.events.dispatchEvent(new CustomEvent<CoverFocalPreview>(coverFocalPreviewEvent, {
-      detail: { id, point },
-    }));
-  }, [store, id]);
   const settingsId = `${prefix}-cover-settings`,
     stylesId = `${prefix}-cover-styles`;
   return (
@@ -128,15 +122,16 @@ export function CoverInspector({
               </>
             )}
             {source && !embed && (
-              <CoverFocalPointControl
+              <FocalPointControl
                 key={JSON.stringify([id, source, image, focalDisabled])}
                 prefix={prefix}
+                blockId={id}
+                events={store.canvas.events}
                 source={source}
                 poster={attrs.poster}
                 video={!image}
                 disabled={focalDisabled}
-                value={readCoverFocalPoint(attrs.focalPoint)}
-                onPreview={previewFocalPoint}
+                value={readFocalPoint(attrs.focalPoint)}
                 onChange={(point) => change({ focalPoint: point })}
               />
             )}

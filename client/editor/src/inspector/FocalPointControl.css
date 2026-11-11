@@ -1,0 +1,79 @@
+.npe-focal-point {
+  display: block;
+  position: relative;
+  max-inline-size: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--npa-wp-surface);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.npe-focal-point > :is(img, video) {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 240px;
+  inline-size: auto;
+  block-size: auto;
+  pointer-events: none;
+}
+
+.npe-focal-point__marker {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: var(--npa-wp-r-full);
+  background: rgb(255 255 255 / 40%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: 0 0 8px rgb(0 0 0 / 10%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.npe-focal-point.is-dragging {
+  cursor: grabbing;
+}
+
+.npe-focal-point.is-dragging > .npe-focal-point__marker {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .npe-focal-point__marker { transition: transform 100ms linear; }
+}
+
+.npe-focal-point__grid,
+.npe-focal-point__grid::before,
+.npe-focal-point__grid::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.npe-focal-point__grid { inset: 0; }
+
+.npe-focal-point__grid::before {
+  content: "";
+  inset: 33.333% 0;
+  border-block: 1px solid rgb(255 255 255 / 65%);
+}
+
+.npe-focal-point__grid::after {
+  content: "";
+  inset: 0 33.333%;
+  border-inline: 1px solid rgb(255 255 255 / 65%);
+}
+
+.npe-focal-point:focus-visible {
+  outline: 2px solid var(--npa-wp-text);
+  outline-offset: 2px;
+}
+
+.npe-focal-point__coordinates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}

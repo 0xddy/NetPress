@@ -64,7 +64,24 @@ export function imageDimension(value: unknown): string | null {
   return typeof value === "string" ? cssLength(value) : null;
 }
 
-export function imageFocalPoint(value: unknown): { x: number; y: number } | null {
+export interface FocalPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export function readFocalPoint(raw: unknown): FocalPoint {
+  const point = raw as Partial<FocalPoint> | null;
+  const clamp = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
+  return { x: clamp(point?.x), y: clamp(point?.y) };
+}
+
+export function focalPosition(raw: unknown): string {
+  const { x, y } = readFocalPoint(raw);
+  return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`;
+}
+
+export function imageFocalPoint(value: unknown): FocalPoint | null {
   if (!value || typeof value !== "object") return null;
   const { x, y } = value as Record<string, unknown>;
   return typeof x === "number" &&
@@ -76,6 +93,13 @@ export function imageFocalPoint(value: unknown): { x: number; y: number } | null
     y >= 0 &&
     y <= 1
     ? { x, y }
+    : null;
+}
+
+export function imageFocalPosition(value: unknown): string | null {
+  const point = imageFocalPoint(value);
+  return point
+    ? `${Math.round(point.x * 1e6) / 1e4}% ${Math.round(point.y * 1e6) / 1e4}%`
     : null;
 }
 
@@ -91,11 +115,8 @@ export function imageDimensionStyle(attrs: Readonly<Record<string, unknown>>): s
   if (height) styles.push(`height:${height}`);
   if (attrs.scale === "cover" || attrs.scale === "contain") {
     styles.push(`object-fit:${attrs.scale}`);
-    const point = imageFocalPoint(attrs.focalPoint);
-    if (point)
-      styles.push(
-        `object-position:${Math.round(point.x * 1e6) / 1e4}% ${Math.round(point.y * 1e6) / 1e4}%`,
-      );
+    const position = imageFocalPosition(attrs.focalPoint);
+    if (position) styles.push(`object-position:${position}`);
   }
   return styles.join(";") || null;
 }

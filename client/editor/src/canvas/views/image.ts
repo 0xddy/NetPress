@@ -11,6 +11,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { iconSvg } from "../../ui/icon";
 import { replaceImage } from "../image-replace";
+import { focalPreviewEvent, type FocalPreview } from "../focal-point";
 import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
 import { setBlockMarkup } from "../blocks";
 import { isUploading, uploadInto } from "../files";
@@ -24,7 +25,7 @@ import {
   uploadingOverlay,
 } from "./chrome";
 import { imageSource } from "../../schema/schema";
-import { imageDimension, imageDimensionStyle } from "../../schema/dimensions";
+import { focalPosition, imageDimension, imageDimensionStyle, imageFocalPosition, type FocalPoint } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
@@ -52,6 +53,7 @@ export class ImageView implements NodeView {
   private checked: { id: number; found: boolean; info: MediaInfo | null } | null = null;
   private readonly input: HTMLInputElement;
   private stopResize: (() => void) | undefined;
+  private focalPreview: FocalPoint | null = null;
   private mode: BlockEditingMode = "default";
   private currentMode(): BlockEditingMode {
     const pos = this.getPos();
@@ -97,6 +99,7 @@ export class ImageView implements NodeView {
     this.dom.appendChild(this.contentDOM);
     this.dom.appendChild(this.input);
     this.context.events.addEventListener(duotonePaletteChanged, this.refreshDuotone);
+    this.context.events.addEventListener(focalPreviewEvent, this.previewFocalPoint);
     this.updateCaption();
     this.render();
     if (typeof ResizeObserver !== "undefined") {
@@ -135,6 +138,7 @@ export class ImageView implements NodeView {
     this.destroyed = true;
     this.emptySizeObserver?.disconnect();
     this.context.events.removeEventListener(duotonePaletteChanged, this.refreshDuotone);
+    this.context.events.removeEventListener(focalPreviewEvent, this.previewFocalPoint);
   }
 
   private state(): ImageState {
@@ -234,6 +238,18 @@ export class ImageView implements NodeView {
     if (img) this.applyDuotone(img);
   };
 
+  private readonly previewFocalPoint = (event: Event) => {
+    const preview = (event as CustomEvent<FocalPreview>).detail;
+    if (!preview || preview.id !== this.node.attrs.id) return;
+    this.focalPreview = preview.point;
+    const image = this.chrome.querySelector("img");
+    if (!image) return;
+    const { scale, focalPoint } = this.node.attrs;
+    image.style.objectPosition = scale === "cover" || scale === "contain"
+      ? (this.focalPreview ? focalPosition(this.focalPreview) : imageFocalPosition(focalPoint) ?? "")
+      : "";
+  };
+
   private applyDuotone(img: HTMLImageElement): void {
     const svg = imageDuotone(img, "core/image", this.node.attrs, this.context.events, this.chrome);
     if (svg) {
@@ -251,6 +267,8 @@ export class ImageView implements NodeView {
     if (effects.className) img.className = effects.className;
     const dimensions = [effects.style, imageDimensionStyle(this.node.attrs)].filter(Boolean).join(";");
     if (dimensions) img.style.cssText = dimensions;
+    if (this.focalPreview && (this.node.attrs.scale === "cover" || this.node.attrs.scale === "contain"))
+      img.style.objectPosition = focalPosition(this.focalPreview);
     // 同服务端图片：HTML 尺寸以作者整数像素优先，其余回退到媒体档位。
     // 负宽高被 CSSOM 忽略时仍保留固有尺寸，不把回退写进作者属性。
     const item =

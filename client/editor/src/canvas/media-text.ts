@@ -6,6 +6,13 @@ import type { MediaInfo } from "../media/service";
 import { findById } from "../serialize/ids";
 import { setBlockMarkup } from "./blocks";
 
+export const mediaTextWidthPreviewEvent = "npe:media-text-width-preview";
+
+export interface MediaTextWidthPreview {
+  readonly id: string;
+  readonly width: number | null;
+}
+
 const SOURCE_FIELDS = ["mediaId", "mediaUrl", "mediaType", "useFeaturedImage"] as const;
 export const MEDIA_TEXT_FIELDS = [
   ...SOURCE_FIELDS,

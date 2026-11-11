@@ -1,5 +1,6 @@
 import { __, sprintf, WpIcon, type BlockTree } from "@netpress/editor-sdk";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas } from "../canvas/create";
@@ -27,6 +28,14 @@ import {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let mounts: HTMLElement[] = [];
+
+function focalPointer(
+  button: HTMLButtonElement, type: string, clientX: number, clientY: number, shiftKey = false,
+) {
+  button.dispatchEvent(new PointerEvent(type, {
+    pointerId: 7, button: 0, clientX, clientY, shiftKey, bubbles: true, cancelable: true,
+  }));
+}
 
 it("真实检查器分别编辑与清除设备和交互状态，保留基础样式与布局", async () => {
   const { ui, canvas, store } = setup({
@@ -142,12 +151,13 @@ function setup(
   context: MountContext | null = null,
   editorDefinitions: BlockDefinition[] = definitions,
   useCanvasHistory = false,
+  canvasMedia: MediaService = nullMediaService,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
-  const canvas = createCanvas(host, { definitions: editorDefinitions, tree });
+  const canvas = createCanvas(host, { definitions: editorDefinitions, tree, media: canvasMedia });
   const store = createStore(canvas, context, media);
   const dispatchCanvas = canvas.view.props.dispatchTransaction!;
   canvas.view.setProps({
@@ -501,6 +511,7 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
   );
   const show = () => render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
   const input = (suffix: string) => ui.querySelector<HTMLInputElement>(`[id$="${suffix}"]`)!;
+  const focalButton = () => ui.querySelector<HTMLButtonElement>(".npe-focal-point")!;
   try {
     show();
     await flush();
@@ -534,10 +545,7 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
     await flush();
     show();
     await flush();
-    const focal = ui.querySelector<HTMLButtonElement>(
-      `button[aria-label="${__("Cover.FocalPoint")}"]`,
-    )!;
-    focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    focalButton().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await flush();
     show();
     await flush();
@@ -557,32 +565,24 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
     // 拖动只改本块预览，放开只形成一条历史；取消始终保留作者值。
     show();
     await flush();
-    const focalButton = () =>
-      ui.querySelector<HTMLButtonElement>(`button[aria-label="${__("Cover.FocalPoint")}"]`)!;
     const picture = canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!;
     const bodyDOM = canvas.view.dom.querySelector(".np-media-text__content");
-    vi.spyOn(focalButton(), "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 100,
-      height: 100,
-    } as DOMRect);
-    const pointer = (target: EventTarget, type: string, x: number, y: number) => {
-      const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
-      Object.defineProperty(event, "pointerId", { value: 7 });
-      target.dispatchEvent(event);
+    const startDrag = async (x: number, y: number) => {
+      const button = focalButton();
+      vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 100));
+      await act(() => focalPointer(button, "pointerdown", x, y));
+      return button;
     };
     const beforeDrag = canvas.view.state.doc;
     const depth = undoDepth(canvas.view.state);
-    pointer(focalButton(), "pointerdown", 20, 30);
-    await flush();
-    pointer(document, "pointermove", 75, 85);
-    await flush();
+    const dragButton = await startDrag(20, 30);
+    await act(() => focalPointer(dragButton, "pointermove", 75, 85));
     expect(canvas.view.state.doc).toBe(beforeDrag);
     expect(undoDepth(canvas.view.state)).toBe(depth);
     expect(picture.style.objectPosition).toBe("75% 85%");
-    expect(focalButton().querySelector("span")!.style.left).toBe("75%");
-    pointer(document, "pointerup", 75, 85);
+    expect(dragButton.querySelector<HTMLElement>(".npe-focal-point__marker")!.style.left).toBe("75%");
+    expect([input("-focal-x").value, input("-focal-y").value]).toEqual(["75", "85"]);
+    focalPointer(dragButton, "pointerup", 75, 85);
     await flush();
     show();
     await flush();
@@ -601,19 +601,20 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
     await flush();
     for (const cancel of ["Escape", "pointercancel"]) {
       const before = canvas.view.state.doc;
-      pointer(focalButton(), "pointerdown", 10, 20);
-      await flush();
+      const button = await startDrag(10, 20);
+      expect(picture.style.objectPosition).toBe("10% 20%");
       if (cancel === "Escape")
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      else pointer(document, "pointercancel", 10, 20);
+        button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      else focalPointer(button, "pointercancel", 10, 20);
       await flush();
       expect(canvas.view.state.doc).toBe(before);
+      expect(undoDepth(canvas.view.state)).toBe(depth + 1);
       expect(picture.style.objectPosition).toBe("75% 85%");
     }
     const authorAttrs = canvas.view.state.doc.firstChild!.attrs;
     for (const guard of ["binding", "source", "readonly"]) {
-      pointer(focalButton(), "pointerdown", 10, 20);
-      await flush();
+      const button = await startDrag(10, 20);
+      expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe("10% 20%");
       if (guard === "readonly") {
         canvas.view.setProps({ editable: () => false });
         store.notify();
@@ -629,9 +630,11 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
       show();
       await flush();
       const current = canvas.view.state.doc;
-      pointer(document, "pointerup", 90, 90);
+      const currentDepth = undoDepth(canvas.view.state);
+      focalPointer(button, "pointerup", 90, 90);
       await flush();
       expect(canvas.view.state.doc).toBe(current);
+      expect(undoDepth(canvas.view.state)).toBe(currentDepth);
       expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe(guard === "source" ? "35% 45%" : "75% 85%");
       canvas.view.setProps({ editable: () => true });
       const tr = canvas.view.state.tr.setNodeMarkup(0, undefined, authorAttrs);
@@ -740,11 +743,11 @@ it("媒体和文本设置按实际媒体显示，宽度、填充焦点与分辨�
     options().click(); await flush();
     canvas.view.setProps({ editable: () => true });
     mutate({ useFeaturedImage: false, imageFill: true }); show(); await flush();
-    vi.spyOn(focalButton(), "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
     const beforeUnmount = canvas.view.state.doc;
-    pointer(focalButton(), "pointerdown", 15, 25); await flush();
+    const unmountedButton = await startDrag(15, 25);
+    expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe("15% 25%");
     render(null, ui); await flush();
-    pointer(document, "pointerup", 95, 95); await flush();
+    focalPointer(unmountedButton, "pointerup", 95, 95); await flush();
     expect(canvas.view.state.doc).toBe(beforeUnmount);
     expect(canvas.view.dom.querySelector<HTMLImageElement>(".np-media-text__media img")!.style.objectPosition).toBe("50% 50%");
 
@@ -1358,6 +1361,7 @@ describe("检查器 · 区块标签", () => {
         unknown: { url: "/unknown.jpg", width: 500, height: 500 },
       },
     };
+    const media = { ...nullMediaService, get: vi.fn(async () => item) };
     const { canvas, ui, store } = setup(
       {
         v: 1,
@@ -1385,10 +1389,11 @@ describe("检查器 · 区块标签", () => {
         canvas.view.dispatch(
           canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
         ),
-      { ...nullMediaService, get: vi.fn(async () => item) },
+      media,
       null,
       definitions,
       true,
+      media,
     );
     const { view } = canvas;
     const attrs = () => view.state.doc.firstChild!.attrs;
@@ -1600,36 +1605,68 @@ describe("检查器 · 区块标签", () => {
       await flush();
       expect(attrs().scale).toBe("contain");
       const x = ui.querySelector<HTMLInputElement>(
-        ".npe-image-dimensions__focal + .npe-image-dimensions__pair input",
+        '.npe-focal-point__coordinates input[id$="-focal-x"]',
+      )!;
+      const y = ui.querySelector<HTMLInputElement>(
+        '.npe-focal-point__coordinates input[id$="-focal-y"]',
       )!;
       x.value = "25";
       x.dispatchEvent(new Event("input", { bubbles: true }));
       await flush();
       expect(attrs().focalPoint).toEqual({ x: 0.25, y: 0.5 });
-      const focal = ui.querySelector<HTMLButtonElement>(".npe-image-dimensions__focal")!;
+      const focal = ui.querySelector<HTMLButtonElement>(".npe-focal-point")!;
       focal.setPointerCapture = vi.fn();
       focal.releasePointerCapture = vi.fn();
       focal.hasPointerCapture = () => true;
-      vi.spyOn(focal, "getBoundingClientRect").mockReturnValue({
-        left: 0,
-        top: 0,
-        width: 200,
-        height: 100,
-      } as DOMRect);
-      const pointer = async (type: string, x: number, y: number) => {
-        const event = new Event(type, { bubbles: true });
-        Object.assign(event, { pointerId: 1, button: 0, clientX: x, clientY: y });
-        focal.dispatchEvent(event);
-        await flush();
-      };
+      vi.spyOn(focal, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 100));
+      const picture = () =>
+        (view.nodeDOM(0) as HTMLElement).querySelector<HTMLImageElement>(".npe-image__body img")!;
+      const pointer = (type: string, clientX: number, clientY: number, shiftKey = false) =>
+        act(() => focalPointer(focal, type, clientX, clientY, shiftKey));
+      const beforeDrag = view.state.doc;
+      const depth = undoDepth(view.state);
+      const dispatch = vi.spyOn(view, "dispatch");
       await pointer("pointerdown", 50, 25);
-      expect(ui.querySelector(".npe-image-dimensions__focal")).toBe(focal);
-      await pointer("pointermove", 150, 75);
+      expect(focal.setPointerCapture).toHaveBeenCalledWith(7);
+      expect(ui.querySelector(".npe-focal-point")).toBe(focal);
+      expect(picture().style.objectPosition).toBe("25% 25%");
+      await pointer("pointermove", 151, 67, true);
+      expect(picture().style.objectPosition).toBe("80% 70%");
+      expect([x.value, y.value]).toEqual(["80", "70"]);
+      await pointer("pointermove", 147, 86);
+      expect(picture().style.objectPosition).toBe("74% 86%");
+      expect([x.value, y.value]).toEqual(["74", "86"]);
+      expect(view.state.doc).toBe(beforeDrag);
+      expect(undoDepth(view.state)).toBe(depth);
+      expect(dispatch.mock.calls.filter(([tr]) => tr.docChanged)).toHaveLength(0);
+      await pointer("pointerup", 147, 86);
+      expect(focal.releasePointerCapture).toHaveBeenCalledWith(7);
+      expect(attrs().focalPoint).toEqual({ x: 0.74, y: 0.86 });
+      expect(picture().style.objectPosition).toBe("74% 86%");
+      expect(view.state.doc.firstChild!.textContent).toBe("保留说明");
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(dispatch.mock.calls.filter(([tr]) => tr.docChanged)).toHaveLength(1);
+      dispatch.mockRestore();
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      await flush();
+      expect(view.state.doc.eq(beforeDrag)).toBe(true);
+      expect(picture().style.objectPosition).toBe("25% 50%");
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      await flush();
+      const beforeCancel = view.state.doc;
+      await pointer("pointerdown", 80, 50);
+      expect(picture().style.objectPosition).toBe("40% 50%");
+      await pointer("lostpointercapture", 80, 50);
       await pointer("pointerup", 150, 75);
-      expect(attrs().focalPoint).toEqual({ x: 0.75, y: 0.75 });
+      expect(view.state.doc).toBe(beforeCancel);
+      expect(undoDepth(view.state)).toBe(depth + 1);
+      expect(picture().style.objectPosition).toBe("74% 86%");
       focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       await flush();
-      expect(attrs().focalPoint).toEqual({ x: 0.74, y: 0.75 });
+      expect(attrs().focalPoint).toEqual({ x: 0.73, y: 0.86 });
+      focal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }));
+      await flush();
+      expect(attrs().focalPoint).toEqual({ x: 0.73, y: 0.96 });
       const beforeHeightAndReset = canvas.getTree();
       await input("height", "77");
       expect(attrs().aspectRatio).toBeNull();
@@ -1946,7 +1983,7 @@ describe("检查器 · 区块标签", () => {
       for (const id of ["crop-image", "free-image"]) {
         await select(id);
         await assertHidden(true);
-        expect(ui.querySelector(".npe-image-dimensions__focal")).not.toBeNull();
+        expect(ui.querySelector(".npe-focal-point")).not.toBeNull();
         await open();
         expect(button(`${__("Common.Reset")} ${__("Cover.FocalPoint")}`)).not.toBeNull();
         await open();

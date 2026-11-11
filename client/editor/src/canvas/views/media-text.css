@@ -37,6 +37,11 @@
 .npe-media-text:is(.npe-selected, .ProseMirror-selectednode) .npe-media-text__resize:not([hidden]) {
   display: block;
 }
+@media (max-width: 599px) {
+  .npe-media-text.is-stacked-on-mobile .npe-media-text__resize:not([hidden]) {
+    display: none;
+  }
+}
 .ProseMirror[contenteditable="false"] .npe-media-text__resize,
 .ProseMirror[contenteditable="false"] .npe-media-text > .np-media-text__media .npe-ph__actions {
   display: none;
