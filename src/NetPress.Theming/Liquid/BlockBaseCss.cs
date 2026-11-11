@@ -213,6 +213,8 @@ public static class BlockBaseCss
         .np-block-avatar{box-sizing:border-box;line-height:0}
         .np-block-avatar img{box-sizing:border-box;object-fit:cover}
         .np-block-avatar.aligncenter{text-align:center}
+        :where(.is-layout-flow,.is-layout-constrained,.npe-doc)>.np-block-avatar:where(.alignleft){margin-inline-start:0;margin-inline-end:2em;margin-block-end:0}
+        :where(.is-layout-flow,.is-layout-constrained,.npe-doc)>.np-block-avatar:where(.alignright){margin-inline-start:2em;margin-inline-end:0;margin-block-end:0}
         .np-loginout-logout{display:inline;margin:0}
         .np-block-loginout .np-loginout-link{background:none;border:0;color:var(--np-loginout-link-color,inherit);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
         .np-block-loginout .np-loginout-link:hover{color:var(--np-loginout-link-hover,var(--np-loginout-link-color,inherit))}
@@ -237,7 +239,7 @@ public static class BlockBaseCss
         :where(.np-block-categories-dropdown) .np-block-categories__label{display:block}
         :where(.np-block-categories-list) .children{padding-inline-start:2.5em}
         .np-block-categories-dropdown .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
-        .np-block-read-more .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
+        .np-block-read-more .screen-reader-text,.np-post-comments-link .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;white-space:nowrap}
         :where(.is-layout-flow,.is-layout-constrained)>*{--np-flow-first-child-margin:initial;--np-flow-last-child-margin:initial;--np-parent-flow-margin-start:initial;--np-parent-flow-margin-end:initial;margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));margin-block-end:0}
         :where(.is-layout-flow,.is-layout-constrained)>:first-child{--np-flow-first-child-margin:0px;margin-block-start:0}
         :where(.is-layout-flow,.is-layout-constrained)>:last-child{--np-flow-last-child-margin:0px;margin-block-end:0}
@@ -396,8 +398,8 @@ public static class BlockBaseCss
         :where(.np-post-featured-image) img[sizes^="auto,"]{contain-intrinsic-size:3000px 1500px}
         .np-post-date{font-size:.875em;opacity:.8}
         .np-post-title{word-break:break-word;box-sizing:border-box}
-        :where(.np-post-template > li:not(.is-layout-flow,.is-layout-constrained,.is-layout-flex,.is-layout-grid))>.np-post-title:where(h1,h2,h3,h4,h5,h6,p):where(:not([class*="has-margin-top-"])){margin-block-start:revert}
-        :where(.np-post-template > li:not(.is-layout-flow,.is-layout-constrained,.is-layout-flex,.is-layout-grid))>.np-post-title:where(h1,h2,h3,h4,h5,h6,p):where(:not([class*="has-margin-bottom-"])){margin-block-end:revert}
+        :where(.np-post-template > li:not(.is-layout-flow,.is-layout-constrained,.is-layout-flex,.is-layout-grid))>:is(p,.np-post-title:where(h1,h2,h3,h4,h5,h6)):where(:not([class*="has-margin-top-"])){margin-block-start:revert}
+        :where(.np-post-template > li:not(.is-layout-flow,.is-layout-constrained,.is-layout-flex,.is-layout-grid))>:is(p,.np-post-title:where(h1,h2,h3,h4,h5,h6)):where(:not([class*="has-margin-bottom-"])){margin-block-end:revert}
         .np-post-title :where(a){display:inline-block;font-family:inherit;font-size:inherit;font-style:inherit;font-weight:inherit;letter-spacing:inherit;line-height:inherit;text-decoration:inherit}
         :where(.np-post-excerpt){box-sizing:border-box}
         :where(.np-post-excerpt:not(:is(.is-layout-flow,.is-layout-constrained)>*)){margin-top:var(--np-style-block-gap);margin-bottom:var(--np-style-block-gap)}
@@ -406,6 +408,7 @@ public static class BlockBaseCss
         .np-post-excerpt__more-link{display:inline-block}
         .np-post-author-name{box-sizing:border-box}
         .np-post-author-biography{box-sizing:border-box;white-space:pre-wrap}
+        .np-post-comments-count,.np-post-comments-link,.np-post-time-to-read{box-sizing:border-box}
         .np-post-content{display:flow-root}
         .np-post-author{display:flex;flex-wrap:wrap;box-sizing:border-box}
         .np-post-author__byline{width:100%;margin-top:0;margin-bottom:0;font-size:.5em}

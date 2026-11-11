@@ -546,8 +546,9 @@ public static class StyleCss
             : "1200px";
         css.Append(".alignwide{max-width:").Append(wide).Append(";margin-left:auto;margin-right:auto}\n");
         css.Append(".alignfull{max-width:none;width:100%}\n");
-        css.Append(".alignleft{float:left;margin-right:1.5rem;margin-bottom:1rem}\n");
-        css.Append(".alignright{float:right;margin-left:1.5rem;margin-bottom:1rem}\n");
+        // 头像的默认留白可由父布局或作者逐边间距覆盖。
+        css.Append(".alignleft{float:left}.alignleft:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignleft){margin-right:1.5rem;margin-bottom:1rem}\n");
+        css.Append(".alignright{float:right}.alignright:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignright){margin-left:1.5rem;margin-bottom:1rem}\n");
         css.Append(".aligncenter{margin-left:auto;margin-right:auto;text-align:center}\n");
         css.Append(".np-table .has-text-align-left,.has-text-align-left{text-align:left}\n");
         css.Append(".np-table .has-text-align-center,.has-text-align-center{text-align:center}\n");

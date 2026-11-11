@@ -16953,7 +16953,7 @@ msgstr ""
 msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
 
-#: client/editor/src/canvas/views/plugin.tsx:245
+#: client/editor/src/canvas/views/plugin.tsx:251
 msgid "Plugin.LoadingTheEditorModule"
 msgstr ""
 

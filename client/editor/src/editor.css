@@ -1207,12 +1207,28 @@ input.npe-file {
   white-space: normal;
 }
 
+/* 画布子项被网格或 Flex 拉伸时，预览内容的背景和边框一起填满。 */
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview],
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview] > .npe-plugin__body,
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview:not(.npe-preview--error), .npe-plugin__static) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* 预览的根只负责内容外观，外层节点是父布局中的直接子项。 */
 .npe-canvas .npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
   :is(.npe-preview, .npe-plugin__static) >
-  :is(.np-block-avatar, .np-post-date, .np-comment-date, .np-comment-author-name, .np-comment-content) {
+  :is(.np-block-avatar, .np-post-date, .np-post-comments-count, .np-post-comments-link,
+      .np-post-time-to-read, .np-post-author-biography, .np-comment-date, .np-comment-author-name,
+      .np-comment-content) {
   /* stylelint-disable-next-line declaration-no-important -- 覆盖服务端内联和设备间距，防止外层已应用的间距叠加。 */
   margin: 0 !important;
+}
+
+.npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview, .npe-plugin__static) > .np-block-avatar {
+  float: none;
 }
 
 .npe-plugin__tag {

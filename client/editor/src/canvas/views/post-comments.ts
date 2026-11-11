@@ -41,7 +41,7 @@ function initialHtml(definition: BlockDefinition, node: Node): string {
   const dom = document.createElement("div");
   dom.setAttribute(
     "class",
-    [`wp-block-${definition.name.slice(5)}`, wrapper.class].filter(Boolean).join(" "),
+    [`np-${definition.name.slice(5)} wp-block-${definition.name.slice(5)}`, wrapper.class].filter(Boolean).join(" "),
   );
   if (wrapper.id) dom.setAttribute("id", wrapper.id);
   if (wrapper.style) dom.setAttribute("style", wrapper.style);

@@ -208,6 +208,12 @@ export class PluginBlockView implements NodeView {
       const customMargin = typeof customCss === "string" && /(?:^|[;{])\s*margin(?:-[a-z-]+)?\s*:/i.test(customCss);
       const plainPreview = !customMargin && (state === "preview" || state === "static");
       this.dom.classList.toggle(layoutClass, plainPreview);
+      if (this.definition.name === "core/avatar") {
+        const classes = typeof attrs.className === "string" ? attrs.className.split(/\s+/) : [];
+        for (const align of ["left", "center", "right"])
+          this.dom.classList.toggle(`align${align}`, plainPreview &&
+            (attrs.align === align || classes.includes(`align${align}`)));
+      }
       this.dom.style.cssText = plainPreview
         ? [spacingAttrs(this.definition, attrs, true).style?.split(";")
             .filter(entry => isPreviewLayoutProperty(entry.split(":")[0]!)).join(";"),

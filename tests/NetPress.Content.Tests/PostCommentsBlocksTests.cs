@@ -74,8 +74,9 @@ public sealed class PostCommentsBlocksTests
         }
         using (var preview = Parse((await renderer.RenderAsync(tree, Options(first, preview: true), Ct)).Value))
         {
-            Assert.Equal("1 条评论", preview.QuerySelector(".np-post-comments-link a")!.TextContent);
-            Assert.Equal("#post-comments-link-pseudo-link", preview.QuerySelector(".np-post-comments-link a")!.GetAttribute("href"));
+            var link = preview.QuerySelector(".np-post-comments-link a")!;
+            Assert.Equal("1 条评论", link.TextContent);
+            Assert.Equal("/comments-first#comments", link.GetAttribute("href"));
             Assert.Null(preview.QuerySelector(".screen-reader-text"));
             Assert.DoesNotContain(first.Title, preview.Body!.TextContent, StringComparison.Ordinal);
         }
@@ -89,20 +90,30 @@ public sealed class PostCommentsBlocksTests
             Assert.Equal("#post-comments-link-pseudo-link", preview.QuerySelector("a")!.GetAttribute("href"));
             Assert.Null(preview.QuerySelector(".screen-reader-text"));
         }
-        using (var savedZero = Parse((await renderer.RenderAsync(tree, Options(second, preview: true), Ct)).Value))
+        // 画布请求中，已保存的文章以固定链接为准，新文章使用占位链接。
+        var group = new Block { Type = "core/group", Children = tree.Blocks };
+        using (var savedZero = Parse(await PreviewAsync(group, new { contentId = second.Id, contentType = "post" })))
         {
             Assert.Equal("0", savedZero.QuerySelector(".np-post-comments-count")!.TextContent);
             Assert.Contains("text-decoration:underline", savedZero.QuerySelector(".np-post-comments-count")!.GetAttribute("style"), StringComparison.Ordinal);
+            var link = savedZero.QuerySelector(".np-post-comments-link a")!;
+            Assert.Equal("无评论", link.TextContent);
+            Assert.Equal("/comments-second#comments", link.GetAttribute("href"));
+            Assert.Null(savedZero.QuerySelector(".screen-reader-text"));
         }
-        using (var newPost = Parse(await PreviewAsync(new Block { Type = "core/group", Children = tree.Blocks }, new { contentType = "post", draft = new { title = "新文章" } })))
+        using (var newPost = Parse(await PreviewAsync(group, new { contentType = "post", draft = new { title = "新文章" } })))
         {
             Assert.Equal("0", newPost.QuerySelector(".np-post-comments-count")!.TextContent);
             Assert.DoesNotContain("text-decoration", newPost.QuerySelector(".np-post-comments-count")!.GetAttribute("style"), StringComparison.Ordinal);
-            Assert.Equal("#post-comments-link-pseudo-link", newPost.QuerySelector("a")!.GetAttribute("href"));
+            var link = newPost.QuerySelector(".np-post-comments-link a")!;
+            Assert.Equal("无评论", link.TextContent);
+            Assert.Equal("#post-comments-link-pseudo-link", link.GetAttribute("href"));
         }
         using (var draft = Parse(await PreviewAsync(Link(), new { contentId = first.Id, contentType = "post", draft = new { title = "尚未保存的标题" } })))
         {
-            Assert.Equal("1 条评论", draft.QuerySelector("a")!.TextContent);
+            var link = draft.QuerySelector(".np-post-comments-link a")!;
+            Assert.Equal("1 条评论", link.TextContent);
+            Assert.Equal("/comments-first#comments", link.GetAttribute("href"));
             Assert.Null(draft.QuerySelector(".screen-reader-text"));
         }
         var draftContent = first with { Title = "尚未保存的标题 <script>" };
@@ -151,7 +162,8 @@ public sealed class PostCommentsBlocksTests
         Assert.Equal("", (await renderer.RenderBlockAsync(Link(), Options(closed), Ct)).Html.Value);
         using (var count = Parse((await renderer.RenderBlockAsync(Count(), Options(closed), Ct)).Html.Value))
             Assert.Equal("1", count.QuerySelector("div")!.TextContent);
-        Assert.NotEmpty((await renderer.RenderBlockAsync(Link(), Options(closed, preview: true), Ct)).Html.Value);
+        using (var closedPreview = Parse((await renderer.RenderBlockAsync(Link(), Options(closed, preview: true), Ct)).Html.Value))
+            Assert.Equal("/comments-first#comments", closedPreview.QuerySelector(".np-post-comments-link a")!.GetAttribute("href"));
         var unsupported = first with { Type = "commentless" };
         Assert.Equal("", (await renderer.RenderBlockAsync(Link(), Options(unsupported), Ct)).Html.Value);
         Assert.NotEmpty((await renderer.RenderBlockAsync(Link(), Options(unsupported, preview: true), Ct)).Html.Value);
