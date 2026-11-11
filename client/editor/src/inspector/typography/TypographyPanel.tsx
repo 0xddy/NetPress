@@ -508,41 +508,16 @@ function TypographySession({
     }))
     .filter((item) => item.attrs.length > 0);
   const defaults = supports?.defaultControls?.typography;
+  const hasValue = (name: string) => name === "dropCap" ? attrs[name] === true : !!text(name);
   const defaultVisible = (id: string, names: readonly string[]) =>
     defaults?.some((key) => key === id || names.includes(key)) ?? false;
   const visible = (item: (typeof optional)[number]) =>
     defaultVisible(item.id, item.attrs) ||
-    (visibility[item.id] ??
-      item.attrs.some((name) => (name === "dropCap" ? node.attrs[name] === true : !!text(name))));
+    (visibility[item.id] ?? item.attrs.some(hasValue));
   const hintedDefault = (id: string, category: string) =>
     supports?.defaultControls?.[category]?.includes(id === "gradient" ? "background" : id) ?? true;
   const hintedVisible = (id: string, category: string, names: readonly string[]) =>
-    hintedDefault(id, category) || (visibility[id] ?? names.some((name) => !!text(name)));
-  const hintedItem = (
-    id: string,
-    label: string,
-    category: string,
-    names: readonly string[],
-  ): MenuEntry => {
-    const fixed = hintedDefault(id, category);
-    const checked = hintedVisible(id, category, names);
-    return {
-      id,
-      label,
-      checked,
-      disabled: fixed || bound(names),
-      ariaLabel: fixed
-        ? undefined
-        : sprintf(checked ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"), label),
-      closeOnSelect: false,
-      onSelect: () => {
-        if (fixed || bound(names)) return;
-        setVisibility((current) => ({ ...current, [id]: !checked }));
-        if (checked) reset(names);
-        else announce(sprintf(__("LayoutPanel.IsNowVisible"), label));
-      },
-    };
-  };
+    hintedDefault(id, category) || (visibility[id] ?? names.some(hasValue));
   const canReset = (name: string) => {
     const counterpart = colorCounterpart(name);
     return !bound(counterpart ? [name, counterpart] : [name]);
@@ -553,12 +528,44 @@ function TypographySession({
       .map((name) => [name, name === "dropCap" ? false : null]);
     if (entries.length) onChange(Object.fromEntries(entries), !!responsive);
   };
+  const controlItem = (
+    id: string, label: string, names: readonly string[], fixed: boolean, checked: boolean,
+  ): MenuEntry => {
+    const disabled = bound(names);
+    if (fixed) {
+      if (disabled || !names.some(hasValue))
+        return { id, label, checked: true, disabled: true, accessibleWhenDisabled: !disabled };
+      return {
+        id,
+        label,
+        ariaLabel: sprintf(__("DimensionsPanel.Reset"), label),
+        shortcut: __("ColorRow.Reset"),
+        closeOnSelect: false,
+        onSelect: () => reset(names),
+      };
+    }
+    return {
+      id,
+      label,
+      checked,
+      disabled,
+      ariaLabel: sprintf(checked ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"), label),
+      closeOnSelect: false,
+      onSelect: () => {
+        setVisibility((current) => ({ ...current, [id]: !checked }));
+        if (checked) reset(names);
+        else announce(sprintf(__("LayoutPanel.IsNowVisible"), label));
+      },
+    };
+  };
+  const hintedItem = (id: string, label: string, category: string, names: readonly string[]): MenuEntry =>
+    controlItem(id, label, names, hintedDefault(id, category), hintedVisible(id, category, names));
   const resetGroup = (names: readonly string[], ids: readonly string[]): MenuEntry => ({
     id: "reset",
     label: __("BindingsPanel.ResetAll"),
     disabled:
       readOnly ||
-      !(names.some((name) => !!text(name) && canReset(name)) || ids.some((id) => visibility[id] === true)),
+      !(names.some((name) => hasValue(name) && canReset(name)) || ids.some((id) => visibility[id] === true)),
     onSelect: () => {
       reset(names);
       setVisibility((current) =>
@@ -861,31 +868,9 @@ function TypographySession({
                   label: __("BlockPanel.Typography"),
                   items: [
                     ...hintedTypography,
-                    ...optional.map((item) => ({
-                      id: item.id,
-                      label: item.label,
-                      ariaLabel: sprintf(
-                        visible(item) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
-                        item.label,
-                      ),
-                      checked: visible(item),
-                      disabled:
-                        bound(item.attrs) ||
-                        (defaultVisible(item.id, item.attrs) &&
-                          !item.attrs.some((name) => !!text(name))),
-                      closeOnSelect: false,
-                      onSelect: () => {
-                        if (bound(item.attrs)) return;
-                        if (defaultVisible(item.id, item.attrs)) {
-                          reset(item.attrs);
-                          return;
-                        }
-                        const show = !visible(item);
-                        setVisibility((current) => ({ ...current, [item.id]: show }));
-                        if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), item.label));
-                        else reset(item.attrs);
-                      },
-                    })),
+                    ...optional.map((item) => controlItem(
+                      item.id, item.label, item.attrs, defaultVisible(item.id, item.attrs), visible(item),
+                    )),
                   ],
                 },
                 {

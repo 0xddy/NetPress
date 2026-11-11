@@ -125,6 +125,97 @@ it("真实检查器分别编辑与清除设备和交互状态，保留基础样�
   }
 });
 
+it("手机侧栏单独重置默认排版与颜色，保留控件、同设备链接和其它设备样式", async () => {
+  const id = "mobile-quote";
+  const base = { fontSize: "large", textColor: "primary", backgroundColor: "surface" };
+  const tablet = { typography: { fontSize: "24px" }, color: { text: "#111111", background: "#eeeeee" } };
+  const mobile = {
+    typography: { fontSize: "18px", lineHeight: "1.6" },
+    color: { text: "var:preset|color|surface", background: "#121212" },
+    elements: { link: { color: { text: "#abcdef" } } },
+  };
+  const { ui, canvas, store } = setup(
+    {
+      v: 1,
+      blocks: [{
+        id,
+        type: "core/quote",
+        attrs: {
+          text: '<a href="/post">链接</a>',
+          ...base,
+          viewportStyles: { "@mobile": mobile, "@tablet": tablet },
+        },
+      }],
+    },
+    (c) => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))),
+    nullMediaService, null, definitions, true,
+  );
+  const click = async (button: HTMLButtonElement) => {
+    button.click();
+    await flush();
+  };
+  const options = (key: string) => ui.querySelector<HTMLButtonElement>(`button[aria-label="${__(key)}"]`)!;
+  const items = () => [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu button[role^="menuitem"]')];
+  const reset = (label: string) => items().find((item) =>
+    item.getAttribute("aria-label") === sprintf(__("DimensionsPanel.Reset"), label))!;
+  const marker = (label: string) => items().find((item) => item.textContent === label)!;
+  const expectMarker = (label: string) => {
+    const item = marker(label);
+    expect(item.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(item.getAttribute("aria-checked")).toBe("true");
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.disabled).toBe(false);
+    expect(document.activeElement).toBe(item);
+  };
+  const control = (name: string) => ui.querySelector(`#npe-${id}-${name}`);
+  const { view } = canvas;
+  const expectMobile = (style: object) => {
+    const attrs = view.state.doc.firstChild!.attrs;
+    expect(attrs).toMatchObject(base);
+    expect(attrs.viewportStyles).toEqual({ "@mobile": style, "@tablet": tablet });
+  };
+  const color = __("ColorRow.Color");
+  const size = __("DimensionsPanel.Size");
+  try {
+    render(<BlockPanel variant="sidebar" store={store} announce={() => {}} styleViewport="@mobile" />, ui);
+    await flush();
+    await click(options("TypographyPanel.TypographyOptions"));
+    expect(reset(color).getAttribute("role")).toBe("menuitem");
+    reset(color).focus();
+    await click(reset(color));
+    const withoutText = { ...mobile, color: { background: mobile.color.background } };
+    expectMobile(withoutText);
+    expect(control("textColor")).not.toBeNull();
+    expectMarker(color);
+
+    // 重置后可以从原位置继续使用键盘操作同一个菜单。
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(reset(size).getAttribute("role")).toBe("menuitem");
+    expect(document.activeElement).toBe(reset(size));
+    const depth = undoDepth(view.state);
+    await click(reset(size));
+    expectMobile({ ...withoutText, typography: { lineHeight: mobile.typography.lineHeight } });
+    expect(control("fontSize")).not.toBeNull();
+    expectMarker(size);
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    await flush();
+    expectMobile(withoutText);
+
+    await click(options("TypographyPanel.TypographyOptions"));
+    await click(options("TypographyPanel.BackgroundOptions"));
+    expect(reset(color).getAttribute("role")).toBe("menuitem");
+    reset(color).focus();
+    await click(reset(color));
+    expectMobile({ typography: mobile.typography, elements: mobile.elements });
+    expect(control("backgroundColor")).not.toBeNull();
+    expectMarker(color);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
 /** 分组带上 supports 与样式变体（本地镜像没有，服务端定义有）。 */
 const definitions: BlockDefinition[] = CORE_BLOCKS.map((d) =>
   d.name === "core/group"
@@ -4281,7 +4372,8 @@ describe("检查器 · 区块标签", () => {
       const reset = async () => {
         section().querySelector<HTMLButtonElement>(".npe-typography__heading button")!.click();
         await flush();
-        document.querySelector<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')!.click();
+        [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')]
+          .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!.click();
         await flush();
       };
       bind(true);

@@ -1611,4 +1611,13 @@
 </tbody></table>
 <p>两端在 1440／768／390px 共核验 28 个编辑场景，其中 12 个文章／页面、16 个模板／部件。另验本站手机新文章按 Enter 创建草稿并打开预览，其他作者和订阅者返回 403，有权限的编辑返回 200，响应禁止缓存。本站直接打开无改动的内容预览，使用自动保存预览有改动的文章和页面。原版会直接保存自己的已有草稿，本站沿用自动保存以保留正式草稿。本站六个内容预览的匿名请求均返回 401，未公开编辑内容。</p>
 <p>编辑器 160 个文件、1082 项通过。Debug／Release 构建零警告。并行全量中 Debug 有一项插件更新失败，Release 有两项主题安装失败。对应测试项目串行复验全通过，合并两轮各 845 项通过、59 项按条件跳过。类型、定向 ESLint、正式资源、格式、5671 条原文及 CLI／宿主冒烟通过。55 组浏览器夹具已回收，G 盘证据 <code>w126-freeze.json</code>、<code>w126-native-source-sha256.txt</code>、<code>w126-preview-matrix-*.json</code>、<code>w126-browser-accepted.json</code> 和 <code>w126-verification.json</code>。</p>
+<h2 id="scoped-typography-option-resets">TT5-W127 排版侧栏逐项重置</h2>
+<p>基准 <code>0b9fe28a</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5386，验收 5387。核读原版 <code>components.js:49970–50017</code> 的默认和可选控件动作，<code>block-editor.js:55291–55334,76748–76799,82879–82974</code> 的设备作用域、字号预设、自定义值和省略规则。对照本站检查器、作用域补丁与保存后的区块属性。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W127-A／E-037 默认字号无法单独重置</td><td>有本地值时菜单显示「重置尺寸」，Enter 可执行并保留菜单与焦点。重置后字号控件继续显示。手机字号可在预设与自定义值间切换，重置后回到基础字号。平板值、桌面值和手机的其他排版值各自保留。实际 390px 页面的基础字号可单独清除，设备覆盖继续生效。</td></tr>
+<tr><td>W127-B／E-039 默认文字色和背景色缺少单项动作</td><td>两个面板按当前作用域提供各自的「重置颜色」。文字色重置保留背景与独立链接色。背景色重置可单次撤销、重做，恢复后保存。排版分组重置保留背景及链接色。绑定字段继续使用原有写入限制。</td></tr>
+</tbody></table>
+<p>原版段落 <code>block.json:79–84</code> 和 <code>states.php:493–528</code> 的作用域选择器在本次夹具里把 12px 缩进应用到了下一段。两端画布和匿名页都取了当前段与下一段的实际样式。本站沿用区块自己的缩进值，当前段为 12px，下一段为 0px。</p>
+<p>两端共 10 个编辑器场景全部保存 200 并重开。1440px 分别验文章、页面、分类模板及独立部件，另在两端 390px 页面清除基础字号。两端设备画布的局部重置后字号同为 14.9349px。文章与页面的匿名 390／768／1440px 共 12 次加载，重置后字号依次为 14.4116／26／20px。修前和修后 20 组临时夹具均已回收。</p>
+<p>编辑器 160 个文件、1083 项通过。Debug／Release 构建零警告，全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint、正式资源、格式、5671 条原文及 CLI／宿主冒烟通过。G 盘证据 <code>w127-freeze.json</code>、<code>w127-native-source-sha256.txt</code>、<code>w127-typography-scopes-*.json</code>、<code>w127-browser-accepted.json</code> 和 <code>w127-verification.json</code>。</p>
 </article></main></body></html>
