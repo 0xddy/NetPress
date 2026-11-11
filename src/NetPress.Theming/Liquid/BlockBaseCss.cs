@@ -129,6 +129,9 @@ public static class BlockBaseCss
         .np-cover.is-dark:where(:not(.has-text-color)){color:#fff}.np-cover.is-light:where(:not(.has-text-color)){color:#000}
         .np-cover>.np-cover__media,.np-cover>.np-cover__overlay{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;pointer-events:none}
         .np-cover>.np-cover__media{object-fit:cover;z-index:0}
+        .np-cover__media--fixed{background-attachment:fixed}
+        @supports (-webkit-touch-callout:inherit){.np-cover__media--fixed{background-attachment:scroll}}
+        @media (prefers-reduced-motion:reduce){.np-cover__media--fixed{background-attachment:scroll}}
         .np-cover>.np-cover__embed{inset:50% auto auto 50%;width:100vw;height:100vh;min-width:100%;min-height:100%;transform:translate(-50%,-50%);border:0}
         .np-cover>.np-cover__overlay{background:#000;z-index:1}
         .np-cover>.np-cover__inner{width:100%;z-index:2;position:relative;color:inherit}

@@ -515,14 +515,34 @@ public sealed class CoreBlockRendererHtmlTests
         Assert.Empty(embedded.CacheTags);
         Assert.Equal("外部视频上的正文", embedCover.QuerySelector(".np-cover__inner p")!.TextContent);
 
-        // 固定与重复背景走安全 CSS URL，焦点越界会夹紧。
+        // 固定背景由类控制，保留平铺样式与图片说明，焦点越界会夹紧。
         var fixedCover = parser.ParseDocument((await RenderAsync("""
-            {"type":"core/cover","attrs":{"src":"/background.png?x=1&y=2","hasParallax":true,"isRepeated":true,"focalPoint":{"x":-1,"y":2}}}
+            {"type":"core/cover","attrs":{"src":"/background.png?x=1&y=2","alt":"山 & 湖","hasParallax":true,"isRepeated":true,"focalPoint":{"x":-1,"y":2}}}
             """)).Html.Value);
-        var fixedStyle = fixedCover.QuerySelector("div.np-cover__media")!.GetAttribute("style");
+        var fixedBackground = fixedCover.QuerySelector("div.np-cover__media.np-cover__media--fixed")!;
+        Assert.NotNull(fixedBackground);
+        Assert.Equal("img", fixedBackground.GetAttribute("role"));
+        Assert.Equal("山 & 湖", fixedBackground.GetAttribute("aria-label"));
+        Assert.False(fixedBackground.HasAttribute("aria-hidden"));
+        var fixedStyle = fixedBackground.GetAttribute("style");
         Assert.Contains("background-image:url(\"/background.png?x=1&y=2\")", fixedStyle, StringComparison.Ordinal);
         Assert.Contains("background-position:0% 100%", fixedStyle, StringComparison.Ordinal);
-        Assert.Contains("background-size:auto;background-repeat:repeat;background-attachment:fixed", fixedStyle, StringComparison.Ordinal);
+        Assert.Contains("background-size:auto;background-repeat:repeat", fixedStyle, StringComparison.Ordinal);
+        Assert.DoesNotContain("background-attachment:", fixedStyle, StringComparison.Ordinal);
+
+        // 装饰性平铺背景对辅助技术隐藏，焦点百分比按 WordPress 取整。
+        var repeatedCover = parser.ParseDocument((await RenderAsync("""
+            {"type":"core/cover","attrs":{"src":"/background.png","isRepeated":true,"focalPoint":{"x":0.125,"y":0.875}}}
+            """)).Html.Value);
+        var repeatedBackground = repeatedCover.QuerySelector("div.np-cover__media")!;
+        Assert.NotNull(repeatedBackground);
+        Assert.False(repeatedBackground.ClassList.Contains("np-cover__media--fixed"));
+        Assert.Equal("true", repeatedBackground.GetAttribute("aria-hidden"));
+        Assert.False(repeatedBackground.HasAttribute("role"));
+        Assert.False(repeatedBackground.HasAttribute("aria-label"));
+        var repeatedStyle = repeatedBackground.GetAttribute("style");
+        Assert.Contains("background-position:13% 88%", repeatedStyle, StringComparison.Ordinal);
+        Assert.Contains("background-size:auto;background-repeat:repeat", repeatedStyle, StringComparison.Ordinal);
 
         // 未经当前编辑器校验的旧数据也不能注入媒体或包装标签，合法子块继续开放。
         foreach (var unsafeUrl in new[] { "javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,evil", "//evil.test/x" })

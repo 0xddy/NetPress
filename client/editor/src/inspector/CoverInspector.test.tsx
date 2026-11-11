@@ -2,12 +2,14 @@ import { __, sprintf } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { undo, undoDepth } from "prosemirror-history";
-import { expect, it } from "vitest";
+import { NodeSelection } from "prosemirror-state";
+import { expect, it, vi } from "vitest";
 import { createCanvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { parseGradient } from "../schema/gradient";
 import { BINDINGS_ATTR } from "../schema/schema";
 import { createStore } from "../ui/store";
+import { BlockPanel } from "./BlockPanel";
 import { CoverInspector } from "./CoverInspector";
 
 it("封面在同一叠加层编辑纯色和渐变，并独立重置不透明度及保留绑定", async () => {
@@ -146,6 +148,87 @@ it("封面在同一叠加层编辑纯色和渐变，并独立重置不透明度�
       dimRatio: 100, overlayColor: null, customOverlayColor: null,
       overlayGradient: null, customOverlayGradient: null, isDark: true, [BINDINGS_ATTR]: opacityBinding,
     });
+  } finally {
+    await act(() => render(null, sidebar));
+    canvas.destroy();
+    sidebar.remove();
+    host.remove();
+  }
+});
+
+it("封面焦点拖动即时预览固定平铺背景，松开只保存一次并可撤销或取消", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const sidebar = document.body.appendChild(document.createElement("div"));
+  const onChange = vi.fn();
+  const canvas = createCanvas(host, {
+    definitions: CORE_BLOCKS,
+    onChange,
+    onTransaction: (transaction): void => store.notify(transaction),
+    tree: { v: 1, blocks: [{
+      id: "cover",
+      type: "core/cover",
+      attrs: {
+        src: "/cover.jpg", hasParallax: true, isRepeated: true,
+        focalPoint: { x: 0.35, y: 0.45 },
+      },
+      children: [{ id: "caption", type: "core/paragraph", attrs: { text: "封面正文" } }],
+    }] },
+  });
+  const store = createStore(canvas, null);
+  const { view } = canvas;
+  const background = () => host.querySelector<HTMLDivElement>(".np-cover__media--fixed")!;
+  const focal = () => sidebar.querySelector<HTMLButtonElement>('button[aria-labelledby="npe-cover-focal-heading"]')!;
+  const coordinates = () => [...sidebar.querySelectorAll<HTMLInputElement>("#npe-cover-focal-x, #npe-cover-focal-y")]
+    .map((input) => input.value);
+  const pointer = (type: string, clientX: number, clientY: number, shiftKey = false) => act(() => {
+    focal().dispatchEvent(new PointerEvent(type, {
+      pointerId: 7, button: 0, clientX, clientY, shiftKey, bubbles: true, cancelable: true,
+    }));
+  });
+  try {
+    await act(() => {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, sidebar);
+    });
+    vi.spyOn(focal(), "getBoundingClientRect").mockReturnValue(new DOMRect(20, 40, 200, 200));
+    const before = view.state.doc;
+    const depth = undoDepth(view.state);
+    expect(background().style.backgroundRepeat).toBe("repeat");
+    expect(background().style.backgroundPosition).toBe("35% 45%");
+
+    await pointer("pointerdown", 80, 110);
+    expect(background().style.backgroundPosition).toBe("30% 35%");
+    await pointer("pointermove", 188, 167, true);
+    expect(background().style.backgroundPosition).toBe("80% 60%");
+    expect(coordinates()).toEqual(["80", "60"]);
+    await pointer("pointermove", 167, 211);
+    expect(background().style.backgroundPosition).toBe("74% 86%");
+    expect(view.state.doc).toBe(before);
+    expect(undoDepth(view.state)).toBe(depth);
+    expect(onChange).toHaveBeenCalledTimes(0);
+
+    await pointer("pointerup", 167, 211);
+    expect(view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.74, y: 0.86 });
+    expect(background().style.backgroundPosition).toBe("74% 86%");
+    expect(undoDepth(view.state)).toBe(depth + 1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    await act(() => { expect(undo(view.state, view.dispatch)).toBe(true); });
+    expect(view.state.doc.eq(before)).toBe(true);
+    expect(background().style.backgroundPosition).toBe("35% 45%");
+    expect(coordinates()).toEqual(["35", "45"]);
+
+    const restored = view.state.doc;
+    await pointer("pointerdown", 60, 80);
+    expect(background().style.backgroundPosition).toBe("20% 20%");
+    await act(() => {
+      focal().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    expect(background().style.backgroundPosition).toBe("35% 45%");
+    await pointer("pointerup", 60, 80);
+    expect(view.state.doc).toBe(restored);
+    expect(undoDepth(view.state)).toBe(depth);
+    expect(onChange).toHaveBeenCalledTimes(2);
   } finally {
     await act(() => render(null, sidebar));
     canvas.destroy();

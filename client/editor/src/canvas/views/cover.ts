@@ -8,9 +8,9 @@ import { normalizeBackgroundImage } from "../../schema/background";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { layoutStyle } from "../../schema/layout";
-import { coverBackground, coverOverlay, coverPosition, coverSolid, coverTag } from "../../schema/cover";
+import { coverBackground, coverMediaPosition, coverOverlay, coverPosition, coverSolid, coverTag, type CoverFocalPoint } from "../../schema/cover";
 import { findById } from "../../serialize/ids";
-import { setCoverBackground, setCoverFeaturedImage } from "../cover";
+import { coverFocalPreviewEvent, setCoverBackground, setCoverFeaturedImage, type CoverFocalPreview } from "../cover";
 import { coverColorProjection, coverIsDark, coverOverlayIsManual, sampleCoverColor } from "../cover-color";
 import { el, fileInput, placeholderBox } from "./chrome";
 import { canvasPalette, duotonePaletteChanged, imageDuotone } from "./image-duotone";
@@ -33,6 +33,8 @@ export class CoverView implements NodeView {
   private directAutoColor = false;
   private embedSource = "";
   private frame: HTMLIFrameElement | null = null;
+  private background: HTMLElement | null = null;
+  private focalPreview: CoverFocalPoint | null = null;
   private wrapperClasses: string[] = [];
   private innerLayoutClasses: string[] = [];
   private generation = 0;
@@ -74,6 +76,7 @@ export class CoverView implements NodeView {
     });
     context.events.addEventListener(duotonePaletteChanged, this.refresh);
     context.events.addEventListener("npe:featured-media", this.featuredChanged);
+    context.events.addEventListener(coverFocalPreviewEvent, this.previewFocalPoint);
     this.refresh();
   }
 
@@ -94,6 +97,19 @@ export class CoverView implements NodeView {
   private readonly featuredChanged = () => {
     if (this.node.attrs.useFeaturedImage) this.refresh();
   };
+
+  private readonly previewFocalPoint = (event: Event) => {
+    const preview = (event as CustomEvent<CoverFocalPreview>).detail;
+    if (preview?.id !== this.node.attrs.id) return;
+    this.focalPreview = preview.point;
+    this.paintFocalPoint();
+  };
+
+  private paintFocalPoint(): void {
+    if (!this.background) return;
+    const property = this.background.tagName === "DIV" ? "backgroundPosition" : "objectPosition";
+    this.background.style[property] = coverMediaPosition(this.focalPreview ?? this.node.attrs.focalPoint);
+  }
 
   private syncColor(source: string | null): void {
     if (source !== this.colorSource) {
@@ -225,6 +241,7 @@ export class CoverView implements NodeView {
     this.syncEmbed(
       !featured && a.backgroundType === "embed-video" && typeof a.src === "string" ? a.src : "",
     );
+    this.background = null;
     for (const child of Array.from(this.surface.children)) if (child !== this.frame) child.remove();
     const palette = canvasPalette(this.context.events);
     const source = (!featured && a.src) || this.asset?.variants?.[a.size]?.url || this.asset?.url;
@@ -288,6 +305,8 @@ export class CoverView implements NodeView {
     const spec = coverBackground(a, source, featured ? (this.asset?.alt ?? "") : (a.alt ?? ""));
     if (spec) {
       const background = DOMSerializer.renderSpec(this.dom.ownerDocument, spec).dom as HTMLElement;
+      this.background = background;
+      if (this.focalPreview) this.paintFocalPoint();
       if (background instanceof HTMLImageElement) background.draggable = false;
       if (background instanceof HTMLVideoElement) background.muted = true;
       else {
@@ -389,5 +408,6 @@ export class CoverView implements NodeView {
     this.generation++;
     this.context.events.removeEventListener(duotonePaletteChanged, this.refresh);
     this.context.events.removeEventListener("npe:featured-media", this.featuredChanged);
+    this.context.events.removeEventListener(coverFocalPreviewEvent, this.previewFocalPoint);
   }
 }

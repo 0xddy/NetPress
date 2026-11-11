@@ -86,9 +86,16 @@ public sealed class CoverBlock : BlockRenderer
                 if (BlockBackground.CssValue("backgroundImage", image.RootElement) is { } url)
                 {
                     var css = filterCss + "background-image:" + url + ";background-position:" + point
-                        + ";background-size:" + (repeated ? "auto" : "cover") + ";background-repeat:" + (repeated ? "repeat" : "no-repeat")
-                        + ";background-attachment:" + (parallax ? "fixed" : "scroll");
-                    html.Append("<div class=\"np-cover__media\" aria-hidden=\"true\" style=\"").Append(Html.Escape(css)).Append("\"></div>");
+                        + ";background-size:" + (repeated ? "auto" : "cover") + ";background-repeat:" + (repeated ? "repeat" : "no-repeat");
+                    html.Append("<div class=\"np-cover__media");
+                    if (parallax)
+                        html.Append(" np-cover__media--fixed");
+                    html.Append('"');
+                    if (string.IsNullOrWhiteSpace(alt))
+                        html.Append(" aria-hidden=\"true\"");
+                    else
+                        html.Append(" role=\"img\" aria-label=\"").Append(Html.Escape(alt)).Append('"');
+                    html.Append(" style=\"").Append(Html.Escape(css)).Append("\"></div>");
                 }
             }
             else
@@ -132,7 +139,7 @@ public sealed class CoverBlock : BlockRenderer
 
         string Percent(string name) => point.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
             value.TryGetDouble(out var n) && double.IsFinite(n)
-                ? (Math.Clamp(n, 0, 1) * 100).ToString("0.####", CultureInfo.InvariantCulture) + "%"
+                ? Math.Floor(Math.Clamp(n, 0, 1) * 100 + .5).ToString(CultureInfo.InvariantCulture) + "%"
                 : "50%";
     }
 }

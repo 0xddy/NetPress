@@ -1,12 +1,19 @@
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { bindingsOf } from "../bindings/service";
+import type { CoverFocalPoint } from "../schema/cover";
 import { imageSource, nodeName } from "../schema/schema";
 import { findById, newId } from "../serialize/ids";
 import { allowsBlockTypes } from "./allowed-blocks";
 import { setBlockMarkup } from "./blocks";
 import { coverIsDark, coverOverlayIsManual, emptyCoverColor } from "./cover-color";
 import { canInsertChildren, canRemoveBlock } from "./locks";
+
+export const coverFocalPreviewEvent = "npe:cover-focal-preview";
+export interface CoverFocalPreview {
+  readonly id: string;
+  readonly point: CoverFocalPoint | null;
+}
 
 /** 把图片转成真正的封面，将富文本说明作为第一个子段落，单次撤销恢复原图。 */
 export function imageToCover(id: string): Command {

@@ -1,15 +1,18 @@
 /** 封面设置与样式对应 WordPress 两个检查器标签。 */
 import { __, WpIcon } from "@netpress/editor-sdk";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import type { BlockDefinition } from "../schema/definitions";
 import { bindingsOf } from "../bindings/service";
+import { coverFocalPreviewEvent, type CoverFocalPreview } from "../canvas/cover";
 import { variantOf, type MediaInfo } from "../media/service";
 import { imageSource } from "../schema/schema";
+import { readCoverFocalPoint, type CoverFocalPoint } from "../schema/cover";
 import { coverPatch } from "../toolbar/CoverControls";
 import type { EditorStore } from "../ui/store";
 import { Box, SupportsPanels } from "./supports";
-import { NumberControl, SelectControl, TextControl, ToggleControl } from "./controls";
+import { SelectControl, TextControl, ToggleControl } from "./controls";
+import { CoverFocalPointControl } from "./CoverFocalPointControl";
 import { OverlayColorPanel } from "./OverlayColorPanel";
 import { PosterImageControl } from "./PosterImageControl";
 import type { ComponentChildren } from "preact";
@@ -74,17 +77,12 @@ export function CoverInspector({
     const view = store.canvas.view;
     if (view.editable) coverPatch(id, patch)(view.state, view.dispatch, view);
   };
-  const point = attrs.focalPoint && typeof attrs.focalPoint === "object" ? attrs.focalPoint : {};
-  const x = typeof point.x === "number" ? Math.max(0, Math.min(1, point.x)) : 0.5;
-  const y = typeof point.y === "number" ? Math.max(0, Math.min(1, point.y)) : 0.5;
-  const focalDisabled = disabled("focalPoint");
-  const setPoint = (left: number, top: number) =>
-    change({
-      focalPoint: {
-        x: Math.max(0, Math.min(1, left)),
-        y: Math.max(0, Math.min(1, top)),
-      },
-    });
+  const focalDisabled = Boolean(disabled("focalPoint"));
+  const previewFocalPoint = useCallback((point: CoverFocalPoint | null) => {
+    store.canvas.events.dispatchEvent(new CustomEvent<CoverFocalPreview>(coverFocalPreviewEvent, {
+      detail: { id, point },
+    }));
+  }, [store, id]);
   const settingsId = `${prefix}-cover-settings`,
     stylesId = `${prefix}-cover-styles`;
   return (
@@ -130,70 +128,17 @@ export function CoverInspector({
               </>
             )}
             {source && !embed && (
-              <>
-                <p>{__("Cover.FocalPoint")}</p>
-                {image && (
-                  <button
-                    type="button"
-                    class="npe-cover-focal"
-                    aria-label={__("Cover.FocalPoint")}
-                    disabled={!!focalDisabled}
-                    style={{ backgroundImage: `url(${JSON.stringify(source)})` }}
-                    onPointerDown={(event) =>
-                      event.currentTarget.setPointerCapture(event.pointerId)
-                    }
-                    onPointerUp={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      if (rect.width && rect.height)
-                        setPoint(
-                          (event.clientX - rect.left) / rect.width,
-                          (event.clientY - rect.top) / rect.height,
-                        );
-                    }}
-                    onKeyDown={(event) => {
-                      const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
-                      if (!keys.includes(event.key)) return;
-                      event.preventDefault();
-                      setPoint(
-                        x +
-                          (event.key === "ArrowLeft"
-                            ? -0.01
-                            : event.key === "ArrowRight"
-                              ? 0.01
-                              : 0),
-                        y +
-                          (event.key === "ArrowUp" ? -0.01 : event.key === "ArrowDown" ? 0.01 : 0),
-                      );
-                    }}
-                  >
-                    <span style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />
-                  </button>
-                )}
-                <div class="npe-cover-coordinates">
-                  <NumberControl
-                    id={`${prefix}-focal-x`}
-                    label={__("Cover.FocalLeft")}
-                    value={Math.round(x * 100)}
-                    min={0}
-                    max={100}
-                    disabled={!!focalDisabled}
-                    onChange={(value) => {
-                      if (value !== null) setPoint(value / 100, y);
-                    }}
-                  />
-                  <NumberControl
-                    id={`${prefix}-focal-y`}
-                    label={__("Cover.FocalTop")}
-                    value={Math.round(y * 100)}
-                    min={0}
-                    max={100}
-                    disabled={!!focalDisabled}
-                    onChange={(value) => {
-                      if (value !== null) setPoint(x, value / 100);
-                    }}
-                  />
-                </div>
-              </>
+              <CoverFocalPointControl
+                key={JSON.stringify([id, source, image, focalDisabled])}
+                prefix={prefix}
+                source={source}
+                poster={attrs.poster}
+                video={!image}
+                disabled={focalDisabled}
+                value={readCoverFocalPoint(attrs.focalPoint)}
+                onPreview={previewFocalPoint}
+                onChange={(point) => change({ focalPoint: point })}
+              />
             )}
             {source && !image && !featured && !embed && (
               <PosterImageControl

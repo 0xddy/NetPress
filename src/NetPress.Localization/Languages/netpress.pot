@@ -4730,7 +4730,7 @@ msgid "Common.AddCustomHTMLCodeAndPreviewItAsYouEdit"
 msgstr ""
 
 #: client/editor/src/canvas/views/pattern-instance.tsx:290
-#: client/editor/src/inspector/CoverInspector.tsx:210
+#: client/editor/src/inspector/CoverInspector.tsx:155
 #: client/editor/src/inspector/ImageBindingControls.tsx:78
 #: client/editor/src/inspector/ImageBindingControls.tsx:148
 #: client/editor/src/inspector/MediaTextPanel.tsx:137
@@ -6494,18 +6494,17 @@ msgstr ""
 msgid "Cover.EmbedVideoURL"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:116
+#: client/editor/src/inspector/CoverInspector.tsx:114
 msgid "Cover.FixedBackground"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:175
+#: client/editor/src/inspector/CoverFocalPointControl.tsx:138
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:420
 #: client/editor/src/inspector/MediaTextPanel.tsx:402
 msgid "Cover.FocalLeft"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:134
-#: client/editor/src/inspector/CoverInspector.tsx:139
+#: client/editor/src/inspector/CoverFocalPointControl.tsx:76
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:229
 #: client/editor/src/inspector/MediaTextPanel.tsx:128
 #: client/editor/src/inspector/MediaTextPanel.tsx:373
@@ -6513,7 +6512,7 @@ msgstr ""
 msgid "Cover.FocalPoint"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:186
+#: client/editor/src/inspector/CoverFocalPointControl.tsx:149
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:420
 #: client/editor/src/inspector/MediaTextPanel.tsx:413
 msgid "Cover.FocalTop"
@@ -6528,11 +6527,11 @@ msgstr ""
 msgid "Cover.HTMLElement"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:92
+#: client/editor/src/inspector/CoverInspector.tsx:90
 msgid "Cover.Inspector"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:246
+#: client/editor/src/canvas/views/cover.ts:263
 #: client/editor/src/canvas/views/media-text.ts:190
 msgid "Cover.Library"
 msgstr ""
@@ -6547,12 +6546,12 @@ msgstr ""
 msgid "Cover.Opacity"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:265
+#: client/editor/src/canvas/views/cover.ts:282
 #: client/editor/src/inspector/OverlayColorPanel.tsx:50
 msgid "Cover.Overlay"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:259
+#: client/editor/src/canvas/views/cover.ts:276
 msgid "Cover.Placeholder"
 msgstr ""
 
@@ -6560,11 +6559,11 @@ msgstr ""
 msgid "Cover.PosterPreview"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:125
+#: client/editor/src/inspector/CoverInspector.tsx:123
 msgid "Cover.RepeatedBackground"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:220
+#: client/editor/src/inspector/CoverInspector.tsx:165
 #: client/editor/src/inspector/MediaTextPanel.tsx:146
 #: client/editor/src/inspector/MediaTextPanel.tsx:438
 msgid "Cover.Resolution"
@@ -6586,8 +6585,8 @@ msgstr ""
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:57
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:59
 #: client/editor/src/inspector/ContentBoundaryPanel.tsx:66
-#: client/editor/src/inspector/CoverInspector.tsx:104
-#: client/editor/src/inspector/CoverInspector.tsx:111
+#: client/editor/src/inspector/CoverInspector.tsx:102
+#: client/editor/src/inspector/CoverInspector.tsx:109
 #: client/editor/src/inspector/IconPanel.tsx:71
 #: client/editor/src/inspector/IconPanel.tsx:73
 #: client/editor/src/inspector/IconPanel.tsx:80
@@ -6620,7 +6619,7 @@ msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:743
 #: client/editor/src/inspector/CategoriesPanel.tsx:105
-#: client/editor/src/inspector/CoverInspector.tsx:104
+#: client/editor/src/inspector/CoverInspector.tsx:102
 #: client/editor/src/inspector/LatestPostsPanel.tsx:549
 #: client/editor/src/inspector/MediaTextPanel.tsx:288
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:87
@@ -6633,14 +6632,14 @@ msgstr ""
 msgid "Cover.Styles"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:257
+#: client/editor/src/canvas/views/cover.ts:274
 #: client/editor/src/schema/definitions.ts:746
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:343
 msgid "Cover.Title"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:314
-#: client/editor/src/canvas/views/cover.ts:324
+#: client/editor/src/canvas/views/cover.ts:333
+#: client/editor/src/canvas/views/cover.ts:343
 #: client/editor/src/canvas/views/media-text.ts:278
 #: client/editor/src/canvas/views/media-text.ts:295
 msgid "Cover.UnsupportedMedia"
@@ -6651,7 +6650,7 @@ msgstr ""
 msgid "Cover.UnsupportedVideoURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:249
+#: client/editor/src/canvas/views/cover.ts:266
 #: client/editor/src/canvas/views/media-text.ts:193
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:397
 #: client/editor/src/toolbar/MediaTextControls.tsx:276
@@ -9264,7 +9263,7 @@ msgstr ""
 
 #: client/editor/src/canvas/file.ts:70
 #: client/editor/src/canvas/files.ts:126
-#: client/editor/src/canvas/views/cover.ts:338
+#: client/editor/src/canvas/views/cover.ts:357
 #: client/editor/src/canvas/views/gallery.ts:310
 #: client/editor/src/canvas/views/gallery.ts:367
 #: client/editor/src/canvas/views/media-text.ts:305
@@ -9878,7 +9877,7 @@ msgid "Gallery.Removed"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:218
-#: client/editor/src/canvas/views/cover.ts:241
+#: client/editor/src/canvas/views/cover.ts:258
 #: client/editor/src/canvas/views/file.ts:98
 #: client/editor/src/canvas/views/gallery.ts:212
 #: client/editor/src/canvas/views/gallery.ts:279
@@ -12257,7 +12256,7 @@ msgstr ""
 msgid "Labels.Bottom"
 msgstr ""
 
-#: client/editor/src/inspector/CoverInspector.tsx:227
+#: client/editor/src/inspector/CoverInspector.tsx:172
 #: client/editor/src/inspector/MediaTextPanel.tsx:446
 #: client/editor/src/inspector/labels.ts:52
 #: client/npui/src/behaviors/media-picker.ts:1625
