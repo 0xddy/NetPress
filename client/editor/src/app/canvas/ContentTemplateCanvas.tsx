@@ -108,7 +108,7 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
 
   const setFeaturedMediaId = primary.setFeaturedMediaId;
   const canEdit = () => !primary.view.isDestroyed && primary.view.editable && app.post.current().id === id &&
-    app.ui.get().contentTemplate === template;
+    app.ui.get().showContentTemplate && app.ui.get().contentTemplate === template;
   return <>
     <div ref={mount} class="npe-template-context" data-np-content-template={template.title} />
     {fields?.title && createPortal(<PostTitle templateLevel={fields.level} />, fields.title)}

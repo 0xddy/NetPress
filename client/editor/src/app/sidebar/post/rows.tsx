@@ -8,9 +8,9 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { OpenVisualRevisions } from "../../../revisions/visual-navigation";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
+import { MenuContent } from "../../components/DropdownMenu";
 import { Popover } from "../../components/Popover";
 import { useApp, usePost, type AppServices } from "../../services";
-import type { ContentTemplate } from "../../data";
 import { postFormats } from "../../post-formats";
 import {
   CheckboxControl,
@@ -21,6 +21,7 @@ import {
   ToggleGroupControl,
 } from "../controls/controls";
 import { DateTimePicker } from "./DateTimePicker";
+import { TemplateAssignmentDialog } from "./TemplateAssignmentDialog";
 import { useUi } from "../../ui";
 import { useEditorState } from "../../../ui/store";
 import {
@@ -386,69 +387,58 @@ export function AuthorRow() {
 export function TemplateRow() {
   const app = useApp();
   usePost(app.post);
+  const ui = useUi(app.ui);
+  const [choosing, setChoosing] = useState(false);
   const post = app.post.current();
   const templates = app.data.templates;
   const value = post.template ?? "default";
   const current = templates.find((template) => template.value === value);
-  return (
+  const snapshot = ui.contentTemplate;
+  const label = snapshot?.title ?? current?.label ?? (value === "default" ? __("ContentList.DefaultTemplate") : value);
+  const select = (next: string) => {
+    if (next !== value) app.post.edit({ template: next === "default" ? null : next });
+  };
+  return <>
     <PostRow
       label={__("Rows.Templates")}
-      value={current?.label ?? value}
-      accessibleLabel={sprintf(__("Rows.TemplateOptions"), current?.label ?? value)}
+      value={label}
+      accessibleLabel={sprintf(__("Rows.TemplateOptions"), label)}
       title={__("Rows.Templates")}
     >
-      {(close) => (
-        <>
-          {templates.length > 0 && <SelectControl
+      {(close) => snapshot ? <>
+        <MenuContent onClose={close} groups={[{ items: [
+          { id: "edit-template", label: __("TemplateEditorPage.EditTemplate"), href: snapshot.editUrl, target: "_blank" },
+          {
+            id: "change-template", label: __("Rows.ChangeTemplate"),
+            disabled: !snapshot.canAssign || templates.every(template => template.value === value),
+            accessibleWhenDisabled: true,
+            onSelect: () => setChoosing(true),
+          },
+          ...(snapshot.canAssign && value !== "default" ? [{
+            id: "default-template", label: __("Rows.UseDefaultTemplate"), onSelect: () => select("default"),
+          }] : []),
+        ] }]} />
+        <CheckboxControl label={__("Rows.ShowTemplate")} checked={ui.showContentTemplate}
+          onChange={checked => {
+            app.ui.set({ showContentTemplate: checked, ...(checked && { mode: "visual", zoomedOut: false }) });
+            close();
+          }} />
+      </> : <>
+          {app.data.canUseContentTemplate && <p class="np-help" role="status">
+            {snapshot === undefined ? __("ThemeDesign.PreviewLoading") : __("ThemeDesign.PreviewUnavailable")}
+          </p>}
+          {templates.length > 0 && !app.data.postsPage && (!app.data.canUseContentTemplate || snapshot === null) && <SelectControl
             label={__("Rows.Templates")}
             hideLabel
             value={value}
-            options={templates.map((template) => ({
-              value: template.value,
-              label: template.label,
-            }))}
-            onChange={(next) => {
-              if (next === value) return;
-              app.post.edit({ template: next === "default" ? null : next });
-              if (app.ui.get().contentTemplate) app.ui.set({ contentTemplate: null });
-            }}
+            options={templates}
+            onChange={select}
           />}
-          {app.data.canUseContentTemplate && <ContentTemplateActions value={value} close={close} />}
-        </>
-      )}
+      </>}
     </PostRow>
-  );
-}
-
-function ContentTemplateActions({ value, close }: { readonly value: string; readonly close: () => void }) {
-  const app = useApp();
-  const ui = useUi(app.ui);
-  const [loaded, setLoaded] = useState<{ value: string; snapshot: ContentTemplate | null }>();
-  const snapshot = loaded?.value === value ? loaded.snapshot : undefined;
-  const { id, type } = app.post.current();
-  useEffect(() => {
-    if (id === null) return;
-    const request = new AbortController();
-    const load = async () => {
-      try {
-        const query = new URLSearchParams({ template: value });
-        const response = await fetch(`${app.context.apiBase}/admin/template-workbench/content/${type}/${id}?${query}`, { signal: request.signal });
-        const current = response.ok ? await response.json() as ContentTemplate : null;
-        if (request.signal.aborted) return;
-        setLoaded({ value, snapshot: current });
-      } catch {
-        if (!request.signal.aborted) setLoaded({ value, snapshot: null });
-      }
-    };
-    void load();
-    return () => request.abort();
-  }, [app, id, type, value]);
-  if (!snapshot) return <p class="np-help" role="status">{snapshot === null ? __("ThemeDesign.PreviewUnavailable") : __("ThemeDesign.PreviewLoading")}</p>;
-  return <div class="npe-post-template-actions">
-    <a href={snapshot.editUrl} target="_blank" rel="noopener" onClick={close}>{__("TemplateEditorPage.EditTemplate")}</a>
-    <CheckboxControl label={__("Rows.ShowTemplate")} checked={ui.contentTemplate !== null}
-      onChange={checked => { app.ui.set({ contentTemplate: checked ? snapshot : null, ...(checked && { mode: "visual", zoomedOut: false }) }); close(); }} />
-  </div>;
+    {choosing && post.id !== null && <TemplateAssignmentDialog id={post.id} template={post.template}
+      onClose={() => setChoosing(false)} onSelect={value => { select(value); setChoosing(false); }} />}
+  </>;
 }
 
 /** 讨论（评论开不开）。 */
@@ -625,7 +615,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       <ScheduleRow />
       {app.data.permalink && <SlugRow />}
       {supports.includes("author") && <AuthorRow />}
-      {(app.data.templates.length > 0 || app.data.canUseContentTemplate) && <TemplateRow />}
+      {(app.data.canUseContentTemplate || (app.data.templates.length > 0 && !app.data.postsPage)) && <TemplateRow />}
       {supports.includes("comments") && !inactivePanels.includes("discussion-panel") && <DiscussionRow />}
       <RevisionsRow />
       <PostFormatRow />

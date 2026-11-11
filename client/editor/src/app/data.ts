@@ -46,6 +46,14 @@ export interface ContentTemplate {
   readonly body: BlockTree;
   readonly title: string;
   readonly editUrl: string;
+  readonly canAssign: boolean;
+  readonly choices?: readonly ContentTemplateChoice[] | null;
+}
+
+export interface ContentTemplateChoice {
+  readonly value: string;
+  readonly title: string;
+  readonly body: BlockTree;
 }
 
 /** 作者下拉的一项。 */
@@ -76,6 +84,8 @@ export interface EditorPageData {
   /** 正在编辑的内容；新建时为 null（第一次保存时创建）。 */
   readonly contentId: number | null;
   readonly canUseContentTemplate?: boolean;
+  readonly contentTemplateTheme?: string | null;
+  readonly postsPage?: boolean;
   /** 能力。 */
   readonly can: {
     readonly publish: boolean;

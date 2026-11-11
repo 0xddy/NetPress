@@ -421,7 +421,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
         hidden={ui.mode === "code"}
       >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
-        {ui.contentTemplate && ui.mode === "visual" && !ui.zoomedOut && body &&
+        {ui.showContentTemplate && ui.contentTemplate && ui.mode === "visual" && !ui.zoomedOut && body &&
           <ContentTemplateCanvas template={ui.contentTemplate} canvasHost={canvasHost} titleHost={titleHost} />}
         {ui.zoomedOut && body && (
           <SectionOverview

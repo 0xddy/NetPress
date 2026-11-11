@@ -199,7 +199,8 @@ export function startApp(
       }
     },
   });
-  const ui = createUiStore({}, data.preferenceScope);
+  const templateScope = data.contentTemplateTheme ? `${data.contentTemplateTheme}:${data.type.name}` : undefined;
+  const ui = createUiStore({}, data.preferenceScope, templateScope);
   store = createStore(canvas, context, media, ui);
   const startAutosave = (id: number) => {
     autosave.current?.destroy();

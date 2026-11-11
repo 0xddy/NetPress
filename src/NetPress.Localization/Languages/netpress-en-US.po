@@ -16135,6 +16135,26 @@ msgstr "Status & visibility"
 msgid "Rows.ShowTemplate"
 msgstr "Show template"
 
+#. 更换模板
+#: client/editor/src/app/sidebar/post/rows.tsx:412
+msgid "Rows.ChangeTemplate"
+msgstr "Change template"
+
+#. 选择模板
+#: client/editor/src/app/sidebar/post/TemplateAssignmentDialog.tsx:39
+msgid "Rows.ChooseATemplate"
+msgstr "Choose a template"
+
+#. 使用默认模板
+#: client/editor/src/app/sidebar/post/rows.tsx:418
+msgid "Rows.UseDefaultTemplate"
+msgstr "Use default template"
+
+#. 你正在编辑用于显示最新文章的页面。
+#: client/editor/src/app/App.tsx:214
+msgid "Rows.PostsPageNotice"
+msgstr "You are currently editing the page that shows your latest posts."
+
 #. 将此文章在博客中置顶。
 #: client/editor/src/app/sidebar/post/rows.tsx:200
 msgid "Rows.StickThisPostToTheTopOfTheBlog"

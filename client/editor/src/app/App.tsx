@@ -45,6 +45,7 @@ import { NavigationOverlayEditor } from "./NavigationOverlayEditor";
 import { InlineTemplatePart, useInlineTemplateParts } from "./InlineTemplatePart";
 import { TemplatePartPicker } from "./TemplatePartPicker";
 import { TemplateDesignStarter } from "./TemplateDesigns";
+import { useContentTemplate } from "./content-templates";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
 import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
 
@@ -110,6 +111,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     if (services.ui.get().notesAvailable !== available) services.ui.set({ notesAvailable: available });
   }, [services.ui]);
   const post = usePost(services.post);
+  useContentTemplate(services, post);
   const templateHistory = services.data.region?.historyPath;
   const revisions = useRevisionNavigation(
     Boolean(templateHistory || (
@@ -208,6 +210,9 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
               tabIndex={-1}
             >
               <AppContext.Provider value={services}>
+                {services.data.postsPage && <div class="npe-notice npe-notice--warning" role="status">
+                  <span class="npe-notice__text">{__("Rows.PostsPageNotice")}</span>
+                </div>}
                 <ReviewNotice />
                 <Canvas canvasHost={canvasHost} inactive={!!inline || navigationBrowsing} />
                 <MetaBoxes />

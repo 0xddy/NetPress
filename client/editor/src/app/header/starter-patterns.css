@@ -10,6 +10,10 @@
   overflow: auto;
 }
 
+.npe-starter-patterns__list > .npe-ins-search {
+  margin-block-end: 24px;
+}
+
 .npe-starter-patterns .npe-ins-patterns.is-columns-2 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 32px;

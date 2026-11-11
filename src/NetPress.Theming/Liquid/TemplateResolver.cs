@@ -19,6 +19,9 @@ public sealed class TemplateResolver(IFileProvider files)
     internal static IReadOnlyList<string> FrontPageCandidates { get; } =
         Array.AsReadOnly<string>(["front-page", "home", "index"]);
 
+    internal static IReadOnlyList<string> PostsPageCandidates { get; } =
+        Array.AsReadOnly<string>(["home", "archive-post", "archive", "index"]);
+
     /// <summary>按请求生成候选名（不含 <c>templates/</c> 与模板扩展名）。</summary>
     /// <param name="request">请求上下文。</param>
     /// <returns>候选名，优先的在前。</returns>
@@ -36,7 +39,7 @@ public sealed class TemplateResolver(IFileProvider files)
         return request.Route.Kind switch
         {
             RouteKind.FrontPage => FrontPageCandidates,
-            RouteKind.Archive when request.Route.PostsPage => ["home", "archive-post", "archive", "index"],   // 「阅读」设置选的文章页
+            RouteKind.Archive when request.Route.PostsPage => PostsPageCandidates,
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],

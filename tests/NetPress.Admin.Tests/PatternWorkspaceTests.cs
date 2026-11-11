@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Modules.Posts;
+using NetPress.Settings;
 using NetPress.Testing;
 using NetPress.Users;
 
@@ -211,7 +212,7 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
-    /// <summary>仅保存部件时，后续部件的版本冲突回滚先前的写入，成功时也不更改模板。</summary>
+    /// <summary>核对站点内容解析的模板及分配状态，以及独立部件的原子保存。</summary>
     [Fact]
     public async Task 两个模板部件可独立原子保存且不更改模板()
     {
@@ -251,6 +252,8 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(postTemplate, site.Author, ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "page/" + postKey, site.Admin, ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "post/" + long.MaxValue.ToString(CultureInfo.InvariantCulture) + defaultTemplate, site.Admin, ct)).StatusCode);
+
+        await CheckPageTemplatesAsync();
 
         var footer = await ReadAsync(parts + "footer");
         var stale = ReadVersion(await ReadAsync(parts + slug));
@@ -301,6 +304,95 @@ public sealed partial class PatternWorkspaceTests
             var response = await site.GetAsync(path, site.Admin, ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             return response.Body;
+        }
+
+        async Task CheckPageTemplatesAsync()
+        {
+            const string customTemplate = "page-no-title";
+            const string choicesQuery = "?choices=true";
+            const string customQuery = "&template=" + customTemplate;
+            long frontId;
+            long blogId;
+            await using (var scope = site.Site.CreateScope())
+            {
+                var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+                frontId = await CreatePageAsync("静态首页", "template-front");
+                blogId = await CreatePageAsync("文章页", "template-blog");
+                await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings
+                {
+                    FrontPage = FrontPageMode.Page,
+                    FrontPageId = frontId,
+                    PostsPageId = blogId,
+                }, ct);
+
+                async Task<long> CreatePageAsync(string title, string pageSlug)
+                {
+                    var savedPage = await store.SaveAsync(new ContentDraft("page")
+                    {
+                        Title = title,
+                        Slug = pageSlug,
+                        Status = ContentStatus.Published,
+                        AuthorId = site.Admin.GetUserId(),
+                    }, ct);
+                    return Assert.IsType<Content>(savedPage.Content).Id;
+                }
+            }
+
+            var frontKey = "page/" + frontId.ToString(CultureInfo.InvariantCulture);
+            var frontPath = contentPath + frontKey + choicesQuery;
+            var blogPath = contentPath + "page/" + blogId.ToString(CultureInfo.InvariantCulture) + choicesQuery;
+            var blog = await ReadJsonAsync(blogPath);
+            await CheckCanvasAsync(blog, "home", "博客首页");
+            Assert.False(blog.GetProperty("canAssign").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, blog.GetProperty("choices").ValueKind);
+            Assert.True(JsonElement.DeepEquals(blog, await ReadJsonAsync(blogPath + customQuery)));
+
+            // TT5 没有 front-page 模板，静态首页可在默认页面设计和自定义模板之间切换。
+            var front = await ReadJsonAsync(frontPath);
+            await CheckCanvasAsync(front, "single-page", "页面");
+            Assert.True(front.GetProperty("canAssign").GetBoolean());
+            var choices = front.GetProperty("choices");
+            Assert.Equal(JsonValueKind.Array, choices.ValueKind);
+            var fallback = Assert.Single(choices.EnumerateArray(), item => item.GetProperty("value").GetString() == "default");
+            Assert.Equal("页面", fallback.GetProperty("title").GetString());
+            Assert.True(JsonElement.DeepEquals(front.GetProperty("body"), fallback.GetProperty("body")));
+            var customChoice = Assert.Single(choices.EnumerateArray(), item => item.GetProperty("value").GetString() == customTemplate);
+            var preview = await ReadJsonAsync(frontPath + customQuery);
+            await CheckCanvasAsync(preview, customTemplate, "无标题页面");
+            Assert.True(preview.GetProperty("canAssign").GetBoolean());
+            Assert.Equal("无标题页面", customChoice.GetProperty("title").GetString());
+            Assert.True(JsonElement.DeepEquals(preview.GetProperty("body"), customChoice.GetProperty("body")));
+
+            var pagePath = "/api/v1/content/" + frontKey;
+            Assert.Equal(JsonValueKind.Null, (await ReadJsonAsync(pagePath)).GetProperty("template").ValueKind);
+            await UpdatePageAsync(new { template = customTemplate }, customTemplate);
+            Assert.True(JsonElement.DeepEquals(preview, await ReadJsonAsync(frontPath)));
+            await UpdatePageAsync(new { title = "省略模板" }, customTemplate);
+            await UpdatePageAsync(new { title = "显式保留模板", template = (string?)null }, customTemplate);
+            await UpdatePageAsync(new { template = "" }, null);
+            Assert.True(JsonElement.DeepEquals(front, await ReadJsonAsync(frontPath)));
+
+            async Task UpdatePageAsync(object patch, string? expectedTemplate)
+            {
+                var response = await SendAsync(Put(pagePath, patch));
+                Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+                Assert.Equal(expectedTemplate, (await ReadJsonAsync(pagePath)).GetProperty("template").GetString());
+            }
+
+            async Task CheckCanvasAsync(JsonElement canvas, string name, string title)
+            {
+                var query = "?path=templates%2F" + name + ".liquid";
+                var design = await ReadJsonAsync(workbench + query);
+                Assert.Equal(title, canvas.GetProperty("title").GetString());
+                Assert.Equal("/admin/site-editor/templates/edit" + query, canvas.GetProperty("editUrl").GetString());
+                Assert.True(JsonElement.DeepEquals(design.GetProperty("body"), canvas.GetProperty("body")));
+            }
+        }
+
+        async Task<JsonElement> ReadJsonAsync(string path)
+        {
+            using var json = JsonDocument.Parse(await ReadAsync(path));
+            return json.RootElement.Clone();
         }
 
         async Task CheckSavedPartAsync(string name, string expectedText, JsonElement previousVersion)

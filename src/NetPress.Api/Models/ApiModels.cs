@@ -60,7 +60,7 @@ public sealed class ContentWriteRequest
     /// <summary>排序值。</summary>
     public int? SortOrder { get; set; }
 
-    /// <summary>模板。</summary>
+    /// <summary>模板；空字符串恢复默认模板，<see langword="null"/> 保持原值。</summary>
     public string? Template { get; set; }
 
     /// <summary>区域性。</summary>

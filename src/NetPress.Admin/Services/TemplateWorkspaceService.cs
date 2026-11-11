@@ -31,7 +31,8 @@ internal sealed class TemplateWorkspaceService(
     IVisualTemplateSource? visuals = null,
     AdminContext? admin = null,
     ITermStore? terms = null,
-    IUserDirectory? users = null)
+    IUserDirectory? users = null,
+    IThemeTranslations? themeTranslations = null)
 {
     private const string Prefix = "templates/";
     internal static readonly IReadOnlyList<string> DirectoryQueryKeys =
@@ -199,7 +200,9 @@ internal sealed class TemplateWorkspaceService(
             _ when name.StartsWith("taxonomy-tag-", StringComparison.Ordinal) => (null, "tag"),
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
-        var title = declared?.Title is { Length: > 0 } custom ? translator[custom].Value : label is null ? name : translator[label].Value;
+        var title = declared?.Title is { Length: > 0 } custom
+            ? themeTranslations?.Find(manifest.Id, custom) ?? translator[custom].Value
+            : label is null ? name : translator[label].Value;
         var description = name switch
         {
             "index" => I18n.Mark("TemplateWorkspace.DescribeIndex"),

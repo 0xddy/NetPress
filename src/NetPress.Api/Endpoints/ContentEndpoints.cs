@@ -605,7 +605,7 @@ public static class ContentEndpoints
         AuthorId = body.AuthorId ?? draft.AuthorId,
         ParentId = body.ParentId == 0 ? null : body.ParentId ?? draft.ParentId,
         SortOrder = body.SortOrder ?? draft.SortOrder,
-        Template = body.Template ?? draft.Template,
+        Template = body.Template is null ? draft.Template : (body.Template.Length == 0 ? null : body.Template),
         Locale = body.Locale ?? draft.Locale,
         PublishedAt = body.PublishedAt ?? draft.PublishedAt,
         Password = body.Password is null ? draft.Password : (body.Password.Length == 0 ? null : body.Password),

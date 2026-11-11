@@ -1660,4 +1660,14 @@
 <p>两站各 10 个浏览器场景，242 条断言通过。四次内容保存及匿名访问均为 200，内容保存只写当前实体。本站独立模板保存为 200，随后恢复安装版模板。15 项临时内容、媒体和账号已回收。编辑器全量 1085 项通过，收尾改动定向复验 133 项通过。Debug／Release 构建零警告，两配置全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5672 条原文及 CLI／宿主冒烟通过。</p>
 <p>验收范围为原版默认单篇和独立页面模板。本站的显示开关随当前编辑器会话保留。更改模板分配时会关闭原模板画布，可用同一入口打开新选择。跨会话恢复、自定义模板分配、静态首页和文章列表页在后续场景验收。</p>
 <p>G 盘证据 <code>w131-freeze.json</code>、<code>w131-native-source-sha256.txt</code>、<code>w131-final-verified-{wp,np}.json</code>、<code>w131-browser-accepted.json</code> 和 <code>w131-verification.json</code>。</p>
+<h2 id="page-template-assignment-and-reading-routes">TT5-W132 模板分配、静态首页与文章列表页</h2>
+<p>基准 <code>3c20e8d4</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5397、验收 5399。核读安装版 <code>template-loader.php:71–78</code>、<code>template.php:399–421,471–503</code>、<code>editor.js:8275–8297,26050–26107,78569–78586,83296–83320,83930–84047</code>、<code>edit-site.js:60575–60604</code> 和 <code>wp-admin/includes/template.php:2831–2841</code>。二〇二五的 <code>home.html</code> 使用博客查询，<code>page-no-title.html</code> 保留正文，随主题安装的模板没有独立 <code>front-page.html</code>。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W132-A／E-039 模板选择为基础下拉且默认复位未保存</td><td>可视模板使用可搜索的预览卡，显示实际主题布局。普通页面和静态首页均在 1440px 用键盘选中，在 390px 用触摸选中。原内容仍在画布，访客在保存后读到无标题布局。使用默认模板后，空字符串清除内容的旧分配，省略或传 null 保留原值。</td></tr>
+<tr><td>W132-B／E-039 切换或重开丢失当前模板显示</td><td>当前画布依据草稿中的模板分配更新，标题和正文仍由页面实体保存。「显示模板」在同浏览器按站点、账号、主题和内容类型保持。两站保存、重开及切回默认时保留模板显示。另验证本站无标题模板的可见标题数为 0，正文可见。</td></tr>
+<tr><td>W132-C／E-039 指定文章列表页显示普通页面布局</td><td>文章列表页的内容编辑器与访客路由共享博客模板候选。画布和设计入口均显示实际查询，模板分配禁用，并提示这是显示最新文章的页面。关闭模板显示后可编辑原页面内容，重开保持此模式。静态首页安装专用设计后，专用设计优先，既有页面分配仍保留。</td></tr>
+</tbody></table>
+<p>两站 12 个主场景及站点设计入口、专用首页、可见标题补测合计 339 条浏览器断言。八次模板换选与八次默认恢复均保存 200，匿名页逐次读回。临时文章、页面、账号、专用首页设计和阅读设置均已恢复或回收。原版内容侧栏还支持直接创建并分配模板。本站已有独立模板新建工作区，内容入口的创建回填与跨浏览器偏好同步留待继续核对。</p>
+<p>本站另复验 W131 的 10 个浏览器场景，包括特色图、独立保存和权限。编辑器全量 1085 项通过，旧空模板值兼容改动后定向 16 项通过。Debug／Release 构建零警告，两配置全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5676 条原文及 CLI／宿主冒烟通过。</p>
+<p>G 盘证据 <code>w132-freeze.json</code>、<code>w132-native-source-sha256.txt</code>、<code>w132-baseline-{wp,np}.json</code>、<code>w132-verified-{wp,np}.json</code>、<code>w132-spot-{wp,np}.json</code>、<code>w132-browser-accepted.json</code> 和 <code>w132-verification.json</code>。</p>
 </article></main></body></html>

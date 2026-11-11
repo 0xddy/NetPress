@@ -53,6 +53,9 @@ public static class BlockEditorPage
     {
         /// <summary>编辑当前文章所用模板的入口。</summary>
         public bool CanUseContentTemplate { get; init; }
+
+        /// <summary>该页面的访客地址由文章列表占用。</summary>
+        public bool PostsPage { get; init; }
     }
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
@@ -184,6 +187,8 @@ public static class BlockEditorPage
             },
             ["contentId"] = id,
             ["canUseContentTemplate"] = input.CanUseContentTemplate,
+            ["contentTemplateTheme"] = input.CanUseContentTemplate ? admin.Descriptor.Theme : null,
+            ["postsPage"] = input.PostsPage,
             ["can"] = new JsonObject
             {
                 ["publish"] = m.CanPublish,

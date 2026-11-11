@@ -201,8 +201,10 @@
     }
 
     /// <summary>区块编辑页的页面数据（script#np-editor-data）。</summary>
-    private async Task<string> EditorDataAsync(ContentEditModel model, CancellationToken cancellationToken) =>
-        BlockEditorPage.Write(new BlockEditorPage.Input(
+    private async Task<string> EditorDataAsync(ContentEditModel model, CancellationToken cancellationToken)
+    {
+        var reading = await SiteOptions.ReadingAsync(cancellationToken);
+        return BlockEditorPage.Write(new BlockEditorPage.Input(
             model,
             Admin.Site,
             Clock.Formats,
@@ -212,11 +214,14 @@
             Types.Find(NetPress.Blocks.PatternContent.Type) is { } patterns && await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.Content(patterns.CapabilityType ?? patterns.Name, NetPress.Users.Capabilities.Edit), cancellationToken),
             Formats.Supported("post"),
             (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
-            _canSwitch, _siteEditorReturn, (await SiteOptions.ReadingAsync(cancellationToken)).PostsPerPage)
+            _canSwitch, _siteEditorReturn, reading.PostsPerPage)
         {
             CanUseContentTemplate = model.Existing is not null && model.Type.Name is ("post" or "page") &&
                 await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.SiteThemes, cancellationToken),
+            PostsPage = model.Existing is { Type: "page", IsPublished: true } page &&
+                reading.FrontPage == NetPress.Settings.FrontPageMode.Page && reading.PostsPageId == page.Id,
         }, T, Admin);
+    }
 
     private async Task SubmitAsync()
     {

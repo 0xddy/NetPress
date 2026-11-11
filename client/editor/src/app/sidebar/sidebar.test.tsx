@@ -894,6 +894,7 @@ describe("设置栏的「文章」标签", () => {
 
   it("卡片、特色图片、摘要与各行按类型支持的来，状态弹出层能改状态与密码", async () => {
     const { app, ui } = await setup();
+    expect(readPost({ template: "" }, "post").template).toBeNull();
     expect(ui.querySelector(".npe-post-card__title")?.textContent).toBe("研究用文章");
     expect(ui.querySelector(".npe-post-featured__toggle")?.textContent).toBe("设置特色图片");
     expect(ui.querySelector(".npe-post-excerpt .npe-c-button")?.textContent).toBe("添加摘要…");

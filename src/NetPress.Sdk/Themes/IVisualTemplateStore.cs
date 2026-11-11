@@ -29,6 +29,10 @@ public interface IVisualTemplateStore
     Task<VisualTemplateSnapshot?> OpenFrontPageAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<VisualTemplateSnapshot?>(null);
 
+    /// <summary>打开「阅读」设置指定的文章列表页使用的可视模板。</summary>
+    Task<VisualTemplateSnapshot?> OpenPostsPageAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<VisualTemplateSnapshot?>(null);
+
     /// <summary>按当前主题的单篇模板层级打开指定内容使用的可视模板。</summary>
     Task<VisualTemplateSnapshot?> OpenForContentAsync(Content content, bool staticFrontPage, CancellationToken cancellationToken = default) =>
         Task.FromResult<VisualTemplateSnapshot?>(null);

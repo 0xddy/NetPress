@@ -336,6 +336,7 @@ export interface PatternGridProps {
   readonly label: string;
   /** 一行几个：分类面板 1、侧栏搜索结果 2、全屏浏览自适应。 */
   readonly columns: 1 | 2 | "auto";
+  readonly showTitles?: boolean;
 }
 
 /** 样板列表；全屏模式只让当前卡片进入 Tab 顺序。 */
@@ -347,6 +348,7 @@ export function PatternGrid({
   drag,
   label,
   columns,
+  showTitles = columns !== 1,
 }: PatternGridProps) {
   const [focused, setFocused] = useState<string | null>(null);
   const current = columns === "auto" && patterns.some((pattern) => pattern.name === focused)
@@ -369,7 +371,7 @@ export function PatternGrid({
           onInsert={onInsert}
           drag={drag}
           width={columns === 1 ? PANEL_PREVIEW_WIDTH : columns === 2 ? GRID_PREVIEW_WIDTH : EXPLORER_PREVIEW_WIDTH}
-          showTitle={columns !== 1}
+          showTitle={showTitles}
           tabbable={columns === "auto" ? pattern.name === current : index === 0}
           onFocus={columns === "auto" ? () => setFocused(pattern.name) : undefined}
         />

@@ -61,7 +61,9 @@ export interface UiState extends EditorPreferences {
   /** 当前文档的区段缩小视图，不写入用户偏好。 */
   readonly zoomedOut: boolean;
   /** 当前内容的模板显示布局，独立于正在编辑的正文。 */
-  readonly contentTemplate: ContentTemplate | null;
+  readonly contentTemplate: ContentTemplate | null | undefined;
+  /** 按站点、账号、主题和内容类型记住的模板显示开关。 */
+  readonly showContentTemplate: boolean;
   readonly device: DeviceType;
   /** 当前主题启用的预览设备，随调色板更新。 */
   readonly viewportBreakpoints: ViewportBreakpoints;
@@ -131,9 +133,16 @@ function compactViewport(): boolean {
 }
 
 /** 建界面状态源；sidebar、fullscreen 从偏好里读（缺省都开）。 */
-export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: string): UiStore {
+export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: string, templateScope?: string): UiStore {
   const key = preferenceScope ? `${PREFS_KEY}:${preferenceScope}` : PREFS_KEY;
   const prefs = readPrefs(key);
+  const templateKey = preferenceScope && templateScope ? `${key}:template:${templateScope}` : undefined;
+  let showContentTemplate = false;
+  try {
+    showContentTemplate = templateKey !== undefined && window.localStorage.getItem(templateKey) === "on";
+  } catch {
+    // 浏览器禁用存储时仍可在当前会话切换。
+  }
   let state: UiState = {
     secondary: !compactViewport() && prefs.showListViewByDefault && !prefs.distractionFree ? "listView" : null,
     insertAt: null,
@@ -150,7 +159,8 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     distractionFree: prefs.distractionFree ?? false,
     spotlight: prefs.spotlight ?? false,
     zoomedOut: false,
-    contentTemplate: null,
+    contentTemplate: undefined,
+    showContentTemplate,
     device: "desktop",
     viewportBreakpoints: DEFAULT_VIEWPORT_BREAKPOINTS,
     responsiveStyles: false,
@@ -191,6 +201,13 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
           ...Object.fromEntries(PREFERENCE_KEYS.map((name) => [name, next[name]])),
           sidebarOpen: compact ? (readPrefs(key).sidebarOpen ?? true) : next.sidebarOpen,
         });
+      if (templateKey && "showContentTemplate" in patch) {
+        try {
+          window.localStorage.setItem(templateKey, next.showContentTemplate ? "on" : "off");
+        } catch {
+          // 浏览器禁用存储时仍保留当前会话的选择。
+        }
+      }
       state = next;
       for (const listener of listeners) listener();
     },

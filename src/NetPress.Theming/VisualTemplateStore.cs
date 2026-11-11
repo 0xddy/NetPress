@@ -15,6 +15,10 @@ internal sealed class VisualTemplateStore(
         runtime.Resolver.Resolve(TemplateResolver.FrontPageCandidates) is { } path
             ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
 
+    public Task<VisualTemplateSnapshot?> OpenPostsPageAsync(CancellationToken cancellationToken = default) =>
+        runtime.Resolver.Resolve(TemplateResolver.PostsPageCandidates) is { } path
+            ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
+
     public Task<VisualTemplateSnapshot?> OpenForContentAsync(Content content, bool staticFrontPage, CancellationToken cancellationToken = default) =>
         runtime.Resolver.Resolve(TemplateResolver.ContentCandidates(content, staticFrontPage)) is { } path
             ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
