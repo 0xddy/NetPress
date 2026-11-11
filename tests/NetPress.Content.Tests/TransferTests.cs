@@ -4747,7 +4747,7 @@ public sealed class TransferTests
         await services.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings { PostsPerPage = 1 }, Ct);
     }
 
-    /// <summary>封面与图片盖字、嵌套文字、纯色及视频在去除本站元数据后仍按 WordPress 保存格式往返。</summary>
+    /// <summary>封面与图片盖字、嵌套文字、遮罩取色来源及视频在去除本站元数据后仍按 WordPress 保存格式往返。</summary>
     private static async Task VerifyCoversWxrAsync(IServiceProvider services, long? authorId)
     {
         var converter = new HtmlBlockConverter();
@@ -4756,10 +4756,10 @@ public sealed class TransferTests
             <div class="wp-block-cover alignwide"><img class="wp-block-cover__image-background wp-image-15" alt="山湖" src="https://old.example/cover.png" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}},"fontSize":"large"} --><p class="has-text-align-center has-large-font-size">图注<strong>富文字</strong><a href="https://example.org">链接</a></p><!-- /wp:paragraph --><!-- wp:group {"tagName":"section"} --><section class="wp-block-group"><!-- wp:heading --><h2 class="wp-block-heading">嵌套标题</h2><!-- /wp:heading --></section><!-- /wp:group --></div></div>
             <!-- /wp:cover -->
             <!-- wp:cover --><div class="wp-block-cover"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim"></span><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
-            <!-- wp:cover {"customOverlayColor":"#123456","customGradient":"linear-gradient(120deg,#113355 0%,#eeaabb 100%)","dimRatio":70,"isDark":false,"tagName":"header"} --><header class="wp-block-cover is-light"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-70 has-background-dim has-background-gradient" style="background-color:#123456;background:linear-gradient(120deg,#113355 0%,#eeaabb 100%)"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>渐变封面</p><!-- /wp:paragraph --></div></header><!-- /wp:cover -->
+            <!-- wp:cover {"customOverlayColor":"#123456","isUserOverlayColor":true,"customGradient":"linear-gradient(120deg,#113355 0%,#eeaabb 100%)","dimRatio":70,"isDark":false,"tagName":"header"} --><header class="wp-block-cover is-light"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-70 has-background-dim has-background-gradient" style="background-color:#123456;background:linear-gradient(120deg,#113355 0%,#eeaabb 100%)"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>渐变封面</p><!-- /wp:paragraph --></div></header><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://example.org/video.mp4","backgroundType":"video","dimRatio":0,"focalPoint":{"x":0.3,"y":0.6}} --><div class="wp-block-cover"><video class="wp-block-cover__video-background intrinsic-ignore" autoplay muted loop playsinline src="https://example.org/video.mp4" poster="https://old.example/poster.png?x=1&amp;y=2" data-object-fit="cover"></video><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>视频盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://example.org/repeat.png","alt":"纹理","hasParallax":true,"isRepeated":true,"overlayColor":"accent","gradient":"vivid-cyan-blue-to-vivid-purple","dimRatio":30} --><div class="wp-block-cover has-parallax is-repeated"><div class="wp-block-cover__image-background has-parallax is-repeated" style="background-image:url(https://example.org/repeat.png)"></div><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
-            <!-- wp:cover {"useFeaturedImage":true} --><div class="wp-block-cover"><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
+            <!-- wp:cover {"useFeaturedImage":true,"customOverlayColor":"#eadfc9","isUserOverlayColor":false,"isDark":false,"dimRatio":50} --><div class="wp-block-cover is-light"><span aria-hidden="true" class="wp-block-cover__background has-background-dim" style="background-color:#eadfc9"></span><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://www.youtube.com/watch?v=abcdefghijk","dimRatio":50,"backgroundType":"embed-video","contentPosition":"bottom right"} --><div class="wp-block-cover has-custom-content-position is-position-bottom-right"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://www.youtube.com/watch?v=abcdefghijk</div></figure><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>YouTube 盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://vimeo.com/123456789","dimRatio":50,"backgroundType":"embed-video"} --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://vimeo.com/123456789</div></figure><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>Vimeo 盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
             <!-- wp:cover {"url":"https://unknown.example/watch/123?x=1&y=2","backgroundType":"embed-video","dimRatio":30} --><div class="wp-block-cover"><figure class="wp-block-cover__video-background wp-block-cover__embed-background wp-block-embed"><div class="wp-block-embed__wrapper">https://unknown.example/watch/123?x=1&amp;y=2</div></figure><div class="wp-block-cover__inner-container"><!-- wp:paragraph --><p>未知提供方盖字</p><!-- /wp:paragraph --></div></div><!-- /wp:cover -->
@@ -4771,10 +4771,15 @@ public sealed class TransferTests
         Assert.Equal(150, mapped.Blocks[0].GetInt32("media"));
         Assert.Equal("https://new.example/cover.png", mapped.Blocks[0].GetString("src"));
         Assert.Equal("100vh", mapped.Blocks[0].GetString("minHeight"));
+        Assert.True(mapped.Blocks[2].Attrs!.Value.GetProperty("isUserOverlayColor").GetBoolean());
         Assert.Equal("linear-gradient(120deg,#113355 0%,#eeaabb 100%)", mapped.Blocks[2].GetString("customOverlayGradient"));
         Assert.Equal("https://new.example/poster.png?x=1&y=2", mapped.Blocks[3].GetString("poster"));
         Assert.Equal("vivid-cyan-blue-to-vivid-purple", mapped.Blocks[4].GetString("overlayGradient"));
         Assert.Null(mapped.Blocks[4].GetString("gradient"));
+        Assert.True(mapped.Blocks[5].GetBoolean("useFeaturedImage"));
+        Assert.False(mapped.Blocks[5].Attrs!.Value.GetProperty("isUserOverlayColor").GetBoolean());
+        Assert.Equal("#eadfc9", mapped.Blocks[5].GetString("customOverlayColor"));
+        Assert.False(mapped.Blocks[5].GetBoolean("isDark", true));
         Assert.Equal(2, mapped.Blocks[0].Children.Count);
         Assert.Equal("core/group", mapped.Blocks[0].Children[1].Type);
         Assert.Equal("core/heading", Assert.Single(mapped.Blocks[0].Children[1].Children).Type);
@@ -4847,6 +4852,16 @@ public sealed class TransferTests
         Assert.Contains("wp-block-cover__gradient-background has-background-gradient has-vivid-cyan-blue-to-vivid-purple-gradient-background", html, StringComparison.Ordinal);
         Assert.Equal(1, CountOf(html, "wp-block-cover__gradient-background"));
         Assert.Contains("style=\"background-color:#123456;background:linear-gradient(120deg,#113355 0%,#eeaabb 100%)\"", html, StringComparison.Ordinal);
+        Assert.Equal(2, CountOf(html, "\"isUserOverlayColor\":"));
+        Assert.Contains("\"isUserOverlayColor\":true", html, StringComparison.Ordinal);
+        Assert.Contains("\"isUserOverlayColor\":false", html, StringComparison.Ordinal);
+        using (var savedMarkup = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html))
+        {
+            var featured = savedMarkup.QuerySelectorAll(".wp-block-cover")[5];
+            Assert.True(featured.ClassList.Contains("is-light"));
+            Assert.Equal("background-color:#eadfc9", featured.QuerySelector(".wp-block-cover__background")!.GetAttribute("style"));
+            Assert.Empty(featured.QuerySelectorAll("img"));
+        }
         Assert.Contains("background-position:50% 50%;background-image:url(https://example.org/repeat.png)", html, StringComparison.Ordinal);
         Assert.Contains("<strong>富文字</strong>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("np-cover", html, StringComparison.Ordinal);
@@ -4877,20 +4892,22 @@ public sealed class TransferTests
         var invalidPosterHtml = (await Export(invalidPoster.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.DoesNotContain("poster", invalidPosterHtml, StringComparison.Ordinal);
 
-        // 仅媒体 ID 的背景也须解析媒体库地址，视差分支不能依赖前台 CSS 的反向提取。
+        // 仅媒体 ID 的视差背景仍解析媒体库地址，特色图片封面则保持动态来源。
         var media = (await services.GetRequiredService<IMediaLibrary>().UploadAsync(new MediaUpload { FileName = "cover-id-only.png", Content = new MemoryStream(ApiClient.Pixel), Title = "仅 ID 封面", AuthorId = authorId }, Ct)).Item!;
         var mediaOnly = (await contents.SaveAsync(new ContentDraft("post")
         {
             Title = "媒体 ID 封面",
             Slug = "cover-id-only",
             AuthorId = authorId,
-            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/cover","attrs":{"media":{{ID}},"hasParallax":true,"align":"left"}}]}""".Replace("{{ID}}", media.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)),
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/cover","attrs":{"media":{{ID}},"hasParallax":true,"align":"left"}},{"type":"core/cover","attrs":{"useFeaturedImage":true,"src":"https://example.org/stale-featured.png"}}]}""".Replace("{{ID}}", media.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)),
         }, Ct)).Content!;
         var mediaHtml = (await Export(mediaOnly.Slug)).Descendants("item").Single().Element(content + "encoded")!.Value;
         Assert.Contains("\"url\":", mediaHtml, StringComparison.Ordinal);
         Assert.Contains("\"id\":" + media.Id.ToString(CultureInfo.InvariantCulture), mediaHtml, StringComparison.Ordinal);
         Assert.Contains("wp-block-cover alignleft has-parallax", mediaHtml, StringComparison.Ordinal);
         Assert.Contains("background-image:url(" + media.Url + ")", mediaHtml, StringComparison.Ordinal);
+        Assert.Contains("\"useFeaturedImage\":true", mediaHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("stale-featured.png", mediaHtml, StringComparison.Ordinal);
     }
 
     private static async Task VerifySpacersWxrAsync(IServiceProvider services, long? authorId)

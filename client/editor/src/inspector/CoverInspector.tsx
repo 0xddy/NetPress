@@ -34,23 +34,30 @@ export function CoverInspector({
   readonly beforeAdvanced?: ComponentChildren;
 }) {
   const [tab, setTab] = useState<"settings" | "styles">("settings");
-  const [media, setMedia] = useState<MediaInfo | null>(null);
+  const [loadedMedia, setMedia] = useState<MediaInfo | null>(null);
+  const [featuredId, setFeaturedId] = useState(store.canvas.featuredMediaId?.());
   const attrs = node.attrs;
   const bindings = bindingsOf(node);
   const id = String(attrs.id);
   const featured = attrs.useFeaturedImage === true;
   const embed = !featured && attrs.backgroundType === "embed-video";
-  const image = !embed && attrs.backgroundType !== "video";
-  const source = imageSource(attrs) || media?.url || "";
-  const hasBackground = featured
-    ? !!store.canvas.featuredMediaId?.()
-    : !!source || (typeof attrs.media === "number" && attrs.media > 0);
+  const image = featured || (!embed && attrs.backgroundType !== "video");
+  const mediaId = featured ? featuredId : attrs.media;
+  const media = loadedMedia?.id === mediaId ? loadedMedia : null;
+  const source = featured
+    ? (media ? variantOf(media, attrs.size).url : "")
+    : imageSource(attrs) || media?.url || "";
+  const hasBackground = !!source || (typeof mediaId === "number" && mediaId > 0);
+  useEffect(() => {
+    const update = () => setFeaturedId(store.canvas.featuredMediaId?.());
+    store.canvas.events.addEventListener("npe:featured-media", update);
+    return () => store.canvas.events.removeEventListener("npe:featured-media", update);
+  }, [store]);
   useEffect(() => {
     let cancelled = false;
-    setMedia(null);
-    if (!featured && typeof attrs.media === "number")
+    if (typeof mediaId === "number" && mediaId > 0)
       void store.media
-        .get(attrs.media)
+        .get(mediaId)
         .then((item) => {
           if (!cancelled) setMedia(item);
         })
@@ -60,7 +67,7 @@ export function CoverInspector({
     return () => {
       cancelled = true;
     };
-  }, [attrs.media, featured, store]);
+  }, [mediaId, store]);
   const disabled = (...names: string[]) =>
     !store.canvas.view.editable || names.some((key) => !!bindings[key]);
   const change = (patch: Readonly<Record<string, unknown>>) => {
@@ -70,7 +77,7 @@ export function CoverInspector({
   const point = attrs.focalPoint && typeof attrs.focalPoint === "object" ? attrs.focalPoint : {};
   const x = typeof point.x === "number" ? Math.max(0, Math.min(1, point.x)) : 0.5;
   const y = typeof point.y === "number" ? Math.max(0, Math.min(1, point.y)) : 0.5;
-  const focalDisabled = disabled("focalPoint") || attrs.hasParallax || attrs.isRepeated;
+  const focalDisabled = disabled("focalPoint");
   const setPoint = (left: number, top: number) =>
     change({
       focalPoint: {
@@ -102,29 +109,27 @@ export function CoverInspector({
       {tab === "settings" ? (
         <div role="tabpanel" id={settingsId} aria-labelledby={`${prefix}-tab-settings`}>
           <Box title={__("Cover.Settings")} sidebar={sidebar}>
-            {source && image && !featured && (
+            {(source || featured) && image && (
               <>
                 <ToggleControl
                   id={`${prefix}-parallax`}
                   label={__("Cover.FixedBackground")}
                   value={attrs.hasParallax === true}
-                  disabled={disabled("hasParallax", "isRepeated")}
+                  disabled={disabled("hasParallax") || (!attrs.hasParallax && disabled("focalPoint"))}
                   onChange={(value) =>
-                    change({ hasParallax: value, ...(value ? { isRepeated: false } : {}) })
+                    change({ hasParallax: value, ...(value ? { focalPoint: null } : {}) })
                   }
                 />
                 <ToggleControl
                   id={`${prefix}-repeated`}
                   label={__("Cover.RepeatedBackground")}
                   value={attrs.isRepeated === true}
-                  disabled={disabled("hasParallax", "isRepeated")}
-                  onChange={(value) =>
-                    change({ isRepeated: value, ...(value ? { hasParallax: false } : {}) })
-                  }
+                  disabled={disabled("isRepeated")}
+                  onChange={(value) => change({ isRepeated: value })}
                 />
               </>
             )}
-            {source && !featured && !embed && !attrs.hasParallax && !attrs.isRepeated && (
+            {source && !embed && (
               <>
                 <p>{__("Cover.FocalPoint")}</p>
                 {image && (
@@ -209,19 +214,19 @@ export function CoverInspector({
                 onChange={(value) => change({ alt: value })}
               />
             )}
-            {image && !featured && media && (
+            {image && media && (!featured || Object.keys(media.variants ?? {}).length > 0) && (
               <SelectControl
                 id={`${prefix}-cover-size`}
                 label={__("Cover.Resolution")}
                 value={attrs.size || "full"}
-                disabled={disabled("size", "src")}
+                disabled={featured ? disabled("size") : disabled("size", "src")}
                 options={[
                   ...Object.keys(media.variants ?? {})
                     .filter((value) => value !== "full")
                     .map((value) => ({ value, label: enumLabel("size", value) })),
                   { value: "full", label: __("Labels.FullSize") },
                 ]}
-                onChange={(size) => change({ size, src: variantOf(media, size).url })}
+                onChange={(size) => change(featured ? { size } : { size, src: variantOf(media, size).url })}
               />
             )}
           </Box>
@@ -259,7 +264,11 @@ export function CoverInspector({
                 prefix={prefix}
                 defaultOpacity={hasBackground ? 50 : 100}
                 disabled={disabled}
-                change={change}
+                change={(patch) => change(
+                  "overlayColor" in patch || "customOverlayColor" in patch
+                    ? { ...patch, isUserOverlayColor: true }
+                    : patch,
+                )}
               />
             }
           />

@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { __, setTranslations, type BindingEditorContext, type Block, type BlockTree } from "@netpress/editor-sdk";
-import { closeHistory, redo, undo } from "prosemirror-history";
+import { closeHistory, redo, undo, undoDepth } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -988,6 +988,7 @@ it("封面视频网址经过受信任解析，保留文字并支持重开、替�
           media: 5,
           src: "/old.png",
           useFeaturedImage: true,
+          dimRatio: 70,
           hasParallax: true,
           isRepeated: true,
           focalPoint: { x: 0.2, y: 0.3 },
@@ -1049,6 +1050,7 @@ it("封面视频网址经过受信任解析，保留文字并支持重开、替�
       src: "",
       backgroundType: "image",
       media: null,
+      dimRatio: 70,
     });
     expect(canvas.view.state.doc.firstChild!.textContent).toBe("保留文字");
     await restore(canvas);
@@ -1153,7 +1155,7 @@ it("空封面视频初始化段落，异步取消、切块、后加绑定与只�
   }
 });
 
-it("封面检查器固定与重复背景互斥，焦点和遮罩保存真实属性", async () => {
+it("封面检查器独立切换固定与重复背景，启用固定清除焦点，焦点和遮罩可继续编辑", async () => {
   const { canvas, ui, store, select } = await setupToolbar(BlockTools, undefined, {
     v: 1,
     blocks: [
@@ -1176,17 +1178,29 @@ it("封面检查器固定与重复背景互斥，焦点和遮罩保存真实属�
       inspector.querySelector<HTMLInputElement>(`#npe-cover-${suffix}`)!.click();
       await flush();
     };
+    const focalX = () => inspector.querySelector<HTMLInputElement>("#npe-cover-focal-x")!;
+    await fill(focalX(), "25");
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.25, y: 0.5 });
     await toggle("parallax");
-    expect(canvas.view.state.doc.firstChild!.attrs.hasParallax).toBe(true);
-    await toggle("repeated");
     expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
-      hasParallax: false,
-      isRepeated: true,
+      hasParallax: true,
+      isRepeated: false,
+      focalPoint: null,
     });
     await toggle("repeated");
-    const x = inspector.querySelector<HTMLInputElement>("#npe-cover-focal-x")!;
-    await fill(x, "25");
-    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.25, y: 0.5 });
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      hasParallax: true,
+      isRepeated: true,
+      focalPoint: null,
+    });
+    await fill(focalX(), "75");
+    expect(canvas.view.state.doc.firstChild!.attrs.focalPoint).toEqual({ x: 0.75, y: 0.5 });
+    await toggle("repeated");
+    expect(canvas.view.state.doc.firstChild!.attrs).toMatchObject({
+      hasParallax: true,
+      isRepeated: false,
+      focalPoint: { x: 0.75, y: 0.5 },
+    });
     await press(inspector, __("Cover.Styles"));
     await fill(inspector.querySelector<HTMLInputElement>("#npe-cover-dim")!, "30");
     expect(canvas.view.state.doc.firstChild!.attrs.dimRatio).toBe(30);
@@ -1230,6 +1244,148 @@ it("特色图封面通过添加媒体回退：取消不写，选图后单次撤�
     expect(canvas.view.state.doc.firstChild!.textContent).toBe("特色文字");
     undo(canvas.view.state, canvas.view.dispatch);
     expect(canvas.getTree()).toEqual(before);
+  } finally {
+    render(null, ui);
+    canvas.destroy();
+  }
+});
+
+it("特色图封面按透明度取色，换图忽略过期结果且保留新旧手选遮罩", async ({ onTestFinished }) => {
+  const older = mediaInfo(91);
+  const newer = mediaInfo(92);
+  const unreadable = mediaInfo(93);
+  const replacement = mediaInfo(94);
+  const pending = deferred<void>();
+  const decode = vi.fn(function (this: HTMLImageElement) {
+    const source = this.getAttribute("src");
+    if (source === older.url) return pending.promise;
+    if (source === unreadable.url) return Promise.reject(new DOMException("无法解码", "EncodingError"));
+    return Promise.resolve();
+  });
+  const originalDecode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "decode");
+  Object.defineProperty(HTMLImageElement.prototype, "decode", { configurable: true, value: decode });
+  onTestFinished(() => {
+    if (originalDecode) Object.defineProperty(HTMLImageElement.prototype, "decode", originalDecode);
+    else Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+  });
+  const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(3);
+  const height = vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(1);
+  const context = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => {
+    let source: string | null = null;
+    return {
+      drawImage(image: HTMLImageElement) { source = image.getAttribute("src"); },
+      getImageData() {
+        // 白色完全不透明，蓝色权重为其三分之一，透明绿像素无权重。
+        const pixels = source === newer.url
+          ? [255, 255, 255, 255, 0, 0, 255, 85, 0, 255, 0, 0]
+          : [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+        return { data: new Uint8ClampedArray(pixels) };
+      },
+    } as unknown as CanvasRenderingContext2D;
+  });
+  onTestFinished(() => {
+    width.mockRestore();
+    height.mockRestore();
+    context.mockRestore();
+  });
+
+  let featured: number | null = older.id;
+  const media = fakeMediaService({
+    items: { [older.id]: older, [newer.id]: newer, [unreadable.id]: unreadable, [replacement.id]: replacement },
+    picks: [[replacement]],
+  });
+  const { canvas, ui, select, store } = await setupToolbar(BlockTools, media, {
+    v: 1,
+    blocks: [
+      {
+        id: "cover",
+        type: "core/cover",
+        attrs: { src: "/original.png", dimRatio: 30 },
+        children: [{ id: "caption", type: "core/paragraph", attrs: { text: "封面说明" } }],
+      },
+      {
+        id: "manual",
+        type: "core/cover",
+        attrs: { useFeaturedImage: true, overlayColor: "ink", isUserOverlayColor: true, dimRatio: 20 },
+      },
+      {
+        id: "legacy",
+        type: "core/cover",
+        attrs: { useFeaturedImage: true, customOverlayColor: "#000000", dimRatio: 20 },
+      },
+    ],
+  }, CORE_BLOCKS, { featuredMediaId: () => featured });
+  const { view } = canvas;
+  const block = (id: string) => findById(view.state.doc, id)!.node;
+  const attrs = () => block("cover").attrs;
+  const changeFeatured = async (id: number | null) => {
+    featured = id;
+    canvas.events.dispatchEvent(new Event("npe:featured-media"));
+    store.notify();
+    await flush();
+  };
+  try {
+    store.setPalette({
+      colors: [{ slug: "ink", name: "墨色", value: "#000000" }],
+      spacing: [], fontSizes: [], fontFamilies: [],
+    });
+    await select("cover");
+    await press(ui, __("ImageReplace.Replace"));
+    const toggle = () => namedButton(imageReplacePanel(), __("Cover.UseFeatured"));
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    await press(imageReplacePanel(), __("Cover.UseFeatured"));
+    expect(attrs()).toMatchObject({ useFeaturedImage: true, src: "", media: null, dimRatio: 30 });
+    expect(decode.mock.contexts.map((image) => image.getAttribute("src"))).toEqual([
+      older.url, older.url, older.url,
+    ]);
+    expect(undoDepth(view.state)).toBe(1);
+
+    await changeFeatured(newer.id);
+    expect(attrs()).toMatchObject({
+      customOverlayColor: "#ddddff", isUserOverlayColor: false, isDark: false,
+    });
+    expect(view.dom.querySelector(".np-cover__media")?.getAttribute("src")).toBe(newer.url);
+    expect(block("manual").attrs).toMatchObject({
+      overlayColor: "ink", customOverlayColor: null, isUserOverlayColor: true, isDark: false,
+    });
+    expect(block("legacy").attrs).toMatchObject({
+      overlayColor: null, customOverlayColor: "#000000", isUserOverlayColor: true, isDark: false,
+    });
+    const current = canvas.getTree();
+    pending.resolve();
+    await flush();
+    expect(canvas.getTree()).toEqual(current);
+    expect(undoDepth(view.state)).toBe(1);
+
+    await changeFeatured(unreadable.id);
+    expect(attrs()).toMatchObject({ customOverlayColor: "#FFF", isDark: false });
+    await changeFeatured(null);
+    expect(attrs()).toMatchObject({ customOverlayColor: "#FFF", isDark: false });
+    await changeFeatured(newer.id);
+    expect(canvas.getTree()).toEqual(current);
+
+    await press(ui, __("ImageReplace.Replace"));
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    await press(imageReplacePanel(), __("ImageReplace.OpenLibrary"));
+    expect(attrs()).toMatchObject({
+      useFeaturedImage: false, src: replacement.url, media: replacement.id,
+      overlayColor: "ink", customOverlayColor: null, isDark: true, dimRatio: 30,
+    });
+    expect(undoDepth(view.state)).toBe(2);
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(current);
+    expect(undoDepth(view.state)).toBe(1);
+
+    await press(ui, __("ImageReplace.Replace"));
+    await press(imageReplacePanel(), __("ImageReplace.Reset"));
+    expect(attrs()).toMatchObject({
+      useFeaturedImage: false, src: "", media: null, dimRatio: 30,
+      overlayColor: null, customOverlayColor: null,
+    });
+    expect(block("cover").textContent).toBe("封面说明");
+    await restore(canvas);
+    expect(canvas.getTree()).toEqual(current);
+    expect(undoDepth(view.state)).toBe(1);
   } finally {
     render(null, ui);
     canvas.destroy();
@@ -1990,14 +2146,14 @@ async function setupToolbar(
   media: MediaService = fakeMediaService(),
   tree: BlockTree = DOC,
   definitions: readonly BlockDefinition[] = CORE_BLOCKS,
-  bindings?: Pick<CanvasOptions, "bindingForm" | "plugins">,
+  options?: Pick<CanvasOptions, "bindingForm" | "plugins" | "featuredMediaId">,
 ) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
   mounts.push(host, ui);
   const said: string[] = [];
-  const canvas = createCanvas(host, { ...bindings, definitions, tree, media });
+  const canvas = createCanvas(host, { ...options, definitions, tree, media });
   const store = createStore(canvas, null, media);
   const dispatch = canvas.view.props.dispatchTransaction!;
   canvas.view.setProps({

@@ -2,12 +2,16 @@ import { __ } from "@netpress/editor-sdk";
 import { colord } from "colord";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
+import { bindingsOf } from "../../bindings/service";
 import type { MediaInfo } from "../../media/service";
+import { normalizeBackgroundImage } from "../../schema/background";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { layoutStyle } from "../../schema/layout";
-import { coverBackground, coverOverlay, coverPosition, coverTag } from "../../schema/cover";
-import { setCoverBackground } from "../cover";
+import { coverBackground, coverOverlay, coverPosition, coverSolid, coverTag } from "../../schema/cover";
+import { findById } from "../../serialize/ids";
+import { setCoverBackground, setCoverFeaturedImage } from "../cover";
+import { coverColorProjection, coverIsDark, coverOverlayIsManual, sampleCoverColor } from "../cover-color";
 import { el, fileInput, placeholderBox } from "./chrome";
 import { canvasPalette, duotonePaletteChanged, imageDuotone } from "./image-duotone";
 import type { ViewContext } from "./types";
@@ -20,6 +24,13 @@ export class CoverView implements NodeView {
   private readonly input: HTMLInputElement;
   private asset: MediaInfo | null = null;
   private mediaId = 0;
+  private mediaRequest = 0;
+  private mediaPending = false;
+  private colorSource: string | null = null;
+  private colorRequest = 0;
+  private sampledColor: string | null = null;
+  private directColor = false;
+  private directAutoColor = false;
   private embedSource = "";
   private frame: HTMLIFrameElement | null = null;
   private wrapperClasses: string[] = [];
@@ -84,6 +95,47 @@ export class CoverView implements NodeView {
     if (this.node.attrs.useFeaturedImage) this.refresh();
   };
 
+  private syncColor(source: string | null): void {
+    if (source !== this.colorSource) {
+      this.colorSource = source;
+      this.sampledColor = null;
+      const request = ++this.colorRequest;
+      if (source !== null)
+        void sampleCoverColor(this.dom.ownerDocument, source).then((color) => {
+          if (this.destroyed || request !== this.colorRequest) return;
+          this.sampledColor = color;
+          this.applyColor();
+        });
+    } else if (source !== null && this.sampledColor) {
+      queueMicrotask(() => this.applyColor());
+    }
+  }
+
+  private applyColor(): void {
+    const background = this.sampledColor;
+    if (!background || this.destroyed || !this.view.editable) return;
+    const target = findById(this.view.state.doc, String(this.node.attrs.id));
+    if (!target || target.node !== this.node) return;
+    const { attrs } = this.node;
+    const bindings = bindingsOf(this.node);
+    const palette = canvasPalette(this.context.events);
+    const manual = coverOverlayIsManual(attrs);
+    const automatic = !manual && (attrs.useFeaturedImage || this.directAutoColor);
+    const canSetColor = automatic && !bindings.overlayColor && !bindings.customOverlayColor && !bindings.isUserOverlayColor;
+    const solid = canSetColor ? background : coverSolid(attrs, palette);
+    const preset = canSetColor ? palette?.colors.find(({ value }) => value === background) : undefined;
+    const patch: Record<string, unknown> = {
+      ...(canSetColor ? { overlayColor: preset?.slug ?? null, customOverlayColor: preset ? null : background } : {}),
+      ...(attrs.useFeaturedImage && !bindings.isUserOverlayColor ? { isUserOverlayColor: manual } : {}),
+      ...(bindings.isDark ? {} : { isDark: coverIsDark(attrs.dimRatio, solid, background) }),
+    };
+    const tr = this.view.state.tr;
+    for (const [key, value] of Object.entries(patch))
+      if (attrs[key] !== value) tr.setNodeAttribute(target.pos, key, value);
+    if (tr.docChanged)
+      this.view.dispatch(tr.setMeta("addToHistory", false).setMeta(coverColorProjection, true));
+  }
+
   private syncEmbed(source: string): void {
     if (this.embedSource === source) return;
     this.embedSource = source;
@@ -127,17 +179,18 @@ export class CoverView implements NodeView {
     if (this.mediaId !== id) {
       this.mediaId = id;
       this.asset = null;
+      this.mediaPending = id > 0;
+      const request = ++this.mediaRequest;
       if (id > 0)
         void this.context.media
           .get(id)
+          .catch(() => null)
           .then((item) => {
-            if (!this.destroyed && this.mediaId === id) {
+            if (!this.destroyed && this.mediaRequest === request) {
               this.asset = item;
+              this.mediaPending = false;
               this.refresh();
             }
-          })
-          .catch(() => {
-            /* 媒体地址如仍有效，继续展示已保存的背景。 */
           });
     }
     const wrapper = wrapperAttrs(this.definition, a);
@@ -174,6 +227,13 @@ export class CoverView implements NodeView {
     );
     for (const child of Array.from(this.surface.children)) if (child !== this.frame) child.remove();
     const palette = canvasPalette(this.context.events);
+    const source = (!featured && a.src) || this.asset?.variants?.[a.size]?.url || this.asset?.url;
+    const needsColor = featured ? !!this.context.featuredMediaId : this.directColor;
+    this.syncColor(
+      needsColor && (source || !this.mediaPending)
+        ? ((featured || a.backgroundType === "image") && normalizeBackgroundImage({ url: source })?.url) || ""
+        : null,
+    );
     if (this.empty) {
       const actions = [];
       if (this.context.media.canUpload)
@@ -187,14 +247,10 @@ export class CoverView implements NodeView {
       if (this.context.featuredMediaId)
         actions.push({
           label: __("Cover.UseFeatured"),
-          onClick: () =>
-            this.apply({
-              useFeaturedImage: true,
-              src: "",
-              media: null,
-              backgroundType: "image",
-              dimRatio: 50,
-            }),
+          onClick: () => {
+            const command = setCoverFeaturedImage(String(this.node.attrs.id), true);
+            if (command(this.view.state, this.view.dispatch, this.view)) this.view.focus();
+          },
         });
       const box = placeholderBox({
         icon: "cover",
@@ -219,6 +275,7 @@ export class CoverView implements NodeView {
           this.apply({
             overlayColor: preset.slug,
             customOverlayColor: null,
+            isUserOverlayColor: true,
             dimRatio: 100,
             isDark: color.isDark(),
           });
@@ -228,12 +285,7 @@ export class CoverView implements NodeView {
       this.surface.appendChild(box);
       return;
     }
-    const stored = featured ? "" : a.src;
-    const spec = coverBackground(
-      a,
-      stored || this.asset?.variants?.[a.size]?.url || this.asset?.url,
-      featured ? (this.asset?.alt ?? "") : (a.alt ?? ""),
-    );
+    const spec = coverBackground(a, source, featured ? (this.asset?.alt ?? "") : (a.alt ?? ""));
     if (spec) {
       const background = DOMSerializer.renderSpec(this.dom.ownerDocument, spec).dom as HTMLElement;
       if (background instanceof HTMLImageElement) background.draggable = false;
@@ -278,7 +330,8 @@ export class CoverView implements NodeView {
         alt: item.alt,
         backgroundType: item.mimeType.startsWith("video/") ? "video" : "image",
         useFeaturedImage: false,
-        dimRatio: 50,
+        isUserOverlayColor: coverOverlayIsManual(this.node.attrs),
+        dimRatio: this.node.attrs.dimRatio === 100 ? 50 : this.node.attrs.dimRatio,
       });
     } catch (error) {
       if (!this.destroyed && request === this.generation)
@@ -290,6 +343,29 @@ export class CoverView implements NodeView {
       return false;
     const before = this.empty,
       changed = next.attrs !== this.node.attrs;
+    const previous = this.node.attrs;
+    const attrs = next.attrs;
+    const mediaChanged = previous.useFeaturedImage !== attrs.useFeaturedImage ||
+      previous.backgroundType !== attrs.backgroundType || previous.src !== attrs.src ||
+      previous.media !== attrs.media;
+    if (attrs.useFeaturedImage) {
+      this.directColor = false;
+      this.directAutoColor = false;
+    } else {
+      if (mediaChanged || (attrs.isUserOverlayColor === false && previous.isUserOverlayColor !== false)) {
+        this.directAutoColor = attrs.isUserOverlayColor === false &&
+          attrs.backgroundType !== "embed-video" && !!(attrs.src || attrs.media);
+        this.directColor = this.directAutoColor || attrs.isUserOverlayColor === true;
+      }
+      if (previous.dimRatio !== attrs.dimRatio ||
+        (attrs.isUserOverlayColor === true && (
+          previous.isUserOverlayColor !== true || previous.overlayColor !== attrs.overlayColor ||
+          previous.customOverlayColor !== attrs.customOverlayColor
+        )))
+        this.directColor = true;
+      if (previous.useFeaturedImage && !attrs.src && !attrs.media && !coverOverlayIsManual(attrs))
+        this.directColor = false;
+    }
     this.node = next;
     if (before !== this.empty) this.generation++;
     if (changed || before !== this.empty) this.refresh();

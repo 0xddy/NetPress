@@ -137,7 +137,7 @@ it("封面在同一叠加层编辑纯色和渐变，并独立重置不透明度�
     await key(gradientTab(), "Home");
     await click('button[aria-label="Ink"]');
     expect(node().attrs).toMatchObject({
-      overlayColor: "ink", isDark: true, customOverlayGradient: before.customOverlayGradient,
+      overlayColor: "ink", isUserOverlayColor: true, isDark: true, customOverlayGradient: before.customOverlayGradient,
     });
     const clear = [...document.querySelectorAll<HTMLButtonElement>(".npe-cover-color__popover button")]
       .find((button) => button.textContent === __("RefControl.Clear"))!;

@@ -25,6 +25,7 @@ export function ImageReplaceMenu({
   showCurrentURL = true,
   showReset = true,
   embedVideo,
+  featuredToggle,
 }: {
   readonly props: SegmentProps;
   readonly replacement?: (id: string, value: ImageReplacement) => Command;
@@ -37,6 +38,7 @@ export function ImageReplaceMenu({
   readonly showReset?: boolean;
   /** 仅封面传入真实的视频网址流程，普通图片不显示此入口。 */
   readonly embedVideo?: (() => void) | undefined;
+  readonly featuredToggle?: { readonly checked: boolean; readonly command: Command } | undefined;
 }) {
   const { media, canvas } = props.store;
   const commandFor =
@@ -83,6 +85,7 @@ export function ImageReplaceMenu({
     return JSON.stringify([
       bindings,
       node.attrs.media,
+      node.attrs.useFeaturedImage,
       bindings.src ? source?.read() : imageSource(node.attrs),
       source?.isCleared(),
     ]);
@@ -380,12 +383,27 @@ export function ImageReplaceMenu({
                   {__("Cover.EmbedVideoURL")}
                 </Button>
               )}
+              {featuredToggle && (
+                <Button
+                  role="menuitemcheckbox"
+                  aria-checked={featuredToggle.checked}
+                  disabled={!editable || !props.can(featuredToggle.command)}
+                  onClick={() => {
+                    props.run(featuredToggle.command);
+                    close();
+                    canvas.view.focus();
+                  }}
+                >
+                  {__("Cover.UseFeatured")}
+                  <WpIcon name="post-featured-image" />
+                </Button>
+              )}
               {showReset && !adding && (
                 <Button
                   role="menuitem"
                   disabled={
                     !editable ||
-                    (!url && !mediaId) ||
+                    (!url && !mediaId && !featuredToggle?.checked) ||
                     typeof id !== "string" ||
                     !props.can(commandFor(id, { kind: "reset" }))
                   }

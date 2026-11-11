@@ -9,7 +9,8 @@ import { Popover } from "../app/components/Popover";
 import { bindingsOf } from "../bindings/service";
 import { setBlockMarkup } from "../canvas/blocks";
 import { safeAddress } from "../canvas/figure-html";
-import { setCoverBackground } from "../canvas/cover";
+import { setCoverBackground, setCoverFeaturedImage } from "../canvas/cover";
+import { coverIsDark, coverOverlayIsManual, emptyCoverColor } from "../canvas/cover-color";
 import type { ImageReplacement } from "../canvas/image-replace";
 import type { CropAsset } from "../media/image-editor";
 import { variantOf, type EmbedInfo } from "../media/service";
@@ -54,15 +55,20 @@ export function replaceCover(id: string, replacement: ImageReplacement): Command
   return (state, dispatch, view) => {
     const found = findById(state.doc, id);
     if (!found) return false;
+    const attrs = found.node.attrs;
+    const manual = coverOverlayIsManual(attrs);
+    const dimRatio = !imageSource(attrs) && attrs.dimRatio === 100 ? 50 : attrs.dimRatio;
     let patch: Record<string, unknown>;
     if (replacement.kind === "reset") {
       patch = {
         src: "",
         media: null,
-        alt: null,
-        size: null,
         backgroundType: "image",
-        dimRatio: 100,
+        focalPoint: null,
+        hasParallax: false,
+        isRepeated: false,
+        ...(manual ? {} : { overlayColor: null, customOverlayColor: null }),
+        isDark: coverIsDark(attrs.dimRatio, manual ? attrs.customOverlayColor : null, emptyCoverColor),
       };
     } else if (replacement.kind === "url") {
       if (!safeAddress(replacement.url)) return false;
@@ -71,21 +77,26 @@ export function replaceCover(id: string, replacement: ImageReplacement): Command
         media: null,
         size: null,
         backgroundType: "image",
-        dimRatio: 50,
+        dimRatio,
+        focalPoint: null,
       };
     } else {
       const item = replacement.item;
       if (!item.mimeType.startsWith("image/") && !item.mimeType.startsWith("video/")) return false;
+      const image = item.mimeType.startsWith("image/");
+      const size = image && typeof attrs.size === "string" && item.variants?.[attrs.size] ? attrs.size : "full";
       patch = {
-        src: item.url,
+        src: variantOf(item, size).url,
         media: item.id,
-        alt: found.node.attrs.alt || item.alt,
-        size: "full",
-        backgroundType: item.mimeType.startsWith("video/") ? "video" : "image",
-        dimRatio: 50,
+        alt: attrs.alt || item.alt,
+        size,
+        backgroundType: image ? "image" : "video",
+        dimRatio,
+        focalPoint: null,
       };
     }
     patch.useFeaturedImage = false;
+    if (replacement.kind !== "reset" || manual) patch.isUserOverlayColor = manual;
     if (!coverPatch(id, patch)(state)) return false;
     return replacement.kind === "reset"
       ? coverPatch(id, patch)(state, dispatch, view)
@@ -110,7 +121,7 @@ export function replaceCoverEmbed(id: string, embed: EmbedInfo): Command {
       alt: null,
       size: null,
       dimRatio:
-        imageSource(found.node.attrs) || found.node.attrs.media ? found.node.attrs.dimRatio : 50,
+        !imageSource(found.node.attrs) && found.node.attrs.dimRatio === 100 ? 50 : found.node.attrs.dimRatio,
     };
     if (!coverPatch(id, patch)(state, undefined, view)) return false;
     return setCoverBackground(id, patch)(state, dispatch, view);
@@ -242,7 +253,11 @@ function syncCover(id: string, source: CropAsset, saved: CropAsset): Command {
       return false;
     const size = found.node.attrs.size;
     const image = variantOf(saved, typeof size === "string" ? size : undefined);
-    const patch: Record<string, unknown> = { media: saved.id, src: image.url };
+    const patch: Record<string, unknown> = {
+      media: saved.id,
+      src: image.url,
+      isUserOverlayColor: coverOverlayIsManual(found.node.attrs),
+    };
     if (size && size !== "full" && !saved.variants?.[size]) patch.size = "full";
     if (!found.node.attrs.alt || found.node.attrs.alt === source.alt) patch.alt = saved.alt;
     return coverPatch(id, patch, source.id)(state, dispatch, view);
@@ -260,6 +275,8 @@ export function CoverSegment(props: SegmentProps) {
   const full = attrs.minHeight === "100vh" && (ratio === null || ratio === "auto");
   const restoredHeight = previousHeight.current === "100vh" ? null : previousHeight.current;
   const hasMedia = !!(imageSource(attrs) || attrs.media);
+  const featured = attrs.useFeaturedImage === true;
+  const hasFeatured = !!props.store.canvas.featuredMediaId?.();
   const image = attrs.backgroundType === "image" && !attrs.useFeaturedImage;
   const [videoDialog, setVideoDialog] = useState(false);
   useLayoutEffect(() => setVideoDialog(false), [id]);
@@ -361,13 +378,17 @@ export function CoverSegment(props: SegmentProps) {
           replacement={replaceCover}
           mimePrefixes={["image/", "video/"]}
           label={
-            (attrs.useFeaturedImage ? !props.store.canvas.featuredMediaId?.() : !hasMedia)
+            (featured ? !hasFeatured : !hasMedia)
               ? __("Cover.AddMedia")
               : __("ImageReplace.Replace")
           }
           embedVideo={() => setVideoDialog(true)}
-          showCurrentURL={!attrs.useFeaturedImage && attrs.backgroundType !== "embed-video"}
-          showReset={!attrs.useFeaturedImage}
+          featuredToggle={props.store.canvas.featuredMediaId ? {
+            checked: featured,
+            command: setCoverFeaturedImage(id, !featured),
+          } : undefined}
+          showCurrentURL={!featured && attrs.backgroundType !== "embed-video"}
+          showReset={featured ? hasFeatured : hasMedia}
         />
       }
       {videoDialog && (

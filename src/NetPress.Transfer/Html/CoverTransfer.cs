@@ -66,6 +66,8 @@ internal static partial class CoverTransfer
         }
         if (Flag(source?["isDark"]) == false)
             result["isDark"] = false;
+        if (Flag(source?["isUserOverlayColor"]) is { } manualOverlay)
+            result["isUserOverlayColor"] = manualOverlay;
         if (Number(source?["dimRatio"]) is >= 0 and <= 100 and var ratio)
             result["dimRatio"] = (int)ratio;
         if (Text(source?["contentPosition"]) is { } position && Positions.Contains(position, StringComparer.Ordinal) && position != "center center")
@@ -134,7 +136,7 @@ internal static partial class CoverTransfer
             wp["id"] = id;
         if (block.GetString("alt") is { Length: > 0 } alt)
             wp["alt"] = alt;
-        foreach (var key in new[] { "useFeaturedImage", "hasParallax", "isRepeated", "isDark", "backgroundType", "size", "contentPosition", "focalPoint", "overlayColor", "customOverlayColor" })
+        foreach (var key in new[] { "useFeaturedImage", "hasParallax", "isRepeated", "isDark", "backgroundType", "size", "contentPosition", "focalPoint", "overlayColor", "customOverlayColor", "isUserOverlayColor" })
         {
             if (native[key] is { } value)
                 wp[key == "size" ? "sizeSlug" : key] = value.DeepClone();

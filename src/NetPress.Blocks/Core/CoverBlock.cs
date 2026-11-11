@@ -104,14 +104,16 @@ public sealed class CoverBlock : BlockRenderer
         var ratio = Math.Clamp(block.GetInt32("dimRatio", 100), 0, 100);
         var opacity = Math.Floor(ratio / 10d + .5) / 10d;
         html.Append("<span aria-hidden=\"true\" class=\"np-cover__overlay\" style=\"opacity:").Append(opacity.ToString(CultureInfo.InvariantCulture));
-        var hasOverlayColor = BlockDuotone.TryColor(overlay, out var color);
-        if (hasOverlayColor)
-            html.Append(";background-color:").Append(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
         var gradient = block.GetString("customOverlayGradient");
         var preset = block.GetString("overlayGradient");
         if (!BlockGradient.IsValid(gradient) && !string.IsNullOrWhiteSpace(preset))
             gradient = palette?.Gradients.FirstOrDefault(item => item.Slug == preset)?.Value;
         var hasGradient = gradient is not null && BlockGradient.IsValid(gradient);
+        // WordPress 保存的渐变会覆盖自动取色，旧封面手选的叠色继续保留。
+        var gradientReplacesColor = !block.GetBoolean("isUserOverlayColor", true) && (hasGradient || !string.IsNullOrWhiteSpace(preset));
+        var hasOverlayColor = BlockDuotone.TryColor(overlay, out var color) && !gradientReplacesColor;
+        if (hasOverlayColor)
+            html.Append(";background-color:").Append(CultureInfo.InvariantCulture, $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
         if (!hasOverlayColor && (hasGradient || !string.IsNullOrWhiteSpace(preset)))
             html.Append(";background-color:transparent");
         if (hasGradient)

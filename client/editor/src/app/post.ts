@@ -124,6 +124,8 @@ export interface PostStore {
   markBodyChanged(historyBody?: BlockTree): void;
   /** 自动生成旧公式的 MathML 同步比较基线，不制造作者改动。 */
   applyMathProjection?(body: BlockTree): void;
+  /** 没有作者正文改动时，吸收封面自动派生的遮罩和明暗。 */
+  applyCoverProjection?(body: BlockTree): boolean;
   markFieldsChanged(values: FieldFormValues): boolean;
   isDirty(): boolean;
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
@@ -407,6 +409,11 @@ export function createPostStore(options: PostStoreOptions): PostStore {
     },
     applyMathProjection(body) {
       savedBody = applyInitialMathProjection(savedBody, body);
+    },
+    applyCoverProjection(body) {
+      if (state.bodyDirty || state.saving) return false;
+      savedBody = body;
+      return true;
     },
     markFieldsChanged(values) {
       const dirty = !savedFormValues || !sameFieldFormValues(values, savedFormValues);

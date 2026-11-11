@@ -5,6 +5,7 @@ import { imageSource, nodeName } from "../schema/schema";
 import { findById, newId } from "../serialize/ids";
 import { allowsBlockTypes } from "./allowed-blocks";
 import { setBlockMarkup } from "./blocks";
+import { coverIsDark, coverOverlayIsManual, emptyCoverColor } from "./cover-color";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 
 /** 把图片转成真正的封面，将富文本说明作为第一个子段落，单次撤销恢复原图。 */
@@ -58,6 +59,27 @@ export function imageToCover(id: string): Command {
       dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)).scrollIntoView());
     }
     return true;
+  };
+}
+
+/** 在封面媒体工具栏和空白占位器之间共享特色图片切换。 */
+export function setCoverFeaturedImage(id: string, enabled: boolean): Command {
+  return (state, dispatch, view) => {
+    const target = findById(state.doc, id);
+    if (!target || target.node.type.name !== nodeName("core/cover")) return false;
+    const attrs = target.node.attrs;
+    const manual = coverOverlayIsManual(attrs);
+    const dimRatio = attrs.dimRatio === 100 ? 50 : attrs.dimRatio;
+    return setCoverBackground(id, {
+      useFeaturedImage: enabled,
+      src: "",
+      media: null,
+      backgroundType: "image",
+      dimRatio,
+      isUserOverlayColor: manual,
+      ...(enabled || manual ? {} : { overlayColor: null, customOverlayColor: null }),
+      isDark: coverIsDark(dimRatio, manual ? attrs.customOverlayColor : emptyCoverColor, emptyCoverColor),
+    })(state, dispatch, view);
   };
 }
 

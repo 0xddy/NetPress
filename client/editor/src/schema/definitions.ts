@@ -761,6 +761,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       dimRatio: { type: "integer", min: 0, max: 100, default: 100 },
       overlayColor: { type: "string" },
       customOverlayColor: { type: "string" },
+      isUserOverlayColor: { type: "boolean" },
       overlayGradient: { type: "string" },
       customOverlayGradient: { type: "string" },
       isDark: { type: "boolean", default: true },

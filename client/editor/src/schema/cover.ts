@@ -6,6 +6,12 @@ import { parseGradient } from "./gradient";
 
 type Attrs = Readonly<Record<string, unknown>>;
 
+export function coverSolid(attrs: Attrs, palette?: ThemePalette): unknown {
+  return attrs.overlayColor
+    ? palette?.colors.find((preset) => preset.slug === attrs.overlayColor)?.value
+    : attrs.customOverlayColor;
+}
+
 export function coverTag(attrs: Attrs): string {
   const tag = attrs.tagName;
   return typeof tag === "string" &&
@@ -24,9 +30,7 @@ export function coverPosition(attrs: Attrs): string {
 export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
   const ratio = Math.min(100, Math.max(0, typeof attrs.dimRatio === "number" ? attrs.dimRatio : 100));
   const opacity = Math.round(ratio / 10) / 10;
-  const color = attrs.overlayColor
-    ? palette?.colors.find((p) => p.slug === attrs.overlayColor)?.value
-    : attrs.customOverlayColor;
+  const color = coverSolid(attrs, palette);
   const gradient = typeof attrs.customOverlayGradient === "string" && parseGradient(attrs.customOverlayGradient)
     ? attrs.customOverlayGradient
     : palette?.gradients?.find((p) => p.slug === attrs.overlayGradient)?.value;

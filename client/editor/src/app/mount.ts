@@ -12,6 +12,7 @@ import { nodeName } from "../schema/schema";
 import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas } from "../canvas/create";
+import { coverColorProjection } from "../canvas/cover-color";
 import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly, navigationMenus } from "../navigation-menus";
@@ -173,7 +174,10 @@ export function startApp(
       if (isInitialMathProjection(transaction)) {
         post?.applyMathProjection?.(canvas.getTree());
       } else if (transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
-        post?.markBodyChanged(isHistoryTransaction(transaction) ? canvas.getTree() : undefined);
+        const coverProjection = transaction.getMeta(coverColorProjection) === true;
+        const body = coverProjection || isHistoryTransaction(transaction) ? canvas.getTree() : undefined;
+        if (coverProjection && body && post?.applyCoverProjection?.(body)) return;
+        post?.markBodyChanged(body);
         autosave.current?.markChanged();
         schedulePreview();
       }
