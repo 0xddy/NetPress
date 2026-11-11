@@ -34,7 +34,8 @@ public sealed partial class LocalizationTests
         Assert.DoesNotContain("Dashboard", VisibleText(dashboard.Body), StringComparison.Ordinal);
         // 中英文都提供按模块组织的客户端资源。
         Assert.Contains("<script type=\"application/json\" id=\"np-i18n\" nonce=\"", dashboard.Body, StringComparison.Ordinal);
-        AssertClientTranslations(dashboard.Body, "zh-CN", "保存", "区块移动会与所涉及的模板部件一起保存。");
+        AssertClientTranslations(dashboard.Body, "zh-CN", "保存", "区块移动会与所涉及的模板部件一起保存。",
+            galleryNavigation: ("导航按钮类型", "图标", "文本", "两者"));
         await AssertCapabilityDescriptionsAsync(site, "新建文章");
 
         var lost = await site.GetAsync("/account/lost-password", null, Ct);
@@ -49,7 +50,8 @@ public sealed partial class LocalizationTests
         Assert.Contains("<html lang=\"en-US\"", english.Body, StringComparison.Ordinal);
         Assert.Contains("Dashboard", english.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("仪表盘", VisibleText(english.Body), StringComparison.Ordinal);
-        AssertClientTranslations(english.Body, "en-US", "Save", "The block move will be saved with the affected template parts.");
+        AssertClientTranslations(english.Body, "en-US", "Save", "The block move will be saved with the affected template parts.",
+            galleryNavigation: ("Navigation button type", "Icon", "Text", "Both"));
         await AssertCapabilityDescriptionsAsync(site, "Add New Posts");
 
         // 前台核心模板：主题翻译表里没有的词落到核心翻译表；主题自己有的（Aurora 的 en.json）仍以主题为准
@@ -288,7 +290,8 @@ public sealed partial class LocalizationTests
     }
 
     /// <summary>解析真实页面的客户端资源，不依赖 JSON 转义和属性顺序。</summary>
-    private static void AssertClientTranslations(string html, string locale, string save, string linkedMove)
+    private static void AssertClientTranslations(string html, string locale, string save, string linkedMove,
+        (string NavigationType, string Icon, string Text, string Both) galleryNavigation)
     {
         var match = ClientTranslationsPattern().Match(html);
         Assert.True(match.Success, "页面上没有 np-i18n");
@@ -300,6 +303,10 @@ public sealed partial class LocalizationTests
         var messages = core.GetProperty("messages");
         Assert.Equal(save, messages.GetProperty("Common.Save").GetString());
         Assert.Equal(linkedMove, messages.GetProperty("TemplateWorkbench.LinkedMove").GetString());
+        Assert.Equal(galleryNavigation.NavigationType, messages.GetProperty("GalleryLink.NavigationType").GetString());
+        Assert.Equal(galleryNavigation.Icon, messages.GetProperty("GalleryLink.Icon").GetString());
+        Assert.Equal(galleryNavigation.Text, messages.GetProperty("GalleryLink.Text").GetString());
+        Assert.Equal(galleryNavigation.Both, messages.GetProperty("GalleryLink.Both").GetString());
         Assert.Equal(JsonValueKind.Object, core.GetProperty("plurals").ValueKind);
     }
 

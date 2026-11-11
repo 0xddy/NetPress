@@ -9,6 +9,18 @@
   const triggers = new Set();
   const groups = new Map();
   const format = (pattern, ...values) => pattern.replace(/\{(\d+)\}/g, (_, index) => values[index]);
+  const icon = (size, drawing) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", size);
+    svg.setAttribute("height", size);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", drawing);
+    svg.append(path);
+    return svg;
+  };
   const positionTrigger = (trigger) => {
     const image = trigger.parentElement.querySelector(":scope > img");
     if (!image) return;
@@ -44,7 +56,6 @@
     groups.get(gallery).push(trigger);
   }
   for (const [gallery, buttons] of groups) {
-    if (buttons.length < 2) continue;
     buttons.forEach((button, index) => button.setAttribute("aria-label", format(gallery.dataset.enlargeLabel, index + 1, buttons.length)));
   }
   if (activeDialog && !activeSource?.isConnected) activeDialog.close();
@@ -62,12 +73,15 @@
     const gallery = source.closest("figure[data-np-gallery-nav]");
     const slides = groups.get(gallery) || [];
     let current = slides.indexOf(source);
+    const mode = gallery?.dataset.npGalleryNav ?? "icon";
+    const showText = mode !== "icon";
+    const showIcon = mode !== "text";
     const dialog = document.createElement("dialog");
     activeDialog = dialog;
     activeSource = source;
     dialog.className = "np-image-lightbox";
+    dialog.dataset.galleryControls = mode;
     dialog.tabIndex = -1;
-    dialog.setAttribute("aria-label", source.dataset.dialogLabel);
     const image = document.createElement("img");
     image.className = "np-image-lightbox__image";
     image.alt = original.alt;
@@ -79,30 +93,39 @@
     const close = document.createElement("button");
     close.className = "np-image-lightbox__close";
     close.type = "button";
-    close.setAttribute("aria-label", source.dataset.closeLabel);
-    // 参考站的 20px 关闭图标；所有文案使用服务端翻译。
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "20");
-    svg.setAttribute("height", "20");
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
-    const path = document.createElementNS(svg.namespaceURI, "path");
-    path.setAttribute("d", "m13.06 12 6.47-6.47-1.06-1.06L12 10.94 5.53 4.47 4.47 5.53 10.94 12l-6.47 6.47 1.06 1.06L12 13.06l6.47 6.47 1.06-1.06L13.06 12Z");
-    svg.append(path);
-    close.append(svg);
-    dialog.append(close, image);
+    if (showIcon) close.append(icon("20", "m13.06 12 6.47-6.47-1.06-1.06L12 10.94 5.53 4.47 4.47 5.53 10.94 12l-6.47 6.47 1.06 1.06L12 13.06l6.47 6.47 1.06-1.06L13.06 12Z"));
+    if (showText) close.append(source.dataset.closeLabel);
+    else close.setAttribute("aria-label", source.dataset.closeLabel);
+    const status = document.createElement("div");
+    status.className = "screen-reader-text";
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("aria-atomic", "true");
+    dialog.append(close, image, status);
     const controls = [close];
-    const updateLabel = () => dialog.setAttribute("aria-label", original.alt
-      ? format(gallery.dataset.enlargedAltLabel, current + 1, slides.length, original.alt)
-      : format(gallery.dataset.enlargedLabel, current + 1, slides.length));
+    const updateLabel = () => {
+      let label = source.dataset.dialogLabel;
+      if (current >= 0) {
+        label = original.alt
+          ? format(gallery.dataset.enlargedAltLabel, current + 1, slides.length, original.alt)
+          : format(gallery.dataset.enlargedLabel, current + 1, slides.length);
+      }
+      dialog.setAttribute("aria-label", label);
+      status.textContent = label;
+    };
+    updateLabel();
     const navigate = (direction) => {
       if (closing || slides.length < 2) return;
       animation?.cancel();
       original.classList.remove("np-image__lightbox-source");
       current = (current + direction + slides.length) % slides.length;
       const selected = slides[current];
-      original = selected.parentElement.querySelector(":scope > img");
+      const nextImage = selected.isConnected && selected.parentElement.querySelector(":scope > img");
+      if (!nextImage) {
+        dialog.close();
+        return;
+      }
+      original = nextImage;
+      activeSource = selected;
       image.alt = original.alt;
       image.src = selected.dataset.fullSrc;
       const style = getComputedStyle(original);
@@ -113,27 +136,13 @@
       layout();
     };
     if (slides.length > 1) {
-      updateLabel();
       for (const [step, name, label] of [[-1, "prev", gallery.dataset.previousLabel], [1, "next", gallery.dataset.nextLabel]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "np-image-lightbox__nav is-" + name;
-        button.setAttribute("aria-label", label);
-        if (gallery.dataset.npGalleryNav !== "text") {
-          const icon = document.createElementNS(svg.namespaceURI, "svg");
-          icon.setAttribute("viewBox", "0 0 24 24");
-          icon.setAttribute("width", "24");
-          icon.setAttribute("height", "24");
-          icon.setAttribute("aria-hidden", "true");
-          const arrow = document.createElementNS(svg.namespaceURI, "path");
-          arrow.setAttribute("d", step < 0 ? "m14 6-6 6 6 6" : "m10 6 6 6-6 6");
-          arrow.setAttribute("fill", "none");
-          arrow.setAttribute("stroke", "currentColor");
-          arrow.setAttribute("stroke-width", "1.5");
-          icon.append(arrow);
-          button.append(icon);
-        }
-        if (gallery.dataset.npGalleryNav !== "icon") button.append(document.createTextNode(label));
+        if (showIcon) button.append(icon("28", step < 0 ? "M14.6 7l-1.2-1L8 12l5.4 6 1.2-1-4.6-5z" : "M10.6 6L9.4 7l4.6 5-4.6 5 1.2 1 5.4-6z"));
+        if (showText) button.append(label);
+        else button.setAttribute("aria-label", label);
         button.addEventListener("click", () => navigate(step));
         controls.push(button);
         dialog.append(button);
@@ -207,6 +216,28 @@
         navigate(key.key === "ArrowLeft" ? -1 : 1);
       }
     });
+    if (slides.length > 1) {
+      let swipe;
+      dialog.addEventListener("touchstart", event => {
+        const touch = event.touches.length === 1 ? event.touches[0] : null;
+        swipe = touch ? { id: touch.identifier, x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
+      }, { passive: true });
+      dialog.addEventListener("touchmove", event => event.preventDefault(), { passive: false });
+      dialog.addEventListener("touchcancel", () => { swipe = null; }, { passive: true });
+      dialog.addEventListener("touchend", event => {
+        const start = swipe;
+        swipe = null;
+        if (!start || closing) return;
+        const end = Array.from(event.changedTouches).find(touch => touch.identifier === start.id);
+        if (!end) return;
+        const x = end.clientX - start.x;
+        const y = end.clientY - start.y;
+        if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5 && event.timeStamp - start.time < 800) {
+          event.preventDefault();
+          navigate(x < 0 ? 1 : -1);
+        }
+      }, { passive: false });
+    }
     dialog.addEventListener("close", () => {
       window.removeEventListener("resize", resize);
       original.classList.remove("np-image__lightbox-source");
@@ -215,10 +246,11 @@
       if (padding) root.style.setProperty("padding-right", padding, paddingPriority);
       else root.style.removeProperty("padding-right");
       dialog.remove();
+      const focus = activeSource?.isConnected ? activeSource : source;
       activeDialog = null;
       activeSource = null;
-      if (source.isConnected) {
-        source.focus({ preventScroll: true });
+      if (focus.isConnected) {
+        focus.focus({ preventScroll: true });
         window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
       }
     }, { once: true });

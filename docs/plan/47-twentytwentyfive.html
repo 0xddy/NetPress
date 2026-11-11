@@ -1725,4 +1725,16 @@
 <p>W117 访客矩阵在 5410 复跑 32 个入口、三种宽度，共 96 对。分页、单篇、相邻文章、空搜索和灯箱等操作通过，主要区域几何差均在 1px 内。新闻网格首页的原版减少动效菜单有一次在弹窗可见时采到焦点仍在外部。头像规则作用域收窄后在 5411 复跑五个入口的十对页面，包含该新闻网格首页，菜单动效、焦点和灯箱复采通过。两份矩阵的临时筛选器及夹具均已回收。</p>
 <p>Debug／Release 全量各 847 项通过、59 项按条件跳过，最后的浮动规则作用域修订后各定向三项通过。两配置构建零警告，编辑器全量 1085 项通过。类型、定向静态检查、格式、5685 条原文、CLI 与宿主冒烟通过。</p>
 <p>G 盘证据 <code>w137-native-source.txt</code>、<code>w137-freeze.json</code>、<code>w137-baseline-{wp,np}.json</code>、<code>w137-final-{wp,np}.json</code>、<code>w137-browser-final.json</code> 和 <code>w137-verification.json</code>。</p>
+<h2 id="gallery-lightbox-touch-and-controls">TT5-W138 图库灯箱、触摸切图与图片说明</h2>
+<p>基准 <code>3104f92b</code>。复用 W137 访客矩阵、W119 阅读和日期归档、W118／W124 编辑器跨实体操作，以及 W82 图库设置证据。新一轮核对 Docker WordPress 7.1.3 和二〇二五 1.5 的图库灯箱。原版 <code>wp-includes/blocks/image.php:325–404</code> 定义对话框、控制和播报，<code>gallery.php:516–571</code> 确定参与灯箱的图片。原版 <code>script-modules/block-library/image/view.js:130–224</code> 定义切图、回焦和手势，<code>image/style.css:262–336,386–431</code> 与 <code>gallery/style.css:316–399</code> 定义按钮、动效和图片说明。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W138-A 触摸切图</td><td>横滑超过 50px、水平位移超过垂直的 1.5 倍且用时少于 800ms 时切图。核对左、右、短距离、纵向和慢速手势。键盘方向键继续在同一图库内循环。</td></tr>
+<tr><td>W138-B 位置播报与回焦</td><td>打开和换图同步对话框名称与礼貌播报，关闭时回到当前图片的放大按钮并恢复滚动。仅一张可放大的图库保留序号且隐藏前后按钮。独立图片的 Tab 保持在模态对话框内。</td></tr>
+<tr><td>W138-C 按钮样式</td><td>图标、文本和两者三种设置同时作用于关闭、上一张和下一张。独立图片使用图标关闭。按三种宽度核对文本、字形、控件位置与尺寸。</td></tr>
+<tr><td>W138-D 图片说明</td><td>普通图库图片说明覆盖在图内，在编辑器和访客端保持相同位置。带圆形样式或自定义边框的图片说明采用原版的普通排版。恢复独立灯箱图片说明下方留白。</td></tr>
+<tr><td>W138-E 英文设置</td><td>图库导航选项随当前后台语言进入浏览器目录。真实编辑器侧栏核对英文三选项，修改后撤销、重做、保存重开，访客实际打开灯箱读回按钮样式。</td></tr>
+</tbody></table>
+<p>原版 8096，本站基线 5411、验收 5413。文章和普通页面共覆盖 30 对匿名页面，含五种图库和独立图片场景、1440／768／390px 及正常和减少动效。用 Chrome 模拟手机触摸完成 30 对手势，两对编辑器场景完成两次保存 200、重开和访客读回。核对 400ms 入场和退场，以及减少动效时无过渡。2123 条配对断言通过，四项临时内容已回收。播报核对可访问性属性和文本更新，独立图片在本站保留模态焦点循环。</p>
+<p>Debug／Release 全量各 847 项通过、59 项按条件跳过，最终两处 CSS 调整后各定向三项通过。两配置最终构建零警告，编辑器全量 1085 项通过。类型、定向静态检查、格式、5685 条原文和 CLI／宿主冒烟通过。</p>
+<p>G 盘证据 <code>w138-native-source.txt</code>、<code>w138-freeze.json</code>、<code>w138-baseline-{wp,np}.json</code>、<code>w138-final-{wp,np}.json</code>、<code>w138-browser-final.json</code> 和 <code>w138-verification.json</code>。</p>
 </article></main></body></html>

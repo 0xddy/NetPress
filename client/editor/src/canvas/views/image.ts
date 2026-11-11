@@ -164,7 +164,7 @@ export class ImageView implements NodeView {
     if (this.definition) {
       const wrapper = wrapperAttrs(this.definition, this.node.attrs);
       this.dom.classList.remove(...this.variantClasses);
-      this.variantClasses = (wrapper.class ?? "").split(/\s+/).filter((name) => name.startsWith("is-style-"));
+      this.variantClasses = (wrapper.class ?? "").split(/\s+/).filter((name) => name.startsWith("is-style-") || name === "has-custom-border");
       this.dom.classList.add(...this.variantClasses);
     }
     this.stopResize?.();

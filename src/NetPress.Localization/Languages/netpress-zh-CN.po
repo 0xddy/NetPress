@@ -22035,24 +22035,31 @@ msgstr "放大图片第 {0} 张，共 {1} 张"
 msgid "Gallery.EnlargedImageAtWithAlt"
 msgstr "放大图片第 {0} 张，共 {1} 张：{2}"
 
+#: client/editor/src/toolbar/GalleryLinkControl.tsx
 msgid "GalleryLink.ToAttachment"
 msgstr "将图像链接到附件页面"
 
+#: client/editor/src/toolbar/GalleryLinkControl.tsx
 msgid "GalleryLink.ToMedia"
 msgstr "将图像链接到媒体文件"
 
+#: client/editor/src/inspector/GalleryNavigationControl.tsx
 msgid "GalleryLink.NavigationType"
 msgstr "导航按钮类型"
 
+#: client/editor/src/inspector/GalleryNavigationControl.tsx
 msgid "GalleryLink.NavigationHelp"
 msgstr "调整灯箱中按钮的外观。"
 
+#: client/editor/src/inspector/GalleryNavigationControl.tsx
 msgid "GalleryLink.Icon"
 msgstr "图标"
 
+#: client/editor/src/inspector/GalleryNavigationControl.tsx
 msgid "GalleryLink.Text"
 msgstr "文本"
 
+#: client/editor/src/inspector/GalleryNavigationControl.tsx
 msgid "GalleryLink.Both"
 msgstr "两者"
 
