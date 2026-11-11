@@ -182,7 +182,8 @@ public sealed class BlockContainerAuthoringTests
         Assert.Equal(body.ToJson(), backup);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Equal(StatusCodes.Status200OK, stylesheet.StatusCode);
-        Assert.Contains(".np-columns{display:flex;flex-wrap:wrap;gap:2em}", stylesheet.Body, StringComparison.Ordinal);
+        Assert.Contains(".np-columns{display:flex;flex-wrap:wrap;gap:2em;box-sizing:border-box}", stylesheet.Body, StringComparison.Ordinal);
+        Assert.Contains(":where(.np-columns.has-background){padding:1.25em 2.375em}", stylesheet.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("unsafe-container", stylesheet.Body, StringComparison.Ordinal);
         sharedChecks.Add(() => AssertGalleryTableStylesheet(stylesheet.Body));
         sharedChecks.Add(AssertGalleryTableTheme);
@@ -630,7 +631,7 @@ public sealed class BlockContainerAuthoringTests
         var tree = JsonNode.Parse("""
             {"v":1,"future":{"keep":[null,"未知"]},"blocks":[
               {"type":"core/group","id":"container-group","attrs":{"className":"containers-group","tagName":"section","customGradient":"linear-gradient(90deg,#123456,#abcdef)","customBlockGap":"19px","layout":{"type":"constrained","contentSize":"620px","wideSize":"900px","justifyContent":"left"},"elements":{"link":{"color":{"text":"#123456"}},"heading":{"color":{"text":"#234567"}}}},"children":[{"type":"core/heading","attrs":{"text":"分组标题","level":2}},{"type":"core/paragraph","attrs":{"text":"<a href=\"/container-link\">分组链接</a>"}}]},
-              {"type":"core/columns","attrs":{"className":"containers-columns","verticalAlign":"center","blockGap":{"top":"13px","left":"var:preset|spacing|small"},"customGradient":"linear-gradient(120deg,#123456,#abcdef)"},"children":[{"type":"core/column","attrs":{"className":"containers-column","width":"37%","verticalAlign":"bottom","customGradient":"linear-gradient(140deg,#123456,#abcdef)","customBlockGap":"17px","layout":{"type":"flex","orientation":"vertical","verticalAlignment":"bottom","justifyContent":"center","flexWrap":"nowrap"}},"children":[{"type":"core/heading","attrs":{"text":"单栏标题","level":3}},{"type":"core/paragraph","attrs":{"text":"列内文字"}}]},{"type":"core/column","attrs":{"className":"containers-empty","width":"63%"},"children":[]}]},
+              {"type":"core/columns","attrs":{"anchor":"containers-columns-anchor","align":"wide","className":"containers-columns","verticalAlign":"center","blockGap":{"top":"13px","left":"var:preset|spacing|small"},"customGradient":"linear-gradient(120deg,#123456,#abcdef)"},"children":[{"type":"core/column","attrs":{"className":"containers-column","width":"37%","verticalAlign":"bottom","customGradient":"linear-gradient(140deg,#123456,#abcdef)","customBlockGap":"17px","layout":{"type":"flex","orientation":"vertical","verticalAlignment":"bottom","justifyContent":"center","flexWrap":"nowrap"}},"children":[{"type":"core/heading","attrs":{"text":"单栏标题","level":3}},{"type":"core/paragraph","attrs":{"text":"列内文字"}}]},{"type":"core/column","attrs":{"className":"containers-empty","width":"63%"},"children":[]}]},
               {"type":"core/cover","attrs":{"className":"containers-cover","src":"https://example.test/container-cover.png","alt":"安全封面","aspectRatio":"16/9","minHeight":"320px","customBlockGap":"23px","layout":{"type":"grid","columnCount":2},"customTextColor":"#102030"},"children":[{"type":"core/heading","attrs":{"text":"封面标题","level":2}},{"type":"core/paragraph","attrs":{"text":"封面正文"}}]},
               {"type":"core/group","attrs":{"className":"containers-sibling"},"children":[{"type":"core/paragraph","attrs":{"text":"隔离相邻内容"}}]},
               {"type":"core/columns","attrs":{"className":"containers-default"},"children":[{"type":"core/column","children":[]}]},
@@ -701,7 +702,7 @@ public sealed class BlockContainerAuthoringTests
         Assert.Equal(expected.Children.Count, actual.Children.Count);
         var attrs = expected.Attrs!.Value;
         var checks = new List<Action>();
-        foreach (var field in Typography.Concat(new[] { "className", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "shadow", "metadata", "layout", "customBlockGap", "blockGap", "customGradient", "tagName", "width", "verticalAlign", "src", "alt", "aspectRatio", "minHeight", "customTextColor", "elements" }))
+        foreach (var field in Typography.Concat(new[] { "anchor", "align", "className", "customPaddingTop", "customPaddingRight", "customPaddingBottom", "customPaddingLeft", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "shadow", "metadata", "layout", "customBlockGap", "blockGap", "customGradient", "tagName", "width", "verticalAlign", "src", "alt", "aspectRatio", "minHeight", "customTextColor", "elements" }))
         {
             if (attrs.TryGetProperty(field, out var value))
             {
@@ -732,6 +733,15 @@ public sealed class BlockContainerAuthoringTests
     private static void AssertPublicProjection(string markup)
     {
         using var document = new HtmlParser().ParseDocument(markup);
+        var columns = Assert.Single(document.QuerySelectorAll(".wp-block-columns.containers-columns"));
+        Assert.Equal("containers-columns-anchor", columns.Id);
+        Assert.Contains("alignwide", columns.ClassList);
+        Assert.Contains("are-vertically-aligned-center", columns.ClassList);
+        Assert.DoesNotContain("is-vertically-aligned-center", columns.ClassList);
+        var column = Assert.Single(columns.Children, static element => element.ClassList.Contains("containers-column"));
+        Assert.Contains("wp-block-column", column.ClassList);
+        Assert.Contains("is-vertically-aligned-bottom", column.ClassList);
+        Assert.DoesNotContain("are-vertically-aligned-bottom", column.ClassList);
         foreach (var element in document.QuerySelectorAll(".wp-block-group,.wp-block-columns,.wp-block-column,.wp-block-cover"))
             Assert.DoesNotContain(element.ClassList, static value => value.StartsWith("np-layout-", StringComparison.Ordinal));
         var css = string.Join('\n', document.QuerySelectorAll("[style]").Select(static element => element.GetAttribute("style")))
@@ -772,6 +782,8 @@ public sealed class BlockContainerAuthoringTests
         var column = document.QuerySelector(".containers-column")!;
         Assert.Contains("flex-basis:37%", column.GetAttribute("style")!, StringComparison.Ordinal);
         var columns = document.QuerySelector(".containers-columns")!;
+        Assert.Equal("containers-columns-anchor", columns.Id);
+        Assert.Contains("alignwide", columns.ClassList);
         Assert.Contains("is-vertically-aligned-center", columns.ClassList);
         Assert.Contains("row-gap:13px;column-gap:var(--np-spacing-small)", columns.GetAttribute("style")!, StringComparison.Ordinal);
         Assert.DoesNotContain(columns.ClassList, static value => value.StartsWith("np-layout-", StringComparison.Ordinal));

@@ -507,7 +507,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Enum("verticalAlign", ["top", "center", "bottom"], I18n.Mark("Common.VerticalAlignment"), "top"))
             .Attribute(BlockAttributeDefinition.Boolean("isStackedOnMobile", defaultValue: true))
             .Content(BlockContent.Blocks("core/column"))
-            .Supports(new BlockSupports { Align = WideAligns, TemplateLock = true })
+            .Supports(new BlockSupports { Align = WideAligns, Anchor = true, TemplateLock = true })
             .RenderWith<ColumnsBlock>());
 
         registry.AddCore("core/column", b => b

@@ -1,4 +1,5 @@
 import { DOMParser, DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
+import type { Block } from "@netpress/editor-sdk";
 import { closeHistory, history, redo, undo } from "prosemirror-history";
 import {
   EditorState,
@@ -49,6 +50,7 @@ import {
   removeBlocks,
   setBlockAttr,
   transformBlock,
+  transformColumnsToGrid,
   transformOptions,
   wrapBlocks,
   ungroupBlocks,
@@ -3048,6 +3050,181 @@ describe("前后插入与包进", () => {
 });
 
 describe("变换", () => {
+  it("布局变换保留正文、外观和选区历史，并遵守结构限制", () => {
+    const paragraph = (id: string): Block => ({ id, type: "core/paragraph", attrs: { text: id } });
+    const gridLayout = { type: "grid", columnCount: 2 };
+    const style = { color: { background: "#e8eef3" }, spacing: { padding: { top: "12px" } } };
+    const appearance = { align: "wide", anchor: "layout-anchor", className: "layout", style };
+    const dense: Block = {
+      id: "dense", type: "core/group", attrs: { ...appearance, layout: gridLayout },
+      children: [
+        { id: "rich", type: "core/heading", attrs: { text: '<strong>标题</strong> <a href="/details">详情</a>' } },
+        paragraph("second"),
+        paragraph("third"),
+      ],
+    };
+    const sparse: Block = {
+      id: "sparse", type: "core/group",
+      attrs: { layout: { type: "grid", columnCount: 3 } }, children: [paragraph("only")],
+    };
+    const automatic: Block = {
+      id: "automatic", type: "core/group",
+      attrs: { layout: { type: "grid", minimumColumnWidth: "12rem" } }, children: [paragraph("auto-item")],
+    };
+    const mediaSamples = [
+      {
+        id: "photo", widths: ["35%", "65%"], side: 0,
+        source: {
+          align: "full", style, verticalAlignment: "center", isStackedOnMobile: false,
+          mediaType: "image", mediaWidth: 35, mediaUrl: "/photo.png", mediaId: 210,
+          mediaAlt: "照片", mediaSizeSlug: "large", href: "/details",
+          linkClass: "linked-media", linkTarget: "_blank", linkDestination: "custom", rel: "noopener",
+        },
+        expected: {
+          type: "core/image", attrs: {
+            src: "/photo.png", media: 210, alt: "照片", size: "large", link: "/details",
+            linkClass: "linked-media", linkTarget: "_blank", linkDestination: "custom", rel: "noopener",
+          },
+        },
+      },
+      {
+        id: "video", widths: ["39%", "61%"], side: 1,
+        source: { mediaType: "video", mediaPosition: "right", mediaWidth: 61, mediaUrl: "/clip.mp4", mediaId: 211 },
+        expected: { type: "core/video", attrs: { src: "/clip.mp4", media: 211 } },
+      },
+      {
+        id: "empty", widths: ["45%", "55%"], side: 0, source: { mediaWidth: 45 },
+        expected: { type: "core/image" },
+      },
+      {
+        id: "featured", widths: ["40%", "60%"], side: 0, source: { mediaWidth: 40, useFeaturedImage: true },
+        expected: { type: "core/image" },
+      },
+    ];
+    const restricted = (source: Block): Block[] => [
+      { ...source, id: source.id + "-remove", attrs: { ...source.attrs, lock: { remove: true } } },
+      ...[
+        { key: "template", type: "core/group", attrs: { templateLock: "insert" } },
+        { key: "allowed", type: "core/media-text", attrs: { allowedBlocks: [source.type] } },
+      ].map(({ key, type, attrs }) => ({
+        id: source.id + "-" + key + "-parent", type, attrs,
+        children: [{ ...source, id: source.id + "-" + key }],
+      })),
+    ];
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1, blocks: [
+          dense, sparse, automatic,
+          ...mediaSamples.map(({ id, source }) => ({
+            id, type: "core/media-text", attrs: source,
+            children: [
+              paragraph(id + "-body"),
+              { id: id + "-nested", type: "core/group", children: [paragraph(id + "-child")] },
+            ],
+          })),
+          ...restricted({ id: "blocked-grid", type: "core/group", attrs: { layout: gridLayout } }),
+          ...restricted({ id: "blocked-columns", type: "core/columns" }),
+        ],
+      },
+    });
+    const { view } = canvas;
+    const toColumns = transformBlock(canvas.codec, "core/columns");
+    const toGrid = transformColumnsToGrid(canvas.codec);
+    const select = (id: string) => {
+      const { doc } = view.state;
+      const selection = NodeSelection.create(doc, findById(doc, id)!.pos);
+      view.dispatch(view.state.tr.setSelection(selection));
+    };
+    const savedBlock = (id: string) => canvas.getTree().blocks.find((block) => block.id === id)!;
+    const execute = (command: Command) => command(view.state, view.dispatch, view);
+    const convert = (id: string, command: Command) => {
+      select(id);
+      const pos = view.state.selection.from;
+      expect(execute(command)).toBe(true);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, pos))).toBe(true);
+      return canvas.getTree().blocks[view.state.doc.resolve(pos).index()]!;
+    };
+    try {
+      const original = canvas.getTree();
+      const [first, second, third] = savedBlock("dense").children!;
+      const columns = convert("dense", toColumns);
+      const afterColumns = canvas.getTree();
+      expect(columns).toMatchObject({ id: "dense", type: "core/columns", attrs: appearance });
+      expect(columns.attrs).not.toHaveProperty("layout");
+      expect(columns.children!.map(({ attrs, children }) => [attrs?.width, children])).toEqual([
+        ["50%", [first, third]], ["50%", [second]],
+      ]);
+      expect(convert("dense", toGrid)).toMatchObject({
+        id: "dense", type: "core/group", attrs: { ...appearance, layout: gridLayout },
+        children: [{ type: "core/group", attrs: { layout: { type: "constrained" } }, children: [first, third] }, second],
+      });
+      const afterGrid = canvas.getTree();
+      expect(execute(undo)).toBe(true);
+      expect(canvas.getTree()).toEqual(afterColumns);
+      expect(execute(undo)).toBe(true);
+      expect(canvas.getTree()).toEqual(original);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, 0))).toBe(true);
+      expect(execute(redo)).toBe(true);
+      expect(execute(redo)).toBe(true);
+      expect(canvas.getTree()).toEqual(afterGrid);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, 0))).toBe(true);
+
+      const only = savedBlock("sparse").children![0];
+      expect(convert("sparse", toColumns).children!.map(({ attrs, children }) => [attrs?.width, children])).toEqual([
+        ["33.33%", [only]], ["33.33%", undefined], ["33.33%", undefined],
+      ]);
+      expect(convert("sparse", toGrid)).toMatchObject({
+        attrs: { layout: { type: "grid", columnCount: 3 } }, children: [only],
+      });
+      const auto = savedBlock("automatic");
+      expect(convert("automatic", toColumns).children).toEqual([
+        expect.objectContaining({ type: "core/column", attrs: { width: "100%" }, children: [auto] }),
+      ]);
+
+      for (const { id, widths, side, expected } of mediaSamples) {
+        const body = savedBlock(id).children!;
+        const result = convert(id, toColumns);
+        expect(result).toMatchObject({ id, type: "core/columns" });
+        const sides = result.children!;
+        expect(sides.map(({ attrs }) => attrs?.width)).toEqual(widths);
+        expect(sides[1 - side]!.children).toEqual(body);
+        const media = sides[side]!.children!;
+        expect(media).toHaveLength(1);
+        expect(media[0]).toMatchObject(expected);
+        if (id === "empty" || id === "featured") {
+          expect(media[0]!.attrs?.src || "").toBe("");
+          expect(media[0]!.attrs?.media).toBeUndefined();
+        }
+      }
+      select("photo");
+      expect(savedBlock("photo").attrs).toMatchObject({ align: "full", style, verticalAlign: "center" });
+      expect(blockTarget(view.state)!.node.attrs.isStackedOnMobile).toBe(true);
+      expect(execute(setBlockAttr("isStackedOnMobile", false))).toBe(true);
+      const photoGrid = convert("photo", toGrid);
+      expect(photoGrid.attrs).not.toHaveProperty("verticalAlign");
+      expect(photoGrid.attrs).not.toHaveProperty("isStackedOnMobile");
+
+      for (const [id, command] of [["blocked-grid", toColumns], ["blocked-columns", toGrid]] as const) {
+        for (const rule of ["remove", "template", "allowed"]) {
+          select(id + "-" + rule);
+          const state = view.state;
+          expect(command(state), id + "-" + rule).toBe(false);
+          expect(execute(command)).toBe(false);
+          expect(view.state).toBe(state);
+        }
+      }
+      const saved = canvas.getTree();
+      canvas.setTree(JSON.parse(JSON.stringify(saved)));
+      expect(canvas.getTree()).toEqual(saved);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
   it("单块可变为详情或一列满宽栏目，容器选项独立于直接变换", () => {
     const state = stateOf(THREE, inHeading);
     const target = blockTarget(state)!;

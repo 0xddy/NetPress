@@ -1,4 +1,5 @@
 import { convertShortcodeGallery } from "./shortcode";
+import { columnsFromLayout, gridFromColumns } from "./column-transforms";
 import { __ } from "@netpress/editor-sdk";
 import { fileMedia, fileMediaScopes } from "./file";
 import { finiteBlocked } from "./finite";
@@ -347,6 +348,15 @@ export function insertParagraph(where: "before" | "after"): Command {
 
 const CONTAINER_TRANSFORMS = ["core/columns", "core/details"] as const;
 
+function canReplaceContainer(state: EditorState, span: BlockSpan, type: NodeType, checkContentRole = true): boolean {
+  const $from = state.doc.resolve(span.from);
+  return canChangeBlocks(state, span.from, span.to, "remove") &&
+    canInsertChildren(state, $from.depth > 0 ? $from.before() : null, checkContentRole ? [type] : undefined) &&
+    allowsAncestor(state.doc, span.from, type) &&
+    allowsBlockTypes(span.parent, [type]) &&
+    span.parent.canReplaceWith(span.index, span.index + span.count, type);
+}
+
 /** 将同级区块包进容器，保留原子树和区块 ID。 */
 export function wrapBlocks(
   codec: Codec,
@@ -358,33 +368,35 @@ export function wrapBlocks(
     const type = codec.schema.nodes[nodeName(name)];
     if (!span || !type || (view && (view.isDestroyed || !view.editable))) return false;
     const structuralTransform = name !== "core/group";
-    const $from = state.doc.resolve(span.from);
+    const source = span.count === 1 ? span.parent.child(span.index) : null;
     if (
-      (structuralTransform && span.count === 1 && $from.nodeAfter?.type === type) ||
+      (structuralTransform && source?.type === type) ||
       (name === "core/columns" && span.count > 6) ||
-      !canChangeBlocks(state, span.from, span.to, "remove") ||
-      !canInsertChildren(state, $from.depth > 0 ? $from.before() : null, structuralTransform ? [type] : undefined) ||
-      !allowsAncestor(state.doc, span.from, type) ||
-      !allowsBlockTypes(span.parent, [type]) ||
-      !span.parent.canReplaceWith(span.index, span.index + span.count, type)
+      !canReplaceContainer(state, span, type, structuralTransform)
     )
       return false;
     const content = state.doc.slice(span.from, span.to).content;
     // 变换事务先分配新 ID，避免补号事务重映射容器的节点选区。
-    const wrapperAttrs = structuralTransform && dispatch ? { id: newId() } : null;
+    const allocateId = dispatch ? newId : () => null;
     let wrapper: Node;
     try {
       if (name === "core/columns") {
-        const column = codec.schema.nodes[nodeName("core/column")];
-        if (!column) return false;
-        const width = `${Number((100 / span.count).toFixed(2))}%`;
-        const columns: Node[] = [];
-        content.forEach((child) => columns.push(column.createChecked({ id: dispatch ? newId() : null, width }, child)));
-        wrapper = type.createChecked(wrapperAttrs, columns);
+        const specialized = source ? columnsFromLayout(codec, source, type, allocateId) : undefined;
+        if (specialized === null) return false;
+        if (specialized) {
+          wrapper = specialized;
+        } else {
+          const column = codec.schema.nodes[nodeName("core/column")];
+          if (!column) return false;
+          const width = `${Number((100 / span.count).toFixed(2))}%`;
+          const columns: Node[] = [];
+          content.forEach((child) => columns.push(column.createChecked({ id: allocateId(), width }, child)));
+          wrapper = type.createChecked({ id: allocateId() }, columns);
+        }
       } else if (name === "core/details") {
         const summary = codec.schema.nodes[DETAILS_SUMMARY];
         if (!summary) return false;
-        wrapper = type.createChecked(wrapperAttrs, Fragment.from(summary.create()).append(content));
+        wrapper = type.createChecked({ id: allocateId() }, Fragment.from(summary.create()).append(content));
       } else {
         wrapper = type.createChecked(layout ? { id: newId(), layout } : null, content);
       }
@@ -403,6 +415,36 @@ export function wrapBlocks(
           : Selection.near(tr.doc.resolve(span.from + 1), 1),
       );
       dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** 仅 Columns 可转换成 Grid 变体。 */
+export function columnsGridVariation(codec: Codec, target: BlockTarget) {
+  return target.node.type.name === "core_columns"
+    ? codec.definitions.get("core/group")?.variations?.find((item) => item.name === "group-grid")
+    : undefined;
+}
+
+export function transformColumnsToGrid(codec: Codec): Command {
+  return (state, dispatch, view) => {
+    if (view && (view.isDestroyed || !view.editable)) return false;
+    const span = blockSpan(state);
+    const type = codec.schema.nodes[nodeName("core/group")];
+    if (!span || span.count !== 1 || !type || !canReplaceContainer(state, span, type)) return false;
+    const source = span.parent.child(span.index);
+    if (source.type.name !== "core_columns") return false;
+    let grid: Node;
+    try {
+      grid = gridFromColumns(source, type, dispatch ? newId : () => null);
+    } catch {
+      return false;
+    }
+    if (dispatch) {
+      const tr = closeHistory(state.tr).replaceWith(span.from, span.to, grid);
+      tr.setMeta("npe.block-wrap", { from: span.from, to: span.to });
+      dispatch(tr.setSelection(NodeSelection.create(tr.doc, span.from)).scrollIntoView());
     }
     return true;
   };

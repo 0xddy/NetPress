@@ -28,7 +28,8 @@ internal static partial class ColumnsTransfer
         {
             var authorClasses = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token =>
                 token is not ("wp-block-columns" or "wp-block-column" or "np-columns" or "np-column" or "npe-columns" or "npe-column" or "np-block-columns" or "np-block-column"
-                    or "is-vertically-aligned-top" or "is-vertically-aligned-center" or "is-vertically-aligned-bottom" or "is-vertically-aligned-stretch" or "is-not-stacked-on-mobile")));
+                    or "is-vertically-aligned-top" or "is-vertically-aligned-center" or "is-vertically-aligned-bottom" or "is-vertically-aligned-stretch"
+                    or "are-vertically-aligned-top" or "are-vertically-aligned-center" or "are-vertically-aligned-bottom" or "is-not-stacked-on-mobile")));
             if (authorClasses.Length == 0)
                 attrs.Remove("className");
             else
@@ -43,18 +44,20 @@ internal static partial class ColumnsTransfer
         var appearance = (JsonObject)native.DeepClone();
         appearance.Remove("tagName");
         var group = new Block { Type = "core/group", Attrs = JsonSerializer.SerializeToElement(appearance) };
-        var saved = TextBlockTransfer.Export(group, groupContent: "");
+        var saved = TextBlockTransfer.Export(group, groupContent: "", preserveGroupTypography: true);
         var attrs = JsonNode.Parse(ContextualBlockTransfer.Export(block))!.AsObject();
         attrs.Remove("verticalAlign");
         var align = block.GetString("verticalAlign");
         if (align is "top" or "center" or "bottom" or "stretch")
             attrs["verticalAlignment"] = align;
+        if (saved.Attributes is { } projected && JsonNode.Parse(projected)?["align"] is { } widthAlign)
+            attrs["align"] = widthAlign.DeepClone();
         using var document = new HtmlParser().ParseDocument(saved.Html);
         var shell = document.Body!.FirstElementChild!;
         var isColumn = block.Type == "core/column";
         var classes = shell.ClassList.Select(token => token == "wp-block-group" ? isColumn ? "wp-block-column" : "wp-block-columns" : token).ToList();
         if (align is "top" or "center" or "bottom" or "stretch")
-            classes.Add("is-vertically-aligned-" + align);
+            classes.Add((isColumn ? "is-vertically-aligned-" : "are-vertically-aligned-") + align);
         if (!isColumn && !block.GetBoolean("isStackedOnMobile", true))
             classes.Add("is-not-stacked-on-mobile");
         shell.SetAttribute("class", string.Join(' ', classes));

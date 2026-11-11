@@ -48,7 +48,12 @@
 
 .npe-columns {
   display: flex;
+  box-sizing: border-box;
   gap: 2em;
+}
+
+:where(.npe-columns.has-background) {
+  padding: 1.25em 2.375em;
 }
 
 .npe-column {

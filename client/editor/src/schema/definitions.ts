@@ -1317,7 +1317,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       },
     },
     content: { kind: "blocks", allowed: ["core/column"] },
-    supports: { align: ["wide", "full"], templateLock: true },
+    supports: { align: ["wide", "full"], anchor: true, templateLock: true },
   },
   {
     name: "core/column",

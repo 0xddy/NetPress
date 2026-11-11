@@ -4,8 +4,10 @@
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Command } from "prosemirror-state";
 import {
+  columnsGridVariation,
   containerTransformOptions,
   transformBlock,
+  transformColumnsToGrid,
   transformOptions,
   wrapBlocks,
   definitionOf,
@@ -27,7 +29,10 @@ export function typeMenuItems(
     ? [...transformOptions(codec, target), ...containerTransformOptions(codec, target)]
       .filter((option) => can(transformBlock(codec, option.name)))
     : [];
-  if (transforms.length > 0) {
+  const toGrid = transformColumnsToGrid(codec);
+  const gridVariation = columnsGridVariation(codec, target);
+  const grid = gridVariation && can(toGrid) ? gridVariation : undefined;
+  if (transforms.length > 0 || grid) {
     items.push(menuLabel(__("BlockToolbar.TransformTo")));
     for (const option of transforms)
       items.push({
@@ -41,6 +46,12 @@ export function typeMenuItems(
             sprintf(__("BlockTools.TransformedTo"), option.title),
           ),
       });
+    if (grid) items.push({
+      id: grid.name,
+      label: grid.title,
+      icon: grid.icon ?? "grid",
+      onSelect: () => run(toGrid, sprintf(__("BlockTools.TransformedTo"), grid.title)),
+    });
   }
   const group = codec.definitions.get("core/group");
   const wrapInGroup = wrapBlocks(codec, "core/group");
@@ -60,5 +71,6 @@ export function typeMenuItems(
 export function hasTransforms(codec: Codec, target: BlockTarget): boolean {
   const definition = definitionOf(codec, target.node.type);
   return definition !== undefined &&
-    (transformOptions(codec, target).length > 0 || containerTransformOptions(codec, target).length > 0);
+    (transformOptions(codec, target).length > 0 || containerTransformOptions(codec, target).length > 0 ||
+      columnsGridVariation(codec, target) !== undefined);
 }

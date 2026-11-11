@@ -23,6 +23,7 @@ import {
   blockRange,
   blockSpan,
   blockTarget,
+  columnsGridVariation,
   containerTransformOptions,
   definitionOf,
   duplicateBlocks,
@@ -33,6 +34,7 @@ import {
   setBlockAttr,
   setBlockAttrs,
   transformBlock,
+  transformColumnsToGrid,
   transformOptions,
   wrapBlocks,
   type BlockTarget,
@@ -890,6 +892,9 @@ function SingleBlockTools(props: SingleProps) {
   const group = codec.definitions.get("core/group");
   const wrapInGroup = wrapBlocks(codec, "core/group");
   const canWrapInGroup = group && can(wrapInGroup);
+  const toGrid = transformColumnsToGrid(codec);
+  const gridVariation = columnsGridVariation(codec, target);
+  const grid = gridVariation && can(toGrid) ? gridVariation : undefined;
   const heading = definition?.name === "core/heading";
   const headingLevels = heading && removable ? (definition.variations ?? []).filter((item) =>
     /^h[1-6]$/.test(item.name) && item.attributes.level !== target.node.attrs.level) : [];
@@ -897,7 +902,7 @@ function SingleBlockTools(props: SingleProps) {
   const variationAttribute = definition?.name === "core/social-link" ? "service" : definition?.name === "core/post-navigation-link" ? "type" : "displayMode";
   const switcherGroups: readonly MenuGroup[] = [
     {
-      label: transforms.length > 0 || headingLevels.length > 0 ? __("BlockToolbar.TransformTo") : undefined,
+      label: transforms.length > 0 || headingLevels.length > 0 || grid ? __("BlockToolbar.TransformTo") : undefined,
       items: [
         ...headingLevels.map((item) => {
           const change = setBlockAttr("level", item.attributes.level);
@@ -952,6 +957,13 @@ function SingleBlockTools(props: SingleProps) {
                 definition?.name === "core/shortcode" ? undefined : sprintf(__("BlockTools.TransformedTo"), option.title),
               ),
           })),
+        ...(grid ? [{
+          id: grid.name,
+          label: grid.title,
+          icon: grid.icon ?? "grid",
+          iconPosition: "leading" as const,
+          onSelect: () => run(toGrid, sprintf(__("BlockTools.TransformedTo"), grid.title)),
+        }] : []),
       ],
     },
     {
@@ -973,7 +985,7 @@ function SingleBlockTools(props: SingleProps) {
     }] : []),
   ];
   const switchable =
-    headingLevels.length > 0 || headingStyles.length > 0 ||
+    headingLevels.length > 0 || headingStyles.length > 0 || !!grid ||
     ["core/post-time-to-read", "core/post-navigation-link", "core/social-link"].includes(definition?.name ?? "") || transforms.some((option) => option.name !== definition?.name) || canWrapInGroup;
 
   // 文字对齐与区块宽度独立；代码仅开放定义声明的宽幅。
