@@ -11,7 +11,7 @@ namespace NetPress.Blocks;
 
 /// <summary>本站文章只通过当前站点的固定链接路由和存储解析，不向作者提供的地址发送请求。</summary>
 internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbedResolver wordPressTv, IServiceProvider services,
-    ReverbNationEmbedResolver? reverbNation = null, VisualEmbedResolver? visual = null) : IEmbedResolver
+    ReverbNationEmbedResolver? reverbNation = null, VisualEmbedResolver? visual = null, SocialEmbedResolver? social = null) : IEmbedResolver
 {
     public async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default)
     {
@@ -43,6 +43,10 @@ internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbe
         if (visual is not null && await visual.ResolveAsync(url, cancellationToken).ConfigureAwait(false) is { } media)
         {
             return media;
+        }
+        if (social is not null && await social.ResolveAsync(url, cancellationToken).ConfigureAwait(false) is { } post)
+        {
+            return post;
         }
         if (string.IsNullOrWhiteSpace(url) || url.Contains('\\', StringComparison.Ordinal) ||
             services.GetService<IPermalinkRouter>() is not { } router ||

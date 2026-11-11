@@ -7652,6 +7652,38 @@ msgstr "TikTok"
 msgid "Embed.TikTokDescription"
 msgstr "Embed a TikTok video."
 
+#. Reddit
+msgid "Embed.RedditTitle"
+msgstr "Reddit"
+
+#. 嵌入 Reddit 讨论。
+msgid "Embed.RedditDescription"
+msgstr "Embed a Reddit thread."
+
+#. Bluesky
+msgid "Embed.BlueskyTitle"
+msgstr "Bluesky"
+
+#. 嵌入 Bluesky 帖子。
+msgid "Embed.BlueskyDescription"
+msgstr "Embed a Bluesky post."
+
+#. Tumblr
+msgid "Embed.TumblrTitle"
+msgstr "Tumblr"
+
+#. 嵌入 Tumblr 帖子。
+msgid "Embed.TumblrDescription"
+msgstr "Embed a Tumblr post."
+
+#. X
+msgid "Embed.XTitle"
+msgstr "X"
+
+#. 嵌入 X 帖子。
+msgid "Embed.XDescription"
+msgstr "Embed an X post."
+
 #. 嵌入 TED 视频。
 #: client/editor/src/schema/definitions.ts:1041
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:418

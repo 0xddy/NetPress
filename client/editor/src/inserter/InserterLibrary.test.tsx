@@ -322,6 +322,10 @@ describe("区块库", () => {
       "core/embed#speaker-deck",
       "core/embed#flickr",
       "core/embed#cloudup",
+      "core/embed#reddit",
+      "core/embed#bluesky",
+      "core/embed#tumblr",
+      "core/embed#twitter",
     ]);
   });
 
@@ -336,20 +340,26 @@ describe("区块库", () => {
     ["speaker-deck", "Speaker Deck", "SpeakerDeck", "embed"],
     ["flickr", "Flickr", "Flickr", "image"],
     ["cloudup", "Cloudup", "Cloudup", "image"],
+    ["reddit", "Reddit", "Reddit", "social:reddit"],
+    ["bluesky", "Bluesky", "Bluesky", "social:bluesky"],
+    ["tumblr", "Tumblr", "Tumblr", "social:tumblr"],
+    ["twitter", "X", "X", "social:x"],
   ])("嵌入来源 %s 可搜索，插入后在列表和工具栏沿用来源名称与图标", async (provider, query, key, icon) => {
     const { ui, canvas, store } = setup();
     const title = __(`Embed.${key}Title`);
     type(searchBox(ui), query);
     await flush();
-    expect(items(ui).map((item) => item.textContent)).toEqual([title]);
-    const [item] = items(ui);
-    const path = item!.querySelector("svg.npe-wp-icon path")!;
+    const matches = items(ui);
+    if (query.length > 1) expect(matches.map((item) => item.textContent)).toEqual([title]);
+    const item = matches.find((candidate) => candidate.dataset.key === `core/embed#${provider}`)!;
+    expect(item.textContent).toBe(title);
+    const path = item.querySelector("svg.npe-wp-icon path")!;
     if (provider === "dailymotion") expect(path.getAttribute("fill")).toBe("#333436");
-    item!.dispatchEvent(new MouseEvent("mouseenter"));
+    item.dispatchEvent(new MouseEvent("mouseenter"));
     await flush();
     expect(document.querySelector(".npe-ins-preview")?.textContent).toContain(__(`Embed.${key}Description`));
 
-    item!.click();
+    item.click();
     const { view, codec } = canvas;
     expect(canvas.getTree().blocks).toMatchObject([{ type: "core/embed", attrs: { provider } }]);
     expect(buildTree(codec, view.state.doc, new Set())).toMatchObject([{ label: title, icon }]);

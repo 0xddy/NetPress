@@ -262,6 +262,45 @@ describe("粘贴视频地址", () => {
     );
   });
 
+  it("社交原帖分享地址可直接粘贴，主页、伪造域和特殊路径仍是普通地址", () => {
+    const view = open();
+    const addresses = [
+      "https://www.reddit.com/r/reddit/comments/135shj5/making_it_easier_to_share/",
+      "https://reddit.com/r/reddit/comments/135shj5/example/comment1/?share=1",
+      "https://bsky.app/profile/bsky.app/post/3mzyk34ho4c27",
+      "https://bsky.app/profile/did:plc:abcdefghijklmnopqrstuvwx/post/3mzyk34ho4c27",
+      "https://changes.tumblr.com/post/831928147406635008/october-2026",
+      "https://tumblr.com/changes/831928147406635008?source=share",
+      "https://twitter.com/Interior/status/463440424141459456",
+      "http://www.x.com:80/%49nterior/statuses/463440424141459456/?s=20#post",
+    ];
+    for (const url of [
+      "https://www.reddit.com/r/reddit/",
+      "https://www.reddit.com/r/reddit/comments/135shj5/example/comment1/extra",
+      "https://www.reddit.com/r/reddit/comments/135shj5/example%2Fcomment1",
+      "https://bsky.app/profile/bsky.app",
+      "https://bsky.app/profile/did:plc:short/post/3mzyk34ho4c27",
+      "https://bsky.app.example.org/profile/bsky.app/post/3mzyk34ho4c27",
+      "https://changes.tumblr.com/archive",
+      "https://sub.changes.tumblr.com/post/831928147406635008",
+      "https://x.com/Interior",
+      "https://x.com/i/web/status/463440424141459456",
+      "https://%78.com/Interior/status/463440424141459456",
+      "https://x.com:8443/Interior/status/463440424141459456",
+      "https://author@x.com/Interior/status/463440424141459456",
+      "https://x.com/Interior\\status/463440424141459456",
+      `https://x.com/Interior/status/463440424141459456?share=${"a".repeat(2048)}`,
+    ]) expect(paste(view, url), url).toBe(false);
+    for (const url of addresses) {
+      expect(paste(view, url), url).toBe(true);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(supportsPastedEmbedPlayback(url)).toBe(false);
+    }
+    expect(blocks(view).map((block) => [block.type, block.attrs?.url, block.attrs?.provider ?? ""])).toEqual(
+      addresses.map((url) => ["core/embed", url, ""]),
+    );
+  });
+
   it("普通文字还按原来的路走", () => {
     const view = open();
     expect(paste(view, "一句普通的话。")).toBe(false);

@@ -489,6 +489,107 @@ describe("嵌入节点视图", () => {
     }
   });
 
+  it.each([
+    {
+      provider: "reddit", canonical: "https://www.reddit.com/r/reddit/comments/135shj5/example/",
+      src: "https://embed.reddit.com/r/reddit/comments/135shj5/example/", width: 640, initialHeight: 150,
+      size: { type: "resize.embed", data: 470 },
+    },
+    {
+      provider: "bluesky", canonical: "https://bsky.app/profile/bsky.app/post/3mzyk34ho4c27",
+      src: "https://embed.bsky.app/embed/did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3mzyk34ho4c27?id=netpress",
+      width: 600, initialHeight: 150, size: { id: "netpress", height: 470 },
+    },
+    {
+      provider: "tumblr", canonical: "https://changes.tumblr.com/post/831928147406635008/october-2026",
+      src: "https://embed.tumblr.com/embed/post/t:sample/831928147406635008/v2", width: 542, initialHeight: 200,
+      size: { method: "tumblr-post:sizeChange", args: ["470"] },
+    },
+    {
+      provider: "twitter", canonical: "https://twitter.com/Interior/status/463440424141459456",
+      src: "https://platform.twitter.com/embed/Tweet.html?embedId=netpress-463440424141459456",
+      width: 500, initialHeight: 180,
+      size: { "twttr.embed": { method: "twttr.private.resize", id: "netpress-463440424141459456", params: [{ height: 470 }] } },
+    },
+  ])("$provider 粘贴后保留原地址与区块选区，只接受对应卡片的尺寸消息", async ({ provider, canonical, src, width, initialHeight, size }) => {
+    const url = (provider === "twitter" ? canonical.replace("twitter.com", "x.com") : canonical) + "?share=1";
+    const origin = new URL(src).origin;
+    const fake = fakeMedia();
+    const resolver = vi.spyOn(fake.media, "resolveEmbed").mockResolvedValue({
+      provider, url: canonical, title: null,
+      html: `<iframe data-np-social-embed="${provider}" src="${src}" width="${width}" height="${initialHeight}"></iframe>` +
+        `<a class="np-social-embed-source" href="${canonical}" target="_blank" rel="noopener noreferrer">原帖</a>`,
+    });
+    const view = mount(treeToDoc(codec, null), fake, [idsPlugin(), createPastePlugin(codec)]);
+    const event = {
+      clipboardData: { getData: (type: string) => (type === "text/plain" ? url : "") },
+    } as unknown as ClipboardEvent;
+    expect(view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty))).toBe(true);
+    const selection = view.state.selection;
+    await flush();
+    expect(resolver.mock.calls).toEqual([[url]]);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(attrs(view)).toMatchObject({ url, provider });
+    expect(attrs(view).playback ?? null).toBeNull();
+    const dom = view.dom.querySelector<HTMLElement>(".npe-embed")!;
+    const frame = dom.querySelector<HTMLIFrameElement>(".npe-embed__frame--social iframe")!;
+    const link = frame.nextElementSibling as HTMLAnchorElement;
+    expect(frame.width).toBe(String(width));
+    expect(frame.tabIndex).toBe(-1);
+    expect(link).toMatchObject({ href: canonical, target: "_blank", hidden: false });
+    expect(link.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(false);
+    const send = (source: Window | null, messageOrigin: string, data: unknown) =>
+      window.dispatchEvent(new MessageEvent("message", { source, origin: messageOrigin, data }));
+    send(frame.contentWindow, "https://embed.reddit.com.example.test", size);
+    send(frame.contentWindow, provider === "reddit" ? "https://embed.bsky.app" : "https://embed.reddit.com", size);
+    send(window, origin, size);
+    send(frame.contentWindow, origin, { height: 470 });
+    expect(frame.height).toBe(String(initialHeight));
+    expect(link.hidden).toBe(false);
+    send(frame.contentWindow, origin, JSON.stringify(size));
+    expect(frame.height).toBe("470");
+    expect(link.hidden).toBe(true);
+    expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("");
+    expect(dom.dataset.embedResizable).toBe(provider === "bluesky" ? undefined : "true");
+    if (provider !== "bluesky") {
+      for (const allowResponsive of [false, true]) {
+        view.dispatch(view.state.tr.setNodeAttribute(0, "allowResponsive", allowResponsive).setMeta("addToHistory", false));
+        expect(view.state.doc.firstChild!.attrs.allowResponsive).toBe(allowResponsive);
+        expect(dom.querySelector("iframe")).toBe(frame);
+        expect(frame.height).toBe("470");
+      }
+    }
+    frame.parentElement!.click();
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(document.activeElement).toBe(view.dom);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(docToTree(codec, view.state.doc).blocks.map(({ type }) => type)).toEqual(["core/paragraph"]);
+  });
+
+  it("社交预览的回包不能覆盖已指定来源、绑定字段、改址或其他原帖", async () => {
+    const url = "https://x.com/Interior/status/463440424141459456";
+    const result = { provider: "twitter", url: "https://twitter.com/Interior/status/463440424141459456", title: null, html: "" };
+    const fake = fakeMedia();
+    const waiting: ((info: EmbedInfo) => void)[] = [];
+    vi.spyOn(fake.media, "resolveEmbed").mockImplementation((address) => address === url
+      ? new Promise((resolve) => waiting.push(resolve))
+      : Promise.resolve(null));
+    const authored = open({ url, provider: "vimeo" }, fake).view;
+    const bound = open({ url }, fake).view;
+    const changed = open({ url }, fake).view;
+    const readOnly = open({ url }, fake).view;
+    const unrelated = open({ url }, fake).view;
+    bound.dispatch(bound.state.tr.setNodeAttribute(0, BINDINGS_ATTR, { provider: { source: "core/post-meta" } }));
+    changed.dispatch(changed.state.tr.setNodeAttribute(0, "url", VIMEO));
+    readOnly.setProps({ editable: () => false });
+    waiting.at(-1)!({ ...result, url: "https://twitter.com/Interior/status/1" });
+    for (const resolve of waiting.slice(0, -1)) resolve(result);
+    await flush();
+    expect(attrs(authored)).toMatchObject({ url, provider: "vimeo" });
+    expect(attrs(changed).url).toBe(VIMEO);
+    for (const view of [bound, changed, readOnly, unrelated]) expect(attrs(view).provider ?? "").toBe("");
+  });
+
   it("自动粘贴解析完成时保留已写入的尺寸，也不把旧地址的尺寸写入新地址", async () => {
     const url = "https://www.youtube.com/shorts/k5Z7sFwFF7Q";
     const source: EmbedInfo = {

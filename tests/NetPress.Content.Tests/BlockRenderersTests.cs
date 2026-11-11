@@ -1834,6 +1834,109 @@ public sealed class EmbedResolverTests
         }
     }
 
+    [Fact]
+    public async Task 公开社交帖子经固定端点构建隔离卡片并在验证失败时保留来源链接()
+    {
+        const string redditPath = "/r/reddit/comments/135shj5/making_it_easier_to_share_your_favorite_reddit/";
+        const string reddit = "https://www.reddit.com" + redditPath;
+        const string redditComment = reddit + "jim2phw/";
+        const string did = "did:plc:z72i7hdynmk6r22z27h6tvur";
+        const string record = "3mzyk34ho4c27";
+        const string bluesky = "https://bsky.app/profile/bsky.app/post/" + record;
+        const string blueskyMarkup = $"<blockquote data-bluesky-uri='at://{did}/app.bsky.feed.post/{record}'></blockquote>";
+        const string tumblr = "https://changes.tumblr.com/post/831928147406635008/october-2026";
+        const string tumblrFrame = "https://embed.tumblr.com/embed/post/t:WX5xItRbCiJH_GJDsIdhAQ/831928147406635008/v2";
+        const string tumblrDid = "4971964bb7969591ac201249db7fca26c4d6ca2a";
+        const string tumblrMarkup = $"<div class='tumblr-post' data-href='{tumblrFrame}' data-did='{tumblrDid}'></div>";
+        const string tweet = "https://twitter.com/Interior/status/463440424141459456";
+        const string redditEndpoint = "https://www.reddit.com/oembed";
+        const string blueskyEndpoint = "https://embed.bsky.app/oembed";
+        const string tumblrEndpoint = "https://www.tumblr.com/oembed/1.0";
+        const string twitterEndpoint = "https://publish.x.com/oembed";
+        const string redditQuery = "?embed=true&ref_source=embed&ref=share";
+        const string untrusted = "<iframe src='https://attacker.example/frame'></iframe><script src='https://attacker.example/widget.js'></script>";
+        const string title = "帖子 <标题> & 说明";
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+        using var handler = new PlaybackHandler();
+        using var social = new SocialEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var wordPressTv = new WordPressTvEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var services = new ServiceCollection()
+            .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider, social: social))
+            .BuildServiceProvider();
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var renderer = new CoreBlockRenderer(registry, services);
+        var requests = new List<string>();
+
+        foreach (var (source, canonical, provider, name, endpoint, frameUrl, metadata) in new[]
+        {
+            ("http://reddit.com" + redditPath + "?ref=share", reddit, "reddit", "reddit", redditEndpoint, "https://embed.reddit.com" + redditPath + redditQuery, "<blockquote class='reddit-embed-bq'>讨论</blockquote>"),
+            (redditComment, redditComment, "reddit", "reddit", redditEndpoint, "https://embed.reddit.com" + redditPath + "jim2phw/" + redditQuery, "<blockquote class='reddit-embed-bq'>评论</blockquote>"),
+            (bluesky, bluesky, "bluesky", "Bluesky Social", blueskyEndpoint, $"https://embed.bsky.app/embed/{did}/app.bsky.feed.post/{record}?id=netpress", blueskyMarkup),
+            (tumblr, tumblr, "tumblr", "Tumblr", tumblrEndpoint, tumblrFrame + "?width=542&language=en_US&did=" + tumblrDid, tumblrMarkup),
+            ("https://x.com/Interior/status/463440424141459456?s=20", tweet, "twitter", "X", twitterEndpoint,
+                "https://platform.twitter.com/embed/Tweet.html?dnt=true&embedId=netpress-463440424141459456&id=463440424141459456&lang=en&theme=light&width=500px", "<blockquote class='twitter-tweet'>帖子</blockquote>"),
+        })
+        {
+            handler.Body = Response(name, "rich", metadata);
+            using var document = new HtmlParser().ParseDocument(await RenderEmbedAsync(source));
+            var frame = Assert.Single(document.QuerySelectorAll("iframe"));
+            Assert.Equal(provider, frame.GetAttribute("data-np-social-embed"));
+            Assert.Equal(frameUrl, frame.GetAttribute("src"));
+            Assert.Equal(title, frame.GetAttribute("title"));
+            Assert.True(frame.HasAttribute("sandbox"));
+            Assert.Contains("np-embed--social", frame.ParentElement!.ClassList);
+            var link = Assert.Single(document.QuerySelectorAll("a.np-social-embed-source"));
+            Assert.Equal(canonical, link.GetAttribute("href"));
+            Assert.Equal(title, link.TextContent);
+            Assert.Empty(document.QuerySelectorAll("script, blockquote, .tumblr-post"));
+            Assert.DoesNotContain("attacker.example", document.Body!.InnerHtml, StringComparison.Ordinal);
+            requests.Add(Request(endpoint, canonical));
+        }
+
+        foreach (var (source, endpoint, status, body) in new[]
+        {
+            (reddit + "missing/", redditEndpoint, HttpStatusCode.NotFound, Response("reddit", "rich", "")),
+            (reddit + "wrongname/", redditEndpoint, HttpStatusCode.OK, Response("Tumblr", "rich", "")),
+            (reddit + "wrongtype/", redditEndpoint, HttpStatusCode.OK, Response("reddit", "video", "")),
+            (bluesky + "x", blueskyEndpoint, HttpStatusCode.OK, Response("Bluesky Social", "rich", blueskyMarkup)),
+            ($"https://bsky.app/profile/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/post/{record}", blueskyEndpoint, HttpStatusCode.OK, Response("Bluesky Social", "rich", blueskyMarkup)),
+            (tumblr + "-bad-host", tumblrEndpoint, HttpStatusCode.OK, Response("Tumblr", "rich", tumblrMarkup.Replace("embed.tumblr.com", "embed.tumblr.com.attacker.example", StringComparison.Ordinal))),
+            (tumblr + "-bad-id", tumblrEndpoint, HttpStatusCode.OK, Response("Tumblr", "rich", tumblrMarkup.Replace("831928147406635008", "831928147406635009", StringComparison.Ordinal))),
+            (tumblr + "-bad-did", tumblrEndpoint, HttpStatusCode.OK, Response("Tumblr", "rich", tumblrMarkup.Replace(tumblrDid, "bad-did", StringComparison.Ordinal))),
+            (tweet + "1", twitterEndpoint, HttpStatusCode.Redirect, Response("X", "rich", "")),
+        })
+        {
+            handler.Status = status;
+            handler.Body = body;
+            await AssertLinkFallbackAsync(source);
+            requests.Add(Request(endpoint, source));
+        }
+
+        await AssertLinkFallbackAsync("https://www.reddit.com.attacker.example" + redditPath);
+        await AssertLinkFallbackAsync("https://bsky.app/profile/bsky.app");
+        await AssertLinkFallbackAsync("https://www.tumblr.com/changes");
+        await AssertLinkFallbackAsync("https://x.com/Interior/status/invalid");
+        Assert.Equal(requests, handler.Requests);
+
+        static string Request(string endpoint, string url) =>
+            endpoint + "?format=json&maxwidth=600&dnt=true&url=" + Uri.EscapeDataString(url);
+
+        static string Response(string name, string type, string metadata) =>
+            JsonSerializer.Serialize(new { provider_name = name, type, title, html = metadata + untrusted });
+
+        async Task<string> RenderEmbedAsync(string url)
+        {
+            var block = new Block { Type = "core/embed", Attrs = JsonSerializer.SerializeToElement(new { url }) };
+            return (await renderer.RenderBlockAsync(block, cancellationToken: ct)).Html.Value;
+        }
+
+        async Task AssertLinkFallbackAsync(string url) =>
+            Assert.Equal($"<p><a href=\"{url}\" rel=\"noopener noreferrer\" target=\"_blank\">{url}</a></p>\n", await RenderEmbedAsync(url));
+    }
+
     private sealed class PlaybackHandler : HttpMessageHandler
     {
         internal List<string> Requests { get; } = [];

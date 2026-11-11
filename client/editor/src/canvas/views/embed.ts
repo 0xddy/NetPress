@@ -7,6 +7,7 @@
  *   先选中区块再操作远端播放器。地址后来不支持了就恢复带错误的地址表单。
  * 解析走 media.resolveEmbed。作者提交时，把同一规范地址的尺寸和来源一起写进属性。
  */
+import "../../../../shared/social-embed.js";
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
@@ -16,7 +17,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
-import { isMixcloudShow, pastedVideoProviderOf, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
+import { isMixcloudShow, pastedVideoProviderOf, socialEmbedSourceOf, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
 import {
   BINDINGS_ATTR,
   EXTRA_ATTRS,
@@ -53,6 +54,10 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   get "speaker-deck"() { return __("Embed.SpeakerDeckTitle"); },
   get flickr() { return __("Embed.FlickrTitle"); },
   get cloudup() { return __("Embed.CloudupTitle"); },
+  get reddit() { return __("Embed.RedditTitle"); },
+  get bluesky() { return __("Embed.BlueskyTitle"); },
+  get tumblr() { return __("Embed.TumblrTitle"); },
+  get twitter() { return __("Embed.XTitle"); },
 };
 
 /** 与前台一致，以宽高比乘 100 后的整数匹配原生比例。 */
@@ -210,6 +215,7 @@ export class EmbedView implements NodeView {
     const size = playback && playback.width > 0 && !mixcloudShow ? playback : null;
     const soundCloud = provider === "soundcloud";
     const visualMedia = provider === "flickr" || provider === "cloudup";
+    const socialCard = provider === "reddit" || provider === "bluesky" || provider === "tumblr" || provider === "twitter";
     const richPlayer = soundCloud || provider === "speaker-deck";
     const pocketCasts = provider === "pocket-casts";
     const aspect = size && !pocketCasts && !fixedPlayer ? playbackAspect(size, richPlayer) : null;
@@ -224,7 +230,7 @@ export class EmbedView implements NodeView {
     this.dom.classList.toggle("np-embed--has-size", !!size);
     this.dom.classList.toggle(
       "np-embed--fixed",
-      ready && !visualMedia && !rich && (fixedPlayer || lacksRatio ||
+      ready && !visualMedia && !socialCard && !rich && (fixedPlayer || lacksRatio ||
         (embedResizable === "true" && this.node.attrs.allowResponsive === false)),
     );
     const style = this.dom.style;
@@ -370,6 +376,12 @@ export class EmbedView implements NodeView {
     const frame = el("div", "npe-embed__frame");
     frame.innerHTML = info.html;
     const iframe = frame.querySelector("iframe");
+    const socialCard = iframe?.dataset.npSocialEmbed === info.provider;
+    if (socialCard && iframe) {
+      frame.classList.add("npe-embed__frame--social");
+      // 先把焦点留在画布，原帖备用链接仍可访问。
+      iframe.tabIndex = -1;
+    }
     const photo = info.provider === "flickr" || info.provider === "cloudup"
       ? frame.querySelector("a > img")?.closest("a") : null;
     const album = info.provider === "flickr" && iframe?.classList.contains("np-flickr-album");
@@ -397,9 +409,9 @@ export class EmbedView implements NodeView {
         this.view.focus();
       });
     }
-    const resizable = !!photo || !!iframe && (info.provider === "wordpress" || info.provider === "spotify" ||
-      info.provider === "pocket-casts" || info.provider === "mixcloud" || info.provider === "reverbnation" ||
-      hasIntrinsicSize(iframe));
+    const resizable = info.provider !== "bluesky" && (!!photo || !!iframe && (
+      info.provider === "wordpress" || info.provider === "spotify" || info.provider === "pocket-casts" ||
+      info.provider === "mixcloud" || info.provider === "reverbnation" || hasIntrinsicSize(iframe)));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }
@@ -441,6 +453,7 @@ export class EmbedView implements NodeView {
       return;
     }
     const provider = visualEmbedProviderOf(url) ?? providerOf(this.node);
+    const socialSource = socialEmbedSourceOf(url);
     const verify = provider
       ? supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider)
       : supportsPastedEmbedPlayback(url);
@@ -450,7 +463,14 @@ export class EmbedView implements NodeView {
         if (!this.current(generation, url)) return;
         this.pending = null;
         this.resolved = { url, info, failed: false };
-        if (info && !provider && pastedVideoProviderOf(url) === info.provider) this.savePastedPlayback(url, info);
+        if (info && !provider) {
+          if (pastedVideoProviderOf(url) === info.provider) this.savePastedPlayback(url, info);
+          if (socialSource?.provider === info.provider && socialSource.url === info.url) {
+            const target = this.target();
+            // 粘贴保留分享地址，只补写服务端确认的来源。
+            if (target && !providerOf(target.node)) this.setAttrs({ provider: info.provider }, false);
+          }
+        }
         this.render();
       })
       .catch(() => {
@@ -517,7 +537,7 @@ export class EmbedView implements NodeView {
     try {
       const provider = visualEmbedProviderOf(url);
       const media = this.context.media;
-      const info = await (provider === "flickr" || provider === "cloudup"
+      const info = await (provider === "flickr" || provider === "cloudup" || socialEmbedSourceOf(url)
         ? media.resolveEmbed(url) : media.resolveEmbed(url, true));
       if (!this.current(generation, original)) return;
       this.pending = null;

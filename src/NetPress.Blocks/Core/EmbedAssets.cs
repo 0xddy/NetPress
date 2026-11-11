@@ -12,7 +12,14 @@ internal sealed class EmbedAssets(IServiceProvider services)
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });
+    private static readonly Lazy<string> SocialScript = new(() =>
+    {
+        using var stream = typeof(EmbedAssets).Assembly.GetManifestResourceStream("NetPress.Blocks.SocialEmbed.js")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    });
     private int _enqueued;
+    private int _socialEnqueued;
 
     internal void Enqueue()
     {
@@ -22,5 +29,12 @@ internal sealed class EmbedAssets(IServiceProvider services)
             ".np-embed--wordpress.np-embed--responsive iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}" +
             ".np-embed figcaption{margin-top:.5em}");
         queue.AddInlineScript(Script.Value);
+    }
+
+    internal void EnqueueSocial()
+    {
+        if (services.GetService<IAssetQueue>() is not { } queue || Interlocked.Exchange(ref _socialEnqueued, 1) != 0)
+            return;
+        queue.AddInlineScript(SocialScript.Value);
     }
 }

@@ -1403,4 +1403,14 @@
 <p>本站两宽完成四个来源的专用插入、尺寸双向切换、保存和重开，直接粘贴竖屏 Shorts 后在正文保存中得到 422×750px。两站各八个匿名响应式播放器尺寸一致，均为同一公开样本。本站两份公开 WXR 含两块粘贴结果，由原版解析为十个有效嵌入，保留来源、类型和对应比例。测试文章及解析夹具均已回收。</p>
 <p>两站在 1440px／390px 均对 YouTube Shorts 和播放列表实际点击播放，八次测得持续进度。直播样本的播放器在两站两宽均提示录制不可用。TikTok 最终自动播放探测在两站两宽均收到 429。Vimeo 的对照样本取得播放器和部分媒体响应，未测得连续进度。Anghami 原版播放器返回 406，Animoto oEmbed 返回 403，现有 Mixcloud 列表样本返回 404。播放证据为 <code>w104-site-{wp,np}-playback{,-video}-final.json</code>，各项均保留其原版响应边界。</p>
 <p>G 盘证据为 <code>w104-freeze.json</code>、<code>w104-wp-oembed.json</code>、<code>w104-site-{wp,np}-{baseline,variants-baseline}.json</code>、<code>w104-author-wp-guest.json</code>、<code>w104-author-np-final.json</code> 和 <code>w104-fixed-import.json</code>。Debug／Release 构建均零警告，全量各 836 项通过、59 项条件跳过，编辑器全量 1039 项通过。正式编辑器资源、类型、样式、改动文件静态检查、格式、CLI 安装、宿主健康与匿名首页通过。</p>
+<h2 id="public-social-post-embeds">TT5-W105 公开帖子嵌入与动态高度</h2>
+<p>基准 <code>8f29f78a</code>。核读实际 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>class-wp-oembed.php:74–110</code> 及 <code>block-library.js:6364–6590,25419,25608,25669,25726</code>，再核对四个官方组件的 iframe 和尺寸消息。原版 8096，修前本站 5346，验收 5347。原版两宽实际插入 Reddit、Bluesky、Tumblr 和 X，保存及重开。Reddit、Tumblr 和 X 提供尺寸开关，Bluesky 未显示该开关。<a href="https://support.reddithelp.com/hc/en-us/articles/360043033532-How-do-I-embed-a-Reddit-post-or-comment-in-an-article-or-other-publication">Reddit 公开嵌入</a>，<a href="https://embed.bsky.app/static/embed.js">Bluesky 组件</a>，<a href="https://help.tumblr.com/knowledge-base/embed-basics/">Tumblr 公开嵌入</a>。</p>
+<table><thead><tr><th>范围</th><th>处理与边界</th></tr></thead><tbody>
+<tr><td>W105-A 作者入口</td><td>补四个来源专用区块和公开帖子粘贴。Reddit 支持讨论及评论路径，Tumblr 支持博客子域与公开站内路径，X 支持 twitter.com 与 x.com 的帖子路径。X 的保存地址规范为 twitter.com，以匹配原版访客端的提供者登记。</td></tr>
+<tr><td>W105-B 访客卡片</td><td>固定 HTTPS oEmbed 端点核对内容标识，按提供者重新生成隔离的卡片。画布和访客页共用高度协议，消息校验具体窗口和提供者来源。有效尺寸消息抵达时隐藏备用链接，Reddit 远端受限时保留原帖入口。Tumblr 进入视口时请求加载动图。</td></tr>
+<tr><td>W105-C 公开 WXR</td><td>保存公开 URL、<code>rich</code>、尺寸偏好和原版提供者名称 <code>reddit</code>、<code>bluesky-social</code>、<code>tumblr</code>、<code>x</code>。Bluesky 的响应式能力沿用原版缺省，四种内容导出可在原版块编辑器中继续编辑。</td></tr>
+</tbody></table>
+<p>两站在 1440px／390px 完成四种区块插入、相应尺寸切换、保存和重开。本站两宽实际粘贴 Bluesky 链接后保存来源。本站导出的两份公开 WXR 由原版解析十个有效嵌入，原版保存的四个公开区块也导入本站并在两宽访客页生成预期 iframe。缺失地址的六个编辑器及访客检查均回退为链接。</p>
+<p>八组匿名卡片尺寸与原版一致，六组 Bluesky、Tumblr、X 卡片均加载真实正文并接收高度。Reddit 公开元数据可读取，原版与本站的访客 iframe 均返回 403，本站保留原帖链接。八次实际点击均打开原帖。X 的旧端点实测返回 301，本站直接调用 <code>publish.x.com</code>。Reddit 元数据请求带 NetPress 客户端标识和 JSON Accept 后返回 200。测试文章和解析夹具已回收。</p>
+<p>Debug／Release 两种最终构建零警告，全量各 838 项通过、59 项条件跳过，端点接线修正后相关测试各 54 项复验通过。编辑器全量 1049 项通过，类型、样式、改动文件静态检查、格式、正式资源、CLI 安装、宿主健康与匿名首页通过。G 盘证据 <code>w105-freeze.json</code>、<code>w105-wp-oembed.json</code>、<code>w105-direct-cards.json</code>、<code>w105-author-{wp-verified,np-final}.json</code>、<code>w105-public-import.json</code>、<code>w105-provider-transport.json</code> 和 <code>w105-verification.json</code>。</p>
 </article></main></body></html>

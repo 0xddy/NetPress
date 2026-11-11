@@ -945,7 +945,7 @@ input.npe-file {
   pointer-events: none;
 }
 
-.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__frame:not(.npe-embed__frame--intrinsic) iframe {
+.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__frame:not(.npe-embed__frame--intrinsic, .npe-embed__frame--social) iframe {
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
@@ -1029,6 +1029,26 @@ input.npe-file {
 
 .npe-embed__frame--intrinsic a {
   pointer-events: none;
+}
+
+/* 社交卡片沿用固有宽度和 iframe 回报的高度。 */
+.npe-embed__frame--social {
+  display: block;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.npe-embed__frame--social iframe {
+  display: block;
+  max-width: 100%;
+}
+
+.npe-embed__frame--social iframe[data-np-social-embed="tumblr"] {
+  margin-inline: auto;
+}
+
+.npe-embed__frame--social .np-social-embed-source {
+  overflow-wrap: anywhere;
 }
 
 /* 先选中区块，再将鼠标操作交给已加载的远端播放器。 */

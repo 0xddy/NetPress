@@ -318,6 +318,8 @@ public static class BlockBaseCss
         .np-embed iframe{display:block;border:0}
         .np-embed:not(.np-embed--wordpress,.np-embed--fixed,.np-embed--rich) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}
         .np-embed--fixed iframe{max-width:100%}
+        .np-embed--social iframe{margin-block:10px}
+        .np-embed--social iframe[data-np-social-embed=tumblr]{margin-inline:auto}
         .np-embed--flickr-album iframe,.np-embed--photo img{max-width:100%;height:auto}
         .np-embed--fixed.np-embed--has-size iframe{width:var(--np-embed-width);height:var(--np-embed-height)}
         .np-embed--rich iframe{width:100%}

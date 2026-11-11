@@ -73,7 +73,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 
     private static readonly HashSet<string> EmbedHosts = new(StringComparer.OrdinalIgnoreCase)
     {
-        "youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "player.vimeo.com", "www.bilibili.com", "bilibili.com", "b23.tv", "twitter.com", "x.com", "www.youku.com", "v.qq.com", "soundcloud.com", "open.spotify.com",
+        "youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "player.vimeo.com", "www.bilibili.com", "bilibili.com", "b23.tv", "www.youku.com", "v.qq.com", "soundcloud.com", "open.spotify.com",
     };
 
     private readonly HtmlParser _parser = new();
@@ -1198,6 +1198,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         {
             "wordpress-tv-embed" => "wordpress-tv",
             "reverbnation-embed" => "reverbnation",
+            "bluesky-social" => "bluesky",
+            "x" => "twitter",
             _ => provider,
         };
         url = NormalizeEmbedUrl(url, provider);
@@ -1205,8 +1207,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var responsive = source?["allowResponsive"] is JsonValue flag && flag.TryGetValue<bool>(out var value) ? (bool?)value : null;
         var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
         {
-            "wordpress-tv" or "reverbnation" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
-            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" or "tiktok" => provider,
+            "wordpress-tv" or "reverbnation" or "bluesky" or "twitter" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" or "tiktok" or "reddit" or "tumblr" => provider,
             _ => null,
         });
         if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
@@ -1215,7 +1217,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             var providerClass = "is-provider-" + slug;
             var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch
             {
-                "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
+                "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" or "reddit" or "bluesky" or "bluesky-social" or "tumblr" or "twitter" or "x" => "rich",
                 "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" or "tiktok" => "video",
                 _ => NativeVisualEmbedType(url, slug),
             });
@@ -1552,6 +1554,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         "pca.st" when PocketCastsUrlPattern().IsMatch(url.OriginalString) => "pocket-casts",
         "mixcloud.com" or "www.mixcloud.com" when MixcloudUrlPattern().IsMatch(url.OriginalString) => "mixcloud",
         "reverbnation.com" or "www.reverbnation.com" or "legacy.reverbnation.com" when ReverbNationSharePath(url) => "reverbnation",
+        "reddit.com" or "www.reddit.com" when PublicEmbedAddress(url) && RedditPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "reddit",
+        "bsky.app" when PublicEmbedAddress(url) && BlueskyPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "bluesky",
+        "twitter.com" or "www.twitter.com" or "x.com" or "www.x.com" when PublicEmbedAddress(url) && TwitterPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "twitter",
+        "tumblr.com" or "www.tumblr.com" when PublicEmbedAddress(url) && TumblrModernPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
+        _ when PublicEmbedAddress(url) && TumblrHost().IsMatch(url.Host) && TumblrPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
         _ => IdentifyVisualEmbed(url)?.Provider,
     } : null;
 
@@ -1584,6 +1591,11 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     {
         if (provider == "ted")
             return NormalizeTedEmbedUrl(url);
+        if (provider is "twitter" or "x" && Uri.TryCreate(url, UriKind.Absolute, out var post) && InferEmbedProvider(post) == "twitter")
+        {
+            var match = TwitterPostPath().Match(post.AbsolutePath.TrimEnd('/'));
+            return $"https://twitter.com/{match.Groups["user"].Value}/status/{match.Groups["id"].Value}";
+        }
         // 旧域名也可能用于分享，播放器地址不会替代可编辑的艺人或歌曲地址。
         if (provider is "reverbnation" or "reverbnation-embed" && Uri.TryCreate(url, UriKind.Absolute, out var uri) && InferEmbedProvider(uri) == "reverbnation")
             return "https://www.reverbnation.com" + uri.AbsolutePath.TrimEnd('/');
@@ -1606,6 +1618,26 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     }
 
     private static bool IsYouTubePlaylistPath(Uri url) => url.AbsolutePath.TrimEnd('/') == "/playlist";
+
+    private static bool PublicEmbedAddress(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0;
+
+    [GeneratedRegex(@"\A/r/[a-z0-9_]{2,32}/comments/[a-z0-9]{3,16}(?:/[a-z0-9_-]{1,300}(?:/[a-z0-9]{3,16})?)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RedditPostPath();
+
+    [GeneratedRegex(@"\A/profile/[a-z0-9.:-]{3,253}/post/[a-z0-9_-]{1,64}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BlueskyPostPath();
+
+    [GeneratedRegex(@"\A/(?<user>[a-z0-9_]{1,15})/status(?:es)?/(?<id>[0-9]{1,20})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TwitterPostPath();
+
+    [GeneratedRegex(@"\A[a-z0-9-]{1,63}\.tumblr\.com\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrHost();
+
+    [GeneratedRegex(@"\A/post/[0-9]{1,20}(?:/[a-z0-9_-]{1,240})?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrPostPath();
+
+    [GeneratedRegex(@"\A/[a-z0-9-]{1,63}/[0-9]{1,20}(?:/[a-z0-9_-]{1,240})?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrModernPath();
 
     private static bool IsYouTubeShare(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0 &&
         (IsYouTubePlaylistPath(url) ? HttpUtility.ParseQueryString(url.Query).GetValues("list") is [var id] && YouTubeListId().IsMatch(id)

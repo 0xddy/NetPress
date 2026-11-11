@@ -106,6 +106,8 @@ internal static class RootAuthoringTransfer
     {
         "wordpress-tv" => "wordpress-tv-embed",
         "reverbnation" => "reverbnation-embed",
+        "bluesky" => "bluesky-social",
+        "twitter" => "x",
         _ => provider,
     };
 
@@ -122,7 +124,7 @@ internal static class RootAuthoringTransfer
             "youtube" or "tiktok" or "vimeo" or "dailymotion" or "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
             "wordpress" => "wp-embed",
             "spotify" => playback?.Kind ?? "rich",
-            "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" => "rich",
+            "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" or "reddit" or "bluesky" or "tumblr" or "twitter" => "rich",
             "speaker-deck" or "flickr" or "cloudup" => HtmlBlockConverter.NativeVisualEmbedType(url, providerName),
             _ => null,
         };
@@ -146,7 +148,7 @@ internal static class RootAuthoringTransfer
             SetEmbedAspectClasses(appearance, allowResponsive && HtmlBlockConverter.IsMixcloudShow(url), playback: null,
                 defaultRatio: "wp-embed-aspect-21-9", preserveDeclaredRatio: false);
         }
-        else if (providerName is "pocket-casts" or "reverbnation" or "reverbnation-embed" or "flickr" or "cloudup")
+        else if (providerName is "pocket-casts" or "reverbnation" or "reverbnation-embed" or "flickr" or "cloudup" or "reddit" or "bluesky" or "tumblr" or "twitter")
         {
             SetEmbedAspectClasses(appearance, allowResponsive: false, playback: null, defaultRatio: null);
         }
@@ -186,7 +188,8 @@ internal static class RootAuthoringTransfer
             if (nativeEmbedType is not null)
             {
                 attrs["type"] = nativeEmbedType;
-                attrs["responsive"] = true;
+                if (providerName != "bluesky")
+                    attrs["responsive"] = true;
             }
             if (string.IsNullOrEmpty(url))
                 return (attrs.ToJsonString(), "");

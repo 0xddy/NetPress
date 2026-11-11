@@ -375,6 +375,11 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             {
                 sizing = " np-embed--fixed";
             }
+            else if (SocialEmbedResolver.IsProvider(embed.Provider))
+            {
+                context.Services.GetService<EmbedAssets>()?.EnqueueSocial();
+                sizing = " np-embed--fixed np-embed--social";
+            }
             else if (embed.Provider is "flickr" or "cloudup")
             {
                 sizing = embed.Provider == "flickr" && VisualEmbedResolver.IsFlickrAlbum(embed.Url)

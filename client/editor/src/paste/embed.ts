@@ -57,6 +57,50 @@ export function visualEmbedProviderOf(url: string): "speaker-deck" | "flickr" | 
   return null;
 }
 
+interface SocialEmbedSource {
+  readonly provider: "reddit" | "bluesky" | "tumblr" | "twitter";
+  readonly url: string;
+}
+
+/** 按 SocialEmbedResolver 的分享路径识别同一原帖，规范地址用于核对解析结果。 */
+export function socialEmbedSourceOf(url: string): SocialEmbedSource | null {
+  const text = url.trim();
+  if (url.length > 2048 || url.includes("\\") || !/^https?:\/\/[a-z0-9.-]+(?::\d+)?(?=[/?#]|$)/i.test(text)) return null;
+  let address: URL;
+  try {
+    address = new URL(text);
+  } catch {
+    return null;
+  }
+  if (address.username || address.password || address.port) return null;
+  const host = address.hostname;
+  // .NET Uri 的 AbsolutePath 会解码未保留字符，保留编码后的路径分隔符。
+  const path = address.pathname.replace(/%([0-9a-f]{2})/gi, (encoded: string, hex: string) => {
+    const character = String.fromCharCode(parseInt(hex, 16));
+    return /^[a-z0-9._~-]$/i.test(character) ? character : encoded;
+  }).replace(/\/+$/, "");
+  if ((host === "reddit.com" || host === "www.reddit.com") &&
+      /^\/r\/[a-z0-9_]{2,32}\/comments\/[a-z0-9]{3,16}(?:\/[a-z0-9_-]{1,300}(?:\/[a-z0-9]{3,16})?)?$/i.test(path)) {
+    return { provider: "reddit", url: `https://www.reddit.com${path}/` };
+  }
+  if (host === "bsky.app" &&
+      /^\/profile\/(?:did:(?:plc:[a-z2-7]{24}|web:[a-z0-9][a-z0-9.-]{1,251}[a-z0-9])|[a-z0-9][a-z0-9.-]{0,251}\.[a-z0-9-]{2,24})\/post\/[a-z0-9_-]{1,64}$/i.test(path)) {
+    return { provider: "bluesky", url: `https://bsky.app${path}` };
+  }
+  if (/^(?:www\.)?(?:twitter|x)\.com$/.test(host)) {
+    const tweet = /^\/([a-z0-9_]{1,15})\/status(?:es)?\/([0-9]{1,20})$/i.exec(path);
+    if (tweet) return { provider: "twitter", url: `https://twitter.com/${tweet[1]}/status/${tweet[2]}` };
+  }
+  if ((host === "tumblr.com" || host === "www.tumblr.com") &&
+      /^\/[a-z0-9-]{1,63}\/[0-9]{1,20}(?:\/[a-z0-9_-]{1,240})?$/i.test(path)) {
+    return { provider: "tumblr", url: `https://www.tumblr.com${path}` };
+  }
+  if (/^[a-z0-9-]{1,63}\.tumblr\.com$/.test(host) && /^\/post\/[0-9]{1,20}(?:\/[a-z0-9_-]{1,240})?$/i.test(path)) {
+    return { provider: "tumblr", url: `https://${host}${path}` };
+  }
+  return null;
+}
+
 /** 这些地址粘贴后即使没有来源属性，也应请求播放器尺寸。 */
 const PLAYBACK_ON_PASTE: readonly RegExp[] = [
   MIXCLOUD_SHOW,
@@ -102,5 +146,6 @@ export function embedUrlOf(text: string): string | null {
   const url = text.trim();
   // 单行、整段就是一个地址：中间有空白的（一句话里带链接）不算
   if (url === "" || /\s/.test(url)) return null;
-  return PATTERNS.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) || visualEmbedProviderOf(url) ? url : null;
+  return PATTERNS.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) || visualEmbedProviderOf(url) ||
+    socialEmbedSourceOf(url) ? url : null;
 }
