@@ -3,7 +3,7 @@ import { runInNewContext } from "node:vm";
 import { allowsBlockTypes, permitsAllowedBlocks } from "./allowed-blocks";
 import { finiteAttrs, finiteDefaultTab, finiteStructure, selectFiniteTab, toggleFinite } from "./finite";
 import { DOMParser, DOMSerializer } from "prosemirror-model";
-import { __ } from "@netpress/editor-sdk";
+import { __, type Block } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { closeHistory, undo, undoDepth } from "prosemirror-history";
@@ -1352,6 +1352,49 @@ it("容器、八类共享作者、图库表格与查询七块整场景：默认�
 
 
 /** 在既有整场景执行实际访客脚本；同文档多份和嵌套容器不能串扰或写入保存模型。 */
+it("嵌套手风琴的语义标题与图标使用最近的容器设置", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const item = (id: string, children: Block[] = []): Block => ({
+    id, type: "core/accordion-item", attrs: { openByDefault: true }, children: [
+      { id: `${id}-heading`, type: "core/accordion-heading", attrs: { title: id, level: 3 } },
+      { id: `${id}-panel`, type: "core/accordion-panel", children },
+    ],
+  });
+  const nested: Block = {
+    id: "inner", type: "core/accordion", attrs: { anchor: "inner", headingLevel: 5, iconPosition: "right", showIcon: false },
+    children: [item("inner-one")],
+  };
+  const canvas = createCanvas(host, { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{
+    id: "outer", type: "core/accordion", attrs: { anchor: "outer", headingLevel: 2, iconPosition: "left", autoclose: true },
+    children: [item("outer-one", [nested]), item("outer-two")],
+  }] } });
+  const outer = () => host.querySelector<HTMLElement>("#outer > .wp-block-accordion-item > .wp-block-accordion-heading")!;
+  const inner = () => host.querySelector<HTMLElement>("#inner > .wp-block-accordion-item > .wp-block-accordion-heading")!;
+  const attrs = (id: string, patch: Record<string, unknown>) => finiteAttrs(id, patch)(canvas.view.state, canvas.view.dispatch);
+  try {
+    expect(outer()).toMatchObject({ tagName: "H2", dataset: { iconPosition: "left", showIcon: "true" } });
+    expect(inner()).toMatchObject({ tagName: "H5", dataset: { iconPosition: "right", showIcon: "false" } });
+    const title = inner().querySelector(".wp-block-accordion-heading__toggle-title");
+    attrs("inner", { showIcon: true });
+    expect(inner().dataset.showIcon).toBe("true");
+    expect(inner().querySelector(".wp-block-accordion-heading__toggle-title")).toBe(title);
+    attrs("outer", { headingLevel: 4, iconPosition: "right" });
+    expect(outer()).toMatchObject({ tagName: "H4", dataset: { iconPosition: "right" } });
+    expect(inner()).toMatchObject({ tagName: "H5", dataset: { iconPosition: "right" } });
+    expect(inner().textContent).toContain("inner-one");
+    expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+    expect(outer().tagName).toBe("H2");
+    const saved = canvas.getTree();
+    toggleFinite("outer-two")(canvas.view.state, canvas.view.dispatch);
+    expect([...host.querySelectorAll("#outer > .wp-block-accordion-item")].map(node => node.getAttribute("data-npe-expanded"))).toEqual(["false", "false"]);
+    expect(host.querySelector("#inner > .wp-block-accordion-item")!.getAttribute("data-npe-expanded")).toBe("true");
+    expect(canvas.getTree()).toEqual(saved);
+  } finally {
+    canvas.destroy();
+    host.remove();
+  }
+});
+
 function visitorFiniteNavigation() {
   const source = readFileSync("../../src/NetPress.Blocks/Core/finite.js", "utf8");
   const saved = { accordion: { autoclose: true, items: [{ openByDefault: false }, { openByDefault: false }] }, tabs: { activeTabIndex: 0 }, secondTabs: { activeTabIndex: 1 } };
@@ -1401,6 +1444,16 @@ function visitorFiniteNavigation() {
     expect(listeners).toHaveLength(listenerCount);
     assertTabs("finite-visitor-tabs-a", saved.tabs.activeTabIndex);
     assertTabs("finite-visitor-tabs-b", saved.secondTabs.activeTabIndex);
+    // 两项均默认打开时，自动关闭组里的第一次点击也会关闭其同级项。
+    host.insertAdjacentHTML("beforeend", accordion("finite-visitor-default-open"));
+    for (let index = 0; index < 2; index++) {
+      element(`finite-visitor-default-open-heading-${index}`).setAttribute("aria-expanded", "true");
+      element(`finite-visitor-default-open-item-${index}`).classList.add("is-open");
+      element(`finite-visitor-default-open-panel-${index}`).removeAttribute("hidden");
+    }
+    click("finite-visitor-default-open-heading-1");
+    expect([0, 1].map(index => expanded("finite-visitor-default-open", index))).toEqual(["false", "false"]);
+    expect(element("finite-visitor-default-open-panel-0").getAttribute("hidden")).toBe("until-found");
     // 单击图标只切换一次；同级自动关闭不关闭嵌套容器或其它实例。
     element("finite-visitor-a-heading-0").querySelector(".wp-block-accordion-heading__toggle-icon")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     expect(expanded("finite-visitor-a", 0)).toBe("true");

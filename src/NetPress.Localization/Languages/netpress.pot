@@ -9364,7 +9364,7 @@ msgstr ""
 msgid "Finite.DetailsDescription"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:222
+#: client/editor/src/canvas/finite.ts:240
 msgid "Finite.HeadingPlaceholder"
 msgstr ""
 
@@ -9481,7 +9481,7 @@ msgstr ""
 msgid "Finite.TabRemove"
 msgstr ""
 
-#: client/editor/src/canvas/finite.ts:246
+#: client/editor/src/canvas/finite.ts:255
 msgid "Finite.TabTitle"
 msgstr ""
 
@@ -9499,7 +9499,7 @@ msgstr ""
 msgid "Finite.TabsDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/finite.ts:49
+#: client/editor/src/canvas/views/finite.ts:54
 msgid "Finite.Toggle"
 msgstr ""
 

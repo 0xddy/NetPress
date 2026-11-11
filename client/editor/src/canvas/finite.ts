@@ -101,7 +101,7 @@ export function toggleFinite(id: string): Command {
     if (open && is(target.node, "details") && target.node.attrs.name) state.doc.descendants(node => {
       if (is(node, "details") && node.attrs.id !== id && node.attrs.name === target.node.attrs.name) changes.push([node.attrs.id, false]);
     });
-    if (open && is(parent, "accordion") && parent.attrs.autoclose) parent.forEach(item => { if (item.attrs.id !== id) changes.push([item.attrs.id, false]); });
+    if (is(parent, "accordion") && parent.attrs.autoclose) parent.forEach(item => { if (item.attrs.id !== id) changes.push([item.attrs.id, false]); });
     dispatch?.(state.tr.setMeta(finiteKey, { open: changes }).setMeta("addToHistory", false));
     return true;
   };
@@ -219,7 +219,6 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
         state.doc.descendants((node, pos) => {
           if (node.attrs.id && ["details", "accordion", "accordion-item", "accordion-heading", "accordion-panel", "tabs", "tab-list", "tab-panels", "tab-panel"].some(name => is(node, name)) && finiteBlocked(state, pos)) decorations.push(Decoration.node(pos, pos + node.nodeSize, { contenteditable: "false" }));
           if (is(node, "details") && node.firstChild) decorations.push(Decoration.node(pos + 1, pos + 1 + node.firstChild.nodeSize, { "data-placeholder": node.attrs.placeholder || __("Finite.SummaryPlaceholder"), "aria-label": __("Finite.SummaryHelp") }));
-          if (is(node, "accordion-heading")) decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-placeholder": __("Finite.HeadingPlaceholder") }));
           if (is(node, "details") && bindingsOf(node).summary && node.firstChild) decorations.push(Decoration.node(pos + 1, pos + 1 + node.firstChild.nodeSize, { contenteditable: "false" }));
           if (is(node, "details") || is(node, "accordion-item")) {
             const fallback = is(node, "details") ? node.attrs.showContent : node.attrs.openByDefault;
@@ -229,9 +228,19 @@ export function finitePlugin(definitions: readonly BlockDefinition[]): Plugin {
           }
           if (is(node, "accordion-heading")) {
             const $pos = state.doc.resolve(pos);
-            let root: Node | null = null;
-            for (let d = $pos.depth; d > 0; d--) if (is($pos.node(d), "accordion")) root = $pos.node(d);
-            decorations.push(Decoration.node(pos, pos + node.nodeSize, { "data-heading-level": String(node.attrs.level ?? root?.attrs.headingLevel ?? 3), "data-icon-position": String(root?.attrs.iconPosition ?? node.attrs.iconPosition ?? "right"), "data-show-icon": String(root?.attrs.showIcon ?? node.attrs.showIcon ?? true) }));
+            let accordion: Node | undefined;
+            for (let depth = $pos.depth; depth > 0; depth--) {
+              const ancestor = $pos.node(depth);
+              if (is(ancestor, "accordion")) {
+                accordion = ancestor;
+                break;
+              }
+            }
+            decorations.push(Decoration.node(pos, pos + node.nodeSize, {
+              "data-placeholder": __("Finite.HeadingPlaceholder"),
+              "data-icon-position": String(accordion?.attrs.iconPosition ?? node.attrs.iconPosition ?? "right"),
+              "data-show-icon": String(accordion?.attrs.showIcon ?? node.attrs.showIcon ?? true),
+            }, { accordionHeadingLevel: accordion?.attrs.headingLevel ?? node.attrs.level ?? 3 }));
           }
           if (is(node, "tabs")) {
             const active = activeFiniteTab(state, node);

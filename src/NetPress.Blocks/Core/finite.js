@@ -15,7 +15,7 @@
     tabPanels(root).forEach(panel => panel.hidden = panel.id !== selected.getAttribute("aria-controls"));
     root.dataset.npActiveTab = String(index);
   };
-  const openItem = (item, opened) => {
+  const setItemOpen = (item, opened) => {
     const heading = Array.from(item.children).find(child => child.classList.contains("wp-block-accordion-heading"));
     const button = heading?.querySelector(".wp-block-accordion-heading__toggle");
     const panel = Array.from(item.children).find(child => child.classList.contains("wp-block-accordion-panel"));
@@ -23,10 +23,13 @@
     button.setAttribute("aria-expanded", String(opened));
     item.classList.toggle("is-open", opened);
     if (opened) panel.removeAttribute("hidden"); else panel.setAttribute("hidden", "until-found");
+  };
+  const openItem = (item, opened) => {
+    setItemOpen(item, opened);
     const root = item.closest(".wp-block-accordion");
-    if (opened && root?.dataset.npAccordionAutoclose === "true") {
+    if (root?.dataset.npAccordionAutoclose === "true") {
       for (const other of root.querySelectorAll(".wp-block-accordion-item.is-open"))
-        if (other !== item && other.closest(".wp-block-accordion") === root) openItem(other, false);
+        if (other !== item && other.closest(".wp-block-accordion") === root) setItemOpen(other, false);
     }
   };
   const reveal = target => {

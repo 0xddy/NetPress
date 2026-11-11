@@ -1,6 +1,6 @@
-/** 稳定内容容器：展开和切换只更新装饰，不重建富文本 DOM。 */
+/** 展开和图标切换只更新装饰，标题层级改变时替换语义标题元素。 */
 import type { Node } from "prosemirror-model";
-import type { EditorView, NodeView } from "prosemirror-view";
+import type { Decoration, EditorView, NodeView } from "prosemirror-view";
 import { __ } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
@@ -9,18 +9,23 @@ import { nodeName } from "../../schema/schema";
 import { toggleFinite } from "../finite";
 import "./finite.css";
 
+function headingTag(decorations: readonly Decoration[]): string {
+  const level = decorations.find(decoration => decoration.spec.accordionHeadingLevel !== undefined)?.spec.accordionHeadingLevel;
+  return Number.isInteger(level) && level >= 1 && level <= 6 ? `h${level}` : "h3";
+}
+
 export class FiniteView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private node: Node;
   private readonly toggle: HTMLButtonElement | null;
   private readonly icon: HTMLElement | null;
-  constructor(node: Node, private readonly view: EditorView, private readonly getPos: () => number | undefined, private readonly definition: BlockDefinition) {
+  constructor(node: Node, private readonly view: EditorView, private readonly getPos: () => number | undefined, private readonly definition: BlockDefinition, decorations: readonly Decoration[]) {
     this.node = node;
     const name = node.type.name;
     const details = name === nodeName("core/details");
     const heading = name === nodeName("core/accordion-heading");
-    this.dom = document.createElement(details ? "details" : heading ? "h3" : name === nodeName("core/tab-panel") ? "section" : "div");
+    this.dom = document.createElement(details ? "details" : heading ? headingTag(decorations) : name === nodeName("core/tab-panel") ? "section" : "div");
     this.dom.className = `wp-block-${name.replace(/^core_/, "").replaceAll("_", "-")} npe-finite`;
     if (details) {
       (this.dom as HTMLDetailsElement).open = true;
@@ -83,18 +88,13 @@ export class FiniteView implements NodeView {
       }
     }
     if (this.node.type.name === nodeName("core/details")) this.dom.removeAttribute("name");
-    if (this.node.type.name === nodeName("core/accordion-heading")) {
-      const pos = this.getPos();
-      const $pos = pos === undefined ? null : this.view.state.doc.resolve(pos);
-      let root: Node | undefined;
-      if ($pos) for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type.name === nodeName("core/accordion")) root = $pos.node(d);
-      this.dom.setAttribute("role", "heading");
-      this.dom.setAttribute("aria-level", String(this.node.attrs.level ?? root?.attrs.headingLevel ?? 3));
-      if (this.icon) this.icon.hidden = (root?.attrs.showIcon ?? this.node.attrs.showIcon) === false;
-      this.dom.dataset.iconPosition = root?.attrs.iconPosition ?? this.node.attrs.iconPosition ?? "right";
-    }
   }
-  update(node: Node) { if (node.type !== this.node.type) return false; this.node = node; this.refresh(); return true; }
+  update(node: Node, decorations: readonly Decoration[]) {
+    if (node.type !== this.node.type || (this.icon && this.dom.localName !== headingTag(decorations))) return false;
+    this.node = node;
+    this.refresh();
+    return true;
+  }
   ignoreMutation(mutation: MutationRecord | { type: "selection"; target: globalThis.Node }) {
     return mutation.type !== "selection" && (mutation.target === this.dom && mutation.type === "attributes" || (mutation.target === this.toggle || mutation.target === this.icon));
   }

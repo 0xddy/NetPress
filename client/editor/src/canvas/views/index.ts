@@ -98,7 +98,7 @@ export function createNodeViews(
     [nodeName("core/playlist-track")]: playlistTrackView(context),
     [nodeName("core/embed")]: embedView(context, definitions.find((item) => item.name === "core/embed")),
   };
-  for (const name of FINITE_NAMES) if (definitions.some(item => item.name === name)) views[nodeName(name)] = (node, view, getPos) => new FiniteView(node, view, getPos, definitions.find(item => item.name === name)!);
+  for (const name of FINITE_NAMES) if (definitions.some(item => item.name === name)) views[nodeName(name)] = (node, view, getPos, decorations) => new FiniteView(node, view, getPos, definitions.find(item => item.name === name)!, decorations);
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)
     views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);

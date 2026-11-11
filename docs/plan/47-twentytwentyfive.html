@@ -1574,4 +1574,13 @@
 </tbody></table>
 <p>两站 1440／390px 共四个真实分类模板与四个匿名页，完成 48 组操作检查。本站桌面用实际列表拖放移动手风琴条目和标签面板，手机端使用移位控件。两宽实际键入折叠详情的新正文段，保留摘要和原段落。四次模板保存均为 200，重开后条目及正文对应，访客触摸或点击通过切换标签、互斥折叠及展开详情。临时模板、部件和分类已回收。G 盘证据 <code>w122-freeze.json</code>、<code>w122-native-source-sha256.txt</code>、<code>w122-template-finite-accepted-final.json</code> 和 <code>w122-verification.json</code>。</p>
 <p>编辑器全量 1079 项通过，首轮一个已有输入法时序用例在最终全量复跑通过。Debug／Release 构建零警告，两配置各 843 项通过、59 项按条件跳过。类型、正式编辑器资源、变更文件 ESLint、格式、原文清单、CLI 与宿主冒烟通过。跨模板部件的子结构拖放，以及同类容器嵌套时的图标和层级继承仍待核对。</p>
+<h2 id="nested-accordion-and-part-transfer">TT5-W123 嵌套手风琴与跨模板部件拖放</h2>
+<p>基准 <code>0783d65a</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5379、验收 5380。核读原版 <code>blocks/accordion.php</code>、<code>blocks/accordion-item.php</code>、<code>block-library.js:4789–4873</code>、手风琴访客 <code>view.js:24–36</code>、手风琴条目与标题样式，以及 <code>block-editor.js:54135–54288,63562–63687</code>。用三层手风琴和一组独立手风琴集中对照分类模板的画布、真实保存和匿名页面。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W123-A 内层画布继承外层图标，标题统一渲染为 H3</td><td>最近的手风琴提供图标位置、显隐和标题级别。画布使用真实标题元素，图标切换保留正在编辑的文字 DOM。两站双宽的 H2／H4／H5／H6、各组图标位置，以及在侧栏显示中层图标、保存 200 和重开后的状态一致。</td></tr>
+<tr><td>W123-B 自动关闭组内两项默认打开时，关闭一项后另一项仍打开</td><td>访客点击和画布局部开合都按组收起其余条目。访客在两宽分别点击外层、中层、内层和独立组，确认组间开合隔离、嵌套锚点冷加载可达，桌面图标变换均为 0.2 秒，启用减少动态效果时均为 0 秒。</td></tr>
+</tbody></table>
+<p>1440px 实拖正文从模板内的面板进入页脚部件内的面板。原版保存确认列出模板和页脚部件，两笔写入为 200，重开及匿名访问都在页脚。本站拒绝投放到锁定面板，允许拖至目标面板，联合撤销重做、从独立部件看到待存正文、保存 200 和重开均通过。390px 用指针拖动整个条目进入页脚手风琴，通过同一份待存变更保存，访客触摸标题可展开正文。重复操作并模拟模板版本冲突返回 409，已保存的两份内容保持原状，编辑器保留本地拖放。模板、部件和分类夹具均已回收。</p>
+<p>访客双宽标题字号一致。桌面作者画布 H2 测得原版 32px、本站 31.29px，H4 分别为 18px 和 17.65px。本站主题流式字号随画布容器宽度计算。编辑器 160 个测试文件、1080 项通过。Debug／Release 构建零警告，两配置各 843 项通过、59 项按条件跳过。类型、正式编辑器资源、定向 ESLint、格式、原文清单、CLI 与宿主冒烟通过。G 盘证据包括 <code>w123-freeze.json</code>、<code>w123-native-source-sha256.txt</code>、<code>w123-nested-accepted.json</code>、<code>w123-linked-accepted.json</code>、<code>w123-wp-linked.json</code> 和 <code>w123-verification.json</code>。</p>
+<p>下一批桌面预查已复现另外两个拖放方向。原版可以从部件移回模板，也可以从页脚部件移到页眉部件，两种操作都保存、重开和公开显示成功。本站两种操作均未移动区块，待存变更保持为空。两端四份预查夹具已回收，证据见 <code>w124-wp-reverse.json</code>、<code>w124-wp-between.json</code>、<code>w124-np-reverse.json</code> 和 <code>w124-np-between.json</code>。</p>
 </article></main></body></html>
