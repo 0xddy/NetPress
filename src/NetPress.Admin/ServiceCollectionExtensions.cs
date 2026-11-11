@@ -84,6 +84,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ContentListService>();
             shell.AddScoped<PostListMode>();
             shell.AddScoped<DirectoryViewPreferences>();
+            shell.AddScoped<ContentTemplatePreferences>();
             shell.AddScoped<ContentEditService>();
             shell.AddScoped<ClassicEditorSelection>();
             shell.AddScoped<AdminSettingsService>();

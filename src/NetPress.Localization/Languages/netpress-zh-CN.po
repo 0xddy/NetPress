@@ -426,6 +426,7 @@ msgstr "联系信息"
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:105
 #: src/NetPress.Admin/Services/AuditListService.cs:126
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:44
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:48
 msgid "AccountPage.Create"
 msgstr "创建"
 
@@ -16154,6 +16155,47 @@ msgstr "使用默认模板"
 #: client/editor/src/app/App.tsx:214
 msgid "Rows.PostsPageNotice"
 msgstr "你正在编辑用于显示最新文章的页面。"
+
+#. 新建模板
+#: client/editor/src/app/sidebar/post/rows.tsx:427
+msgid "Rows.CreateNewTemplate"
+msgstr "新建模板"
+
+#. 创建自定义模板
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:41
+msgid "Rows.CreateCustomTemplate"
+msgstr "创建自定义模板"
+
+#. 自定义模板
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:43
+#: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:116
+msgid "Rows.CustomTemplateName"
+msgstr "自定义模板"
+
+#. 名称
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:43
+msgid "Rows.TemplateName"
+msgstr "名称"
+
+#. 给模板起个描述性的名字，例如「带侧栏的文章」。任何文章或页面都可以选择这个模板。
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:44
+msgid "Rows.TemplateNameHelp"
+msgstr "给模板起个描述性的名字，例如「带侧栏的文章」。任何文章或页面都可以选择这个模板。"
+
+#. 自定义模板已创建。你现在可以编辑模板。
+#: client/editor/src/app/sidebar/post/rows.tsx:458
+msgid "Rows.TemplateCreated"
+msgstr "自定义模板已创建。你现在可以编辑模板。"
+
+#. 无法创建模板。
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:35
+msgid "Rows.TemplateCreateFailed"
+msgstr "无法创建模板。"
+
+#. 无法保存模板显示偏好。
+#: client/editor/src/app/content-templates.ts:21
+msgid "Rows.TemplatePreferenceFailed"
+msgstr "无法保存模板显示偏好。"
 
 #. 将此文章在博客中置顶。
 #: client/editor/src/app/sidebar/post/rows.tsx:200

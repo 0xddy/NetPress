@@ -32,6 +32,9 @@ internal static class TemplateWorkbenchEndpoints
         var group = endpoints.MapGroup("/api/v1" + ApiPath).AddEndpointFilter(AuthorizeAsync).ExcludeFromDescription();
         group.MapGet("", ReadAsync);
         group.MapGet("/content/{type}/{id:long}", ReadContentTemplateAsync);
+        group.MapPost("/content/{type}/{id:long}/templates", CreateContentTemplateAsync).DisableAntiforgery();
+        group.MapGet("/preferences/{type}", ReadContentTemplatePreferenceAsync);
+        group.MapPut("/preferences/{type}", SaveContentTemplatePreferenceAsync).DisableAntiforgery();
         group.MapPut("", SaveAsync).DisableAntiforgery();
         group.MapPut("/linked", SaveLinkedAsync).DisableAntiforgery();
         group.MapGet("/history", HistoryAsync);
@@ -56,9 +59,7 @@ internal static class TemplateWorkbenchEndpoints
         }
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, ct))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
-        var reading = await options.ReadingAsync(ct);
-        var staticFrontPage = type == "page" && reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == id;
-        var postsPage = type == "page" && content.IsPublished && reading.FrontPage == FrontPageMode.Page && reading.PostsPageId == id;
+        var (staticFrontPage, postsPage) = ContentTemplateRoute(content, await options.ReadingAsync(ct));
         var catalog = http.RequestServices.GetService<IContentTemplates>();
         IReadOnlyList<ContentTemplate>? assignable = null;
         if (!postsPage && template is not null)
@@ -80,12 +81,72 @@ internal static class TemplateWorkbenchEndpoints
         var entries = await workspace.ListAsync(theme, ct) ?? [];
         var entry = entries.FirstOrDefault(item => Path.ChangeExtension(item.File.Path, ".json") == snapshot.Path);
         var path = entry?.File.Path ?? snapshot.Path;
-        var canAssign = !postsPage && !(staticFrontPage && snapshot.Path == "templates/front-page.json");
-        var available = choices == true && canAssign && catalog is not null
-            ? await ContentTemplateChoicesAsync(visuals, content, staticFrontPage, assignable ?? await catalog.ForTypeAsync(type, ct), entries, ct)
+        var canAssign = CanAssignContentTemplate(snapshot, staticFrontPage, postsPage);
+        assignable ??= canAssign && catalog is not null ? await catalog.ForTypeAsync(type, ct) : [];
+        var canChange = canAssign && (assignable.Count > 0 || !string.IsNullOrEmpty(content.Template));
+        var available = choices == true && canAssign
+            ? await ContentTemplateChoicesAsync(visuals, content, staticFrontPage, assignable, entries, ct)
             : null;
         return Results.Json(new ContentTemplateCanvas(snapshot.Document.Body, entry?.Title ?? snapshot.Document.Title ?? Path.GetFileNameWithoutExtension(path),
-            AdminPaths.SiteEditorTemplates + "/edit" + QueryString.Create("path", path), canAssign, available));
+            ContentTemplateEditUrl(path), canAssign, canChange, available));
+    }
+
+    private static async Task<IResult> CreateContentTemplateAsync(HttpContext http, string type, long id, ContentTemplateName request,
+        IContentStore contents, IContentAuthorizer authorizer, ISiteOptions options, TemplateDraftService drafts,
+        ShellBuildContext shell, IStringLocalizer translator, CancellationToken ct)
+    {
+        if (type is not ("post" or "page") || await contents.GetAsync(id, ct) is not { } content || content.Type != type ||
+            shell.Descriptor.Theme is not { } theme || http.RequestServices.GetService<IVisualTemplateStore>() is not { } visuals)
+        {
+            return Results.NotFound();
+        }
+        if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, ct))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        var (staticFrontPage, postsPage) = ContentTemplateRoute(content, await options.ReadingAsync(ct));
+        if (postsPage)
+            return Results.Problem(detail: translator["SiteEditor.ReadingTemplateLocked"].Value, statusCode: StatusCodes.Status409Conflict);
+        if (await visuals.OpenForContentAsync(content, staticFrontPage, ct) is not { } current)
+            return Results.NotFound();
+        if (!CanAssignContentTemplate(current, staticFrontPage, postsPage))
+            return Results.Problem(detail: translator["SiteEditor.ReadingTemplateLocked"].Value, statusCode: StatusCodes.Status409Conflict);
+        var title = request.Title?.Trim();
+        if (title is { Length: > TemplateDraftService.MaximumCustomTitleLength })
+            return Results.BadRequest();
+        if (string.IsNullOrEmpty(title))
+            title = translator["Rows.CustomTemplateName"].Value;
+        var saved = await drafts.CreateFromContentAsync(theme, title, ct);
+        if (saved?.Override is not { } created)
+            return SaveResult(saved);
+        var editUrl = ContentTemplateEditUrl(created.Path);
+        return Results.Created(editUrl, new CreatedContentTemplate(created.Id, Path.GetFileNameWithoutExtension(created.Path), title, editUrl));
+    }
+
+    private static (bool StaticFrontPage, bool PostsPage) ContentTemplateRoute(Content content, ReadingSettings reading)
+    {
+        var staticPages = content.Type == "page" && reading.FrontPage == FrontPageMode.Page;
+        return (staticPages && reading.FrontPageId == content.Id, staticPages && content.IsPublished && reading.PostsPageId == content.Id);
+    }
+
+    private static bool CanAssignContentTemplate(VisualTemplateSnapshot snapshot, bool staticFrontPage, bool postsPage) =>
+        !postsPage && !(staticFrontPage && snapshot.Path == "templates/front-page.json");
+
+    private static string ContentTemplateEditUrl(string path) =>
+        AdminPaths.SiteEditorTemplates + "/edit" + QueryString.Create("path", path);
+
+    private static async Task<IResult> ReadContentTemplatePreferenceAsync(string type, string theme, ShellBuildContext shell,
+        ContentTemplatePreferences preferences, CancellationToken ct) =>
+        type is ("post" or "page") && theme == shell.Descriptor.Theme
+            ? Results.Json(new { showTemplate = await preferences.ReadAsync(theme, type, ct) })
+            : Results.NotFound();
+
+    private static async Task<IResult> SaveContentTemplatePreferenceAsync(string type, string theme, ContentTemplatePreference request,
+        ShellBuildContext shell, ContentTemplatePreferences preferences, CancellationToken ct)
+    {
+        if (type is not ("post" or "page") || theme != shell.Descriptor.Theme)
+            return Results.NotFound();
+        if (request.ShowTemplate is not { } show)
+            return Results.BadRequest();
+        return await preferences.SaveAsync(theme, type, show, ct) ? Results.NoContent() : Results.Unauthorized();
     }
 
     private static async Task<IReadOnlyList<ContentTemplateChoice>> ContentTemplateChoicesAsync(IVisualTemplateStore visuals, Content content,
@@ -413,9 +474,21 @@ internal sealed class TemplateWorkbenchBatch
 
 internal sealed record TemplateWorkbenchCanvas(BlockTree Body, VisualEntityVersion? EntityVersion, long Version, DateTimeOffset? UpdatedAt, string? Description);
 
-internal sealed record ContentTemplateCanvas(BlockTree Body, string Title, string EditUrl, bool CanAssign, IReadOnlyList<ContentTemplateChoice>? Choices);
+internal sealed record ContentTemplateCanvas(BlockTree Body, string Title, string EditUrl, bool CanAssign, bool CanChange, IReadOnlyList<ContentTemplateChoice>? Choices);
 
 internal sealed record ContentTemplateChoice(string Value, string Title, BlockTree Body);
+
+internal sealed record CreatedContentTemplate(long Id, string Slug, string Title, string EditUrl);
+
+internal sealed class ContentTemplateName
+{
+    public string? Title { get; set; }
+}
+
+internal sealed class ContentTemplatePreference
+{
+    public bool? ShowTemplate { get; set; }
+}
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(TemplateWorkbenchWrite))]

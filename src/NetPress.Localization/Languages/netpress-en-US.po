@@ -426,6 +426,7 @@ msgstr "Contact Info"
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:105
 #: src/NetPress.Admin/Services/AuditListService.cs:126
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:44
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:48
 msgid "AccountPage.Create"
 msgstr "Create"
 
@@ -16154,6 +16155,47 @@ msgstr "Use default template"
 #: client/editor/src/app/App.tsx:214
 msgid "Rows.PostsPageNotice"
 msgstr "You are currently editing the page that shows your latest posts."
+
+#. 新建模板
+#: client/editor/src/app/sidebar/post/rows.tsx:427
+msgid "Rows.CreateNewTemplate"
+msgstr "Create new template"
+
+#. 创建自定义模板
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:41
+msgid "Rows.CreateCustomTemplate"
+msgstr "Create custom template"
+
+#. 自定义模板
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:43
+#: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:116
+msgid "Rows.CustomTemplateName"
+msgstr "Custom Template"
+
+#. 名称
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:43
+msgid "Rows.TemplateName"
+msgstr "Name"
+
+#. 给模板起个描述性的名字，例如「带侧栏的文章」。任何文章或页面都可以选择这个模板。
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:44
+msgid "Rows.TemplateNameHelp"
+msgstr "Give the template a descriptive name, such as “Post with sidebar”. Any post or page can use it."
+
+#. 自定义模板已创建。你现在可以编辑模板。
+#: client/editor/src/app/sidebar/post/rows.tsx:458
+msgid "Rows.TemplateCreated"
+msgstr "Custom template created. You can now edit the template."
+
+#. 无法创建模板。
+#: client/editor/src/app/sidebar/post/TemplateCreateDialog.tsx:35
+msgid "Rows.TemplateCreateFailed"
+msgstr "Could not create the template."
+
+#. 无法保存模板显示偏好。
+#: client/editor/src/app/content-templates.ts:21
+msgid "Rows.TemplatePreferenceFailed"
+msgstr "Could not save the template display preference."
 
 #. 将此文章在博客中置顶。
 #: client/editor/src/app/sidebar/post/rows.tsx:200

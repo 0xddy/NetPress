@@ -8,7 +8,7 @@ type OpenRelatedEditor = (url: string, trigger: HTMLElement) => void;
 export const RelatedEditorContext = createContext<OpenRelatedEditor | null>(null);
 
 const frameParameter = "np-related-editor";
-const allowedEditor = /^\/admin\/(?:content\/[a-z][a-z0-9_-]*\/[1-9][0-9]*|themes\/[a-z0-9_-]+\/design\/templates\/edit)\/?$/;
+const allowedEditor = /^\/admin\/(?:content\/[a-z][a-z0-9_-]*\/[1-9][0-9]*|(?:site-editor|themes\/[a-z0-9_-]+\/design)\/templates\/edit)\/?$/;
 
 export function relatedEditorUrl(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -78,7 +78,7 @@ export function RelatedEditorFrame({
     toolbar.current?.querySelector("button")?.focus();
   }, []);
   if (!editor.url) return null;
-  const title = __("Navigation.EditDestination");
+  const title = editor.url.startsWith("/admin/site-editor/templates/edit") ? __("TemplateEditorPage.EditTemplate") : __("Navigation.EditDestination");
   return (
     <section class="npe-related-editor" aria-label={title} data-np-related-editor>
       <header ref={toolbar} class="npe-related-editor__header">

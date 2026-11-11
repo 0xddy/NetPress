@@ -111,7 +111,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     if (services.ui.get().notesAvailable !== available) services.ui.set({ notesAvailable: available });
   }, [services.ui]);
   const post = usePost(services.post);
-  useContentTemplate(services, post);
+  useContentTemplate(services, post, relatedOpen);
   const templateHistory = services.data.region?.historyPath;
   const revisions = useRevisionNavigation(
     Boolean(templateHistory || (

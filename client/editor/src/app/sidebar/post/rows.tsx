@@ -10,6 +10,8 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { MenuContent } from "../../components/DropdownMenu";
 import { Popover } from "../../components/Popover";
+import { setContentTemplateDisplay } from "../../content-templates";
+import { RelatedEditorContext } from "../../related-editor";
 import { useApp, usePost, type AppServices } from "../../services";
 import { postFormats } from "../../post-formats";
 import {
@@ -22,6 +24,7 @@ import {
 } from "../controls/controls";
 import { DateTimePicker } from "./DateTimePicker";
 import { TemplateAssignmentDialog } from "./TemplateAssignmentDialog";
+import { TemplateCreateDialog } from "./TemplateCreateDialog";
 import { useUi } from "../../ui";
 import { useEditorState } from "../../../ui/store";
 import {
@@ -389,6 +392,9 @@ export function TemplateRow() {
   usePost(app.post);
   const ui = useUi(app.ui);
   const [choosing, setChoosing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const openEditor = useContext(RelatedEditorContext);
+  const createTrigger = useRef<HTMLElement | null>(null);
   const post = app.post.current();
   const templates = app.data.templates;
   const value = post.template ?? "default";
@@ -410,17 +416,23 @@ export function TemplateRow() {
           { id: "edit-template", label: __("TemplateEditorPage.EditTemplate"), href: snapshot.editUrl, target: "_blank" },
           {
             id: "change-template", label: __("Rows.ChangeTemplate"),
-            disabled: !snapshot.canAssign || templates.every(template => template.value === value),
+            disabled: !snapshot.canChange,
             accessibleWhenDisabled: true,
             onSelect: () => setChoosing(true),
           },
           ...(snapshot.canAssign && value !== "default" ? [{
             id: "default-template", label: __("Rows.UseDefaultTemplate"), onSelect: () => select("default"),
           }] : []),
+          ...(snapshot.canAssign && openEditor ? [{
+            id: "create-template", label: __("Rows.CreateNewTemplate"), onSelect: () => {
+              createTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              setCreating(true);
+            },
+          }] : []),
         ] }]} />
         <CheckboxControl label={__("Rows.ShowTemplate")} checked={ui.showContentTemplate}
           onChange={checked => {
-            app.ui.set({ showContentTemplate: checked, ...(checked && { mode: "visual", zoomedOut: false }) });
+            setContentTemplateDisplay(app, checked);
             close();
           }} />
       </> : <>
@@ -438,6 +450,13 @@ export function TemplateRow() {
     </PostRow>
     {choosing && post.id !== null && <TemplateAssignmentDialog id={post.id} template={post.template}
       onClose={() => setChoosing(false)} onSelect={value => { select(value); setChoosing(false); }} />}
+    {creating && post.id !== null && <TemplateCreateDialog id={post.id} onClose={() => setCreating(false)}
+      onCreated={created => {
+        select(created.slug);
+        setCreating(false);
+        if (createTrigger.current) openEditor?.(created.editUrl, createTrigger.current);
+        app.announce(__("Rows.TemplateCreated"));
+      }} />}
   </>;
 }
 

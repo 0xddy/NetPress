@@ -20,6 +20,7 @@
 @inject ICapabilityChecker Capabilities
 @inject WritingSettingsService Formats
 @inject NetPress.Settings.ISiteOptions SiteOptions
+@inject ContentTemplatePreferences TemplatePreferences
 @if (_definition is null)
 {
   return;
@@ -204,6 +205,8 @@
     private async Task<string> EditorDataAsync(ContentEditModel model, CancellationToken cancellationToken)
     {
         var reading = await SiteOptions.ReadingAsync(cancellationToken);
+        var canUseTemplate = model.Existing is not null && model.Type.Name is ("post" or "page") &&
+            await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.SiteThemes, cancellationToken);
         return BlockEditorPage.Write(new BlockEditorPage.Input(
             model,
             Admin.Site,
@@ -216,8 +219,9 @@
             (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
             _canSwitch, _siteEditorReturn, reading.PostsPerPage)
         {
-            CanUseContentTemplate = model.Existing is not null && model.Type.Name is ("post" or "page") &&
-                await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.SiteThemes, cancellationToken),
+            CanUseContentTemplate = canUseTemplate,
+            ShowContentTemplate = canUseTemplate && Admin.Descriptor.Theme is { } theme
+                ? await TemplatePreferences.ReadAsync(theme, model.Type.Name, cancellationToken) : null,
             PostsPage = model.Existing is { Type: "page", IsPublished: true } page &&
                 reading.FrontPage == NetPress.Settings.FrontPageMode.Page && reading.PostsPageId == page.Id,
         }, T, Admin);

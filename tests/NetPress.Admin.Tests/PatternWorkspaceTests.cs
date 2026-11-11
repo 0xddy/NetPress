@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -212,7 +213,7 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
-    /// <summary>核对站点内容解析的模板及分配状态，以及独立部件的原子保存。</summary>
+    /// <summary>核对站点内容模板的解析、创建、分配和显示偏好，以及独立部件的原子保存。</summary>
     [Fact]
     public async Task 两个模板部件可独立原子保存且不更改模板()
     {
@@ -241,8 +242,9 @@ public sealed partial class PatternWorkspaceTests
             Assert.NotNull(post.Content);
             postId = post.Content.Id;
         }
-        var postKey = postId.ToString(CultureInfo.InvariantCulture) + defaultTemplate;
-        var postTemplate = contentPath + "post/" + postKey;
+        var postKey = postId.ToString(CultureInfo.InvariantCulture);
+        var postPath = contentPath + "post/" + postKey;
+        var postTemplate = postPath + defaultTemplate;
         using var originalTemplate = JsonDocument.Parse(template);
         using var context = JsonDocument.Parse(await ReadAsync(postTemplate));
         Assert.True(JsonElement.DeepEquals(originalTemplate.RootElement.GetProperty("body"), context.RootElement.GetProperty("body")));
@@ -250,10 +252,11 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal("单篇文章", context.RootElement.GetProperty("title").GetString());
         Assert.Equal("/admin/site-editor/templates/edit" + templateQuery, context.RootElement.GetProperty("editUrl").GetString());
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(postTemplate, site.Author, ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "page/" + postKey, site.Admin, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "page/" + postKey + defaultTemplate, site.Admin, ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "post/" + long.MaxValue.ToString(CultureInfo.InvariantCulture) + defaultTemplate, site.Admin, ct)).StatusCode);
 
         await CheckPageTemplatesAsync();
+        await CheckTemplatePreferencesAsync();
 
         var footer = await ReadAsync(parts + "footer");
         var stale = ReadVersion(await ReadAsync(parts + slug));
@@ -299,9 +302,9 @@ public sealed partial class PatternWorkspaceTests
 
         Task<TestResponse> SendAsync(TestRequest request) => site.Site.SendAsync(request, ct);
 
-        async Task<string> ReadAsync(string path)
+        async Task<string> ReadAsync(string path, ClaimsPrincipal? user = null)
         {
-            var response = await site.GetAsync(path, site.Admin, ct);
+            var response = await site.GetAsync(path, user ?? site.Admin, ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             return response.Body;
         }
@@ -339,13 +342,14 @@ public sealed partial class PatternWorkspaceTests
             }
 
             var frontKey = "page/" + frontId.ToString(CultureInfo.InvariantCulture);
-            var frontPath = contentPath + frontKey + choicesQuery;
-            var blogPath = contentPath + "page/" + blogId.ToString(CultureInfo.InvariantCulture) + choicesQuery;
-            var blog = await ReadJsonAsync(blogPath);
+            var frontContent = contentPath + frontKey;
+            var frontPath = frontContent + choicesQuery;
+            var blogPath = contentPath + "page/" + blogId.ToString(CultureInfo.InvariantCulture);
+            var blog = await ReadJsonAsync(blogPath + choicesQuery);
             await CheckCanvasAsync(blog, "home", "博客首页");
             Assert.False(blog.GetProperty("canAssign").GetBoolean());
             Assert.Equal(JsonValueKind.Null, blog.GetProperty("choices").ValueKind);
-            Assert.True(JsonElement.DeepEquals(blog, await ReadJsonAsync(blogPath + customQuery)));
+            Assert.True(JsonElement.DeepEquals(blog, await ReadJsonAsync(blogPath + choicesQuery + customQuery)));
 
             // TT5 没有 front-page 模板，静态首页可在默认页面设计和自定义模板之间切换。
             var front = await ReadJsonAsync(frontPath);
@@ -372,6 +376,56 @@ public sealed partial class PatternWorkspaceTests
             await UpdatePageAsync(new { template = "" }, null);
             Assert.True(JsonElement.DeepEquals(front, await ReadJsonAsync(frontPath)));
 
+            const string title = "Shared design";
+            const string firstName = "custom-shared-design";
+            var first = await ReadCreatedTemplateAsync(frontContent, title, firstName);
+            var second = await ReadCreatedTemplateAsync(postPath, title, firstName + "-2");
+            Assert.NotEqual(first.Version.GetProperty("id").GetInt64(), second.Version.GetProperty("id").GetInt64());
+            Assert.True(JsonElement.DeepEquals(first.Body, second.Body));
+            foreach (var type in new[] { "site-title", "site-tagline", "separator", "post-title", "post-content" })
+                Assert.Contains("\"core/" + type + "\"", first.Body.GetRawText(), StringComparison.Ordinal);
+            Assert.Equal(JsonValueKind.Null, (await ReadJsonAsync(pagePath)).GetProperty("template").ValueKind);
+            Assert.Equal(JsonValueKind.Null, (await ReadJsonAsync("/api/v1/content/post/" + postKey)).GetProperty("template").ValueKind);
+
+            var edited = await SendAsync(Put(first.Path, new { body = BlockTree.FromText("Edited custom design"), entityVersion = first.Version }));
+            Assert.Equal(StatusCodes.Status200OK, edited.StatusCode);
+            Assert.True(JsonElement.DeepEquals(second.Body, (await ReadJsonAsync(second.Path)).GetProperty("body")));
+            await UpdatePageAsync(new { template = firstName }, firstName);
+            Assert.Contains("Edited custom design", (await ReadJsonAsync(frontPath)).GetProperty("body").GetRawText(), StringComparison.Ordinal);
+
+            var unnamed = await SendAsync(CreateTemplate(postPath, null));
+            Assert.Equal(StatusCodes.Status201Created, unnamed.StatusCode);
+            using var unnamedJson = JsonDocument.Parse(unnamed.Body);
+            Assert.Equal("自定义模板", unnamedJson.RootElement.GetProperty("title").GetString());
+            Assert.Equal(StatusCodes.Status403Forbidden, (await SendAsync(CreateTemplate(postPath, title) with { User = site.Author })).StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, (await SendAsync(CreateTemplate(contentPath + "attachment/" + postKey, title))).StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, (await SendAsync(CreateTemplate(contentPath + "post/" + long.MaxValue.ToString(CultureInfo.InvariantCulture), title))).StatusCode);
+            Assert.Equal(StatusCodes.Status409Conflict, (await SendAsync(CreateTemplate(blogPath, title))).StatusCode);
+
+            var dedicatedFront = await SendAsync(Put(workbench + "?path=templates%2Ffront-page.json&draftKind=front",
+                new { body = BlockTree.FromText("Dedicated front template") }));
+            Assert.Equal(StatusCodes.Status200OK, dedicatedFront.StatusCode);
+            Assert.Equal(StatusCodes.Status409Conflict, (await SendAsync(CreateTemplate(frontContent, title))).StatusCode);
+
+            TestRequest CreateTemplate(string path, string? name) => Put(path + "/templates", new { title = name }) with { Method = "POST" };
+
+            async Task<(string Path, JsonElement Version, JsonElement Body)> ReadCreatedTemplateAsync(string path, string name, string expectedSlug)
+            {
+                var response = await SendAsync(CreateTemplate(path, name));
+                Assert.Equal(StatusCodes.Status201Created, response.StatusCode);
+                using var created = JsonDocument.Parse(response.Body);
+                var query = "?path=templates%2F" + expectedSlug + ".json";
+                var editUrl = "/admin/site-editor/templates/edit" + query;
+                Assert.Equal(expectedSlug, created.RootElement.GetProperty("slug").GetString());
+                Assert.Equal(name, created.RootElement.GetProperty("title").GetString());
+                Assert.Equal(editUrl, created.RootElement.GetProperty("editUrl").GetString());
+                Assert.Equal(editUrl, response.Headers.Location.ToString());
+                var design = await ReadJsonAsync(workbench + query);
+                var version = design.GetProperty("entityVersion");
+                Assert.Equal(created.RootElement.GetProperty("id").GetInt64(), version.GetProperty("id").GetInt64());
+                return (workbench + query, version, design.GetProperty("body"));
+            }
+
             async Task UpdatePageAsync(object patch, string? expectedTemplate)
             {
                 var response = await SendAsync(Put(pagePath, patch));
@@ -389,9 +443,44 @@ public sealed partial class PatternWorkspaceTests
             }
         }
 
-        async Task<JsonElement> ReadJsonAsync(string path)
+        async Task CheckTemplatePreferencesAsync()
         {
-            using var json = JsonDocument.Parse(await ReadAsync(path));
+            const string preferences = workbench + "/preferences/";
+            const string theme = "?theme=twentytwentyfive";
+            const string post = preferences + "post" + theme;
+            const string page = preferences + "page" + theme;
+            await using var scope = site.Site.CreateScope();
+            var saved = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(new UserDraft
+            {
+                UserName = "template-admin",
+                Email = "template-admin@example.com",
+                Roles = [CoreRoles.Administrator],
+            }, AdminSite.Password, ct);
+            var otherAdmin = NetPressClaims.ForUser(Assert.IsType<User>(saved.User).Id, "template-admin");
+
+            Assert.Null(await ReadPreferenceAsync(post, site.Admin));
+            Assert.Equal(StatusCodes.Status204NoContent, (await SendAsync(Put(post, new { showTemplate = true }))).StatusCode);
+            Assert.True(await ReadPreferenceAsync(post, site.Admin));
+            Assert.Null(await ReadPreferenceAsync(page, site.Admin));
+            Assert.Null(await ReadPreferenceAsync(post, otherAdmin));
+            Assert.Equal(StatusCodes.Status204NoContent, (await SendAsync(Put(page, new { showTemplate = false }))).StatusCode);
+            Assert.False(await ReadPreferenceAsync(page, site.Admin));
+            Assert.True(await ReadPreferenceAsync(post, site.Admin));
+            Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(post, site.Author, ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await SendAsync(Put(post, new { showTemplate = false }) with { User = site.Author })).StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(preferences + "attachment" + theme, site.Admin, ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status404NotFound, (await SendAsync(Put(preferences + "post?theme=aurora", new { showTemplate = false }))).StatusCode);
+
+            async Task<bool?> ReadPreferenceAsync(string path, ClaimsPrincipal user)
+            {
+                var value = (await ReadJsonAsync(path, user)).GetProperty("showTemplate");
+                return value.ValueKind == JsonValueKind.Null ? null : value.GetBoolean();
+            }
+        }
+
+        async Task<JsonElement> ReadJsonAsync(string path, ClaimsPrincipal? user = null)
+        {
+            using var json = JsonDocument.Parse(await ReadAsync(path, user));
             return json.RootElement.Clone();
         }
 

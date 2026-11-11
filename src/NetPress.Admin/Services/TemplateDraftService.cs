@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
@@ -31,6 +32,7 @@ internal sealed record TemplateDraftTarget(long Id, string Label);
 
 internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore terms, IUserDirectory users, IStringLocalizer translator, IVisualTemplateStore? visuals = null)
 {
+    internal const int MaximumCustomTitleLength = 120;
     internal static IReadOnlyList<TemplateDraftKind> Kinds { get; } =
     [
         new("front", "front-page", I18n.Mark("TemplateWorkbench.FrontPage"), "home"),
@@ -64,7 +66,7 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         var title = translator[kind.LabelKey].Value;
         if (kind.Key == "custom")
         {
-            if (request.Title?.Trim() is not { Length: > 0 and <= 120 } custom || !Slug(custom, out var slug))
+            if (request.Title?.Trim() is not { Length: > 0 and <= MaximumCustomTitleLength } custom || !Slug(custom, out var slug))
                 return null;
             name += "-" + slug;
             title = custom;
@@ -92,6 +94,60 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
             ContentTypes = kind.Key == "custom" ? ["post", "page"] : [],
         };
         return new(prefix + ".json", document, null);
+    }
+
+    /// <summary>从内容编辑器立即发布一个可复用模板，内容分配留给当前草稿保存。</summary>
+    internal async Task<TemplateSaveResult?> CreateFromContentAsync(string theme, string title, CancellationToken ct)
+    {
+        if (visuals is null)
+            return null;
+        var name = "custom-" + (Slug(title, out var slug) ? slug : "template");
+        var reserved = (await files.ListAsync(theme, ct)).Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        var constrained = new { type = "constrained" };
+        var document = new VisualTemplateDocument(new BlockTree
+        {
+            Blocks =
+            [
+                new Block
+                {
+                    Id = "template-header", Type = "core/group",
+                    Attrs = JsonSerializer.SerializeToElement(new { tagName = "header", layout = constrained }),
+                    Children = [new Block { Id = "template-site-title", Type = "core/site-title" }, new Block { Id = "template-tagline", Type = "core/site-tagline" }],
+                },
+                new Block { Id = "template-separator", Type = "core/separator" },
+                new Block
+                {
+                    Id = "template-main", Type = "core/group",
+                    Attrs = JsonSerializer.SerializeToElement(new { tagName = "main", anchor = "main" }),
+                    Children =
+                    [
+                        new Block
+                        {
+                            Id = "template-title-group", Type = "core/group",
+                            Attrs = JsonSerializer.SerializeToElement(new { layout = constrained }),
+                            Children = [new Block { Id = "template-title", Type = "core/post-title" }],
+                        },
+                        new Block { Id = "template-content", Type = "core/post-content", Attrs = JsonSerializer.SerializeToElement(new { layout = constrained }) },
+                    ],
+                },
+            ],
+        })
+        {
+            Frame = theme == "twentytwentyfive" ? theme : null,
+            Title = title,
+            ContentTypes = ["post", "page"],
+        };
+        for (var suffix = 1; ; suffix++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var candidate = suffix == 1 ? name : name + "-" + suffix.ToString(CultureInfo.InvariantCulture);
+            var path = "templates/" + candidate;
+            if (reserved.Contains(path + ".json") || reserved.Contains(path + ".liquid"))
+                continue;
+            // 空版本只允许创建。同名并发请求获胜时，继续尝试下一个后缀。
+            if (await visuals.SaveAsync(path + ".json", document, null, ct) is { } result)
+                return result;
+        }
     }
 
     private static bool Slug(string title, out string slug)

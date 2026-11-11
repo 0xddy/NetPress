@@ -30,3 +30,13 @@
 .npe-post-format__options .npe-sb-radio__option {
   column-gap: 8px;
 }
+.npe-post-template-create {
+  display: grid;
+  gap: 16px;
+}
+
+.npe-post-template-create__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

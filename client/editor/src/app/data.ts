@@ -47,6 +47,7 @@ export interface ContentTemplate {
   readonly title: string;
   readonly editUrl: string;
   readonly canAssign: boolean;
+  readonly canChange: boolean;
   readonly choices?: readonly ContentTemplateChoice[] | null;
 }
 
@@ -85,6 +86,7 @@ export interface EditorPageData {
   readonly contentId: number | null;
   readonly canUseContentTemplate?: boolean;
   readonly contentTemplateTheme?: string | null;
+  readonly showContentTemplate?: boolean | null;
   readonly postsPage?: boolean;
   /** 能力。 */
   readonly can: {
