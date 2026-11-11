@@ -2,6 +2,7 @@ import { __, ApiError, apiFetch, createPreviewClient, type BlockTree } from "@ne
 import { useLayoutEffect, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
+import type { WorkspaceChange } from "../../../site-workspace";
 import { createCanvas } from "../canvas/create";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { isTemplatePartContentOnly, setTemplatePartContentOnly } from "../canvas/editing-mode";
@@ -11,7 +12,7 @@ import { createModuleRegistry } from "../plugins/modules";
 import { createPatternService } from "../patterns/service";
 import { createMediaService } from "../media/service";
 import type { AppServices } from "./services";
-import { readRegionEntityVersion, type LinkedPartSnapshot, type RegionEntityVersion } from "./region";
+import { readRegionEntityVersion, type LinkedPartSnapshot, type LinkedTemplateSave, type RegionEntityVersion } from "./region";
 import { emptyPost } from "./post";
 import { findWorkspaceTemplatePart, workspaceTemplatePart, type WorkspaceTemplatePart } from "./workspace-template-part";
 import { createUiStore } from "./ui";
@@ -92,6 +93,40 @@ export class NavigationOverlays {
   }
   get linkedTemplate() { return this.savingParts?.template === true || this.pendingMoves.some(([, sides]) => sides.includes(null)); }
   get hasLinkedHistory() { return this.partMoves.size > 0; }
+
+  /** 共享部件把各模板未保存的移动连在一起，整组只生成一个待保存项。 */
+  private linkedEditors(): NavigationOverlays[] {
+    if (!this.linkedParts.size) return [];
+    const editors = new Set<NavigationOverlays>([this]);
+    for (const editor of editors)
+      for (const session of editor.linkedParts)
+        for (const peer of session.part?.shared?.linkedEditors ?? []) editors.add(peer);
+    return [...editors].sort((a, b) =>
+      (a.root.data.region?.apiPath ?? "").localeCompare(b.root.data.region?.apiPath ?? ""));
+  }
+
+  private linkedSessions(editors: readonly NavigationOverlays[]): OverlaySession[] {
+    const parts = new Map<string, OverlaySession>();
+    for (const editor of editors)
+      for (const session of editor.linkedParts) parts.set(session.part!.name, session);
+    return [...parts.values()];
+  }
+
+  linkedWorkspaceChange(key: string): WorkspaceChange | null {
+    const editors = this.linkedEditors();
+    if (editors[0] !== this) return null;
+    const templates = editors.filter(editor => editor.linkedTemplate);
+    const parts = this.linkedSessions(editors);
+    return {
+      key: this.linkedTemplate ? key : `${key}:linked-parts`,
+      label: templates.length ? this.root.data.type.label : __("Navigation.TemplatePart"),
+      title: () => [...templates.map(({ root }) => root.post.current().title || root.data.region?.label || root.data.type.label),
+        ...parts.map(session => session.record.title)].join(" / "),
+      dirty: () => this.linkedEditors()[0] === this,
+      save: () => this.saveLinkedParts(),
+    };
+  }
+
   async open(record: OverlayRecord) {
     this.partRequest?.abort();
     this.show(this.session(record), null);
@@ -191,7 +226,10 @@ export class NavigationOverlays {
       typeof name === "string" && name === reference.node.attrs.slug ? this.partSession(name) : null;
     if (reference ? !targetPart || targetPart.store !== store : store !== root) return false;
     const sides = [sourcePart, targetPart ?? null] as const;
-    if (sides.some(session => session?.part?.shared?.post.get().saving || session?.part?.shared?.linkedToOther(this))) return false;
+    if (sides.some(session => {
+      const part = session?.part?.shared;
+      return part?.post.get().saving || part?.linkedEditors.some(editor => editor.savingParts);
+    })) return false;
     const from = sourceStore.canvas;
     const to = store.canvas;
     if (to.view.state.doc !== doc || !from.view.editable || !to.view.editable || from.view.composing || to.view.composing ||
@@ -411,34 +449,50 @@ export class NavigationOverlays {
   }
   async saveLinkedParts() {
     const save = this.root.post.saveLinkedTemplate;
-    const moves = this.pendingMoves;
     const region = this.root.data.region;
-    if (!save || !region || !moves.length || this.savingParts) return false;
-    const includeTemplate = this.linkedTemplate;
-    const sessions = this.linkedParts;
-    const root = this.root.store.canvas;
-    this.savingParts = { sessions, template: includeTemplate };
-    this.notify();
+    const editors = this.linkedEditors();
+    if (!save || !region || !editors.length || editors.some(editor => editor.savingParts || editor.root.post.get().saving)) return false;
+    const templates = editors.filter(editor => editor.linkedTemplate);
+    const sessions = this.linkedSessions(editors);
+    const roots: LinkedTemplateSave[] = [];
+    for (const editor of editors) editor.savingParts = { sessions: editor.linkedParts, template: editor.linkedTemplate };
+    for (const editor of editors) editor.notify();
     try {
-      if (includeTemplate && !flushBlockHtml(root.view, root.codec)) throw new Error(__("Actions.SavingFailed"));
-      const payload = [...sessions].map(session => {
+      for (const editor of templates) {
+        const { view, codec } = editor.root.store.canvas;
+        if (!flushBlockHtml(view, codec)) throw new Error(__("Actions.SavingFailed"));
+      }
+      const payload = sessions.map(session => {
         const { view, codec } = session.store.canvas;
         if (!flushBlockHtml(view, codec)) throw new Error(__("Actions.SavingFailed"));
         return { session, slug: session.part!.name, body: session.store.canvas.getTree(), entityVersion: session.part!.entityVersion };
       });
-      const sent = moves.map(([move]) => [move, move.applied] as const);
+      const sent = editors.flatMap(editor => editor.pendingMoves.map(([move]) => [move, move.applied] as const));
       const parts = payload.map(({ slug, body, entityVersion }) => ({ slug, body, entityVersion }));
       let snapshots: Readonly<Record<string, LinkedPartSnapshot>>;
-      if (includeTemplate) {
+      if (editors.length === 1 && templates.length) {
         const outcome = await save(parts);
         if (!outcome.ok || !outcome.parts)
           throw new Error(this.root.post.get().conflict ? __("TemplateWorkbench.PartConflict") : outcome.message ?? __("Actions.SavingFailed"));
         snapshots = outcome.parts;
       } else {
+        for (const editor of templates) {
+          const pending = editor.root.post.prepareLinkedTemplate?.();
+          if (!pending) throw new Error(__("Actions.SavingFailed"));
+          roots.push(pending);
+        }
         const path = region.apiPath.split("?", 1)[0];
-        const result = await apiFetch<{ parts: Readonly<Record<string, LinkedPartSnapshot>> }>(this.root.context,
-          `${this.root.context.apiBase}${path}/linked`, { method: "PUT", body: { parts } });
+        const result = await apiFetch<{
+          parts: Readonly<Record<string, LinkedPartSnapshot>>;
+          templates?: Readonly<Record<string, LinkedPartSnapshot>>;
+        }>(this.root.context, `${this.root.context.apiBase}${path}/linked`, {
+          method: "PUT",
+          body: roots.length ? { parts, templates: roots.map(root => root.write) } : { parts },
+        });
         snapshots = result.parts;
+        if (roots.some(root => !result.templates?.[root.write.path]) || payload.some(({ slug }) => !snapshots[slug]))
+          throw new Error(__("Actions.SavingFailed"));
+        for (const root of roots) root.accept(result.templates![root.write.path]!);
       }
       if (payload.some(({ slug }) => !snapshots[slug])) throw new Error(__("Actions.SavingFailed"));
       for (const { session, slug, body } of payload) {
@@ -454,14 +508,19 @@ export class NavigationOverlays {
         if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
       }
       for (const [move, applied] of sent) move.saved = applied;
-      root.plugins?.preview.invalidate?.();
+      for (const editor of editors) {
+        const { view, plugins } = editor.root.store.canvas;
+        if (editor.linkedTemplate && !view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+        plugins?.preview.invalidate?.();
+      }
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) throw new Error(__("TemplateWorkbench.PartConflict"));
       throw error;
     } finally {
-      this.savingParts = null;
-      this.notify();
+      for (const root of roots) root.release();
+      for (const editor of editors) editor.savingParts = null;
+      for (const editor of editors) editor.notify();
     }
   }
   /** 恢复后只更新这个共享部件及其保存基线，其他画布和草稿仍在原会话。 */

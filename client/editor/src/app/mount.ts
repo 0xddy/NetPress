@@ -432,26 +432,19 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
     menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace)];
   const unregister = registerWorkspaceSource(() => {
     const linked = overlays.linkedParts;
-    const linkedTitle = () => [...overlays.linkedParts].map(session => session.record.title).join(" / ");
-    const changes: WorkspaceChange[] = [{
-      key: editorKey(context, data, post.current().id),
+    const changeKey = editorKey(context, data, post.current().id);
+    const linkedChange = overlays.linkedWorkspaceChange(changeKey);
+    const changes: WorkspaceChange[] = linkedChange ? [linkedChange] : [];
+    if (!overlays.linkedTemplate) changes.push({
+      key: changeKey,
       label: data.type.label,
-      title: () => [post.current().title || data.region?.label || data.type.label,
-        ...(overlays.linkedTemplate ? [linkedTitle()] : [])].join(" / "),
-      dirty: () => (!app.services.sharedTemplatePart && !app.services.sharedNavigation && post.isDirty()) || overlays.linkedTemplate,
+      title: () => post.current().title || data.region?.label || data.type.label,
+      dirty: () => !overlays.linkedTemplate && !app.services.sharedTemplatePart && !app.services.sharedNavigation && post.isDirty(),
       async save() {
-        if (overlays.linkedTemplate) return overlays.saveLinkedParts();
         const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
         if (!result.ok && result.message) throw new Error(result.message);
         return result.ok;
       },
-    }];
-    if (linked.size && !overlays.linkedTemplate) changes.push({
-      key: `${key}:linked-parts`,
-      label: __("Navigation.TemplatePart"),
-      title: linkedTitle,
-      dirty: () => !overlays.linkedTemplate && overlays.linkedParts.size > 0,
-      save: () => overlays.saveLinkedParts(),
     });
     for (const session of overlays.pending) if (!linked.has(session) && !session.part?.shared) changes.push({
       key: entityKey(context, session.part?.apiPath ?? `navigation-overlay:${session.record.theme}:${session.record.slug}`),

@@ -87,6 +87,17 @@ export interface LinkedPartSnapshot {
   readonly updatedAt: string | null;
 }
 
+export interface LinkedTemplateSave {
+  readonly write: {
+    readonly path: string;
+    readonly draftQuery: string;
+    readonly body: BlockTree;
+    readonly entityVersion: RegionEntityVersion | null;
+  };
+  accept(snapshot: LinkedPartSnapshot): void;
+  release(): void;
+}
+
 export interface LinkedSaveOutcome extends SaveOutcome {
   readonly parts?: Readonly<Record<string, LinkedPartSnapshot>>;
 }
@@ -125,6 +136,22 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
       error: null,
       conflict: false,
     });
+  };
+  const prepareLinkedTemplate = (): LinkedTemplateSave | null => {
+    const query = new URLSearchParams(options.region.apiPath.split("?", 2)[1]);
+    const path = query.get("path");
+    if (state.saving || !path) return null;
+    query.delete("path");
+    const body = options.getBody();
+    const write = { path, draftQuery: query.toString(), body, entityVersion: readRegionEntityVersion(state.record) };
+    set({ saving: "save", error: null });
+    return {
+      write,
+      accept: snapshot => acceptSaved(snapshot, body),
+      release: () => {
+        if (state.saving === "save") set({ saving: null });
+      },
+    };
   };
   const save = async (parts?: readonly LinkedPartWrite[]): Promise<LinkedSaveOutcome> => {
     if (state.saving) return { ok: false };
@@ -191,7 +218,7 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
     markFieldsChanged: () => false,
     isDirty: () => state.bodyDirty,
     save: () => save(),
-    ...(options.region.versioned ? { saveLinkedTemplate: (parts: readonly LinkedPartWrite[]) => save(parts) } : {}),
+    ...(options.region.versioned ? { saveLinkedTemplate: (parts: readonly LinkedPartWrite[]) => save(parts), prepareLinkedTemplate } : {}),
     trash: () =>
       Promise.resolve({ ok: false, message: __("Region.RegionsCannotBeMovedToTheTrash") }),
     setFieldsProvider(provider: (() => Promise<FieldsResult>) | null) {

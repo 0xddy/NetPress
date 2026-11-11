@@ -8,7 +8,7 @@ import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { editUrl, type EditorPageData } from "./data";
 import { applyInitialMathProjection } from "../canvas/math-projection";
-import type { LinkedPartWrite, LinkedSaveOutcome } from "./region";
+import type { LinkedPartWrite, LinkedSaveOutcome, LinkedTemplateSave } from "./region";
 
 /** 一条内容（REST 的形状，见 Api 的 ContentJson）。 */
 export interface PostRecord {
@@ -131,6 +131,7 @@ export interface PostStore {
   /** 保存：status 不给就保持当前状态（草稿仍是草稿）。 */
   save(kind: Exclude<SavingKind, "trash" | null>, status?: string): Promise<SaveOutcome>;
   saveLinkedTemplate?(parts: readonly LinkedPartWrite[]): Promise<LinkedSaveOutcome>;
+  prepareLinkedTemplate?(): LinkedTemplateSave | null;
   /** 原生元框的添加、更新、删除即时保存，保留尚未保存的标题、正文及其它作者改动。 */
   saveCustomFields?(fields: Readonly<Record<string, readonly string[]>>): Promise<SaveOutcome>;
   /** 移到回收站。 */

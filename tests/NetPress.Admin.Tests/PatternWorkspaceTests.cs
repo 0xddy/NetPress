@@ -153,13 +153,17 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
-    /// <summary>源模板的乐观版本校验失败时，原生区域和独立部件都不产生新版本。</summary>
+    /// <summary>关联保存遇到过期模板版本时回滚已写入的模板和部件，并允许以当前版本重试。</summary>
     [Fact]
     public async Task 跨模板部件移动遇到源版本冲突时回滚所有部件()
     {
         const string workbench = "/api/v1/admin/template-workbench";
+        const string linked = workbench + "/linked";
         const string parts = workbench + "/parts/";
+        const string firstTemplate = "templates/single-page.liquid";
+        const string secondTemplate = "templates/single.liquid";
         const string query = "?path=templates%2Fsingle-page.liquid";
+        const string secondPath = workbench + "?path=templates%2Fsingle.liquid";
         var ct = TestContext.Current.CancellationToken;
         var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
@@ -186,27 +190,76 @@ public sealed partial class PatternWorkspaceTests
 
         var saved = await SaveAsync(root.GetProperty("entityVersion"));
         Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
-        Assert.Contains("new template", (await ReadAsync(workbench + query)).GetRawText(), StringComparison.Ordinal);
+        var first = await ReadAsync(workbench + query);
+        Assert.Contains("new template", first.GetRawText(), StringComparison.Ordinal);
         Assert.Contains("new footer", (await ReadAsync(parts + "footer")).GetRawText(), StringComparison.Ordinal);
-        Assert.Contains("new custom part", (await ReadAsync(parts + slug)).GetRawText(), StringComparison.Ordinal);
+        var part = await ReadAsync(parts + slug);
+        Assert.Contains("new custom part", part.GetRawText(), StringComparison.Ordinal);
 
-        Task<TestResponse> SaveAsync(JsonElement version) =>
-            site.Site.SendAsync(new TestRequest(workbench + "/linked" + query)
+        var second = await ReadAsync(secondPath);
+        var previousSecond = Json(await PutAsync(secondPath,
+            new { body = BlockTree.FromText("second template initial save"), entityVersion = second.GetProperty("entityVersion") }));
+        var staleVersion = previousSecond.GetProperty("entityVersion");
+        var currentSecond = Json(await PutAsync(secondPath,
+            new { body = BlockTree.FromText("second template concurrent save"), entityVersion = staleVersion }));
+        var currentVersion = currentSecond.GetProperty("entityVersion");
+        second = await ReadAsync(secondPath);
+
+        // 第二个模板携带真实的过期版本，检查先处理的模板及部件都已回滚。
+        Assert.Equal(StatusCodes.Status409Conflict, (await SaveBothAsync(secondTemplate, staleVersion)).StatusCode);
+        Assert.Equal(first.GetRawText(), (await ReadAsync(workbench + query)).GetRawText());
+        Assert.Equal(second.GetRawText(), (await ReadAsync(secondPath)).GetRawText());
+        Assert.Equal(part.GetRawText(), (await ReadAsync(parts + slug)).GetRawText());
+        Assert.Equal(StatusCodes.Status400BadRequest,
+            (await SaveBothAsync("templates/single-page.json", first.GetProperty("entityVersion"))).StatusCode);
+
+        var retried = Json(await SaveBothAsync(secondTemplate, currentVersion));
+        var templates = retried.GetProperty("templates");
+        await CheckSavedAsync(templates.GetProperty(firstTemplate), first, workbench + query, "moved out of first template");
+        await CheckSavedAsync(templates.GetProperty(secondTemplate), second, secondPath, "moved into second template");
+        await CheckSavedAsync(retried.GetProperty("parts").GetProperty(slug), part, parts + slug, "moved custom part");
+
+        Task<TestResponse> SaveAsync(JsonElement version) => PutAsync(linked + query, new
+        {
+            template = new { body = BlockTree.FromText("new template"), entityVersion = version },
+            parts = moves,
+        });
+
+        Task<TestResponse> SaveBothAsync(string path, JsonElement version) => PutAsync(linked, new
+        {
+            templates = new[]
+            {
+                new { path = firstTemplate, body = BlockTree.FromText("moved out of first template"), entityVersion = first.GetProperty("entityVersion") },
+                new { path, body = BlockTree.FromText("moved into second template"), entityVersion = version },
+            },
+            parts = new[] { new { slug, body = BlockTree.FromText("moved custom part"), entityVersion = part.GetProperty("entityVersion") } },
+        });
+
+        Task<TestResponse> PutAsync(string path, object payload) =>
+            site.Site.SendAsync(new TestRequest(path)
             {
                 Method = "PUT",
                 User = site.Admin,
                 ContentType = "application/json",
                 Headers = headers,
-                Body = JsonSerializer.Serialize(new
-                {
-                    template = new { body = BlockTree.FromText("new template"), entityVersion = version },
-                    parts = moves,
-                }),
+                Body = JsonSerializer.Serialize(payload),
             }, ct);
 
-        async Task<JsonElement> ReadAsync(string path)
+        async Task<JsonElement> ReadAsync(string path) => Json(await site.GetAsync(path, site.Admin, ct));
+
+        async Task CheckSavedAsync(JsonElement savedCanvas, JsonElement previous, string path, string expectedText)
         {
-            var response = await site.GetAsync(path, site.Admin, ct);
+            var body = savedCanvas.GetProperty("body").GetRawText();
+            var version = savedCanvas.GetProperty("entityVersion");
+            Assert.Contains(expectedText, body, StringComparison.Ordinal);
+            Assert.Equal(previous.GetProperty("version").GetInt64() + 1, version.GetProperty("version").GetInt64());
+            var current = await ReadAsync(path);
+            Assert.Equal(body, current.GetProperty("body").GetRawText());
+            Assert.Equal(version.GetRawText(), current.GetProperty("entityVersion").GetRawText());
+        }
+
+        static JsonElement Json(TestResponse response)
+        {
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             using var json = JsonDocument.Parse(response.Body);
             return json.RootElement.Clone();

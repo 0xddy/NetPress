@@ -17,6 +17,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { SiteIdentityStore } from "../site-identity";
 import { createAnnouncer } from "../ui/announce";
 import type { RegionInfo } from "./data";
+import type { NavigationOverlays } from "./navigation-overlays";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
 type Workspace = ReturnType<typeof siteWorkspace>;
@@ -55,7 +56,7 @@ export class WorkspaceTemplatePart {
   readonly canvas: Canvas;
   readonly post: RegionStore;
   private readonly listeners = new Set<(transaction: Transaction) => void>();
-  private readonly linked = new Map<object, () => boolean>();
+  private readonly linked = new Map<NavigationOverlays, () => boolean>();
 
   constructor(context: MountContext, region: RegionInfo, initial: RegionRecord, options: PartCanvasOptions) {
     const { definitions } = options;
@@ -123,7 +124,7 @@ export class WorkspaceTemplatePart {
     return () => { this.listeners.delete(listener); };
   }
 
-  trackLinkedChanges(owner: object, pending: () => boolean): void {
+  trackLinkedChanges(owner: NavigationOverlays, pending: () => boolean): void {
     this.linked.set(owner, pending);
   }
 
@@ -131,8 +132,8 @@ export class WorkspaceTemplatePart {
     return [...this.linked.values()].some(pending => pending());
   }
 
-  linkedToOther(owner: object): boolean {
-    return [...this.linked].some(([other, pending]) => other !== owner && pending());
+  get linkedEditors(): NavigationOverlays[] {
+    return [...this.linked].filter(([, pending]) => pending()).map(([editor]) => editor);
   }
 
   get canRefresh(): boolean {

@@ -237,15 +237,33 @@ internal static class TemplateWorkbenchEndpoints
         {
             return Results.BadRequest();
         }
-        var templateWrite = request.Template;
-        VisualTemplateSnapshot? template = null;
-        if (templateWrite is not null)
+        var templates = new List<(string Path, VisualTemplateSnapshot Snapshot, TemplateWorkbenchWrite Write)>();
+        if (request.Template is { } templateWrite)
         {
-            if (templateWrite.Body is null)
+            if (templateWrite.Body is null || request.Templates is not null)
                 return Results.BadRequest();
             if (!ValidPath(path) || await LoadAsync(http, path!, store, drafts, shell, ct) is not { } snapshot)
                 return Results.NotFound();
-            template = snapshot;
+            templates.Add((path!, snapshot, templateWrite));
+        }
+        else if (request.Templates is { } templateWrites)
+        {
+            if (path is not null || templateWrites.Count is < 1 or > 24 ||
+                templateWrites.Any(static write => write is not { Body: not null, Path.Length: > 0 and <= 240 } || write.DraftQuery is { Length: > 1024 }))
+            {
+                return Results.BadRequest();
+            }
+
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var write in templateWrites)
+            {
+                var draft = TemplateDraftRequest.Read(new QueryCollection(QueryHelpers.ParseQuery(write.DraftQuery)));
+                if (await LoadAsync(write.Path!, store, drafts, shell, draft, ct) is not { } snapshot)
+                    return Results.NotFound();
+                if (!paths.Add(snapshot.Path))
+                    return Results.BadRequest();
+                templates.Add((write.Path!, snapshot, write));
+            }
         }
         else if (path is not null || writes.Count < 2)
         {
@@ -268,24 +286,33 @@ internal static class TemplateWorkbenchEndpoints
                     return (false, PartError(result.Status));
                 snapshots.Add(part.Slug, Snapshot(saved, updated.Version, updated.UpdatedAt));
             }
-            if (template is null || templateWrite is null)
+            if (templates.Count == 0)
                 return (true, Results.Ok(new { parts = snapshots }));
-            var document = WithWrite(template.Document, templateWrite.Body!, templateWrite.Description);
-            var root = await store.SaveAsync(template.Path, document, templateWrite.EntityVersion, token);
-            if (root?.Override is not { } savedRoot)
-                return (false, SaveResult(root));
-            return (true, Results.Ok(new
+
+            var roots = new Dictionary<string, TemplateWorkbenchCanvas>(StringComparer.Ordinal);
+            foreach (var (key, template, write) in templates)
             {
-                template = Snapshot(BlockTree.Parse(savedRoot.Content), new(savedRoot.Id, savedRoot.Version), savedRoot.UpdatedAt, document.Description),
-                parts = snapshots,
-            }));
+                var document = WithWrite(template.Document, write.Body!, write.Description);
+                var result = await store.SaveAsync(template.Path, document, write.EntityVersion, token);
+                if (result?.Override is not { } saved)
+                    return (false, SaveResult(result));
+                roots.Add(key, Snapshot(BlockTree.Parse(saved.Content), new(saved.Id, saved.Version), saved.UpdatedAt, document.Description));
+            }
+            return request.Template is not null
+                ? (true, Results.Ok(new { template = roots[path!], parts = snapshots }))
+                : (true, Results.Ok(new { templates = roots, parts = snapshots }));
         }, ct);
     }
 
-    private static async Task<VisualTemplateSnapshot?> LoadAsync(HttpContext http, string path, IVisualTemplateStore store, TemplateDraftService drafts, ShellBuildContext shell, CancellationToken ct)
+    private static Task<VisualTemplateSnapshot?> LoadAsync(HttpContext http, string path, IVisualTemplateStore store,
+        TemplateDraftService drafts, ShellBuildContext shell, CancellationToken ct) =>
+        LoadAsync(path, store, drafts, shell, TemplateDraftRequest.Read(http.Request.Query), ct);
+
+    private static async Task<VisualTemplateSnapshot?> LoadAsync(string path, IVisualTemplateStore store, TemplateDraftService drafts,
+        ShellBuildContext shell, TemplateDraftRequest? request, CancellationToken ct)
     {
         var existing = await store.OpenAsync(path, ct);
-        if (existing is not null || shell.Descriptor.Theme is not { } theme || TemplateDraftRequest.Read(http.Request.Query) is not { } request)
+        if (existing is not null || shell.Descriptor.Theme is not { } theme || request is null)
             return existing;
         var seed = await drafts.SeedAsync(theme, request, ct);
         return seed?.Path == path ? seed : null;
@@ -466,9 +493,16 @@ internal sealed class TemplateWorkbenchPartWrite : TemplateWorkbenchWrite
     public string? Slug { get; set; }
 }
 
+internal sealed class TemplateWorkbenchTemplateWrite : TemplateWorkbenchWrite
+{
+    public string? Path { get; set; }
+    public string? DraftQuery { get; set; }
+}
+
 internal sealed class TemplateWorkbenchBatch
 {
     public TemplateWorkbenchWrite? Template { get; set; }
+    public List<TemplateWorkbenchTemplateWrite>? Templates { get; set; }
     public List<TemplateWorkbenchPartWrite>? Parts { get; set; }
 }
 
