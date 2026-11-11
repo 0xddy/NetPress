@@ -26,7 +26,9 @@ export class PostLeafView implements NodeView {
   readonly dom = document.createElement("div");
   private readonly body = document.createElement("div");
   private readonly styles = document.createElement("style");
-  private readonly slot = document.createElement("span");
+  private readonly slot: HTMLElement;
+  private readonly excerptGap = document.createTextNode(" ");
+  private readonly excerptLine = document.createElement("p");
   private readonly editor?: QuoteInlineEditor;
   private readonly attribute: "moreText" | "byline" | null;
   private readonly entitySlot = document.createElement("span");
@@ -51,10 +53,12 @@ export class PostLeafView implements NodeView {
     this.body.className = "npe-post-leaf__body";
     this.dom.append(this.styles, this.body);
     this.attribute = definition.name === "core/post-excerpt" ? "moreText" : definition.name === "core/post-author" ? "byline" : null;
+    this.slot = document.createElement(this.attribute === "moreText" ? "a" : "span");
+    this.excerptLine.className = "np-post-excerpt__more np-post-excerpt__more-text";
     if (this.attribute) {
-      const label = (this.attribute === "moreText" ? __("PostLeafSettings.MoreText") : __("PostLeafSettings.Byline"));
+      const label = this.attribute === "moreText" ? __("ReadMore.LinkText") : __("PostLeafSettings.Byline");
       this.slot.className = `npe-post-leaf__inline np-${definition.name.slice(5)}__${this.attribute === "moreText" ? "more-link" : "byline"}`;
-      this.slot.dataset.placeholder = label;
+      this.slot.dataset.placeholder = this.attribute === "moreText" ? __("PostLeafSettings.MoreText") : label;
       this.slot.setAttribute("aria-label", label);
       this.editor = new QuoteInlineEditor(this.slot, view, node, () => this.focus(), () => this.write(), undefined,
         { attribute: this.attribute, label, withoutInteractiveFormatting: this.attribute === "moreText",
@@ -62,9 +66,9 @@ export class PostLeafView implements NodeView {
     }
     this.field = definition.name === "core/post-title" ? "title" : definition.name === "core/post-excerpt" ? "excerpt" : null;
     if (this.field) {
-      const label = this.field === "title" ? __("PostLeafSettings.NoTitle") : __("PostLeafSettings.NoExcerpt");
+      const label = this.field === "title" ? __("PostLeafSettings.NoTitle") : __("PostExcerpt.ExcerptText");
       this.entitySlot.className = "npe-post-leaf__entity";
-      this.entitySlot.dataset.placeholder = label;
+      this.entitySlot.dataset.placeholder = this.field === "excerpt" ? __("PostLeafSettings.NoExcerpt") : label;
       this.entitySlot.setAttribute("aria-label", label);
       this.entityEditor = new QuoteInlineEditor(this.entitySlot, view, node,
         () => { closePostTextHistory(view); this.focus(); }, () => this.writeEntity(),
@@ -178,6 +182,7 @@ export class PostLeafView implements NodeView {
     this.paintPrefix();
     this.slot.hidden = !selected && !this.node.attrs[this.attribute ?? ""];
     this.slot.setAttribute("aria-readonly", String(!this.view.editable || !!bindingsOf(this.node)[this.attribute ?? ""]));
+    if (this.attribute === "moreText") this.paintExcerptSlot();
     const client = this.context.plugins?.preview;
     const ctx = client?.getContext?.() ?? this.context.plugins?.host;
     const query = queryContext(this.view.state, this.getPos());
@@ -262,10 +267,15 @@ export class PostLeafView implements NodeView {
           if (this.field === "excerpt") {
             const excerpt = this.body.querySelector<HTMLElement>(".np-post-excerpt__excerpt");
             if (excerpt) {
+              // 摘要编辑器只接收文章文字；链接和空白由单独的画布槽接管。
+              this.body.querySelector(".np-post-excerpt__more-link")?.remove();
+              this.body.querySelector(".np-post-excerpt__more")?.remove();
+              this.body.querySelector(".np-post-excerpt__more-text")?.remove();
+              const value = excerpt.textContent?.trimEnd() || __("PostLeafSettings.NoExcerpt");
+              this.body.replaceChildren(excerpt);
               this.entityTarget = document.createElement("span");
-              this.entityTarget.append(...Array.from(excerpt.childNodes));
-              if (!this.entityTarget.textContent) this.entityTarget.textContent = __("PostLeafSettings.NoExcerpt");
-              excerpt.append(this.entityTarget);
+              this.entityTarget.textContent = value;
+              excerpt.replaceChildren(this.entityTarget);
             }
           }
         }
@@ -336,13 +346,22 @@ export class PostLeafView implements NodeView {
       this.body.querySelector(".np-post-author__byline")?.remove();
       if (this.node.attrs.byline) this.body.querySelector(".np-post-author__prefix")?.remove();
       (this.body.querySelector(".np-post-author__content") ?? this.body).prepend(this.slot);
+    } else this.paintExcerptSlot();
+  }
+  private paintExcerptSlot() {
+    const excerpt = this.body.querySelector(".np-post-excerpt__excerpt");
+    const inline = this.node.attrs.showMoreOnNewLine === false;
+    excerpt?.classList.toggle("is-inline", inline);
+    this.excerptLine.hidden = this.slot.hidden;
+    if (inline) {
+      this.excerptLine.remove();
+      if (this.slot.parentNode !== this.body) this.body.append(this.slot);
+      if (!this.slot.hidden && this.excerptGap.parentNode !== this.body) this.slot.before(this.excerptGap);
+      if (this.slot.hidden) this.excerptGap.remove();
     } else {
-      this.body.querySelector(".np-post-excerpt__more-link")?.remove();
-      const parent = this.node.attrs.showMoreOnNewLine === false
-        ? this.body.querySelector(".np-post-excerpt__excerpt")
-        : this.body.querySelector(".np-post-excerpt__more");
-      if (parent) parent.append(this.slot);
-      else { const more = document.createElement(this.node.attrs.showMoreOnNewLine === false ? "span" : "p"); more.append(this.slot); this.body.append(more); }
+      this.excerptGap.remove();
+      if (this.slot.parentNode !== this.excerptLine) this.excerptLine.append(this.slot);
+      if (this.excerptLine.parentNode !== this.body) this.body.append(this.excerptLine);
     }
   }
   private paintPrefix() {

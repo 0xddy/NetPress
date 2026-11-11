@@ -16,9 +16,14 @@ public sealed class ReadMoreBlock : BlockRenderer
             return Html.Empty;
         var translator = PostData.Translator(context.Services);
         var label = context.Block.GetString("content");
+        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        if (context.Options.Preview && context.Context.ContainsKey(BlockContextKeys.Query))
+        {
+            var markup = string.IsNullOrEmpty(label) ? "<br>" : QuoteBlock.SanitizeCitation(label, sanitizer);
+            return new Html("<a" + context.Wrapper("np-block-read-more") + ">" + markup + "</a>\n");
+        }
         if (label is null or "" or "0")
             label = translator["ContentBoundary.ReadMore"].Value;
-        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
         var title = context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(content.Type), content.Title, content.Ref) ?? content.Title;
         if (title.Length == 0)
             title = translator["ReadMore.UntitledPost", content.Id.ToString(CultureInfo.InvariantCulture)].Value;

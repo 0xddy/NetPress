@@ -1680,4 +1680,16 @@
 <p>两端桌面文章和 390px 页面均完成创建 201、独立内容保存 200 与访客读回。本站桌面将模板标题区块改为 H3 并独立保存，文章原稿在模板保存时保持原值，随后发布时仍带有进入模板前的标题改动。两个空名称场景均创建成功。四个主场景、空名称与 W132 六个路由复验合计 135 条浏览器断言，临时模板与内容已回收。</p>
 <p>编辑器全量 1085 项通过，TT5 后端定向 8 项通过。Debug／Release 构建零警告。Release 全量 845 项通过、59 项按条件跳过。Debug 全量首次 844 项通过、59 项按条件跳过，主题安装的一项失败在隔离目录中复跑该测试类后通过，该类共 5 项通过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5684 条原文及 CLI／宿主冒烟通过。</p>
 <p>G 盘证据 <code>w133-freeze.json</code>、<code>w133-native-source-sha256.txt</code>、<code>w133-baseline-{wp,np}.json</code>、<code>w133-accepted-{wp,np}.json</code>、<code>w133-blank-np.json</code>、<code>w132-w133-regression-np.json</code>、<code>w133-browser-accepted.json</code> 和 <code>w133-verification.json</code>。</p>
+<h2 id="post-excerpt-and-read-more">TT5-W134 文章摘要、阅读更多与设备样式</h2>
+<p>基准 <code>ff5ede49</code>。使用 Docker WordPress 7.1.3 和二〇二五 1.5，核读 <code>blocks/post-excerpt.php:18–80</code>、<code>blocks/read-more.php:18–47</code>、两份 <code>block.json</code>、<code>formatting.php:4029–4159</code>、<code>blocks.php:2247–2390</code>、<code>post-template.php:279–371</code>、<code>class-wp-query.php:4904–5000</code> 及 <code>block-library.js:59006–59155,68335–68392</code>。主题的新闻博客与垂直页眉查询样板均包含摘要区块。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W134-A／E-039 自动摘要的正文边界</td><td>普通查询项取顶层「更多」分隔前的正文，匹配永久链接的单篇可继续取分隔后的正文。正文提取跳过图片说明等区块，手写摘要优先。旧版字符摘要及嵌入摘要沿用各自的计数路径。</td></tr>
+<tr><td>W134-B／E-039 摘要画布的文字与链接</td><td>摘要文字与可直接编辑的链接用空格分隔，可在设置切换为新段落。当前文章摘要可用 Ctrl+Home、Ctrl+End 及带 Shift 的选区操作。查询项显示各自的摘要及空摘要提示，访客端空摘要只保留实际配置的链接。</td></tr>
+<tr><td>W134-C／E-039 查询预览显示访客链接</td><td>未选中的查询项使用独立「阅读更多」区块的作者文字。访客继续获得当前查询项的永久链接、默认文案、打开目标和读屏标题。</td></tr>
+<tr><td>W134-D／E-039 设备样式和正文间距</td><td>画布和访客的链接应用基础与手机颜色。平板只改边框宽度时继承虚线，手机半透明渐变替换基础底色，流式正文中的摘要默认间距由父布局提供。</td></tr>
+</tbody></table>
+<p>原版编辑器显示作者指定的摘要分栏，安装版访客输出省略此值。本站保留已保存内容的访客分栏。原版独立「阅读更多」侧栏支持边框宽度、颜色和圆角，本站继续渲染已有的显式边框样式。</p>
+<p>两站各验收 1440px 文章和 390px 页面画布。四次保存均为 200，重开读回摘要、链接文案、最大字数和打开目标。1440／768／390px 共有 18 次匿名页面核对，手机从查询列表点入第二篇。配对检查通过 178 条断言，八项临时内容已回收。本站基准 5401，验收 5405。</p>
+<p>编辑器全量 1085 项通过。Debug／Release 全量各 846 项通过、59 项按条件跳过。设备样式和键盘修订后，编辑器定向 14 项及 Release 定向 9 项通过，两配置构建零警告。Release 初轮两个主题包相关测试失败，缩短 G 盘测试临时路径后该配置全量通过。</p>
+<p>G 盘证据 <code>w134-freeze.json</code>、<code>w134-native-source.txt</code>、<code>w134-baseline-{wp,np}.json</code>、<code>w134-final-accepted-{wp,np}.json</code>、<code>w134-browser-accepted.json</code> 和 <code>w134-verification.json</code>。</p>
 </article></main></body></html>

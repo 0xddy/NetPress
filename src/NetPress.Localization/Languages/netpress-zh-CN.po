@@ -28506,6 +28506,10 @@ msgstr "无效日期"
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr "此区块将显示摘要。"
 
+#: client/editor/src/canvas/views/post-leaf.tsx:69
+msgid "PostExcerpt.ExcerptText"
+msgstr "摘要文字"
+
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.Text"
 msgstr "文字"

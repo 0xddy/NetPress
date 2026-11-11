@@ -1907,7 +1907,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/avatar.ts:16
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:811
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:825
 msgid "Avatar.Default"
 msgstr ""
 
@@ -5531,7 +5531,7 @@ msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: client/editor/src/canvas/views/post-leaf.tsx:319
+#: client/editor/src/canvas/views/post-leaf.tsx:329
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:37
 #: client/npui/src/behaviors/media-library.ts:790
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
@@ -5594,7 +5594,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:66
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:137
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:99
-#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:20
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:26
 msgid "ContentBoundary.ReadMore"
 msgstr ""
 
@@ -5617,7 +5617,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:955
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:969
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -6145,7 +6145,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:99
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:143
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:965
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:979
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -7259,7 +7259,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:568
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:956
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:970
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -11523,7 +11523,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:419
 #: client/editor/src/canvas/views/image.ts:403
 #: client/editor/src/canvas/views/image.ts:432
-#: client/editor/src/canvas/views/post-leaf.tsx:324
+#: client/editor/src/canvas/views/post-leaf.tsx:334
 #: client/editor/src/canvas/views/site-logo.ts:46
 #: client/editor/src/canvas/views/site-logo.ts:79
 #: client/editor/src/canvas/views/site-logo.ts:101
@@ -12461,8 +12461,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs:52
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:123
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:21
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:444
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:461
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:438
 #: src/NetPress.Blocks/Core/RssBlock.cs:83
 msgid "LatestPosts.WordCountType"
 msgstr ""
@@ -18214,7 +18213,7 @@ msgstr ""
 msgid "Post.SavingFailed"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:800
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:814
 msgid "PostAuthor.TemplatePlaceholder"
 msgstr ""
 
@@ -18427,11 +18426,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:965
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:979
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:961
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:975
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18467,6 +18466,10 @@ msgstr ""
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:134
 #: client/editor/src/inspector/PostDateSettingsPanel.tsx:158
 msgid "PostDateSettings.Transform"
+msgstr ""
+
+#: client/editor/src/canvas/views/post-leaf.tsx:69
+msgid "PostExcerpt.ExcerptText"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:430
@@ -18536,7 +18539,7 @@ msgstr ""
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:55
+#: client/editor/src/canvas/views/post-leaf.tsx:59
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
@@ -18563,7 +18566,7 @@ msgstr ""
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:55
+#: client/editor/src/canvas/views/post-leaf.tsx:61
 msgid "PostLeafSettings.MoreText"
 msgstr ""
 
@@ -18572,13 +18575,14 @@ msgstr ""
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:65
-#: client/editor/src/canvas/views/post-leaf.tsx:267
+#: client/editor/src/canvas/views/post-leaf.tsx:71
+#: client/editor/src/canvas/views/post-leaf.tsx:274
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:472
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:65
-#: client/editor/src/canvas/views/post-leaf.tsx:249
+#: client/editor/src/canvas/views/post-leaf.tsx:69
+#: client/editor/src/canvas/views/post-leaf.tsx:254
 msgid "PostLeafSettings.NoTitle"
 msgstr ""
 
@@ -18946,11 +18950,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:840
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:854
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:838
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:852
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -19599,7 +19603,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:995
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1009
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -20357,6 +20361,7 @@ msgstr ""
 msgid "ReadMore.Description"
 msgstr ""
 
+#: client/editor/src/canvas/views/post-leaf.tsx:59
 #: client/editor/src/schema/definitions.ts:1602
 #: client/editor/src/schema/schema.ts:404
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:794
@@ -20368,7 +20373,7 @@ msgid "ReadMore.OpenInNewTab"
 msgstr ""
 
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:138
-#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:27
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:32
 msgid "ReadMore.ScreenReaderSuffix"
 msgstr ""
 
@@ -20377,7 +20382,7 @@ msgstr ""
 msgid "ReadMore.Title"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:24
+#: src/NetPress.Blocks/Core/ReadMoreBlock.cs:29
 msgid "ReadMore.UntitledPost"
 msgstr ""
 
@@ -26651,7 +26656,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:954
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:968
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -26660,7 +26665,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:953
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:967
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -26703,7 +26708,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:957
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:971
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""

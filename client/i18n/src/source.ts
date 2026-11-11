@@ -2010,6 +2010,7 @@ export const sourceMessages: Record<string, string> = {
   "PostDateSettings.PostDateDescription": "\u663E\u793A\u6587\u7AE0\u7684\u53D1\u5E03\u65E5\u671F\u3002",
   "PostDateSettings.Title": "\u8BBE\u7F6E",
   "PostDateSettings.Transform": "\u8F6C\u6362\u53D8\u4F53",
+  "PostExcerpt.ExcerptText": "\u6458\u8981\u6587\u5B57",
   "PostFeaturedImage.MakeImageALink": "\u5C06\u56FE\u50CF\u8BBE\u4E3A\u94FE\u63A5",
   "PostFormat.Aside": "\u65E5\u5FD7",
   "PostFormat.Audio": "\u97F3\u9891",

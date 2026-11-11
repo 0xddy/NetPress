@@ -28506,6 +28506,10 @@ msgstr "Invalid date"
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr "This block will display the excerpt."
 
+#: client/editor/src/canvas/views/post-leaf.tsx:69
+msgid "PostExcerpt.ExcerptText"
+msgstr "Excerpt text"
+
 #: client/editor/src/toolbar/WpLinkPopover.tsx
 msgid "InlineLink.Text"
 msgstr "Text"

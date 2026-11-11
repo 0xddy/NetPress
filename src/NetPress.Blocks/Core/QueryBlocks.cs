@@ -435,16 +435,21 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
         var onlyWhenTruncated = context.TypedAttrs?.MoreOnlyWhenTruncated == true;
         var automatic = !content.IsProtected && string.IsNullOrWhiteSpace(content.Excerpt);
         var truncated = false;
-        var text = PostData.Excerpt(content, native ? int.MaxValue / 4 : Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), translator);
+        var wordCountType = translator["LatestPosts.WordCountType"].Value;
+        var text = native && automatic && !onlyWhenTruncated
+            ? PostExcerptSource.For(context, content)
+            : PostData.Excerpt(content, native ? int.MaxValue / 4 : Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), translator);
+        var source = text;
         if (native)
         {
-            using var document = new HtmlParser().ParseDocument(text);
-            text = document.Body?.TextContent ?? "";
+            if (!automatic || onlyWhenTruncated)
+                source = text = PostExcerptSource.PlainText(text);
             if (!onlyWhenTruncated || automatic)
-                (text, truncated) = NativeExcerpt(text, Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), translator["LatestPosts.WordCountType"].Value);
+                (text, truncated) = NativeExcerpt(text, Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), wordCountType);
         }
         if (!native && text.Length == 0)
             return Html.Empty;
+        var canvas = context.Options.Preview && !onlyWhenTruncated;
         var more = "";
         if ((!onlyWhenTruncated || automatic && truncated) && context.TypedAttrs?.MoreText is { Length: > 0 } label &&
             label != "0" && PostData.Permalink(context, content) is { } url)
@@ -452,18 +457,27 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
             if (onlyWhenTruncated)
                 url = context.Services.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.PathBase.Value + url;
             var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
-            more = "<a class=\"np-post-excerpt__more-link\" href=\"" + Html.Escape(url) + "\">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
+            var href = canvas ? "" : " href=\"" + Html.Escape(url) + "\"";
+            more = "<a class=\"np-post-excerpt__more-link\"" + href + ">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
         var sourceAttribute = "";
         if (context.Options.Preview)
         {
-            using var sourceDocument = new HtmlParser().ParseDocument(PostData.Excerpt(content, int.MaxValue / 4, translator));
-            var (sourceText, _) = NativeExcerpt(sourceDocument.Body?.TextContent ?? "", 101, translator["LatestPosts.WordCountType"].Value);
+            if (!native)
+                source = PostExcerptSource.PlainText(PostData.Excerpt(content, int.MaxValue / 4, translator));
+            var (sourceText, _) = NativeExcerpt(source, 101, wordCountType);
             sourceAttribute = " data-np-excerpt-source=\"" + Html.Escape(sourceText) + "\"";
         }
+        if (canvas && text.Length == 0)
+            text = translator["PostLeafSettings.NoExcerpt"].Value;
         var classes = "np-post-excerpt" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
-        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append(PostData.PreviewIdentity(context.Inner, content)).Append(sourceAttribute).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text));
-        if (more.Length > 0 && context.TypedAttrs?.ShowMoreOnNewLine != false)
+        var inline = context.TypedAttrs?.ShowMoreOnNewLine == false;
+        var paragraph = canvas && inline ? "np-post-excerpt__excerpt is-inline" : "np-post-excerpt__excerpt";
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append(PostData.PreviewIdentity(context.Inner, content)).Append(sourceAttribute)
+            .Append("><p class=\"").Append(paragraph).Append("\">").Append(Html.Escape(text));
+        if (canvas && inline)
+            return new Html(html.Append("</p> ").Append(more).Append("</div>\n").ToString());
+        if (more.Length > 0 && !inline)
             html.Append("</p><p class=\"np-post-excerpt__more np-post-excerpt__more-text\">").Append(more);
         else if (more.Length > 0)
             html.Append(' ').Append(more);

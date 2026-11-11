@@ -89,6 +89,7 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
   const table = definition.name === "core/table";
   const contentSelector = table ? `${selector}>table` : selector;
   const featured = definition.name === "core/post-featured-image";
+  const preserveBorderStyle = table || featured || definition.name === "core/post-excerpt" || definition.name === "core/read-more";
   const image = definition.name === "core/image" || featured;
   const effectsSelector = image ? `${selector} img` : contentSelector;
   const borderSelector = featured
@@ -99,7 +100,7 @@ function appearance(rules: CssRule[], definition: BlockDefinition, attrs: Attrs,
     const defaults = new Map<string, string>();
     for (const prefix of ["border", ...SPACING_SIDES.map((side) => `border-${side}`)]) {
       if (!border[`${prefix}-style`] && (border[`${prefix}-color`] || border[`${prefix}-width`])) {
-        if (table || featured) defaults.set(`${prefix}-style`, "solid");
+        if (preserveBorderStyle) defaults.set(`${prefix}-style`, "solid");
         else if (prefix === "border") css.set("border-style", "solid");
         else border[`${prefix}-style`] = "solid";
       }

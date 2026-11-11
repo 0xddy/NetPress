@@ -93,6 +93,12 @@ export class QuoteInlineEditor {
       this.notify("close");
       return true;
     };
+    const excerptEdge = (end: boolean, extend = false): Command => (state, dispatch) => {
+      const position = end ? state.doc.content.size : 0;
+      const selection = TextSelection.create(state.doc, extend ? state.selection.anchor : position, position);
+      dispatch?.(state.tr.setSelection(selection));
+      return true;
+    };
     this.view = new EditorView(
       { mount: dom },
       {
@@ -110,6 +116,12 @@ export class QuoteInlineEditor {
               "Mod-z": parentHistory(undo),
               "Shift-Mod-z": parentHistory(redo),
               "Mod-y": parentHistory(redo),
+              ...(plain && options?.attribute === "excerpt" ? {
+                "Mod-Home": excerptEdge(false),
+                "Mod-End": excerptEdge(true),
+                "Mod-Shift-Home": excerptEdge(false, true),
+                "Mod-Shift-End": excerptEdge(true, true),
+              } : {}),
               Enter: (state, dispatch) => {
                 if (
                   this.onSplitAtEnd &&

@@ -22,6 +22,18 @@
   margin-bottom: 0;
 }
 
+.npe-post-leaf.np-post-excerpt > .npe-post-leaf__body {
+  display: contents;
+}
+
+.npe-canvas .np-post-excerpt__excerpt.is-inline {
+  display: inline;
+}
+
+.npe-canvas .np-post-excerpt__more-link:where(:not([href])) {
+  text-decoration: none;
+}
+
 .npe-post-leaf.np-post-author .npe-post-leaf__body {
   display: flex;
   flex: 1;

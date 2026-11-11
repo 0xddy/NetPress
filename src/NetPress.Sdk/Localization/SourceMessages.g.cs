@@ -3650,6 +3650,7 @@ internal static class SourceMessages
         ["PostDateSettings.PostDateDescription"] = ["\u663E\u793A\u6587\u7AE0\u7684\u53D1\u5E03\u65E5\u671F\u3002"],
         ["PostDateSettings.Title"] = ["\u8BBE\u7F6E"],
         ["PostDateSettings.Transform"] = ["\u8F6C\u6362\u53D8\u4F53"],
+        ["PostExcerpt.ExcerptText"] = ["\u6458\u8981\u6587\u5B57"],
         ["PostExcerpt.TemplatePlaceholder"] = ["\u6B64\u533A\u5757\u5C06\u663E\u793A\u6458\u8981\u3002"],
         ["PostFeaturedImage.MakeImageALink"] = ["\u5C06\u56FE\u50CF\u8BBE\u4E3A\u94FE\u63A5"],
         ["PostFormat.Aside"] = ["\u65E5\u5FD7"],

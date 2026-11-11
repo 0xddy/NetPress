@@ -178,7 +178,7 @@ internal static partial class BlockViewportStyles
         {
             var borderSelector = featured ? selector + " :is(img,.np-post-featured-image__overlay)"
                 : ImageEffects.TargetsImage(definition.Name) ? selector + " img" : contentSelector;
-            AddBorder(rules, borderSelector, attrs, preserveInlineStyle: table || featured);
+            AddBorder(rules, borderSelector, attrs, preserveInlineStyle: table || featured || definition.Name is "core/post-excerpt" or "core/read-more");
         }
         if (supports.Shadow && BlockShadow.Css(Text(state, "shadow")) is { } shadow)
         {
@@ -359,7 +359,7 @@ internal static partial class BlockViewportStyles
         if (declarations.Count == 0)
             return;
         var result = declarations.Select(static item => item.Key + ":" + item.Value).ToList();
-        // 内层表格或特色图的缺省实线应让位于已有的边框样式。
+        // 设备值只改宽度或颜色时，缺省实线应让位于已有的边框样式。
         var fallbacks = preserveInlineStyle ? [] : result;
         foreach (var prefix in Sides.Select(static side => "border-" + side).Prepend("border"))
         {

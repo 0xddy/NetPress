@@ -397,7 +397,8 @@ public static class BlockBaseCss
         .np-post-date{font-size:.875em;opacity:.8}
         .np-post-title{word-break:break-word;box-sizing:border-box}
         .np-post-title :where(a){display:inline-block;font-family:inherit;font-size:inherit;font-style:inherit;font-weight:inherit;letter-spacing:inherit;line-height:inherit;text-decoration:inherit}
-        :where(.np-post-excerpt){box-sizing:border-box;margin-top:var(--np-style-block-gap);margin-bottom:var(--np-style-block-gap)}
+        :where(.np-post-excerpt){box-sizing:border-box}
+        :where(.np-post-excerpt:not(:is(.is-layout-flow,.is-layout-constrained)>*)){margin-top:var(--np-style-block-gap);margin-bottom:var(--np-style-block-gap)}
         .np-post-excerpt__excerpt{margin-top:0;margin-bottom:0}
         .np-post-excerpt__more-text{margin-top:var(--np-style-block-gap);margin-bottom:0}
         .np-post-excerpt__more-link{display:inline-block}
