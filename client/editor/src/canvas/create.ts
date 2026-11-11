@@ -89,7 +89,7 @@ import {
 } from "./navigation";
 import { tableKeymap } from "./table";
 import { insertedBlockFocusPlugin } from "./inserted-block-focus";
-import { createNodeViews, type PluginSupport } from "./views";
+import { createNodeViews, type NodeViewMap, type PluginSupport } from "./views";
 import { unknownBlockActionsPlugin } from "./views/unknown-block";
 import { navigationMenus, isNavigationMenuOnly } from "../navigation-menus";
 import {
@@ -113,6 +113,8 @@ import { setShadowPalette } from "../schema/shadow";
 
 /** 起画布的参数。 */
 export interface CanvasOptions {
+  readonly readOnly?: boolean;
+  readonly projectViews?: (views: NodeViewMap) => NodeViewMap;
   /** 独立实体编辑器不把普通样板标记隐式当作内容区段；显式模板锁仍生效。 */
   readonly isIsolatedEditor?: boolean;
   readonly partContentOnly?: boolean;
@@ -496,7 +498,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
   const mirrors = new Set<CanvasMirror>();
-  const nodeViews = (viewEvents: EventTarget) => createNodeViews(
+  const makeNodeViews = (viewEvents: EventTarget) => createNodeViews(
     {
       media, postText: options.postText, discussion: options.discussion,
       queryDiscussion: options.queryDiscussion, relatedDiscussions: options.relatedDiscussions,
@@ -507,6 +509,10 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       insidePatternInstance: !!options.patternInstance,
     }, codec, options.definitions,
   );
+  const nodeViews = (viewEvents: EventTarget) => {
+    const views = makeNodeViews(viewEvents);
+    return options.projectViews?.(views) ?? views;
+  };
   let activeView: EditorView | undefined;
   const plugins = (partContentOnly = options.partContentOnly) => [
     nativeSelectionPlugin(),
@@ -575,6 +581,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   element.classList.add("npe-canvas");
   const view = new EditorView(element, {
     state,
+    ...(options.readOnly && { editable: () => false }),
     dragCopies,
     nodeViews: nodeViews(events),
     attributes: {

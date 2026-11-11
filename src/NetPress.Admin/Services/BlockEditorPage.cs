@@ -49,7 +49,11 @@ public static class BlockEditorPage
         string ImageDefaultSize = "large",
         bool CanSwitchEditor = false,
         string? SiteEditorReturn = null,
-        int PostsPerPage = 10);
+        int PostsPerPage = 10)
+    {
+        /// <summary>编辑当前文章所用模板的入口。</summary>
+        public bool CanUseContentTemplate { get; init; }
+    }
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
     /// <param name="type">内容类型。</param>
@@ -179,6 +183,7 @@ public static class BlockEditorPage
                 ["postFormats"] = type.Name == "post" ? FormatArray(input.PostFormats) : new JsonArray(),
             },
             ["contentId"] = id,
+            ["canUseContentTemplate"] = input.CanUseContentTemplate,
             ["can"] = new JsonObject
             {
                 ["publish"] = m.CanPublish,

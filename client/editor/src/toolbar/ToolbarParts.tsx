@@ -34,13 +34,13 @@ export interface ToolbarButtonProps extends Omit<ButtonProps, "size" | "variant"
 
 /** 工具栏按钮默认保留画布焦点与选区。 */
 export function ToolbarButton(props: ToolbarButtonProps) {
-  const { class: className, onMouseDown, ...rest } = props;
+  const { class: className, onMouseDown, tabIndex = -1, ...rest } = props;
   return (
     <Button
       {...rest}
       onMouseDown={onMouseDown ?? ((event: MouseEvent) => event.preventDefault())}
       class={`npe-wbt__btn ${typeof className === "string" ? className : ""}`}
-      tabIndex={-1}
+      tabIndex={tabIndex}
       data-npe-tb-item="1"
     />
   );
@@ -59,6 +59,7 @@ export interface ToolbarMenuProps {
   readonly disabled?: boolean | undefined;
   readonly pressed?: boolean | undefined;
   readonly class?: string | undefined;
+  readonly tabIndex?: number | undefined;
   /** 关掉之后（把焦点交回画布）。 */
   readonly onClose?: (() => void) | undefined;
 }
@@ -77,6 +78,7 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
         label={props.label}
         icon={props.icon}
         disabled={props.disabled}
+        tabIndex={props.tabIndex}
         pressed={props.pressed}
         aria-haspopup="menu"
         aria-expanded={open || !!props.contextRequest}

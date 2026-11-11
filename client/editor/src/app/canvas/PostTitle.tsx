@@ -16,11 +16,11 @@ function clean(text: string): string {
 }
 
 /** 标题。 */
-export function PostTitle() {
+export function PostTitle({ templateLevel }: { readonly templateLevel?: number } = {}) {
   const app = useApp();
   usePost(app.post);
   const title = app.post.current().title;
-  const element = useRef<HTMLHeadingElement>(null);
+  const element = useRef<HTMLElement>(null);
   const composing = useRef(false);
 
   // 草稿同步和共同历史撤销需要对齐 DOM；合成输入期间保留浏览器候选。
@@ -71,10 +71,10 @@ export function PostTitle() {
     document.execCommand("insertText", false, text);
   };
 
-  return (
-    <div class="npe-post-title-wrapper">
-      <h1
-        ref={element}
+  const Tag = (["p", "h1", "h2", "h3", "h4", "h5", "h6"] as const)[templateLevel ?? 1] ?? "h1";
+  const heading = (
+      <Tag
+        ref={(heading: HTMLElement | null) => { element.current = heading; }}
         class={`wp-block-post-title npe-post-title ${title.length === 0 ? "is-empty" : ""}`}
         contentEditable
         {...({ role: "textbox" } as object)}
@@ -93,6 +93,6 @@ export function PostTitle() {
           app.ui.set({ sidebarTab: "post" });
         }}
       />
-    </div>
   );
+  return templateLevel === undefined ? <div class="npe-post-title-wrapper">{heading}</div> : heading;
 }

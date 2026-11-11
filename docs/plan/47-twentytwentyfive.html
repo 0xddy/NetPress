@@ -1651,4 +1651,13 @@
 <p>两端在 1440px 编辑器从媒体库取消与替换，在 390px 编辑器移除、保存、重开，并从画布空位重新添加。NetPress 的窄屏空位以真实触摸打开媒体库，原版以键盘 Enter 打开。两端六次保存均返回 200。匿名 1440／768／390px 共六次加载，标题、日期和图片链接落到各自的文章。另在本站验证工具栏直传返回 201，保存 200，重开和三宽匿名页读到新图。未保存的媒体改动留在编辑器草稿中。</p>
 <p>配对记录 1090 条断言通过。原版编辑器的查询次项显示 2024-06-15，本站编辑器及两端匿名页显示 2024-06-16。桌面初次打开时的基础流式字号和图片外层宽度仍有差异。媒体操作本批验证普通文章编辑器的当前文章，模板工作区的示例文章编辑另有验收入口。</p>
 <p>编辑器全量 160 个文件、1085 项通过，触摸修正后相关 66 项复验通过。Debug／Release 构建零警告，两配置全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 与 Stylelint、资源构建、格式、5671 条原文及 CLI／宿主冒烟通过。临时文章和媒体已回收。G 盘证据 <code>w130-freeze.json</code>、<code>w130-native-source-sha256.txt</code>、<code>w130-final-verified-{wp,np}.json</code>、<code>w130-browser-accepted.json</code>、<code>w130-upload-np.json</code> 与 <code>w130-verification.json</code>。</p>
+<h2 id="article-template-context">TT5-W131 文章与页面中的模板画布</h2>
+<p>基准 <code>c24c170d</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5395、验收 5396。核读安装版 <code>editor.js:84173–84237</code>、<code>edit-post.js:11183–11242</code>、<code>edit-site.js:21630–21684</code>、<code>block-library.js:59656–60000,61632–61714</code> 和主题的 <code>templates/single.html</code>、<code>templates/page.html</code>。原版「显示模板」使用当前文章或页面的实体，进入「编辑模板」时才切换为模板实体。两端基准覆盖同一组桌面、390px 与低权限入口后冻结问题。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W131-A／E-039 缺少当前内容在实际模板中的块编辑</td><td>已保存的文章和页面可在模板选项启用「显示模板」。模板外围保持只读，当前标题、正文和特色图使用原有文章草稿和块画布。桌面键盘及 390px 触摸可开启换图。开关模板保持正文、标题和图片草稿，查询继续读取各自的文章。</td></tr>
+<tr><td>W131-B／E-039 内容编辑器缺少实际模板设计入口</td><td>「编辑模板」打开匹配的设计，显示标题和特色图占位。本站用新标签页保留当前内容草稿，原版在当前标签切换。独立将文章标题区块从 H1 改为 H2 后，匿名页按新设计输出，文章标题、正文和媒体保持已保存值。作者与编辑仍可编辑文章，模板画布和上下文接口要求站点模板权限。</td></tr>
+</tbody></table>
+<p>两站各 10 个浏览器场景，242 条断言通过。四次内容保存及匿名访问均为 200，内容保存只写当前实体。本站独立模板保存为 200，随后恢复安装版模板。15 项临时内容、媒体和账号已回收。编辑器全量 1085 项通过，收尾改动定向复验 133 项通过。Debug／Release 构建零警告，两配置全量各 845 项通过、59 项按条件跳过。类型、定向 ESLint 和 Stylelint、资源构建、格式、5672 条原文及 CLI／宿主冒烟通过。</p>
+<p>验收范围为原版默认单篇和独立页面模板。本站的显示开关随当前编辑器会话保留。更改模板分配时会关闭原模板画布，可用同一入口打开新选择。跨会话恢复、自定义模板分配、静态首页和文章列表页在后续场景验收。</p>
+<p>G 盘证据 <code>w131-freeze.json</code>、<code>w131-native-source-sha256.txt</code>、<code>w131-final-verified-{wp,np}.json</code>、<code>w131-browser-accepted.json</code> 和 <code>w131-verification.json</code>。</p>
 </article></main></body></html>

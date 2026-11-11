@@ -20,15 +20,15 @@ export function editableFeaturedBlock(view: EditorView, id: string) {
   return target;
 }
 
-export async function chooseFeaturedMedia(view: EditorView, id: string, context: FeaturedMediaContext, file?: File) {
-  if (!context.setFeaturedMediaId || !editableFeaturedBlock(view, id) ||
+export async function chooseFeaturedMedia(context: FeaturedMediaContext, canEdit: () => boolean, file?: File) {
+  if (!context.setFeaturedMediaId || !canEdit() ||
     (file ? !context.media.canUpload : !context.media.canPick)) return;
   const before = context.featuredMediaId?.();
   if (file && !file.type.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
   const item = file ? await context.media.upload(file) : (await context.media.pick({
     mime: "image/", title: __("PostSummary.FeaturedImage"), button: __("PostSummary.SetFeaturedImage"),
   }))?.[0];
-  if (!item || !editableFeaturedBlock(view, id) || context.featuredMediaId?.() !== before) return;
+  if (!item || !canEdit() || context.featuredMediaId?.() !== before) return;
   if (!item.mimeType.startsWith("image/")) throw new Error(__("ImageReplace.Unavailable"));
   context.setFeaturedMediaId(item.id);
 }

@@ -6,6 +6,7 @@ import { createContext } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { DEFAULT_VIEWPORT_BREAKPOINTS, type ViewportBreakpoints } from "../schema/viewport-styles";
 import type { TemplatePartPickerRequest } from "./template-part-actions";
+import type { ContentTemplate } from "./data";
 
 /** 左侧次栏。 */
 export type SecondaryPanel = "inserter" | "listView" | null;
@@ -59,6 +60,8 @@ export interface UiState extends EditorPreferences {
   readonly spotlight: boolean;
   /** 当前文档的区段缩小视图，不写入用户偏好。 */
   readonly zoomedOut: boolean;
+  /** 当前内容的模板显示布局，独立于正在编辑的正文。 */
+  readonly contentTemplate: ContentTemplate | null;
   readonly device: DeviceType;
   /** 当前主题启用的预览设备，随调色板更新。 */
   readonly viewportBreakpoints: ViewportBreakpoints;
@@ -147,6 +150,7 @@ export function createUiStore(initial: Partial<UiState> = {}, preferenceScope?: 
     distractionFree: prefs.distractionFree ?? false,
     spotlight: prefs.spotlight ?? false,
     zoomedOut: false,
+    contentTemplate: null,
     device: "desktop",
     viewportBreakpoints: DEFAULT_VIEWPORT_BREAKPOINTS,
     responsiveStyles: false,

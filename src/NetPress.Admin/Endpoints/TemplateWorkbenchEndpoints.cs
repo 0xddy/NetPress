@@ -10,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Blocks;
+using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Kernel.Shells;
+using NetPress.Settings;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -29,6 +31,7 @@ internal static class TemplateWorkbenchEndpoints
     {
         var group = endpoints.MapGroup("/api/v1" + ApiPath).AddEndpointFilter(AuthorizeAsync).ExcludeFromDescription();
         group.MapGet("", ReadAsync);
+        group.MapGet("/content/{type}/{id:long}", ReadContentTemplateAsync);
         group.MapPut("", SaveAsync).DisableAntiforgery();
         group.MapPut("/linked", SaveLinkedAsync).DisableAntiforgery();
         group.MapGet("/history", HistoryAsync);
@@ -40,6 +43,37 @@ internal static class TemplateWorkbenchEndpoints
         group.MapGet("/parts/{region}/history", PartHistoryAsync);
         group.MapPost("/parts/{region}/history/restore", RestorePartAsync).DisableAntiforgery();
         group.MapPost("/parts/action", ChangePartAsync).DisableAntiforgery();
+    }
+
+    private static async Task<IResult> ReadContentTemplateAsync(HttpContext http, string type, long id, string? template,
+        IContentStore contents, IContentAuthorizer authorizer, ISiteOptions options, TemplateWorkspaceService workspace,
+        ShellBuildContext shell, CancellationToken ct)
+    {
+        if (type is not ("post" or "page") || await contents.GetAsync(id, ct) is not { } content || content.Type != type ||
+            shell.Descriptor.Theme is not { } theme || http.RequestServices.GetService<IVisualTemplateStore>() is not { } visuals)
+        {
+            return Results.NotFound();
+        }
+        if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, ct))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (template is not null)
+        {
+            var wanted = template is "" or ContentEditService.DefaultTemplate ? null : template;
+            if (wanted is not null && wanted != content.Template &&
+                (http.RequestServices.GetService<IContentTemplates>() is not { } catalog ||
+                 !(await catalog.ForTypeAsync(type, ct)).Any(item => item.Name == wanted)))
+            {
+                return Results.BadRequest();
+            }
+            content = content with { Template = wanted };
+        }
+        var reading = await options.ReadingAsync(ct);
+        if (await visuals.OpenForContentAsync(content, reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == id, ct) is not { } snapshot)
+            return Results.NotFound();
+        var entry = (await workspace.ListAsync(theme, ct))?.FirstOrDefault(item => Path.ChangeExtension(item.File.Path, ".json") == snapshot.Path);
+        var path = entry?.File.Path ?? snapshot.Path;
+        return Results.Json(new ContentTemplateCanvas(snapshot.Document.Body, snapshot.Document.Title ?? entry?.Title ?? Path.GetFileNameWithoutExtension(path),
+            AdminPaths.SiteEditorTemplates + "/edit" + QueryString.Create("path", path)));
     }
 
     private static async ValueTask<object?> AuthorizeAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
@@ -345,6 +379,8 @@ internal sealed class TemplateWorkbenchBatch
 }
 
 internal sealed record TemplateWorkbenchCanvas(BlockTree Body, VisualEntityVersion? EntityVersion, long Version, DateTimeOffset? UpdatedAt, string? Description);
+
+internal sealed record ContentTemplateCanvas(BlockTree Body, string Title, string EditUrl);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(TemplateWorkbenchWrite))]

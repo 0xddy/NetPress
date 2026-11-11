@@ -4182,6 +4182,7 @@ internal static class SourceMessages
         ["Rows.Permalink"] = ["\u56FA\u5B9A\u94FE\u63A5\uFF1A"],
         ["Rows.PostFormat"] = ["\u683C\u5F0F"],
         ["Rows.Revisions"] = ["\u4FEE\u8BA2\u7248\u672C"],
+        ["Rows.ShowTemplate"] = ["\u663E\u793A\u6A21\u677F"],
         ["Rows.Slug"] = ["\u522B\u540D"],
         ["Rows.Status"] = ["\u72B6\u6001"],
         ["Rows.StatusVisibility"] = ["\u72B6\u6001\u4E0E\u53EF\u89C1\u6027"],

@@ -1,3 +1,5 @@
+using NetPress.Contents;
+
 namespace NetPress.Themes;
 
 /// <summary>发布实体的标识与版本，防止重建同名实体后接收旧画布的写入。</summary>
@@ -25,6 +27,10 @@ public interface IVisualTemplateStore
 
     /// <summary>打开首页为最新文章时实际匹配的可视模板。</summary>
     Task<VisualTemplateSnapshot?> OpenFrontPageAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<VisualTemplateSnapshot?>(null);
+
+    /// <summary>按当前主题的单篇模板层级打开指定内容使用的可视模板。</summary>
+    Task<VisualTemplateSnapshot?> OpenForContentAsync(Content content, bool staticFrontPage, CancellationToken cancellationToken = default) =>
         Task.FromResult<VisualTemplateSnapshot?>(null);
 
     /// <summary>发布画布内容。版本不符时返回空。</summary>

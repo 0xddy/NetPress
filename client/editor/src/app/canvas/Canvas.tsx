@@ -32,6 +32,7 @@ import { useApp } from "../services";
 import { useUi, type DeviceType } from "../ui";
 import { CodeEditor } from "./CodeEditor";
 import { PostTitle } from "./PostTitle";
+import { ContentTemplateCanvas } from "./ContentTemplateCanvas";
 import { MIN_PREVIEW_WIDTH, RegionResizeHandle, useCanvasLimits } from "./RegionResizeHandle";
 import { SectionOverview } from "./SectionOverview";
 
@@ -151,8 +152,9 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
       // 模态框暂时接管焦点，保留其来源工具栏，关闭后可回到原菜单项。
       if (focused?.closest(".npe-c-modal, .npe-image-editor, dialog.np-picker[open]")) return;
       if (view.dom.contains(focused)) store.setBlockSelectionActive(true);
-      setTitleFocused(titleHost.contains(focused));
-      if (focused === null || titleHost.contains(focused)) {
+      const focusedTitle = titleHost.contains(focused) || !!focused?.closest(".npe-template-context__title");
+      setTitleFocused(focusedTitle);
+      if (focused === null || focusedTitle) {
         setActive(false);
         return;
       }
@@ -419,6 +421,8 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
         hidden={ui.mode === "code"}
       >
         {hasTitle && createPortal(<PostTitle />, titleHost)}
+        {ui.contentTemplate && ui.mode === "visual" && !ui.zoomedOut && body &&
+          <ContentTemplateCanvas template={ui.contentTemplate} canvasHost={canvasHost} titleHost={titleHost} />}
         {ui.zoomedOut && body && (
           <SectionOverview
             frame={body}

@@ -320,7 +320,7 @@ export class PostLeafView implements NodeView {
       button.addEventListener("mousedown", event => { event.preventDefault(); event.stopPropagation(); });
       button.addEventListener("click", () => {
         button.disabled = true;
-        void chooseFeaturedMedia(this.view, id, this.context)
+        void chooseFeaturedMedia(this.context, () => !!editableFeaturedBlock(this.view, id))
           .catch(error => this.context.announce(error instanceof Error ? error.message : __("ImageReplace.Failed")))
           .finally(() => { button.disabled = false; });
       });

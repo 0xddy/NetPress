@@ -9,6 +9,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
+using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
@@ -216,7 +217,10 @@ public sealed partial class PatternWorkspaceTests
     {
         const string workbench = "/api/v1/admin/template-workbench";
         const string parts = workbench + "/parts/";
-        const string templatePath = workbench + "?path=templates%2Fsingle-page.liquid";
+        const string templateQuery = "?path=templates%2Fsingle.liquid";
+        const string templatePath = workbench + templateQuery;
+        const string contentPath = workbench + "/content/";
+        const string defaultTemplate = "?template=default";
         var ct = TestContext.Current.CancellationToken;
         var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
@@ -228,6 +232,26 @@ public sealed partial class PatternWorkspaceTests
         var slug = new Uri("http://localhost" + creation.Headers.Location).Segments[^1];
 
         var template = await ReadAsync(templatePath);
+        long postId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var post = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
+                new ContentDraft("post") { Title = "模板上下文文章", AuthorId = site.Author.GetUserId() }, ct);
+            Assert.NotNull(post.Content);
+            postId = post.Content.Id;
+        }
+        var postKey = postId.ToString(CultureInfo.InvariantCulture) + defaultTemplate;
+        var postTemplate = contentPath + "post/" + postKey;
+        using var originalTemplate = JsonDocument.Parse(template);
+        using var context = JsonDocument.Parse(await ReadAsync(postTemplate));
+        Assert.True(JsonElement.DeepEquals(originalTemplate.RootElement.GetProperty("body"), context.RootElement.GetProperty("body")));
+        Assert.Contains("\"core/post-content\"", context.RootElement.GetProperty("body").GetRawText(), StringComparison.Ordinal);
+        Assert.Equal("单篇文章", context.RootElement.GetProperty("title").GetString());
+        Assert.Equal("/admin/site-editor/templates/edit" + templateQuery, context.RootElement.GetProperty("editUrl").GetString());
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(postTemplate, site.Author, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "page/" + postKey, site.Admin, ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "post/" + long.MaxValue.ToString(CultureInfo.InvariantCulture) + defaultTemplate, site.Admin, ct)).StatusCode);
+
         var footer = await ReadAsync(parts + "footer");
         var stale = ReadVersion(await ReadAsync(parts + slug));
         var update = await SendAsync(Put(parts + slug, new { body = BlockTree.FromText("Current custom part"), entityVersion = stale }));

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Contents;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
 using NetPress.Users;
@@ -12,6 +13,10 @@ internal sealed class VisualTemplateStore(
 {
     public Task<VisualTemplateSnapshot?> OpenFrontPageAsync(CancellationToken cancellationToken = default) =>
         runtime.Resolver.Resolve(TemplateResolver.FrontPageCandidates) is { } path
+            ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
+
+    public Task<VisualTemplateSnapshot?> OpenForContentAsync(Content content, bool staticFrontPage, CancellationToken cancellationToken = default) =>
+        runtime.Resolver.Resolve(TemplateResolver.ContentCandidates(content, staticFrontPage)) is { } path
             ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
 
     public async Task<VisualTemplateSnapshot?> OpenAsync(string path, CancellationToken cancellationToken = default)

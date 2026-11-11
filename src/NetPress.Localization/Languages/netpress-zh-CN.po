@@ -16130,6 +16130,11 @@ msgstr "状态"
 msgid "Rows.StatusVisibility"
 msgstr "状态与可见性"
 
+#. 显示模板
+#: client/editor/src/app/sidebar/post/rows.tsx:452
+msgid "Rows.ShowTemplate"
+msgstr "显示模板"
+
 #. 将此文章在博客中置顶。
 #: client/editor/src/app/sidebar/post/rows.tsx:200
 msgid "Rows.StickThisPostToTheTopOfTheBlog"
@@ -17686,6 +17691,7 @@ msgstr "您知道吗？"
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:17
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:20
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:33
+#: client/editor/src/app/sidebar/post/rows.tsx:451
 msgid "TemplateEditorPage.EditTemplate"
 msgstr "编辑模板"
 
@@ -26903,12 +26909,14 @@ msgstr "文章"
 msgid "ThemeDesign.PreviewDevice"
 msgstr "预览设备"
 
+#: client/editor/src/app/sidebar/post/rows.tsx:449
 msgid "ThemeDesign.PreviewLoading"
 msgstr "正在加载预览…"
 
 msgid "ThemeDesign.PreviewPage"
 msgstr "预览页面"
 
+#: client/editor/src/app/sidebar/post/rows.tsx:449
 msgid "ThemeDesign.PreviewUnavailable"
 msgstr "无法加载预览。"
 

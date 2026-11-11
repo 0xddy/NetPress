@@ -41,6 +41,13 @@ export interface TemplateOption {
   readonly label: string;
 }
 
+/** 当前文章用到的主题模板，只作为内容编辑器的显示布局。 */
+export interface ContentTemplate {
+  readonly body: BlockTree;
+  readonly title: string;
+  readonly editUrl: string;
+}
+
 /** 作者下拉的一项。 */
 export interface AuthorOption {
   readonly id: number;
@@ -68,6 +75,7 @@ export interface EditorPageData {
   };
   /** 正在编辑的内容；新建时为 null（第一次保存时创建）。 */
   readonly contentId: number | null;
+  readonly canUseContentTemplate?: boolean;
   /** 能力。 */
   readonly can: {
     readonly publish: boolean;

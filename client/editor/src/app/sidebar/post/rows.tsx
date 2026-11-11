@@ -10,6 +10,7 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { Button } from "../../components/Button";
 import { Popover } from "../../components/Popover";
 import { useApp, usePost, type AppServices } from "../../services";
+import type { ContentTemplate } from "../../data";
 import { postFormats } from "../../post-formats";
 import {
   CheckboxControl,
@@ -396,20 +397,58 @@ export function TemplateRow() {
       accessibleLabel={sprintf(__("Rows.TemplateOptions"), current?.label ?? value)}
       title={__("Rows.Templates")}
     >
-      {() => (
-        <SelectControl
-          label={__("Rows.Templates")}
-          hideLabel
-          value={value}
-          options={templates.map((template) => ({
-            value: template.value,
-            label: template.label,
-          }))}
-          onChange={(next) => app.post.edit({ template: next === "default" ? null : next })}
-        />
+      {(close) => (
+        <>
+          {templates.length > 0 && <SelectControl
+            label={__("Rows.Templates")}
+            hideLabel
+            value={value}
+            options={templates.map((template) => ({
+              value: template.value,
+              label: template.label,
+            }))}
+            onChange={(next) => {
+              if (next === value) return;
+              app.post.edit({ template: next === "default" ? null : next });
+              if (app.ui.get().contentTemplate) app.ui.set({ contentTemplate: null });
+            }}
+          />}
+          {app.data.canUseContentTemplate && <ContentTemplateActions value={value} close={close} />}
+        </>
       )}
     </PostRow>
   );
+}
+
+function ContentTemplateActions({ value, close }: { readonly value: string; readonly close: () => void }) {
+  const app = useApp();
+  const ui = useUi(app.ui);
+  const [loaded, setLoaded] = useState<{ value: string; snapshot: ContentTemplate | null }>();
+  const snapshot = loaded?.value === value ? loaded.snapshot : undefined;
+  const { id, type } = app.post.current();
+  useEffect(() => {
+    if (id === null) return;
+    const request = new AbortController();
+    const load = async () => {
+      try {
+        const query = new URLSearchParams({ template: value });
+        const response = await fetch(`${app.context.apiBase}/admin/template-workbench/content/${type}/${id}?${query}`, { signal: request.signal });
+        const current = response.ok ? await response.json() as ContentTemplate : null;
+        if (request.signal.aborted) return;
+        setLoaded({ value, snapshot: current });
+      } catch {
+        if (!request.signal.aborted) setLoaded({ value, snapshot: null });
+      }
+    };
+    void load();
+    return () => request.abort();
+  }, [app, id, type, value]);
+  if (!snapshot) return <p class="np-help" role="status">{snapshot === null ? __("ThemeDesign.PreviewUnavailable") : __("ThemeDesign.PreviewLoading")}</p>;
+  return <div class="npe-post-template-actions">
+    <a href={snapshot.editUrl} target="_blank" rel="noopener" onClick={close}>{__("TemplateEditorPage.EditTemplate")}</a>
+    <CheckboxControl label={__("Rows.ShowTemplate")} checked={ui.contentTemplate !== null}
+      onChange={checked => { app.ui.set({ contentTemplate: checked ? snapshot : null, ...(checked && { mode: "visual", zoomedOut: false }) }); close(); }} />
+  </div>;
 }
 
 /** 讨论（评论开不开）。 */
@@ -586,7 +625,7 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       <ScheduleRow />
       {app.data.permalink && <SlugRow />}
       {supports.includes("author") && <AuthorRow />}
-      {app.data.templates.length > 0 && <TemplateRow />}
+      {(app.data.templates.length > 0 || app.data.canUseContentTemplate) && <TemplateRow />}
       {supports.includes("comments") && !inactivePanels.includes("discussion-panel") && <DiscussionRow />}
       <RevisionsRow />
       <PostFormatRow />

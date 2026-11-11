@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.FileProviders;
+using NetPress.Contents;
 using NetPress.Hooks;
+using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Routing;
 
@@ -29,38 +31,7 @@ public sealed class TemplateResolver(IFileProvider files)
         }
 
         if (request.Content is { } content)
-        {
-            var candidates = new List<string>(9);
-            if (request.Route.StaticFrontPage)
-            {
-                candidates.Add("front-page");   // 「阅读」设置选的静态首页：同 WordPress 先找 front-page
-            }
-
-            if (!string.IsNullOrEmpty(content.Template))
-            {
-                candidates.Add(content.Template);
-            }
-
-            if (request.IsAttachment && request.Attachment is { } attachment)
-            {
-                // 附件页照 WordPress：{类型}-{子类型} → {类型} → attachment，再落到媒体类型的单页模板
-                var slash = attachment.MimeType.IndexOf('/', StringComparison.Ordinal);
-                var mimeType = slash > 0 ? attachment.MimeType[..slash] : attachment.MimeType;
-                if (slash > 0 && slash < attachment.MimeType.Length - 1)
-                {
-                    candidates.Add($"attachment-{mimeType}-{attachment.MimeType[(slash + 1)..]}");
-                }
-
-                candidates.Add($"attachment-{mimeType}");
-                candidates.Add("attachment");
-            }
-
-            candidates.Add($"single-{content.Type}-{content.Slug}");
-            candidates.Add($"single-{content.Type}");
-            candidates.Add("single");
-            candidates.Add("index");
-            return candidates;
-        }
+            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null);
 
         return request.Route.Kind switch
         {
@@ -75,6 +46,30 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Custom when request.Route.Template is { } template => [template, "page", "index"],
             _ => ["index"],
         };
+    }
+
+    internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null)
+    {
+        var candidates = new List<string>(9);
+        if (staticFrontPage)
+            candidates.Add("front-page");
+        if (!string.IsNullOrEmpty(content.Template))
+            candidates.Add(content.Template);
+        if (attachment is not null)
+        {
+            // 附件页先匹配 MIME 类型，再匹配媒体单页。
+            var slash = attachment.MimeType.IndexOf('/', StringComparison.Ordinal);
+            var mimeType = slash > 0 ? attachment.MimeType[..slash] : attachment.MimeType;
+            if (slash > 0 && slash < attachment.MimeType.Length - 1)
+                candidates.Add($"attachment-{mimeType}-{attachment.MimeType[(slash + 1)..]}");
+            candidates.Add($"attachment-{mimeType}");
+            candidates.Add("attachment");
+        }
+        candidates.Add($"single-{content.Type}-{content.Slug}");
+        candidates.Add($"single-{content.Type}");
+        candidates.Add("single");
+        candidates.Add("index");
+        return candidates;
     }
 
     /// <summary>解析出模板路径。</summary>
