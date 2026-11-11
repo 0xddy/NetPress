@@ -89,11 +89,8 @@ internal static class TemplateWorkbenchEndpoints
         TemplateDraftService drafts, ShellBuildContext shell, SiteTemplatePartsService parts, NetPressDbContext db,
         ICapabilityChecker capabilities, CancellationToken ct)
     {
-        if (!ValidPath(path) || shell.Descriptor.Theme is not { } theme ||
-            await LoadAsync(http, path!, store, drafts, shell, ct) is not { } template)
-        {
+        if (shell.Descriptor.Theme is not { } theme)
             return Results.NotFound();
-        }
         if (!http.Request.HasJsonContentType())
             return Results.BadRequest();
 
@@ -106,9 +103,23 @@ internal static class TemplateWorkbenchEndpoints
         {
             return Results.BadRequest();
         }
-        if (request is not { Template.Body: { } body, Parts: { Count: > 0 and <= 24 } writes } ||
+        if (request is not { Parts: { Count: > 0 and <= 24 } writes } ||
             writes.Any(static write => write is not { Slug.Length: > 0 and <= 240, Body: not null }) ||
             writes.Select(static write => write.Slug).Distinct(StringComparer.Ordinal).Count() != writes.Count)
+        {
+            return Results.BadRequest();
+        }
+        var templateWrite = request.Template;
+        VisualTemplateSnapshot? template = null;
+        if (templateWrite is not null)
+        {
+            if (templateWrite.Body is null)
+                return Results.BadRequest();
+            if (!ValidPath(path) || await LoadAsync(http, path!, store, drafts, shell, ct) is not { } snapshot)
+                return Results.NotFound();
+            template = snapshot;
+        }
+        else if (path is not null || writes.Count < 2)
         {
             return Results.BadRequest();
         }
@@ -129,8 +140,9 @@ internal static class TemplateWorkbenchEndpoints
                     return (false, PartError(result.Status));
                 snapshots.Add(part.Slug, Snapshot(saved, updated.Version, updated.UpdatedAt));
             }
-            var templateWrite = request.Template!;
-            var document = WithWrite(template.Document, body, templateWrite.Description);
+            if (template is null || templateWrite is null)
+                return (true, Results.Ok(new { parts = snapshots }));
+            var document = WithWrite(template.Document, templateWrite.Body!, templateWrite.Description);
             var root = await store.SaveAsync(template.Path, document, templateWrite.EntityVersion, token);
             if (root?.Override is not { } savedRoot)
                 return (false, SaveResult(root));

@@ -522,7 +522,7 @@ msgstr ""
 msgid "AccountPage.ShareALittleBiographicalInformationAboutYourselfThisMayBe"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:150
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:154
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:77
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:34
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:72
@@ -657,18 +657,18 @@ msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:26
 #: client/editor/src/app/actions.ts:62
-#: client/editor/src/app/navigation-overlays.ts:350
-#: client/editor/src/app/navigation-overlays.ts:354
-#: client/editor/src/app/navigation-overlays.ts:396
-#: client/editor/src/app/navigation-overlays.ts:399
-#: client/editor/src/app/navigation-overlays.ts:405
-#: client/editor/src/app/navigation-overlays.ts:408
-#: client/editor/src/app/navigation-overlays.ts:439
+#: client/editor/src/app/navigation-overlays.ts:372
+#: client/editor/src/app/navigation-overlays.ts:376
+#: client/editor/src/app/navigation-overlays.ts:423
+#: client/editor/src/app/navigation-overlays.ts:426
+#: client/editor/src/app/navigation-overlays.ts:435
+#: client/editor/src/app/navigation-overlays.ts:443
+#: client/editor/src/app/navigation-overlays.ts:482
 #: client/editor/src/app/secondary/ListViewPanel.tsx:53
 #: client/editor/src/app/sidebar/RegionTab.tsx:70
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:74
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:80
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:189
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:78
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:84
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:193
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:48
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:105
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:47
@@ -3775,8 +3775,8 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:447
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:213
+#: client/editor/src/app/mount.ts:455
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
 #: client/editor/src/schema/definitions.ts:1575
@@ -4785,7 +4785,7 @@ msgstr ""
 #: client/editor/src/app/notes/NoteForm.tsx:114
 #: client/editor/src/app/notes/Notes.tsx:258
 #: client/editor/src/app/sidebar/PublishPanel.tsx:183
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:109
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:113
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:113
 #: client/editor/src/canvas/views/classic-block.tsx:214
@@ -5306,7 +5306,7 @@ msgstr ""
 #: client/editor/src/app/header/PublishButton.tsx:66
 #: client/editor/src/app/header/PublishButton.tsx:83
 #: client/editor/src/app/header/PublishButton.tsx:100
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:124
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:128
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:67
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:121
 #: client/editor/src/canvas/views/classic-block.tsx:223
@@ -7323,7 +7323,7 @@ msgid "Decorations.Code"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:58
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:153
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:157
 #: client/editor/src/revisions/RevisionsApp.tsx:791
 #: client/editor/src/schema/definitions.ts:322
 #: client/editor/src/schema/post-definitions.ts:25
@@ -9372,7 +9372,7 @@ msgstr ""
 msgid "Finite.IconPosition"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1232
+#: client/editor/src/list-view/ListView.tsx:1234
 #: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemAdd"
 msgstr ""
@@ -10442,7 +10442,7 @@ msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
 #: client/editor/src/app/mount.ts:340
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:145
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
 #: client/editor/src/ui/Bar.tsx:55
@@ -11880,8 +11880,8 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:395
 #: client/editor/src/inserter/QuickInserter.tsx:137
 #: client/editor/src/inspector/Inspector.tsx:36
-#: client/editor/src/list-view/ListView.tsx:1081
-#: client/editor/src/list-view/ListView.tsx:1104
+#: client/editor/src/list-view/ListView.tsx:1083
+#: client/editor/src/list-view/ListView.tsx:1106
 #: client/editor/src/toolbar/BlockToolbar.tsx:318
 #: client/editor/src/toolbar/BlockTools.tsx:827
 #: client/editor/src/toolbar/BlockTools.tsx:1399
@@ -12880,17 +12880,17 @@ msgstr ""
 #: client/editor/src/app/NavigationBlockInserter.tsx:37
 #: client/editor/src/app/NavigationBlockInserter.tsx:41
 #: client/editor/src/canvas/group-appender.ts:135
-#: client/editor/src/list-view/ListView.tsx:1249
+#: client/editor/src/list-view/ListView.tsx:1251
 #: client/editor/src/toolbar/DefaultAppender.tsx:145
 #: client/editor/src/toolbar/WpLinkPopover.tsx:397
 msgid "ListView.AddBlock"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1232
+#: client/editor/src/list-view/ListView.tsx:1234
 msgid "ListView.AddListItem"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1167
+#: client/editor/src/list-view/ListView.tsx:1169
 msgid "ListView.BlockNavigationStructure"
 msgstr ""
 
@@ -12960,12 +12960,12 @@ msgstr ""
 msgid "ListView.MoveUp"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1081
-#: client/editor/src/list-view/ListView.tsx:1104
+#: client/editor/src/list-view/ListView.tsx:1083
+#: client/editor/src/list-view/ListView.tsx:1106
 msgid "ListView.Moved"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1296
+#: client/editor/src/list-view/ListView.tsx:1298
 msgid "ListView.NoBlocksYet"
 msgstr ""
 
@@ -15057,7 +15057,7 @@ msgstr ""
 #: client/editor/src/app/header/MoreMenu.tsx:138
 #: client/editor/src/inserter/MediaPanel.tsx:453
 #: client/editor/src/inserter/OpenversePanel.tsx:205
-#: client/editor/src/list-view/ListView.tsx:1161
+#: client/editor/src/list-view/ListView.tsx:1163
 #: client/editor/src/list-view/Row.tsx:175
 #: client/editor/src/toolbar/BlockToolbar.tsx:517
 #: client/editor/src/toolbar/BlockTools.tsx:659
@@ -15102,7 +15102,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:529
+#: client/editor/src/app/mount.ts:537
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15212,7 +15212,7 @@ msgstr ""
 msgid "Navigation.DiscardDestinationChanges"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:216
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:227
 msgid "Navigation.DiscardMenu"
 msgstr ""
 
@@ -15351,7 +15351,7 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:386
+#: client/editor/src/app/navigation-overlays.ts:408
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:48
 msgid "Navigation.OverlayConflict"
 msgstr ""
@@ -15476,9 +15476,11 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:440
-#: client/editor/src/app/navigation-overlays.ts:251
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:222
+#: client/editor/src/app/mount.ts:441
+#: client/editor/src/app/mount.ts:448
+#: client/editor/src/app/navigation-overlays.ts:273
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:233
 #: client/editor/src/app/workspace-template-part.ts:109
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
@@ -19355,7 +19357,7 @@ msgstr ""
 #: client/editor/src/app/header/SavedState.tsx:27
 #: client/editor/src/app/header/SavedState.tsx:30
 #: client/editor/src/app/sidebar/PublishPanel.tsx:195
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:121
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:125
 #: client/npui/src/behaviors/site-workspace.ts:282
 #: src/NetPress.UI/NpText.cs:17
 msgid "PublishButton.Saving"
@@ -19441,7 +19443,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/PublishPanel.tsx:99
 #: client/editor/src/app/sidebar/PublishPanel.tsx:102
 #: client/editor/src/app/sidebar/PublishPanel.tsx:211
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:206
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:210
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:97
 #: client/npui/src/behaviors/inline-edit.ts:506
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:90
@@ -20538,27 +20540,27 @@ msgstr ""
 msgid "RelatedDiscussions.CannotEdit"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:177
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:181
 msgid "RelatedDiscussions.DisableFor"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:191
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:195
 msgid "RelatedDiscussions.Discard"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:177
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:181
 msgid "RelatedDiscussions.EnableFor"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:190
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:194
 msgid "RelatedDiscussions.ReloadConflict"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:176
 msgid "RelatedDiscussions.Title"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:174
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:178
 msgid "RelatedDiscussions.Untitled"
 msgstr ""
 
@@ -21014,7 +21016,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:454
+#: client/editor/src/app/mount.ts:462
 #: client/editor/src/app/sidebar/post/rows.tsx:422
 #: client/editor/src/app/sidebar/post/rows.tsx:428
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:441
@@ -22036,7 +22038,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:468
+#: client/editor/src/app/mount.ts:476
 #: client/editor/src/schema/definitions.ts:1810
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -22049,7 +22051,7 @@ msgstr ""
 msgid "SetupPage.Success"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:153
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:157
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:113
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:34
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:48
@@ -22315,37 +22317,37 @@ msgstr ""
 msgid "Site.WeekStartsOnMustBe"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:167
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:171
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:19
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:461
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:161
+#: client/editor/src/app/mount.ts:469
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:205
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:209
 msgid "SiteChanges.ModifiedContent"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:131
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:135
 #: client/npui/src/behaviors/site-workspace.ts:249
 msgid "SiteChanges.PendingCount"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:130
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:134
 #: client/npui/src/behaviors/site-workspace.ts:244
 msgid "SiteChanges.ReadyToSave"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:123
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:127
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:47
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:462
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:168
+#: client/editor/src/app/mount.ts:470
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
 
@@ -22950,7 +22952,7 @@ msgstr ""
 msgid "SiteIcon.Title"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:151
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:155
 msgid "SiteIdentity.AffectsSite"
 msgstr ""
 
@@ -22959,7 +22961,7 @@ msgstr ""
 msgid "SiteIdentity.ChangeLevel"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:151
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:155
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:32
 msgid "SiteIdentity.ChangesAffectSite"
 msgstr ""
@@ -22968,7 +22970,7 @@ msgstr ""
 msgid "SiteIdentity.Conflict"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:153
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:157
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:36
 msgid "SiteIdentity.Icon"
 msgstr ""
@@ -22980,7 +22982,7 @@ msgstr ""
 msgid "SiteIdentity.LinkToHome"
 msgstr ""
 
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:153
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:157
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:35
 msgid "SiteIdentity.Logo"
 msgstr ""
@@ -24194,13 +24196,15 @@ msgstr ""
 msgid "TemplateWorkbench.FrontPage"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:190
+#: client/editor/src/app/navigation-overlays.ts:212
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:348
-#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:208
+#: client/editor/src/app/navigation-overlays.ts:370
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
 #: client/editor/src/app/workspace-template-part.ts:92
+#: client/editor/src/revisions/TemplateRevisionView.tsx:63
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""
 
@@ -24209,9 +24213,10 @@ msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:20
-#: client/editor/src/app/navigation-overlays.ts:354
-#: client/editor/src/app/navigation-overlays.ts:386
-#: client/editor/src/app/navigation-overlays.ts:405
+#: client/editor/src/app/navigation-overlays.ts:376
+#: client/editor/src/app/navigation-overlays.ts:408
+#: client/editor/src/app/navigation-overlays.ts:435
+#: client/editor/src/app/navigation-overlays.ts:460
 #: client/editor/src/app/workspace-template-part.ts:114
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
@@ -27553,7 +27558,7 @@ msgstr ""
 msgid "VisualRevision.Content"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:62
+#: client/editor/src/revisions/TemplateRevisionView.tsx:67
 #: client/editor/src/revisions/VisualRevisionView.tsx:85
 msgid "VisualRevision.DiscardEdits"
 msgstr ""
@@ -27571,7 +27576,7 @@ msgid "VisualRevision.Loading"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:134
-#: client/editor/src/revisions/TemplateRevisionView.tsx:85
+#: client/editor/src/revisions/TemplateRevisionView.tsx:90
 #: client/editor/src/revisions/VisualRevisionView.tsx:123
 msgid "VisualRevision.Missing"
 msgstr ""
@@ -27616,7 +27621,7 @@ msgstr ""
 msgid "VisualRevision.Restore"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:74
+#: client/editor/src/revisions/TemplateRevisionView.tsx:79
 #: client/editor/src/revisions/VisualRevisionView.tsx:105
 msgid "VisualRevision.RestoreFailed"
 msgstr ""
@@ -27655,7 +27660,7 @@ msgstr ""
 msgid "VisualRevision.Untitled"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:73
+#: client/editor/src/revisions/TemplateRevisionView.tsx:78
 #: client/editor/src/revisions/VisualRevisionView.tsx:102
 msgid "VisualRevision.VersionConflict"
 msgstr ""

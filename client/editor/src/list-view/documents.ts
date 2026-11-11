@@ -2,7 +2,7 @@ import { nodeName } from "../schema/schema";
 import type { EditorStore } from "../ui/store";
 import type { TreeRow } from "./tree";
 import type { Node } from "prosemirror-model";
-import { acceptsTransfer, dropTarget, insertPos, transferableBlocks, type DragSource, type DropTarget, type DropPoint, ROW_HEIGHT, INDENT } from "./drag";
+import { acceptsTransfer, canDrop, dropTarget, insertPos, transferableBlocks, type DragSource, type DropTarget, type DropPoint, ROW_HEIGHT, INDENT } from "./drag";
 
 /** 部件的文档可共享，树里的引用实例各自维护展开和焦点。 */
 export interface ListDocuments {
@@ -13,7 +13,7 @@ export interface ListDocuments {
   readonly loadPart: (name: string) => void;
   readonly activate: (reference: TreeRow | null) => boolean;
   readonly focusCanvas: (store: EditorStore) => void;
-  readonly transfer: (name: string, reference: number, source: DragSource, doc: Node, drop: DropTarget) => boolean;
+  readonly transfer: (sourceStore: EditorStore, source: DragSource, destination: DocumentDrop) => boolean;
 }
 
 export interface ListEntry {
@@ -25,19 +25,25 @@ export interface ListEntry {
   readonly name?: string;
 }
 
-export interface PartDrop {
-  readonly name: string;
-  readonly reference: TreeRow;
+export interface DocumentDrop {
+  readonly store: EditorStore;
+  readonly reference: TreeRow | null;
   readonly doc: Node;
   readonly target: DropTarget;
   readonly visual: DropTarget;
 }
 
+function dropPermission(from: EditorStore, to: EditorStore, source: DragSource) {
+  if (from === to) return (parentPos: number | null, index: number) => canDrop(to.state, source, parentPos, index);
+  const content = transferableBlocks(from.state, to.state, source);
+  return content && ((parentPos: number | null, index: number) => acceptsTransfer(to.state, content, parentPos, index));
+}
+
 /** 显示坐标只用于预览，提交使用部件文档中的坐标。 */
 export function partDropTarget(
   documents: ListDocuments, entries: readonly ListEntry[], hit: ListEntry,
-  source: DragSource, point: DropPoint,
-): PartDrop | null {
+  from: EditorStore, source: DragSource, point: DropPoint,
+): DocumentDrop | null {
   const reference = hit.reference ?? hit.row;
   const name = partName(reference, documents);
   if (!name) return null;
@@ -47,9 +53,8 @@ export function partDropTarget(
     return null;
   }
   const { state } = store;
-  const content = transferableBlocks(documents.root.state, state, source);
-  if (!content) return null;
-  const canInsert = (parentPos: number | null, index: number) => acceptsTransfer(state, content, parentPos, index);
+  const canInsert = dropPermission(from, store, source);
+  if (!canInsert) return null;
   const depth = reference.depth + 1;
   const refIndex = entries.findIndex(entry => entry.row.key === reference.key);
   const branch = entries.slice(refIndex + 1).filter(entry => entry.reference?.key === reference.key);
@@ -73,7 +78,23 @@ export function partDropTarget(
     nestIn: hit.reference ? (target.nestIn < 0 ? -1 : refIndex + 1 + target.nestIn) : refIndex,
     depth: target.depth + depth,
   };
-  return { name, reference, doc: state.doc, target, visual };
+  return { store, reference, doc: state.doc, target, visual };
+}
+
+/** 根文档的可见行之间可能夹有部件的展开分支。 */
+export function rootDropTarget(
+  store: EditorStore, rows: readonly TreeRow[], entries: readonly ListEntry[], hit: ListEntry | undefined,
+  from: EditorStore, source: DragSource, point: DropPoint,
+): DocumentDrop | null {
+  const canInsert = dropPermission(from, store, source);
+  if (!canInsert) return null;
+  const { state } = store;
+  const target = dropTarget(state, rows, { ...source, rows: new Set() },
+    { x: point.x, y: (hit?.local ?? rows.length) * ROW_HEIGHT + point.y }, null, canInsert);
+  if (!target) return null;
+  const indices = entries.flatMap((entry, index) => entry.reference ? [] : [index]);
+  const visual = { ...target, gapBefore: indices[target.gapBefore] ?? entries.length, nestIn: indices[target.nestIn] ?? -1 };
+  return { store, reference: null, doc: state.doc, target, visual };
 }
 
 export function partName(row: TreeRow, documents: ListDocuments): string | undefined {

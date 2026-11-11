@@ -298,7 +298,8 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
       {revisions.selection !== null && (revisions.part ? historySession?.part?.historyPath && (
         <TemplateRevisionView key={historySession.part.name} app={historySession.app} historyPath={historySession.part.historyPath}
           classicHistoryUrl={historySession.part.classicHistoryUrl} selection={revisions.selection}
-          part={{ title: historySession.record.title, version: historySession.part.entityVersion, dirty: () => overlays.dirty(historySession) }}
+          part={{ title: historySession.record.title, version: historySession.part.entityVersion, dirty: () => overlays.dirty(historySession),
+            linked: () => overlays.linkedParts.has(historySession) || historySession.part?.shared?.hasLinkedChanges === true }}
           select={revisions.select} exit={revisions.exit} restored={(record) => {
             overlays.acceptPartRestore(historySession, record);
             revisions.exit();

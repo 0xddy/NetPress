@@ -11,15 +11,16 @@ import { createModuleRegistry } from "../plugins/modules";
 import { createPatternService } from "../patterns/service";
 import { createMediaService } from "../media/service";
 import type { AppServices } from "./services";
-import { readRegionEntityVersion, type RegionEntityVersion } from "./region";
+import { readRegionEntityVersion, type LinkedPartSnapshot, type RegionEntityVersion } from "./region";
 import { emptyPost } from "./post";
 import { findWorkspaceTemplatePart, workspaceTemplatePart, type WorkspaceTemplatePart } from "./workspace-template-part";
 import { createUiStore } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
+import { findById } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
-import { acceptsTransfer, insertPos, transferableBlocks, transferredSelection, type DragSource, type DropTarget } from "../list-view/drag";
-import type { Node as PmNode } from "prosemirror-model";
+import { acceptsTransfer, insertPos, moveTransaction, transferableBlocks, transferredSelection, type DragSource } from "../list-view/drag";
+import type { DocumentDrop } from "../list-view/documents";
 
 export interface OverlayRecord {
   readonly theme: string;
@@ -66,7 +67,8 @@ export class NavigationOverlays {
   private readonly listeners = new Set<() => void>();
   private partRequest: AbortController | null = null;
   private readonly partLoads = new Map<string, { request: AbortController; result: Promise<OverlaySession | null> }>();
-  private readonly partMoves = new Map<LinkedMove, OverlaySession>();
+  private readonly partMoves = new Map<LinkedMove, readonly [OverlaySession | null, OverlaySession | null]>();
+  private savingParts: { readonly sessions: ReadonlySet<OverlaySession>; readonly template: boolean } | null = null;
   private partReturn: { readonly reference: HTMLElement; readonly viewport: HTMLElement | null; readonly top: number } | null = null;
   busy = false;
   indexRevision = 0;
@@ -82,9 +84,13 @@ export class NavigationOverlays {
       JSON.stringify(session.store.canvas.getTree()) !== session.savedBody;
   }
   get pending() { return [...this.sessions.values()].filter((session) => this.dirty(session)); }
+  private get pendingMoves() { return [...this.partMoves].filter(([move]) => move.applied !== move.saved); }
   get linkedParts() {
-    return new Set([...this.partMoves].filter(([move]) => move.applied !== move.saved).map(([, session]) => session));
+    const sessions = new Set(this.savingParts?.sessions);
+    for (const [, sides] of this.pendingMoves) for (const session of sides) if (session) sessions.add(session);
+    return sessions;
   }
+  get linkedTemplate() { return this.savingParts?.template === true || this.pendingMoves.some(([, sides]) => sides.includes(null)); }
   get hasLinkedHistory() { return this.partMoves.size > 0; }
   async open(record: OverlayRecord) {
     this.partRequest?.abort();
@@ -170,30 +176,46 @@ export class NavigationOverlays {
     if (anchor !== this.inlineAnchor) this.show(session, anchor, false);
     return true;
   }
-  transferPart(name: string, referencePos: number, source: DragSource, targetDoc: PmNode, drop: DropTarget) {
-    const session = this.partSession(name);
-    if (!session || !this.root.post.saveLinkedTemplate || this.busy || this.root.post.get().saving ||
-        session.part?.shared?.post.get().saving || session.part?.shared?.linkedToOther(this)) return false;
-    const from = this.root.store.canvas;
-    const to = session.store.canvas;
-    const rootDoc = from.view.state.doc;
-    if (to.view.state.doc !== targetDoc || from.view.composing || to.view.composing ||
+  transferPart(sourceStore: EditorStore, source: DragSource, { store, reference, doc, target }: DocumentDrop) {
+    if (!this.root.post.saveLinkedTemplate || this.busy || this.savingParts || this.root.post.get().saving) return false;
+    const root = this.root.store;
+    const sourcePart = sourceStore === root ? null : this.active;
+    if (sourceStore !== root && (!sourcePart?.part || sourcePart.store !== sourceStore || !this.inlineAnchor)) return false;
+    const rootDoc = root.canvas.view.state.doc;
+    const current = reference?.id ? findById(rootDoc, reference.id) : null;
+    if (reference?.id && !current) return false;
+    const referencePos = reference ? current?.pos ?? reference.pos : null;
+    const referenceNode = referencePos === null || referencePos >= rootDoc.content.size ? null : rootDoc.nodeAt(referencePos);
+    const name = referenceNode?.attrs.slug;
+    const targetPart = reference && referenceNode?.type.name === nodeName("core/template-part") &&
+      typeof name === "string" && name === reference.node.attrs.slug ? this.partSession(name) : null;
+    if (reference ? !targetPart || targetPart.store !== store : store !== root) return false;
+    const sides = [sourcePart, targetPart ?? null] as const;
+    if (sides.some(session => session?.part?.shared?.post.get().saving || session?.part?.shared?.linkedToOther(this))) return false;
+    const from = sourceStore.canvas;
+    const to = store.canvas;
+    if (to.view.state.doc !== doc || !from.view.editable || !to.view.editable || from.view.composing || to.view.composing ||
         hasPendingHtml(from.view.state) || hasPendingHtml(to.view.state)) return false;
-    const reference = rootDoc.nodeAt(referencePos);
-    if (reference?.type.name !== nodeName("core/template-part") || reference.attrs.slug !== name) return false;
+    if (from === to) {
+      const transaction = moveTransaction(from.view.state, source, target);
+      if (!transaction || from.view.state.apply(transaction).doc.eq(from.view.state.doc)) return false;
+      from.view.dispatch(transaction);
+      this.selectListDocument(referencePos, name);
+      return true;
+    }
     const content = transferableBlocks(from.view.state, to.view.state, source);
-    if (!content || !acceptsTransfer(to.view.state, content, drop.parentPos, drop.index)) return false;
-    const at = insertPos(targetDoc, drop.parentPos, drop.index);
+    if (!content || !acceptsTransfer(to.view.state, content, target.parentPos, target.index)) return false;
+    const at = insertPos(doc, target.parentPos, target.index);
     const remove = closeHistory(from.view.state.tr.delete(source.from, source.to)).setMeta("uiEvent", "drop");
     const insert = closeHistory(transferredSelection(to.view.state.tr.insert(at, content), at, content)).setMeta("uiEvent", "drop");
     const moved = linkMove(from.view, remove, to.view, insert,
       () => this.root.notices.notify(__("TemplateWorkbench.LinkedHistoryBlocked")), this.notify);
     if (!moved) return false;
-    this.partMoves.set(moved, session);
-    session.part?.shared?.trackLinkedChanges(this, () => this.linkedParts.has(session));
+    this.partMoves.set(moved, sides);
+    for (const session of sides) if (session) session.part?.shared?.trackLinkedChanges(this, () => this.linkedParts.has(session));
     from.view.dispatch(closeHistory(from.view.state.tr));
     to.view.dispatch(closeHistory(to.view.state.tr));
-    this.selectListDocument(remove.mapping.map(referencePos), name);
+    this.selectListDocument(referencePos !== null && sourceStore === root ? remove.mapping.map(referencePos) : referencePos, name);
     this.notify();
     return true;
   }
@@ -389,37 +411,58 @@ export class NavigationOverlays {
   }
   async saveLinkedParts() {
     const save = this.root.post.saveLinkedTemplate;
-    const moves = [...this.partMoves].filter(([move]) => move.applied !== move.saved);
-    if (!save || !moves.length) return false;
-    const sessions = new Set(moves.map(([, session]) => session));
+    const moves = this.pendingMoves;
+    const region = this.root.data.region;
+    if (!save || !region || !moves.length || this.savingParts) return false;
+    const includeTemplate = this.linkedTemplate;
+    const sessions = this.linkedParts;
     const root = this.root.store.canvas;
-    if (!flushBlockHtml(root.view, root.codec)) throw new Error(__("Actions.SavingFailed"));
-    const payload = [...sessions].map(session => {
-      const { view, codec } = session.store.canvas;
-      if (!flushBlockHtml(view, codec)) throw new Error(__("Actions.SavingFailed"));
-      return { session, slug: session.part!.name, body: session.store.canvas.getTree(), entityVersion: session.part!.entityVersion };
-    });
-    const sent = moves.map(([move]) => [move, move.applied] as const);
-    const outcome = await save(payload.map(({ slug, body, entityVersion }) => ({ slug, body, entityVersion })));
-    if (!outcome.ok || !outcome.parts)
-      throw new Error(this.root.post.get().conflict ? __("TemplateWorkbench.PartConflict") : outcome.message ?? __("Actions.SavingFailed"));
-    for (const { session, slug, body } of payload) {
-      const snapshot = outcome.parts[slug];
-      if (!snapshot) throw new Error(__("Actions.SavingFailed"));
-      const part = session.part!;
-      if (part.shared) part.shared.post.acceptSaved(snapshot, body);
-      else {
-        part.entityVersion = snapshot.entityVersion;
-        session.record = { ...session.record, body: snapshot.body, version: snapshot.version, updatedAt: snapshot.updatedAt };
-        session.savedBody = JSON.stringify(body);
-      }
-      const { view } = session.store.canvas;
-      if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
-    }
-    for (const [move, applied] of sent) move.saved = applied;
-    root.plugins?.preview.invalidate?.();
+    this.savingParts = { sessions, template: includeTemplate };
     this.notify();
-    return true;
+    try {
+      if (includeTemplate && !flushBlockHtml(root.view, root.codec)) throw new Error(__("Actions.SavingFailed"));
+      const payload = [...sessions].map(session => {
+        const { view, codec } = session.store.canvas;
+        if (!flushBlockHtml(view, codec)) throw new Error(__("Actions.SavingFailed"));
+        return { session, slug: session.part!.name, body: session.store.canvas.getTree(), entityVersion: session.part!.entityVersion };
+      });
+      const sent = moves.map(([move]) => [move, move.applied] as const);
+      const parts = payload.map(({ slug, body, entityVersion }) => ({ slug, body, entityVersion }));
+      let snapshots: Readonly<Record<string, LinkedPartSnapshot>>;
+      if (includeTemplate) {
+        const outcome = await save(parts);
+        if (!outcome.ok || !outcome.parts)
+          throw new Error(this.root.post.get().conflict ? __("TemplateWorkbench.PartConflict") : outcome.message ?? __("Actions.SavingFailed"));
+        snapshots = outcome.parts;
+      } else {
+        const path = region.apiPath.split("?", 1)[0];
+        const result = await apiFetch<{ parts: Readonly<Record<string, LinkedPartSnapshot>> }>(this.root.context,
+          `${this.root.context.apiBase}${path}/linked`, { method: "PUT", body: { parts } });
+        snapshots = result.parts;
+      }
+      if (payload.some(({ slug }) => !snapshots[slug])) throw new Error(__("Actions.SavingFailed"));
+      for (const { session, slug, body } of payload) {
+        const snapshot = snapshots[slug]!;
+        const part = session.part!;
+        if (part.shared) part.shared.post.acceptSaved(snapshot, body);
+        else {
+          part.entityVersion = snapshot.entityVersion;
+          session.record = { ...session.record, body: snapshot.body, version: snapshot.version, updatedAt: snapshot.updatedAt };
+          session.savedBody = JSON.stringify(body);
+        }
+        const { view } = session.store.canvas;
+        if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+      }
+      for (const [move, applied] of sent) move.saved = applied;
+      root.plugins?.preview.invalidate?.();
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) throw new Error(__("TemplateWorkbench.PartConflict"));
+      throw error;
+    } finally {
+      this.savingParts = null;
+      this.notify();
+    }
   }
   /** 恢复后只更新这个共享部件及其保存基线，其他画布和草稿仍在原会话。 */
   acceptPartRestore(session: OverlaySession, restored: TemplatePartRecord) {

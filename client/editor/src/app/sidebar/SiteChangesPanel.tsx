@@ -30,18 +30,21 @@ export function SiteChangesPanel() {
   const [excludedFields, setExcludedFields] = useState<readonly IdentityField[]>([]);
   const selectedFields = siteFields.filter((key) => !excludedFields.includes(key));
   const linked = overlays.linkedParts;
-  const postDirty = root.post.isDirty() || linked.size > 0;
+  const linkedTemplate = overlays.linkedTemplate;
+  const partsOnly = linked.size > 0 && !linkedTemplate;
+  const postDirty = root.post.isDirty() || linkedTemplate;
   const templates = overlays.pending.filter(session => !linked.has(session));
   const [excludedTemplates, setExcludedTemplates] = useState<ReadonlySet<string>>(new Set());
   const [stylesSelected, setStylesSelected] = useState(true);
   const [postSelected, setPostSelected] = useState(true);
+  const [partsSelected, setPartsSelected] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const busy = saving || !!related?.busy || menus.busy || overlays.busy || globals.busy || post.saving !== null;
-  const count = relatedDrafts.length + Number(globals.pending) + Number(postDirty) + templates.length + menus.pending.length + siteFields.length;
-  const selected = selectedDiscussions.length > 0 || menus.pending.some((item) => !excludedMenus.has(item.record.id)) || selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
+  const count = relatedDrafts.length + Number(globals.pending) + Number(postDirty) + Number(partsOnly) + templates.length + menus.pending.length + siteFields.length;
+  const selected = selectedDiscussions.length > 0 || menus.pending.some((item) => !excludedMenus.has(item.record.id)) || selectedFields.length > 0 || (globals.pending && stylesSelected) || (postDirty && postSelected) || (partsOnly && partsSelected) || templates.some((item) => !excludedTemplates.has(`${item.record.theme}//${item.record.slug}`));
 
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -66,9 +69,10 @@ export function SiteChangesPanel() {
         if (!excludedTemplates.has(`${template.record.theme}//${template.record.slug}`)) await overlays.save(template);
       }
       if (selectedDiscussions.length) await related?.save(selectedDiscussions);
-      if (postSelected && linked.size) {
+      if (partsOnly && partsSelected || linkedTemplate && postSelected) {
         await overlays.saveLinkedParts();
-      } else if (postSelected && root.post.isDirty()) {
+      }
+      if (!linkedTemplate && postSelected && root.post.isDirty()) {
         const ok = await (isPublished(root.post.get().record.status) ? update(root) : saveDraft(root));
         if (!ok) {
           setError(__("Actions.SavingFailed"));
@@ -205,10 +209,17 @@ export function SiteChangesPanel() {
               <p>{__("SiteChanges.ModifiedContent")}</p>
               <strong>{root.post.current().title.trim() || __("PublishPanel.NoTitle")}</strong>
               <p>{root.data.type.label}</p>
-              {linked.size > 0 && <p>{__("TemplateWorkbench.LinkedMove")} {[...linked].map(session => session.record.title).join(" / ")}</p>}
+              {linkedTemplate && <p>{__("TemplateWorkbench.LinkedMove")} {[...linked].map(session => session.record.title).join(" / ")}</p>}
             </div>
           </section>
         )}
+        {partsOnly && <section class="npe-site-changes__entity">
+          <CheckboxControl label={__("Navigation.TemplatePart")} checked={partsSelected} disabled={busy} onChange={setPartsSelected} />
+          <div class="npe-site-changes__details">
+            <strong>{[...linked].map(session => session.record.title).join(" / ")}</strong>
+            <p>{__("TemplateWorkbench.LinkedMove")}</p>
+          </div>
+        </section>}
         {menus.pending.map((menu) => <section class="npe-site-changes__entity" key={`menu:${menu.record.id}`}>
           <CheckboxControl label={__("CommandPalette.Navigation")} checked={!excludedMenus.has(menu.record.id)} disabled={busy}
             onChange={(checked) => setExcludedMenus((previous) => { const next = new Set(previous); if (checked) next.delete(menu.record.id); else next.add(menu.record.id); return next; })} />

@@ -23,7 +23,7 @@ interface Props {
   readonly exit: () => void;
   readonly restored: (record: TemplatePartRecord) => void;
   readonly classicHistoryUrl?: string | undefined;
-  readonly part?: { readonly version: TemplatePartRecord["entityVersion"]; readonly title: string; readonly dirty: () => boolean } | undefined;
+  readonly part?: { readonly version: TemplatePartRecord["entityVersion"]; readonly title: string; readonly dirty: () => boolean; readonly linked: () => boolean } | undefined;
 }
 
 /** 模板历史沿用区块差异画布，恢复时核对当前模板实体的版本。 */
@@ -58,7 +58,12 @@ export function TemplateRevisionView({ app, historyPath, selection, select, exit
   const restore = async () => {
     const entityVersion = part ? part.version : readRegionEntityVersion(app.post.get().record);
     if (pending.current || selected === undefined || index < 0 || !entityVersion) return;
-    if ((part ? part.dirty() : app.post.isDirty() || blockGlobals(app.store).pending || navigationOverlays(app).pending.length > 0) &&
+    const overlays = navigationOverlays(app);
+    if (part ? part.linked() : app.sharedTemplatePart?.hasLinkedChanges || overlays.linkedTemplate) {
+      setError(__("TemplateWorkbench.LinkedMove"));
+      return;
+    }
+    if ((part ? part.dirty() : app.post.isDirty() || blockGlobals(app.store).pending || overlays.pending.length > 0) &&
         !window.confirm(__("VisualRevision.DiscardEdits"))) return;
     pending.current = true;
     setRestoring(true);

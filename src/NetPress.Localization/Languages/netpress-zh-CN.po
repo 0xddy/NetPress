@@ -27442,9 +27442,15 @@ msgstr "默认内容"
 msgid "TemplateWorkbench.FrontPage"
 msgstr "首页"
 
+#: client/editor/src/app/navigation-overlays.ts:212
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
 msgstr "请先撤销或重做另一处模板中的较新更改。"
 
+#: client/editor/src/app/navigation-overlays.ts:370
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
+#: client/editor/src/app/workspace-template-part.ts:92
+#: client/editor/src/revisions/TemplateRevisionView.tsx:63
 msgid "TemplateWorkbench.LinkedMove"
 msgstr "区块移动会与所涉及的模板部件一起保存。"
 

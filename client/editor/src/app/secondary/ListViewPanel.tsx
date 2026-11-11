@@ -60,7 +60,7 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
           overlays.selectListDocument(current.pos, row.node.attrs.slug);
       },
       focusCanvas,
-      transfer: (name, reference, source, doc, drop) => overlays.transferPart(name, reference, source, doc, drop),
+      transfer: (sourceStore, source, destination) => overlays.transferPart(sourceStore, source, destination),
     } : undefined;
   const [tab, setTab] = useState("list");
   const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);

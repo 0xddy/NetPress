@@ -67,7 +67,7 @@ import type { Node as PmNode } from "prosemirror-model";
 import { usePageList, convertPageList } from "../page-list";
 import { PageListConvertModal } from "../inspector/PageListPanel";
 import { ancestorKeys, buildTree, SCOPED_LIST_ROOTS, selectedRows, type TreeRow } from "./tree";
-import { listEntries, partDropTarget, type ListDocuments, type ListEntry, type PartDrop } from "./documents";
+import { listEntries, partDropTarget, rootDropTarget, type ListDocuments, type ListEntry, type DocumentDrop } from "./documents";
 import "./list-view.css";
 
 /** 超过这么多行就只渲染看得见的（上下各多画 OVERSCAN 行）。 */
@@ -146,7 +146,7 @@ export function ListView(props: ListViewProps) {
   const source = drag?.store === store && drag.doc === state.doc && drag.instance === instance ? drag.source : null;
   const dragTimer = useRef<number | undefined>(undefined);
   const [drop, setDrop] = useState<DropTarget | null>(null);
-  const [partDrop, setPartDrop] = useState<PartDrop | null>(null);
+  const [documentDrop, setDocumentDrop] = useState<DocumentDrop | null>(null);
   const [chip, setChip] = useState<{ readonly x: number; readonly y: number } | null>(null);
 
   const hasPageList = useMemo(() => {
@@ -995,7 +995,7 @@ export function ListView(props: ListViewProps) {
     const doc = view.state.doc;
     dragTimer.current = window.setTimeout(() => setDrag({ source: picked, doc, store, instance }), 0);
     setDrop(null);
-    setPartDrop(null);
+    setDocumentDrop(null);
     event.dataTransfer?.setData("text/plain", rows[index]?.label ?? "");
     event.dataTransfer?.setDragImage(dragGhost(), 0, 0);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
@@ -1005,7 +1005,7 @@ export function ListView(props: ListViewProps) {
     window.clearTimeout(dragTimer.current);
     setDrag(null);
     setDrop(null);
-    setPartDrop(null);
+    setDocumentDrop(null);
     setChip(null);
   };
 
@@ -1019,7 +1019,7 @@ export function ListView(props: ListViewProps) {
       (entry.reference && draggedReferences.has(entry.reference.key)) ? [index] : [])),
   };
   const depthOffset = instance === null ? 0 : (entries.find(isActive)?.reference?.depth ?? -1) + 1;
-  const visualDrop = partDrop?.visual ?? (drop && {
+  const visualDrop = documentDrop?.visual ?? (drop && {
     ...drop,
     gapBefore: toVisual(drop.gapBefore) >= 0 ? toVisual(drop.gapBefore) :
       instance === null ? entries.length : toVisual(rows.length - 1) + 1,
@@ -1029,7 +1029,7 @@ export function ListView(props: ListViewProps) {
   const onDragOver = (event: DragEvent): void => {
     if (event.target instanceof Element && event.target.closest("[data-page-id]")) {
       setDrop(null);
-      setPartDrop(null);
+      setDocumentDrop(null);
       return;
     }
     if (!source || !visualSource) return;
@@ -1048,19 +1048,21 @@ export function ListView(props: ListViewProps) {
       const point = { y: y - slot * ROW_HEIGHT, x: event.clientX - box.left };
       const nestsPart = target?.name && point.y >= ROW_HEIGHT / 2 &&
         (target.row.expanded || point.x > (target.row.depth + 2) * INDENT);
-      if (target && instance === null && (target.reference || nestsPart)) {
-        const cross = partDropTarget(documents, entries, target, source, point);
-        setPartDrop(cross);
+      if (target && (nestsPart || target.reference && !isActive(target))) {
+        const cross = partDropTarget(documents, entries, target, store, source, point);
+        setDocumentDrop(cross);
         setDrop(null);
         if (!cross && event.dataTransfer) event.dataTransfer.dropEffect = "none";
         return;
       }
-      setPartDrop(null);
-      if (target ? !isActive(target) : instance !== null) {
+      if (instance !== null && !isActive(target)) {
+        const cross = rootDropTarget(documents.root, rootRows, entries, target, store, source, point);
+        setDocumentDrop(cross);
         setDrop(null);
-        if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+        if (!cross && event.dataTransfer) event.dataTransfer.dropEffect = "none";
         return;
       }
+      setDocumentDrop(null);
       const localGap = drop ? gapSlot(source, drop) : -1;
       const at = target?.local ?? rows.length;
       let visible = at;
@@ -1074,10 +1076,10 @@ export function ListView(props: ListViewProps) {
   };
 
   const onDrop = (event: DragEvent): void => {
-    if (!source) return;
-    if (partDrop && documents) {
+    if (!source || drag?.doc !== view.state.doc) { dragEnd(); return; }
+    if (documentDrop && documents) {
       event.preventDefault();
-      if (documents.transfer(partDrop.name, partDrop.reference.pos, source, partDrop.doc, partDrop.target))
+      if (documents.transfer(store, source, documentDrop))
         props.announce?.(sprintf(__("ListView.Moved"), rows[source.first]?.title ?? __("InserterLibrary.Blocks")));
       dragEnd();
       return;

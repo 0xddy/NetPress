@@ -210,6 +210,90 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
+    /// <summary>仅保存部件时，后续部件的版本冲突回滚先前的写入，成功时也不更改模板。</summary>
+    [Fact]
+    public async Task 两个模板部件可独立原子保存且不更改模板()
+    {
+        const string workbench = "/api/v1/admin/template-workbench";
+        const string parts = workbench + "/parts/";
+        const string templatePath = workbench + "?path=templates%2Fsingle-page.liquid";
+        var ct = TestContext.Current.CancellationToken;
+        var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
+        var (token, cookieHeaders) = Antiforgery(await site.GetAsync("/admin/site-editor/patterns?kind=parts", site.Admin, ct));
+        var headers = new Dictionary<string, string>(cookieHeaders, StringComparer.OrdinalIgnoreCase) { ["X-CSRF-Token"] = token };
+        var creation = await site.FormAsync(parts + "action", [new("__RequestVerificationToken", token), new("operation", "create"),
+            new("title", "Batch fixture"), new("area", "header")], site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status302Found, creation.StatusCode);
+        var slug = new Uri("http://localhost" + creation.Headers.Location).Segments[^1];
+
+        var template = await ReadAsync(templatePath);
+        var footer = await ReadAsync(parts + "footer");
+        var stale = ReadVersion(await ReadAsync(parts + slug));
+        var update = await SendAsync(Put(parts + slug, new { body = BlockTree.FromText("Current custom part"), entityVersion = stale }));
+        Assert.Equal(StatusCodes.Status200OK, update.StatusCode);
+        var custom = await ReadAsync(parts + slug);
+        var first = new { slug = "footer", body = BlockTree.FromText("Batch footer"), entityVersion = ReadVersion(footer) };
+        var second = new { slug, body = BlockTree.FromText("Batch custom part"), entityVersion = ReadVersion(custom) };
+        Assert.NotEqual(stale.GetRawText(), second.entityVersion.GetRawText());
+
+        var valid = Batch(first, second);
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await SendAsync(valid with { User = null })).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await SendAsync(valid with { User = site.Subscriber })).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await SendAsync(valid with { Headers = cookieHeaders })).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await SendAsync(Batch(first, first))).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await SendAsync(Batch(first))).StatusCode);
+
+        var conflict = await SendAsync(Batch(first, second with { entityVersion = stale }));
+        Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+        Assert.Equal(template, await ReadAsync(templatePath));
+        Assert.Equal(footer, await ReadAsync(parts + "footer"));
+        Assert.Equal(custom, await ReadAsync(parts + slug));
+
+        var saved = await SendAsync(valid);
+        Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
+        using var json = JsonDocument.Parse(saved.Body);
+        Assert.False(json.RootElement.TryGetProperty("template", out _));
+        var snapshots = json.RootElement.GetProperty("parts");
+        Assert.Equal(2, snapshots.GetPropertyCount());
+        await CheckSavedPartAsync(first.slug, "Batch footer", first.entityVersion);
+        await CheckSavedPartAsync(second.slug, "Batch custom part", second.entityVersion);
+        Assert.Equal(template, await ReadAsync(templatePath));
+
+        TestRequest Batch(params object[] writes) => Put(workbench + "/linked", new { parts = writes });
+
+        TestRequest Put(string path, object body) => new(path)
+        {
+            Method = "PUT",
+            User = site.Admin,
+            Headers = headers,
+            Body = JsonSerializer.Serialize(body),
+        };
+
+        Task<TestResponse> SendAsync(TestRequest request) => site.Site.SendAsync(request, ct);
+
+        async Task<string> ReadAsync(string path)
+        {
+            var response = await site.GetAsync(path, site.Admin, ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            return response.Body;
+        }
+
+        async Task CheckSavedPartAsync(string name, string expectedText, JsonElement previousVersion)
+        {
+            var snapshot = snapshots.GetProperty(name);
+            Assert.Contains(expectedText, snapshot.GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            Assert.NotEqual(previousVersion.GetRawText(), snapshot.GetProperty("entityVersion").GetRawText());
+            Assert.Equal(snapshot.GetRawText(), await ReadAsync(parts + name));
+        }
+
+        static JsonElement ReadVersion(string snapshot)
+        {
+            using var json = JsonDocument.Parse(snapshot);
+            return json.RootElement.GetProperty("entityVersion").Clone();
+        }
+    }
+
     /// <summary>模板部件正文、名称及导航覆盖层共享既有写入管线，并核对版本及主题边界。</summary>
     [Fact]
     public async Task 独立模板部件可编辑复制并按版本删除()

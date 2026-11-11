@@ -27442,9 +27442,15 @@ msgstr "Fallback content"
 msgid "TemplateWorkbench.FrontPage"
 msgstr "Front Page"
 
+#: client/editor/src/app/navigation-overlays.ts:212
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
-msgstr "Undo or redo the newer change in the other template first."
+msgstr "Undo or redo the newer change in the other document first."
 
+#: client/editor/src/app/navigation-overlays.ts:370
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
+#: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
+#: client/editor/src/app/workspace-template-part.ts:92
+#: client/editor/src/revisions/TemplateRevisionView.tsx:63
 msgid "TemplateWorkbench.LinkedMove"
 msgstr "The block move will be saved with the affected template parts."
 
