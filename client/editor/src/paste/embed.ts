@@ -3,6 +3,7 @@
  * 只认服务端白名单中单行的 http(s) 媒体地址，节点视图随后会调 `POST /embeds` 确认；
  * 判得严是为了别把普通链接（文章、主页）也吞成嵌入区块。
  */
+import { publicationEmbedSourceOf } from "../media/publication-embed";
 
 /** 两段路径是节目，单段资料页由专用变体手动插入。 */
 const MIXCLOUD_SHOW = /^https?:\/\/(?:www\.)?mixcloud\.com\/[a-z0-9_-]{1,100}\/[a-z0-9_-]{1,160}\/?(?:[?#].*)?$/i;
@@ -138,7 +139,7 @@ const PATTERNS: readonly RegExp[] = [
 /** 来源尚未写入时，按粘贴白名单决定是否一并读取播放器资料。 */
 export function supportsPastedEmbedPlayback(url: string): boolean {
   return PLAYBACK_ON_PASTE.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) !== null ||
-    visualEmbedProviderOf(url) === "speaker-deck";
+    visualEmbedProviderOf(url) === "speaker-deck" || publicationEmbedSourceOf(url) !== null;
 }
 
 /** 返回去掉首尾空白的可嵌入媒体地址，其他内容返回 null。 */
@@ -147,5 +148,5 @@ export function embedUrlOf(text: string): string | null {
   // 单行、整段就是一个地址：中间有空白的（一句话里带链接）不算
   if (url === "" || /\s/.test(url)) return null;
   return PATTERNS.some((pattern) => pattern.test(url)) || pastedVideoProviderOf(url) || visualEmbedProviderOf(url) ||
-    socialEmbedSourceOf(url) ? url : null;
+    socialEmbedSourceOf(url) || publicationEmbedSourceOf(url) ? url : null;
 }

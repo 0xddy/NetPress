@@ -15,6 +15,7 @@ import {
 } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { Capabilities } from "./capabilities";
+import { isPublicationEmbedProvider } from "./publication-embed";
 
 export type { MediaChoice, MediaDisplay, MediaVariant, PickOptions } from "@netpress/editor-sdk";
 
@@ -59,7 +60,8 @@ export function supportsEmbedPlayback(provider: string): boolean {
   return provider === "youtube" || provider === "tiktok" || provider === "vimeo" || provider === "spotify" ||
     provider === "soundcloud" || provider === "mixcloud" || provider === "reverbnation" ||
     provider === "ted" || provider === "videopress" ||
-    provider === "wordpress-tv" || provider === "pocket-casts" || provider === "speaker-deck";
+    provider === "wordpress-tv" || provider === "pocket-casts" || provider === "speaker-deck" ||
+    isPublicationEmbedProvider(provider);
 }
 
 /** 解析好的嵌入（`POST /embeds` 的回应）。 */

@@ -977,6 +977,11 @@ input.npe-file {
   height: var(--np-embed-height);
 }
 
+.npe-embed__frame--publication {
+  border-radius: 0;
+  background: transparent;
+}
+
 .npe-embed.np-embed--rich .npe-embed__frame {
   aspect-ratio: auto;
 }

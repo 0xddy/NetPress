@@ -301,6 +301,36 @@ describe("粘贴视频地址", () => {
     );
   });
 
+  it("出版物的公开分享地址粘贴为带来源的嵌入区块", () => {
+    const view = open();
+    const addresses = [
+      ["canva", "https://www.canva.com/design/DAExample/ShareCode/view?utm_source=share"],
+      ["issuu", "https://www.issuu.com/publisher/docs/%73ummer-issue/"],
+      ["scribd", "https://scribd.com/doc/12345/Example%2FDocument"],
+      ["pinterest", "https://au.pinterest.com.au/pin/12345/?share=1"],
+      ["amazon-kindle", "http://www.amazon.com:80/Book-Title/dp/b012345678#preview"],
+    ] as const;
+    for (const url of [
+      "https://www.canva.com/design/DAExample/ShareCode/edit",
+      "https://www.canva.com/design/DAExample",
+      "https://issuu.com/publisher/docs",
+      "https://issuu.com/publisher/docs/issue/page/2",
+      "https://scribd.com/embeds/12345/content",
+      "https://www.scribd.com:8080/document/12345",
+      "https://www.pinterest.com/pin/example",
+      "https://www.pinterest.com.example.test/pin/12345",
+      "https://pin.it/12345",
+      "https://www.amazon.co.uk/dp/B012345678",
+      "https://author@www.amazon.com/dp/B012345678",
+    ]) expect(paste(view, url), url).toBe(false);
+    for (const [provider, url] of addresses) {
+      expect(paste(view, url), provider).toBe(true);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(supportsPastedEmbedPlayback(url)).toBe(true);
+    }
+    expect(blocks(view).map((block) => [block.attrs?.provider, block.attrs?.url])).toEqual(addresses);
+  });
+
   it("普通文字还按原来的路走", () => {
     const view = open();
     expect(paste(view, "一句普通的话。")).toBe(false);

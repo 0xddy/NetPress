@@ -2201,6 +2201,105 @@ public sealed class TransferTests
         }
     }
 
+    [Fact]
+    public async Task 公开出版物经Wxr往返保留原生类型和提供者名称()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var author = (await TestUsers.CreateAsync(site, Ct)).Admin.GetUserId();
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var importer = services.GetRequiredService<IWxrImporter>();
+        var store = services.GetRequiredService<IContentStore>();
+        const string slug = "w106-public-embeds";
+        const string caption = "<strong>出版物说明</strong>";
+        var embeds = new (string Provider, string NativeSlug, string Url, string Type, bool? Responsive, bool? AllowResponsive)[]
+        {
+            ("canva", "canva", "https://www.canva.com/design/DAGsGJnJfC4/tF6E4iRftB7cFclbtWVqaA/view", "video", null, null),
+            ("amazon-kindle", "amazon", "https://www.amazon.com/dp/B008476HBM", "rich", null, null),
+            ("issuu", "issuu", "https://issuu.com/york-university/docs/yorku_unsdg_report_2023", "rich", true, null),
+            ("scribd", "scribd", "https://www.scribd.com/document/202897220/The-Constitution-of-the-United-States-With-Amendments", "rich", true, false),
+        };
+        var native = string.Concat(embeds.Select(embed =>
+        {
+            var attrs = new JsonObject { ["url"] = embed.Url, ["type"] = embed.Type, ["providerNameSlug"] = embed.NativeSlug };
+            if (embed.Responsive is { } responsive)
+                attrs["responsive"] = responsive;
+            if (embed.AllowResponsive is { } allowResponsive)
+                attrs["allowResponsive"] = allowResponsive;
+            return $"<!-- wp:embed {attrs.ToJsonString()} -->"
+                + $"<figure class=\"wp-block-embed is-type-{embed.Type} is-provider-{embed.NativeSlug} wp-block-embed-{embed.NativeSlug}\">"
+                + $"<div class=\"wp-block-embed__wrapper\">{WebUtility.HtmlEncode(embed.Url)}</div>"
+                + $"<figcaption>{caption}</figcaption></figure><!-- /wp:embed -->";
+        }));
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var source = new XDocument(new XElement("rss", new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement(wp + "base_site_url", "https://w106-source.example"),
+                new XElement("item", new XElement("title", "公开出版物迁移"), new XElement(wp + "post_id", 1060001),
+                    new XElement(wp + "post_name", slug), new XElement(wp + "post_type", "post"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(native))))));
+        AssertEditable(await ImportAsync(source, slug));
+
+        using var output = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(output, new WxrExportOptions { Content = "post" }, Ct);
+        var exported = XDocument.Parse(Encoding.UTF8.GetString(output.ToArray()));
+        var item = Assert.Single(exported.Descendants("item"), entry => entry.Element(wp + "post_name")?.Value == slug);
+        var markup = item.Element(content + "encoded")!.Value;
+        using var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(markup);
+        Assert.Empty(document.QuerySelectorAll("iframe, script"));
+        var figures = document.QuerySelectorAll("figure.wp-block-embed");
+        var comments = System.Text.RegularExpressions.Regex.Matches(markup, @"<!-- wp:embed (?<attrs>\{.*?\}) -->");
+        Assert.Equal(embeds.Length, figures.Length);
+        Assert.Equal(embeds.Length, comments.Count);
+        for (var index = 0; index < embeds.Length; index++)
+        {
+            var embed = embeds[index];
+            var figure = figures[index];
+            var attrs = JsonNode.Parse(comments[index].Groups["attrs"].Value)!.AsObject();
+            Assert.Equal(embed.NativeSlug, attrs["providerNameSlug"]?.GetValue<string>());
+            Assert.Equal(embed.Type, attrs["type"]?.GetValue<string>());
+            Assert.Equal(embed.Responsive, attrs["responsive"]?.GetValue<bool>());
+            Assert.Equal(embed.AllowResponsive, attrs["allowResponsive"]?.GetValue<bool>());
+            Assert.DoesNotContain("playback", attrs.Select(attribute => attribute.Key));
+            Assert.Contains("is-type-" + embed.Type, figure.ClassList);
+            Assert.Contains("is-provider-" + embed.NativeSlug, figure.ClassList);
+            Assert.Contains("wp-block-embed-" + embed.NativeSlug, figure.ClassList);
+            Assert.Equal(embed.Url, figure.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());
+        }
+
+        exported.Descendants("item").Where(entry => entry != item).Remove();
+        item.Elements(wp + "postmeta").Where(meta => meta.Element(wp + "meta_key")?.Value.StartsWith("_netpress", StringComparison.Ordinal) == true).Remove();
+        const string roundtripSlug = slug + "-roundtrip";
+        item.Element(wp + "post_name")!.Value = roundtripSlug;
+        item.Element(wp + "post_id")!.Value = "1060002";
+        AssertEditable(await ImportAsync(exported, roundtripSlug));
+
+        async Task<BlockTree> ImportAsync(XDocument wxr, string postSlug)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(wxr.ToString()));
+            var report = await importer.ImportAsync(input, new WxrImportOptions { FallbackAuthorId = author }, Ct);
+            Assert.Empty(report.Problems);
+            Assert.Equal(1, report.Contents);
+            return (await store.FindAsync("post", postSlug, Ct))!.Body;
+        }
+
+        void AssertEditable(BlockTree tree)
+        {
+            Assert.Equal(embeds.Length, tree.Blocks.Count);
+            foreach (var (embed, block) in embeds.Zip(tree.Blocks))
+            {
+                Assert.Equal("core/embed", block.Type);
+                Assert.Equal(embed.Provider, block.GetString("provider"));
+                Assert.Equal(embed.Url, block.GetString("url"));
+                Assert.Equal(embed.AllowResponsive ?? true, block.GetBoolean("allowResponsive", fallback: true));
+                Assert.Equal(caption, block.GetString("caption"));
+                if (embed.Type == "video")
+                    Assert.Equal("video", block.Attrs!.Value.GetProperty("playback").GetProperty("kind").GetString());
+            }
+        }
+    }
+
     /// <summary>同站聚合验证文章模板布局与局部翻页配置的公私有 WXR，查询结果永不进入保存串。</summary>
     private static async Task VerifyQueryLayoutNavigationTransferAsync(IServiceProvider services, long authorId, long fallbackAuthorId)
     {

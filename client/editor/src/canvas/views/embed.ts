@@ -16,6 +16,7 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { bindingsOf, hasBindings } from "../../bindings/service";
+import { canResizePublicationEmbed, isPublicationEmbedProvider, publicationEmbedSourceOf } from "../../media/publication-embed";
 import { supportsEmbedPlayback, type EmbedAspect, type EmbedInfo, type EmbedPlayback } from "../../media/service";
 import { isMixcloudShow, pastedVideoProviderOf, socialEmbedSourceOf, supportsPastedEmbedPlayback, visualEmbedProviderOf } from "../../paste/embed";
 import {
@@ -58,6 +59,11 @@ const PROVIDERS: Readonly<Record<string, string>> = {
   get bluesky() { return __("Embed.BlueskyTitle"); },
   get tumblr() { return __("Embed.TumblrTitle"); },
   get twitter() { return __("Embed.XTitle"); },
+  get canva() { return __("Embed.CanvaTitle"); },
+  get issuu() { return __("Embed.IssuuTitle"); },
+  get scribd() { return __("Embed.ScribdTitle"); },
+  get pinterest() { return __("Embed.PinterestTitle"); },
+  get "amazon-kindle"() { return __("Embed.KindleTitle"); },
 };
 
 /** 与前台一致，以宽高比乘 100 后的整数匹配原生比例。 */
@@ -210,7 +216,8 @@ export class EmbedView implements NodeView {
       else if (info && validPlayback(info.playback, info.url, provider)) playback = info.playback;
     }
     const mixcloudShow = provider === "mixcloud" && isMixcloudShow(info?.url ?? this.url());
-    const fixedPlayer = provider === "reverbnation" || (provider === "mixcloud" && !mixcloudShow);
+    const fixedPlayer = provider === "reverbnation" || (provider === "mixcloud" && !mixcloudShow) ||
+      isPublicationEmbedProvider(provider ?? "");
     // Mixcloud 节目的固定高度由播放器提供，响应式时使用节目专用比例。
     const size = playback && playback.width > 0 && !mixcloudShow ? playback : null;
     const soundCloud = provider === "soundcloud";
@@ -376,6 +383,8 @@ export class EmbedView implements NodeView {
     const frame = el("div", "npe-embed__frame");
     frame.innerHTML = info.html;
     const iframe = frame.querySelector("iframe");
+    const publication = isPublicationEmbedProvider(info.provider);
+    if (publication) frame.classList.add("npe-embed__frame--publication");
     const socialCard = iframe?.dataset.npSocialEmbed === info.provider;
     if (socialCard && iframe) {
       frame.classList.add("npe-embed__frame--social");
@@ -409,9 +418,10 @@ export class EmbedView implements NodeView {
         this.view.focus();
       });
     }
-    const resizable = info.provider !== "bluesky" && (!!photo || !!iframe && (
-      info.provider === "wordpress" || info.provider === "spotify" || info.provider === "pocket-casts" ||
-      info.provider === "mixcloud" || info.provider === "reverbnation" || hasIntrinsicSize(iframe)));
+    const resizable = publication ? !!iframe && canResizePublicationEmbed(info.provider) :
+      info.provider !== "bluesky" && (!!photo || !!iframe && (
+        info.provider === "wordpress" || info.provider === "spotify" || info.provider === "pocket-casts" ||
+        info.provider === "mixcloud" || info.provider === "reverbnation" || hasIntrinsicSize(iframe)));
     this.chrome.appendChild(frame);
     this.setState("ready", resizable);
   }
@@ -452,7 +462,8 @@ export class EmbedView implements NodeView {
       this.render();
       return;
     }
-    const provider = visualEmbedProviderOf(url) ?? providerOf(this.node);
+    const publication = publicationEmbedSourceOf(url);
+    const provider = publication?.provider ?? visualEmbedProviderOf(url) ?? providerOf(this.node);
     const socialSource = socialEmbedSourceOf(url);
     const verify = provider
       ? supportsEmbedPlayback(provider) && !validPlayback(this.node.attrs.playback, url, provider)
@@ -463,6 +474,8 @@ export class EmbedView implements NodeView {
         if (!this.current(generation, url)) return;
         this.pending = null;
         this.resolved = { url, info, failed: false };
+        if (info && publication?.provider === info.provider && publication.url === info.url)
+          this.savePastedPlayback(url, info);
         if (info && !provider) {
           if (pastedVideoProviderOf(url) === info.provider) this.savePastedPlayback(url, info);
           if (socialSource?.provider === info.provider && socialSource.url === info.url) {
@@ -484,13 +497,20 @@ export class EmbedView implements NodeView {
   /** 粘贴保留原分享地址，播放器尺寸随区块一起保存。 */
   private savePastedPlayback(url: string, info: EmbedInfo): void {
     const target = this.target();
+    if (!target) return;
+    const provider = providerOf(target.node);
+    if (provider && provider !== info.provider) return;
+    const publication = isPublicationEmbedProvider(info.provider);
+    const current: unknown = target.node.attrs.playback;
     const playback = info.playback;
-    if (!target || target.node.attrs.playback != null || !this.definition.attributes.playback ||
-        !validPlayback(playback, info.url, info.provider) || playback.kind !== "video" || playback.width === 0) return;
-    this.setAttrs({
-      provider: info.provider,
-      playback: { url, width: playback.width, height: playback.height, kind: playback.kind },
-    }, false);
+    const patch: Record<string, unknown> = {};
+    if (this.definition.attributes.playback && validPlayback(playback, info.url, info.provider) && playback.width > 0 &&
+        (publication ? !validPlayback(current, url, info.provider) : current == null && playback.kind === "video")) {
+      const { width, height, kind } = playback;
+      patch.playback = { url, width, height, kind };
+    }
+    if (!provider && (publication || patch.playback)) patch.provider = info.provider;
+    if (Object.keys(patch).length > 0) this.setAttrs(patch, false);
   }
 
   /** 进编辑态：预填当前地址并聚焦。 */

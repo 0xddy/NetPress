@@ -326,6 +326,10 @@ describe("区块库", () => {
       "core/embed#bluesky",
       "core/embed#tumblr",
       "core/embed#twitter",
+      "core/embed#issuu",
+      "core/embed#scribd",
+      "core/embed#pinterest",
+      "core/embed#amazon-kindle",
     ]);
   });
 
@@ -344,6 +348,10 @@ describe("区块库", () => {
     ["bluesky", "Bluesky", "Bluesky", "social:bluesky"],
     ["tumblr", "Tumblr", "Tumblr", "social:tumblr"],
     ["twitter", "X", "X", "social:x"],
+    ["issuu", "Issuu", "Issuu", "embed"],
+    ["scribd", "Scribd", "Scribd", "embed"],
+    ["pinterest", "Pinterest", "Pinterest", "social:pinterest"],
+    ["amazon-kindle", "Kindle", "Kindle", "social:amazon"],
   ])("嵌入来源 %s 可搜索，插入后在列表和工具栏沿用来源名称与图标", async (provider, query, key, icon) => {
     const { ui, canvas, store } = setup();
     const title = __(`Embed.${key}Title`);

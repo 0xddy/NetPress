@@ -14,9 +14,10 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
     private readonly WordPressTvEmbedResolver? _wordPressTv;
     private readonly ReverbNationEmbedResolver? _reverbNation;
     private readonly VisualEmbedResolver? _visual;
+    private readonly PublicationEmbedResolver? _publication;
 
     public EmbedPlaybackReader(IObjectCache cache, WordPressTvEmbedResolver wordPressTv, ReverbNationEmbedResolver reverbNation,
-        VisualEmbedResolver visual) : this(cache, new HttpClient(new SocketsHttpHandler
+        VisualEmbedResolver visual, PublicationEmbedResolver? publication = null) : this(cache, new HttpClient(new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
@@ -28,6 +29,7 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
         _wordPressTv = wordPressTv;
         _reverbNation = reverbNation;
         _visual = visual;
+        _publication = publication;
     }
 
     internal EmbedPlaybackReader(IObjectCache cache, HttpClient client)
@@ -49,6 +51,8 @@ internal sealed class EmbedPlaybackReader : IEmbedPlaybackReader, IDisposable
             return _reverbNation is null ? null : await _reverbNation.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
         if (embed.Provider == "speaker-deck")
             return _visual is null ? null : await _visual.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
+        if (PublicationEmbedSource.IsProvider(embed.Provider))
+            return _publication is null ? null : await _publication.PlaybackAsync(embed.Url, cancellationToken).ConfigureAwait(false);
         if (embed.Provider == "tiktok" && address.Host == "www.tiktok.com")
             return EmbedResolver.TikTokPlayback(embed.Url);
 

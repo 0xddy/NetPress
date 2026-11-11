@@ -2,7 +2,7 @@
  * 粘贴转换插件：
  * - 自己的 JSON 区块树优先，深复制后重新分配区块 ID；
  * - 剪贴板里有 text/html：清洗后交给 ProseMirror 自己解析（`transformPastedHTML`）；
- * - 只有 text/plain，而且整段就是一个视频地址：插一个嵌入区块（节点视图随后解析、把来源写回）；
+ * - 只有 text/plain，而且整段就是一个可嵌入的媒体地址：插一个嵌入区块；
  * - 其余纯文本：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
  */
 import { sprintf, __ } from "@netpress/editor-sdk";
@@ -12,6 +12,7 @@ import { NodeSelection, Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { canInsert, insertionPoint } from "../canvas/blocks";
 import { permitsAllowedBlocks } from "../canvas/allowed-blocks";
+import { publicationEmbedSourceOf } from "../media/publication-embed";
 import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
@@ -89,7 +90,7 @@ export function createPastePlugin(
         if (data.getData("text/html").trim() !== "")
           return !permitsAllowedBlocks(view.state.tr.replaceSelection(slice), view.state);
         if (text.trim() === "") return false;
-        // 整段就是一个视频地址：变成嵌入区块
+        // 整段就是一个可嵌入的媒体地址：变成嵌入区块
         if (insertEmbed(view, text)) {
           announce(__("Common.EmbedInserted"));
           return true;
@@ -105,15 +106,16 @@ export function createPastePlugin(
 }
 
 /**
- * 粘的是视频地址：在插入点放一个嵌入区块并整块选中（与斜杠菜单一致：当前是空段落就替换掉它）。
- * 只写 url，来源由节点视图解析后写回；id 由补 id 插件补。
+ * 在插入点放一个嵌入区块并整块选中，当前是空段落就替换掉它。
+ * 出版物先按白名单标记来源，节点视图解析后补齐预览资料。
  */
 function insertEmbed(view: EditorView, text: string): boolean {
   const url = embedUrlOf(text);
   if (!url) return false;
   const type = view.state.schema.nodes[nodeName("core/embed")];
   if (!type) return false;
-  const node = type.createAndFill({ url });
+  const publication = publicationEmbedSourceOf(url);
+  const node = type.createAndFill(publication ? { url, provider: publication.provider } : { url });
   if (!node) return false;
   const point = insertionPoint(view.state);
   if (!canInsert(point, type)) return false;

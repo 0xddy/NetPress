@@ -371,7 +371,7 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
             {
                 sizing = context.TypedAttrs.AllowResponsive != false ? " np-embed--mixcloud-responsive" : " np-embed--rich";
             }
-            else if (embed.Provider is "mixcloud" or "reverbnation")
+            else if (embed.Provider is "mixcloud" or "reverbnation" || PublicationEmbedSource.IsProvider(embed.Provider))
             {
                 sizing = " np-embed--fixed";
             }

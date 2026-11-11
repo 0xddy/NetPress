@@ -108,6 +108,7 @@ internal static class RootAuthoringTransfer
         "reverbnation" => "reverbnation-embed",
         "bluesky" => "bluesky-social",
         "twitter" => "x",
+        "amazon-kindle" => "amazon",
         _ => provider,
     };
 
@@ -123,13 +124,18 @@ internal static class RootAuthoringTransfer
         {
             "youtube" or "tiktok" or "vimeo" or "dailymotion" or "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" => "video",
             "wordpress" => "wp-embed",
-            "spotify" => playback?.Kind ?? "rich",
+            "spotify" or "canva" => playback?.Kind ?? "rich",
+            "issuu" or "scribd" or "pinterest" or "amazon-kindle" => "rich",
             "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" or "reddit" or "bluesky" or "tumblr" or "twitter" => "rich",
             "speaker-deck" or "flickr" or "cloudup" => HtmlBlockConverter.NativeVisualEmbedType(url, providerName),
             _ => null,
         };
         var allowResponsive = block.GetBoolean("allowResponsive", fallback: true);
-        if (nativeEmbedType is "video" or "wp-embed")
+        if (PublicationEmbedSource.IsProvider(providerName))
+        {
+            SetEmbedAspectClasses(appearance, allowResponsive: false, playback: null, defaultRatio: null);
+        }
+        else if (nativeEmbedType is "video" or "wp-embed")
         {
             var defaultRatio = providerName == "tiktok" ? "wp-embed-aspect-9-16" : "wp-embed-aspect-16-9";
             SetEmbedAspectClasses(appearance, allowResponsive, playback, defaultRatio);
@@ -188,8 +194,11 @@ internal static class RootAuthoringTransfer
             if (nativeEmbedType is not null)
             {
                 attrs["type"] = nativeEmbedType;
-                if (providerName != "bluesky")
+                if (providerName != "bluesky" &&
+                    (!PublicationEmbedSource.IsProvider(providerName) || PublicationEmbedSource.CanResize(providerName)))
+                {
                     attrs["responsive"] = true;
+                }
             }
             if (string.IsNullOrEmpty(url))
                 return (attrs.ToJsonString(), "");

@@ -1835,6 +1835,95 @@ public sealed class EmbedResolverTests
     }
 
     [Fact]
+    public async Task 公开出版物核对查看器身份并按访客与编辑器尺寸读取()
+    {
+        const string scribd = "https://www.scribd.com/document/202897220/The-Constitution-of-the-United-States-With-Amendments";
+        const string scribdViewer = "https://www.scribd.com/embeds/202897220/content";
+        const string scribdTitle = "The Constitution of the United States With Amendments";
+        const string scribdEndpoint = "https://www.scribd.com/services/oembed";
+        const string issuu = "https://issuu.com/york-university/docs/yorku_unsdg_report_2023";
+        const string issuuViewer = "https://e.issuu.com/embed.html?u=york-university&d=yorku_unsdg_report_2023";
+        const string issuuEndpoint = "https://issuu.com/oembed_wp";
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new MemoryObjectCache(TimeProvider.System);
+        using var handler = new PlaybackHandler();
+        using var publication = new PublicationEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var wordPressTv = new WordPressTvEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var reverbNation = new ReverbNationEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var visual = new VisualEmbedResolver(cache, new HttpClient(handler, disposeHandler: false));
+        using var reader = new EmbedPlaybackReader(cache, wordPressTv, reverbNation, visual, publication);
+        using var services = new ServiceCollection()
+            .AddSingleton<IEmbedResolver>(provider => new LocalEmbedResolver(Resolver, wordPressTv, provider, publication: publication))
+            .BuildServiceProvider();
+        var resolver = services.GetRequiredService<IEmbedResolver>();
+        var registry = new BlockRegistry();
+        CoreBlocks.Register(registry);
+        registry.Freeze();
+        var renderer = new CoreBlockRenderer(registry, services);
+
+        // Scribd 的 oEmbed 响应只在 iframe 属性中提供宽高。
+        var scribdMarkup = $"<iframe class='scribd_iframe_embed' src='{scribdViewer}' data-aspect-ratio='0.7729220222793488' "
+            + "scrolling='no' id='202897220' width='500' height='750' frameborder='0' onload='remote()'></iframe>"
+            + "<script src='https://www.scribd.com/javascripts/embed_code/inject.js'></script>";
+        handler.Body = JsonSerializer.Serialize(new { provider_name = "Scribd", type = "rich", title = scribdTitle, html = scribdMarkup });
+        using (var document = new HtmlParser().ParseDocument(await RenderEmbedAsync(scribd)))
+        {
+            var frame = Assert.Single(document.QuerySelectorAll("figure.np-embed--scribd.np-embed--fixed > iframe"));
+            Assert.Equal(scribdViewer, frame.GetAttribute("src"));
+            Assert.Equal(scribdTitle, frame.GetAttribute("title"));
+            Assert.Equal("500", frame.GetAttribute("width"));
+            Assert.Equal("750", frame.GetAttribute("height"));
+            Assert.Equal("no", frame.GetAttribute("scrolling"));
+            Assert.Equal("0", frame.GetAttribute("frameborder"));
+            Assert.True(frame.HasAttribute("sandbox"));
+            Assert.False(frame.HasAttribute("onload"));
+            Assert.Empty(document.QuerySelectorAll("script"));
+        }
+        var embed = Assert.IsType<EmbedResult>(await resolver.ResolveAsync(scribd, ct));
+        handler.Body = JsonSerializer.Serialize(new
+        {
+            provider_name = "Scribd",
+            type = "rich",
+            title = scribdTitle,
+            html = scribdMarkup.Replace("width='500'", "width='600'", StringComparison.Ordinal),
+        });
+        Assert.Equal(new EmbedPlayback(scribd, 600, 750, "rich"), await reader.ReadAsync(embed, ct));
+        Assert.Equal(new[] { Request(scribdEndpoint, scribd, 500), Request(scribdEndpoint, scribd, 600) }, handler.Requests);
+        handler.Requests.Clear();
+
+        foreach (var (name, viewer) in new[]
+        {
+            ("Canva", issuuViewer),
+            ("Issuu", issuuViewer.Replace("e.issuu.com", "e.issuu.com.attacker.example", StringComparison.Ordinal)),
+            ("Issuu", issuuViewer.Replace("york-university", "aaa_mwg", StringComparison.Ordinal)),
+            ("Issuu", issuuViewer.Replace("yorku_unsdg_report_2023", "marchapril2024_via", StringComparison.Ordinal)),
+        })
+        {
+            // 每次用独立缓存验证，确保回退来自当前响应的校验。
+            using var rejected = new PublicationEmbedResolver(new MemoryObjectCache(TimeProvider.System), new HttpClient(handler, disposeHandler: false));
+            handler.Body = JsonSerializer.Serialize(new
+            {
+                provider_name = name,
+                type = "rich",
+                width = 500,
+                height = 383,
+                html = $"<iframe src='{viewer}' style='border:none; width: 500px; height: 383px;' allowfullscreen='true'></iframe>",
+            });
+            Assert.Null(await rejected.ResolveAsync(issuu, ct));
+        }
+        Assert.Equal(Enumerable.Repeat(Request(issuuEndpoint, issuu, 500), 4), handler.Requests);
+
+        static string Request(string endpoint, string url, int width) =>
+            FormattableString.Invariant($"{endpoint}?format=json&maxwidth={width}&maxheight=750&dnt=1&url={Uri.EscapeDataString(url)}");
+
+        async Task<string> RenderEmbedAsync(string url)
+        {
+            var block = new Block { Type = "core/embed", Attrs = JsonSerializer.SerializeToElement(new { url }) };
+            return (await renderer.RenderBlockAsync(block, cancellationToken: ct)).Html.Value;
+        }
+    }
+
+    [Fact]
     public async Task 公开社交帖子经固定端点构建隔离卡片并在验证失败时保留来源链接()
     {
         const string redditPath = "/r/reddit/comments/135shj5/making_it_easier_to_share_your_favorite_reddit/";

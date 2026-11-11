@@ -28508,3 +28508,30 @@ msgstr "Cloudup"
 
 msgid "Embed.CloudupDescription"
 msgstr "Embed Cloudup content."
+
+msgid "Embed.CanvaTitle"
+msgstr "Canva"
+
+msgid "Embed.IssuuTitle"
+msgstr "Issuu"
+
+msgid "Embed.IssuuDescription"
+msgstr "Embed an Issuu publication."
+
+msgid "Embed.ScribdTitle"
+msgstr "Scribd"
+
+msgid "Embed.ScribdDescription"
+msgstr "Embed a Scribd document."
+
+msgid "Embed.PinterestTitle"
+msgstr "Pinterest"
+
+msgid "Embed.PinterestDescription"
+msgstr "Embed a Pinterest pin."
+
+msgid "Embed.KindleTitle"
+msgstr "Amazon Kindle"
+
+msgid "Embed.KindleDescription"
+msgstr "Embed an Amazon Kindle book."

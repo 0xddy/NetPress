@@ -529,7 +529,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
                 var wrapperUrl = body.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim();
                 var wrapperProvider = InferEmbedProvider(wrapperUrl);
                 var url = attrs?["url"]?.GetValue<string>() ??
-                    (wrapperProvider is "speaker-deck" or "flickr" or "cloudup" && (provider is null || provider == wrapperProvider) ? wrapperUrl : null) ??
+                    ((wrapperProvider is "speaker-deck" or "flickr" or "cloudup" || PublicationEmbedSource.IsProvider(wrapperProvider)) &&
+                        (provider is null || provider == RootAuthoringTransfer.NativeEmbedProviderSlug(wrapperProvider!)) ? wrapperUrl : null) ??
                     body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
                 return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, provider, attrs, body.QuerySelector("figure,p"))];
             }
@@ -1200,6 +1201,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             "reverbnation-embed" => "reverbnation",
             "bluesky-social" => "bluesky",
             "x" => "twitter",
+            "amazon" when PublicationEmbedSource.Find(url)?.Provider == "amazon-kindle" => "amazon-kindle",
             _ => provider,
         };
         url = NormalizeEmbedUrl(url, provider);
@@ -1207,7 +1209,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         var responsive = source?["allowResponsive"] is JsonValue flag && flag.TryGetValue<bool>(out var value) ? (bool?)value : null;
         var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
         {
-            "wordpress-tv" or "reverbnation" or "bluesky" or "twitter" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
+            "wordpress-tv" or "reverbnation" or "bluesky" or "twitter" or "amazon-kindle" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
+            "canva" or "issuu" or "scribd" or "pinterest" => provider,
             "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" or "tiktok" or "reddit" or "tumblr" => provider,
             _ => null,
         });
@@ -1219,6 +1222,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             {
                 "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" or "reddit" or "bluesky" or "bluesky-social" or "tumblr" or "twitter" or "x" => "rich",
                 "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" or "tiktok" => "video",
+                "canva" or "issuu" or "scribd" or "pinterest" or "amazon" => "rich",
                 _ => NativeVisualEmbedType(url, slug),
             });
             var typeClass = nativeType is null ? null : "is-type-" + nativeType;
@@ -1227,7 +1231,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
                 source?["responsive"] is JsonValue support && support.TryGetValue<bool>(out var enabled) && enabled &&
                 declared.Contains("wp-embed-aspect-16-9", StringComparer.Ordinal) && declared.Contains("wp-has-aspect-ratio", StringComparer.Ordinal);
-            var providerRatio = provider is "mixcloud" or "reverbnation" or "flickr" or "cloudup" || provider == "speaker-deck" && responsive == false;
+            var providerRatio = provider is "mixcloud" or "reverbnation" or "flickr" or "cloudup" ||
+                provider == "speaker-deck" && responsive == false || PublicationEmbedSource.IsProvider(provider);
             var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token =>
                 (!defaultRatio || token is not ("wp-embed-aspect-16-9" or "wp-has-aspect-ratio")) &&
                 (!providerRatio || token != "wp-has-aspect-ratio" && !token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)) &&
@@ -1239,7 +1244,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
         appearance["url"] = url;
         appearance["provider"] = provider;
-        if (provider == "spotify" && QuoteTransfer.Text(source, "type") == "video")
+        if (provider is "spotify" or "canva" && QuoteTransfer.Text(source, "type") == "video")
         {
             // 原生保存壳只保留类型及比例类，没有播放器宽高。
             appearance["playback"] = new JsonObject { ["url"] = url, ["width"] = 0, ["height"] = 0, ["kind"] = "video" };
@@ -1559,7 +1564,7 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         "twitter.com" or "www.twitter.com" or "x.com" or "www.x.com" when PublicEmbedAddress(url) && TwitterPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "twitter",
         "tumblr.com" or "www.tumblr.com" when PublicEmbedAddress(url) && TumblrModernPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
         _ when PublicEmbedAddress(url) && TumblrHost().IsMatch(url.Host) && TumblrPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
-        _ => IdentifyVisualEmbed(url)?.Provider,
+        _ => IdentifyVisualEmbed(url)?.Provider ?? PublicationEmbedSource.Find(url.OriginalString)?.Provider,
     } : null;
 
     /// <summary>按公开分享地址区分演示、相册和照片。</summary>
@@ -1589,6 +1594,8 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
     /// <summary>生成原生区块保存时使用的公共分享地址。</summary>
     internal static string NormalizeEmbedUrl(string url, string? provider)
     {
+        if (PublicationEmbedSource.IsProvider(provider) && PublicationEmbedSource.Find(url) is { } publication && publication.Provider == provider)
+            return publication.Url;
         if (provider == "ted")
             return NormalizeTedEmbedUrl(url);
         if (provider is "twitter" or "x" && Uri.TryCreate(url, UriKind.Absolute, out var post) && InferEmbedProvider(post) == "twitter")

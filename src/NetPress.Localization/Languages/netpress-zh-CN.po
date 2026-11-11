@@ -28508,3 +28508,30 @@ msgstr "Cloudup"
 
 msgid "Embed.CloudupDescription"
 msgstr "嵌入 Cloudup 内容。"
+
+msgid "Embed.CanvaTitle"
+msgstr "Canva"
+
+msgid "Embed.IssuuTitle"
+msgstr "Issuu"
+
+msgid "Embed.IssuuDescription"
+msgstr "嵌入 Issuu 出版物。"
+
+msgid "Embed.ScribdTitle"
+msgstr "Scribd"
+
+msgid "Embed.ScribdDescription"
+msgstr "嵌入 Scribd 文档。"
+
+msgid "Embed.PinterestTitle"
+msgstr "Pinterest"
+
+msgid "Embed.PinterestDescription"
+msgstr "嵌入 Pinterest 图钉。"
+
+msgid "Embed.KindleTitle"
+msgstr "Amazon Kindle"
+
+msgid "Embed.KindleDescription"
+msgstr "嵌入 Amazon Kindle 图书。"

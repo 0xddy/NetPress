@@ -566,6 +566,83 @@ describe("嵌入节点视图", () => {
     expect(docToTree(codec, view.state.doc).blocks.map(({ type }) => type)).toEqual(["core/paragraph"]);
   });
 
+  it.each([
+    ["canva", "https://www.canva.com/design/DAExample/view", "rich", 600, 338, 500, 281, false],
+    ["canva", "https://www.canva.com/design/DAPortrait/view", "video", 422, 750, 422, 750, false],
+    ["issuu", "https://issuu.com/publisher/docs/summer", "rich", 600, 460, 500, 383, true],
+    ["scribd", "https://www.scribd.com/document/12345/Example", "rich", 600, 750, 500, 750, true],
+    ["pinterest", "https://www.pinterest.com/pin/12345/", "rich", 450, 436, 450, 436, false],
+    ["amazon-kindle", "https://www.amazon.com/dp/B012345678", "rich", 600, 550, 500, 550, false],
+  ] as const)("%s 粘贴保存原生尺寸，保持固定预览和对应的媒体设置", async (
+    provider, canonical, kind, width, height, guestWidth, guestHeight, canResize,
+  ) => {
+    const url = `${canonical}?share=1`;
+    const fake = fakeMedia();
+    const info = {
+      provider, url: canonical, title: null,
+      html: `<iframe width="${guestWidth}" height="${guestHeight}"></iframe>`,
+    };
+    const playback = { url: canonical, width, height, kind };
+    const resolver = vi.spyOn(fake.media, "resolveEmbed").mockImplementation(async (_, includePlayback) =>
+      includePlayback ? { ...info, playback } : info);
+    const view = mount(treeToDoc(codec, null), fake, [idsPlugin(), createPastePlugin(codec)]);
+    const event = { clipboardData: { getData: (type: string) => type === "text/plain" ? url : "" } } as ClipboardEvent;
+    expect(view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty))).toBe(true);
+    const selection = view.state.selection;
+    expect(attrs(view)).toMatchObject({ provider, url });
+    await flush();
+    expect(resolver.mock.calls).toEqual([[url, true]]);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(attrs(view)).toMatchObject({ provider, url, playback: { ...playback, url } });
+    const dom = view.dom.querySelector<HTMLElement>(".npe-embed")!;
+    const frame = dom.querySelector(".npe-embed__frame--publication iframe");
+    expect(frame).not.toBeNull();
+    expect(dom.dataset.embedResizable).toBe(canResize ? "true" : undefined);
+    expect(view.state.doc.firstChild!.attrs.allowResponsive).toBe(true);
+    if (canResize) view.dispatch(view.state.tr.setNodeAttribute(0, "allowResponsive", false).setMeta("addToHistory", false));
+    expect(dom.classList.contains("np-embed--fixed")).toBe(true);
+    expect(dom.style.getPropertyValue("--np-embed-width")).toBe(`${width}px`);
+    expect(dom.style.getPropertyValue("--np-embed-height")).toBe(`${height}px`);
+    expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("");
+    expect(dom.querySelector("iframe")).toBe(frame);
+
+    const reopened = openDoc(treeToDoc(codec, docToTree(codec, view.state.doc)), fake);
+    await flush();
+    expect(resolver.mock.calls).toEqual([[url, true], [url]]);
+    expect(reopened.dom.style.getPropertyValue("--np-embed-height")).toBe(`${height}px`);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(docToTree(codec, view.state.doc).blocks.map(({ type }) => type)).toEqual(["core/paragraph"]);
+  });
+
+  it("Canva 通过通用嵌入表单添加，换成竖版时更新类型和尺寸", async () => {
+    const variations = CORE_BLOCKS.find(({ name }) => name === "core/embed")!.variations!;
+    expect(variations.filter(({ name }) => name === "canva")).toHaveLength(0);
+    const fake = fakeMedia();
+    const landscape = "https://www.canva.com/design/DAExample/view";
+    const portrait = "https://www.canva.com/design/DAPortrait/view";
+    const resolver = vi.spyOn(fake.media, "resolveEmbed").mockImplementation(async (url) => ({
+      provider: "canva", url, title: null, html: '<iframe width="500" height="281"></iframe>',
+      playback: url === landscape ? { url, width: 600, height: 338, kind: "rich" } :
+        { url, width: 422, height: 750, kind: "video" },
+    }));
+    const { view, dom } = open({}, fake);
+    type(dom, landscape);
+    clickButton(dom, "嵌入");
+    await flush();
+    expect(attrs(view)).toMatchObject({ provider: "canva", playback: { url: landscape, kind: "rich" } });
+    fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+    type(dom, portrait);
+    clickButton(dom, "嵌入");
+    await flush();
+    expect(resolver.mock.calls).toEqual([[landscape, true], [portrait, true]]);
+    expect(attrs(view)).toMatchObject({
+      provider: "canva", url: portrait, playback: { url: portrait, width: 422, height: 750, kind: "video" },
+    });
+    expect(dom.style.getPropertyValue("--np-embed-width")).toBe("422px");
+    expect(dom.style.getPropertyValue("--np-embed-height")).toBe("750px");
+    expect(dom.dataset.embedResizable).toBeUndefined();
+  });
+
   it("社交预览的回包不能覆盖已指定来源、绑定字段、改址或其他原帖", async () => {
     const url = "https://x.com/Interior/status/463440424141459456";
     const result = { provider: "twitter", url: "https://twitter.com/Interior/status/463440424141459456", title: null, html: "" };
