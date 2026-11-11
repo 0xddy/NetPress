@@ -519,7 +519,17 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
             case "core/video":
             {
                 var video = body.QuerySelector("video");
-                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options, Int(attrs, "id"), attrs)];
+                if (video is not null)
+                    return [Video(video, options, Int(attrs, "id"), attrs)];
+                if (body.FirstElementChild is not { LocalName: "figure" } figure || !figure.ClassList.Contains("wp-block-video") ||
+                    figure.NextElementSibling is not null || figure.Children.Length > 0 || !string.IsNullOrWhiteSpace(figure.TextContent))
+                {
+                    return [Make("core/html", Attrs(("html", inner.Trim())))];
+                }
+                var appearance = RootAuthoringTransfer.Import("core/video", attrs, figure);
+                appearance["keepEmptyFrame"] = true;
+                appearance["playsInline"] = false;
+                return [Make("core/video", appearance)];
             }
 
             case "core/embed":

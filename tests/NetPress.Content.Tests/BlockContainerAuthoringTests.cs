@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -198,7 +199,14 @@ public sealed class BlockContainerAuthoringTests
                 Assert.DoesNotContain(forbidden, html, StringComparison.OrdinalIgnoreCase);
         });
         foreach (var importedPage in importedPages)
+        {
             sharedChecks.Add(() => AssertGalleryTableRendered(importedPage.Html, importedPage.AllowCss));
+            sharedChecks.Add(() =>
+            {
+                using var document = new HtmlParser().ParseDocument(importedPage.Html);
+                AssertVideoFrames(document);
+            });
+        }
         foreach (var html in new[] { page.Body, PreviewHtml(preview), cold.Body, warm.Body })
         {
             AssertRendered(html);
@@ -690,7 +698,10 @@ public sealed class BlockContainerAuthoringTests
             tree["blocks"]!.AsArray().Add(root.DeepClone());
         }
         tree["blocks"]!.AsArray().Add(JsonNode.Parse("""
-            {"type":"core/video","attrs":{"className":"roots-video-controls-off","src":"https://example.test/controls-off.mp4","controls":false}}
+            {"type":"core/video","attrs":{"className":"roots-video-controls-off","anchor":"root-video-controls-off","src":"https://example.test/controls-off.mp4","controls":false}}
+            """));
+        tree["blocks"]!.AsArray().Add(JsonNode.Parse("""
+            {"type":"core/video","attrs":{"className":"roots-video-empty","anchor":"root-video-empty","keepEmptyFrame":true,"playsInline":false}}
             """));
         AddGalleryTable(tree["blocks"]!.AsArray());
         return BlockTree.Parse(tree.ToJsonString());
@@ -946,7 +957,7 @@ public sealed class BlockContainerAuthoringTests
         Assert.Equal("https://example.test/root.png", video.GetAttribute("poster"));
         foreach (var flag in new[] { "controls", "autoplay", "loop", "muted", "playsinline" })
             Assert.True(video.HasAttribute(flag));
-        Assert.False(document.QuerySelector(".roots-video-controls-off video")!.HasAttribute("controls"));
+        AssertVideoFrames(document);
         Assert.Equal("metadata", video.GetAttribute("preload"));
         var track = Assert.Single(video.QuerySelectorAll("track"));
         Assert.Equal("/root.vtt", track.GetAttribute("src"));
@@ -960,6 +971,19 @@ public sealed class BlockContainerAuthoringTests
         Assert.Equal("同根动态副标题", document.QuerySelector("h3.roots-site-tagline")!.TextContent);
         Assert.Contains("writing-mode:vertical-rl", document.QuerySelector(".roots-site-title")!.GetAttribute("style")!, StringComparison.Ordinal);
         Assert.Contains("writing-mode:vertical-lr", document.QuerySelector(".roots-site-tagline")!.GetAttribute("style")!, StringComparison.Ordinal);
+    }
+
+    /// <summary>验证公开标记保留两个视频外壳的锚点、关闭的控件和空框。</summary>
+    /// <param name="document">访客页、预览或 WXR 正文的解析结果。</param>
+    private static void AssertVideoFrames(IParentNode document)
+    {
+        var controlsOff = Assert.Single(document.QuerySelectorAll("figure.roots-video-controls-off"));
+        Assert.Equal("root-video-controls-off", controlsOff.Id);
+        Assert.False(Assert.Single(controlsOff.QuerySelectorAll("video")).HasAttribute("controls"));
+
+        var emptyVideo = Assert.Single(document.QuerySelectorAll("figure.roots-video-empty"));
+        Assert.Equal("root-video-empty", emptyVideo.Id);
+        Assert.Empty(emptyVideo.ChildNodes);
     }
 
     private static void AssertRootPublic(string markup)
@@ -976,7 +1000,8 @@ public sealed class BlockContainerAuthoringTests
             using var attrs = JsonDocument.Parse(match.Groups["attrs"].Value);
             Assert.Equal("11px", attrs.RootElement.GetProperty("style").GetProperty("spacing").GetProperty("margin").GetProperty("top").GetString());
         }
-        Assert.False(document.QuerySelector(".roots-video-controls-off video")!.HasAttribute("controls"));
+        AssertVideoFrames(document);
+        Assert.NotNull(document.QuerySelector("figure.wp-block-video#root-video-empty"));
         var embed = document.QuerySelector(".roots-embed")!;
         Assert.Empty(embed.QuerySelectorAll("iframe,script"));
         Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", embed.QuerySelector(".wp-block-embed__wrapper")!.TextContent.Trim());

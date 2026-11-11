@@ -4752,7 +4752,7 @@ public sealed class TransferTests
     {
         var converter = new HtmlBlockConverter();
         var source = """
-            <!-- wp:cover {"url":"https://old.example/cover.png","id":15,"alt":"山湖","dimRatio":50,"minHeight":100,"minHeightUnit":"vh","align":"wide","contentPosition":"top left","focalPoint":{"x":0.25,"y":0.8},"style":{"color":{"duotone":["#dddddd","#222222"]}}} -->
+            <!-- wp:cover {"url":"https://old.example/cover.png","id":15,"alt":"山湖","dimRatio":50,"minHeight":100,"minHeightUnit":"vh","align":"wide","contentPosition":"top left","focalPoint":{"x":0.25,"y":0.8},"style":{"color":{"duotone":["#dddddd","#222222"],"text":"#ffffff"}}} -->
             <div class="wp-block-cover alignwide"><img class="wp-block-cover__image-background wp-image-15" alt="山湖" src="https://old.example/cover.png" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span><div class="wp-block-cover__inner-container"><!-- wp:paragraph {"style":{"typography":{"textAlign":"center"}},"fontSize":"large"} --><p class="has-text-align-center has-large-font-size">图注<strong>富文字</strong><a href="https://example.org">链接</a></p><!-- /wp:paragraph --><!-- wp:group {"tagName":"section"} --><section class="wp-block-group"><!-- wp:heading --><h2 class="wp-block-heading">嵌套标题</h2><!-- /wp:heading --></section><!-- /wp:group --></div></div>
             <!-- /wp:cover -->
             <!-- wp:cover --><div class="wp-block-cover"><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim"></span><div class="wp-block-cover__inner-container"></div></div><!-- /wp:cover -->
@@ -4839,12 +4839,13 @@ public sealed class TransferTests
         Assert.DoesNotContain("src=\"https://www.youtube.com", html, StringComparison.Ordinal);
         Assert.Equal(1, CountOf(html, "<!-- wp:group"));
         Assert.Contains("\"minHeight\":100,\"minHeightUnit\":\"vh\"", html, StringComparison.Ordinal);
-        Assert.Contains("style=\"min-height:100vh;aspect-ratio:unset\"", html, StringComparison.Ordinal);
+        Assert.Contains("min-height:100vh;aspect-ratio:unset", html, StringComparison.Ordinal);
         Assert.Contains("has-custom-content-position is-position-top-left", html, StringComparison.Ordinal);
         Assert.Contains("data-object-position=\"25% 80%\"/>", html, StringComparison.Ordinal);
         Assert.Contains("has-background-dim-0 has-background-dim", html, StringComparison.Ordinal);
         Assert.Contains("<header class=\"wp-block-cover is-light\"", html, StringComparison.Ordinal);
-        Assert.Contains("has-background-gradient has-vivid-cyan-blue-to-vivid-purple-gradient-background", html, StringComparison.Ordinal);
+        Assert.Contains("wp-block-cover__gradient-background has-background-gradient has-vivid-cyan-blue-to-vivid-purple-gradient-background", html, StringComparison.Ordinal);
+        Assert.Equal(1, CountOf(html, "wp-block-cover__gradient-background"));
         Assert.Contains("style=\"background-color:#123456;background:linear-gradient(120deg,#113355 0%,#eeaabb 100%)\"", html, StringComparison.Ordinal);
         Assert.Contains("background-position:50% 50%;background-image:url(https://example.org/repeat.png)", html, StringComparison.Ordinal);
         Assert.Contains("<strong>富文字</strong>", html, StringComparison.Ordinal);

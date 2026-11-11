@@ -30,13 +30,15 @@ export function coverOverlay(attrs: Attrs, palette?: ThemePalette): string {
   const gradient = typeof attrs.customOverlayGradient === "string" && parseGradient(attrs.customOverlayGradient)
     ? attrs.customOverlayGradient
     : palette?.gradients?.find((p) => p.slug === attrs.overlayGradient)?.value;
+  const gradientValue = typeof gradient === "string" && parseGradient(gradient) ? gradient : null;
+  const background = typeof color === "string" && colord(color).isValid()
+    ? colord(color).toHex()
+    : gradientValue ? "transparent" : null;
   return (
     "opacity:" +
     opacity +
-    (typeof color === "string" && colord(color).isValid()
-      ? ";background-color:" + colord(color).toHex()
-      : "") +
-    (typeof gradient === "string" && parseGradient(gradient) ? ";background-image:" + gradient : "")
+    (background ? ";background-color:" + background : "") +
+    (gradientValue ? ";background-image:" + gradientValue : "")
   );
 }
 

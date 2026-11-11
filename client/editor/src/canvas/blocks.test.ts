@@ -3050,6 +3050,191 @@ describe("前后插入与包进", () => {
 });
 
 describe("变换", () => {
+  it("图片、视频、封面和媒体与文字的直接变换保留原版支持的内容并可撤销", () => {
+    const cover = "core/cover";
+    const mediaText = "core/media-text";
+    const image = "core/image";
+    const video = "core/video";
+    const caption = '<strong>滨海</strong> <a href="/route"><em>路线</em></a>';
+    const duotone = ["#142338", "#ffe2bf"];
+    const media = [
+      { id: "photo", type: image, kind: "image", attrs: { src: "/shore.jpg", media: 17, alt: "滨海", duotone } },
+      { id: "clip", type: video, kind: "video", attrs: { src: "/shore.mp4", media: 18 } },
+    ] as const;
+    const body: Block[] = [
+      { id: "headline", type: "core/heading", attrs: { text: "沿海步道", level: 3 } },
+      { id: "group", type: "core/group", children: [{ id: "description", type: "core/paragraph", attrs: { text: caption } }] },
+    ];
+    const focalPoint = { x: 0.25, y: 0.75 };
+    const textColors = { textColor: "base", customTextColor: "#eeeeee" };
+    const customGradient = "linear-gradient(135deg,#32465b 0%,#a07182 100%)";
+    const story: Block = {
+      id: "story", type: mediaText, children: body,
+      attrs: {
+        anchor: "story", align: "wide", mediaUrl: "/story.jpg", mediaId: 19, mediaType: "image", mediaAlt: "海岸",
+        focalPoint, backgroundColor: "contrast", gradient: "dusk", customGradient, ...textColors,
+      },
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const canvas = createCanvas(host, {
+      definitions: CORE_BLOCKS,
+      tree: {
+        v: 1, blocks: [
+          ...media.map(({ id, type, attrs }) => ({ id, type, attrs: { ...attrs, anchor: id, align: "wide", caption } })),
+          story,
+          {
+            id: "film", type: mediaText,
+            attrs: { anchor: "film", mediaType: "video", mediaId: 20, mediaUrl: "/tour.mp4", href: "/route" },
+            children: [{ id: "credits", type: "core/paragraph", attrs: { text: caption } }],
+          },
+          {
+            id: "featured", type: cover,
+            attrs: { anchor: "featured", useFeaturedImage: true, customOverlayColor: "#334455", dimRatio: 70 },
+            children: [{ id: "intro", type: "core/paragraph", attrs: { text: "导览" } }],
+          },
+          { id: "empty-media", type: mediaText, attrs: { customBackgroundColor: "#334455" } },
+          { id: "empty-cover", type: cover },
+          { id: "embed", type: cover, attrs: { backgroundType: "embed-video", src: "https://example.com/embed" } },
+        ],
+      },
+    });
+    const { view } = canvas;
+    const execute = (command: Command) => command(view.state, view.dispatch, view);
+    const select = (id: string) => {
+      const { doc } = view.state;
+      const pos = findById(doc, id)!.pos;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)));
+      return pos;
+    };
+    const options = () => transformOptions(canvas.codec, blockTarget(view.state)!).map(({ name }) => name);
+    const saved = (id: string) => canvas.getTree().blocks.find((block) => block.id === id)!;
+    const convert = (id: string, type: string) => {
+      const pos = select(id);
+      const command = transformBlock(canvas.codec, type);
+      expect(options()).toContain(type);
+      expect(command(view.state)).toBe(true);
+      expect(execute(command)).toBe(true);
+      expect(view.state.selection.eq(NodeSelection.create(view.state.doc, pos))).toBe(true);
+      const result = saved(id);
+      expect(result).toMatchObject({ id, type });
+      return result;
+    };
+    const refuse = (type: string) => {
+      const state = view.state;
+      const command = transformBlock(canvas.codec, type);
+      expect(command(state)).toBe(false);
+      expect(execute(command)).toBe(false);
+      expect(view.state).toBe(state);
+    };
+
+    try {
+      // 封面从富图注生成标题段落，媒体与文字从空段落开始。
+      for (const { id, type, kind, attrs } of media) {
+        const original = saved(id);
+        const result = convert(id, cover);
+        expect(result.attrs).toMatchObject({ ...attrs, anchor: id, align: "wide", dimRatio: 50 });
+        expect(view.state.doc.nodeAt(view.state.selection.from)!.attrs.backgroundType).toBe(kind);
+        expect(result.children).toEqual([expect.objectContaining({
+          type: "core/paragraph", attrs: { text: caption, align: "center", fontSize: "large" },
+        })]);
+        expect(execute(undo)).toBe(true);
+        expect(saved(id)).toEqual(original);
+        const layout = convert(id, mediaText);
+        expect(layout.attrs).toMatchObject({ mediaId: attrs.media, mediaUrl: attrs.src, mediaType: kind, anchor: id });
+        expect(layout.children).toEqual([{ id: expect.any(String), type: "core/paragraph" }]);
+        expect(options()).toEqual([cover, type]);
+      }
+
+      const beforeStory = saved(story.id);
+      expect(convert(story.id, cover)).toMatchObject({
+        attrs: {
+          media: 19, src: "/story.jpg", alt: "海岸", anchor: "story", align: "wide", dimRatio: 50, focalPoint,
+          overlayColor: "contrast", overlayGradient: "dusk", customOverlayGradient: customGradient, ...textColors,
+        },
+        children: beforeStory.children,
+      });
+      expect(options()).toEqual([mediaText, image]);
+      const back = convert(story.id, mediaText);
+      expect(back).toMatchObject({
+        attrs: {
+          mediaId: 19, mediaUrl: "/story.jpg", mediaAlt: "海岸", mediaType: "image", anchor: "story", align: "wide",
+          backgroundColor: "contrast", gradient: "dusk", customGradient, ...textColors,
+        },
+        children: beforeStory.children,
+      });
+      expect(back.attrs?.focalPoint).toBeUndefined();
+      expect(back.attrs?.dimRatio).toBeUndefined();
+
+      const featuredBody = saved("featured").children;
+      expect(convert("featured", mediaText)).toMatchObject({
+        attrs: { useFeaturedImage: true, customBackgroundColor: "#334455", anchor: "featured" }, children: featuredBody,
+      });
+      expect(convert("featured", cover)).toMatchObject({
+        attrs: { useFeaturedImage: true, customOverlayColor: "#334455", dimRatio: 50, anchor: "featured" }, children: featuredBody,
+      });
+
+      // 独立媒体只保存可表达的媒体属性；一次撤销恢复完整来源及选区。
+      convert(story.id, cover);
+      for (const { id, type, attrs } of [
+        { id: story.id, type: image, attrs: { anchor: "story", src: "/story.jpg", media: 19 } },
+        { id: "film", type: video, attrs: { anchor: "film", src: "/tour.mp4", media: 20 } },
+      ]) {
+        const pos = select(id);
+        const before = canvas.getTree();
+        const result = convert(id, type);
+        expect(result.attrs).toMatchObject(attrs);
+        expect(result.children).toBeUndefined();
+        expect(result.attrs?.caption).toBeUndefined();
+        expect(result.attrs?.href).toBeUndefined();
+        expect(execute(undo)).toBe(true);
+        expect(canvas.getTree()).toEqual(before);
+        expect(view.state.selection.eq(NodeSelection.create(view.state.doc, pos))).toBe(true);
+        expect(execute(redo)).toBe(true);
+        expect(saved(id)).toEqual(result);
+      }
+
+      select("empty-media");
+      expect(options()).toEqual([cover, image, video]);
+      expect(convert("empty-media", video).attrs).toMatchObject({ keepEmptyFrame: true });
+      expect(execute(undo)).toBe(true);
+      expect(convert("empty-media", cover).attrs).toMatchObject({ customOverlayColor: "#334455" });
+      expect(view.state.doc.nodeAt(view.state.selection.from)!.attrs.dimRatio).toBe(100);
+      expect(options()).toEqual([mediaText]);
+      refuse(video);
+      select("empty-cover");
+      expect(options()).toEqual([mediaText, image, video]);
+      expect(convert("empty-cover", video).attrs).toMatchObject({ keepEmptyFrame: true });
+      select("embed");
+      expect(options()).toEqual([]);
+      refuse(mediaText);
+      const persisted = canvas.getTree();
+      canvas.setTree(JSON.parse(JSON.stringify(persisted)));
+      expect(canvas.getTree()).toEqual(persisted);
+
+      const restrictions: Block[] = [
+        { ...story, bindings: { mediaUrl: { source: "core/field", args: { key: "photo" } } } },
+        { ...story, attrs: { ...story.attrs, lock: { remove: true } } },
+        { ...story, attrs: { ...story.attrs, templateLock: "contentOnly" } },
+        { id: "parent", type: "core/group", attrs: { templateLock: "insert" }, children: [story] },
+        { id: "parent", type: "core/quote", attrs: { allowedBlocks: [mediaText] }, children: [story] },
+      ];
+      for (const block of restrictions) {
+        canvas.setTree({ v: 1, blocks: [block] });
+        select(story.id);
+        if (block.attrs?.allowedBlocks) expect(options()).toEqual([]);
+        refuse(cover);
+      }
+      canvas.setTree({ v: 1, blocks: [story, { id: "next", type: "core/paragraph" }] });
+      const { doc } = view.state;
+      view.dispatch(view.state.tr.setSelection(SiblingSelection.betweenBlocks(doc, 0, findById(doc, "next")!.pos)));
+      refuse(cover);
+    } finally {
+      canvas.destroy();
+      host.remove();
+    }
+  });
+
   it("布局变换保留正文、外观和选区历史，并遵守结构限制", () => {
     const paragraph = (id: string): Block => ({ id, type: "core/paragraph", attrs: { text: id } });
     const gridLayout = { type: "grid", columnCount: 2 };
@@ -3444,7 +3629,9 @@ describe("变换", () => {
       `{"v":1,"blocks":[{"id":"i","type":"core/image","attrs":{"src":"/a.png"}}]}`,
       (doc) => NodeSelection.create(doc, 0),
     );
-    expect(transformOptions(codec, blockTarget(image)!).map(item => item.name)).toEqual(["core/file"]);
+    expect(transformOptions(codec, blockTarget(image)!).map(item => item.name)).toEqual([
+      "core/file", "core/cover", "core/media-text",
+    ]);
     const file = run(transformBlock(codec, "core/file"), image)!;
     expect(docToTree(codec, file.doc).blocks[0]).toMatchObject({ id: "i", type: "core/file", attrs: { href: "/a.png", textLinkHref: "/a.png", fileName: "a.png" } });
     expect(transformOptions(codec, blockTarget(file)!)).toEqual([]);

@@ -165,9 +165,11 @@ internal static partial class CoverTransfer
         var imageAttrs = ImageTransfer.Attributes(block);
         if (imageAttrs["style"]?["color"]?["duotone"] is { } duo)
         {
-            if (wp["style"] is not JsonObject)
-                wp["style"] = new JsonObject();
-            wp["style"]!["color"] = new JsonObject { ["duotone"] = duo.DeepClone() };
+            if (wp["style"] is not JsonObject style)
+                wp["style"] = style = new JsonObject();
+            if (style["color"] is not JsonObject colors)
+                style["color"] = colors = new JsonObject();
+            colors["duotone"] = duo.DeepClone();
         }
         var html = new StringBuilder();
         var focal = native["focalPoint"] as JsonObject;
@@ -213,7 +215,11 @@ internal static partial class CoverTransfer
             html.Append(" has-background-dim-").Append((10 * (int)Math.Floor(ratio / 10d + .5)).ToString(CultureInfo.InvariantCulture));
         html.Append(" has-background-dim");
         if (gradient is not null || customGradient is not null)
+        {
+            if (wp["url"] is not null && ratio != 0)
+                html.Append(" wp-block-cover__gradient-background");
             html.Append(" has-background-gradient");
+        }
         if (gradient is not null)
             html.Append(" has-").Append(E(gradient)).Append("-gradient-background");
         html.Append('"');

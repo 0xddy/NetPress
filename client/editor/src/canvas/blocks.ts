@@ -1,5 +1,6 @@
 import { convertShortcodeGallery } from "./shortcode";
 import { columnsFromLayout, gridFromColumns } from "./column-transforms";
+import { directMediaReplacement, directMediaTransformNames, isMediaLayout } from "./media-transforms";
 import { __ } from "@netpress/editor-sdk";
 import { fileMedia, fileMediaScopes } from "./file";
 import { finiteBlocked } from "./finite";
@@ -564,7 +565,7 @@ function supportsTextTransform(from: string, to: string): boolean {
 /** 不能表达成文本的子块及引文不能在类型转换中被悄悄丢弃。 */
 function canFlatten(codec: Codec, node: Node): boolean {
   const definition = definitionOf(codec, node.type);
-  if (!definition || definition.content.kind === "none") return false;
+  if (!definition || definition.content.kind === "none" || isMediaLayout(node)) return false;
   if (definition.name === "core/quote" && node.attrs.citation) return false;
   if (definition.content.kind === "inline") return true;
   let valid = true;
@@ -577,6 +578,13 @@ function canFlatten(codec: Codec, node: Node): boolean {
 /** 当前区块能直接变成哪些类型；原子区块仅开放已实现的原生变换。 */
 export function transformOptions(codec: Codec, target: BlockTarget): BlockDefinition[] {
   const from = definitionOf(codec, target.node.type);
+  const mediaOptions = directMediaTransformNames(target.node).flatMap((name) => {
+    const definition = codec.definitions.get(name);
+    const type = codec.schema.nodes[nodeName(name)];
+    return definition && type && allowsBlockTypes(target.parent, [type]) &&
+      target.parent.canReplaceWith(target.index, target.index + 1, type) ? [definition] : [];
+  });
+  if (isMediaLayout(target.node)) return mediaOptions;
   if (from?.name === "core/shortcode") {
     const gallery = codec.definitions.get("core/gallery");
     return gallery ? [gallery] : [];
@@ -596,7 +604,7 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
   if (["core/audio", "core/video", "core/image"].includes(from?.name ?? "")) {
     const file = codec.definitions.get("core/file"); const type = codec.schema.nodes.core_file;
     const option = file && type && allowsBlockTypes(target.parent, [type]) ? [file] : [];
-    if (from?.name !== "core/audio") return option;
+    if (from?.name !== "core/audio") return [...option, ...mediaOptions];
     const playlist = codec.definitions.get("core/playlist"); const playlistType = codec.schema.nodes.core_playlist;
     return [...option, ...(playlist && playlistType && allowsBlockTypes(target.parent, [playlistType]) ? [playlist] : [])];
   }
@@ -656,6 +664,24 @@ export function transformBlock(
     const toType = codec.schema.nodes[nodeName(toName)];
     const toDefinition = codec.definitions.get(toName);
     const fileTarget = blockTarget(state);
+    if (fileTarget && toType && directMediaTransformNames(fileTarget.node).includes(toName)) {
+      const span = blockSpan(state);
+      if (!span || span.count !== 1 || span.from !== fileTarget.pos ||
+          !canReplaceContainer(state, span, toType) || finiteBlocked(state, fileTarget.pos, true) ||
+          Object.keys(bindingsOf(fileTarget.node)).length) return false;
+      let replacement: Node | null;
+      try {
+        replacement = directMediaReplacement(fileTarget.node, toType, !!dispatch);
+      } catch {
+        return false;
+      }
+      if (!replacement) return false;
+      if (dispatch) {
+        const tr = closeHistory(state.tr).replaceWith(span.from, span.to, replacement);
+        dispatch(tr.setSelection(NodeSelection.create(tr.doc, span.from)).scrollIntoView());
+      }
+      return true;
+    }
     if (fileTarget && toType && ((toName === "core/file" && ["core_audio", "core_video", "core_image"].includes(fileTarget.node.type.name)) || (fileTarget.node.type.name === "core_file" && ["core/audio", "core/video", "core/image"].includes(toName)))) {
       if (!canRemoveBlock(state, fileTarget.pos) || finiteBlocked(state, fileTarget.pos, true) || Object.keys(bindingsOf(fileTarget.node)).length || !transformOptions(codec, fileTarget).some(option => option.name === toName)) return false;
       const source = fileTarget.node;

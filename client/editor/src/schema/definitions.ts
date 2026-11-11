@@ -797,6 +797,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       padding: true,
       margin: ["top", "bottom"],
       anchor: true,
+      textColor: true,
       templateLock: true,
     },
   },
@@ -915,7 +916,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
     },
     category: "media",
     icon: "video",
-    supports: { align: ["none", "left", "center", "right", "wide", "full"] },
+    supports: { align: ["none", "left", "center", "right", "wide", "full"], anchor: true },
     attributes: {
       keepEmptyFrame: { type: "boolean", default: false },
       media: {
