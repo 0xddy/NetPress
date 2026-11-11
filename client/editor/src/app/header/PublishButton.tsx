@@ -3,7 +3,7 @@
  * - 已发布 / 计划 / 私密：「保存」，没改动时看得见不能点；点了直接保存。
  * - 未发布、能发布：「发布」（发布时间在将来叫「计划…」），点了打开右侧的「发布前检查」面板，面板里再点一次才发
  *   （偏好「总是显示发布前检查」关了就直接发，见 sidebar/publish.ts）；
- * - 不能发布：「提交审核」，同样先开面板。
+ * - 不能发布：窄屏显示「发布」，其它宽度显示「提交审核」，均先打开提交审核面板。
  * 正在发 / 存的时候按钮带条纹（is-busy）、文字换成「正在发布…」「正在保存…」。
  */
 import { __ } from "@netpress/editor-sdk";
@@ -19,6 +19,7 @@ import { useNavigationOverlays } from "../navigation-overlays";
 import { useNavigationMenus } from "../../navigation-menus";
 import { useSiteIdentity } from "../../site-identity";
 import { useRelatedDiscussions } from "../components/useRelatedDiscussions";
+import { useViewportMatch } from "../components/useViewportMatch";
 
 /** 主按钮。 */
 export function PublishButton() {
@@ -26,6 +27,7 @@ export function PublishButton() {
   const related = useRelatedDiscussions(app.store.canvas.relatedDiscussions);
   const post = usePost(app.post);
   const ui = useUi(app.ui);
+  const narrow = useViewportMatch("(max-width: 781px)");
   const globals = useBlockGlobals(app.overlayRoot?.store ?? app.store);
   const overlays = useNavigationOverlays(app);
   const menus = useNavigationMenus(app);
@@ -105,7 +107,7 @@ export function PublishButton() {
       ? __("PublishButton.Publishing")
       : __("PublishButton.Submitting")
     : !app.data.can.publish
-      ? __("PublishButton.SubmitForReview")
+      ? (narrow ? __("Content.Publish") : __("PublishButton.SubmitForReview"))
       : isFuture(current.publishedAt)
         ? __("PublishButton.Schedule")
         : __("Content.Publish");

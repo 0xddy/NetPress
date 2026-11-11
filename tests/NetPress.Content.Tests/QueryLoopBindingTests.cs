@@ -1654,6 +1654,16 @@ public sealed class QueryLoopBindingTests
             if (path.StartsWith("/search", StringComparison.Ordinal))
             {
                 Assert.Equal(search, QueryHelpers.ParseQuery(new Uri("https://example.test" + next).Query)["q"].ToString());
+                var plainSearch = QueryHelpers.AddQueryString("/", "s", search) + "&paged=2&keep=a&keep=b";
+                var plainSecond = await ReadAsync(plainSearch);
+                Assert.Equal(Titles(last), Titles(plainSecond));
+                var plainPrevious = Href(plainSecond, "np-query-pagination-previous");
+                var query = QueryHelpers.ParseQuery(new Uri("https://example.test" + plainPrevious).Query);
+                Assert.Equal(search, query["q"].ToString());
+                Assert.Equal(["a", "b"], query["keep"].ToArray());
+                Assert.False(query.ContainsKey("s"));
+                Assert.False(query.ContainsKey("paged"));
+                Assert.Equal(Titles(page), Titles(await ReadAsync(plainPrevious)));
             }
         }
 

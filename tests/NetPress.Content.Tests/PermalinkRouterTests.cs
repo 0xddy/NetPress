@@ -201,6 +201,20 @@ public sealed class PermalinkRouterTests
         Assert.Equal(["post", "page", "event"], router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = "any" })).Types);
         foreach (var invalid in new[] { "note", "missing", "post,page" })
             Assert.Equal(RouteKind.NotFound, router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = invalid })).Kind);
+        var legacy = router.Match("/", new QueryCollection(new Dictionary<string, StringValues>
+        {
+            ["s"] = " 钩子 ",
+            ["paged"] = "2",
+            ["post_type"] = "page",
+        }));
+        Assert.Equal(RouteKind.Search, legacy.Kind);
+        Assert.Equal(selected.Search, legacy.Search);
+        Assert.Equal(selected.Types, legacy.Types);
+        Assert.Equal(2, legacy.Page);
+        var empty = router.Match("/", new QueryCollection(new Dictionary<string, StringValues> { ["s"] = "" }));
+        Assert.Equal(RouteKind.Search, empty.Kind);
+        Assert.Null(empty.Search);
+        Assert.Equal(3, router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = "钩子", ["paged"] = "3" })).Page);
 
         // —— 步骤：生成固定链接与归档链接 ——
         Assert.Equal("/hello-world", router.PermalinkFor("post", "hello-world"));

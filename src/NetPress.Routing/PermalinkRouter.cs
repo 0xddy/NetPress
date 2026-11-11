@@ -13,7 +13,7 @@ using NetPress.Sites;
 namespace NetPress.Routing;
 
 /// <summary>
-/// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
+/// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。<c>/</c> 是首页，<c>/search?q=</c> 与 <c>/?s=</c> 是搜索。
 /// <c>/{年}</c> / <c>/{年}/{月}</c> / <c>/{年}/{月}/{日}</c> 日期归档（全是数字、年四位，排在类型归档之前——同 WordPress 的重写规则顺序）；
 /// <c>/{归档段}</c> 类型归档；<c>/{分类法归档前缀}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；<c>/attachment/{slug}</c> 附件页（媒体类型登记了才有）；
 /// 按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；任何列表都接受 <c>/page/{n}</c> 后缀。
@@ -110,6 +110,8 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
             {
                 return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = ["page"], ContentId = pageId, Page = contentPage };
             }
+            if (query?.ContainsKey("s") == true)
+                return Search(raw, query["s"].ToString(), query, page);
 
             if (query?["post_format"].ToString() is { Length: > 0 } format
                 && tables.TermArchives.FirstOrDefault(static a => a.Taxonomy == PostFormats.Taxonomy) is { } formatArchive)
@@ -124,21 +126,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         }
 
         if (segments.Length == 1 && segments[0] == SearchSegment)
-        {
-            var term = query?["q"].ToString();
-            var requestedType = query?["post_type"].ToString();
-            IReadOnlyList<string> searchTypes = [.. _publicTypes.Select(static type => type.Name)];
-            if (!string.IsNullOrEmpty(requestedType) && requestedType != "any")
-            {
-                // 搜索不能沿首页范围漏掉页面，也不能借原生隐藏参数查询内部类型。
-                if (!_publicTypes.Any(type => string.Equals(type.Name, requestedType, StringComparison.Ordinal)))
-                    return RouteValues.NotFound(raw);
-                searchTypes = [requestedType];
-            }
-            if (searchTypes.Count == 0)
-                return RouteValues.NotFound(raw);
-            return new RouteValues { Kind = RouteKind.Search, Path = raw, Types = searchTypes, Page = page, Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim() };
-        }
+            return Search(raw, query?["q"].ToString(), query, page);
 
         if (TryMatchDate(segments, out var date))
         {
@@ -323,6 +311,23 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
     private static int? PathPage(string[] segments) => segments.Length >= 2 && segments[^2] == PageSegment &&
         int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;
+
+    private RouteValues Search(string path, string? term, IQueryCollection? query, int page)
+    {
+        var requestedType = query?["post_type"].ToString();
+        // 搜索包含公开页面，显式筛选也不能查询内部类型。
+        var types = _publicTypes.Where(type => string.IsNullOrEmpty(requestedType) || requestedType == "any"
+                || string.Equals(type.Name, requestedType, StringComparison.Ordinal))
+            .Select(static type => type.Name).ToArray();
+        return types.Length == 0 ? RouteValues.NotFound(path) : new RouteValues
+        {
+            Kind = RouteKind.Search,
+            Path = path,
+            Types = types,
+            Page = QueryPage(query, "paged") ?? page,
+            Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim(),
+        };
+    }
 
     internal static int? QueryPage(IQueryCollection? query, string name) =>
         int.TryParse(query?[name].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;

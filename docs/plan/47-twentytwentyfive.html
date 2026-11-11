@@ -1556,4 +1556,12 @@
 <p>1440px 与 390px 的真实文章和页面完成 72 对访问，共 144 次。本站 48 次有效锚点到达目标，距视口顶端最多 3px。修前失败的 16 次页内、重复与后退操作均复验。两端手机实际触摸标签、详情与手风琴，普通动效观测到图标旋转，减少动效时为零。两端分别以桌面作者、窄屏投稿者与页面编辑者重跑块操作。本站三角色均保存返回 200，重开后标签和正文对应，桌面列表视图拖动、窄屏移动和最少标签数限制通过。原版两个窄屏角色移动标签后读到新次序。原版桌面作者的探针完成保存重开，本轮未取得标签次序改变的证据。</p>
 <p>编辑器全量 1079 项通过。Debug／Release 构建零警告，两配置全量各 843 项通过、59 项按条件跳过。类型、变更文件 ESLint、完整格式校验、原文清单、CLI 和宿主冒烟通过。两端临时文章、页面和角色账号已回收。</p>
 <p>G 盘证据 <code>w120-freeze.json</code>、<code>w120-native-source-sha256.txt</code>、<code>w120-fragments-accepted.json</code>、<code>w120-role-editors.json</code>、<code>w120-np-desktop-role-verified-pointer.json</code>、<code>w120-wp-role-verified.json</code> 和 <code>w120-cleanup-verified.json</code>。模板画布中的容器结构操作，以及搜索结果模板的 Query Title 搜索词开关和角色组合，仍待逐条补验。</p>
+<h2 id="search-template-title-and-narrow-submission">TT5-W121 搜索结果模板与窄屏投稿</h2>
+<p>基准 <code>0d16d9f4</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5374、验收 5375。核读原版 <code>templates/search.html</code>、各搜索和查询样板、<code>blocks/query-title.php:21–87</code>、<code>block-library.js:66743–66775</code>、<code>editor.js:86018–86072</code>、<code>class-wp-query.php:891–906</code> 和模板 REST 控制器。本站对照视觉模板捕获、标题渲染、顶栏、路由和分页源码。先核对五套搜索设计、角色和访客路由，再集中修复两处。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W121-A 窄屏投稿遮挡文档概览</td><td>投稿者在窄屏沿用原版的简短「发布」按钮，确认面板仍使用「提交审核」。实测 320、360、390、768、1440px 的文档概览均有独立可点区域。390px 真实触摸进入列表视图，编辑搜索标题块，保存重开，再提交并读回待审核状态。</td></tr>
+<tr><td>W121-B 朴素搜索链接进入首页</td><td>站点根地址的 <code>?s=</code> 进入搜索模板，支持空词与 <code>paged</code>。分页回到标准 <code>/search</code> 地址，保留搜索词及额外参数。13 条隔离内容在两宽验首屏 10 条、第二页 3 条和实际返回。本站沿用已有的搜索词首尾空白处理和公开内容类型筛选。</td></tr>
+</tbody></table>
+<p>1440／390px 共 120 次搜索标题及结果验收、20 次路由访问、四次搜索提交和四次实际翻页。两端管理员与本站四套替代设计共八次模板编辑，开关、撤销重做、保存 200 和重开均通过。示例词与实际搜索词各由对应上下文提供，空词和特殊字符实测，默认设计标题宽度两端同为 645／330px。照片版通过特色图显示链接，新闻版标题为文字，验收按原版样板的结构检查。两端三类普通角色可编辑自己的内容并保存重开，站点编辑器和模板写入均返回 403。原版还允许普通内容编辑角色通过 REST 读取模板，本站模板工作台的读取由站点主题权限控制。</p>
+<p>编辑器 1079 项通过。Debug／Release 构建零警告，两配置各 843 项通过、59 项按条件跳过。类型、正式编辑器资源、变更文件 ESLint、格式、原文、CLI 与健康端点通过。两端临时内容、账号和模板覆盖均已回收。G 盘证据见 <code>w121-freeze.json</code>、<code>w121-native-source-sha256.txt</code>、<code>w121-verification.json</code> 及 <code>w121-search-title-*-accepted.json</code>。模板画布里的折叠容器添加与移位仍待实测。</p>
 </article></main></body></html>

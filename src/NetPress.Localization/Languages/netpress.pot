@@ -5302,10 +5302,10 @@ msgstr ""
 #: client/editor/src/app/App.tsx:240
 #: client/editor/src/app/NavigationOverlayEditor.tsx:55
 #: client/editor/src/app/header/CommandPalette.tsx:40
-#: client/editor/src/app/header/PublishButton.tsx:52
-#: client/editor/src/app/header/PublishButton.tsx:64
-#: client/editor/src/app/header/PublishButton.tsx:81
-#: client/editor/src/app/header/PublishButton.tsx:98
+#: client/editor/src/app/header/PublishButton.tsx:54
+#: client/editor/src/app/header/PublishButton.tsx:66
+#: client/editor/src/app/header/PublishButton.tsx:83
+#: client/editor/src/app/header/PublishButton.tsx:100
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:124
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:67
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:121
@@ -5508,7 +5508,8 @@ msgstr ""
 
 #: client/editor/src/app/App.tsx:240
 #: client/editor/src/app/NavigationPageCreator.tsx:65
-#: client/editor/src/app/header/PublishButton.tsx:111
+#: client/editor/src/app/header/PublishButton.tsx:110
+#: client/editor/src/app/header/PublishButton.tsx:113
 #: client/editor/src/app/sidebar/PublishPanel.tsx:157
 #: client/editor/src/app/sidebar/post/rows.tsx:228
 #: client/editor/src/app/sidebar/post/rows.tsx:231
@@ -19343,14 +19344,14 @@ msgstr ""
 msgid "PrivacySettingsPage.UseThisPage"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:105
+#: client/editor/src/app/header/PublishButton.tsx:107
 msgid "PublishButton.Publishing"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:52
-#: client/editor/src/app/header/PublishButton.tsx:64
-#: client/editor/src/app/header/PublishButton.tsx:81
-#: client/editor/src/app/header/PublishButton.tsx:98
+#: client/editor/src/app/header/PublishButton.tsx:54
+#: client/editor/src/app/header/PublishButton.tsx:66
+#: client/editor/src/app/header/PublishButton.tsx:83
+#: client/editor/src/app/header/PublishButton.tsx:100
 #: client/editor/src/app/header/SavedState.tsx:27
 #: client/editor/src/app/header/SavedState.tsx:30
 #: client/editor/src/app/sidebar/PublishPanel.tsx:195
@@ -19360,17 +19361,17 @@ msgstr ""
 msgid "PublishButton.Saving"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:110
+#: client/editor/src/app/header/PublishButton.tsx:112
 msgid "PublishButton.Schedule"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:108
+#: client/editor/src/app/header/PublishButton.tsx:110
 #: client/editor/src/app/sidebar/PublishPanel.tsx:154
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:127
 msgid "PublishButton.SubmitForReview"
 msgstr ""
 
-#: client/editor/src/app/header/PublishButton.tsx:106
+#: client/editor/src/app/header/PublishButton.tsx:108
 msgid "PublishButton.Submitting"
 msgstr ""
 
@@ -20240,7 +20241,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryPager.razor:5
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:647
-#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:127
+#: src/NetPress.Blocks/Core/QueryPaginationBlocks.cs:133
 msgid "Querypagination.Pagination"
 msgstr ""
 
