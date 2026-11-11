@@ -1536,4 +1536,14 @@
 </tbody></table>
 <p>原版三类和本站六类草稿跨区流程按各自入口复验。本站两宽均实测单独保存页面、冲突项保留且另一个选中项成功、重试、取消复核、退出放弃和返回深链接。原版写入由隔离夹具限制，测试夹具已回收。G 盘证据 <code>w118-freeze.json</code>、<code>w118-np-shared-part-accepted.json</code>、<code>w118-np-shared-navigation-accepted.json</code>、<code>w118-np-linked-accepted.json</code> 和 <code>w118-np-cross-section-accepted.json</code>。</p>
 <p>编辑器最终全量 1079 项通过，首轮的输入法时序测试经定向及最终全量复跑通过。同步原文清单引用后，Debug／Release 构建零警告，两配置全量各 842 项通过、59 项按条件跳过。类型、正式资源、变更文件 ESLint、空白格式、CLI、健康端点和匿名首页通过。</p>
+<h2 id="reading-front-and-date-archives">TT5-W119 阅读入口、正文分页和日期归档</h2>
+<p>基准 <code>a70c01b3</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5371、验收 5372。核读 <code>template-loader.php:69–83</code>、<code>class-wp-query.php:1028–1114,3592–3635</code>、<code>canonical.php:169–211,252–321</code> 和 <code>blocks/navigation-link.php:210–238</code>。原版以临时请求筛选器设置阅读配置、时区和隔离数据，实际使用安装版模板加载器和 HTTP 页面。原版临时筛选器与两端夹具均回收，本站阅读设置和时区已复原。</p>
+<table><thead><tr><th>问题</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W119-A 首页和文章列表分页</td><td><code>paged</code> 进入正确列表页，<code>page_id</code> 读取实际指定页面或文章列表。静态首页正文可通过根地址的 <code>page</code>、<code>paged</code> 和路径页码访问。正文页码超出范围回首页。两宽实际点击正文页码和返回通过。</td></tr>
+<tr><td>W119-B 日期归档分项地址</td><td>分别读入年、月、日参数。无效月份按年读取，无效日按对应月份读取，空归档为 404。站点时区为 <code>Asia/Kolkata</code>，以跨午夜发布的夹具核对年界、月界、闰日、次日与分页。分项别名保留本站地址。</td></tr>
+<tr><td>W119-C 导航当前项</td><td>用实际解析的页面身份标记当前链接。静态首页的普通页面地址也标记首页，独立文章列表翻页后仍标记其菜单项。桌面用 Enter、手机用触摸从首页进入文章列表再返回，状态一致。</td></tr>
+<tr><td>W119-D 置顶文章</td><td>首页和独立文章列表的第一页提升已在该页的置顶，并追加页外置顶到前面。后续列表页按自然分页窗口读取，年、月、日归档保留日期顺序。两端固定同一篇页外置顶，首屏与第二页的文章顺序一致。</td></tr>
+</tbody></table>
+<p>验收共 244 次页面加载。普通矩阵 34 个入口在 1440、768、390px 共 204 次，置顶及日期边界补验 36 次，导航往返补验 4 次。记录 20 对翻页，普通匹配主区最大测量差 0.02px。原版朴素地址给文章列表传入正文参数 <code>page=2</code> 时会跳到带文章 ID 的地址。本站对该参数继续呈现当前列表页，列表分页使用 <code>paged</code> 或路径页码。证据在 G 盘 <code>w119-freeze.json</code>、<code>w119-comparison-accepted.json</code>、<code>w119-comparison-sticky-accepted.json</code> 与 <code>w119-routes-navigation.json</code>。</p>
+<p>新增一条整站场景覆盖首页正文、指定文章列表、首屏置顶和日期分项。Debug 与 Release 均零警告，两配置全量各 843 项通过、59 项按条件跳过。空白格式、原文清单、CLI、健康端点和匿名首页通过。</p>
 </article></main></body></html>

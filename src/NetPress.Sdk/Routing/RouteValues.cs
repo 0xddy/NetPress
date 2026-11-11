@@ -78,7 +78,7 @@ public sealed record RouteValues
     /// <summary>原生日期查询的周号（0–53）；0 保留 URL，但依 WordPress 仅按日历年过滤。</summary>
     public int? Week { get; init; }
 
-    /// <summary>内容 ID（单页按 ID 找：固定链接结构里有 <c>%post_id%</c> 而没有 <c>%postname%</c>，或「朴素」的 <c>/?p=123</c>）。</summary>
+    /// <summary>按 ID 查找的单页，或作为文章列表显示的已选页面的 ID。</summary>
     public long? ContentId { get; init; }
 
     /// <summary>这是「阅读」设置里选的静态首页（Kind 是 Singular，但请求仍算首页：模板先找 front-page）。</summary>

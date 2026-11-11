@@ -162,7 +162,8 @@ public sealed class NavigationItemBlock : BlockRenderer
             return Html.Empty;
         var kind = block.GetString("kind");
         var postLink = kind == "post-type" || block.GetString("entityType") is "post" or "page";
-        var current = home && !context.Options.Preview && context.Services.GetService<IRequestContext>()?.IsFrontPage == true;
+        var request = context.Services.GetService<IRequestContext>();
+        var current = home && !context.Options.Preview && request?.IsFrontPage == true;
         if (postLink && context.Attrs.TryGetProperty("targetId", out var target) && target.ValueKind == JsonValueKind.Number && target.TryGetInt64(out var id))
         {
             context.AddCacheTag("content:" + id.ToString(CultureInfo.InvariantCulture));
@@ -172,7 +173,10 @@ public sealed class NavigationItemBlock : BlockRenderer
                 if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published })
                     return Html.Empty;
             }
-            current = PostData.ContentId(context.Context) == id;
+            var currentId = context.Options.Preview || request is not { IsResolved: true }
+                ? PostData.ContentId(context.Context)
+                : request.IsPostsPage ? request.Route.ContentId : request.Content?.Id;
+            current = currentId == id;
         }
 
         var description = block.GetString("description");

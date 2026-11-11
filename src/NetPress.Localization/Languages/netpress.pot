@@ -4886,8 +4886,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryAppearance.razor:9
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:99
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:249
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:261
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:253
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:265
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr ""
@@ -5575,17 +5575,17 @@ msgstr ""
 msgid "ContentBoundary.PageBreakDescription"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:73
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:75
 msgid "ContentBoundary.PageLinks"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:72
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:74
 msgid "ContentBoundary.Pages"
 msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:37
 #: client/editor/src/schema/schema.ts:404
-#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:64
+#: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:66
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:137
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:99
 #: src/NetPress.Blocks/Core/ReadMoreBlock.cs:20
@@ -15487,7 +15487,7 @@ msgid "Navigation.TemplatePart"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-submenu.ts:6
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:226
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:230
 msgid "Navigation.ToggleSubmenu"
 msgstr ""
 

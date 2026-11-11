@@ -91,20 +91,24 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         var tables = Current();
         var raw = path.Value ?? "/";
         var segments = Split(raw);
-        var page = 1;
-        if (segments.Length >= 2 && segments[^2] == PageSegment && int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1)
+        var pathPage = PathPage(segments);
+        if (pathPage is not null)
         {
-            page = n;
             segments = segments[..^2];
         }
 
-        var contentPage = int.TryParse(query?["page"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var bodyPage) && bodyPage > 0 ? bodyPage : page;
+        var page = pathPage ?? 1;
+        var contentPage = QueryPage(query, "page") ?? page;
         if (segments.Length == 0)
         {
             // 「朴素」结构：/?p=123
             if (tables.Plain && long.TryParse(query?["p"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
             {
                 return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = contentPage };
+            }
+            if (long.TryParse(query?["page_id"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var pageId) && pageId > 0)
+            {
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = ["page"], ContentId = pageId, Page = contentPage };
             }
 
             if (query?["post_format"].ToString() is { Length: > 0 } format
@@ -116,7 +120,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
             }
             if (query is not null && (query.ContainsKey("m") || query.ContainsKey("year")))
                 return QueryDate(raw, query, page);
-            return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = page };
+            return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page };
         }
 
         if (segments.Length == 1 && segments[0] == SearchSegment)
@@ -138,7 +142,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
         if (TryMatchDate(segments, out var date))
         {
-            return new RouteValues { Kind = RouteKind.DateArchive, Path = raw, Types = _frontTypes, Page = page, Year = date.Year, Month = date.Month, Day = date.Day };
+            return new RouteValues { Kind = RouteKind.DateArchive, Path = raw, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page, Year = date.Year, Month = date.Month, Day = date.Day };
         }
 
         if (segments.Length == 1 && _archives.TryGetValue(segments[0], out var archiveType))
@@ -317,6 +321,14 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
     private static string[] Split(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    private static int? PathPage(string[] segments) => segments.Length >= 2 && segments[^2] == PageSegment &&
+        int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;
+
+    internal static int? QueryPage(IQueryCollection? query, string name) =>
+        int.TryParse(query?[name].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;
+
+    internal static int ListingPage(string path, IQueryCollection query) => QueryPage(query, "paged") ?? PathPage(Split(path)) ?? 1;
+
     /// <summary>当前设置下的路由表（设置换了就重建一份；构建是确定的，并发时多建一次也无妨）。</summary>
     private Tables Current()
     {
@@ -463,6 +475,25 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         {
             return RouteValues.NotFound(path);
         }
+        else
+        {
+            // 原生分项地址中的无效月份回到年归档，无效日期回到对应的月归档。
+            var monthText = query["monthnum"].ToString();
+            var dayText = query["day"].ToString();
+            var monthNumber = 0;
+            var dayNumber = 0;
+            if ((monthText.Length > 0 && !int.TryParse(monthText, NumberStyles.None, CultureInfo.InvariantCulture, out monthNumber)) ||
+                (dayText.Length > 0 && !int.TryParse(dayText, NumberStyles.None, CultureInfo.InvariantCulture, out dayNumber)))
+            {
+                return RouteValues.NotFound(path);
+            }
+            if (monthNumber is >= 1 and <= 12)
+            {
+                month = monthNumber;
+                if (DateArchive.IsValid(year, month, dayNumber))
+                    day = dayNumber;
+            }
+        }
         int? week = null;
         if (query.ContainsKey("w"))
         {
@@ -472,9 +503,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         }
         if (!DateArchive.IsValid(year, month, day))
             return RouteValues.NotFound(path);
-        if (int.TryParse(query["paged"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var requestedPage) && requestedPage > 0)
-            page = requestedPage;
-        return new RouteValues { Kind = RouteKind.DateArchive, Path = path, Types = _frontTypes, Page = page, Year = year, Month = month, Day = day, Week = week };
+        return new RouteValues { Kind = RouteKind.DateArchive, Path = path, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page, Year = year, Month = month, Day = day, Week = week };
     }
 
     private DateTime Local(DateTimeOffset at) => SiteTime.LocalClock(at, _site?.Current.TimeZone);

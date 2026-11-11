@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
+using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -100,23 +101,53 @@ public sealed class FrontController
 
         if (route.Kind == RouteKind.FrontPage && reading.FrontPageId is { } frontId)
         {
-            var types = _types.All.Where(static t => t.IsPublic).Select(static t => t.Name).ToList();
             // 路由器在尚不知道阅读设置时把根路径视为列表；静态首页改为单篇后恢复正文页码。
-            var page = int.TryParse(query["page"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var contentPage) && contentPage > 0 ? contentPage : route.Page;
-            return route with { Kind = RouteKind.Singular, ContentId = frontId, Slug = null, Types = types, StaticFrontPage = true, Page = page };
+            var page = PermalinkRouter.QueryPage(query, "paged") ?? PermalinkRouter.QueryPage(query, "page") ?? route.Page;
+            return route with { Kind = RouteKind.Singular, ContentId = frontId, Slug = null, Types = ["page"], StaticFrontPage = true, Page = page };
         }
 
-        if (route.Kind == RouteKind.Singular && reading.PostsPageId is { } postsId && await _contents.GetAsync(postsId, cancellationToken) is { } postsPage && postsPage.IsPublished)
+        if (route.Kind == RouteKind.Singular && route.Types.Contains("page", StringComparer.Ordinal) && reading.PostsPageId is { } postsId &&
+            await _contents.GetAsync(postsId, cancellationToken) is { Type: "page", IsPublished: true } postsPage)
         {
             var matches = route.ContentId == postsId || (route.ContentId is null && route.Slug is { } slug && string.Equals(slug, postsPage.Slug, StringComparison.Ordinal));
             if (matches)
             {
-                // 留着文章页的 slug：分页地址（/{slug}/page/2）按它拼
-                return route with { Kind = RouteKind.Archive, Types = [PermalinkSettings.PostType], Slug = postsPage.Slug, ContentId = null, PostsPage = true };
+                return route with
+                {
+                    Kind = RouteKind.Archive,
+                    Types = [PermalinkSettings.PostType],
+                    Slug = postsPage.Slug,
+                    ContentId = postsId,
+                    PostsPage = true,
+                    Page = PermalinkRouter.ListingPage(route.Path, query)
+                };
             }
         }
 
         return route;
+    }
+
+    private async Task<ContentPage> ReadMainAsync(RouteValues route, ContentQuery query, CancellationToken cancellationToken)
+    {
+        var promote = (route.Kind == RouteKind.FrontPage || route.PostsPage) && query.StickyFirst && query.OrderByField is null;
+        var window = await _contents.QueryAsync(promote ? query with { StickyFirst = false } : query, cancellationToken);
+        if (!promote || query.Page != 1 || query.Sticky == false || window.Items.Count == 0)
+            return window;
+
+        // 原版只在首屏提前已入页的置顶，并插入页外置顶，普通文章的分页窗口保持原顺序。
+        var present = window.Items.Select(static item => item.Id).ToHashSet();
+        var pinned = window.Items.Where(static item => item.Sticky).ToList();
+        var candidates = query with { Sticky = true, StickyFirst = false, Offset = 0, Page = 1, PageSize = ContentQuery.MaxPageSize };
+        while (true)
+        {
+            var batch = await _contents.QueryAsync(candidates, cancellationToken);
+            pinned.AddRange(batch.Items.Where(item => present.Add(item.Id)));
+            if (!batch.HasNext)
+                break;
+            candidates = candidates with { Page = candidates.Page + 1 };
+        }
+
+        return pinned.Count == 0 ? window : window with { Items = [.. pinned, .. window.Items.Where(static item => !item.Sticky)] };
     }
 
     /// <summary>处理一个前台请求。</summary>
@@ -160,6 +191,8 @@ public sealed class FrontController
                 VisitorVisibility = route.Kind is RouteKind.FrontPage or RouteKind.Archive or RouteKind.TermArchive or
                     RouteKind.AuthorArchive or RouteKind.DateArchive or RouteKind.Search,
             };
+            if (route.PostsPage)
+                query = query with { StickyFirst = true };
             if (author is not null)
             {
                 query = query with { AuthorId = author.Id };
@@ -176,7 +209,7 @@ public sealed class FrontController
                 SetVisitorCacheHeaders(http);
             if (query.NoCache)
                 http.Features.Get<IPageCacheFeature>()?.Exclude();
-            contents = await _contents.QueryAsync(query, cancellationToken);
+            contents = await ReadMainAsync(route, query, cancellationToken);
             if (contents.Items.Count == 0 && matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular &&
                 !route.StaticFrontPage && query.Statuses is [ContentStatus.Published])
             {
@@ -186,6 +219,19 @@ public sealed class FrontController
 
         // 2b. 单页没查到：slug 改过的话 301 到新地址
         string? redirect = null;
+        if (reading.FrontPage == FrontPageMode.Page && route.Kind == RouteKind.Singular && contents.Items.Count > 0 &&
+            contents.Items[0] is { Type: "page" } resolvedPage && resolvedPage.Id == reading.FrontPageId)
+        {
+            route = route with { StaticFrontPage = true };
+            if (route.Page > BlockContentPagination.CountPages(resolvedPage.Body))
+            {
+                var remaining = http.Request.Query.Where(static arg =>
+                    !arg.Key.Equals("page", StringComparison.OrdinalIgnoreCase) &&
+                    !arg.Key.Equals("paged", StringComparison.OrdinalIgnoreCase) &&
+                    !arg.Key.Equals("page_id", StringComparison.OrdinalIgnoreCase));
+                redirect = _router.FrontPage() + QueryString.Create(remaining).Value;
+            }
+        }
         if (route.Kind == RouteKind.Singular && contents.Items.Count == 0 && route.Slug is { } oldSlug)
         {
             var moved = await _contents.FindBySlugHistoryAsync(route.Types, oldSlug, cancellationToken);

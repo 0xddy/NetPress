@@ -42,6 +42,8 @@ internal sealed record ContentBodyProjection(BlockTree Tree, string Suffix)
         var selected = BlockContentPagination.GetPage(tree, page);
         var more = selected.Blocks.ToList().FindIndex(static block => block.Type == "core/more");
         var permalink = content is null ? null : PostData.Permalink(services, content);
+        if (singular && request?.IsFrontPage == true && services.GetService<IPermalinkRouter>() is { } router)
+            permalink = router.FrontPage();
         var translator = PostData.Translator(services);
         var suffix = new StringBuilder();
         if (more >= 0)
