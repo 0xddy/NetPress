@@ -17,7 +17,7 @@ import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { createCanvas } from "./create";
-import { fileKind, filesPlugin, insertUploads, isEmptyMedia, preparePastedImages, uploadInto } from "./files";
+import { fileKind, filesPlugin, insertUploads, isEmptyMedia, preparePastedFiles, uploadInto } from "./files";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let hosts: HTMLElement[] = [];
@@ -448,7 +448,7 @@ describe("文件拖入 / 粘贴上传", () => {
       view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
       const before = canvas.getTree();
       const files = [png("first.png"), png("second.png")];
-      const paste = preparePastedImages(view, files)!;
+      const paste = preparePastedFiles(view, files)!;
       const span = blockSpan(view.state)!;
       const result = pasteListNodes(view.state, span, paste.nodes)!;
       view.dispatch(result.tr);
@@ -476,6 +476,80 @@ describe("文件拖入 / 粘贴上传", () => {
         { id: ids[1], type: "core/image", attrs: { media: second.id, src: second.url } },
       ]);
       await flush();
+      expect(upload.mock.calls).toEqual(files.map(file => [file]));
+    } finally {
+      canvas.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("列表混合粘贴保留文件、音频和视频顺序，重做时按原 ID 恢复上传结果", async () => {
+    const files = [
+      new File(["pdf"], "guide.pdf", { type: "application/pdf" }),
+      new File(["audio"], "interview.mp3", { type: "audio/mpeg" }),
+      new File(["video"], "trailer.mp4", { type: "video/mp4" }),
+    ];
+    const pdf = mediaInfo(31, { url: "/media/guide.pdf", mimeType: files[0]!.type, title: "媒体库里的正式指南标题" });
+    const audio = mediaInfo(32, { url: "/media/interview.mp3", mimeType: files[1]!.type, caption: "采访的音频说明" });
+    const video = mediaInfo(33, { url: "/media/trailer.mp4", mimeType: files[2]!.type });
+    let finishLate!: () => void;
+    const late = new Promise<void>(resolve => { finishLate = resolve; });
+    const upload = vi.fn((file: File) => {
+      if (file === files[0]) return Promise.resolve(pdf);
+      return late.then(() => file === files[1] ? audio : video);
+    });
+    const media = fakeMediaService({ upload });
+    const { canvas, view } = setup(media, {
+      v: 1,
+      blocks: [{
+        id: "group", type: "core/group",
+        children: [{ id: "p", type: "core/paragraph", attrs: { text: "原文" } }],
+      }],
+    });
+    vi.stubGlobal("URL", class extends URL {
+      static override createObjectURL(file: File) { return `blob:${file.name}`; }
+    });
+    try {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      const before = canvas.getTree();
+      const paste = preparePastedFiles(view, files)!;
+      view.dispatch(pasteListNodes(view.state, blockSpan(view.state)!, paste.nodes)!.tr);
+      const group = () => view.state.doc.child(0);
+      const pasted = () => canvas.getTree().blocks[0]!.children!.slice(1);
+      const [fileId, audioId, videoId] = pasted().map(block => block.id);
+      expect(pasted().map(block => block.type)).toEqual(["core/file", "core/audio", "core/video"]);
+      expect([group().child(1).attrs.href, group().child(2).attrs.src, group().child(3).attrs.src])
+        .toEqual(files.map(file => `blob:${file.name}`));
+      expect(JSON.stringify(canvas.getTree())).not.toContain("blob:");
+      expect(upload).not.toHaveBeenCalled();
+
+      paste.start({ media });
+      await flush();
+      expect(pasted()[0]?.attrs).toMatchObject({ href: pdf.url, media: pdf.id, fileName: pdf.title });
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+
+      finishLate();
+      await flush();
+      expect(canvas.getTree()).toEqual(before);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+
+      // 重做时，文件标题和音频说明改变区块长度，后续的媒体结果仍应写入各自区块。
+      const fileAnchor = `wp-block-file--media-${fileId}`;
+      const downloadText = __("FileBlock.Download");
+      expect(pasted()).toMatchObject([
+        { id: fileId, type: "core/file", attrs: {
+          href: pdf.url, media: pdf.id, fileName: pdf.title, fileId: fileAnchor,
+          textLinkHref: pdf.url, downloadButtonText: downloadText, displayPreview: true,
+        } },
+        { id: audioId, type: "core/audio", attrs: { src: audio.url, media: audio.id, caption: audio.caption } },
+        { id: videoId, type: "core/video", attrs: { src: video.url, media: video.id } },
+      ]);
+      const download = view.dom.querySelector(".wp-block-file__button")!;
+      expect(download.getAttribute("download")).toBe("");
+      expect(download.getAttribute("href")).toBe(pdf.url);
+      expect(download.getAttribute("aria-describedby")).toBe(fileAnchor);
+      expect(download.textContent).toBe(downloadText);
       expect(upload.mock.calls).toEqual(files.map(file => [file]));
     } finally {
       canvas.destroy();

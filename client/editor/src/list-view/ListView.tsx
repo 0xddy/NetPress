@@ -8,7 +8,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { NodeSelection, type Command, type EditorState, type Selection, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode, isTemplatePartContentOnly } from "../canvas/editing-mode";
-import { preparePastedImages } from "../canvas/files";
+import { preparePastedFiles } from "../canvas/files";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { sprintf, __, WpIcon, type Block } from "@netpress/editor-sdk";
@@ -494,7 +494,7 @@ export function ListView(props: ListViewProps) {
             props.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
             return;
           }
-          const upload = preparePastedImages(target, files);
+          const upload = preparePastedFiles(target, files);
           if (!upload) return;
           if (apply(pasteListNodes(current, span, upload.nodes), false)) upload.start({ media, announce: props.announce });
           else upload.discard();

@@ -18,6 +18,11 @@ import { blocksToNodes, type Codec } from "../serialize/json";
 /** 复制网页多图时 Chrome 也提供一张位图，整段 HTML 保留所有图和对应地址。 */
 export function clipboardFiles(data: DataTransfer): readonly File[] {
   const files = Array.from(data.files ?? []);
+  for (const item of Array.from(data.items ?? [])) {
+    const file = item.getAsFile();
+    if (file && !files.some(existing => existing.name === file.name && existing.type === file.type && existing.size === file.size))
+      files.push(file);
+  }
   const html = data.getData("text/html");
   if (files.length !== 1 || !files[0]!.type.startsWith("image/") || !html) return files;
   const template = document.createElement("template");
@@ -36,15 +41,52 @@ export function readWordPressClipboard(context: Pick<BlockEditContext, "apiBase"
   return apiFetch<BlockTree>(context, `${context.apiBase}/blocks/clipboard`, { body: { markup }, signal });
 }
 
+function standaloneWebUrl(text: string): string | null {
+  const url = text.trim();
+  if (!/^https?:\/\//i.test(url) || /[\s\\\p{Cc}]/u.test(url)) return null;
+  try {
+    const address = new URL(url);
+    return address.username || address.password ? null : url;
+  } catch {
+    return null;
+  }
+}
+
+function clipboardEmbed(codec: Codec, url: string): Node | null {
+  const type = codec.schema.nodes[nodeName("core/embed")];
+  if (!type) return null;
+  if (!embedUrlOf(url)) {
+    const filename = new URL(url).pathname.split("/").at(-1) ?? "";
+    if (!/^https:\/\//i.test(url) || url.match(/https:\/\//gi)?.length !== 1 ||
+        /\.(?!(?:html?|php)$)[a-z0-9]+$/i.test(filename)) return null;
+  }
+  const publication = publicationEmbedSourceOf(url);
+  return type.createAndFill({ id: newId(), url, ...(publication && { provider: publication.provider }) });
+}
+
+/** 富文本里独占段落的地址与纯文本使用同一嵌入规则；列表项和表格保留自身结构。 */
+function embedClipboardParagraphs(codec: Codec, node: Node): Node {
+  if (node.type.name === nodeName("core/paragraph")) {
+    const url = node.content.content.every(child => child.isText) ? standaloneWebUrl(node.textContent) : null;
+    return (url && clipboardEmbed(codec, url)) || node;
+  }
+  if (node.isLeaf || node.inlineContent) return node;
+  const children = Fragment.fromArray(node.content.content.map(child => embedClipboardParagraphs(codec, child)));
+  return node.type.validContent(children) ? node.copy(children) : node;
+}
+
 /** 把剪贴板的普通 HTML 和纯文本解析成列表可插入的完整区块。 */
 export function externalClipboardNodes(codec: Codec, data: DataTransfer): readonly Node[] {
   const html = data.getData("text/html");
   const text = data.getData("text/plain");
+  const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
   if (html.trim() === "") {
-    const url = embedUrlOf(text);
+    const url = standaloneWebUrl(text);
     if (url) {
-      const publication = publicationEmbedSourceOf(url);
-      return blocksToNodes(codec, [{ id: newId(), type: "core/embed", attrs: publication ? { url, provider: publication.provider } : { url } }]);
+      const embed = clipboardEmbed(codec, url);
+      if (embed) return [embed];
+      const link = codec.schema.marks.link;
+      if (paragraph && link) return [paragraph.create({ id: newId() }, codec.schema.text(url, [link.create({ href: url })]))];
     }
     return blocksToNodes(codec, looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text, true));
   }
@@ -68,18 +110,17 @@ export function externalClipboardNodes(codec: Codec, data: DataTransfer): readon
   }
 
   const parsed = BlockParser.fromSchema(codec.schema).parseSlice(template.content).content;
-  const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
   const blocks: Node[] = [];
   let inline: Node[] = [];
   const flushInline = () => {
-    if (paragraph && inline.length) blocks.push(paragraph.create(null, inline));
+    if (paragraph && inline.length) blocks.push(embedClipboardParagraphs(codec, paragraph.create(null, inline)));
     inline = [];
   };
   parsed.forEach(node => {
     if (node.isInline) inline.push(node);
     else {
       flushInline();
-      if (node.type.spec.npeBlock) blocks.push(node);
+      if (node.type.spec.npeBlock) blocks.push(embedClipboardParagraphs(codec, node));
     }
   });
   flushInline();

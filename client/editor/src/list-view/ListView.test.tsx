@@ -452,6 +452,62 @@ describe("列表视图", () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it("列表原生粘贴区分独占网址、文字链接和文件，并保留焦点与撤销", async () => {
+    const pageUrl = "https://example.test/reference";
+    const articleUrl = "https://example.test/reference.html";
+    const pdfUrl = "https://example.test/reference.pdf";
+    const pdf = new File(["%PDF-1.7"], "reference.pdf", { type: "application/pdf" });
+    const upload = vi.fn<MediaService["upload"]>().mockResolvedValue({
+      id: 42, url: "/media/reference.pdf", mimeType: pdf.type, title: "参考手册", alt: "", fileName: pdf.name,
+    });
+    const h = mount(SAMPLE, false, undefined, undefined, { ...nullMediaService, canUpload: true, upload });
+    const original = h.canvas.getTree();
+    const destination = () => button(rows(h)[1]!);
+    click(destination());
+    destination().focus();
+
+    const cases: readonly { data: Record<string, string>; url: string; embed: boolean; label?: string }[] = [
+      { data: { "text/plain": pageUrl }, url: pageUrl, embed: true },
+      { data: { "text/plain": articleUrl }, url: articleUrl, embed: true },
+      { data: { "text/html": `<p><a href="${pageUrl}">${pageUrl}</a></p>`, "text/plain": pageUrl }, url: pageUrl, embed: true },
+      {
+        data: { "text/html": `<p><a href="${pageUrl}">参考手册</a></p>`, "text/plain": "参考手册" },
+        url: pageUrl, embed: false, label: "参考手册",
+      },
+      { data: { "text/plain": "http://example.test/reference" }, url: "http://example.test/reference", embed: false },
+      { data: { "text/plain": pdfUrl }, url: pdfUrl, embed: false },
+    ];
+    for (const { data, url, embed, label = url } of cases) {
+      expect(clipboardEvent(destination(), "paste", data).defaultPrevented).toBe(true);
+      const expected = embed
+        ? { type: "core/embed", attrs: { url } }
+        : { type: "core/paragraph", attrs: { text: `<a href="${url}">${label}</a>` } };
+      expect(h.canvas.getTree().blocks).toMatchObject([original.blocks[0], expected, ...original.blocks.slice(2)]);
+      if (!embed) expect(h.host.querySelector("p a")?.getAttribute("href")).toBe(url);
+      expect(document.activeElement).toBe(destination());
+
+      const undoPaste = new KeyboardEvent("keydown", { key: "z", code: "KeyZ", ctrlKey: true, bubbles: true, cancelable: true });
+      destination().dispatchEvent(undoPaste);
+      expect(undoPaste.defaultPrevented).toBe(true);
+      expect(h.canvas.getTree()).toEqual(original);
+      expect(document.activeElement).toBe(destination());
+    }
+
+    // 同一次粘贴同时提供网页链接和 PDF 时，只插入并上传 PDF。
+    await act(() => {
+      expect(clipboardEvent(destination(), "paste", {
+        "text/html": `<p><a href="${articleUrl}">${articleUrl}</a></p>`, "text/plain": articleUrl,
+      }, [pdf]).defaultPrevented).toBe(true);
+    });
+    expect(upload.mock.calls).toEqual([[pdf]]);
+    expect(h.canvas.getTree().blocks).toMatchObject([
+      original.blocks[0],
+      { type: "core/file", attrs: { media: 42, href: "/media/reference.pdf" } },
+      ...original.blocks.slice(2),
+    ]);
+    expect(document.activeElement).toBe(destination());
+  });
+
   it("导航列表的原生剪贴板保留嵌套菜单，把目标链接转为子菜单，并遵守锁和焦点", () => {
     const source = {
       id: "source",

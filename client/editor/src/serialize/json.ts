@@ -370,8 +370,10 @@ function nodeToBlock(codec: Codec, node: Node): Block {
       continue;
     }
     let value = node.attrs[name];
-    // 剪贴板与画布上传使用的图片预览只在浏览器会话里有效。
-    if (definition.name === "core/image" && name === "src" && typeof value === "string" && value.startsWith("blob:")) continue;
+    // 上传占位的本地地址只在浏览器会话里有效。
+    if (typeof value === "string" && value.startsWith("blob:") &&
+        (name === "src" && ["core/image", "core/audio", "core/video"].includes(definition.name) ||
+          name === "href" && definition.name === "core/file")) continue;
     if (model.kind === "table" && name === "footerRowCount")
       value = tableFooterCount(value, node.childCount, tableHeaderRows(node));
     if (model.kind === "table" && name === "headerRowCount") {

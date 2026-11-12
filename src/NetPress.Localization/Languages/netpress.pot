@@ -9170,7 +9170,7 @@ msgid "FileBlock.Description"
 msgstr ""
 
 #: client/editor/src/canvas/blocks.ts:1132
-#: client/editor/src/canvas/files.ts:255
+#: client/editor/src/canvas/files.ts:130
 msgid "FileBlock.Download"
 msgstr ""
 
@@ -9269,8 +9269,8 @@ msgid "Fileeditor.Warnings"
 msgstr ""
 
 #: client/editor/src/canvas/file.ts:70
-#: client/editor/src/canvas/files.ts:83
-#: client/editor/src/canvas/files.ts:174
+#: client/editor/src/canvas/files.ts:97
+#: client/editor/src/canvas/files.ts:217
 #: client/editor/src/canvas/views/cover.ts:359
 #: client/editor/src/canvas/views/gallery.ts:310
 #: client/editor/src/canvas/views/gallery.ts:367
@@ -9292,26 +9292,26 @@ msgstr ""
 msgid "Files.UploadFailed"
 msgstr ""
 
-#: client/editor/src/canvas/files.ts:81
-#: client/editor/src/canvas/files.ts:162
+#: client/editor/src/canvas/files.ts:95
+#: client/editor/src/canvas/files.ts:205
 #: client/editor/src/canvas/views/gallery.ts:360
 msgid "Files.Uploaded"
 msgstr ""
 
-#: client/editor/src/canvas/files.ts:69
-#: client/editor/src/canvas/files.ts:272
+#: client/editor/src/canvas/files.ts:81
+#: client/editor/src/canvas/files.ts:311
 #: src/NetPress.Admin/Components/Pages/ImportWordPressPage.razor:87
 msgid "Files.Uploading"
 msgstr ""
 
-#: client/editor/src/canvas/files.ts:69
-#: client/editor/src/canvas/files.ts:231
-#: client/editor/src/canvas/files.ts:273
+#: client/editor/src/canvas/files.ts:81
+#: client/editor/src/canvas/files.ts:274
+#: client/editor/src/canvas/files.ts:312
 msgid "Files.UploadingFiles"
 msgstr ""
 
-#: client/editor/src/canvas/files.ts:191
-#: client/editor/src/canvas/files.ts:214
+#: client/editor/src/canvas/files.ts:234
+#: client/editor/src/canvas/files.ts:257
 #: client/editor/src/canvas/views/gallery.ts:340
 #: client/editor/src/list-view/ListView.tsx:494
 #: client/editor/src/media/service.ts:358

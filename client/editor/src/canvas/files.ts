@@ -6,7 +6,7 @@
 import { fileWritable, FILE_REPLACE_KEYS, rememberFileMedia, isPdf } from "./file";
 import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
 import { sprintf, __ } from "@netpress/editor-sdk";
-import type { Node } from "prosemirror-model";
+import type { Node, NodeType } from "prosemirror-model";
 import { NodeSelection, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
@@ -39,13 +39,15 @@ const NODE_OF: Readonly<Record<FileKind, string>> = {
   file: nodeName("core/file"),
 };
 
-interface PastedImageResult {
+interface PastedFileResult {
   readonly id: string;
   readonly preview: string;
+  readonly type: NodeType;
+  readonly label: Node | null;
   readonly info: MediaInfo | null;
 }
 
-const pastedImagesKey = new PluginKey<ReadonlyMap<string, PastedImageResult>>("npe-pasted-images");
+const pastedFilesKey = new PluginKey<ReadonlyMap<string, PastedFileResult>>("npe-pasted-files");
 
 /** 本地预览地址（jsdom 没有 createObjectURL，测试里给空串）。 */
 function previewUrl(file: File): string {
@@ -57,23 +59,35 @@ function revoke(url: string): void {
     URL.revokeObjectURL(url);
 }
 
-/** 列表先检查整段替换，事务成功后才为这些本地图片启动上传。 */
-export function preparePastedImages(view: EditorView, files: readonly File[]) {
-  const type = view.state.schema.nodes[NODE_OF.image];
-  if (!type || !pastedImagesKey.getState(view.state) || files.some(file => fileKind(file) !== "image")) return null;
-  const pending = files.map(file => ({ file, id: newId(), preview: previewUrl(file) }));
+/** 列表按文件顺序准备区块，整段插入或替换成功后才上传。 */
+export function preparePastedFiles(view: EditorView, files: readonly File[]) {
+  if (!pastedFilesKey.getState(view.state)) return null;
+  const types = files.map(file => view.state.schema.nodes[NODE_OF[fileKind(file)!]]);
+  if (types.some(type => !type)) return null;
+  const pending = files.map((file, index) => {
+    const id = newId();
+    const preview = previewUrl(file);
+    return { file, id, preview, node: createUploadNode(types[index]!, file, id, preview) };
+  });
+  const discard = () => pending.forEach(({ preview }) => revoke(preview));
+  if (pending.some(({ node }) => !node)) {
+    discard();
+    return null;
+  }
   return {
-    nodes: pending.map(({ id, preview }) => type.create({ id, src: preview })),
-    discard: () => pending.forEach(({ preview }) => revoke(preview)),
+    nodes: pending.map(({ node }) => node!),
+    discard,
     start(options: FilesOptions) {
       options.announce?.(pending.length === 1 ? __("Files.Uploading") : sprintf(__("Files.UploadingFiles"), pending.length));
-      for (const { file, id, preview } of pending) {
+      for (const { file, id, preview, node } of pending) {
         const finish = (info: MediaInfo | null) => {
           if (view.isDestroyed || !view.editable) return false;
-          const result: PastedImageResult = { id, preview, info };
+          const type = node!.type;
+          if (info && type.name === NODE_OF.file) rememberFileMedia(options.media, info);
+          const result: PastedFileResult = { id, preview, type, label: node!.firstChild, info };
           const found = findById(view.state.doc, id);
-          const tr = view.state.tr.setMeta(pastedImagesKey, result).setMeta("addToHistory", false);
-          const present = !!found && applyPastedImage(tr, found.node, found.pos, result);
+          const tr = view.state.tr.setMeta(pastedFilesKey, result).setMeta("addToHistory", false);
+          const present = !!found && applyPastedFile(tr, found.node, found.pos, result);
           view.dispatch(tr);
           return present;
         };
@@ -87,14 +101,44 @@ export function preparePastedImages(view: EditorView, files: readonly File[]) {
   };
 }
 
-function applyPastedImage(tr: Transaction, node: Node, pos: number, result: PastedImageResult): boolean {
-  if (node.type.name !== NODE_OF.image || node.attrs.src !== result.preview || node.attrs.media ||
-      bindingsOf(node).media || bindingsOf(node).src) return false;
-  const attrs = result.info ? uploadedAttrs(node, result.info) : { src: "", media: null };
+function applyPastedFile(tr: Transaction, node: Node, pos: number, result: PastedFileResult): boolean {
+  const file = node.type.name === NODE_OF.file;
+  const source = file ? "href" : "src";
+  const bindings = bindingsOf(node);
+  if (node.type !== result.type || node.attrs[source] !== result.preview || node.attrs.media ||
+      bindings.media || bindings[source] || (file && FILE_REPLACE_KEYS.some(key => bindings[key]))) return false;
+  const attrs = result.info ? uploadedAttrs(node, result.info) : { [source]: file ? null : "", media: null };
   for (const [name, value] of Object.entries(attrs)) {
     if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
   }
+  if (result.info && file && result.label && node.firstChild?.eq(result.label))
+    setUploadedLabel(tr, node, pos, result.info.title);
+  if (result.info?.caption && node.type.name === NODE_OF.audio && node.content.size === 0 && !bindings.caption)
+    setUploadedLabel(tr, node, pos, result.info.caption);
   return true;
+}
+
+function createUploadNode(type: NodeType, file: File, id: string, preview: string): Node | null {
+  const schema = type.schema;
+  const attrs = type.name === NODE_OF.file ? { id, href: preview } : { id, src: preview };
+  if (type.name === NODE_OF.video) return type.createAndFill({ ...attrs, playsInline: false });
+  if (type.name !== NODE_OF.file) return type.createAndFill(attrs);
+  const name = schema.nodes[FILE_NAME]!;
+  const download = schema.nodes[FILE_DOWNLOAD]!;
+  return type.createAndFill(attrs, [
+    name.create(null, file.name ? schema.text(file.name) : undefined),
+    download.create(null, parseInline(schema, __("FileBlock.Download"), download.create())),
+  ]);
+}
+
+function setUploadedLabel(tr: Transaction, node: Node, pos: number, text: string): void {
+  if (node.type.name === NODE_OF.file) {
+    const name = node.firstChild!;
+    const label = name.type.create(null, parseInline(node.type.schema, text, name));
+    if (!label.eq(name)) tr.replaceWith(pos + 1, pos + 1 + name.nodeSize, label);
+  } else {
+    tr.replaceWith(pos + 1, pos + node.nodeSize - 1, parseInline(node.type.schema, text, node));
+  }
 }
 
 /** 这个节点是不是正在上传（预览地址是 blob:）。 */
@@ -150,12 +194,11 @@ function runUpload(
       const selected = view.state.selection instanceof NodeSelection && view.state.selection.from === found.pos;
       const tr = setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info, options.media));
       if (found.node.type.name === NODE_OF.file) {
-        const helper = view.state.schema.nodes[FILE_NAME]!;
-        tr.replaceWith(found.pos + 1, found.pos + 1 + found.node.firstChild!.nodeSize, helper.create(null, parseInline(view.state.schema, info.title, helper.create())));
+        setUploadedLabel(tr, found.node, found.pos, info.title);
         if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
       }
       if (found.node.type.name === NODE_OF.audio && found.node.inlineContent && !bindingsOf(found.node).caption) {
-        tr.replaceWith(found.pos + 1, found.pos + found.node.nodeSize - 1, parseInline(view.state.schema, info.caption ?? "", found.node));
+        setUploadedLabel(tr, found.node, found.pos, info.caption ?? "");
         if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
       }
       view.dispatch(tr);
@@ -246,15 +289,11 @@ export function insertUploads(
     if (!type) continue;
     const id = newId();
     const preview = previewUrl(file);
-    const node = type.createAndFill({
-      id,
-      ...(type.name === NODE_OF.file ? { href: preview } : { src: preview }),
-      ...(type.name === NODE_OF.video ? { playsInline: false } : {}),
-    }, type.name === NODE_OF.file ? [FILE_NAME, FILE_DOWNLOAD].map((name, index) => {
-      const helper = state.schema.nodes[name]!;
-      return helper.create(null, parseInline(state.schema, index ? __("FileBlock.Download") : file.name, helper.create()));
-    }) : undefined);
-    if (!node) continue;
+    const node = createUploadNode(type, file, id, preview);
+    if (!node) {
+      revoke(preview);
+      continue;
+    }
     last = pos;
     tr.insert(pos, node);
     pos += node.nodeSize;
@@ -289,21 +328,25 @@ function filesOf(transfer: DataTransfer | null): File[] {
 /** 拖入 / 粘贴文件的插件。 */
 export function filesPlugin(options: FilesOptions): Plugin {
   return new Plugin({
-    key: pastedImagesKey,
+    key: pastedFilesKey,
     state: {
-      init: () => new Map<string, PastedImageResult>(),
+      init: () => new Map<string, PastedFileResult>(),
       apply(tr, previous) {
-        const result: PastedImageResult | undefined = tr.getMeta(pastedImagesKey);
+        const result: PastedFileResult | undefined = tr.getMeta(pastedFilesKey);
         return result ? new Map(previous).set(result.id, result) : previous;
       },
     },
     appendTransaction(transactions, _old, state) {
-      const results = pastedImagesKey.getState(state);
+      const results = pastedFilesKey.getState(state);
       if (!results?.size || !transactions.some(tr => tr.docChanged)) return null;
       const update = state.tr.setMeta("addToHistory", false);
       state.doc.descendants((node, pos) => {
         const result = results.get(node.attrs.id);
-        if (result) applyPastedImage(update, node, pos, result);
+        if (result) {
+          applyPastedFile(update, node, update.mapping.map(pos), result);
+          return false;
+        }
+        return true;
       });
       return update.docChanged ? update : null;
     },
