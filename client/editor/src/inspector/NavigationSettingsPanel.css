@@ -1,4 +1,5 @@
-.npe-navigation-overlay {
+.npe-navigation-overlay,
+.npe-navigation-submenus {
   min-width: 0;
   margin: 0;
   padding: 0;

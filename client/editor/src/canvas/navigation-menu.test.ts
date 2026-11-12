@@ -198,7 +198,7 @@ it.each([false, true])("共享导航含 ref=0 均只读预览真实菜单，隐�
     plugins: {
       preview: {
         render: async () => ({
-          html: '<nav aria-label="真实菜单"><ul><li class="np-navigation-submenu"><a class="np-navigation-item__content" href="/real">真实子项</a><ul class="np-navigation__submenu-list"><li>后代</li></ul></li></ul></nav>',
+          html: '<nav aria-label="真实菜单"><ul><li class="np-navigation-submenu np-navigation-submenu--interactive"><a class="np-navigation-item__content" href="/real">真实子项</a><ul class="np-navigation__submenu-list"><li>后代</li></ul></li></ul></nav>',
           cacheTags: [],
         }),
       },
@@ -400,7 +400,7 @@ it.each([false, true])("空内联导航展示真实回退，添加后可编辑�
     },
   });
   const result = (label: string): PreviewResult => ({
-    html: `<nav><ul class="np-navigation__list"><li class="np-navigation-submenu"><a class="np-navigation-item__content" href="/fallback">${label}</a><button type="button" class="np-navigation__toggle" hidden aria-expanded="false" aria-label="页面子菜单"></button><ul class="np-navigation__submenu-list"><li><a href="/child">子页面</a></li></ul></li></ul></nav>`,
+    html: `<nav><ul class="np-navigation__list"><li class="np-navigation-submenu np-navigation-submenu--interactive"><a class="np-navigation-item__content" href="/fallback">${label}</a><button type="button" class="np-navigation__toggle" hidden aria-expanded="false" aria-label="页面子菜单"></button><ul class="np-navigation__submenu-list"><li><a href="/child">子页面</a></li></ul></li></ul></nav>`,
     cacheTags: [],
   });
   const appender = () => host.querySelector<HTMLButtonElement>(".npe-navigation-appender")!;
@@ -545,47 +545,124 @@ it("宽幅区域按菜单选区显示追加器，内联和页面列表子菜单�
 });
 
 
-it("共享菜单两篇文章及多个引用复用独立草稿，正常文字编辑与撤销不写文章，冲突及分项放弃保留实体边界", async () => {
+it("共享菜单同步两篇文章和多个引用，父属性与菜单子项独立撤销，冲突及放弃只影响菜单草稿", async () => {
   const { NavigationMenus, selectNavigationMenu } = await import("../navigation-menus");
   const context = { apiBase: "/menus-test", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 741, name: "admin", capabilities: ["site:themes"] }, contentId: null, contentType: "post" };
-  const initialBody = { v: 1 as const, blocks: [{ id: "canonical-link", type: "core/navigation-link", attrs: { label: "Shared Link", url: "/shared" } }] };
-  const record = { id: 7, title: "Shared Test", body: initialBody, version: 3, status: "published" };
+  const submenu = {
+    id: "canonical-submenu", type: "core/navigation-submenu", attrs: { label: "栏目", url: "/section" },
+    children: [
+      { id: "canonical-first", type: "core/navigation-link", attrs: { label: "第一项", url: "/first" } },
+      { id: "canonical-next", type: "core/navigation-link", attrs: { label: "第二项", url: "/next" } },
+    ],
+  };
+  const sharedLink = { id: "canonical-link", type: "core/navigation-link", attrs: { label: "Shared Link", url: "#shared", kind: "custom" } };
+  const initialBody = { v: 1 as const, blocks: [sharedLink, submenu] };
+  // 服务端响应的属性顺序和空 children 与画布输出不同，撤销仍应恢复未修改的存档。
+  const persistedBody = { ...initialBody, blocks: [
+    { ...sharedLink, attrs: { label: "Shared Link", kind: "custom", url: "#shared" }, children: [] },
+    submenu,
+  ] };
+  const record = { id: 7, title: "Shared Test", body: persistedBody, version: 3, status: "published" };
   let conflict = false;
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
     if (init?.method === "PUT") return new Response(JSON.stringify(conflict ? { title: "Conflict" } : { ...record, version: 4, body: JSON.parse(String(init.body)).body }), { status: conflict ? 409 : 200 });
     return new Response(JSON.stringify(record), { status: 200 });
   });
   const manager = new NavigationMenus(context);
-  const first = createCanvas(document.createElement("div"), { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "one", type: "core/navigation", attrs: { ref: 7 } }, { id: "two", type: "core/navigation", attrs: { ref: 7 } }] } });
+  const first = createCanvas(document.createElement("div"), { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [
+    { id: "one", type: "core/navigation", attrs: { ref: 7 } },
+    { id: "two", type: "core/navigation", attrs: { ref: 7, overlayMenu: "never", ariaLabel: "页脚导航" } },
+  ] } });
   const second = createCanvas(document.createElement("div"), { definitions: CORE_BLOCKS, tree: { v: 1, blocks: [{ id: "third", type: "core/navigation", attrs: { ref: 7 } }] } });
   const detach1 = manager.attach(first.view, first.codec), detach2 = manager.attach(second.view, second.codec);
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   const article = first.getTree();
-  const edit = (label: string) => { const link = first.view.state.doc.firstChild!.firstChild!; first.view.dispatch(closeHistory(first.view.state.tr).insertText(label, 2, 2 + link.content.size)); };
+  const otherArticle = second.getTree();
+  const link = (canvas: typeof first, index = 0) => canvas.view.state.doc.child(index).firstChild!;
+  const edit = (label: string) => {
+    first.view.dispatch(closeHistory(first.view.state.tr).insertText(label, 2, 2 + link(first).content.size));
+  };
   try {
     await manager.load(7); await flush();
-    expect(first.view.state.doc.child(0).textContent).toBe("Shared Link");
-    expect(first.view.state.doc.child(1).textContent).toBe("Shared Link");
-    expect(first.view.state.doc.child(0).firstChild!.attrs.id).not.toBe(first.view.state.doc.child(1).firstChild!.attrs.id);
+    expect(link(first).textContent).toBe("Shared Link");
+    expect(link(first, 1).textContent).toBe("Shared Link");
+    expect(link(first).attrs.id).not.toBe(link(first, 1).attrs.id);
     document.body.append(first.view.dom.parentElement!);
     const label = first.view.dom.querySelector<HTMLElement>(".npe-navigation-label")!;
     first.view.focus();
     label.textContent = "DOM Typed Link";
     label.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "DOM Typed Link" }));
     await flush();
-    expect(first.view.state.doc.child(0).textContent).toBe("DOM Typed Link");
+    expect(link(first).textContent).toBe("DOM Typed Link");
     expect(manager.pending).toHaveLength(1);
-    expect(second.view.state.doc.textContent).toBe("DOM Typed Link");
+    expect(link(second).textContent).toBe("DOM Typed Link");
     expect(undo(first.view.state, first.view.dispatch)).toBe(true);
     first.view.dom.parentElement!.remove();
     edit("Changed Link");
-    expect(second.view.state.doc.textContent).toBe("Changed Link");
-    expect(first.view.state.doc.child(1).textContent).toBe("Changed Link");
+    expect(link(second).textContent).toBe("Changed Link");
+    expect(link(first, 1).textContent).toBe("Changed Link");
     expect(first.getTree()).toEqual(article);
     expect(manager.pending).toHaveLength(1);
     expect(undo(first.view.state, first.view.dispatch)).toBe(true);
-    expect(second.view.state.doc.textContent).toBe("Shared Link");
+    expect(link(second).textContent).toBe("Shared Link");
     expect(manager.pending).toHaveLength(0);
+
+    // 在同一篇文章先改引用 A，再从引用 B 移动共享菜单里的子项。
+    const { view } = first;
+    const select = (id: string) => {
+      const { pos } = findById(view.state.doc, id)!;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    };
+    const references = () => [view.state.doc.child(0), view.state.doc.child(1), second.view.state.doc.firstChild!];
+    const projected = references().map((nav) => ({
+      attrs: nav.attrs,
+      untouched: nav.firstChild!,
+      submenuId: nav.lastChild!.attrs.id,
+      children: [nav.lastChild!.child(1).attrs.id, nav.lastChild!.child(2).attrs.id],
+    }));
+    const reorderedBody = { ...initialBody, blocks: [
+      initialBody.blocks[0],
+      { ...submenu, children: [...submenu.children].reverse() },
+    ] };
+    const expectState = (overlayMenu: "mobile" | "always", moved: boolean) => {
+      const draft = manager.drafts.get(7)!;
+      expect(draft.body).toEqual(moved ? reorderedBody : persistedBody);
+      if (!moved) expect(draft.body).toBe(draft.saved);
+      expect(manager.pending).toHaveLength(moved ? 1 : 0);
+      references().forEach((nav, index) => {
+        const before = projected[index]!;
+        expect(nav.attrs).toEqual(index === 0 ? { ...before.attrs, overlayMenu } : before.attrs);
+        expect(nav.firstChild).toBe(before.untouched);
+        expect(nav.lastChild!.attrs.id).toBe(before.submenuId);
+        const ids = [nav.lastChild!.child(1).attrs.id, nav.lastChild!.child(2).attrs.id];
+        expect(ids).toEqual(moved ? [...before.children].reverse() : before.children);
+      });
+      expect(first.getTree()).toEqual(overlayMenu === "mobile" ? article : {
+        ...article, blocks: [
+          { ...article.blocks[0], attrs: { ...article.blocks[0]!.attrs, overlayMenu } },
+          article.blocks[1],
+        ],
+      });
+      expect(second.getTree()).toEqual(otherArticle);
+    };
+    const run = (command: Command) => expect(command(view.state, view.dispatch, view)).toBe(true);
+    select("one");
+    run(setBlockAttrs({ overlayMenu: "always" }));
+    expectState("always", false);
+    select(String(projected[1]!.children[0]));
+    run(moveBlocks(1));
+    expectState("always", true);
+    run(undo);
+    expectState("always", false);
+    run(undo);
+    expectState("mobile", false);
+    run(redo);
+    expectState("always", false);
+    run(redo);
+    expectState("always", true);
+    run(undo);
+    run(undo);
+
     edit("Unsaved Link"); conflict = true;
     await expect(manager.save(manager.drafts.get(7)!)).rejects.toThrow();
     expect(manager.drafts.get(7)!.body.blocks[0]!.attrs!.label).toBe("Unsaved Link");
@@ -593,8 +670,8 @@ it("共享菜单两篇文章及多个引用复用独立草稿，正常文字编�
     conflict = false; await manager.save(manager.drafts.get(7)!);
     expect(manager.pending).toHaveLength(0);
     edit("Discarded Link"); manager.discard(manager.drafts.get(7)!);
-    expect(first.view.state.doc.firstChild!.textContent).toBe("Unsaved Link");
-    expect(second.view.state.doc.textContent).toBe("Unsaved Link");
+    expect(link(first).textContent).toBe("Unsaved Link");
+    expect(link(second).textContent).toBe("Unsaved Link");
     expect(manager.pending).toHaveLength(0);
     first.view.setProps({ editable: () => false });
     expect(selectNavigationMenu(first.view, "one", 8)).toBe(false);

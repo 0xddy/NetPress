@@ -53,7 +53,7 @@ export function connectWorkspaceNavigation(menus: NavigationMenus, draft: MenuDr
       ...original,
       record: { ...original.record, ...draft.record },
       edits: draft.title === undefined ? {} : { title: draft.title },
-      bodyDirty: JSON.stringify(draft.body) !== draft.saved,
+      bodyDirty: menus.bodyDirty(draft),
       saving: saving ?? (menus.busy ? "save" : null),
       savedAt: draft.savedAt ?? null,
       error: error ?? original.error,

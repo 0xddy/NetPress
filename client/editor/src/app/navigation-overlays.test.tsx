@@ -668,7 +668,7 @@ it("共享菜单与文章在保存面板独立选择，未选菜单和文章保�
   const { app } = setup();
   const manager = navigationMenus(app.context);
   const base = { v: 1 as const, blocks: [] };
-  for (const id of [81, 82]) manager.drafts.set(id, { record: { id, title: `Menu ${id}`, body: base, status: "published", version: 1 }, saved: JSON.stringify(base), publishPending: false,
+  for (const id of [81, 82]) manager.drafts.set(id, { record: { id, title: `Menu ${id}`, body: base, status: "published", version: 1 }, saved: base, publishPending: false,
     body: { v: 1, blocks: [{ id: `link-${id}`, type: "core/navigation-link", attrs: { label: `Changed ${id}`, url: "/changed" } }] } });
   app.post.edit({ title: "Unsaved article" });
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => Response.json({ ...manager.drafts.get(Number(url.split("/").at(-1)))!.record, version: 2, body: JSON.parse(String(init?.body)).body }));
@@ -901,7 +901,7 @@ it("模板按钮与输入内快捷键直接保存、失败可重试，并发与�
   await act(() => { expect(undo(other.store.state, other.store.canvas.view.dispatch)).toBe(true); });
   const empty = { v: 1 as const, blocks: [] };
   await act(() => { menus.drafts.set(81, { record: { id: 81, title: "菜单", body: empty, status: "published", version: 1 },
-    saved: JSON.stringify(empty), publishPending: false, body: record.body }); manager.notify(); });
+    saved: empty, publishPending: false, body: record.body }); manager.notify(); });
   await expectReview(false);
   await act(() => { menus.drafts.clear(); manager.notify(); siteIdentity.edit("logoId", 8); });
   await expectReview(true);

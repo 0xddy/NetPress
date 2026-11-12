@@ -3,6 +3,7 @@ import {
   __,
   apiFetch,
   ApiError,
+  type Block,
   type BlockTree,
   type BlockEditContext,
 } from "@netpress/editor-sdk";
@@ -26,13 +27,33 @@ export interface MenuRecord {
 export interface MenuDraft {
   record: MenuRecord;
   body: BlockTree;
-  saved: string;
+  saved: BlockTree;
   publishPending: boolean;
   title?: string;
   conflict?: boolean;
   savedAt?: number;
 }
 type Context = MountContext | BlockEditContext;
+const menuBodyKeys = new WeakMap<BlockTree, string>();
+
+/** 属性顺序与空子区块在服务端 JSON 和画布树里不同，菜单顺序和内容仍须逐项比较。 */
+function menuBodyKey(body: BlockTree): string {
+  const cached = menuBodyKeys.get(body);
+  if (cached !== undefined) return cached;
+  const blockValue = ({ attrs, children, ...block }: Block): Block => ({
+    ...block,
+    ...(attrs && Object.keys(attrs).length ? { attrs } : {}),
+    ...(children?.length ? { children: children.map(blockValue) } : {}),
+  });
+  const key = JSON.stringify({ ...body, blocks: body.blocks.map(blockValue) }, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map((name) => [name, record[name]]));
+  });
+  menuBodyKeys.set(body, key);
+  return key;
+}
+
 export class NavigationMenus {
   readonly drafts = new Map<number, MenuDraft>();
   readonly errors = new Map<number, string>();
@@ -58,23 +79,30 @@ export class NavigationMenus {
     return [...this.drafts.values()].filter(draft => this.dirty(draft));
   }
   dirty(draft: MenuDraft) {
-    return draft.publishPending || draft.title !== undefined || JSON.stringify(draft.body) !== draft.saved;
+    return draft.publishPending || draft.title !== undefined || this.bodyDirty(draft);
+  }
+  bodyDirty(draft: MenuDraft) {
+    return menuBodyKey(draft.body) !== menuBodyKey(draft.saved);
   }
   openDocument(record: MenuRecord): MenuDraft {
     let draft = this.drafts.get(record.id);
     if (!draft) {
-      draft = { record, body: record.body, saved: JSON.stringify(record.body), publishPending: false };
+      draft = { record, body: record.body, saved: record.body, publishPending: false };
       this.drafts.set(record.id, draft);
     } else if (!this.dirty(draft) && !this.busy && record.version > draft.record.version) {
-      Object.assign(draft, { record, body: record.body, saved: JSON.stringify(record.body), conflict: false });
+      Object.assign(draft, { record, body: record.body, saved: record.body, conflict: false });
       this.refresh();
     }
     return draft;
   }
   editDocument(draft: MenuDraft, body: BlockTree) {
-    if (JSON.stringify(draft.body) === JSON.stringify(body)) return;
-    draft.body = body;
-    this.refresh();
+    if (this.updateBody(draft, body)) this.refresh();
+  }
+  private updateBody(draft: MenuDraft, body: BlockTree) {
+    const key = menuBodyKey(body);
+    if (menuBodyKey(draft.body) === key) return false;
+    draft.body = menuBodyKey(draft.saved) === key ? draft.saved : body;
+    return true;
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -163,7 +191,7 @@ export class NavigationMenus {
     this.drafts.set(record.id, {
       record,
       body: record.body,
-      saved: JSON.stringify(record.body),
+      saved: record.body,
       publishPending: true,
     });
     this.notify();
@@ -192,7 +220,7 @@ export class NavigationMenus {
       );
       const latestTitle = draft.title ?? draft.record.title;
       draft.record = record;
-      draft.saved = JSON.stringify(body);
+      draft.saved = body;
       if (status === "published") draft.publishPending = false;
       if (latestTitle === title || latestTitle === record.title) delete draft.title;
       else draft.title = latestTitle;
@@ -211,7 +239,7 @@ export class NavigationMenus {
   }
   discard(draft: MenuDraft) {
     draft.publishPending = false;
-    draft.body = JSON.parse(draft.saved) as BlockTree;
+    draft.body = draft.saved;
     delete draft.title;
     draft.conflict = false;
     this.refresh();
@@ -263,22 +291,24 @@ export class NavigationMenus {
       ids = new Map();
       this.ids.set(owner, ids);
     }
-    const project = (node: Node): Node => {
+    const project = (node: Node, labelOf?: string): Node => {
       if (node.isText) return node;
-      const children: Node[] = [];
-      node.forEach((child) => children.push(project(child)));
       const canonical = node.attrs.id as string | null;
-      if (canonical && !ids!.has(canonical)) ids!.set(canonical, newId());
+      const children: Node[] = [];
+      node.forEach((child, _offset, index) => children.push(project(child,
+        index === 0 && node.type.name === "core_navigation_submenu" ? canonical ?? undefined : undefined)));
+      const key = canonical ? JSON.stringify([canonical]) : labelOf ? JSON.stringify([labelOf, "label"]) : null;
+      if (key && !ids!.has(key)) ids!.set(key, newId());
       return node.type.create(
         {
           ...node.attrs,
-          ...(canonical ? { id: ids!.get(canonical), npMenuSourceId: canonical } : {}),
+          ...(key ? { id: ids!.get(key), npMenuSourceId: canonical } : {}),
         },
         Fragment.from(children),
         node.marks,
       );
     };
-    return Fragment.from(blocksToNodes(codec, body.blocks).map(project));
+    return Fragment.from(blocksToNodes(codec, body.blocks).map((node) => project(node)));
   }
   private changed(view: EditorView, sync: boolean) {
     const handle = this.views.get(view);
@@ -295,7 +325,7 @@ export class NavigationMenus {
       }
       if (node.attrs.npSharedNavigationEditable) {
         const body = this.body(handle.codec, node),
-          value = JSON.stringify(body);
+          value = menuBodyKey(body);
         const previous = handle.last.get(owner);
         if (
           !sync &&
@@ -303,8 +333,7 @@ export class NavigationMenus {
           previous !== undefined &&
           previous !== value
         ) {
-          draft.body = body;
-          edited = true;
+          edited = this.updateBody(draft, body) || edited;
         }
         handle.last.set(owner, value);
         handle.refs.set(owner, id);
@@ -338,23 +367,23 @@ export class NavigationMenus {
           const draft = this.drafts.get(Number(node.attrs.ref));
           if (!draft) continue;
           const owner = String(node.attrs.id);
-          const value = JSON.stringify(draft.body);
+          const value = menuBodyKey(draft.body);
           if (
             node.attrs.npSharedNavigationEditable &&
-            JSON.stringify(this.body(handle.codec, node)) === value
+            menuBodyKey(this.body(handle.codec, node)) === value
           ) {
-            // 内部首段没有作者ID，重建投影会产生新ID；菜单正文没变时保留节点和父属性历史映射。
+            // 菜单正文没变时保留节点和父属性历史映射，避免重复同步。
             handle.last.set(owner, value);
             handle.refs.set(owner, Number(node.attrs.ref));
             continue;
           }
           const content = this.projection(handle.codec, draft.body, owner);
-          if (!node.attrs.npSharedNavigationEditable || !node.content.eq(content)) {
-            tr.replaceWith(
-              pos,
-              pos + node.nodeSize,
-              node.type.create({ ...node.attrs, npSharedNavigationEditable: true }, content),
-            );
+          if (!node.attrs.npSharedNavigationEditable) tr.setNodeAttribute(pos, "npSharedNavigationEditable", true);
+          const start = node.content.findDiffStart(content);
+          if (start !== null) {
+            const end = node.content.findDiffEnd(content)!;
+            const overlap = Math.max(0, start - Math.min(end.a, end.b));
+            tr.replace(pos + 1 + start, pos + 1 + end.a + overlap, node.copy(content).slice(start, end.b + overlap));
           }
           handle.last.set(owner, value);
           handle.refs.set(owner, Number(node.attrs.ref));

@@ -974,6 +974,13 @@ export function setBlockMarkup(
   pos: number,
   attrs: Record<string, unknown>,
 ): Transaction {
+  const node = tr.doc.nodeAt(pos);
+  if (node?.type.name === nodeName("core/navigation")) {
+    // 导航父属性属于引用本身，共享菜单同步子项时要保留父节点的历史位置。
+    for (const [name, value] of Object.entries(node.type.create(attrs).attrs))
+      if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
+    return tr;
+  }
   const selected = tr.selection instanceof NodeSelection && tr.selection.from === pos;
   tr.setNodeMarkup(pos, undefined, attrs);
   if (selected) tr.setSelection(NodeSelection.create(tr.doc, pos));

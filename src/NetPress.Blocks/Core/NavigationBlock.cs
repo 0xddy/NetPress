@@ -80,25 +80,32 @@ public sealed class NavigationBlock : BlockRenderer
         var listClass = "np-navigation__list" + (layout is null ? "" : " is-layout-" + layout.Mode + " " + layout.ClassName)
             + (BlockLayout.FlexClasses(context.Attrs) is { } flex ? " " + flex : "");
         var wrapper = context.WrapperAttributes;
-        var submenuColors = SubmenuColors(context.Block);
-        if (submenuColors.Length > 0)
-            wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? submenuColors : wrapper.Style.TrimEnd(';') + ";" + submenuColors };
+        var colors = NavigationColors(context);
+        if (colors.Length > 0)
+            wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? colors : wrapper.Style.TrimEnd(';') + ";" + colors };
         return new Html($"<nav{wrapper.ToAttributes("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
     }
 
-    private static string SubmenuColors(Block block)
+    private static string NavigationColors(BlockRenderContext context)
     {
-        var text = Color("overlayTextColor", "customOverlayTextColor");
-        var background = Color("overlayBackgroundColor", "customOverlayBackgroundColor");
-        return (text is null ? "" : "--np-navigation-popup-text:" + text + ";") +
-            (background is null ? "" : "--np-navigation-popup-background:" + background + ";");
+        var block = context.Block;
+        return Variable("--np-navigation-text", NavigationColor(block, "textColor", "customTextColor")) +
+            Variable("--np-navigation-background", NavigationColor(block, "backgroundColor", "customBackgroundColor")) +
+            Variable("--np-navigation-popup-text", NavigationColor(block, "overlayTextColor", "customOverlayTextColor")
+                ?? context.Context.GetValueOrDefault(OverlayTextContext) as string) +
+            Variable("--np-navigation-popup-background", NavigationColor(block, "overlayBackgroundColor", "customOverlayBackgroundColor")
+                ?? context.Context.GetValueOrDefault(OverlayBackgroundContext) as string);
 
-        string? Color(string preset, string custom) =>
-            (block.GetString(preset) is { Length: > 0 } slug ? BlockBorder.Color("var:preset|color|" + slug) : null)
-            ?? BlockBorder.Color(BlockElements.StoredColor(block.GetString(custom)));
+        static string Variable(string name, string? value) => value is null ? "" : name + ":" + value + ";";
     }
 
+    private static string? NavigationColor(Block block, string preset, string custom) =>
+        (block.GetString(preset) is { Length: > 0 } slug ? BlockBorder.Color("var:preset|color|" + slug) : null)
+        ?? BlockBorder.Color(BlockElements.StoredColor(block.GetString(custom)));
+
     private const string OverlayContext = "netpress.insideNavigationOverlay";
+    private const string OverlayTextContext = "netpress.navigationOverlayText";
+    private const string OverlayBackgroundContext = "netpress.navigationOverlayBackground";
     internal const string ListItems = "netpress.navigation.listItems";
     internal const string SubmenuVisibility = "netpress.navigation.submenuVisibility";
     internal const string SubmenuIcons = "netpress.navigation.submenuIcons";
@@ -148,7 +155,12 @@ public sealed class NavigationBlock : BlockRenderer
         }
         if (body is null || body.IsEmpty)
             return "";
-        var overlayContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal) { [OverlayContext] = true };
+        var overlayContext = new Dictionary<string, object?>(context.Context, StringComparer.Ordinal)
+        {
+            [OverlayContext] = true,
+            [OverlayTextContext] = NavigationColor(context.Block, "overlayTextColor", "customOverlayTextColor"),
+            [OverlayBackgroundContext] = NavigationColor(context.Block, "overlayBackgroundColor", "customOverlayBackgroundColor"),
+        };
         var result = await renderer.RenderAsync(body, context.Options with { Context = overlayContext }, context.CancellationToken).ConfigureAwait(false);
         return result.Value.Trim();
     }

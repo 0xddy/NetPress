@@ -11,7 +11,7 @@ import { wrapperAttrs } from "../../schema/supports";
 import { borderColor } from "../../schema/border";
 import { isColorSlug } from "../../schema/colors";
 import { flexLayoutClasses, nodeName } from "../../schema/schema";
-import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
+import { addNavigationLink, isSharedNavigation, navigationSubmenuVisibility } from "../navigation-menu";
 import { blockEditingMode } from "../editing-mode";
 import { GROUP_APPEND_EVENT, type GroupAppendRequest } from "../group-appender";
 import { findById } from "../../serialize/ids";
@@ -29,6 +29,8 @@ function paintPopupColors(dom: HTMLElement, node: Node): void {
   const color = (preset: unknown, custom: unknown) =>
     (isColorSlug(preset) ? borderColor(`var:preset|color|${preset}`) : null) ?? borderColor(custom);
   const attrs = node.attrs;
+  dom.style.setProperty("--np-navigation-text", color(attrs.textColor, attrs.customTextColor));
+  dom.style.setProperty("--np-navigation-background", color(attrs.backgroundColor, attrs.customBackgroundColor));
   dom.style.setProperty("--np-navigation-popup-text", color(attrs.overlayTextColor, attrs.customOverlayTextColor));
   dom.style.setProperty("--np-navigation-popup-background", color(attrs.overlayBackgroundColor, attrs.customOverlayBackgroundColor));
   dom.toggleAttribute("data-custom-overlay", Boolean(attrs.overlay));
@@ -190,6 +192,7 @@ export class NavigationMenuView implements NodeView {
       this.paintTrigger();
       this.region?.update(this.node);
       this.dom.dataset.submenuIcon = String(this.node.attrs.showSubmenuIcon !== false);
+      this.dom.dataset.submenuVisibility = navigationSubmenuVisibility(this.node.attrs);
     }
     this.submenuToggle?.setAttribute("aria-label", regionSubmenuLabel(this.node.firstChild?.textContent ?? ""));
     this.contentDOM.dataset.empty = String(this.node.content.size === 0);
@@ -323,7 +326,7 @@ class NavigationPreview {
   }
 
   private prepareSubmenus(): void {
-    for (const list of this.body.querySelectorAll<HTMLElement>(".np-navigation-submenu > .np-navigation__submenu-list")) {
+    for (const list of this.body.querySelectorAll<HTMLElement>(".np-navigation-submenu--interactive > .np-navigation__submenu-list")) {
       const item = list.parentElement!;
       const button = item.querySelector<HTMLButtonElement>(":scope > button.np-navigation__toggle");
       const label = item.querySelector(":scope > .np-navigation-item__content")?.textContent?.trim() ?? "";

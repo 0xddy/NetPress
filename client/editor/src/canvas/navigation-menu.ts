@@ -14,6 +14,12 @@ export function isSharedNavigation(node: Node): boolean {
   return node.type.name === nodeName("core/navigation") && node.attrs.ref != null && node.attrs.npSharedNavigationEditable !== true;
 }
 
+/** 旧版菜单的布尔属性优先，新控件直接写入完整的展示模式。 */
+export function navigationSubmenuVisibility(attrs: Readonly<Record<string, unknown>>) {
+  if (typeof attrs.openSubmenusOnClick === "boolean") return attrs.openSubmenusOnClick ? "click" : "hover";
+  return attrs.submenuVisibility === "click" || attrs.submenuVisibility === "always" ? attrs.submenuVisibility : "hover";
+}
+
 function editableNavigation(doc: Node, pos: number): boolean {
   const $pos = doc.resolve(pos);
   if (isSharedNavigation(doc.nodeAt(pos)!)) return false;

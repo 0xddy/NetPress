@@ -259,7 +259,7 @@
 <tr><td>E-017</td><td>已修待验</td><td>共享阴影预设与边框分组、主题与渲染、公私迁移已接通；集中作者/整站和旧边框/令牌回归通过。</td><td>正式资产后统一核真实宿主的保存重开、主题与窄屏；不是最终页面验收。</td></tr>
 <tr><td>E-045</td><td>已修待验</td><td>八类原生专用作者块及所需术语子块已实现；术语查询最后一项的实体查询、两个起始样式、设置显隐/重置、动态模板、归档继承与公开/私有WXR往返有开发证据。</td><td>整批冻结后统一原生页面/内部按钮/每值历史/保存重开/访客/权限/窄屏对照；共享样式及作者能力归E-037/E-039继续。</td></tr>
 <tr><td>E-018 / E-028</td><td>已修待验</td><td>编辑按键执行前同步原生文字选区；普通相邻列表项首退格合并正文。原实现定向复现-BODY错误拆分，修后按键/一次撤销及受限引用内旧列表编辑通过；另核导航模式和IME合成边界。</td><td>原CtrlEnd→Enter、Home→Backspace事件与保存重开；嵌套项保持既有回退，E-001偶发引用失败仍未关闭。</td></tr>
-<tr><td>E-021</td><td>已修待验</td><td>共享菜单正文未变时不重建投影，保留内部节点与父属性历史映射。原实现同样复现overlay仍never和首段ID变化；修后never/always一次撤销、重做、再撤销完整文档恢复，子项仍同步另一画布且菜单草稿与文章父属性隔离。</td><td>真实宿主父属性操作、共享菜单与文章独立保存重开/访客。</td></tr>
+<tr><td>E-021</td><td>W153 已验收</td><td>共享菜单同步只更新子内容。父属性与子项移动分别进入历史，恢复已存菜单后不再列入保存队列。1440／390px 的文章和页面通过 Off／Always、两引用混合撤销重做与稳定 ID 检查。</td><td>文章、页面和菜单分别保存、重开及匿名读回均通过。另复跑父模板内联菜单与独立目录。<a href="47-twentytwentyfive.html#shared-navigation-history-and-color-fallback">源码和实测</a></td></tr>
 <tr><td>E-030</td><td>已修待验</td><td>宿主dialog.np-picker焦点暂接管时保留来源工具栏。原实现集成夹具复现工具栏卸载；修后视频取消/确认第二ID与URL、保留说明/海报、一次撤销/重做通过。没有修改无关VideoView身份守卫。</td><td>原媒体库真实唯一选择与确认、保存重开/匿名播放，迟到与绑定守卫并入受影响验收。</td></tr>
 <tr><td>E-033</td><td>已修待验</td><td>图库父模式与子图链接使用两个历史事件。既有图库场景扩展逐一比较第一次/第二次undo、两次redo和完整中间文档；原实现一次撤销父模式亦消失，修后符合原生两阶段。</td><td>宿主真实菜单、中间状态、保存重开/访客；不只比较最终树。</td></tr>
 <tr><td>E-034 / E-035</td><td>已修待验</td><td>文字折叠点允许插链接，网址直接插入、站内建议用标题，范围链接不改原字；全局插入器非空Escape关闭回顶部入口，明确清空按钮保留，其它共用搜索默认行为保持。桌面/390px集成验证取消无改动、回焦、快捷键与一次历史；建议标题链单独核一次undo/redo。</td><td>真实宿主焦点/键盘、保存重开及只读场景；已有媒体搜索范围不盲改。</td></tr>
@@ -340,6 +340,7 @@
 <h2 id="pre-verse-import-pending">预格式与诗歌的导入格式边界（H-002已核定为E-024）</h2>
 <p>源码核定：原生preformatted/verse保存为富文本pre；本站<code>HtmlBlockConverter.cs:286–292,972–988</code>将二者转为core/code，并先取TextContent。formattedText只在pre&gt;code且code有子元素时投影，原生pre直接包含strong/em不满足分支；<code>TextBlockTransfer.ImportCode</code>保留字面文字及样式外壳，不从该分支补内部标记。本站CodeBlock本身已有formattedText渲染能力，不能称其完全不支持格式。NP031实际WXR导入已确认吞BR换行及部分行内格式，H-002转E-024；早先静态推断没有当作实际结果，现以四个原生合法输入/存储/编辑器/访客证据为准。八个partial候选的逐项源码语义边界见<code>native-partial-semantic-review-036.json</code>。</p>
 <h2 id="navigation-parent-undo-pending">共享导航父属性单次撤销未恢复（E-021）</h2>
+<p><strong>TT5-W153 已核销。</strong>原 NP026 的入口是正文里引用独立菜单的导航块。当前两宽文章与页面均通过顶栏或画布快捷键的一次父属性撤销，以及先改父块、再从第二引用移动子项的两步历史。恢复已存菜单后保存文章或页面只发各自的 PUT。独立菜单目录另行保存，两引用和匿名页均读回新顺序。<a href="47-twentytwentyfive.html#shared-navigation-history-and-color-fallback">完整验收</a></p>
 <p><strong>已确认本轮代表场景失败，根因待核实／P1。</strong>NP026在API初始化的独立共享导航草稿中，通过真实概览选父块、覆盖菜单切为禁用，overlayMenu从mobile变为never；随后实际点击顶栏撤销，完整树的该父属性仍为never。子菜单首段内部id也变化，性质待核，不据此断言作者内容丢失。证据为<code>navigation-items-evidence-review-026-036.json</code>及原始overlay-never-result完整before/changed/undo模型与截图。此前布局缺入口/选中诊断pending保留，原始EditorState.selection不可得，不虚构选区；尚未判定history映射、共享菜单投影或采集路径影响，不能外推所有导航撤销均失败。集中修复时按原事件核父属性事务、共享子树、一次撤销/重做、保存重开和访客，不用追加撤销或宽松比较掩盖。</p>
 <h2 id="navigation-parent-controls-gap">导航布局、子菜单展开及转换设置入口（E-022）</h2>
 <p><strong>已确认专用控件差异／P2。</strong>原生037/038已实际调整导航项目居中/方向、子菜单点击展开及显示箭头，并逐项撤销/重做/撤销恢复；本站虽登记layout/showSubmenuIcon/submenuVisibility，定义supports没有layout，BlockPanel对navigation全部属性排除通用回退，而NavigationSettingsPanel父分支只提供标签、共享菜单和覆盖层，未提供对应作者控件。源码与原生实际模型见<code>navigation-global-evidence-review-027-037.json</code>。这是可操作入口缺口，不称底层属性或导航渲染全部缺失；原生038垂直方向及空子菜单“转换为链接”已实际修改/历史成立，有子项时禁用的前置亦已观察。本站NavigationSegment只有添加链接/子菜单，generic变换目标仅段落/标题/列表/引用/代码，无法替代子菜单转链接；此专用入口也列本项。集中修复时按实际上下文提供有效布局/展开/箭头控件，并统一验收父子选择、真实菜单行为、一次历史、共享菜单与文章保存隔离、移动覆盖层及访客结果，不仅添加无功能按钮。</p>
@@ -596,6 +597,7 @@
 <p><strong>TT5-W150 补验 S-03／S-07 的画布 WordPress 区块粘贴。</strong>两宽完成 128 对真实剪贴板输入，覆盖区块属性、嵌套、正文选区和列表、代码与按钮。六次保存、重开和匿名读回，另验未知区块、移除锁及迟到响应。<a href="47-twentytwentyfive.html#canvas-wordpress-block-clipboard">源码与验收范围</a></p>
 <p><strong>TT5-W151 补验访客导航。</strong>六种宽度核对正文菜单、默认和自定义覆盖层，包含配色、常开层级、减少动效、页内链接和键盘回焦。<a href="47-twentytwentyfive.html#visitor-navigation-overlay-parity">源码与验收范围</a></p>
 <p><strong>TT5-W152 补齐导航作者配色。</strong>核对原版安装源码、文章与页面及独立菜单模板的样式入口。按同一批次处理侧栏分组、主题色与透明度、清除与组重置、画布配色和对比度。<a href="47-twentytwentyfive.html#navigation-author-color-parity">源码与验收范围</a></p>
+<p><strong>TT5-W153 核销 E-021 并补齐导航子菜单模式和清色回退。</strong>两宽实际验证共享引用、分项存档、悬停／点击／始终展开，以及普通与自定义覆盖层的实际 CSS。<a href="47-twentytwentyfive.html#shared-navigation-history-and-color-fallback">源码与验收范围</a></p>
 <p><strong>TT5-W144 补验区块锚点与访客键盘路径。</strong>两宽通过真实站点编辑器输入数字和中文，原版与本站对空格及片段分隔符的转换一致，保存重开并由匿名页面读回。正文地标的实际焦点及三宽访客验收见 <a href="47-twentytwentyfive.html#visitor-skip-link-and-template-anchors">二〇二五对照台账</a>。</p>
 <p><strong>TT5-W145 补验隐私政策模板和索引后备画布。</strong>隐私页的生效模板与内容编辑器共享选路，专用模板缺失时继续走普通页面。两宽保存重开后由真实访客读回，另验索引画布保存后的搜索入口。<a href="47-twentytwentyfive.html#attachment-privacy-and-index-routes">源码与验收范围</a></p>
 <p><strong>TT5-W142 补验 S-03／S-07 的外部导航块和跨实体选择。</strong>安装版 WordPress 源码与两宽浏览器覆盖外部数据的类型筛选、焦点与选区、页眉归属、粘贴后保存和匿名读回。<a href="47-twentytwentyfive.html#external-navigation-clipboard-and-template-selection">源码与验收范围</a></p>

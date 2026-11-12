@@ -1,9 +1,9 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
-import { redo, undo } from "prosemirror-history";
+import { redo, undo, undoDepth } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
-import type { BlockTree } from "@netpress/editor-sdk";
+import { __, type BlockTree } from "@netpress/editor-sdk";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
@@ -92,7 +92,7 @@ it("共享菜单父属性一次撤销保留投影ID，子项编辑仍同步另�
   manager.drafts.set(41, {
     record: { id: 41, title: "共享菜单", body, version: 1, status: "published" },
     body,
-    saved: JSON.stringify(body),
+    saved: body,
     publishPending: false,
   });
   const scenes = ["nav-a", "nav-b"].map((id) =>
@@ -214,7 +214,7 @@ it("子菜单侧栏更新真实首段富文本并保留子树、链接元数据�
   expect(tree().blocks[0]!.children![0]!.attrs?.url).toBe("/old");
 });
 
-it("绑定 URL 保留回退；父导航的名称与覆盖设置支持键盘、撤销及保存重载", async () => {
+it("父导航用单选设置覆盖层与子菜单，兼容旧属性并支持撤销和保存重载", async () => {
   const { canvas, ui, input, tree, select } = setup(
     {
       v: 1,
@@ -222,13 +222,19 @@ it("绑定 URL 保留回退；父导航的名称与覆盖设置支持键盘、�
         {
           id: "nav",
           type: "core/navigation",
-          attrs: { ariaLabel: "主菜单" },
+          attrs: { ariaLabel: "主菜单", openSubmenusOnClick: true },
           children: [
             {
               id: "link",
               type: "core/navigation-link",
               attrs: { label: "<em>栏目</em>", url: "/fallback" },
               bindings: { url: { source: "core/content", args: { key: "url" } } },
+            },
+            {
+              id: "submenu",
+              type: "core/navigation-submenu",
+              attrs: { label: "专题", url: "/topics" },
+              children: [{ id: "child", type: "core/navigation-link", attrs: { label: "子项", url: "/topics/child" } }],
             },
           ],
         },
@@ -283,25 +289,85 @@ it("绑定 URL 保留回退；父导航的名称与覆盖设置支持键盘、�
     redo(canvas.view.state, canvas.view.dispatch);
   });
   expect(option("never").getAttribute("aria-checked")).toBe("true");
-  // 父布局与子菜单开关写入真实属性，作者预览的展开不产生历史。
-  const direction = ui.querySelector<HTMLElement>('[id$="-orientation-label"]')?.parentElement;
-  expect(direction).not.toBeNull();
-  act(() => direction!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]!.click());
-  expect(tree().blocks[0]!.attrs?.layout).toMatchObject({ type: "flex", orientation: "vertical" });
+  const submenuOptions = (panel = ui) =>
+    [...panel.querySelectorAll<HTMLButtonElement>('.npe-navigation-submenus [role="radio"]')];
+  const submenuOption = (value: string) => submenuOptions().find((button) => button.dataset.value === value)!;
+  const selectedSubmenu = (panel = ui) =>
+    submenuOptions(panel).find((button) => button.getAttribute("aria-checked") === "true")?.dataset.value;
+  const arrow = () => ui.querySelector<HTMLInputElement>("#npe-nav-showSubmenuIcon")!;
+  const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+  const nav = () => canvas.view.dom.querySelector<HTMLElement>("nav")!;
+  expect(submenuOptions().map((button) => button.textContent)).toEqual([
+    __("Navigation.SubmenuHover"), __("Navigation.SubmenuClick"),
+  ]);
+  expect(selectedSubmenu()).toBe("click");
+  expect(attrs().openSubmenusOnClick).toBe(true);
+  expect(arrow().checked).toBe(true);
+  expect(arrow().disabled).toBe(true);
+
+  act(() => submenuOption("hover").click());
+  expect(selectedSubmenu()).toBe("hover");
+  expect(attrs()).toMatchObject({ submenuVisibility: "hover", openSubmenusOnClick: null });
+  expect(arrow().disabled).toBe(false);
+  act(() => arrow().click());
+  expect(attrs().showSubmenuIcon).toBe(false);
+  expect(nav().dataset.submenuIcon).toBe("false");
+  act(() => submenuOption("click").click());
+  expect(selectedSubmenu()).toBe("click");
+  expect(attrs()).toMatchObject({ submenuVisibility: "click", openSubmenusOnClick: null, showSubmenuIcon: true });
+  expect(arrow().checked).toBe(true);
+  expect(arrow().disabled).toBe(true);
+  expect(nav().dataset.submenuIcon).toBe("true");
+  const beforeDisabledArrow = undoDepth(canvas.view.state);
+  act(() => arrow().click());
+  expect(undoDepth(canvas.view.state)).toBe(beforeDisabledArrow);
+  expect(attrs().showSubmenuIcon).toBe(true);
+
+  const direction = (index: number) =>
+    ui.querySelector<HTMLElement>('[id$="-orientation-label"]')!.parentElement!
+      .querySelectorAll<HTMLButtonElement>('[role="radio"]')[index]!;
+  act(() => direction(1).click());
+  expect(attrs().layout).toMatchObject({ type: "flex", orientation: "vertical" });
   const list = canvas.view.dom.querySelector<HTMLElement>("nav > .npe-navigation-items")!;
   expect(list.classList.contains("is-vertical")).toBe(true);
-  expect(canvas.view.dom.querySelector("nav")!.classList.contains("is-layout-flex")).toBe(false);
-  act(() => ui.querySelector<HTMLInputElement>("#npe-nav-showSubmenuIcon")!.click());
-  expect(tree().blocks[0]!.attrs?.showSubmenuIcon).toBe(false);
-  act(() => ui.querySelector<HTMLInputElement>("#npe-nav-openSubmenusOnClick")!.click());
-  expect(tree().blocks[0]!.attrs).toMatchObject({ submenuVisibility: "click", openSubmenusOnClick: true });
+  expect(nav().classList.contains("is-layout-flex")).toBe(false);
+  expect(submenuOption("always").textContent).toBe(__("Navigation.OverlayAlways"));
+  act(() => submenuOption("always").click());
+  expect(selectedSubmenu()).toBe("always");
+  expect(attrs()).toMatchObject({ submenuVisibility: "always", openSubmenusOnClick: null, showSubmenuIcon: false });
+  expect(arrow().checked).toBe(false);
+  expect(arrow().disabled).toBe(true);
+  expect(nav().dataset.submenuIcon).toBe("false");
+
+  // 横排回退的布局、展示方式和箭头必须在同一个历史步骤内。
+  const vertical = tree();
+  const beforeHorizontal = undoDepth(canvas.view.state);
+  act(() => direction(0).click());
+  expect(undoDepth(canvas.view.state)).toBe(beforeHorizontal + 1);
+  expect(submenuOptions().map((button) => button.dataset.value)).toEqual(["hover", "click"]);
+  expect(selectedSubmenu()).toBe("hover");
+  expect(attrs()).toMatchObject({ submenuVisibility: "hover", openSubmenusOnClick: null, showSubmenuIcon: true });
+  expect(list.classList.contains("is-vertical")).toBe(false);
+  expect(arrow().checked).toBe(true);
+  expect(arrow().disabled).toBe(false);
+  expect(nav().dataset.submenuIcon).toBe("true");
+  act(() => { expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); });
+  expect(tree()).toEqual(vertical);
+  expect(selectedSubmenu()).toBe("always");
+  expect(nav().dataset.submenuIcon).toBe("false");
+  act(() => { expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true); });
+  expect(selectedSubmenu()).toBe("hover");
+  expect(nav().dataset.submenuIcon).toBe("true");
+
   act(() => option("always").click());
   const preview = () => canvas.view.dom.querySelector<HTMLElement>(".npe-navigation-trigger-preview")!;
   const trigger = () => preview().querySelector<HTMLButtonElement>(".npe-navigation-trigger-preview__toggle")!;
   const beforePreview = tree();
+  const beforePreviewDepth = undoDepth(canvas.view.state);
   act(() => trigger().click());
   expect(trigger().getAttribute("aria-expanded")).toBe("true");
   expect(tree()).toEqual(beforePreview);
+  expect(undoDepth(canvas.view.state)).toBe(beforePreviewDepth);
   act(() => preview().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   expect(tree().blocks[0]!.attrs?.hasIcon).toBe(false);
   act(() => preview().querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]!.click());
@@ -322,6 +388,13 @@ it("绑定 URL 保留回退；父导航的名称与覆盖设置支持键盘、�
   expect(reloaded.ui.querySelector('[data-value="never"]')!.getAttribute("aria-checked")).toBe(
     "true",
   );
+  expect(selectedSubmenu(reloaded.ui)).toBe("hover");
+  const legacy = setup({ v: 1, blocks: [
+    { ...saved.blocks[0]!, attrs: {
+      ...saved.blocks[0]!.attrs, submenuVisibility: "click", openSubmenusOnClick: false,
+    } },
+  ] }, "nav");
+  expect(selectedSubmenu(legacy.ui)).toBe("hover");
   act(() => {
     canvas.view.setProps({ editable: () => false });
     select("nav");

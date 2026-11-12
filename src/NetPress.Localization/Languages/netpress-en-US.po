@@ -25904,8 +25904,20 @@ msgid "Navigation.ShowSubmenuIcon"
 msgstr "Show arrow"
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx
-msgid "Navigation.OpenSubmenusOnClick"
-msgstr "Open on Click"
+msgid "Navigation.SubmenuVisibility"
+msgstr "Submenu Visibility"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.SubmenuHover"
+msgstr "Hover"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.SubmenuClick"
+msgstr "Click"
+
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+msgid "Navigation.SubmenuAccessibilityWarning"
+msgstr "The current menu options reduce keyboard accessibility. Enable the arrow or open submenus on click."
 
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx
 msgid "Navigation.ConvertToLink"

@@ -44,8 +44,8 @@
 
 .npe-doc .npe-navigation:not([data-region-navigation="open"])
   .npe-navigation-submenu > .npe-navigation-items > :not(:first-child) {
-  background-color: var(--np-navigation-popup-background, transparent);
-  color: var(--np-navigation-popup-text, inherit);
+  background-color: var(--np-navigation-popup-background, var(--np-navigation-background, transparent));
+  color: var(--np-navigation-popup-text, var(--np-navigation-text, inherit));
 }
 
 .npe-doc .npe-navigation-appender {
@@ -64,7 +64,7 @@
   display: none;
 }
 
-.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-region-submenu-toggle {
+.npe-doc .npe-navigation[data-region-navigation="inline"]:not([data-submenu-visibility="always"]) .npe-region-submenu-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -104,8 +104,8 @@
 }
 
 /* 装饰同步显示直接选中的后代，随后节点视图更新按钮的 aria-expanded。 */
-.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-items > :not(:first-child):not(.npe-selected, .ProseMirror-selectednode, .npe-multi, :has(.npe-selected, .ProseMirror-selectednode, .npe-multi)),
-.npe-doc .npe-navigation[data-region-navigation="inline"] .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-appender {
+.npe-doc .npe-navigation[data-region-navigation="inline"]:not([data-submenu-visibility="always"]) .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-items > :not(:first-child):not(.npe-selected, .ProseMirror-selectednode, .npe-multi, :has(.npe-selected, .ProseMirror-selectednode, .npe-multi)),
+.npe-doc .npe-navigation[data-region-navigation="inline"]:not([data-submenu-visibility="always"]) .npe-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .npe-navigation-appender {
   display: none;
 }
 
@@ -118,15 +118,15 @@
   white-space: normal;
 }
 
-.npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation__submenu-list {
+.npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation-submenu--interactive > .np-navigation__submenu-list {
   position: absolute;
   z-index: var(--npa-wp-z-raised);
   inset-block-start: 100%;
   inset-inline-start: 0;
   min-width: 12rem;
   padding: 0.5rem 1rem;
-  background: var(--np-navigation-popup-background, var(--np-color-base, var(--npa-wp-surface)));
-  color: var(--np-navigation-popup-text, var(--np-color-contrast, var(--npa-wp-canvas-text)));
+  background: var(--np-navigation-popup-background, var(--np-navigation-background, var(--np-color-base, var(--npa-wp-surface))));
+  color: var(--np-navigation-popup-text, var(--np-navigation-text, var(--np-color-contrast, var(--npa-wp-canvas-text))));
 }
 
 .npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .np-navigation__submenu-list {
@@ -207,14 +207,14 @@
   padding: 1rem var(--npe-root-padding, 30px);
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--np-color-base, var(--npa-wp-surface));
-  color: var(--np-color-contrast, var(--npa-wp-canvas-text));
+  background: var(--np-navigation-background, var(--np-color-base, var(--npa-wp-surface)));
+  color: var(--np-navigation-text, var(--np-color-contrast, var(--npa-wp-canvas-text)));
   box-shadow: var(--npa-wp-shadow-frame);
 }
 
 .npe-navigation:not([data-custom-overlay]) > .npe-region-navigation-panel[role="dialog"] {
-  background: var(--np-navigation-popup-background, var(--np-color-base, var(--npa-wp-surface)));
-  color: var(--np-navigation-popup-text, var(--np-color-contrast, var(--npa-wp-canvas-text)));
+  background: var(--np-navigation-popup-background, var(--np-navigation-background, var(--np-color-base, var(--npa-wp-surface))));
+  color: var(--np-navigation-popup-text, var(--np-navigation-text, var(--np-color-contrast, var(--npa-wp-canvas-text))));
 }
 
 .npe-doc .npe-navigation > .npe-region-navigation-panel[role="dialog"] :is(.npe-navigation-items, .np-navigation__list) {

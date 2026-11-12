@@ -4962,7 +4962,7 @@ it("导航检查器分开布局设置与四项颜色，切换覆盖层后可独�
     await flush();
     expect(tab("settings").getAttribute("aria-selected")).toBe("true");
     expect(ui.querySelector(".npe-layout h2")?.textContent).toBe(__("LayoutPanel.Layout"));
-    expect(ui.querySelector('input[id$="-showSubmenuIcon"]')).not.toBeNull();
+    expect(ui.querySelector('.npe-navigation-submenus, input[id$="-showSubmenuIcon"]')).toBeNull();
     expect(ui.querySelector(".npe-navigation-overlay")).not.toBeNull();
     expect(colorGroups()).toHaveLength(0);
 
