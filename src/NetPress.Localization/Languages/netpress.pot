@@ -3776,7 +3776,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:458
+#: client/editor/src/app/mount.ts:461
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:186
 #: client/editor/src/canvas/views/navigation-menu.ts:289
@@ -8592,8 +8592,8 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:296
 #: client/editor/src/canvas/views/embed.ts:566
 #: client/editor/src/canvas/views/embed.ts:605
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:631
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:642
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:643
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:654
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -10449,7 +10449,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:350
+#: client/editor/src/app/mount.ts:353
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -15115,7 +15115,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:540
+#: client/editor/src/app/mount.ts:543
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15489,12 +15489,12 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:451
+#: client/editor/src/app/mount.ts:454
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:311
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:233
-#: client/editor/src/app/workspace-template-part.ts:110
+#: client/editor/src/app/workspace-template-part.ts:151
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
@@ -19222,11 +19222,11 @@ msgstr ""
 msgid "Preformatted.Title"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:295
+#: client/editor-sdk/src/preview.tsx:311
 msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:232
+#: client/editor-sdk/src/preview.tsx:248
 #: client/editor/src/canvas/views/bindings.ts:550
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:307
@@ -19236,16 +19236,16 @@ msgstr ""
 msgid "Preview.PreviewFailed"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:153
+#: client/editor-sdk/src/preview.tsx:164
 msgid "Preview.PreviewFailedHTTP"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:287
+#: client/editor-sdk/src/preview.tsx:303
 #: client/editor/src/canvas/views/breadcrumbs.tsx:22
 msgid "Preview.RenderingPreview"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:279
+#: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
 #: client/editor/src/canvas/views/bindings.ts:551
 #: client/editor/src/canvas/views/categories.ts:181
@@ -19267,7 +19267,7 @@ msgstr ""
 msgid "Preview.Retry"
 msgstr ""
 
-#: client/editor-sdk/src/preview.tsx:265
+#: client/editor-sdk/src/preview.tsx:281
 msgid "Preview.ThisBlock"
 msgstr ""
 
@@ -21071,7 +21071,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:465
+#: client/editor/src/app/mount.ts:468
 #: client/editor/src/app/sidebar/post/rows.tsx:470
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:454
@@ -21913,7 +21913,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:347
+#: client/editor/src/app/mount.ts:350
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22125,7 +22125,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:479
+#: client/editor/src/app/mount.ts:482
 #: client/editor/src/schema/definitions.ts:1810
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -22303,7 +22303,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:579
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:591
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -22371,7 +22371,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:658
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:670
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -22383,12 +22383,12 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:626
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:638
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:631
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:642
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:643
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:654
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 
@@ -22409,7 +22409,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:472
+#: client/editor/src/app/mount.ts:475
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22433,7 +22433,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:473
+#: client/editor/src/app/mount.ts:476
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -23167,7 +23167,7 @@ msgid "SiteOptions.HowLongToKeep"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:366
-#: src/NetPress.Theming/ThemeTemplateParts.cs:60
+#: src/NetPress.Theming/ThemeTemplateParts.cs:66
 msgid "SiteOptions.PrivacyPolicy"
 msgstr ""
 
@@ -24295,7 +24295,7 @@ msgstr ""
 #: client/editor/src/app/navigation-overlays.ts:408
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
-#: client/editor/src/app/workspace-template-part.ts:93
+#: client/editor/src/app/workspace-template-part.ts:126
 #: client/editor/src/revisions/TemplateRevisionView.tsx:63
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""
@@ -24309,7 +24309,7 @@ msgstr ""
 #: client/editor/src/app/navigation-overlays.ts:446
 #: client/editor/src/app/navigation-overlays.ts:476
 #: client/editor/src/app/navigation-overlays.ts:518
-#: client/editor/src/app/workspace-template-part.ts:115
+#: client/editor/src/app/workspace-template-part.ts:156
 msgid "TemplateWorkbench.PartConflict"
 msgstr ""
 

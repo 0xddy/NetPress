@@ -43,7 +43,7 @@ import { createUiStore } from "./ui";
 import { navigationOverlays } from "./navigation-overlays";
 import { isPublished } from "./actions";
 import { setTemplatePartContentOnly } from "../canvas/editing-mode";
-import { loadWorkspaceTemplatePart, workspaceSiteServices, workspaceTemplatePart } from "./workspace-template-part";
+import { loadWorkspaceTemplatePart, workspaceSiteServices, workspaceTemplatePart, workspaceTemplatePartPreviews } from "./workspace-template-part";
 import { connectWorkspaceNavigation } from "./workspace-navigation";
 import { isWorkspaceUrl, notifyWorkspace, registerWorkspaceSource, type WorkspaceChange } from "../../../site-workspace";
 
@@ -85,7 +85,10 @@ export function startApp(
   let activeElement: HTMLElement | null = null;
   const content = data.region ? { id: null, type: null } : { id: record.id, type: data.type.name };
   const media = sharedTemplatePart?.canvas.media ?? createMediaService(context, undefined, record.id, data.site.imageDefaultSize);
-  const plugins = createPluginSupport(context, content, bindingEditors);
+  const plugins = {
+    ...createPluginSupport(context, content, bindingEditors),
+    ...(workspace && data.region?.parts?.length && { templatePartPreviews: workspaceTemplatePartPreviews(context, data.region.parts) }),
+  };
   const refreshMediaPreview = () => plugins.preview.invalidate?.();
   if (!sharedTemplatePart) media.changes?.addEventListener("change", refreshMediaPreview);
   if (data.region) plugins.preview.setContext?.({

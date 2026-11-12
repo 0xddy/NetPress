@@ -48,6 +48,12 @@ internal sealed class ThemeTemplateParts(ThemeRuntime runtime, RegionStore regio
         {
             return null;
         }
+        if (context.Options.Preview &&
+            context.Context.GetValueOrDefault(BlockContextKeys.TemplatePartDraft) is KeyValuePair<string, BlockTree> draft &&
+            draft.Key == name)
+        {
+            tree = draft.Value;
+        }
         var html = tree is null ? Html.Empty : await context.RenderContentAsync(tree, new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             [ChainKey] = (string[])[.. chain, name],

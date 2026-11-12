@@ -183,6 +183,9 @@ public static class BlockContextKeys
     /// <summary>以只读样板缩略图投影动态块的编辑占位（<see langword="bool"/>）。</summary>
     public const string PatternThumbnail = "netpress.patternThumbnail";
 
+    /// <summary>本次编辑器预览的部件名称及正文（<see cref="KeyValuePair{TKey,TValue}"/>，键为 <see langword="string"/>，值为 <see cref="BlockTree"/>）。</summary>
+    public const string TemplatePartDraft = "netpress.templatePartDraft";
+
     /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
     public const string TermQuery = "termQuery";
 

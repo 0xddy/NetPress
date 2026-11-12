@@ -3,7 +3,7 @@
  * 节点视图只做「这一块怎么画、空态 / 上传中 / 找不到怎么显示、块内的按钮做什么」；
  * 改文档一律走 view.dispatch（setNodeMarkup / delete），不自己攒状态。
  */
-import type { BlockEditContext, PreviewClient } from "@netpress/editor-sdk";
+import type { BlockEditContext, PreviewClient, PreviewTemplatePart } from "@netpress/editor-sdk";
 import type { NodeViewConstructor } from "prosemirror-view";
 import type { MediaService } from "../../media/service";
 import type { SiteIdentityStore } from "../../site-identity";
@@ -14,12 +14,18 @@ import type { PostDiscussionEditor } from "../../post-discussion";
 import type { RelatedDiscussions } from "../../related-discussions";
 import type { createBindingModules } from "../../plugins/binding-modules";
 
+export interface TemplatePartPreviews {
+  get(slug: string): PreviewTemplatePart | undefined;
+  subscribe(slug: string, listener: () => void): (() => void) | undefined;
+}
+
 /** 插件区块要的三样：服务端预览客户端、编辑模块注册表、给编辑模块看的宿主信息。没有宿主（验证页、测试）时没有。 */
 export interface PluginSupport {
   readonly bindingModules?: ReturnType<typeof createBindingModules>;
   readonly preview: PreviewClient;
   readonly modules: ModuleRegistry;
   readonly host: BlockEditContext;
+  readonly templatePartPreviews?: TemplatePartPreviews;
 }
 
 /** 节点视图拿到的依赖。 */

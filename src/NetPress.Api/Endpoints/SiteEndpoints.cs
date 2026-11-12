@@ -551,8 +551,20 @@ public static class SiteEndpoints
             };
         }
 
-        var options = new BlockRenderOptions { Preview = true, Context = context };
         var clean = new SanitizeContext(await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken)) { AllowCustomCss = true };
+        if (body.Context?.TemplatePartDraft is { } part)
+        {
+            if (part is not { Slug: { Length: > 0 and <= 240 } slug, Body: { } draft })
+                return Results.BadRequest();
+            if (!await checker.HasAsync(http.User, Capabilities.SiteThemes, cancellationToken))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            context = new Dictionary<string, object?>(context, StringComparer.Ordinal)
+            {
+                [BlockContextKeys.TemplatePartDraft] = KeyValuePair.Create(slug, sanitizer.Sanitize(draft, clean)),
+            };
+        }
+
+        var options = new BlockRenderOptions { Preview = true, Context = context };
         if (body.Block is { } block)
         {
             var sanitized = sanitizer.Sanitize(new BlockTree { Blocks = [block] }, clean);

@@ -167,6 +167,29 @@ describe("服务端预览客户端", () => {
     expect((await client.render(block)).html).toBe("ok");
     expect(calls).toHaveLength(2);
   });
+
+  it("共享部件的空草稿和保存版本分别刷新对应预览", async () => {
+    let html = "已发布";
+    const { fetcher, calls } = fakeFetch(() => Response.json({ html }));
+    const client = createPreviewClient({ apiBase: "/api/v1", csrf: CSRF, fetcher });
+    const part = { id: "header-ref", type: "core/template-part", attrs: { slug: "header" } };
+    const other = { id: "paragraph", type: "core/paragraph", attrs: { text: "独立预览" } };
+    await client.render(part);
+    const independent = await client.render(other);
+
+    html = "空草稿";
+    const draft = { v: 1 as const, blocks: [] };
+    expect((await client.render(part, undefined, undefined, { slug: "header", revision: 1, body: draft })).html).toBe(html);
+    expect(calls[2]).toMatchObject({ context: { templatePartDraft: { slug: "header", body: draft } } });
+
+    html = "新发布版本";
+    const published = { slug: "header", revision: 2 };
+    expect((await client.render(part, undefined, undefined, published)).html).toBe(html);
+    expect((calls[3] as { context: object }).context).not.toHaveProperty("templatePartDraft");
+    expect((await client.render(part, undefined, undefined, published)).html).toBe(html);
+    expect(await client.render(other)).toBe(independent);
+    expect(calls).toHaveLength(4);
+  });
 });
 
 describe("useServerPreview + ServerPreview", () => {

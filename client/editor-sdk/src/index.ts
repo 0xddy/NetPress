@@ -26,6 +26,7 @@ export type {
   PreviewClientOptions,
   PreviewContext,
   PreviewResult,
+  PreviewTemplatePart,
   ServerPreviewProps,
   ServerPreviewState,
 } from "./preview.js";

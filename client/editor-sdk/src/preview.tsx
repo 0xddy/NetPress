@@ -34,13 +34,20 @@ export function PreviewStyles({ styles }: { readonly styles?: readonly string[] 
 
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
 export interface PreviewClient {
-  render(block: Block, signal?: AbortSignal, safeHtml?: boolean): Promise<PreviewResult>;
+  render(block: Block, signal?: AbortSignal, safeHtml?: boolean, templatePart?: PreviewTemplatePart): Promise<PreviewResult>;
   /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
   setContext?(context: PreviewContext): void;
   getContext?(): PreviewContext;
   /** 媒体等服务端派生数据改变后，清空结果并刷新当前预览。 */
   invalidate?(): void;
   subscribe?(listener: () => void): () => void;
+}
+
+/** 部件的画布快照；revision 区分同一引用在草稿、发布和重新加载后的输出。 */
+export interface PreviewTemplatePart {
+  readonly slug: string;
+  readonly revision: number;
+  readonly body?: BlockTree | undefined;
 }
 
 /** 服务端预览的文章上下文；draft 只参与渲染，不保存。 */
@@ -100,7 +107,7 @@ export const nullPreviewClient: PreviewClient = {
 /** 建预览客户端。 */
 export function createPreviewClient(options: PreviewClientOptions): PreviewClient {
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cache = new Map<string, PreviewResult>();
+  const cache = new Map<string, { readonly revision: number | undefined; readonly result: PreviewResult }>();
   let context: PreviewContext = {
     contentId: options.contentId ?? null,
     contentType: options.contentType ?? null,
@@ -127,10 +134,11 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    render(block, signal, safeHtml) {
-      const key = (safeHtml ? "safe:" : "") + previewKey(block);
+    render(block, signal, safeHtml, templatePart) {
+      const key = (safeHtml ? "safe:" : "") + previewKey(block) + (templatePart ? `:${templatePart.slug}` : "");
       const cached = cache.get(key);
-      if (cached) return Promise.resolve(cached);
+      const revision = templatePart?.revision;
+      if (cached && cached.revision === revision) return Promise.resolve(cached.result);
       const requestedContext = contextKey;
       const requestedGeneration = generation;
       const pending = (async (): Promise<PreviewResult> => {
@@ -145,7 +153,10 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           body: JSON.stringify({
             block,
             safeHtml,
-            context: { contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft },
+            context: {
+              contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft,
+              ...(templatePart?.body && { templatePartDraft: { slug: templatePart.slug, body: templatePart.body } }),
+            },
           }),
           ...(signal ? { signal } : {}),
         });
@@ -163,7 +174,8 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           ...(body.styles?.length ? { styles: body.styles } : {}),
           ...(body.bindingValues?.length ? { bindingValues: body.bindingValues } : {}),
         };
-        if (requestedContext === contextKey && requestedGeneration === generation && !signal?.aborted) cache.set(key, result);
+        if (requestedContext === contextKey && requestedGeneration === generation && !signal?.aborted)
+          cache.set(key, { revision, result });
         return result;
       })();
       // 只缓存完成的结果：两个相同区块各自拥有取消令牌，卸载一个不会取消另一个。
@@ -192,6 +204,7 @@ export function useServerPreview(
   client: PreviewClient,
   block: Block,
   debounceMs: number = PREVIEW_DEBOUNCE,
+  templatePart?: PreviewTemplatePart,
 ): ServerPreviewState {
   const key = previewKey(block);
   const [state, setState] = useState<{
@@ -214,7 +227,10 @@ export function useServerPreview(
     const run = () => {
       timer = null;
       setState((s) => ({ ...s, loading: true, error: null }));
-      client.render(latest.current, controller.signal).then(
+      const response = templatePart
+        ? client.render(latest.current, controller.signal, undefined, templatePart)
+        : client.render(latest.current, controller.signal);
+      response.then(
         (result) => {
           if (controller.signal.aborted) return;
           setState({
@@ -245,7 +261,7 @@ export function useServerPreview(
       if (timer !== null) clearTimeout(timer);
       controller.abort();
     };
-  }, [client, key, attempt, contextVersion, debounceMs]);
+  }, [client, key, attempt, contextVersion, debounceMs, templatePart]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, refresh };

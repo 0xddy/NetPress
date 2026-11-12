@@ -1322,6 +1322,19 @@ public sealed class BlockRenderContextRequest
 
     /// <summary>编辑器尚未保存的内容快照；只用于本次预览，不写入存储。</summary>
     public BlockPreviewContentRequest? Draft { get; set; }
+
+    /// <summary>编辑器尚未保存的模板部件快照；只用于本次预览。</summary>
+    public BlockPreviewTemplatePartRequest? TemplatePartDraft { get; set; }
+}
+
+/// <summary>按引用名称投影模板部件的草稿。</summary>
+public sealed class BlockPreviewTemplatePartRequest
+{
+    /// <summary>当前主题部件的引用名。</summary>
+    public string? Slug { get; set; }
+
+    /// <summary>共享部件当前的区块树。</summary>
+    public BlockTree? Body { get; set; }
 }
 
 /// <summary>预览使用的编辑中内容；标题、摘要和字段是当前完整值，正文不给时使用已保存的正文。</summary>

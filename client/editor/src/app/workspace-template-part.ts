@@ -1,9 +1,10 @@
-import { __ } from "@netpress/editor-sdk";
+import { __, type BlockTree, type PreviewTemplatePart } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import type { Transaction } from "prosemirror-state";
 import { notifyWorkspace, registerWorkspaceChange, siteWorkspace } from "../../../site-workspace";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { PluginSupport } from "../canvas/views";
+import type { TemplatePartPreviews } from "../canvas/views/types";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks } from "../canvas/hooked";
 import { isFieldEditOnly } from "../bindings/field-edits";
@@ -16,7 +17,7 @@ import { RelatedDiscussions } from "../related-discussions";
 import type { BlockDefinition } from "../schema/definitions";
 import { SiteIdentityStore } from "../site-identity";
 import { createAnnouncer } from "../ui/announce";
-import type { RegionInfo } from "./data";
+import type { RegionInfo, TemplatePartInfo } from "./data";
 import type { NavigationOverlays } from "./navigation-overlays";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
@@ -29,6 +30,7 @@ interface WorkspaceSiteServices {
 const services = new WeakMap<Workspace, Map<string, WorkspaceSiteServices>>();
 const scope = (context: MountContext) => JSON.stringify([context.apiBase, context.user.id]);
 const key = (context: MountContext, path: string) => JSON.stringify([context.apiBase, context.user.id, path, null]);
+const previewEvent = (partKey: string) => `template-part-preview:${partKey}`;
 
 interface PartCanvasOptions {
   readonly definitions: readonly BlockDefinition[];
@@ -50,6 +52,25 @@ export function workspaceSiteServices(context: MountContext): WorkspaceSiteServi
   return store;
 }
 
+/** 被动引用跟随实体的正文和保存版本，即使当前画布未打开该部件。 */
+export function workspaceTemplatePartPreviews(context: MountContext, parts: readonly TemplatePartInfo[]): TemplatePartPreviews {
+  const workspace = siteWorkspace();
+  const keys = new Map(parts.map(part => [part.name, key(context, part.apiPath)]));
+  return {
+    get(slug) {
+      const partKey = keys.get(slug);
+      return partKey ? documents.get(workspace)?.get(partKey)?.preview : undefined;
+    },
+    subscribe(slug, listener) {
+      const partKey = keys.get(slug);
+      if (!partKey) return undefined;
+      const event = previewEvent(partKey);
+      workspace.events.addEventListener(event, listener);
+      return () => workspace.events.removeEventListener(event, listener);
+    },
+  };
+}
+
 /** 同一个部件在模板和独立编辑器中使用同一文档、历史和保存版本。 */
 export class WorkspaceTemplatePart {
   readonly host = document.createElement("div");
@@ -57,6 +78,9 @@ export class WorkspaceTemplatePart {
   readonly post: RegionStore;
   private readonly listeners = new Set<(transaction: Transaction) => void>();
   private readonly linked = new Map<NavigationOverlays, () => boolean>();
+  private previewSnapshot: PreviewTemplatePart | undefined;
+
+  get preview(): PreviewTemplatePart | undefined { return this.previewSnapshot; }
 
   constructor(context: MountContext, region: RegionInfo, initial: RegionRecord, options: PartCanvasOptions) {
     const { definitions } = options;
@@ -65,6 +89,11 @@ export class WorkspaceTemplatePart {
       templateSlug: region.templateSlug ?? region.name });
     const known = new Map(definitions.map(definition => [definition.name, definition]));
     const media = createMediaService(context, undefined, null, options.imageDefaultSize);
+    const event = previewEvent(key(context, region.apiPath));
+    const publishPreview = (body?: BlockTree) => {
+      this.previewSnapshot = { slug: region.name, revision: (this.previewSnapshot?.revision ?? 0) + 1, body };
+      siteWorkspace().events.dispatchEvent(new Event(event));
+    };
     media.changes?.addEventListener("change", () => plugins.preview.invalidate?.());
     this.canvas = createCanvas(this.host, {
       isIsolatedEditor: true,
@@ -79,8 +108,12 @@ export class WorkspaceTemplatePart {
       ...workspaceSiteServices(context),
       announce: createAnnouncer(this.host).announce,
       onTransaction: (transaction) => {
-        if (this.post && transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(this.canvas.codec, transaction))
-          this.post.markBodyChanged(this.canvas.getTree());
+        if (this.post && transaction.docChanged && !isFieldEditOnly(transaction) && !isNavigationMenuOnly(this.canvas.codec, transaction)) {
+          const body = this.canvas.getTree();
+          this.post.markBodyChanged(body);
+          if (this.post.get().bodyDirty) publishPreview(body);
+          else if (this.previewSnapshot?.body) publishPreview();
+        }
         for (const listener of this.listeners) listener(transaction);
       },
     });
@@ -97,7 +130,15 @@ export class WorkspaceTemplatePart {
         return result;
       },
     };
-    this.post.subscribe(notifyWorkspace);
+    let lastSaved = this.post.get().record;
+    this.post.subscribe(() => {
+      const { record, bodyDirty } = this.post.get();
+      if (record !== lastSaved) {
+        lastSaved = record;
+        publishPreview(bodyDirty ? this.canvas.getTree() : undefined);
+      }
+      notifyWorkspace();
+    });
     let pendingHtml = false;
     this.subscribe(() => {
       const next = hasPendingHtml(canvas.view.state);

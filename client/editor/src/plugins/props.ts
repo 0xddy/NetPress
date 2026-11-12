@@ -11,12 +11,13 @@ import {
 } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
 import { h } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { BlockDefinition } from "../schema/definitions";
 import { blockOf, type Codec } from "../serialize/json";
 import { bindingsOf } from "../bindings/service";
-import type { PluginSupport } from "../canvas/views/types";
+import type { PluginSupport, TemplatePartPreviews } from "../canvas/views/types";
 import { nodeName } from "../schema/schema";
 import {
   queryContext,
@@ -48,8 +49,15 @@ function PreviewOf(props: {
   readonly emptyText?: string | undefined;
   readonly initialHtml?: string | undefined;
   readonly query?: QueryContext | null | undefined;
+  readonly partPreviews?: TemplatePartPreviews | undefined;
+  readonly partSlug?: string | undefined;
 }) {
-  const state = useServerPreview(props.client, props.block);
+  const { partPreviews, partSlug } = props;
+  const [, setRevision] = useState(0);
+  useLayoutEffect(() => partSlug ? partPreviews?.subscribe(partSlug, () => setRevision(revision => revision + 1)) : undefined,
+    [partPreviews, partSlug]);
+  const part = partSlug ? partPreviews?.get(partSlug) : undefined;
+  const state = useServerPreview(props.client, props.block, undefined, part);
   const items =
     props.query && state.html !== null ? queryContextItems(state.html, props.query) : null;
   const preview = items
@@ -126,6 +134,8 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
         title: definition.title,
         emptyText: options.emptyText,
         initialHtml: options.initialHtml,
+        partPreviews: plugins.templatePartPreviews,
+        partSlug: definition.name === "core/template-part" && typeof attrs.slug === "string" ? attrs.slug : undefined,
         key: block.id,
       }),
     context: plugins.host,

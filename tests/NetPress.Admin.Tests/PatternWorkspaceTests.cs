@@ -266,7 +266,7 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
-    /// <summary>核对站点内容模板的解析、创建、分配和显示偏好，以及独立部件的原子保存。</summary>
+    /// <summary>核对站点内容模板的解析、创建、分配和显示偏好，以及独立部件的原子保存和草稿预览。</summary>
     [Fact]
     public async Task 两个模板部件可独立原子保存且不更改模板()
     {
@@ -276,6 +276,7 @@ public sealed partial class PatternWorkspaceTests
         const string templatePath = workbench + templateQuery;
         const string contentPath = workbench + "/content/";
         const string defaultTemplate = "?template=default";
+        const string savedPartText = "Batch custom part";
         var ct = TestContext.Current.CancellationToken;
         var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
@@ -317,7 +318,7 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(StatusCodes.Status200OK, update.StatusCode);
         var custom = await ReadAsync(parts + slug);
         var first = new { slug = "footer", body = BlockTree.FromText("Batch footer"), entityVersion = ReadVersion(footer) };
-        var second = new { slug, body = BlockTree.FromText("Batch custom part"), entityVersion = ReadVersion(custom) };
+        var second = new { slug, body = BlockTree.FromText(savedPartText), entityVersion = ReadVersion(custom) };
         Assert.NotEqual(stale.GetRawText(), second.entityVersion.GetRawText());
 
         var valid = Batch(first, second);
@@ -340,8 +341,55 @@ public sealed partial class PatternWorkspaceTests
         var snapshots = json.RootElement.GetProperty("parts");
         Assert.Equal(2, snapshots.GetPropertyCount());
         await CheckSavedPartAsync(first.slug, "Batch footer", first.entityVersion);
-        await CheckSavedPartAsync(second.slug, "Batch custom part", second.entityVersion);
+        await CheckSavedPartAsync(second.slug, savedPartText, second.entityVersion);
         Assert.Equal(template, await ReadAsync(templatePath));
+        await CheckPartPreviewAsync();
+
+        async Task CheckPartPreviewAsync()
+        {
+            const string draftText = "Unsaved part preview";
+            var draft = BlockTree.FromText(draftText);
+            var request = Preview(slug, draft);
+            var html = ReadHtml(await SendAsync(request));
+            var region = $"<div class=\"np-region np-region-{slug}\" data-region=\"{slug}\">";
+            Assert.StartsWith("<aside ", html, StringComparison.Ordinal);
+            Assert.Contains(region, html, StringComparison.Ordinal);
+            Assert.EndsWith("</aside>", html.TrimEnd(), StringComparison.Ordinal);
+            Assert.Contains(draftText, html, StringComparison.Ordinal);
+            Assert.DoesNotContain(savedPartText, html, StringComparison.Ordinal);
+
+            var savedHtml = ReadHtml(await SendAsync(Preview()));
+            Assert.Contains(savedPartText, savedHtml, StringComparison.Ordinal);
+            Assert.DoesNotContain(draftText, savedHtml, StringComparison.Ordinal);
+
+            var empty = ReadHtml(await SendAsync(Preview(slug, BlockTree.Empty)));
+            Assert.Contains(region + "</div>", empty, StringComparison.Ordinal);
+            Assert.DoesNotContain(savedPartText, empty, StringComparison.Ordinal);
+
+            Assert.Equal(savedHtml, ReadHtml(await SendAsync(Preview(first.slug, draft))));
+            Assert.Equal(StatusCodes.Status403Forbidden, (await SendAsync(request with { User = site.Subscriber })).StatusCode);
+            Assert.Equal(snapshots.GetProperty(slug).GetRawText(), await ReadAsync(parts + slug));
+
+            TestRequest Preview(string? draftSlug = null, BlockTree? body = null)
+            {
+                var block = new { type = "core/template-part", attrs = new { slug, tagName = "aside" } };
+                return new TestRequest("/api/v1/blocks/render")
+                {
+                    Method = "POST",
+                    User = site.Admin,
+                    Body = JsonSerializer.Serialize(draftSlug is null
+                        ? (object)new { block }
+                        : new { block, context = new { templatePartDraft = new { slug = draftSlug, body } } }),
+                };
+            }
+
+            static string ReadHtml(TestResponse response)
+            {
+                Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+                using var json = JsonDocument.Parse(response.Body);
+                return Assert.IsType<string>(json.RootElement.GetProperty("html").GetString());
+            }
+        }
 
         TestRequest Batch(params object[] writes) => Put(workbench + "/linked", new { parts = writes });
 
