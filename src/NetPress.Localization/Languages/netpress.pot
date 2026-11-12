@@ -27767,21 +27767,53 @@ msgstr ""
 msgid "VideoTracks.WebVTTOnly"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:48
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:83
+msgid "VisualCanvas.AddedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:775
 msgid "VisualCanvas.Changes"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:57
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:594
+msgid "VisualCanvas.FormatAdded"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:596
+msgid "VisualCanvas.FormatChanged"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:595
+msgid "VisualCanvas.FormatRemoved"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:75
+msgid "VisualCanvas.GoToAddedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:77
 msgid "VisualCanvas.GoToBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:642
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:76
+msgid "VisualCanvas.GoToRemovedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:85
+msgid "VisualCanvas.ModifiedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:84
+msgid "VisualCanvas.RemovedBlock"
+msgstr ""
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:756
 msgid "VisualCanvas.Title"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:393
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:434
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:528
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:478
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:534
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:650
 msgid "VisualCanvas.Unavailable"
 msgstr ""
 
@@ -27790,16 +27822,16 @@ msgstr ""
 msgid "VisualRevision.Added"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:423
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:426
 msgid "VisualRevision.Author"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:420
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:423
 msgid "VisualRevision.Autosave"
 msgstr ""
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:176
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:177
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:178
 msgid "VisualRevision.BackToEditor"
 msgstr ""
 
@@ -27812,12 +27844,12 @@ msgstr ""
 msgid "VisualRevision.Changed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:475
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:478
 msgid "VisualRevision.ChangedAttributes"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:492
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:493
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:495
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:496
 msgid "VisualRevision.ChangedBlocks"
 msgstr ""
 
@@ -27829,7 +27861,7 @@ msgstr ""
 msgid "VisualRevision.CloseSettings"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:459
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:462
 msgid "VisualRevision.Content"
 msgstr ""
 
@@ -27838,15 +27870,15 @@ msgstr ""
 msgid "VisualRevision.DiscardEdits"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:255
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:254
 msgid "VisualRevision.Exit"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:446
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:449
 msgid "VisualRevision.JumpSelected"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:292
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:291
 msgid "VisualRevision.Loading"
 msgstr ""
 
@@ -27862,7 +27894,7 @@ msgstr ""
 msgid "VisualRevision.Moved"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:451
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:454
 msgid "VisualRevision.MovedPosition"
 msgstr ""
 
@@ -27871,21 +27903,21 @@ msgstr ""
 msgid "VisualRevision.NextChangedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:438
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:441
 msgid "VisualRevision.NoBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:222
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:221
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:313
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:398
 msgid "VisualRevision.NoRevisions"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:268
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:267
 msgid "VisualRevision.Options"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:414
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:417
 msgid "VisualRevision.ReadingTime"
 msgstr ""
 
@@ -27899,7 +27931,7 @@ msgstr ""
 msgid "VisualRevision.Removed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:263
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:262
 msgid "VisualRevision.Restore"
 msgstr ""
 
@@ -27908,29 +27940,29 @@ msgstr ""
 msgid "VisualRevision.RestoreFailed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:263
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:262
 msgid "VisualRevision.Restoring"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:287
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:286
 msgid "VisualRevision.Retry"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:172
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:220
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:171
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:219
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:353
 msgid "VisualRevision.Revisions"
 msgstr ""
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:245
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:246
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:247
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:340
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:342
 msgid "VisualRevision.Settings"
 msgstr ""
 
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:186
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:187
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:188
 msgid "VisualRevision.ShowChanges"
 msgstr ""
 

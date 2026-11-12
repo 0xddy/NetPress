@@ -21499,11 +21499,43 @@ msgstr "Back to editor"
 
 #: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Changes"
-msgstr "Revision changes"
+msgstr "Document changes"
 
 #: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.GoToBlock"
 msgstr "Go to modified block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.GoToAddedBlock"
+msgstr "Go to added block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.GoToRemovedBlock"
+msgstr "Go to removed block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.AddedBlock"
+msgstr "Added block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.RemovedBlock"
+msgstr "Removed block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.ModifiedBlock"
+msgstr "Modified block: {0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatAdded"
+msgstr "Format added"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatRemoved"
+msgstr "Format removed"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatChanged"
+msgstr "Format changed"
 
 msgid "ImageBinding.Media"
 msgstr "Media"

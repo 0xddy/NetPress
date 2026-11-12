@@ -1,10 +1,11 @@
 import { __, sprintf, type Block, type PreviewClient } from "@netpress/editor-sdk";
-import { DOMSerializer, type DOMOutputSpec } from "prosemirror-model";
+import { DOMSerializer, type DOMOutputSpec, type Node as ProseMirrorNode } from "prosemirror-model";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { treeToDoc } from "../serialize/json";
 import type { BlockRow, TextSegment } from "./diff";
 import type { VisualRevisionCanvasProps, VisualRevisionSnapshot } from "./visual-model";
 import { revisionPreviewClient } from "./revision-preview";
+import { revisionFormats, type RevisionFormatRange } from "./revision-formats";
 
 const POLICY =
   "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src http: https: data: blob:; media-src http: https: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
@@ -15,26 +16,78 @@ body{overflow-wrap:anywhere}.npe-canvas{padding:56px 32px 100px;box-sizing:borde
 .npe-doc,.npe-revision-title{max-width:var(--npa-wp-canvas-content-width,645px);margin-left:auto;margin-right:auto}
 .npe-canvas > h1.npe-revision-title{font-family:inherit;font-size:var(--npa-wp-canvas-title-size,48px);font-weight:var(--npa-wp-canvas-font-weight,300);line-height:var(--npa-wp-canvas-title-line-height,1.125);margin-top:0;margin-bottom:42px}
 .npe-doc{font-family:inherit;font-size:var(--npa-wp-canvas-font-size,22px);line-height:var(--npa-wp-canvas-line-height,1.4)}.npe-doc p{margin:0 0 var(--npa-wp-canvas-block-gap,19.2px)}
+.npe-canvas.npe-revision-content {
+  --npe-revision-inset: var(--np-spacing-50, var(--npe-root-padding, 50px));
+  --npe-revision-gap: var(--np-style-block-gap, var(--npa-wp-canvas-block-gap, 1.2rem));
+  display: flow-root;
+  padding: 4rem var(--npe-revision-inset) 40vh;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--np-font-size-large, var(--npa-wp-canvas-font-size, 22px));
+  line-height: var(--npa-wp-canvas-line-height, 1.4);
+}
+.npe-revision-content > h1.npe-revision-title {
+  max-width: var(--np-layout-content, var(--npa-wp-canvas-content-width, 645px));
+  font-size: var(--np-font-size-xx-large, var(--npa-wp-canvas-title-size, 48px));
+  margin-block: 0 .67em;
+}
+.npe-revision-content > .npe-doc {
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  white-space: normal;
+}
+.npe-revision-content > .npe-doc > * {
+  max-width: var(--np-layout-content, var(--npa-wp-canvas-content-width, 645px));
+  margin-block: 0;
+  margin-inline: auto;
+}
+.npe-revision-content > .npe-doc > * + * { margin-block-start: var(--npe-revision-gap); }
+.npe-revision-content > .npe-doc > .alignwide { max-width: var(--np-layout-wide, 1340px); }
+.npe-revision-content > .npe-doc > .alignfull { max-width: none; margin-inline: calc(-1 * var(--npe-revision-inset)); }
+.npe-revision-content > .npe-doc > .alignleft { margin-inline-start: 0; }
+.npe-revision-content > .npe-doc > .alignright { margin-inline-end: 0; }
 img,video{max-width:100%;height:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}
 .npe-columns{display:flex;gap:24px}.npe-column{flex:1;min-width:0}.npe-gallery__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 [data-revision-block]{position:relative;cursor:pointer;scroll-margin:40px;outline-offset:5px}
 [data-revision-block]:focus-visible,[data-revision-block].is-selected{outline:2px solid #3858e9}
-body.show-changes [data-revision-change=changed],body.show-changes [data-revision-change=moved]{outline:2px dotted #a07800}
-body.show-changes [data-revision-change=added]{background:#e6ffed;box-shadow:-4px 0 #008a20}
-body.show-changes [data-revision-change=removed]{background:#ffebe9;box-shadow:-4px 0 #cc1818}
-body.show-changes [data-revision-block].is-selected{outline:2px solid #3858e9}
-ins{background:#b8e6bf;text-decoration:none}del{background:#ffc9c9;text-decoration:line-through}
+body.show-changes [data-revision-change=changed],body.show-changes [data-revision-change=moved]{outline:3px dotted #9a7000;outline-offset:2px}
+body.show-changes [data-revision-change=added]{outline:3px solid #00a32a;outline-offset:2px;box-shadow:inset 0 0 0 9999px color-mix(in srgb,currentColor 5%,#00a32a 15%)}
+body.show-changes [data-revision-change=removed]{outline:3px dashed #d63638;outline-offset:2px;text-decoration:line-through}body.show-changes hr[data-revision-change=removed]{min-block-size:24px}
+body.show-changes [data-revision-block].is-selected:focus-visible{outline-color:var(--npa-wp-accent,#3858e9)}
+ins{background:color-mix(in srgb,currentColor 5%,#00a32a 15%);text-decoration:none}del{color:#a4282a;text-decoration:line-through}
+[data-revision-format] {
+  color: inherit;
+  background: transparent;
+  text-decoration: underline wavy var(--npe-revision-format-color);
+  text-decoration-thickness: 2px;
+}
+[data-revision-format=added] { --npe-revision-format-color: #008a20; }
+[data-revision-format=removed] { --npe-revision-format-color: #d63638; }
+[data-revision-format=changed] { --npe-revision-format-color: #9a7000; }
 .npe-revision-unavailable{font:14px/1.5 system-ui;padding:16px;border:1px dashed #757575;background:#f6f7f7}
-.npe-revision-rail{position:fixed;inset:0 0 0 auto;width:16px;z-index:10;pointer-events:none}
-.npe-revision-rail > button{position:absolute;inset-inline:0;display:block;width:16px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;pointer-events:auto;cursor:pointer;background:var(--npa-wp-revision-changed,#9e7700);background-image:repeating-linear-gradient(135deg,transparent 0 5px,#ffffff80 5px 7px)}
-.npe-revision-rail > button[data-revision-change=added]{background-color:var(--npa-wp-revision-added-text,#008a20);background-image:none}
-.npe-revision-rail > button[data-revision-change=removed]{background-color:var(--npa-wp-danger,#cc1818)}
-.npe-revision-rail > button:focus-visible,.npe-revision-rail > button[aria-current=true]{outline:2px solid var(--npa-wp-accent,#3858e9);outline-offset:-2px}
-@media(max-width:600px){.npe-canvas{padding:32px 24px}.npe-canvas > h1.npe-revision-title{font-size:32px}.npe-columns{display:block}}
+@media(max-width:600px){.npe-canvas:not(.npe-revision-content){padding:32px 24px}.npe-canvas:not(.npe-revision-content) > h1.npe-revision-title{font-size:32px}.npe-columns{display:block}}
 `;
 
-/** 按真实区块坐标绘制修订导轨；长文缩到整篇文档比例，短文与正文逐块对齐。 */
-function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void {
+function changeTarget(row: BlockRow): string {
+  switch (row.kind) {
+    case "added": return sprintf(__("VisualCanvas.GoToAddedBlock"), row.title);
+    case "removed": return sprintf(__("VisualCanvas.GoToRemovedBlock"), row.title);
+    default: return sprintf(__("VisualCanvas.GoToBlock"), row.title);
+  }
+}
+
+function changeDescription(row: BlockRow): string {
+  switch (row.kind) {
+    case "added": return sprintf(__("VisualCanvas.AddedBlock"), row.title);
+    case "removed": return sprintf(__("VisualCanvas.RemovedBlock"), row.title);
+    default: return sprintf(__("VisualCanvas.ModifiedBlock"), row.title);
+  }
+}
+
+/** 按整份文档的真实区块坐标测量画布旁的改动轨标。 */
+function createChangeRail(doc: Document, rail: HTMLElement, rows: readonly BlockRow[], onSelect: (id: string) => void): () => void {
   const view = doc.defaultView;
   if (!view) return () => {};
   const blocks = new Map(
@@ -43,23 +96,23 @@ function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void 
       block,
     ]),
   );
-  const rail = doc.createElement("nav");
-  rail.className = "npe-revision-rail";
-  rail.setAttribute("aria-label", __("VisualCanvas.Changes"));
   const markers: { block: HTMLElement; marker: HTMLButtonElement }[] = [];
   for (const row of rows) {
     const block = blocks.get(row.id);
     if (row.kind === "same" || !block) continue;
-    const marker = doc.createElement("button");
+    const marker = rail.ownerDocument.createElement("button");
     marker.type = "button";
     marker.dataset.revisionRailBlock = row.id;
     marker.dataset.revisionChange = row.kind;
-    marker.setAttribute("aria-label", sprintf(__("VisualCanvas.GoToBlock"), row.title));
-    marker.title = marker.getAttribute("aria-label")!;
+    marker.title = changeTarget(row);
+    marker.setAttribute("aria-label", marker.title);
+    marker.addEventListener("click", () => {
+      block.focus();
+      onSelect(row.id);
+    });
     rail.append(marker);
     markers.push({ block, marker });
   }
-  doc.body.append(rail);
   let active = true;
   let pending: number | null = null;
   const measure = () => {
@@ -70,9 +123,9 @@ function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void 
     const scrollTop = view.scrollY || doc.documentElement.scrollTop;
     for (const { block, marker } of markers) {
       const rect = block.getBoundingClientRect();
-      const top = Math.max(0, Math.min(height - 8, ((rect.top + scrollTop) * height) / total));
-      marker.style.top = `${top}px`;
-      marker.style.height = `${Math.max(8, Math.min(height - top, (rect.height * height) / total))}px`;
+      const top = Math.max(0, ((rect.top + scrollTop) / total) * 100);
+      marker.style.top = `${Math.min(99.5, top)}%`;
+      marker.style.height = `${Math.max(0.5, (rect.height / total) * 100)}%`;
     }
   };
   const schedule = () => {
@@ -84,6 +137,7 @@ function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void 
   const Observer = view.ResizeObserver ?? globalThis.ResizeObserver;
   const observer = typeof Observer === "function" ? new Observer(schedule) : null;
   observer?.observe(doc.documentElement);
+  observer?.observe(doc.body);
   for (const { block } of markers) observer?.observe(block);
   view.addEventListener("resize", schedule);
   view.addEventListener("scroll", schedule, { passive: true });
@@ -99,7 +153,7 @@ function createChangeRail(doc: Document, rows: readonly BlockRow[]): () => void 
     view.removeEventListener("scroll", schedule);
     doc.removeEventListener("load", schedule, true);
     doc.removeEventListener("loadedmetadata", schedule, true);
-    rail.remove();
+    rail.replaceChildren();
   };
 }
 
@@ -245,8 +299,27 @@ function cleanFragment(source: Document, html: string): HTMLElement {
   return host;
 }
 
+function appendWithFormats(fragment: DocumentFragment, text: string, start: number, formats: readonly RevisionFormatRange[]): void {
+  let offset = start;
+  const end = start + text.length;
+  for (const format of formats) {
+    if (format.end <= offset) continue;
+    if (format.start >= end) break;
+    const from = Math.max(offset, format.start);
+    const to = Math.min(end, format.end);
+    fragment.append(text.slice(offset - start, from - start));
+    const mark = fragment.ownerDocument.createElement("mark");
+    mark.dataset.revisionFormat = format.kind;
+    mark.setAttribute("aria-describedby", `npe-revision-format-${format.kind}`);
+    mark.textContent = text.slice(from - start, to - start);
+    fragment.append(mark);
+    offset = to;
+  }
+  fragment.append(text.slice(offset - start));
+}
+
 /** 用新文字的位置插入差异标记，保留原来的链接、强调等可信内联结构。 */
-function markText(element: HTMLElement, segments: readonly TextSegment[]): void {
+function markText(element: HTMLElement, segments: readonly TextSegment[], formats: readonly RevisionFormatRange[]): void {
   if (segments.length > 0 && segments.every((segment) => segment.kind === "del")) {
     const walker = element.ownerDocument.createTreeWalker(element, 4);
     const nodes: Text[] = [];
@@ -301,7 +374,7 @@ function markText(element: HTMLElement, segments: readonly TextSegment[]): void 
           const mark = doc.createElement("ins");
           mark.textContent = text;
           fragment.append(mark);
-        } else fragment.append(doc.createTextNode(text));
+        } else appendWithFormats(fragment, text, start, formats);
       }
     }
     node.replaceWith(fragment);
@@ -312,9 +385,11 @@ function markText(element: HTMLElement, segments: readonly TextSegment[]): void 
 /** 真实区块的只读修订画布；父页只控制选择，不创建可编辑视图或执行插件。 */
 export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const rail = useRef<HTMLElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const cleanup = useRef<(() => void) | null>(null);
+  const painted = useRef<{ doc: Document; snapshot: VisualRevisionSnapshot; showChanges: boolean } | null>(null);
   const previewCache = useRef<{
     app: VisualRevisionCanvasProps["app"];
     clients: WeakMap<VisualRevisionSnapshot, PreviewClient>;
@@ -326,12 +401,8 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     for (const block of doc.querySelectorAll<HTMLElement>("[data-revision-block]")) {
       const selected = block.dataset.revisionBlock === latest.current.selectedBlockId;
       block.classList.toggle("is-selected", selected);
-      if (selected) {
-        block.scrollIntoView?.({ block: "center", behavior: "instant" });
-        block.focus({ preventScroll: true });
-      }
     }
-    for (const marker of doc.querySelectorAll<HTMLElement>("[data-revision-rail-block]")) {
+    for (const marker of rail.current?.querySelectorAll<HTMLElement>("[data-revision-rail-block]") ?? []) {
       if (marker.dataset.revisionRailBlock === latest.current.selectedBlockId)
         marker.setAttribute("aria-current", "true");
       else marker.removeAttribute("aria-current");
@@ -341,15 +412,27 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   const populate = () => {
     cleanup.current?.();
     const doc = frame.current?.contentDocument;
-    if (!doc?.head || !doc.body) return;
-    const { app, snapshot, previous, rows, showChanges } = latest.current;
+    const changeRail = rail.current;
+    if (!doc?.head || !doc.body || !changeRail) return;
+    const { app, snapshot, previous, rows, showChanges, contentTitle } = latest.current;
+    const old = painted.current;
+    const scrolling = doc.documentElement;
+    const previousScroll = scrolling.scrollTop;
+    // 显隐标记会重排长文，用第一条还在视窗内的区块保持阅读位置。
+    const keepPosition = old?.doc === doc && old.snapshot === snapshot && old.showChanges !== showChanges && previousScroll > 0;
+    const anchor = keepPosition ? Array.from(doc.querySelectorAll<HTMLElement>("[data-revision-block]")).find(block =>
+      block.dataset.revisionChange !== "removed" && block.getBoundingClientRect().bottom > 0,
+    ) : undefined;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    changeRail.hidden = !showChanges;
+    painted.current = { doc, snapshot, showChanges };
     const codec = app.store.canvas.codec;
     const source = document.implementation.createHTMLDocument("");
     const canvas = source.createElement("main");
-    canvas.className = "npe-canvas";
+    canvas.className = contentTitle === undefined ? "npe-canvas" : "npe-canvas npe-revision-content";
     const title = source.createElement("h1");
     title.className = "npe-revision-title";
-    title.textContent = snapshot.title;
+    title.textContent = contentTitle ?? snapshot.title;
     canvas.append(title);
     const body = source.createElement("div");
     body.className = "npe-doc";
@@ -363,6 +446,7 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
         )
       : snapshot.body.blocks;
     const serializer = DOMSerializer.fromSchema(codec.schema);
+    const renderedNodes = new Map<string, ProseMirrorNode>();
     const nodes = Object.fromEntries(
       Object.entries(serializer.nodes).map(([name, render]) => [
         name,
@@ -373,6 +457,7 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
               ? (rendered.dom as HTMLElement)
               : source.createElement("div");
           if (node.attrs.id) {
+            renderedNodes.set(String(node.attrs.id), node);
             element.dataset.revisionBlock = String(node.attrs.id);
             element.dataset.revisionBlockId = String(node.attrs.id);
           }
@@ -401,12 +486,27 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
       }
     };
     collect(blocks);
+    let previousNodes: Map<string, ProseMirrorNode> | undefined;
+    const readPrevious = (id: string) => {
+      if (!previousNodes) {
+        const nodes = new Map<string, ProseMirrorNode>();
+        previousNodes = nodes;
+        try {
+          if (previous) treeToDoc(codec, previous.body).descendants(node => {
+            if (node.attrs.id) nodes.set(String(node.attrs.id), node);
+          });
+        } catch {
+          // 旧版区块无法反序列化时仍可显示当前画布和字级对比。
+        }
+      }
+      return previousNodes.get(id);
+    };
     for (const element of body.querySelectorAll<HTMLElement>("[data-revision-block]")) {
       const id = element.dataset.revisionBlock!;
       const block = all.get(id),
         row = rowById.get(id);
       element.dataset.revisionChange = row?.kind ?? "same";
-      element.setAttribute("aria-label", row?.title ?? block?.type ?? "");
+      element.setAttribute("aria-label", showChanges && row && row.kind !== "same" ? changeDescription(row) : row?.title ?? block?.type ?? "");
       if (block && ["core/html", "core/freeform"].includes(block.type)) {
         element.replaceChildren(
           ...cleanFragment(source, String(block.attrs?.html ?? "")).childNodes,
@@ -434,9 +534,10 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
         notice.textContent = __("VisualCanvas.Unavailable");
         element.append(notice);
       }
-      if (showChanges && row?.text && !element.querySelector("[data-revision-block]")) {
+      if (showChanges && row?.kind === "changed" && row.text && !element.querySelector("[data-revision-block]")) {
         const caption = element.querySelector<HTMLElement>("figcaption");
-        markText(caption ?? element, row.text);
+        const formats = revisionFormats(readPrevious(id), renderedNodes.get(id), row.text);
+        markText(caption ?? element, row.text, formats);
       }
     }
     sanitize(canvas);
@@ -488,7 +589,28 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     doc.head.append(style);
     doc.body.className = showChanges ? "show-changes" : "";
     doc.body.replaceChildren(doc.importNode(canvas, true));
-    const disposeRail = showChanges ? createChangeRail(doc, rows) : () => {};
+    if (doc.body.querySelector("[data-revision-format]")) {
+      const formatLabels = {
+        added: __("VisualCanvas.FormatAdded"),
+        removed: __("VisualCanvas.FormatRemoved"),
+        changed: __("VisualCanvas.FormatChanged"),
+      };
+      for (const [format, label] of Object.entries(formatLabels)) {
+        const description = doc.createElement("span");
+        description.id = `npe-revision-format-${format}`;
+        description.textContent = label;
+        description.hidden = true;
+        doc.body.prepend(description);
+      }
+    }
+    if (keepPosition) {
+      const target = anchor && Array.from(doc.querySelectorAll<HTMLElement>("[data-revision-block]")).find(block =>
+        block.dataset.revisionBlock === anchor.dataset.revisionBlock,
+      );
+      scrolling.scrollTop = target && anchorTop !== undefined
+        ? scrolling.scrollTop + target.getBoundingClientRect().top - anchorTop : previousScroll;
+    }
+    const disposeRail = showChanges ? createChangeRail(doc, changeRail, rows, id => latest.current.onSelectBlock(id)) : () => {};
     if (previewCache.current?.app !== app) previewCache.current = { app, clients: new WeakMap() };
     const clients = previewCache.current.clients;
     const clientFor = (revision: VisualRevisionSnapshot) => {
@@ -594,20 +716,11 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
       if (event.type === "keydown" && !["Enter", " "].includes((event as KeyboardEvent).key))
         return;
       event.preventDefault();
-      const marker = target?.closest<HTMLElement>("[data-revision-rail-block]");
-      if (marker) {
-        const block = Array.from(doc.querySelectorAll<HTMLElement>("[data-revision-block]")).find(
-          (block) => block.dataset.revisionBlock === marker.dataset.revisionRailBlock,
-        );
-        if (block?.dataset.revisionBlock) {
-          block.scrollIntoView?.({ block: "center", behavior: "instant" });
-          block.focus({ preventScroll: true });
-          latest.current.onSelectBlock(block.dataset.revisionBlock);
-        }
-        return;
-      }
       const block = target?.closest<HTMLElement>("[data-revision-block]");
-      if (block?.dataset.revisionBlock) latest.current.onSelectBlock(block.dataset.revisionBlock);
+      if (block?.dataset.revisionBlock) {
+        block.focus();
+        latest.current.onSelectBlock(block.dataset.revisionBlock);
+      }
     };
     const prevent = (event: Event) => event.preventDefault();
     doc.addEventListener("click", handle, true);
@@ -633,28 +746,33 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   useLayoutEffect(() => {
     populate();
     return () => cleanup.current?.();
-  }, [props.app, props.snapshot, props.previous, props.rows, props.showChanges]);
+  }, [props.app, props.snapshot, props.previous, props.rows, props.showChanges, props.contentTitle]);
   useLayoutEffect(select, [props.selectedBlockId]);
   return (
-    <iframe
-      ref={frame}
-      class="npe-visual-revision-canvas"
-      title={__("VisualCanvas.Title")}
-      sandbox="allow-same-origin"
-      referrerPolicy="no-referrer"
-      srcDoc={SHELL}
-      onLoad={populate}
-      style={{
-        display: "block",
-        width: "100%",
-        height: "100%",
-        minHeight: "400px",
-        border: "0",
-        borderRadius: "0",
-        boxShadow: "none",
-        outline: "none",
-        background: "#fff",
-      }}
-    />
+    <>
+      <iframe
+        ref={frame}
+        class="npe-visual-revision-canvas"
+        title={__("VisualCanvas.Title")}
+        sandbox="allow-same-origin"
+        referrerPolicy="no-referrer"
+        srcDoc={SHELL}
+        onLoad={populate}
+        style={{
+          display: "block",
+          flex: "1 1 0%",
+          width: "100%",
+          minWidth: "0",
+          height: "100%",
+          minHeight: "400px",
+          border: "0",
+          borderRadius: "0",
+          boxShadow: "none",
+          outline: "none",
+          background: "#fff",
+        }}
+      />
+      <nav ref={rail} class="npe-revision-rail" aria-label={__("VisualCanvas.Changes")} hidden />
+    </>
   );
 }

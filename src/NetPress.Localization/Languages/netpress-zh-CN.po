@@ -21499,11 +21499,43 @@ msgstr "返回编辑器"
 
 #: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.Changes"
-msgstr "修订版本更改"
+msgstr "文档更改"
 
 #: client/editor/src/revisions/VisualRevisionCanvas.tsx
 msgid "VisualCanvas.GoToBlock"
 msgstr "前往已修改的区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.GoToAddedBlock"
+msgstr "前往新增区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.GoToRemovedBlock"
+msgstr "前往已删除的区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.AddedBlock"
+msgstr "新增区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.RemovedBlock"
+msgstr "已删除的区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.ModifiedBlock"
+msgstr "已修改的区块：{0}"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatAdded"
+msgstr "新增格式"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatRemoved"
+msgstr "删除格式"
+
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx
+msgid "VisualCanvas.FormatChanged"
+msgstr "更改格式"
 
 msgid "ImageBinding.Media"
 msgstr "媒体"

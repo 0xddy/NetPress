@@ -68,16 +68,17 @@ function AttributeValue({ value }: { value: unknown }) {
 /** 可视修订外壳仅管理浏览状态，正文与恢复操作由宿主提供。 */
 export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   const { app, entries, selectedId, snapshot, previous, loading, restoring, error } = props;
+  const contentCanvas = props.contentTitle !== undefined;
   const compact = useViewportMatch("(width < 782px)");
   const [showChanges, setShowChanges] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !contentCanvas || app.ui.get().sidebarOpen);
   const [tab, setTab] = useState<"revisions" | "block">("revisions");
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const [previewWidth, setPreviewWidth] = useState<number>();
   const frameId = useId();
-  const { width: limit } = useCanvasLimits(stage);
-  const width = !compact && limit > MIN_PREVIEW_WIDTH ? Math.min(previewWidth ?? limit, limit) : undefined;
+  const { width: limit } = useCanvasLimits(contentCanvas ? null : stage);
+  const width = !contentCanvas && !compact && limit > MIN_PREVIEW_WIDTH ? Math.min(previewWidth ?? limit, limit) : undefined;
   const slider = useRef<HTMLInputElement>(null);
   const initiallyFocused = useRef(false);
   const settings = useRef<HTMLButtonElement>(null);
@@ -119,24 +120,19 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   }
 
   function selectBlock(id: string) {
-    if (id === selectedBlockId) jumpToBlock();
     setSelectedBlockId(id);
     setTab("block");
-    if (!compact) setSidebarOpen(true);
   }
 
-  function jumpToBlock() {
-    if (!selectedBlockId) return;
-    // 再次点击同一区块时也将焦点送回画布。
+  function focusBlock(id: string) {
     const focus = () => {
       const canvas = root.current?.querySelector<HTMLIFrameElement>(
         "iframe.npe-visual-revision-canvas",
       );
       const element = Array.from(
         canvas?.contentDocument?.querySelectorAll<HTMLElement>("[data-revision-block]") ?? [],
-      ).find((node) => node.dataset.revisionBlock === selectedBlockId);
-      element?.scrollIntoView?.({ block: "center", behavior: "instant" });
-      element?.focus({ preventScroll: true });
+      ).find((node) => node.dataset.revisionBlock === id);
+      element?.focus();
     };
     if (compact && sidebarOpen) {
       setSidebarOpen(false);
@@ -149,7 +145,10 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   function nextChange() {
     const index = changedRows.findIndex((row) => row.id === selectedBlockId);
     const row = changedRows[(index + 1) % changedRows.length];
-    if (row) selectBlock(row.id);
+    if (row) {
+      selectBlock(row.id);
+      focusBlock(row.id);
+    }
   }
 
   function tabKey(event: KeyboardEvent) {
@@ -273,7 +272,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
         </div>
       </header>
       <div class="npe-vr__workspace">
-        <main ref={setStage} class={`npe-vr__main${snapshot && !error && !loading ? " has-canvas" : ""}`}
+        <main ref={setStage} class={`npe-vr__main${snapshot && !error && !loading ? " has-canvas" : ""}${contentCanvas ? " is-content-canvas" : ""}`}
           aria-busy={loading} inert={compact && sidebarOpen}>
           {error ? (
             <div class="npe-vr__message" role="alert">
@@ -296,6 +295,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
               style={width === undefined ? undefined : { "--npe-vr-frame-width": `${width}px` }}>
               <VisualRevisionCanvas
                 app={app}
+                contentTitle={props.contentTitle}
                 snapshot={snapshot}
                 previous={previous}
                 rows={rows}
@@ -386,7 +386,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
                 <div class="npe-vr__document-title">
                   <Glyph name="post" />
                   <strong>
-                    {snapshot?.title || selected?.title || __("VisualRevision.Untitled")}
+                    {(props.contentTitle ?? snapshot?.title ?? selected?.title) || __("VisualRevision.Untitled")}
                   </strong>
                 </div>
                 {props.classicHref && <a href={props.classicHref} target="_blank" rel="noopener">
@@ -408,6 +408,9 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
                         onClick={() => props.onSelect(entry.id)}
                       >
                         <time dateTime={entry.createdAt}>{dateLabel(entry.createdAt, props)}</time>
+                        {entry.id === selectedId && contentCanvas && entry.title !== props.contentTitle && entry.title && (
+                          <span>{entry.title}</span>
+                        )}
                         {entry.id === selectedId && snapshot && !loading && (
                           <span class="npe-vr__muted">
                             {sprintf(
@@ -442,7 +445,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
                   <p class={`npe-vr__kind is-${selectedRow.kind}`}>
                     {changeLabel(selectedRow.kind)}
                   </p>
-                  <button type="button" class="npe-vr__button" onClick={jumpToBlock}>
+                  <button type="button" class="npe-vr__button" onClick={() => focusBlock(selectedRow.id)}>
                     {__("VisualRevision.JumpSelected")}
                   </button>
                   {selectedRow.moved && (

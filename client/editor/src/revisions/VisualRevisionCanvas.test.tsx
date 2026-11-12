@@ -8,7 +8,7 @@ import { diffTrees } from "./diff";
 import { VisualRevisionCanvas } from "./VisualRevisionCanvas";
 import type { VisualRevisionCanvasProps, VisualRevisionSnapshot } from "./visual-model";
 
-it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历史 HTML 无父页副作用", async () => {
+it("只读修订保留格式、嵌套、媒体和删除块，外置导轨随布局定位且历史 HTML 无父页副作用", async () => {
   const resized = new Set<() => void>();
   const visibility = new Set<{ callback: IntersectionObserverCallback; elements: Set<Element> }>();
   vi.stubGlobal(
@@ -139,7 +139,7 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
             {
               id: "text",
               type: "core/paragraph",
-              attrs: { text: "<strong>Hello new</strong> world" },
+              attrs: { text: "<strong>Hello new</strong> <em>world</em>" },
             },
             {
               id: "image",
@@ -172,6 +172,7 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     previous,
     rows: diffTrees(previous.body, snapshot.body, definitions).rows,
     showChanges: true,
+    contentTitle: "当前文章标题",
     selectedBlockId: null,
     onSelectBlock,
   };
@@ -186,7 +187,7 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     const doc = frame.contentDocument!;
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(frame.style.borderRadius).toBe("0px");
-    expect(doc.querySelector("h1")?.textContent).toBe("真实文章");
+    expect(doc.querySelector("h1")?.textContent).toBe("当前文章标题");
     expect(doc.querySelector('[data-revision-block="rendered-plugin"]')?.textContent).toContain(
       "历史选中字段",
     );
@@ -199,23 +200,24 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     expect(
       doc.querySelector('[data-revision-block="rendered-plugin"] .npe-revision-unavailable'),
     ).toBeNull();
-    expect(
-      doc.querySelector('[data-revision-block="rendered-plugin"] [data-revision-rail-block]'),
-    ).toBeNull();
-    expect(
-      doc.querySelector('[data-revision-block="rendered-plugin"] .npe-revision-rail'),
-    ).toBeNull();
-    expect(calls.find((call) => call.id === "rendered-plugin")?.fields).toEqual({
-      history: "历史选中字段",
-    });
-    expect(calls.find((call) => call.id === "removed-plugin")?.fields).toEqual({
-      history: "历史旧字段",
-    });
+    const selectedPreview = calls.find((call) => call.id === "rendered-plugin");
+    const removedPreview = calls.find((call) => call.id === "removed-plugin");
+    expect(selectedPreview?.title).toBe(snapshot.title);
+    expect(selectedPreview?.fields).toEqual({ history: "历史选中字段" });
+    expect(removedPreview?.title).toBe(previous.title);
+    expect(removedPreview?.fields).toEqual({ history: "历史旧字段" });
     expect(
       doc.querySelector('[data-revision-block="group"] [data-revision-block="text"] strong'),
     ).not.toBeNull();
     expect(doc.querySelector('[data-revision-block="text"] ins')?.textContent).toBe("new");
     expect(doc.querySelector('[data-revision-block="text"] del')?.textContent).toBe("old");
+    const formatMarker = doc.querySelector(
+      '[data-revision-block="text"] [data-revision-format="added"]',
+    );
+    expect(formatMarker?.textContent).toBe("world");
+    expect(
+      doc.getElementById(formatMarker?.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBeTruthy();
     expect(doc.querySelector('[data-revision-block="removed"]')?.textContent).toContain(
       "Deleted paragraph",
     );
@@ -254,7 +256,12 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     expect(document.body.dataset.compromised).toBeUndefined();
     const target = doc.querySelector<HTMLElement>('[data-revision-block="image"]')!;
     target.scrollIntoView = vi.fn();
-    const marker = doc.querySelector<HTMLButtonElement>('[data-revision-rail-block="image"]')!;
+    const rail = host.querySelector<HTMLElement>("nav.npe-revision-rail")!;
+    expect(rail.parentElement).toBe(frame.parentElement);
+    expect(rail.hidden).toBe(false);
+    expect(rail.getAttribute("aria-label")).toBeTruthy();
+    expect(doc.querySelector(".npe-revision-rail, [data-revision-rail-block]")).toBeNull();
+    const marker = rail.querySelector<HTMLButtonElement>('[data-revision-rail-block="image"]')!;
     expect(marker.type).toBe("button");
     expect(marker.getAttribute("aria-label")).toBeTruthy();
     Object.defineProperty(doc.documentElement, "clientHeight", { configurable: true, value: 800 });
@@ -263,43 +270,42 @@ it("只读修订保留嵌套、媒体和删除块，导轨随布局定位且历�
     vi.spyOn(target, "getBoundingClientRect").mockReturnValue({ top: 320, height: 80 } as DOMRect);
     doc.defaultView!.dispatchEvent(new Event("resize"));
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(marker.style.top).toBe("160px");
-    expect(marker.style.height).toBe("40px");
+    expect(marker.style.top).toBe("20%");
+    expect(marker.style.height).toBe("5%");
     // 滚动后以文档坐标计算，导轨保持整篇文章中的位置。
     Object.defineProperty(doc.defaultView!, "scrollY", { configurable: true, value: 200 });
     vi.mocked(target.getBoundingClientRect).mockReturnValue({ top: 120, height: 80 } as DOMRect);
     doc.defaultView!.dispatchEvent(new Event("scroll"));
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(marker.style.top).toBe("160px");
+    expect(marker.style.top).toBe("20%");
     // 图片、字体或响应式布局重排后，ResizeObserver 重新量真实区块。
     vi.mocked(target.getBoundingClientRect).mockReturnValue({ top: 280, height: 120 } as DOMRect);
     for (const resize of resized) resize();
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(marker.style.top).toBe("240px");
-    expect(marker.style.height).toBe("60px");
-    expect(
-      marker.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-      ),
-    ).toBe(false);
-    expect(target.scrollIntoView).toHaveBeenCalled();
-    expect(doc.activeElement).toBe(target);
-    expect(onSelectBlock).toHaveBeenLastCalledWith("image");
-    target.scrollIntoView = vi.fn();
-    marker.click();
-    expect(target.scrollIntoView).toHaveBeenCalled();
-    expect(onSelectBlock).toHaveBeenLastCalledWith("image");
+    expect(marker.style.top).toBe("30%");
+    expect(marker.style.height).toBe("7.5%");
+    // 外部更新选中区块时保留用户当前的焦点和阅读位置。
+    doc.documentElement.scrollTop = 200;
+    marker.focus();
+    expect(document.activeElement).toBe(marker);
     render(<VisualRevisionCanvas {...props} selectedBlockId="image" />, host);
     expect(target.classList.contains("is-selected")).toBe(true);
-    expect(target.scrollIntoView).toHaveBeenCalled();
-    expect(doc.activeElement).toBe(target);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+    expect(doc.documentElement.scrollTop).toBe(200);
+    expect(document.activeElement).toBe(marker);
     expect(marker.getAttribute("aria-current")).toBe("true");
+    marker.click();
+    expect(doc.activeElement).toBe(target);
+    expect(onSelectBlock).toHaveBeenLastCalledWith("image");
     const renderedCalls = calls.filter((call) => call.id === "rendered-plugin").length;
     render(<VisualRevisionCanvas {...props} showChanges={false} />, host);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(doc.querySelector('[data-revision-block="removed"]')).toBeNull();
     expect(doc.querySelector("ins,del")).toBeNull();
-    expect(doc.querySelector(".npe-revision-rail")).toBeNull();
+    expect(doc.querySelector("[data-revision-format]")).toBeNull();
+    expect(doc.querySelector('[data-revision-block="text"] em')?.textContent).toBe("world");
+    expect(rail.hidden).toBe(true);
+    expect(rail.querySelector("button")).toBeNull();
     expect(resized.size).toBe(0);
     expect(calls.filter((call) => call.id === "rendered-plugin")).toHaveLength(renderedCalls);
     const lateSnapshot = { ...snapshot, title: "迟到版本" };

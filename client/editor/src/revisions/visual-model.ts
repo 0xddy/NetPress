@@ -21,6 +21,8 @@ export interface VisualRevisionSnapshot {
 
 export interface VisualRevisionScreenProps {
   readonly app: AppServices;
+  /** 普通内容的当前标题。主题区域使用自身的修订画布。 */
+  readonly contentTitle?: string | undefined;
   /** 时间线按从旧到新排列。 */
   readonly entries: readonly VisualRevisionEntry[];
   readonly selectedId: number | null;
@@ -38,6 +40,7 @@ export interface VisualRevisionScreenProps {
 
 export interface VisualRevisionCanvasProps {
   readonly app: AppServices;
+  readonly contentTitle?: string | undefined;
   readonly snapshot: VisualRevisionSnapshot;
   readonly previous: VisualRevisionSnapshot | null;
   readonly rows: readonly BlockRow[];

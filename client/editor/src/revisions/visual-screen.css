@@ -3,7 +3,8 @@
   --npa-wp-revision-added-bg: hsl(137deg 100% 95%);
   --npa-wp-revision-added-text: hsl(134deg 100% 27%);
   --npa-wp-revision-removed-bg: hsl(5deg 100% 96%);
-  --npa-wp-revision-changed: hsl(45deg 100% 31%);
+  --npa-wp-revision-changed: hsl(44deg 100% 30.2%);
+  --npa-wp-revision-removed: hsl(359deg 66% 52.5%);
   position: fixed;
   inset: var(--npa-adminbar-h, 32px) 0 0;
   z-index: var(--npa-wp-z-raised);
@@ -221,6 +222,7 @@
 .npe-vr__canvas-frame {
   --npe-region-stage-gutter: 16px;
   position: relative;
+  display: flex;
   flex: none;
   width: var(--npe-vr-frame-width, 100%);
   max-width: 100%;
@@ -231,10 +233,42 @@
   top: calc(50% - 42px);
 }
 @media (width >= 782px) {
-  .npe-vr__main.has-canvas {
+  .npe-vr__main.has-canvas:not(.is-content-canvas) {
     padding-inline: 16px;
     background: var(--npa-wp-canvas-backdrop);
   }
+}
+.npe-vr__main.is-content-canvas { margin-inline-end: 0; }
+.npe-revision-rail {
+  position: relative;
+  flex: none;
+  width: max(16px, 1rem);
+  overflow: hidden;
+  background: hsl(0deg 0% 0% / 5%);
+}
+.npe-revision-rail > button {
+  position: absolute;
+  inset-inline: 0;
+  width: 100%;
+  min-height: 4px;
+  padding: 0;
+  border: 0;
+  background: repeating-linear-gradient(-45deg, var(--npa-wp-revision-changed) 0 6px,
+    color-mix(in srgb, var(--npa-wp-revision-changed) 45%, transparent) 6px 8px);
+}
+.npe-revision-rail > button[data-revision-change="added"] { background: var(--npa-wp-revision-added-text); }
+.npe-revision-rail > button[data-revision-change="removed"] {
+  background: repeating-linear-gradient(45deg, var(--npa-wp-revision-removed) 0 6px,
+    color-mix(in srgb, var(--npa-wp-revision-removed) 45%, transparent) 6px 8px);
+}
+.npe-revision-rail > button:hover { opacity: 0.7; }
+.npe-revision-rail > button:focus-visible,
+.npe-revision-rail > button[aria-current="true"] {
+  outline: 2px solid var(--npa-wp-text);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .npe-revision-rail > button { transition: opacity 100ms ease; }
 }
 .npe-vr__sidebar {
   flex-shrink: 0;
@@ -430,7 +464,7 @@
 }
 .npe-vr__change-nav {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 24px;
   bottom: 16px;
   display: flex;
   align-items: center;
