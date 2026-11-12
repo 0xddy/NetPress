@@ -4900,8 +4900,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryAppearance.razor:9
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:99
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:294
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:306
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:303
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:315
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr ""
@@ -5564,7 +5564,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
 #: client/editor/src/canvas/views/post-leaf.tsx:340
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:37
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
 #: client/npui/src/behaviors/media-library.ts:792
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:757
@@ -11575,7 +11575,7 @@ msgstr ""
 #: client/editor/src/canvas/views/site-logo.ts:101
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:230
 #: client/editor/src/toolbar/MediaTextControls.tsx:100
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:45
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:47
 #: client/editor/src/toolbar/SiteLogoControls.tsx:70
 msgid "ImageReplace.Failed"
 msgstr ""
@@ -11598,7 +11598,7 @@ msgstr ""
 
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:352
 #: client/editor/src/toolbar/MediaTextControls.tsx:245
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:52
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:54
 #: client/editor/src/toolbar/SiteLogoControls.tsx:102
 msgid "ImageReplace.OpenLibrary"
 msgstr ""
@@ -11621,14 +11621,14 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextControls.tsx:147
 #: client/editor/src/toolbar/MediaTextControls.tsx:161
 #: client/editor/src/toolbar/MediaTextControls.tsx:167
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:37
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
 #: client/editor/src/toolbar/SiteLogoControls.tsx:81
 msgid "ImageReplace.Replace"
 msgstr ""
 
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:417
 #: client/editor/src/toolbar/MediaTextControls.tsx:285
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:54
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:56
 msgid "ImageReplace.Reset"
 msgstr ""
 
@@ -11660,7 +11660,7 @@ msgstr ""
 #: client/editor/src/canvas/views/image-placeholder.ts:31
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:370
 #: client/editor/src/toolbar/MediaTextControls.tsx:256
-#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:53
+#: client/editor/src/toolbar/PostFeaturedImageControls.tsx:55
 #: client/editor/src/toolbar/SiteLogoControls.tsx:103
 msgid "ImageReplace.Upload"
 msgstr ""
@@ -15057,7 +15057,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:19
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:40
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:9
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:63
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:65
 msgid "MenusPlugin.Menus"
 msgstr ""
 
@@ -15224,7 +15224,7 @@ msgid "Navigation.ChooseBlock"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-navigation.ts:36
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:62
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:64
 msgid "Navigation.CloseMenu"
 msgstr ""
 
@@ -15368,7 +15368,7 @@ msgstr ""
 #: client/editor/src/canvas/views/region-navigation.ts:30
 #: client/editor/src/canvas/views/region-navigation.ts:59
 #: client/editor/src/inspector/NavigationOverlayPreview.tsx:52
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:74
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:96
 msgid "Navigation.Menu"
 msgstr ""
 
@@ -15608,7 +15608,7 @@ msgid "Navigation.TemplatePart"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-submenu.ts:6
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:271
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:280
 msgid "Navigation.ToggleSubmenu"
 msgstr ""
 
@@ -15958,7 +15958,7 @@ msgid "NpText.Of"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-navigation.ts:33
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:61
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:63
 #: src/NetPress.UI/NpText.cs:48
 msgid "NpText.OpenMenu"
 msgstr ""
@@ -18911,7 +18911,7 @@ msgstr ""
 msgid "PostSummary.Excerpt"
 msgstr ""
 
-#: client/editor/src/app/canvas/ContentTemplateCanvas.tsx:116
+#: client/editor/src/app/canvas/ContentTemplateCanvas.tsx:124
 #: client/editor/src/app/header/PreferencesModal.tsx:187
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:127
 #: client/editor/src/canvas/featured-media.ts:29
@@ -23247,6 +23247,7 @@ msgid "SiteIdentity.TaglineDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/site-identity.ts:162
+#: src/NetPress.Blocks/Core/SiteIdentityBlock.cs:25
 msgid "SiteIdentity.TaglinePlaceholder"
 msgstr ""
 
@@ -23325,7 +23326,7 @@ msgid "SiteOptions.HowLongToKeep"
 msgstr ""
 
 #: src/NetPress.Admin/Services/SiteOptionsService.cs:367
-#: src/NetPress.Theming/ThemeTemplateParts.cs:66
+#: src/NetPress.Theming/ThemeTemplateParts.cs:67
 msgid "SiteOptions.PrivacyPolicy"
 msgstr ""
 

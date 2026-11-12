@@ -91,7 +91,15 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
     const image = target("core/post-featured-image");
     let feature: HTMLElement | null = null;
     if (image && primary.setFeaturedMediaId) {
-      image.classList.add("npe-template-context__feature");
+      image.dataset.npeTemplateFeature = "";
+      image.tabIndex = -1;
+      image.addEventListener("mousedown", event => {
+        if (event.button !== 0 || !(event.target instanceof Element) || !event.target.closest(".npe-post-featured-placeholder")) return;
+        // 焦点驱动媒体按钮。只读模板的选区无需随这次点击改动。
+        event.preventDefault();
+        event.stopPropagation();
+        image.focus({ preventScroll: true });
+      }, { capture: true });
       feature = document.createElement("div");
       feature.className = "npe-template-context__media-tools";
       image.appendChild(feature);
@@ -115,7 +123,7 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
     {fields?.feature && setFeaturedMediaId && createPortal(
       <div role="toolbar" aria-label={__("PostSummary.FeaturedImage")}>
         <FeaturedMediaTools media={primary.media} featuredMediaId={primary.featuredMediaId}
-          setFeaturedMediaId={setFeaturedMediaId} canEdit={canEdit} announce={app.announce} standalone
+          setFeaturedMediaId={setFeaturedMediaId} canEdit={canEdit} announce={app.announce} standalone directEmpty
           remove={() => { if (canEdit()) setFeaturedMediaId(null); }}
           focus={() => fields.feature?.querySelector<HTMLButtonElement>("button")?.focus()} />
       </div>, fields.feature)}

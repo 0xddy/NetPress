@@ -19,6 +19,12 @@ public sealed class SiteIdentityBlock : BlockRenderer
         if (string.IsNullOrWhiteSpace(value) && (title || !context.Options.Preview))
             return ValueTask.FromResult(Html.Empty);
         var text = Html.Escape(value ?? "");
+        if (!title && string.IsNullOrWhiteSpace(value) && context.Context.GetValueOrDefault(BlockContextKeys.TemplatePartPreview) is true)
+        {
+            var translator = PostData.Translator(context.Services);
+            var placeholder = Html.Escape(translator["SiteIdentity.TaglinePlaceholder"].Value);
+            text = $"<span class=\"np-site-tagline__preview-placeholder\" aria-hidden=\"true\">{placeholder}</span>";
+        }
         if (title && block.GetBoolean("isLink", fallback: true))
         {
             var target = block.GetString("linkTarget");

@@ -1,5 +1,6 @@
 import { __ } from "@netpress/editor-sdk";
 import { useRef, useState } from "preact/hooks";
+import { Button } from "../app/components/Button";
 import { blockTarget, setBlockAttrs } from "../canvas/blocks";
 import { chooseFeaturedMedia, editableFeaturedBlock } from "../canvas/featured-media";
 import type { MediaService } from "../media/service";
@@ -19,7 +20,7 @@ export function PostFeaturedImageControls({ store, target, announce }: SegmentPr
     }} />;
 }
 
-export function FeaturedMediaTools({ media, featuredMediaId, setFeaturedMediaId, canEdit, announce, remove, focus, standalone }: {
+export function FeaturedMediaTools({ media, featuredMediaId, setFeaturedMediaId, canEdit, announce, remove, focus, standalone, directEmpty }: {
   readonly media: MediaService;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId: (id: number | null) => void;
@@ -28,6 +29,7 @@ export function FeaturedMediaTools({ media, featuredMediaId, setFeaturedMediaId,
   readonly remove: () => void;
   readonly focus: () => void;
   readonly standalone?: boolean;
+  readonly directEmpty?: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -55,7 +57,10 @@ export function FeaturedMediaTools({ media, featuredMediaId, setFeaturedMediaId,
   ];
   if (!items.length) return null;
   return <>
-    <ToolbarMenu label={label} text={label} disabled={pending} groups={[{ items }]} onClose={focus} tabIndex={standalone ? 0 : undefined} />
+    {directEmpty && !hasImage
+      ? <Button class="npe-template-context__add-featured" variant="primary" icon="upload" label={label}
+        disabled={pending} accessibleWhenDisabled onClick={() => media.canPick ? void choose() : fileInput.current?.click()} />
+      : <ToolbarMenu label={label} text={label} disabled={pending} groups={[{ items }]} onClose={focus} tabIndex={standalone ? 0 : undefined} />}
     <input ref={fileInput} type="file" accept="image/*" hidden onChange={event => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = "";

@@ -54,6 +54,8 @@ public sealed class NavigationBlock : BlockRenderer
         if (items.Value.Length == 0 && overlay.Length == 0 && !context.Options.Preview)
             return Html.Empty;
         var controls = "";
+        if (mode != "never" && context.Options.Preview && context.Context.GetValueOrDefault(BlockContextKeys.TemplatePartPreview) is true)
+            controls = $"<span class=\"np-navigation__preview-trigger\" aria-hidden=\"true\">{MenuTrigger(context)}</span>";
         if (!context.Options.Preview && mode != "never")
         {
             context.Services.GetService<NavigationAssets>()?.Enqueue();
@@ -71,8 +73,7 @@ public sealed class NavigationBlock : BlockRenderer
                 overlay = $"<div class=\"np-navigation__overlay-content\">{document.Body?.InnerHtml}</div>";
             }
             var closeButton = customClose ? "" : $"<button type=\"button\" class=\"np-navigation__close\" aria-label=\"{close}\">{NavigationOverlayCloseBlock.Icon}</button>";
-            var trigger = !context.Block.GetBoolean("hasIcon", true) ? Html.Escape(translator["Navigation.Menu"].Value)
-                : context.Block.GetString("icon") == "menu" ? MenuIcon : HandleIcon;
+            var trigger = MenuTrigger(context);
             controls = $"<button type=\"button\" class=\"np-navigation__open\" hidden aria-label=\"{open}\" aria-haspopup=\"dialog\">{trigger}</button>"
                 + $"<dialog class=\"np-navigation__dialog\" aria-label=\"{dialog}\" aria-modal=\"true\">{closeButton}{overlay}</dialog>";
         }
@@ -85,6 +86,14 @@ public sealed class NavigationBlock : BlockRenderer
             wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? colors : wrapper.Style.TrimEnd(';') + ";" + colors };
         var rootClass = layout is { Mode: "flex" } ? "np-navigation " + layout.ClassName : "np-navigation";
         return new Html($"<nav{wrapper.ToAttributes(rootClass)}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
+    }
+
+    private static string MenuTrigger(BlockRenderContext context)
+    {
+        if (context.Block.GetBoolean("hasIcon", true))
+            return context.Block.GetString("icon") == "menu" ? MenuIcon : HandleIcon;
+        var translator = PostData.Translator(context.Services);
+        return Html.Escape(translator["Navigation.Menu"].Value);
     }
 
     private static string NavigationColors(BlockRenderContext context)

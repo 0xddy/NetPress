@@ -57,6 +57,7 @@ internal sealed class ThemeTemplateParts(ThemeRuntime runtime, RegionStore regio
         var html = tree is null ? Html.Empty : await context.RenderContentAsync(tree, new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             [ChainKey] = (string[])[.. chain, name],
+            [BlockContextKeys.TemplatePartPreview] = context.Options.Preview,
         }).ConfigureAwait(false);
         if (context.Options.Page is PageContext { Request: { } request })
             html = hooks.Apply(RenderHooks.Region.For(name), html, new RegionArgs(name, request));

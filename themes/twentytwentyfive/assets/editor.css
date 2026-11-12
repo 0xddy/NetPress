@@ -133,8 +133,41 @@ body.npe-template-context .npe-template-context__content.is-layout-constrained>.
 	margin-left:calc(-1 * var(--np-parent-padding-left,0px))!important;
 	margin-right:calc(-1 * var(--np-parent-padding-right,0px))!important;
 }
-body.npe-template-context .npe-template-context__feature:where(:not(:first-child,[class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"])){
+body.npe-template-context [data-npe-template-feature]:where(:not(:first-child,[class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"])){
 	margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));
+}
+/* 模板页眉和页脚按主题区域排版，保留块内显式设置的留白。 */
+body.npe-template-context>.npe-doc>.npe-plugin[data-block="core/template-part"]:has(>.npe-plugin__body>.npe-preview>:is(header,footer)){
+	width:calc(100% + 2 * var(--npe-root-padding));
+	max-width:none;
+	margin-inline:calc(-1 * var(--npe-root-padding))!important;
+	padding:0;
+	border:0;
+	border-radius:0;
+	white-space:normal;
+}
+body.npe-template-context>.npe-doc>.npe-plugin[data-block="core/template-part"]:has(>.npe-plugin__body>.npe-preview>:is(header,footer))>.npe-plugin__tag{
+	display:none;
+}
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-flow>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+	padding-inline:var(--npe-root-padding);
+}
+body.npe-template-context .site-footer .np-site-logo--empty-preview{display:block}
+body.npe-template-context .site-footer .np-site-logo__preview-placeholder{
+	display:block;
+	inline-size:var(--np-site-logo-preview-size,60px);
+	min-inline-size:48px;
+	max-inline-size:100%;
+	aspect-ratio:1;
+	border-radius:inherit;
+}
+body.npe-template-context .site-footer .np-site-tagline__preview-placeholder{display:inline;opacity:.62}
+body.npe-template-context .site-header .np-navigation[data-np-overlay="always"]>.np-navigation__preview-trigger{display:flex}
+body.npe-template-context .site-header .np-navigation[data-np-overlay="always"]:has(>.np-navigation__preview-trigger)>.np-navigation__list{display:none}
+@media (max-width:599px){
+	body.npe-template-context .site-header .np-navigation[data-np-overlay="mobile"]>.np-navigation__preview-trigger{display:flex}
+	body.npe-template-context .site-header .np-navigation[data-np-overlay="mobile"]:has(>.np-navigation__preview-trigger)>.np-navigation__list{display:none}
 }
 .npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 .npe-doc .np-block-table>figcaption{color:inherit}

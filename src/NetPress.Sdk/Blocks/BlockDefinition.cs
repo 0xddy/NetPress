@@ -186,6 +186,9 @@ public static class BlockContextKeys
     /// <summary>本次编辑器预览的部件名称及正文（<see cref="KeyValuePair{TKey,TValue}"/>，键为 <see langword="string"/>，值为 <see cref="BlockTree"/>）。</summary>
     public const string TemplatePartDraft = "netpress.templatePartDraft";
 
+    /// <summary>模板部件的只读区块预览可生成编辑器占位（<see langword="bool"/>）。</summary>
+    public const string TemplatePartPreview = "netpress.templatePartPreview";
+
     /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
     public const string TermQuery = "termQuery";
 
