@@ -451,6 +451,7 @@ public static class BlockBaseCss
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content{color:inherit;text-decoration:none}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content:hover{text-decoration:underline}
         .np-navigation__list{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem);list-style:none;margin:0;padding:0}
+        .np-navigation>.np-navigation__list.is-layout-flex{flex-grow:1}
         .np-navigation__list.is-content-justification-center{--np-navigation-overlay-align:center}
         .np-navigation__list.is-content-justification-right{--np-navigation-overlay-align:flex-end}
         .np-navigation__list.is-content-justification-space-between{--np-navigation-overlay-align:normal}

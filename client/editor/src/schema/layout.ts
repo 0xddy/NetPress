@@ -288,12 +288,17 @@ export function layoutStyle(
       !column,
       column ? "flex-start" : "normal",
     );
-    const down = flexPosition(
+    let down = flexPosition(
       layout.verticalAlignment,
       verticalPositions,
       column,
       column ? "normal" : "center",
     );
+    // 导航转为竖排时，同一菜单对齐值也决定主轴上的位置。
+    if (definition.name === "core/navigation" && column && down === "normal") {
+      down = flexPosition(layout.justifyContent, horizontalPositions, true, "normal");
+      if (down === "flex-start") down = "normal";
+    }
     const wrap = layout.flexWrap === "nowrap" ? "nowrap" : "wrap";
     const authoredGap = definition.supports.blockGap ? blockGapValue(attrs) : null;
     const inheritedGap = authoredGap === null;

@@ -499,7 +499,7 @@ describe("画布设备样式", () => {
     );
   });
 
-  it("默认导航覆盖层保留自身方向并接收移动端零间距、换行和对齐", () => {
+  it("导航按设备保留内联主轴对齐，默认覆盖层只接收间距、换行和横向对齐", () => {
     const definition = CORE_BLOCKS.find((block) => block.name === "core/navigation")!;
     const rule = viewportStyleCss(definition, {
       overlayMenu: "mobile",
@@ -521,6 +521,29 @@ describe("画布设备样式", () => {
       `.npe-canvas ${inline}{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:0px!important}` +
       `.npe-canvas ${overlay}{flex-wrap:nowrap!important;gap:0px!important;--np-navigation-overlay-align:flex-start!important}}`,
     );
+
+    for (const [justifyContent, mainAxis, crossAxisOverride] of [
+      ["right", "flex-end", ";align-items:flex-end!important"],
+      ["center", "center", ""],
+      ["space-between", "space-between", ";align-items:flex-start!important"],
+    ]) {
+      const attrs = {
+        overlayMenu: "mobile",
+        layout: { type: "flex", orientation: "horizontal", justifyContent },
+        viewportStyles: { "@tablet": { layout: { orientation: "vertical", flexWrap: "nowrap" } } },
+      };
+      const tablet = viewportStyleCss(definition, attrs)!;
+      const tabletRoot = `.${tablet.className}`;
+      const tabletPanel = `${tabletRoot}>.npe-region-navigation-panel`;
+      const tabletInline = `:is(${tabletRoot}>.np-navigation__list,${tabletPanel}:not([role="dialog"])>.np-navigation__list)`;
+      const tabletOverlay = `${tabletPanel}[role="dialog"]>.np-navigation__list`;
+      expect(layoutStyle(definition, attrs)?.css).toContain(`align-items:center;justify-content:${mainAxis}`);
+      expect(tablet.stylesheet).toBe(
+        `@container npe-canvas-width (480px < width <= 782px){` +
+        `.npe-canvas ${tabletInline}{flex-direction:column!important;flex-wrap:nowrap!important${crossAxisOverride}}` +
+        `.npe-canvas ${tabletOverlay}{flex-wrap:nowrap!important}}`,
+      );
+    }
   });
 
   it("同页画布分别更新断点和按钮盒宽，保留按钮状态与文档", () => {

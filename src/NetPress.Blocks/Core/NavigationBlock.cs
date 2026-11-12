@@ -83,7 +83,8 @@ public sealed class NavigationBlock : BlockRenderer
         var colors = NavigationColors(context);
         if (colors.Length > 0)
             wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? colors : wrapper.Style.TrimEnd(';') + ";" + colors };
-        return new Html($"<nav{wrapper.ToAttributes("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
+        var rootClass = layout is { Mode: "flex" } ? "np-navigation " + layout.ClassName : "np-navigation";
+        return new Html($"<nav{wrapper.ToAttributes(rootClass)}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
     }
 
     private static string NavigationColors(BlockRenderContext context)

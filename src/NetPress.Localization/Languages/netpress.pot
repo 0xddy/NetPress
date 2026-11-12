@@ -4892,8 +4892,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryAppearance.razor:9
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:99
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:293
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:305
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:294
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:306
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr ""
@@ -15569,7 +15569,7 @@ msgid "Navigation.TemplatePart"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-submenu.ts:6
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:270
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:271
 msgid "Navigation.ToggleSubmenu"
 msgstr ""
 

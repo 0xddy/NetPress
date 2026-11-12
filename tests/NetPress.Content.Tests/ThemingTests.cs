@@ -181,7 +181,7 @@ public sealed class ThemingTests
             Assert.Equal(originalTemplateVersion, templateAfter.Version);
             Assert.Equal(originalTemplateJson, templateAfter.Body.ToJson());
 
-            // 布局实际施于列表，覆盖层的打开/关闭按钮与内层纵向菜单共同形成可运行初始结构。
+            // 导航与列表使用同一布局，覆盖层的打开/关闭按钮与内层纵向菜单共同形成可运行初始结构。
             static Block Navigation(object attrs) => new()
             {
                 Type = "core/navigation",
@@ -199,6 +199,7 @@ public sealed class ThemingTests
             Assert.Contains("is-layout-flex", list.ClassList);
             Assert.Contains("is-vertical", list.ClassList);
             var layoutClass = Assert.Single(list.ClassList, static name => name.StartsWith("np-layout-", StringComparison.Ordinal));
+            Assert.Contains(layoutClass, outerNavigation.ClassList);
             Assert.Contains(rendered.Styles, css => css.Contains("." + layoutClass, StringComparison.Ordinal) && css.Contains("flex-direction:column", StringComparison.Ordinal));
             var trigger = Assert.Single(outerNavigation.Children, static element => element.ClassList.Contains("np-navigation__open"));
             Assert.Equal("dialog", trigger.GetAttribute("aria-haspopup"));
@@ -245,8 +246,35 @@ public sealed class ThemingTests
             var viewportClass = Assert.Single(mobileNavigation.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
             Assert.Contains("@media (width <= 480px){" +
                 $".{viewportClass}>.np-navigation__list{{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:0px!important}}" +
+                $".{viewportClass}{{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important}}" +
                 $".{viewportClass}>.np-navigation__dialog>.np-navigation__list{{flex-wrap:nowrap!important;gap:0px!important;--np-navigation-overlay-align:flex-start!important}}" +
                 "}", menuIcon.Styles);
+            Assert.Contains(".np-navigation>.np-navigation__list.is-layout-flex{flex-grow:1}", BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(".np-navigation__dialog>.np-navigation__list{display:flex;flex-direction:column;justify-content:flex-start;",
+                BlockBaseCss.Css, StringComparison.Ordinal);
+            foreach (var (justification, crossAxis, mainAxis) in new[]
+            {
+                ("right", "flex-end", "flex-end"),
+                ("center", "center", "center"),
+                ("space-between", "flex-start", "space-between"),
+            })
+            {
+                var tablet = await renderer.RenderBlockAsync(Navigation(new
+                {
+                    overlayMenu = "mobile",
+                    layout = new { type = "flex", orientation = "horizontal", justifyContent = justification },
+                    viewportStyles = new Dictionary<string, object> { ["@tablet"] = new { layout = new { orientation = "vertical", flexWrap = "nowrap" } } },
+                }), cancellationToken: Ct);
+                using var tabletDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(tablet.Html.Value);
+                var tabletNavigation = tabletDocument.QuerySelector("nav")!;
+                var tabletClass = Assert.Single(tabletNavigation.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+                var layoutDeclarations = $"flex-direction:column!important;flex-wrap:nowrap!important;align-items:{crossAxis}!important;justify-content:{mainAxis}!important";
+                Assert.Contains("@media (480px < width <= 782px){" +
+                    $".{tabletClass}>.np-navigation__list{{{layoutDeclarations}}}" +
+                    $".{tabletClass}{{{layoutDeclarations}}}" +
+                    $".{tabletClass}>.np-navigation__dialog>.np-navigation__list{{flex-wrap:nowrap!important}}" +
+                    "}", tablet.Styles);
+            }
             var textTrigger = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "always", hasIcon = false }), cancellationToken: Ct);
             using var textDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(textTrigger.Html.Value);
             var textButton = textDocument.QuerySelector(".np-navigation__open")!;

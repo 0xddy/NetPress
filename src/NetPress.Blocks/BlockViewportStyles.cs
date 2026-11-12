@@ -268,6 +268,11 @@ internal static partial class BlockViewportStyles
                 }
                 if (navigation)
                 {
+                    // 外层与内联列表使用同一设备布局，拉伸的导航可以把空间交给列表。
+                    var wrapper = differences.Where(static item => item.Key is "flex-direction" or "flex-wrap" or "align-items" or "justify-content");
+                    var wrapperCss = string.Join(';', wrapper.Select(static item => item.Key + ":" + item.Value));
+                    if (wrapperCss.Length > 0)
+                        rules.Add(new Rule(Root, wrapperCss));
                     var overlay = differences.Where(static item => item.Key is "gap" or "flex-wrap")
                         .Select(static item => item.Key + ":" + item.Value).ToList();
                     if (Has(layout, "justifyContent"))

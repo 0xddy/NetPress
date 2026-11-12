@@ -167,7 +167,7 @@ internal static partial class BlockLayout
         {
             var authoredGap = supports.BlockGap ? Gap(attrs) : null;
             return Flex(layout, authoredGap ?? defaultGap, inheritedGap: authoredGap is null,
-                pagination: definition.Name == "core/query-pagination");
+                pagination: definition.Name == "core/query-pagination", navigation: definition.Name == "core/navigation");
         }
         if (mode == "grid")
             return Grid(layout, (supports.BlockGap ? Gap(attrs) : null) ?? defaultGap, definition.Name == "core/post-template");
@@ -202,7 +202,7 @@ internal static partial class BlockLayout
         return new Style(key, "grid", css.ToString());
     }
 
-    private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap, bool pagination)
+    private static Style Flex(JsonElement layout, string? spacing, bool inheritedGap, bool pagination, bool navigation)
     {
         var column = Text(layout, "orientation") == "vertical";
         var across = Text(layout, "justifyContent") switch
@@ -223,6 +223,17 @@ internal static partial class BlockLayout
             "stretch" when !column => "stretch",
             _ => column ? "normal" : "center",
         };
+        // 导航切到竖排时，菜单对齐也作用于主轴。已保存的显式竖向对齐仍可使用。
+        if (navigation && column && down == "normal")
+        {
+            down = Text(layout, "justifyContent") switch
+            {
+                "center" => "center",
+                "right" => "flex-end",
+                "space-between" => "space-between",
+                _ => "normal",
+            };
+        }
         var wrap = Text(layout, "flexWrap") == "nowrap" ? "nowrap" : "wrap";
         var flexGap = spacing ?? "var(--np-style-block-gap,.5em)";
         var rules = $"display:flex;flex-direction:{(column ? "column" : "row")};flex-wrap:{wrap};align-items:{(column ? across : down)};justify-content:{(column ? down : across)}";
