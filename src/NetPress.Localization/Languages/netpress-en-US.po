@@ -25895,27 +25895,35 @@ msgstr "Convert to static"
 msgid "Gallery.AttachedImagesFailed"
 msgstr "Could not load attached images. Please try again."
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.Submenus"
 msgstr "Submenus"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
+msgid "Navigation.Display"
+msgstr "Display"
+
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
+msgid "Navigation.DisplayOptions"
+msgstr "Display options"
+
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.ShowSubmenuIcon"
 msgstr "Show arrow"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuVisibility"
 msgstr "Submenu Visibility"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuHover"
 msgstr "Hover"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuClick"
 msgstr "Click"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuAccessibilityWarning"
 msgstr "The current menu options reduce keyboard accessibility. Enable the arrow or open submenus on click."
 

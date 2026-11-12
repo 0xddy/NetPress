@@ -1702,6 +1702,8 @@ export const sourceMessages: Record<string, string> = {
   "Navigation.DescriptionHelp": "\u5982\u679C\u5F53\u524D\u4E3B\u9898\u652F\u6301\uFF0C\u6B64\u63CF\u8FF0\u5C06\u5728\u83DC\u5355\u4E2D\u663E\u793A\u3002",
   "Navigation.DiscardDestinationChanges": "\u653E\u5F03\u76EE\u6807\u7F16\u8F91\u5668\u4E2D\u672A\u4FDD\u5B58\u7684\u66F4\u6539\u5417\uFF1F",
   "Navigation.DiscardMenu": "\u653E\u5F03\u83DC\u5355\u66F4\u6539",
+  "Navigation.Display": "\u663E\u793A",
+  "Navigation.DisplayOptions": "\u663E\u793A\u9009\u9879",
   "Navigation.DuplicateAction": "\u91CD\u590D",
   "Navigation.DuplicateTemplatePart": "\u6A21\u7248\u7EC4\u4EF6\u91CD\u590D",
   "Navigation.Duplicated": "\u300C{0}\u300D\u590D\u5236\u5B8C\u6210\u3002",

@@ -27,6 +27,7 @@ export function LayoutToolbar({
   )
     return null;
   if (layout.type === "flex") {
+    const navigation = definition.name === "core/navigation";
     const vertical = definition.name !== "core/tab-list" && layout.orientation === "vertical";
     const disabled = layoutBindingBlocked("layout", bindingsOf(node));
     const menus = [
@@ -42,7 +43,7 @@ export function LayoutToolbar({
         options: verticalOptions(vertical),
         fallback: vertical ? "top" : "center",
       },
-    ].filter(menu => definition.name !== "core/tab-list" || menu.name === "justifyContent");
+    ].filter(menu => (!navigation && definition.name !== "core/tab-list") || menu.name === "justifyContent");
     return (
       <>
         {menus.map((menu) => {
@@ -60,6 +61,7 @@ export function LayoutToolbar({
               }
               disabled={disabled}
               onClose={onClose}
+              returnFocusToButton={navigation}
               groups={[
                 {
                   items: menu.options.map((item) => ({
@@ -73,7 +75,7 @@ export function LayoutToolbar({
                       if (!disabled)
                         onChange(
                           layoutPatch(layout, {
-                            [menu.name]: item.value === menu.fallback ? null : item.value,
+                            [menu.name]: item.value === (navigation ? current : menu.fallback) ? null : item.value,
                           }),
                         );
                     },

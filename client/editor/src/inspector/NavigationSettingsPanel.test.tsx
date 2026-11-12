@@ -3,7 +3,7 @@ import { act } from "preact/test-utils";
 import { NodeSelection } from "prosemirror-state";
 import { redo, undo, undoDepth } from "prosemirror-history";
 import { afterEach, expect, it, vi } from "vitest";
-import { __, type BlockTree } from "@netpress/editor-sdk";
+import { __, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
@@ -63,7 +63,7 @@ function setup(tree: BlockTree, id: string, context: MountContext | null = null)
   };
 }
 
-it("共享菜单父属性一次撤销保留投影ID，子项编辑仍同步另一画布且与文章属性隔离", async () => {
+it("共享导航布局和显示独立重置，父属性一次撤销，子项编辑仍同步另一画布", async () => {
   const context: MountContext = {
     apiBase: "/shared-menu-history/api/v1",
     csrf: { header: "X-CSRF", token: "test" },
@@ -96,7 +96,14 @@ it("共享菜单父属性一次撤销保留投影ID，子项编辑仍同步另�
     publishPending: false,
   });
   const scenes = ["nav-a", "nav-b"].map((id) =>
-    setup({ v: 1, blocks: [{ id, type: "core/navigation", attrs: { ref: 41 } }] }, id),
+    setup({ v: 1, blocks: [{ id, type: "core/navigation", attrs: {
+      ref: 41,
+      layout: { type: "flex", flexWrap: "nowrap" },
+      textColor: "primary",
+      customOverlayTextColor: "#123456",
+      hasIcon: false,
+      icon: "menu",
+    } }] }, id),
   );
   const detach = scenes.map(({ canvas }) => manager.attach(canvas.view, canvas.codec));
   try {
@@ -129,6 +136,82 @@ it("共享菜单父属性一次撤销保留投影ID，子项编辑仍同步另�
       });
       expect(first.canvas.view.state.doc.toJSON()).toEqual(before);
     }
+
+    const { ui, canvas } = first;
+    const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+    const tab = (name: "settings" | "styles") =>
+      ui.querySelector<HTMLButtonElement>(`[role="tab"][id$="-tab-${name}"]`)!;
+    const options = (label: string) => ui.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')]
+      .find((item) => (item.getAttribute("aria-label") ?? item.textContent?.trim()) === label)!;
+    const click = (button: HTMLButtonElement) => act(() => button.click());
+    const radio = (label: string) => ui.querySelector<HTMLButtonElement>(`[role="radio"][aria-label="${label}"]`)!;
+    const resetLabel = (label: string) => sprintf(__("DimensionsPanel.Reset"), label);
+    const undoLast = () => act(() => { expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true); });
+    const expectDefault = (field: string, value: string) => {
+      expect(menuItem(field).getAttribute("aria-checked")).toBe("true");
+      expect(menuItem(field).getAttribute("aria-disabled")).toBe("true");
+      expect(radio(value).getAttribute("aria-checked")).toBe("true");
+    };
+    const sectionTitle = () => ui.querySelector(".npe-layout h2")?.textContent;
+    const orientation = __("GroupLayout.Orientation");
+    const justification = __("LayoutPanel.Justification");
+    const horizontal = __("GroupLayout.Horizontal");
+    const left = __("LayoutPanel.JustifyItemsLeft");
+    const vertical = __("GroupLayout.Vertical");
+    const center = __("LayoutPanel.JustifyItemsCenter");
+    const layoutOptions = () => options(__("LayoutPanel.LayoutOptions"));
+    expect(sectionTitle()).toBe(__("Navigation.Display"));
+    click(tab("styles"));
+    expect(sectionTitle()).toBe(__("LayoutPanel.Layout"));
+    expect(ui.querySelector(".npe-navigation-submenus")).toBeNull();
+    click(layoutOptions());
+    expectDefault(orientation, horizontal);
+    expectDefault(justification, left);
+    expect(menuItem(sprintf(__("BindingsPanel.HideAndReset"), __("GroupLayout.Wrap"))).getAttribute("aria-checked")).toBe("true");
+    expect(ui.querySelector<HTMLInputElement>('.npe-layout input[type="checkbox"]')?.checked).toBe(false);
+    click(layoutOptions());
+    click(radio(vertical));
+    click(radio(center));
+    click(layoutOptions());
+    click(menuItem(resetLabel(orientation)));
+    expectDefault(orientation, horizontal);
+    click(menuItem(resetLabel(justification)));
+    expectDefault(justification, left);
+    expect(attrs().layout).toMatchObject({ flexWrap: "nowrap" });
+    click(layoutOptions());
+    click(radio(vertical));
+    click(radio(center));
+
+    click(tab("settings"));
+    expect(sectionTitle()).toBe(__("Navigation.Display"));
+    click(ui.querySelector<HTMLButtonElement>('.npe-navigation-overlay [data-value="always"]')!);
+    click(ui.querySelector<HTMLButtonElement>('.npe-navigation-submenus [data-value="always"]')!);
+    const displayBefore = canvas.view.state.doc.toJSON();
+    const displayAttrs = attrs();
+    const displayHistory = undoDepth(canvas.view.state);
+    const displayOptions = () => options(__("Navigation.DisplayOptions"));
+    click(displayOptions());
+    click(menuItem(resetLabel(__("Navigation.SubmenuVisibility"))));
+    const hover = { submenuVisibility: "hover", openSubmenusOnClick: null };
+    expect(attrs()).toEqual({ ...displayAttrs, ...hover });
+    click(menuItem(resetLabel(__("Navigation.ShowSubmenuIcon"))));
+    expect(attrs()).toEqual({ ...displayAttrs, ...hover, showSubmenuIcon: true });
+    undoLast();
+    undoLast();
+    expect(canvas.view.state.doc.toJSON()).toEqual(displayBefore);
+    click(menuItem(__("BindingsPanel.ResetAll")));
+    expect(undoDepth(canvas.view.state)).toBe(displayHistory + 1);
+    expect(attrs()).toEqual({
+      ...displayAttrs, ...hover, showSubmenuIcon: true, overlayMenu: "mobile", hasIcon: true, icon: "handle",
+    });
+    expect(canvas.view.state.doc.toJSON().content[0].content).toEqual(displayBefore.content[0].content);
+    expect(second.canvas.view.state.doc.toJSON()).toEqual(other);
+    expect(manager.pending).toHaveLength(0);
+    undoLast();
+    expect(canvas.view.state.doc.toJSON()).toEqual(displayBefore);
+    click(displayOptions());
+
     const submenu = first.canvas.view.state.doc.firstChild!.firstChild!;
     act(() => first.select(String(submenu.attrs.id)));
     act(() => {
@@ -326,7 +409,11 @@ it("父导航用单选设置覆盖层与子菜单，兼容旧属性并支持撤�
   const direction = (index: number) =>
     ui.querySelector<HTMLElement>('[id$="-orientation-label"]')!.parentElement!
       .querySelectorAll<HTMLButtonElement>('[role="radio"]')[index]!;
+  const showTab = (name: "settings" | "styles") =>
+    act(() => ui.querySelector<HTMLButtonElement>(`[role="tab"][id$="-tab-${name}"]`)!.click());
+  showTab("styles");
   act(() => direction(1).click());
+  showTab("settings");
   expect(attrs().layout).toMatchObject({ type: "flex", orientation: "vertical" });
   const list = canvas.view.dom.querySelector<HTMLElement>("nav > .npe-navigation-items")!;
   expect(list.classList.contains("is-vertical")).toBe(true);
@@ -342,7 +429,9 @@ it("父导航用单选设置覆盖层与子菜单，兼容旧属性并支持撤�
   // 横排回退的布局、展示方式和箭头必须在同一个历史步骤内。
   const vertical = tree();
   const beforeHorizontal = undoDepth(canvas.view.state);
+  showTab("styles");
   act(() => direction(0).click());
+  showTab("settings");
   expect(undoDepth(canvas.view.state)).toBe(beforeHorizontal + 1);
   expect(submenuOptions().map((button) => button.dataset.value)).toEqual(["hover", "click"]);
   expect(selectedSubmenu()).toBe("hover");

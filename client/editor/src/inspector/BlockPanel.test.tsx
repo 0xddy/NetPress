@@ -4961,13 +4961,14 @@ it("导航检查器分开布局设置与四项颜色，切换覆盖层后可独�
     render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
     await flush();
     expect(tab("settings").getAttribute("aria-selected")).toBe("true");
-    expect(ui.querySelector(".npe-layout h2")?.textContent).toBe(__("LayoutPanel.Layout"));
+    expect(ui.querySelector(".npe-layout")).toBeNull();
     expect(ui.querySelector('.npe-navigation-submenus, input[id$="-showSubmenuIcon"]')).toBeNull();
     expect(ui.querySelector(".npe-navigation-overlay")).not.toBeNull();
     expect(colorGroups()).toHaveLength(0);
 
     await click(tab("styles"));
-    expect(ui.querySelector(".npe-layout, .npe-navigation-overlay")).toBeNull();
+    expect(ui.querySelector(".npe-layout h2")?.textContent).toBe(__("LayoutPanel.Layout"));
+    expect(ui.querySelector(".npe-navigation-overlay")).toBeNull();
     expect(colorGroups()).toHaveLength(1);
     expect(colorButtons().map((button) => button.textContent)).toEqual([
       __("Catalog.Text"), __("Supports.Background"), overlayText, __("Navigation.SubmenuOverlayBackground"),

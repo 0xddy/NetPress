@@ -60,6 +60,7 @@ export interface ToolbarMenuProps {
   readonly pressed?: boolean | undefined;
   readonly class?: string | undefined;
   readonly tabIndex?: number | undefined;
+  readonly returnFocusToButton?: boolean | undefined;
   /** 关掉之后（把焦点交回画布）。 */
   readonly onClose?: (() => void) | undefined;
 }
@@ -70,7 +71,12 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
   const host = useRef<HTMLDivElement>(null);
   const close = () => {
     setOpen(false);
-    props.onClose?.();
+    if (props.returnFocusToButton) {
+      const trigger = host.current?.querySelector("button");
+      queueMicrotask(() => {
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      });
+    } else props.onClose?.();
   };
   return (
     <div class={`npe-wbt__menu ${props.class ?? ""}`} ref={host}>
@@ -97,7 +103,8 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
           class={props.popoverClass}
           anchor={host.current?.querySelector("button") ?? null}
           placement={props.placement ?? "bottom-start"}
-          onClose={close}
+          onClose={props.returnFocusToButton ? () => setOpen(false) : close}
+          onEscape={props.returnFocusToButton ? close : undefined}
           label={props.label}
         >
           <MenuContent

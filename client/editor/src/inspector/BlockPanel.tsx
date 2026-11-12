@@ -74,6 +74,7 @@ import { GallerySettingsPanel } from "./GallerySettingsPanel";
 import { PostDateSettingsPanel } from "./PostDateSettingsPanel";
 import { postDateVariation, type PostDateSite } from "./post-date";
 import { NavigationSettingsPanel } from "./NavigationSettingsPanel";
+import { navigationLayoutPatch } from "./navigation-settings";
 import { MediaTextPanel } from "./MediaTextPanel";
 import { ContentBoundaryPanel } from "./ContentBoundaryPanel";
 import { ReadMorePanel } from "./ReadMorePanel";
@@ -822,6 +823,7 @@ export function BlockPanel({
           autoInspector && (
             <NavigationSettingsPanel
               contentOnly={!defaultEditing}
+              showLayout={!navigationSidebar}
               key={prefix}
               store={store}
               node={node}
@@ -1052,14 +1054,16 @@ export function BlockPanel({
                       : "advanced"
                     : undefined
               }
-              definition={definition.name === "core/navigation" ||
+              definition={(definition.name === "core/navigation" && !navigationSidebar) ||
                 definition.name === "core/post-template" && effectiveLayout(definition, node.attrs)?.type === "grid"
                 ? { ...definition, supports: { ...definition.supports, layout: false } } : definition}
               node={node}
               palette={store.palette}
               prefix={prefix}
               onChange={(name, value) => setAttrs({ [name]: value })}
-              onChangeMany={setAttrs}
+              onChangeMany={navigationSidebar
+                ? (patch, separate) => setAttrs(navigationLayoutPatch(node, patch), separate)
+                : setAttrs}
               beforeAdvanced={
                 <BindingsPanel store={store} target={target} definition={definition} />
               }

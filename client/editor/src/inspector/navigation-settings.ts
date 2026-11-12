@@ -7,10 +7,26 @@ import { blockTarget, setBlockMarkup } from "../canvas/blocks";
 import { findById } from "../serialize/ids";
 import { parseInline, serializeInline } from "../serialize/inline";
 import type { Node, Schema } from "prosemirror-model";
+import { navigationSubmenuVisibility } from "../canvas/navigation-menu";
+import { layoutRecord } from "./layout/group-layout";
 
 export function navigationLabel(schema: Schema, node: Node): string {
   const inline = node.isTextblock ? node : node.firstChild;
   return inline?.isTextblock ? serializeInline(schema, inline.content) : "";
+}
+
+/** 横排布局不提供常开子菜单，布局和兼容字段在同一笔历史里更新。 */
+export function navigationLayoutPatch(node: Node, patch: Readonly<Record<string, unknown>>) {
+  if (!Object.hasOwn(patch, "layout") || layoutRecord(patch.layout).orientation === "vertical" ||
+      navigationSubmenuVisibility(node.attrs) !== "always") return patch;
+  const bindings = bindingsOf(node);
+  if (bindings.submenuVisibility || bindings.openSubmenusOnClick) return patch;
+  return {
+    ...patch,
+    submenuVisibility: "hover",
+    openSubmenusOnClick: null,
+    ...(!bindings.showSubmenuIcon ? { showSubmenuIcon: true } : {}),
+  };
 }
 
 /** 以稳定 ID 检查目标，异步链接建议不会误改另一个区块，绑定不改作者回退值。 */

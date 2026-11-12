@@ -14,13 +14,12 @@ import type { EditorStore } from "../ui/store";
 import { FieldFrame, RichTextControl, TextControl, ToggleControl } from "./controls";
 import { Box } from "./supports";
 import { useNavigationDestination } from "./navigation-destination";
-import { navigationLabel, navigationSettingsCommand } from "./navigation-settings";
+import { navigationLabel, navigationLayoutPatch, navigationSettingsCommand } from "./navigation-settings";
 import "./NavigationSettingsPanel.css";
 import { LayoutPanel } from "./layout/LayoutPanel";
 import { SharedNavigationControl } from "./SharedNavigationControl";
 import { NavigationOverlayControl } from "./NavigationOverlayControl";
-import { layoutRecord } from "./layout/group-layout";
-import { navigationSubmenuVisibility } from "../canvas/navigation-menu";
+import { NavigationDisplayPanel } from "./NavigationDisplayPanel";
 
 export function NavigationSettingsPanel({
   store,
@@ -29,8 +28,10 @@ export function NavigationSettingsPanel({
   sidebar,
   announce = () => {},
   contentOnly = false,
+  showLayout = true,
 }: {
   readonly contentOnly?: boolean;
+  readonly showLayout?: boolean;
   readonly store: EditorStore;
   readonly node: Node;
   readonly prefix: string;
@@ -54,9 +55,6 @@ export function NavigationSettingsPanel({
   const safeURL = normalizeHref(url);
   const isParent = node.type.name === "core_navigation";
   const inOverlay = store.canvas.plugins?.host.contentType === "navigation-overlay";
-  const vertical = layoutRecord(node.attrs.layout).orientation === "vertical";
-  const submenuVisibility = navigationSubmenuVisibility(node.attrs);
-  const submenuBound = !!bindings.openSubmenusOnClick || !!bindings.submenuVisibility;
   const hasSubmenus = node.content.content.some((child) =>
     child.type.name === "core_navigation_submenu" || child.type.name === "core_page_list");
   const openRelatedEditor = useContext(RelatedEditorContext);
@@ -78,13 +76,6 @@ export function NavigationSettingsPanel({
     if (view.editable)
       navigationSettingsCommand(String(node.attrs.id), patch, label)(view.state, view.dispatch);
   };
-  const submenuPatch = (visibility: string) => ({
-    submenuVisibility: visibility,
-    openSubmenusOnClick: null,
-    ...(!bindings.showSubmenuIcon && (visibility !== "hover" || submenuVisibility === "always")
-      ? { showSubmenuIcon: visibility !== "always" }
-      : {}),
-  });
   const close = () => {
     setEditing(false);
     anchor.current?.focus();
@@ -313,36 +304,11 @@ export function NavigationSettingsPanel({
     <>
       {!contentOnly && isParent && <SharedNavigationControl store={store} node={node} />}
       {isParent && typeof node.attrs.id === "string" && node.attrs.id && <ListView store={store} rootId={node.attrs.id} announce={announce} />}
-      {!contentOnly && isParent && <LayoutPanel definition={store.canvas.codec.definitions.get("core/navigation")!}
-        node={node} prefix={prefix} disabled={disabled} onChange={(patch) => {
-          const horizontal = "layout" in patch && layoutRecord(patch.layout).orientation !== "vertical";
-          change(horizontal && submenuVisibility === "always" && !submenuBound
-            ? { ...patch, ...submenuPatch("hover") } : patch);
-        }} announce={announce} />}
-      {!contentOnly && isParent && hasSubmenus && <Box title={__("Navigation.Submenus")} sidebar={sidebar}>
-        <fieldset class="npe-navigation-submenus" disabled={disabled || submenuBound}>
-          <ToggleGroupControl
-            label={__("Navigation.SubmenuVisibility")}
-            hideLabel={false}
-            isBlock
-            value={!vertical && submenuVisibility === "always" ? "hover" : submenuVisibility}
-            options={[
-              { value: "hover", label: __("Navigation.SubmenuHover") },
-              { value: "click", label: __("Navigation.SubmenuClick") },
-              ...(vertical ? [{ value: "always", label: __("Navigation.OverlayAlways") }] : []),
-            ]}
-            onChange={(visibility) => {
-              if (!disabled && !submenuBound && visibility !== submenuVisibility) change(submenuPatch(visibility));
-            }}
-          />
-        </fieldset>
-        <ToggleControl id={`${prefix}-showSubmenuIcon`} label={__("Navigation.ShowSubmenuIcon")}
-          value={node.attrs.showSubmenuIcon !== false}
-          disabled={disabled || !!bindings.showSubmenuIcon || submenuVisibility !== "hover"}
-          onChange={(showSubmenuIcon) => change({ showSubmenuIcon })} />
-        {submenuVisibility === "hover" && node.attrs.showSubmenuIcon === false &&
-          <p class="np-help" role="status">{__("Navigation.SubmenuAccessibilityWarning")}</p>}
-      </Box>}
+      {!contentOnly && isParent && showLayout && <LayoutPanel definition={store.canvas.codec.definitions.get("core/navigation")!}
+        node={node} prefix={prefix} disabled={disabled} onChange={(patch) => change(navigationLayoutPatch(node, patch))}
+        announce={announce} />}
+      {!contentOnly && isParent && hasSubmenus && <NavigationDisplayPanel
+        node={node} prefix={prefix} disabled={disabled} change={change} announce={announce} />}
       {!contentOnly && isParent && !inOverlay && (
         <Box title={__("Navigation.Overlay")} sidebar={sidebar}>
           <fieldset class="npe-navigation-overlay" disabled={disabled || !!bindings.overlayMenu}>

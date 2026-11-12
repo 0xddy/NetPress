@@ -25895,27 +25895,35 @@ msgstr "转换为静态"
 msgid "Gallery.AttachedImagesFailed"
 msgstr "无法读取附加图片，请重试。"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.Submenus"
 msgstr "子菜单"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
+msgid "Navigation.Display"
+msgstr "显示"
+
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
+msgid "Navigation.DisplayOptions"
+msgstr "显示选项"
+
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.ShowSubmenuIcon"
 msgstr "显示箭头"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuVisibility"
 msgstr "子菜单显示方式"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuHover"
 msgstr "悬停"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuClick"
 msgstr "点击"
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx
+#: client/editor/src/inspector/NavigationDisplayPanel.tsx
 msgid "Navigation.SubmenuAccessibilityWarning"
 msgstr "当前设置会降低键盘可访问性。请显示箭头或改用点击展开。"
 

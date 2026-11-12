@@ -360,6 +360,39 @@ describe("区块工具栏（WordPress 式）", () => {
       expect(canvas.getTree().blocks[0]!.children).toEqual(navigationBefore.blocks[0]!.children);
     }
     expect(canvas.getTree()).toEqual(navigationBefore);
+
+    const justification = __("LayoutToolbar.ChangeItemsJustification");
+    const trigger = button(ui, justification);
+    const center = __("LayoutPanel.JustifyItemsCenter");
+    expect(ui.querySelector(`[aria-label="${__("ButtonGroupLayout.ChangeVertical")}"]`)).toBeNull();
+    for (const [checked, value] of [[false, "center"], [true, undefined]] as const) {
+      trigger.click();
+      await flush();
+      const choice = button(document.querySelector('[role="menu"]')!, center);
+      expect(choice.getAttribute("role")).toBe("menuitemradio");
+      expect(choice.getAttribute("aria-checked")).toBe(String(checked));
+      choice.focus();
+      // jsdom 不会根据 Enter 的默认行为生成按钮点击。
+      const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      if (choice.dispatchEvent(enter)) {
+        choice.click();
+      }
+      await flush();
+      expect(canvas.view.state.doc.firstChild!.attrs.layout.justifyContent).toBe(value);
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(trigger);
+    }
+    trigger.click();
+    await flush();
+    const left = button(document.querySelector('[role="menu"]')!, __("LayoutPanel.JustifyItemsLeft"));
+    expect(left.getAttribute("aria-checked")).toBe("true");
+    left.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger);
+    expect(canvas.getTree().blocks).toEqual([
+      { ...navigationBefore.blocks[0], attrs: { layout: { type: "flex" } } },
+    ]);
   });
 
   it("标题切换器按当前级别显示，切换保留富文本和锚点，可撤销并应用已注册样式", async () => {

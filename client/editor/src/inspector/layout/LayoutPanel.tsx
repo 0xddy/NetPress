@@ -287,6 +287,7 @@ function FlexSession({
   announce,
 }: LayoutPanelProps) {
   const layout = layoutRecord(node.attrs.layout);
+  const navigation = definition.name === "core/navigation";
   const vertical = definition.name !== "core/tab-list" && layout.orientation === "vertical";
   const directed = (column: boolean) => {
     const next = directionLayout(layout, column) ?? {};
@@ -299,7 +300,7 @@ function FlexSession({
   };
   const disabled = readOnly || layoutBindingBlocked("layout", bindingsOf(node));
   const justification = definition.supports?.layoutJustification !== false;
-  const justificationLabel = definition.name === "core/query-pagination"
+  const justificationLabel = navigation || definition.name === "core/query-pagination"
     ? __("LayoutPanel.Justification") : __("Announce.Alignment");
   const [visibility, setVisibility] = useState<Partial<Record<string, boolean>>>({});
   const fields = [
@@ -310,12 +311,18 @@ function FlexSession({
       label: __("GroupLayout.Alignment"),
       initial: layout.verticalAlignment != null,
     },
-    { name: "flexWrap", label: __("GroupLayout.Wrap"), initial: layout.flexWrap === "wrap" },
-  ].filter((field) => (field.name !== "justifyContent" || justification) && (definition.name !== "core/tab-list" || field.name === "justifyContent"));
+    { name: "flexWrap", label: __("GroupLayout.Wrap"), initial: layout.flexWrap === (navigation ? "nowrap" : "wrap") },
+  ].filter((field) => (field.name !== "justifyContent" || justification) &&
+    (definition.name !== "core/tab-list" || field.name === "justifyContent") &&
+    (!navigation || field.name !== "verticalAlignment"));
   const visible = (name: string) =>
     (name !== "justifyContent" || justification) &&
     (definition.name !== "core/tab-list" || name === "justifyContent") &&
+    (!navigation || name !== "verticalAlignment") &&
     (visibility[name] ?? fields.find((field) => field.name === name)?.initial);
+  const layoutChanged = (name: string) => name === "orientation"
+    ? vertical
+    : (layout.justifyContent ?? "left") !== "left";
   const patch = (value: Parameters<typeof layoutPatch>[1], separate = false) => {
     if (!disabled) onChange({ layout: layoutPatch(layout, value) }, separate);
   };
@@ -372,47 +379,58 @@ function FlexSession({
           groups={[
             {
               label: __("LayoutPanel.Layout"),
-              items: fields.map((field) => ({
-                id: field.name,
-                label: field.label,
-                ariaLabel: sprintf(
-                  visible(field.name) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show"),
-                  field.label,
-                ),
-                checked: visible(field.name),
-                disabled,
-                closeOnSelect: false,
-                onSelect: () => {
-                  if (disabled) return;
-                  const show = !visible(field.name);
-                  setVisibility((current) => ({ ...current, [field.name]: show }));
-                  if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), field.label));
-                  else if (field.name === "orientation")
-                    onChange({ layout: directed(false) }, true);
-                  else patch({ [field.name]: field.name === "flexWrap" ? "nowrap" : null }, true);
-                },
-              })),
+              items: fields.map((field) => {
+                const fixed = navigation && field.name !== "flexWrap";
+                const changed = fixed && layoutChanged(field.name);
+                const action = fixed ? __("DimensionsPanel.Reset") :
+                  visible(field.name) ? __("BindingsPanel.HideAndReset") : __("BindingsPanel.Show");
+                return {
+                  id: field.name,
+                  label: field.label,
+                  ariaLabel: changed || !fixed ? sprintf(action, field.label) : undefined,
+                  checked: changed ? undefined : visible(field.name),
+                  shortcut: changed ? __("Common.Reset") : undefined,
+                  disabled: disabled || (fixed && !changed),
+                  accessibleWhenDisabled: fixed,
+                  closeOnSelect: false,
+                  onSelect: () => {
+                    if (disabled) return;
+                    if (fixed) {
+                      if (field.name === "orientation") onChange({ layout: directed(false) }, true);
+                      else patch({ justifyContent: null }, true);
+                      return;
+                    }
+                    const show = !visible(field.name);
+                    setVisibility((current) => ({ ...current, [field.name]: show }));
+                    if (show) announce(sprintf(__("LayoutPanel.IsNowVisible"), field.label));
+                    else if (field.name === "orientation") onChange({ layout: directed(false) }, true);
+                    else patch({ [field.name]: field.name === "flexWrap" && !navigation ? "nowrap" : null }, true);
+                  },
+                };
+              }),
             },
             {
               items: [
                 {
                   id: "reset",
                   label: __("BindingsPanel.ResetAll"),
-                  disabled,
+                  disabled: disabled || (navigation && !layoutChanged("orientation") &&
+                    !layoutChanged("justifyContent") && !visible("flexWrap")),
+                  accessibleWhenDisabled: navigation,
                   closeOnSelect: false,
                   onSelect: () => {
                     if (disabled) return;
-                    onChange(
-                      {
-                        layout: layoutPatch(layout, definition.name === "core/tab-list" ? { justifyContent: null } : {
+                    const reset = definition.name === "core/tab-list"
+                      ? { justifyContent: null }
+                      : navigation
+                        ? { justifyContent: null, flexWrap: null, orientation: null }
+                        : {
                           ...(justification ? { justifyContent: null } : {}),
                           verticalAlignment: null,
                           flexWrap: vertical ? null : "nowrap",
                           orientation: vertical ? "vertical" : null,
-                        }),
-                      },
-                      true,
-                    );
+                        };
+                    onChange({ layout: layoutPatch(layout, reset) }, true);
                     setVisibility({});
                     announce(__("LayoutPanel.AllOptionsReset"));
                   },
@@ -479,7 +497,10 @@ function FlexSession({
           label={__("GroupLayout.AllowWrap")}
           checked={layout.flexWrap !== "nowrap"}
           disabled={disabled}
-          onChange={(checked) => patch({ flexWrap: checked ? "wrap" : "nowrap" })}
+          onChange={(checked) => {
+            if (navigation) setVisibility((current) => ({ ...current, flexWrap: true }));
+            patch({ flexWrap: checked ? "wrap" : "nowrap" });
+          }}
         />
       )}
     </section>
