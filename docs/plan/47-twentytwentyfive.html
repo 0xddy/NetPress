@@ -1904,4 +1904,14 @@
 <p>两端三对作者流程共八次保存 200。移动端数值从 0px 改为 12px，桌面从 24px 改为 32px，经过撤销、重做和重开，在画布与匿名覆盖层读回。两端文章另拖动滑块并重置，桌面回到 19.2px，平板与手机继续使用各自的值。共享菜单实体及同菜单的第二个引用通过隔离检查。原版将连续两次修改合为一次撤销，本站此次各自记录。另复跑八组访客场景和 20 次覆盖层，键盘回焦、100ms 动画和减少动效通过。</p>
 <p>G 盘记录 <code>w155-native-source-sha256.txt</code>、<code>w155-freeze.json</code>、<code>w155-baseline.json</code>、<code>w155-edge-default-fixed.json</code>、<code>w155-edge-custom-fixed.json</code> 和 <code>w155-verification.json</code>。</p>
 <p>Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。编辑器 160 个文件共 1111 项通过。TypeScript、变更文件静态检查、编辑器打包、格式、CLI 和宿主均通过。</p>
+<h2 id="navigation-submenu-structure">TT5-W156 子菜单转换、层级拖放与共享引用</h2>
+<p>基准 <code>72318e5e</code>。对照实际 Docker WordPress 7.1.3／二〇二五 1.5（8096）与本站二〇二五 1.0.28（5432）。核读安装版 <code>block-library.js:50280–50302,50984–50990,51086–51117</code> 的双向转换、空占位及最后子项处理，<code>block-editor.js:63434–63552</code> 的列表拖放判定，以及 <code>edit-site.js:54034–54101</code> 的导航目录。</p>
+<table><thead><tr><th>范围</th><th>修复与证据</th></tr></thead><tbody>
+<tr><td>E-022／W156-A</td><td>共享菜单编辑完成加载后，空子菜单及带一个空占位链接的子菜单可通过工具栏还原为链接。带真实子项时按钮禁用，删除最后一个子项自动还原。转换和历史保留菜单来源 ID、链接地址、新窗口选项与标签。同步快照保留已存的空子菜单。</td></tr>
+<tr><td>W156-B</td><td>列表可把子项从现有子菜单拖回当前共享菜单顶层，父级权限和区块类型约束照常检查。同一菜单的两个引用同步结构，跨引用拖入时拦住重复的来源 ID。</td></tr>
+<tr><td>W156-C</td><td>在列表视图用缩进手势把区块拖到普通链接内侧时，将目标链接转成子菜单，并把被拖区块放进其中。一步撤销恢复类型、位置和层级，重做后匿名页读回嵌套。</td></tr>
+</tbody></table>
+<p>两站文章、页面、分类模板在 1440／390px 共六对真实编辑流程。桌面三对实测拖入现有子菜单、移回顶层和拖入普通链接。两宽检查原版导航目录上下文操作，另在本站独立菜单画布完成转换、保存和重开。矩阵共 14 次保存 200，所属正文或模板保持原样，匿名页面的两处导航读回同一菜单。另实测跨引用拖动保留唯一来源，复验同一引用内拖动和保存。已记录原版最大层级和内联横转竖的主轴计算差异，后续核验。</p>
+<p>G 盘记录 <code>w156-native-source-sha256.txt</code>、<code>w156-freeze.json</code>、<code>w156-audit-v3.json</code>、<code>w156-audit-drag-wp.json</code> 和 <code>w156-verification.json</code>。</p>
+<p>Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。编辑器 160 个文件共 1113 项通过。TypeScript、变更文件静态检查、打包、格式、CLI 与宿主健康检查通过。</p>
 </article></main></body></html>

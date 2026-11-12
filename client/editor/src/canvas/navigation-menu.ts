@@ -7,7 +7,7 @@ import { blockTarget, type BlockSpan } from "./blocks";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { Fragment, type Node } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
+import { editingDocument, type EditingContext } from "./editing-mode";
 
 /** ref 包括 0 在内均代表共享菜单，不能把本地影子内容当成真实菜单编辑。 */
 export function isSharedNavigation(node: Node): boolean {
@@ -29,20 +29,22 @@ function editableNavigation(doc: Node, pos: number): boolean {
 }
 
 /** 链接变为子菜单时原有身份、绑定、作者属性和标签全部保留。 */
-export function navigationSubmenuWithChildren(state: EditorState, span: BlockSpan, children: Fragment): Node | null {
-  const original = state.doc.nodeAt(span.from);
-  const submenu = state.schema.nodes[nodeName("core/navigation-submenu")];
-  const paragraph = state.schema.nodes[nodeName("core/paragraph")];
-  const $from = state.doc.resolve(span.from);
+export function navigationSubmenuWithChildren(context: EditingContext, span: BlockSpan, children: Fragment): Node | null {
+  const doc = editingDocument(context);
+  const original = doc.nodeAt(span.from);
+  const { schema } = doc.type;
+  const submenu = schema.nodes[nodeName("core/navigation-submenu")];
+  const paragraph = schema.nodes[nodeName("core/paragraph")];
+  const $from = doc.resolve(span.from);
   if (
     span.count !== 1 ||
     original?.type.name !== nodeName("core/navigation-link") ||
     !submenu ||
     !paragraph ||
-    !editableNavigation(state.doc, span.from) ||
-    !canRemoveBlock(state, span.from) ||
+    !editableNavigation(doc, span.from) ||
+    !canRemoveBlock(context, span.from) ||
     !canInsertChildren(
-      state,
+      context,
       $from.depth > 0 ? $from.before() : null,
       [submenu],
     ) ||

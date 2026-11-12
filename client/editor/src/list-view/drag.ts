@@ -10,12 +10,14 @@ import { editingDocument, type EditingContext } from "../canvas/editing-mode";
  */
 import { Fragment, Node } from "prosemirror-model";
 import { NodeSelection, type EditorState, type Transaction } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
 import { SiblingSelection } from "../canvas/block-selection";
 import { subtreeEnd, type TreeRow } from "./tree";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { allowsBlockNodes } from "../canvas/allowed-blocks";
 import { findById } from "../serialize/ids";
 import { nodeName } from "../schema/schema";
+import { navigationSubmenuWithChildren } from "../canvas/navigation-menu";
 
 /** 行高。 */
 export const ROW_HEIGHT = 32;
@@ -101,6 +103,40 @@ export function insertPos(doc: Node, parentPos: number | null, index: number): n
   return start + childOffset(parent, index);
 }
 
+/** 将拖入普通链接的区块作为新子菜单的实际子项。 */
+function navigationDrop(context: EditingContext, source: DragSource, pos: number): Node | null {
+  const $at = editingDocument(context).resolve(pos);
+  const link = $at.nodeAfter;
+  if (link?.type.name !== nodeName("core/navigation-link")) return null;
+  return navigationSubmenuWithChildren(context, {
+    from: pos, to: pos + link.nodeSize, parent: $at.parent, index: $at.index(), count: 1,
+  }, Fragment.from(source.nodes));
+}
+
+/** 同一菜单的其它投影已经含有原始节点，不能把投影 ID 当成新节点插入。 */
+function duplicatesSharedMenuItems(doc: Node, parentPos: number | null, content: Fragment, sourceFrom?: number): boolean {
+  if (parentPos === null) return false;
+  const $parent = doc.resolve(parentPos + 1);
+  for (let depth = $parent.depth; depth > 0; depth--) {
+    const menu = $parent.node(depth);
+    if (menu.type.name !== nodeName("core/navigation") || menu.attrs.ref == null) continue;
+    if (sourceFrom !== undefined && sourceFrom >= $parent.start(depth) && sourceFrom < $parent.end(depth)) return false;
+    const ids = new Set<string>();
+    const itemId = (node: Node) => node.attrs.npMenuSourceId ?? node.attrs.id;
+    content.descendants((node) => {
+      const id = itemId(node);
+      if (typeof id === "string") ids.add(id);
+    });
+    let duplicate = false;
+    menu.descendants((node) => {
+      duplicate ||= ids.has(itemId(node));
+      return !duplicate;
+    });
+    return duplicate;
+  }
+  return false;
+}
+
 /** 这个容器的第 index 个孩子前能不能放下被拖的区块（也不能放进它们自己里面）。 */
 export function canDrop(
   context: EditingContext,
@@ -113,15 +149,21 @@ export function canDrop(
   if (!canChangeBlocks(context, source.from, source.to, "move")) return false;
   const $from = doc.resolve(source.from);
   const sourceParent = $from.depth > 0 ? $from.before() : null;
+  const parent = parentNode(doc, parentPos);
+  if (!parent) return false;
+  const content = Fragment.from(source.nodes);
+  if (sourceParent !== parentPos && duplicatesSharedMenuItems(doc, parentPos, content, source.from)) return false;
+  if (parentPos !== null && parent.type.name === nodeName("core/navigation-link")) {
+    return index === 0 && canChangeBlocks(context, source.from, source.to, "remove") &&
+      navigationDrop(context, source, parentPos) !== null;
+  }
   if (
     sourceParent !== parentPos &&
     (!canInsertChildren(context, parentPos, source.nodes.map(node => node.type)) || !canChangeBlocks(context, source.from, source.to, "remove"))
   )
     return false;
-  const parent = parentNode(doc, parentPos);
-  if (!parent) return false;
   if (sourceParent !== parentPos && !allowsBlockNodes(parent, source.nodes)) return false;
-  return parent.canReplace(index, index, Fragment.from(source.nodes));
+  return parent.canReplace(index, index, content);
 }
 
 /** 被拖的行收起后、第 i 行前面还剩几行被拖的。 */
@@ -212,6 +254,10 @@ export function dropTarget(
     const inside = target(context, rows, source, row.pos, index, row.depth + 1, candidate, accepts);
     if (inside) return inside;
   }
+  if (row.node.type.name === nodeName("core/navigation-link") && point.x > indent + INDENT) {
+    const inside = target(context, rows, source, row.pos, 0, row.depth + 1, candidate, accepts);
+    if (inside) return inside;
+  }
   // 往外提：指针在缩进左边、而且它后面那一行更浅（它是父级最后一个）
   if (row.depth > 0 && point.x < indent) {
     const nextIndex = visible[visible.indexOf(candidate) + 1];
@@ -252,7 +298,8 @@ export function acceptsTransfer(state: EditorState, content: Fragment, parentPos
   const nodes: Node[] = [];
   content.forEach(node => nodes.push(node));
   return canInsertChildren(state, parentPos, nodes.map(node => node.type)) &&
-    allowsBlockNodes(parent, nodes) && parent.canReplace(index, index, content);
+    allowsBlockNodes(parent, nodes) && parent.canReplace(index, index, content) &&
+    !duplicatesSharedMenuItems(state.doc, parentPos, content);
 }
 
 export function transferredSelection(tr: Transaction, at: number, content: Fragment): Transaction {
@@ -272,6 +319,15 @@ export function moveTransaction(
   if (!canDrop(state, source, drop.parentPos, drop.index)) return null;
   const content = state.doc.slice(source.from, source.to).content;
   const tr = state.tr.delete(source.from, source.to);
+  if (drop.parentPos !== null) {
+    const submenu = navigationDrop(state, source, drop.parentPos);
+    if (submenu) {
+      const pos = tr.mapping.map(drop.parentPos);
+      tr.replaceWith(pos, pos + tr.doc.nodeAt(pos)!.nodeSize, submenu);
+      const firstChild = pos + 1 + submenu.firstChild!.nodeSize;
+      return transferredSelection(closeHistory(tr), firstChild, content).setMeta("uiEvent", "drop").scrollIntoView();
+    }
+  }
   const at = tr.mapping.map(drop.at);
   tr.insert(at, content);
   return transferredSelection(tr, at, content).setMeta("uiEvent", "drop").scrollIntoView();

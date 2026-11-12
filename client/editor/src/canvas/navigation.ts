@@ -182,9 +182,14 @@ export function convertNavigationSubmenuToLink(codec: Codec): Command {
     const block = blockOf(codec, target.node);
     const convertedBlock = { ...block, type: "core/navigation-link" };
     delete convertedBlock.children;
-    const replacement = blocksToNodes(codec, [convertedBlock])[0];
-    if (!replacement || !target.parent.canReplaceWith(target.index, target.index + 1, type)) return false;
+    const converted = blocksToNodes(codec, [convertedBlock])[0];
+    if (!converted || !target.parent.canReplaceWith(target.index, target.index + 1, type)) return false;
     if (dispatch) {
+      const replacement = type.create(
+        { ...converted.attrs, npMenuSourceId: target.node.attrs.npMenuSourceId },
+        converted.content,
+        converted.marks,
+      );
       const tr = closeHistory(state.tr).replaceWith(target.pos, target.end, replacement);
       dispatch(tr.setSelection(NodeSelection.create(tr.doc, target.pos)).scrollIntoView());
     }
@@ -208,7 +213,8 @@ export function navigationPlugin(codec?: Codec): Plugin<boolean> {
     },
     view(view) { editorView = view; return { destroy() { editorView = null; } }; },
     appendTransaction(transactions, old, state) {
-      if (editorView?.editable === false || !codec || !transactions.some((tr) => tr.docChanged) || transactions.some(isHistoryTransaction)) return null;
+      if (editorView?.editable === false || !codec || !transactions.some((tr) => tr.docChanged) ||
+          transactions.some((tr) => isHistoryTransaction(tr) || tr.getMeta("navigationMenuSync") === true)) return null;
       let tr = state.tr;
       state.doc.descendants((node, pos) => {
         if (node.type.name !== nodeName("core/navigation-submenu") || node.childCount !== 1 || !node.attrs.id) return;

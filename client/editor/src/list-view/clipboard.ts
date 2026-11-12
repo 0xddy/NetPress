@@ -96,7 +96,7 @@ export function pasteListNodes(state: EditorState, span: BlockSpan, nodes: reado
   const tr = closeHistory(state.tr).setMeta("uiEvent", "paste");
   let first = span.from;
   if (target && canInsertChildren(state, span.from, types) &&
-      (target.attrs.npSharedNavigationEditable === true || allowsBlockNodes(target, nodes)) &&
+      allowsBlockNodes(target, nodes) &&
       target.canReplace(target.childCount, target.childCount, content)) {
     first = span.to - 1;
     tr.insert(first, content);
@@ -108,7 +108,7 @@ export function pasteListNodes(state: EditorState, span: BlockSpan, nodes: reado
     } else {
       if (!canChangeBlocks(state, span.from, span.to, "remove") ||
           !canInsertChildren(state, $from.depth > 0 ? $from.before() : null, types) ||
-          !(span.parent.attrs.npSharedNavigationEditable === true || allowsBlockNodes(span.parent, nodes)) ||
+          !allowsBlockNodes(span.parent, nodes) ||
           !span.parent.canReplace(span.index, span.index + span.count, content)) return null;
       tr.replaceWith(span.from, span.to, content);
     }

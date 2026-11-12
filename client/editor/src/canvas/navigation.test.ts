@@ -175,6 +175,43 @@ describe("导航模式", () => {
     expect(convert(view.state)).toBe(false);
   });
 
+  it("共享菜单编辑保留原始子菜单 ID，同步删空仍保留子菜单", () => {
+    const canvas = setup();
+    const { view } = canvas;
+    canvas.setTree({ v: 1, blocks: [{ id: "nav", type: "core/navigation", attrs: { ref: 7 }, children: [{
+      id: "sub", type: "core/navigation-submenu", attrs: { label: "栏目", url: "/section" },
+      children: [{ id: "child", type: "core/navigation-link", attrs: { label: "子项", url: "/child" } }],
+    }] }] });
+    const submenu = () => findById(view.state.doc, "sub")!;
+    const child = findById(view.state.doc, "child")!;
+    const convert = convertNavigationSubmenuToLink(canvas.codec);
+    view.dispatch(view.state.tr
+      .setNodeAttribute(0, "npSharedNavigationEditable", true)
+      .setNodeAttribute(submenu().pos, "npMenuSourceId", "canonical-sub")
+      .delete(child.pos, child.pos + child.node.nodeSize)
+      .setMeta("navigationMenuSync", true).setMeta("addToHistory", false));
+    expect(submenu().node.childCount).toBe(1);
+    expect(submenu().node.type.name).toBe("core_navigation_submenu");
+
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, submenu().pos)));
+    const projection = view.state.apply(view.state.tr.setNodeAttribute(0, "npSharedNavigationEditable", false));
+    expect(convert(projection)).toBe(false);
+    expect(convert(view.state, view.dispatch, view)).toBe(true);
+    expect(submenu().node.type.name).toBe("core_navigation_link");
+    expect(submenu().node.attrs.npMenuSourceId).toBe("canonical-sub");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+
+    view.dispatch(view.state.tr.insert(child.pos, child.node)
+      .setMeta("navigationMenuSync", true).setMeta("addToHistory", false));
+    const original = view.state.doc;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, child.pos)));
+    expect(removeBlocks(view.state, view.dispatch)).toBe(true);
+    expect(submenu().node.type.name).toBe("core_navigation_link");
+    expect(submenu().node.attrs.npMenuSourceId).toBe("canonical-sub");
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(original)).toBe(true);
+  });
+
   it("多选时 Esc 先清掉多选（同 WP 的「清除所选内容」）", () => {
     const canvas = setup();
     const { view } = canvas;

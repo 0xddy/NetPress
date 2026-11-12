@@ -1,9 +1,12 @@
-import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
+import { history, redo, undo } from "prosemirror-history";
+import { EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
+import { navigationPlugin } from "../canvas/navigation";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
+import { findById } from "../serialize/ids";
 import { createCodec, treeToDoc } from "../serialize/json";
-import { dragSource, dropTarget, displacement, moveTransaction, ROW_HEIGHT } from "./drag";
+import { canDrop, dragSource, dropTarget, displacement, INDENT, moveTransaction, ROW_HEIGHT } from "./drag";
 import { outlineEntries, outlineStats, readingTimeText } from "./outline";
 import { ancestorKeys, buildTree, selectedRows, type TreeRow } from "./tree";
 
@@ -248,6 +251,60 @@ describe("拖放", () => {
     const tr = moveTransaction(state, source, target)!;
     const ids = [...Array(tr.doc.childCount).keys()].map((i) => tr.doc.child(i).attrs.id);
     expect(ids.slice(0, 3)).toEqual(["h", "s", "p"]);
+  });
+
+  it("共享菜单链接可向右拖入另一个链接，再移回当前菜单根", () => {
+    const menus = docOf(`{"v":1,"blocks":[
+      {"id":"main","type":"core/navigation","attrs":{"ref":7},"children":[
+        {"id":"source","type":"core/navigation-link","attrs":{"label":"指南","url":"/guide","rel":"help"}},
+        {"id":"target","type":"core/navigation-link","attrs":{"label":"<strong>帮助</strong>","url":"/help","opensInNewTab":true}},
+        {"id":"tail","type":"core/navigation-link","attrs":{"label":"联系","url":"/contact"}}
+      ]},
+      {"id":"other","type":"core/navigation","attrs":{"ref":7},"children":[
+        {"id":"other-source","type":"core/navigation-link","attrs":{"label":"指南","url":"/guide","rel":"help"}}
+      ]}
+    ]}`);
+    let editing = EditorState.create({ doc: menus, plugins: [history(), navigationPlugin(codec)] });
+    const dispatch = (transaction: Transaction) => { editing = editing.apply(transaction); };
+    const other = findById(menus, "other")!;
+    dispatch(editing.tr.setNodeAttribute(0, "npSharedNavigationEditable", true)
+      .setNodeAttribute(other.pos, "npSharedNavigationEditable", true)
+      .setNodeAttribute(findById(menus, "source")!.pos, "npMenuSourceId", "canonical-source")
+      .setNodeAttribute(findById(menus, "other-source")!.pos, "npMenuSourceId", "canonical-source")
+      .setNodeAttribute(findById(menus, "target")!.pos, "npMenuSourceId", "canonical-target")
+      .setMeta("navigationMenuSync", true).setMeta("addToHistory", false));
+    const original = editing.doc;
+    const [sourceLink, targetLink] = [original.firstChild!.child(0), original.firstChild!.child(1)];
+    const scoped = buildTree(codec, editing.doc, none, "main");
+    const source = dragSource(scoped, 0, []);
+    const nest = dropTarget(editing, scoped, source, { x: 3 * INDENT, y: ROW_HEIGHT - 4 }, null)!;
+    expect(nest).toMatchObject({ parentPos: scoped[1]!.pos, depth: 1, nestIn: 1 });
+    dispatch(moveTransaction(editing, source, nest)!);
+    const nested = editing.doc;
+    const submenu = nested.firstChild!.firstChild!;
+    expect(nested.firstChild!.childCount).toBe(2);
+    expect(submenu.type.name).toBe("core_navigation_submenu");
+    expect(submenu.attrs).toEqual(targetLink.attrs);
+    expect(submenu.firstChild!.content.eq(targetLink.content)).toBe(true);
+    expect(submenu.childCount).toBe(2);
+    expect(submenu.child(1).eq(sourceLink)).toBe(true);
+    expect((editing.selection as NodeSelection).node.attrs.id).toBe("source");
+    expect(undo(editing, dispatch)).toBe(true);
+    expect(editing.doc.eq(original)).toBe(true);
+    expect(redo(editing, dispatch)).toBe(true);
+    expect(editing.doc.eq(nested)).toBe(true);
+
+    const current = buildTree(codec, editing.doc, new Set(["target"]), "main");
+    const child = dragSource(current, current.findIndex((row) => row.id === "source"), []);
+    const otherPos = findById(editing.doc, "other")!.pos;
+    expect(canDrop(editing, child, otherPos, 0)).toBe(false);
+    const lift = dropTarget(editing, current, child, { x: INDENT, y: ROW_HEIGHT * 2 - 4 }, null)!;
+    expect(lift).toMatchObject({ parentPos: 0, index: 2 });
+    dispatch(moveTransaction(editing, child, lift)!);
+    expect(editing.doc.firstChild!.firstChild!.eq(targetLink)).toBe(true);
+    expect(editing.doc.firstChild!.lastChild!.eq(sourceLink)).toBe(true);
+    expect(undo(editing, dispatch)).toBe(true);
+    expect(editing.doc.eq(nested)).toBe(true);
   });
 });
 

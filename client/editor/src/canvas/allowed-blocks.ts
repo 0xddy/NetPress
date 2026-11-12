@@ -7,7 +7,8 @@ import { nodeName, UNKNOWN } from "../schema/schema";
 const RESTRICTED_CONTAINERS = new Set([nodeName("core/quote"), nodeName("core/media-text"), nodeName("core/details"), nodeName("core/accordion-panel")]);
 
 function allowedTypes(parent: Node): Set<string> | null {
-  if (parent.type.name === nodeName("core/navigation") && parent.attrs.ref != null)
+  if (parent.type.name === nodeName("core/navigation") && parent.attrs.ref != null &&
+      parent.attrs.npSharedNavigationEditable !== true)
     return new Set();
   return RESTRICTED_CONTAINERS.has(parent.type.name) && Array.isArray(parent.attrs.allowedBlocks)
     ? new Set(
