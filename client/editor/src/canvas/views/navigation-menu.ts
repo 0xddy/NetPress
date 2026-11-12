@@ -8,6 +8,8 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
+import { borderColor } from "../../schema/border";
+import { isColorSlug } from "../../schema/colors";
 import { flexLayoutClasses, nodeName } from "../../schema/schema";
 import { addNavigationLink, isSharedNavigation } from "../navigation-menu";
 import { blockEditingMode } from "../editing-mode";
@@ -22,6 +24,15 @@ import { regionSubmenuLabel, regionSubmenuToggle } from "./region-submenu";
 import "./navigation-menu.css";
 
 const selectionClass = ":is(.npe-selected, .ProseMirror-selectednode, .npe-multi)";
+
+function paintPopupColors(dom: HTMLElement, node: Node): void {
+  const color = (preset: unknown, custom: unknown) =>
+    (isColorSlug(preset) ? borderColor(`var:preset|color|${preset}`) : null) ?? borderColor(custom);
+  const attrs = node.attrs;
+  dom.style.setProperty("--np-navigation-popup-text", color(attrs.overlayTextColor, attrs.customOverlayTextColor));
+  dom.style.setProperty("--np-navigation-popup-background", color(attrs.overlayBackgroundColor, attrs.customOverlayBackgroundColor));
+  dom.toggleAttribute("data-custom-overlay", Boolean(attrs.overlay));
+}
 
 export class NavigationMenuView implements NodeView {
   readonly dom: HTMLElement;
@@ -172,6 +183,8 @@ export class NavigationMenuView implements NodeView {
         : this.node.content.size === 0,
     );
     if (this.definition.name === "core/navigation") {
+      this.dom.style.cssText = attrs.style ?? "";
+      paintPopupColors(this.dom, this.node);
       this.contentDOM.className = ["npe-navigation-items", "np-navigation__list", ...flexLayoutClasses(this.node.attrs.layout),
         ...(layout ? [`is-layout-${layout.mode}`, layout.className] : [])].join(" ");
       this.paintTrigger();
@@ -356,6 +369,7 @@ export class SharedNavigationView implements NodeView {
       this.region.update(node);
     }
     (this.region?.panel ?? this.dom).append(this.preview.dom);
+    paintPopupColors(this.dom, node);
     this.paintTrigger();
   }
 
@@ -368,6 +382,7 @@ export class SharedNavigationView implements NodeView {
   update(node: Node): boolean {
     if (node.type !== this.node.type || !isSharedNavigation(node)) return false;
     this.node = node;
+    paintPopupColors(this.dom, node);
     this.preview.update(node);
     this.region?.update(node);
     this.paintTrigger();

@@ -39,6 +39,7 @@ import { bindingsOf } from "../bindings/service";
 import { AllowedBlocksControl } from "./AllowedBlocksDialog";
 import { editableElementTargets } from "../schema/elements";
 import { ElementsPanel } from "./ElementsPanel";
+import { NavigationColorPanel } from "./NavigationColorPanel";
 import { GroupPositionPanel } from "./GroupPositionPanel";
 import { PatternOverrideAuthoring, patternOverrideAuthoringMode } from "../patterns/PatternOverrideAuthoring";
 import { responsiveStyleNode, type ResponsiveStyleScope } from "./ResponsiveStylePanels";
@@ -197,6 +198,7 @@ export function SupportsPanels({
   const zoomGroup = section === "zoom" && sidebar && definition.name === "core/group";
   const appearance = section !== "advanced" && !zoomGroup;
   const supports = definition.supports;
+  const navigationColors = definition.name === "core/navigation";
   const aligns = sidebar ? null : alignOptions(definition);
   const hasStyles = !responsive && (definition.styles?.length ?? 0) > 0;
   const hasColor = supports?.backgroundColor === true || supports?.textColor === true;
@@ -331,7 +333,9 @@ export function SupportsPanels({
         <TypographyPanel
           store={store}
           announce={announce}
-          definition={definition}
+          definition={navigationColors
+            ? { ...definition, supports: { ...supports, textColor: false, backgroundColor: false } }
+            : definition}
           node={node}
           palette={palette}
           prefix={prefix}
@@ -340,6 +344,17 @@ export function SupportsPanels({
           readResponsiveAttrs={responsive
             ? (attrs) => projectViewportStyles(attrs, responsive.viewport, responsive.state)
             : undefined}
+        />
+      )}
+      {appearance && sidebar && navigationColors && (
+        <NavigationColorPanel
+          key={String(node.attrs.id)}
+          node={node}
+          store={store}
+          palette={palette}
+          prefix={prefix}
+          disabled={readOnly}
+          onChange={onChangeMany}
         />
       )}
       {appearance && afterTypography}

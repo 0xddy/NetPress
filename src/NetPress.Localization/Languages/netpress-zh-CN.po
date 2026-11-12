@@ -14153,6 +14153,26 @@ msgstr "覆盖层模板"
 msgid "Navigation.OverlayTemplateHelp"
 msgstr "覆盖层模板允许您自定义按下菜单按钮时打开的对话框的外观。"
 
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.ColorContrastWarning"
+msgstr "这种配色可能让文字难以阅读。"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuText"
+msgstr "子菜单文字"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuBackground"
+msgstr "子菜单背景"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuOverlayText"
+msgstr "子菜单和覆盖层文字"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuOverlayBackground"
+msgstr "子菜单和覆盖层背景"
+
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "导航覆盖层"
 
@@ -28218,6 +28238,7 @@ msgstr "未选择颜色"
 msgid "ThemeDesignElements.NoGradient"
 msgstr "未选择渐变"
 
+#: client/editor/src/inspector/NavigationColorPanel.tsx
 msgid "ThemeDesignElements.ColorOptions"
 msgstr "颜色选项"
 

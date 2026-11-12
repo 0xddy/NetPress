@@ -27,8 +27,14 @@ import type { EditorStore } from "../ui/store";
 extend([a11y]);
 type ContrastWarning = "low" | "transparent" | null;
 
-/** 与 WP 一致：读取画布实际颜色，不用属性猜测主题背景或透明色的底色。 */
-function useLinkContrast(store: EditorStore | undefined, id: string, enabled: boolean) {
+/** 读取画布实际颜色及其第一层非透明背景。 */
+export function useCanvasContrast(
+  store: EditorStore | undefined,
+  id: string,
+  enabled: boolean,
+  selector: string,
+  useSampleBackground = false,
+) {
   const [warning, setWarning] = useState<ContrastWarning>(null);
   useLayoutEffect(() => {
     if (!store || !enabled) {
@@ -43,14 +49,16 @@ function useLinkContrast(store: EditorStore | undefined, id: string, enabled: bo
         setWarning(null);
         return;
       }
-      const link = [...root.querySelectorAll("a")].find((item) => !!item.textContent?.trim());
+      const sample = selector
+        ? [...root.querySelectorAll<HTMLElement>(selector)].find((item) => !!item.textContent?.trim())
+        : root;
       const view = root.ownerDocument.defaultView;
-      if (!link || !view) {
+      if (!sample || !view) {
         setWarning(null);
         return;
       }
-      const foreground = colord(view.getComputedStyle(link).color);
-      let ancestor: HTMLElement | null = root;
+      const foreground = colord(view.getComputedStyle(sample).color);
+      let ancestor: HTMLElement | null = useSampleBackground ? sample : root;
       let background = colord("");
       while (ancestor) {
         background = colord(view.getComputedStyle(ancestor).backgroundColor);
@@ -94,7 +102,7 @@ function useLinkContrast(store: EditorStore | undefined, id: string, enabled: bo
       unsubscribe();
       cancelAnimationFrame(frame);
     };
-  }, [store, id, enabled]);
+  }, [store, id, enabled, selector, useSampleBackground]);
   return warning;
 }
 
@@ -126,7 +134,7 @@ export function ElementsPanel({
   readonly announce: (text: string) => void;
 }) {
   const elements = normalizeElements(node.attrs.elements);
-  const warning = useLinkContrast(store, String(node.attrs.id), !!elements?.link?.color?.text);
+  const warning = useCanvasContrast(store, String(node.attrs.id), !!elements?.link?.color?.text, "a");
   const warningMessage =
     warning === "transparent"
       ? __("Elements.TransparentTextWarning")

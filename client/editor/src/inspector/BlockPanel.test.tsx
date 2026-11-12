@@ -4915,6 +4915,125 @@ describe("检查器 · 区块标签", () => {
   });
 });
 
+it("导航检查器分开布局设置与四项颜色，切换覆盖层后可独立清除和全部重置", async () => {
+  const { canvas, store, ui } = setup(
+    {
+      v: 1,
+      blocks: [{
+        id: "navigation-colors",
+        type: "core/navigation",
+        attrs: {
+          textColor: "primary",
+          customBackgroundColor: "#eeeeee",
+          customOverlayTextColor: "#123456",
+          overlayBackgroundColor: "surface",
+        },
+        children: [{ id: "home", type: "core/navigation-link", attrs: { label: "首页", url: "/" } }],
+      }],
+    },
+    (canvas) => canvas.view.dispatch(
+      canvas.view.state.tr.setSelection(NodeSelection.create(canvas.view.state.doc, 0)),
+    ),
+  );
+  const click = async (element: HTMLButtonElement) => {
+    element.click();
+    await flush();
+  };
+  const tab = (name: "settings" | "styles") =>
+    ui.querySelector<HTMLButtonElement>(`[role="tab"][id$="-tab-${name}"]`)!;
+  const colorGroups = () => [...ui.querySelectorAll<HTMLElement>("section[aria-labelledby]")]
+    .filter((section) => section.querySelector("h2")?.textContent === __("ColorRow.Color"));
+  const colorButtons = () => [...colorGroups()[0]!.querySelectorAll<HTMLButtonElement>(".npe-color-row__button")];
+  const colorButton = (label: string) => colorButtons().find((button) => button.textContent === label)!;
+  const paletteButton = (selector: string) =>
+    document.querySelector<HTMLButtonElement>(`.npe-color-palette ${selector}`)!;
+  const attrs = () => canvas.view.state.doc.firstChild!.attrs;
+  const nav = () => canvas.view.dom.querySelector<HTMLElement>('nav[data-block="core/navigation"]')!;
+  const expectPopupColors = (text: string, background: string) => {
+    expect(nav().style.getPropertyValue("--np-navigation-popup-text")).toBe(text);
+    expect(nav().style.getPropertyValue("--np-navigation-popup-background")).toBe(background);
+  };
+  const overlayText = __("Navigation.SubmenuOverlayText");
+  const submenuText = __("Navigation.SubmenuText");
+  const submenuBackground = __("Navigation.SubmenuBackground");
+
+  try {
+    render(<BlockPanel store={store} announce={() => {}} variant="sidebar" />, ui);
+    await flush();
+    expect(tab("settings").getAttribute("aria-selected")).toBe("true");
+    expect(ui.querySelector(".npe-layout h2")?.textContent).toBe(__("LayoutPanel.Layout"));
+    expect(ui.querySelector('input[id$="-showSubmenuIcon"]')).not.toBeNull();
+    expect(ui.querySelector(".npe-navigation-overlay")).not.toBeNull();
+    expect(colorGroups()).toHaveLength(0);
+
+    await click(tab("styles"));
+    expect(ui.querySelector(".npe-layout, .npe-navigation-overlay")).toBeNull();
+    expect(colorGroups()).toHaveLength(1);
+    expect(colorButtons().map((button) => button.textContent)).toEqual([
+      __("Catalog.Text"), __("Supports.Background"), overlayText, __("Navigation.SubmenuOverlayBackground"),
+    ]);
+    expect(nav().hasAttribute("data-custom-overlay")).toBe(false);
+    expectPopupColors("#123456", "var(--np-color-surface)");
+
+    // 使用实际色板按钮将自定义色切成预设色。
+    await click(colorButton(overlayText));
+    await click(paletteButton('[role="option"][aria-label="主色"]'));
+    expect(attrs()).toMatchObject({ overlayTextColor: "primary", customOverlayTextColor: null });
+    expectPopupColors("var(--np-color-primary)", "var(--np-color-surface)");
+    await click(colorButton(overlayText));
+
+    const { view } = canvas;
+    expect(setBlockAttrs({ overlay: "custom-menu" })(view.state, view.dispatch, view)).toBe(true);
+    await flush();
+    expect(colorGroups()).toHaveLength(1);
+    expect(colorButtons().map((button) => button.textContent)).toEqual([
+      __("Catalog.Text"), __("Supports.Background"), submenuText, submenuBackground,
+    ]);
+    expect(nav().hasAttribute("data-custom-overlay")).toBe(true);
+    expectPopupColors("var(--np-color-primary)", "var(--np-color-surface)");
+
+    // 写回自定义色会清除预设，单项清除只作用于当前颜色。
+    await click(colorButton(submenuText));
+    await click(paletteButton(".npe-color-palette__preview"));
+    const hex = document.querySelector<HTMLInputElement>(`input[aria-label="${__("ColorPicker.HexColor")}"]`)!;
+    hex.value = "345678";
+    hex.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    expect(attrs()).toMatchObject({ overlayTextColor: null, customOverlayTextColor: "#345678" });
+    expectPopupColors("#345678", "var(--np-color-surface)");
+    await click(paletteButton(".npe-color-palette__preview"));
+    await click(paletteButton(".npe-color-palette__clear"));
+    expect(attrs()).toMatchObject({
+      overlayTextColor: null, customOverlayTextColor: null, overlayBackgroundColor: "surface",
+    });
+    expectPopupColors("", "var(--np-color-surface)");
+    await click(paletteButton('[role="option"][aria-label="底色"]'));
+    await click(colorButton(submenuText));
+    await click(colorButton(submenuBackground));
+    await click(paletteButton('[role="option"][aria-label="主色"]'));
+    expect(attrs()).toMatchObject({ overlayBackgroundColor: "primary", customOverlayBackgroundColor: null });
+    expectPopupColors("var(--np-color-surface)", "var(--np-color-primary)");
+    await click(colorButton(submenuBackground));
+
+    await click(colorGroups()[0]!.querySelector<HTMLButtonElement>(
+      `button[aria-label="${__("ThemeDesignElements.ColorOptions")}"]`,
+    )!);
+    const resetAll = [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu [role="menuitem"]')]
+      .find((item) => item.textContent === __("BindingsPanel.ResetAll"))!;
+    await click(resetAll);
+    expect(attrs()).toMatchObject({
+      textColor: null, customTextColor: null,
+      backgroundColor: null, customBackgroundColor: null,
+      overlayTextColor: null, customOverlayTextColor: null,
+      overlayBackgroundColor: null, customOverlayBackgroundColor: null,
+      overlay: "custom-menu",
+    });
+    expectPopupColors("", "");
+  } finally {
+    canvas.destroy();
+  }
+});
+
 it("共享菜单选择、新建及经典导入只保存ref，真实内容可编辑，管理链接与主题权限匹配", async () => {
   const context: MountContext = {
     apiBase: "/shared-ui",

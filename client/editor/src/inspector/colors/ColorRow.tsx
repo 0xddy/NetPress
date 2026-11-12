@@ -20,7 +20,7 @@ function popoverOffset(anchor: HTMLElement | null, token: string): number {
 
 /** 侧栏颜色行及两级弹层；只有主动选色或清除才提交互斥属性。 */
 export function ColorRow(props: ColorRowProps) {
-  const { id, preset, custom, palette, disabled, onChange, inline, hideClear } = props;
+  const { id, label = __("ColorRow.Color"), preset, custom, palette, disabled, onChange, inline, hideClear } = props;
   const anchor = useRef<HTMLButtonElement>(null);
   const customAnchor = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<"palette" | "picker" | null>(inline ? "palette" : null);
@@ -222,7 +222,7 @@ export function ColorRow(props: ColorRowProps) {
         }}
       >
         <span class="npe-color-row__swatch" style={{ background: value }} aria-hidden="true" />
-        <span class="npe-color-row__label">{__("ColorRow.Color")}</span>
+        <span class="npe-color-row__label">{label}</span>
       </button>
       {hasLocalValue && (
         <Button
@@ -245,7 +245,7 @@ export function ColorRow(props: ColorRowProps) {
           offset={popoverOffset(anchor.current, "--npa-wp-color-row-popover-offset")}
           class="npe-color-palette"
           role="dialog"
-          label={__("ColorRow.Color")}
+          label={label}
           trapFocus
           onClose={close}
         >

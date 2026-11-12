@@ -14153,6 +14153,26 @@ msgstr "Overlay template"
 msgid "Navigation.OverlayTemplateHelp"
 msgstr "Overlay templates let you customize the appearance of the dialog that opens when the menu button is pressed."
 
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.ColorContrastWarning"
+msgstr "This color combination may be hard for people to read."
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuText"
+msgstr "Submenu text"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuBackground"
+msgstr "Submenu background"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuOverlayText"
+msgstr "Submenu & overlay text"
+
+#: client/editor/src/inspector/NavigationColorPanel.tsx
+msgid "Navigation.SubmenuOverlayBackground"
+msgstr "Submenu & overlay background"
+
 msgid "Navigation.OverlayTemplateTitle"
 msgstr "Navigation Overlay"
 
@@ -28218,6 +28238,7 @@ msgstr "No color selected"
 msgid "ThemeDesignElements.NoGradient"
 msgstr "No gradient selected"
 
+#: client/editor/src/inspector/NavigationColorPanel.tsx
 msgid "ThemeDesignElements.ColorOptions"
 msgstr "Color options"
 

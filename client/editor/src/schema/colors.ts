@@ -40,6 +40,14 @@ export function colorCounterpart(name: string): string | undefined {
       return "customBackgroundColor";
     case "customBackgroundColor":
       return "backgroundColor";
+    case "overlayTextColor":
+      return "customOverlayTextColor";
+    case "customOverlayTextColor":
+      return "overlayTextColor";
+    case "overlayBackgroundColor":
+      return "customOverlayBackgroundColor";
+    case "customOverlayBackgroundColor":
+      return "overlayBackgroundColor";
     default:
       return undefined;
   }

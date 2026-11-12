@@ -42,6 +42,12 @@
   margin: 12px 0 0 16px;
 }
 
+.npe-doc .npe-navigation:not([data-region-navigation="open"])
+  .npe-navigation-submenu > .npe-navigation-items > :not(:first-child) {
+  background-color: var(--np-navigation-popup-background, transparent);
+  color: var(--np-navigation-popup-text, inherit);
+}
+
 .npe-doc .npe-navigation-appender {
   margin-top: 12px;
 }
@@ -119,8 +125,8 @@
   inset-inline-start: 0;
   min-width: 12rem;
   padding: 0.5rem 1rem;
-  background: var(--np-color-base, var(--npa-wp-surface));
-  color: var(--np-color-contrast, var(--npa-wp-canvas-text));
+  background: var(--np-navigation-popup-background, var(--np-color-base, var(--npa-wp-surface)));
+  color: var(--np-navigation-popup-text, var(--np-color-contrast, var(--npa-wp-canvas-text)));
 }
 
 .npe-navigation[data-region-navigation="inline"] .npe-navigation-preview .np-navigation-submenu:has(> .npe-region-submenu-toggle[aria-expanded="false"]) > .np-navigation__submenu-list {
@@ -204,6 +210,11 @@
   background: var(--np-color-base, var(--npa-wp-surface));
   color: var(--np-color-contrast, var(--npa-wp-canvas-text));
   box-shadow: var(--npa-wp-shadow-frame);
+}
+
+.npe-navigation:not([data-custom-overlay]) > .npe-region-navigation-panel[role="dialog"] {
+  background: var(--np-navigation-popup-background, var(--np-color-base, var(--npa-wp-surface)));
+  color: var(--np-navigation-popup-text, var(--np-color-contrast, var(--npa-wp-canvas-text)));
 }
 
 .npe-doc .npe-navigation > .npe-region-navigation-panel[role="dialog"] :is(.npe-navigation-items, .np-navigation__list) {

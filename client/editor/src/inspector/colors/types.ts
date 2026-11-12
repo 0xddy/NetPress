@@ -6,6 +6,7 @@ export interface ColorRowProps {
   readonly inline?: boolean;
   readonly hideClear?: boolean;
   readonly id: string;
+  readonly label?: string;
   readonly preset: string | null;
   readonly custom: string | null;
   readonly palette: readonly ThemePreset[];

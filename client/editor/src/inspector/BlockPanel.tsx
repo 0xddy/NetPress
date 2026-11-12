@@ -281,12 +281,13 @@ export function BlockPanel({
   const accordionSidebar = sidebar && defaultEditing && definition.name === "core/accordion";
   const gallerySidebar = sidebar && defaultEditing && definition.name === "core/gallery";
   const detailsSidebar = sidebar && defaultEditing && definition.name === "core/details";
+  const navigationSidebar = sidebar && defaultEditing && definition.name === "core/navigation";
   const populatedAudio = definition.name === "core/audio" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const populatedFile = definition.name === "core/file" && Boolean(node.attrs.href);
   const populatedVideo = definition.name === "core/video" && (Boolean(node.attrs.src) || Number(node.attrs.media) > 0);
   const embed = definition.name === "core/embed";
   const dataSidebar = sidebar && defaultEditing && (populatedAudio || populatedFile || populatedVideo || (rss && !rssEditing) || DATA_SETTINGS_STYLES.has(definition.name));
-  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar || gallerySidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar ? SETTINGS_TABS : null;
+  const tabs = imageSidebar ? IMAGE_TABS : accordionSidebar || gallerySidebar ? ACCORDION_TABS : siteTitleSidebar || detailsSidebar || dataSidebar || navigationSidebar ? SETTINGS_TABS : null;
   const defaultTab = gallerySidebar ? "settings" : tabs?.[0] ?? "content";
   const tab =
     mode === "default" && tabState && tabState.id === node.attrs.id && tabs?.includes(tabState.tab)
@@ -817,7 +818,7 @@ export function BlockPanel({
             onChange={setAttrs}
           />
         )}
-        {NAVIGATION_BLOCKS.includes(definition.name) &&
+        {NAVIGATION_BLOCKS.includes(definition.name) && (!navigationSidebar || tab === "settings") &&
           autoInspector && (
             <NavigationSettingsPanel
               contentOnly={!defaultEditing}
