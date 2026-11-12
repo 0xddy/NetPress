@@ -84,11 +84,22 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
         // —— 步骤：图片的附件页 ——
         var media = await page.Context.APIRequest.GetAsync($"/api/v1/media?search=photo-{tag}");
         using var json = JsonDocument.Parse(await media.TextAsync());
-        var link = json.RootElement.GetProperty("items")[0].GetProperty("link").GetString();
+        var item = json.RootElement.GetProperty("items")[0];
+        var link = item.GetProperty("link").GetString();
         Assert.Equal($"/attachment/photo-{tag}", link);
-        await front.GotoAsync(link!);
-        await Assertions.Expect(front.Locator("article.entry-attachment h1")).ToHaveTextAsync($"photo-{tag}");
-        await Assertions.Expect(front.Locator(".attachment-parent a")).ToHaveTextAsync($"返回：导入的文章 {tag}");
+        var settings = await page.Context.APIRequest.GetAsync("/api/v1/settings/media");
+        using var options = JsonDocument.Parse(await settings.TextAsync());
+        var attachment = await front.GotoAsync(link!);
+        Assert.Equal(200, attachment!.Status);
+        if (options.RootElement.GetProperty("attachmentPagesEnabled").GetBoolean())
+        {
+            await Assertions.Expect(front.Locator("main h1.np-post-title")).ToHaveTextAsync($"photo-{tag}");
+            await Assertions.Expect(front.Locator("main a[rel=prev]")).ToHaveTextAsync($"导入的文章 {tag}");
+        }
+        else
+        {
+            Assert.Equal(Host.Url(item.GetProperty("url").GetString()!), front.Url);
+        }
     }
 
     /// <summary>一份最小的 WordPress 导出：一位作者、一个分类、一篇带图（注释块）和评论的文章、那张图的附件。</summary>

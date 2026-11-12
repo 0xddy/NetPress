@@ -149,8 +149,11 @@ public sealed class FluidPageRenderer : IPageRenderer
             }
             else
             {
-                var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks);
-                var context = await CreateContextAsync(http, request, preview?.UseExamples == true, cancellationToken);
+                var policyId = http.RequestServices.GetService<ISiteOptions>() is { } options
+                    ? (await options.PrivacyAsync(cancellationToken)).PolicyPageId : null;
+                var privacyPolicy = request.Content is { Type: "page" } current && current.Id == policyId;
+                var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks, privacyPolicy);
+                var context = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
                 var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;
                 pageAssets.DeferOutput();
@@ -228,15 +231,11 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     /// <summary>「隐私」设置里选的页面已发布才给地址（页脚的「隐私政策」链接）。</summary>
-    private static async Task<string?> PrivacyPolicyUrlAsync(HttpContext http, CancellationToken cancellationToken)
+    private static async Task<string?> PrivacyPolicyUrlAsync(HttpContext http, long? policyId, CancellationToken cancellationToken)
     {
-        if (http.RequestServices.GetService<ISiteOptions>() is not { } options || http.RequestServices.GetService<IContentStore>() is not { } contents || http.RequestServices.GetService<IPermalinkRouter>() is not { } router)
-        {
-            return null;
-        }
-
-        var privacy = await options.PrivacyAsync(cancellationToken);
-        if (privacy.PolicyPageId is not { } id || await contents.GetAsync(id, cancellationToken) is not { } page || !page.IsPublished)
+        if (policyId is not { } id || http.RequestServices.GetService<IContentStore>() is not { } contents ||
+            http.RequestServices.GetService<IPermalinkRouter>() is not { } router ||
+            await contents.GetAsync(id, cancellationToken) is not { IsPublished: true, Type: "page" } page)
         {
             return null;
         }
@@ -264,7 +263,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
     }
 
-    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, CancellationToken cancellationToken)
+    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, long? policyId, bool privacyPolicy, CancellationToken cancellationToken)
     {
         var site = _site.Current;
         if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
@@ -297,10 +296,10 @@ public sealed class FluidPageRenderer : IPageRenderer
             TimeZone = site.TimeZone,
             Logo = logo,
             Icon = icon,
-            PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, cancellationToken),
+            PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, policyId, cancellationToken),
         };
         var route = request.Route;
-        var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request), request);
+        var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request, privacyPolicy), request);
         var requestView = new RequestView
         {
             Url = route.Path + http.Request.QueryString.Value,
@@ -687,7 +686,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
     }
 
-    private static string BodyClass(IRequestContext request)
+    private static string BodyClass(IRequestContext request, bool privacyPolicy)
     {
         var classes = new List<string>(4);
         if (request.Is404)
@@ -698,6 +697,8 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             classes.Add("singular");
             classes.Add("singular-" + content.Type);
+            if (privacyPolicy)
+                classes.Add("privacy-policy");
             if (request.IsAttachment)
             {
                 classes.Add("attachment");

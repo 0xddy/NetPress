@@ -9,6 +9,7 @@ using NetPress.Kernel.Shells;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
+using NetPress.Settings;
 using NetPress.Testing;
 using NetPress.Themes;
 using NetPress.Theming;
@@ -103,6 +104,95 @@ public sealed class TwentyTwentyFiveTests
         {
             Body = new BlockTree { Blocks = [.. document.Body.Blocks, .. BlockTree.FromText(marker).Blocks] },
         };
+    }
+
+    /// <summary>安装主题的专用模板优先，移除或缺少专用模板时沿主题层级回退。</summary>
+    [Fact]
+    public async Task 安装主题的隐私模板与搜索索引按层级生效()
+    {
+        var installs = Path.GetFullPath(Path.Combine(SiteFactory.BundledThemesPath, "..", "artifacts", $"tt5-templates-{Guid.NewGuid():N}"));
+        var bundled = Path.Combine(SiteFactory.BundledThemesPath, Theme);
+        var installed = Path.Combine(installs, Theme, "test-version");
+        const string privacyTemplate = "templates/privacy-policy.json";
+        const string pageTemplate = "templates/single-page.json";
+        const string searchTemplate = "templates/search.liquid";
+        const string title = "Policy page";
+        const string privacyHeading = "Dedicated policy layout";
+        const string body = "Published policy text";
+        try
+        {
+            foreach (var file in new[]
+            {
+                "theme.json", "layouts/base.liquid", "parts/header.liquid", "parts/footer.liquid",
+                "templates/single-page.liquid", "templates/index.liquid", "patterns/templates/home.json",
+                "patterns/templates/page.json", "patterns/templates/search.json",
+            })
+            {
+                var target = Path.Combine(installed, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(bundled, file), target);
+            }
+            await File.WriteAllTextAsync(Path.Combine(installs, Theme, ThemeDirectory.CurrentFileName), "test-version", Ct);
+
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, Theme, SiteFactory.BundledThemesPath,
+                install: true, Ct, services => services.Configure<ThemingOptions>(options => options.InstallDirectory = installs));
+            await using var scope = site.CreateScope();
+            var services = scope.ServiceProvider;
+            var runtime = services.GetRequiredService<ThemeRuntime>();
+            var templates = services.GetRequiredService<ITemplateOverrideStore>();
+            var visual = services.GetRequiredService<IVisualTemplateStore>();
+            var page = await services.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("page")
+            {
+                Title = title,
+                Slug = "published-policy",
+                Status = ContentStatus.Published,
+                Body = BlockTree.FromText(body),
+            }, Ct);
+            Assert.NotNull(page.Content);
+            Assert.False((await templates.SaveAsync(Theme, privacyTemplate, $$$"""
+                {"v":1,"blocks":[{"type":"core/group","attrs":{"tagName":"main"},"children":[
+                  {"type":"core/heading","attrs":{"level":1,"text":"{{{privacyHeading}}}"}},
+                  {"type":"core/post-content"}
+                ]}]}
+                """, Ct)).Vetoed);
+
+            await AssertPolicyAsync(pageTemplate, title);
+            await services.GetRequiredService<ISiteOptions>().SavePrivacyAsync(new PrivacySettings { PolicyPageId = page.Content.Id }, Ct);
+            await AssertPolicyAsync(privacyTemplate, privacyHeading);
+            Assert.True(await templates.DeleteAsync(Theme, privacyTemplate, Ct));
+            await AssertPolicyAsync(pageTemplate, title);
+
+            const string searchUrl = "/search?q=template";
+            using (var fallback = await ReadAsync(searchUrl))
+                Assert.Equal("Blog", Assert.Single(fallback.QuerySelectorAll("main h1")).TextContent);
+
+            File.Copy(Path.Combine(bundled, searchTemplate), Path.Combine(installed, searchTemplate));
+            runtime.Invalidate();
+            using (var search = await ReadAsync(searchUrl))
+                Assert.Single(search.QuerySelectorAll("main form.np-block-search"));
+
+            async Task AssertPolicyAsync(string path, string heading)
+            {
+                Assert.Equal(path, (await visual.OpenForContentAsync(page.Content, false, Ct))?.Path);
+                using var document = await ReadAsync("/published-policy");
+                var main = Assert.Single(document.QuerySelectorAll("main"));
+                Assert.Equal(heading, Assert.Single(main.QuerySelectorAll("h1")).TextContent);
+                Assert.Contains(body, main.TextContent, StringComparison.Ordinal);
+            }
+
+            async Task<IHtmlDocument> ReadAsync(string path)
+            {
+                var response = await site.SendAsync(path, Ct);
+                Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+                return new HtmlParser().ParseDocument(response.Body);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(installs))
+                Directory.Delete(installs, recursive: true);
+        }
     }
 
     /// <summary>访客的跳过链接始终指向可聚焦的正文地标，并随模板发布更新。</summary>

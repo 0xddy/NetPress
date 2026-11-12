@@ -2719,6 +2719,7 @@ internal static class SourceMessages
         ["MediaPreview.VolumeHelp"] = ["\u4F7F\u7528\u4E0A / \u4E0B\u7BAD\u5934\u952E\u6765\u589E\u9AD8\u6216\u964D\u4F4E\u97F3\u91CF\u3002"],
         ["MediaSettingsPage.ChangesAffectOnlyImagesUploadedFromNowOn"] = ["\u4E0B\u9762\u5217\u51FA\u6765\u7684\u5C3A\u5BF8\u51B3\u5B9A\u63D2\u5165\u5A92\u4F53\u5E93\u5185\u7684\u56FE\u7247\u4E4B\u6700\u5927\u5C3A\u5BF8\u3002\u4EE5\u50CF\u7D20\u4E3A\u5355\u4F4D\u3002"],
         ["MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"] = ["\u603B\u662F\u88C1\u526A\u7F29\u7565\u56FE\u5230\u8FD9\u4E2A\u5C3A\u5BF8\uFF08\u4E00\u822C\u60C5\u51B5\u4E0B\uFF0C\u7F29\u7565\u56FE\u5E94\u4FDD\u6301\u539F\u59CB\u6BD4\u4F8B\uFF09"],
+        ["MediaSettingsPage.EnableAttachmentPages"] = ["\u663E\u793A\u9644\u4EF6\u9875"],
         ["MediaSettingsPage.ImageSizes"] = ["\u56FE\u7247\u5927\u5C0F"],
         ["MediaSettingsPage.LargeSize"] = ["\u5927\u5C3A\u5BF8"],
         ["MediaSettingsPage.MaxHeight"] = ["\u6700\u5927\u9AD8\u5EA6"],

@@ -54,13 +54,16 @@ public sealed class PostNavigationLinkBlock : BlockRenderer
         var current = await PostData.CurrentAsync(context).ConfigureAwait(false);
         if (current is null)
             return new Html("<div" + wrapper + "></div>\n");
+        var isAttachment = request.IsAttachment && request.Content?.Id == current.Id;
+        if (isAttachment && request.Attachment?.AttachedTo is { } parentId)
+            current = current with { ParentId = parentId };
         context.AddCacheTag(CacheTags.Type(current.Type));
         var taxonomy = context.Block.GetString("taxonomy") ?? string.Empty;
         if (taxonomy.Length > 0)
             context.AddCacheTag(CacheTags.Terms);
         var needsDate = label?.Contains("%date", StringComparison.Ordinal) == true;
         var scope = context.Context.GetValueOrDefault(PostNavigationReadScope.Key) as PostNavigationReadScope ?? new PostNavigationReadScope();
-        var target = await scope.ReadAsync(context, current, previous, taxonomy, request.IsAttachment, needsDate).ConfigureAwait(false);
+        var target = await scope.ReadAsync(context, current, previous, taxonomy, isAttachment, needsDate).ConfigureAwait(false);
         if (target is null)
             return new Html("<div" + wrapper + "></div>\n");
         context.AddCacheTag("content:" + target.Item.Id.ToString(CultureInfo.InvariantCulture));
@@ -127,8 +130,11 @@ internal sealed class PostNavigationReadScope
     {
         if (context.Services.GetService<IContentStore>() is not { } store)
             return null;
-        if (attachment && previous && current.ParentId is > 0)
-            return await store.GetAsync(current.ParentId.Value, context.CancellationToken).ConfigureAwait(false) is { } parent ? Target(parent) : null;
+        if (attachment)
+        {
+            return previous && current.ParentId is > 0 &&
+                await store.GetAsync(current.ParentId.Value, context.CancellationToken).ConfigureAwait(false) is { } parent ? Target(parent) : null;
+        }
         IReadOnlyList<TermFilter> filters = [];
         if (taxonomy.Length > 0)
         {

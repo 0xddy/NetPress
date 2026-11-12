@@ -1630,6 +1630,8 @@ NetPress.Settings.MediaSettings.MediumHeight.get -> int
 NetPress.Settings.MediaSettings.MediumHeight.init -> void
 NetPress.Settings.MediaSettings.MediumWidth.get -> int
 NetPress.Settings.MediaSettings.MediumWidth.init -> void
+NetPress.Settings.MediaSettings.AttachmentPagesEnabled.get -> bool
+NetPress.Settings.MediaSettings.AttachmentPagesEnabled.init -> void
 NetPress.Settings.MediaSettings.OrganizeByDate.get -> bool
 NetPress.Settings.MediaSettings.OrganizeByDate.init -> void
 NetPress.Settings.MediaSettings.ThumbnailCrop.get -> bool

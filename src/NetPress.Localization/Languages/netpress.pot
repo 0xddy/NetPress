@@ -8259,7 +8259,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:149
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:624
-#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:58
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:59
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:106
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:110
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:99
@@ -8593,8 +8593,8 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:296
 #: client/editor/src/canvas/views/embed.ts:566
 #: client/editor/src/canvas/views/embed.ts:605
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:672
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:683
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:674
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:685
 msgid "Embed.CannotEmbed"
 msgstr ""
 
@@ -14118,6 +14118,10 @@ msgstr ""
 msgid "MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:56
+msgid "MediaSettingsPage.EnableAttachmentPages"
+msgstr ""
+
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:35
 msgid "MediaSettingsPage.ImageSizes"
 msgstr ""
@@ -18367,26 +18371,26 @@ msgid "PostContent.Description"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-content.ts:92
-#: src/NetPress.Blocks/Core/PostContentBlock.cs:22
+#: src/NetPress.Blocks/Core/PostContentBlock.cs:24
 msgid "PostContent.Placeholder"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-content.ts:92
-#: src/NetPress.Blocks/Core/PostContentBlock.cs:23
+#: src/NetPress.Blocks/Core/PostContentBlock.cs:25
 msgid "PostContent.PlaceholderComposition"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-content.ts:92
-#: src/NetPress.Blocks/Core/PostContentBlock.cs:23
+#: src/NetPress.Blocks/Core/PostContentBlock.cs:25
 msgid "PostContent.PlaceholderCustomTypes"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/PostContentBlock.cs:38
+#: src/NetPress.Blocks/Core/PostContentBlock.cs:40
 msgid "PostContent.Protected"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-content.ts:91
-#: src/NetPress.Blocks/Core/PostContentBlock.cs:29
+#: src/NetPress.Blocks/Core/PostContentBlock.cs:31
 msgid "PostContent.Recursive"
 msgstr ""
 
@@ -18661,13 +18665,13 @@ msgstr ""
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
 #: client/editor/src/schema/definitions.ts:1987
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1103
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:74
 msgid "PostNavigation.NextPost"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:72
 #: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:46
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:80
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:83
 msgid "PostNavigation.NextPrefix"
 msgstr ""
 
@@ -18688,13 +18692,13 @@ msgstr ""
 #: client/editor/src/canvas/views/post-navigation-link.ts:74
 #: client/editor/src/schema/definitions.ts:1986
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1102
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:71
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:74
 msgid "PostNavigation.PreviousPost"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-navigation-link.ts:72
 #: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:46
-#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:80
+#: src/NetPress.Blocks/Core/PostNavigationLinkBlock.cs:83
 msgid "PostNavigation.PreviousPrefix"
 msgstr ""
 
@@ -19496,7 +19500,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/MediaListService.cs:192
 #: src/NetPress.Admin/Services/MenuEditorService.cs:696
 #: src/NetPress.Admin/Services/MenuEditorService.cs:787
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:483
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:484
 #: src/NetPress.Blocks/Patterns/BlockPatternCatalog.cs:99
 msgid "PublishPanel.NoTitle"
 msgstr ""
@@ -22308,7 +22312,7 @@ msgstr ""
 msgid "Sidebar.ExpandMenu"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:620
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:622
 msgid "Site.ARegisteredBlockIsRequired"
 msgstr ""
 
@@ -22332,15 +22336,15 @@ msgstr ""
 msgid "Site.FrontPageMustBePostsOrPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:360
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:361
 msgid "Site.ImageDefaultAlignMustBeNoneLeftCenterOrRight"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:365
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:366
 msgid "Site.ImageDefaultLinkMustBeNoneFileOrCustom"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:370
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:371
 msgid "Site.ImageDefaultSizeIsASizeNameOrFull"
 msgstr ""
 
@@ -22348,11 +22352,11 @@ msgstr ""
 msgid "Site.MaxLinksCannotBeNegative"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:354
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:355
 msgid "Site.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:388
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:389
 msgid "Site.PolicyPageIdIsNotAPage"
 msgstr ""
 
@@ -22376,7 +22380,7 @@ msgstr ""
 msgid "Site.TheFrontPageAndThePostsPageCannotBeThe"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:699
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:701
 msgid "Site.TheSearchTermQIsRequired"
 msgstr ""
 
@@ -22388,12 +22392,12 @@ msgstr ""
 msgid "Site.TheTimeFormatIsWrong"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:667
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:669
 msgid "Site.TheUrlIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:672
-#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:683
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:674
+#: src/NetPress.Api/Endpoints/SiteEndpoints.cs:685
 msgid "Site.ThisAddressIsNotSupported"
 msgstr ""
 
@@ -23155,28 +23159,28 @@ msgstr ""
 msgid "SiteLogo.Width"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:501
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:502
 msgid "SiteOptions.CommentsAndTheirMetadataAreRetainedIndefinitelySoThatFollow"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:499
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:500
 msgid "SiteOptions.CommentsLeftByVisitorsStoreTheNameEmailURLAnd"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:409
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:410
 msgid "SiteOptions.Draft"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:501
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:502
 msgid "SiteOptions.HowLongToKeep"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:366
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:367
 #: src/NetPress.Theming/ThemeTemplateParts.cs:66
 msgid "SiteOptions.PrivacyPolicy"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:406
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:407
 #: src/NetPress.Admin/Services/TransferService.cs:177
 msgid "SiteOptions.Select"
 msgstr ""
@@ -23213,7 +23217,7 @@ msgstr ""
 msgid "SiteOptions.TheNumberOfPostsPerPageMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:348
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:349
 msgid "SiteOptions.ThePageYouChoseNoLongerExists"
 msgstr ""
 
@@ -23222,39 +23226,39 @@ msgstr ""
 msgid "SiteOptions.ThePageYouChoseNoLongerExistsOrIsNot"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:330
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:331
 msgid "SiteOptions.TheSizeMustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:498
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:499
 msgid "SiteOptions.ThisIsADraftPrivacyPolicyEditItToMatch"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:500
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:501
 msgid "SiteOptions.ToDisplayCommentsPreventSpamAndContactYouWhenYou"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:503
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:504
 msgid "SiteOptions.VisitorCommentsMayBeCheckedThroughAnAutomatedSpamDetection"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:499
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:500
 msgid "SiteOptions.WhatWeCollect"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:503
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:504
 msgid "SiteOptions.WhereDataIsSent"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:500
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:501
 msgid "SiteOptions.WhyWeCollectIt"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:502
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:503
 msgid "SiteOptions.YouCanAskUsToExportOrDeleteThePersonal"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteOptionsService.cs:502
+#: src/NetPress.Admin/Services/SiteOptionsService.cs:503
 msgid "SiteOptions.YourRights"
 msgstr ""
 

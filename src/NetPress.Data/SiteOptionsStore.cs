@@ -124,6 +124,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             LargeWidth = Size(json.LargeWidth, d.LargeWidth),
             LargeHeight = Size(json.LargeHeight, d.LargeHeight),
             OrganizeByDate = json.OrganizeByDate ?? d.OrganizeByDate,
+            AttachmentPagesEnabled = json.AttachmentPagesEnabled ?? d.AttachmentPagesEnabled,
             ImageDefaultAlign = string.IsNullOrWhiteSpace(json.ImageDefaultAlign) ? d.ImageDefaultAlign : json.ImageDefaultAlign,
             ImageDefaultLink = string.IsNullOrWhiteSpace(json.ImageDefaultLink) ? d.ImageDefaultLink : json.ImageDefaultLink,
             ImageDefaultSize = string.IsNullOrWhiteSpace(json.ImageDefaultSize) ? d.ImageDefaultSize : json.ImageDefaultSize,
@@ -144,6 +145,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["largeWidth"] = settings.LargeWidth;
             node["largeHeight"] = settings.LargeHeight;
             node["organizeByDate"] = settings.OrganizeByDate;
+            node["attachmentPagesEnabled"] = settings.AttachmentPagesEnabled;
             node["imageDefaultAlign"] = settings.ImageDefaultAlign;
             node["imageDefaultLink"] = settings.ImageDefaultLink;
             node["imageDefaultSize"] = settings.ImageDefaultSize;
@@ -266,6 +268,7 @@ internal sealed class DiscussionJson
 
 internal sealed class MediaJson
 {
+    public bool? AttachmentPagesEnabled { get; set; }
     public int? ThumbnailWidth { get; set; }
 
     public int? ThumbnailHeight { get; set; }

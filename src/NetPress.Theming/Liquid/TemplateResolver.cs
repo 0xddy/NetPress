@@ -16,6 +16,8 @@ public sealed class TemplateResolver(IFileProvider files)
 {
     private ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
 
+    internal bool PreferThemeFallback { get; init; }
+
     internal static IReadOnlyList<string> FrontPageCandidates { get; } =
         Array.AsReadOnly<string>(["front-page", "home", "index"]);
 
@@ -25,7 +27,9 @@ public sealed class TemplateResolver(IFileProvider files)
     /// <summary>按请求生成候选名（不含 <c>templates/</c> 与模板扩展名）。</summary>
     /// <param name="request">请求上下文。</param>
     /// <returns>候选名，优先的在前。</returns>
-    public static IReadOnlyList<string> Candidates(IRequestContext request)
+    public static IReadOnlyList<string> Candidates(IRequestContext request) => Candidates(request, false);
+
+    private static IReadOnlyList<string> Candidates(IRequestContext request, bool privacyPolicy)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Is404)
@@ -34,7 +38,7 @@ public sealed class TemplateResolver(IFileProvider files)
         }
 
         if (request.Content is { } content)
-            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null);
+            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null, privacyPolicy);
 
         return request.Route.Kind switch
         {
@@ -51,11 +55,13 @@ public sealed class TemplateResolver(IFileProvider files)
         };
     }
 
-    internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null)
+    internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null, bool privacyPolicy = false)
     {
         var candidates = new List<string>(9);
         if (staticFrontPage)
             candidates.Add("front-page");
+        if (privacyPolicy)
+            candidates.Add("privacy-policy");
         if (!string.IsNullOrEmpty(content.Template))
             candidates.Add(content.Template);
         if (attachment is not null)
@@ -80,10 +86,12 @@ public sealed class TemplateResolver(IFileProvider files)
     /// <param name="hooks">钩子。</param>
     /// <returns>模板路径，如 <c>templates/single-post.liquid</c>。</returns>
     /// <exception cref="FileNotFoundException">没有任何候选存在（核心兜底 index 缺失）。</exception>
-    public string Resolve(IRequestContext request, IHooks hooks)
+    public string Resolve(IRequestContext request, IHooks hooks) => Resolve(request, hooks, false);
+
+    internal string Resolve(IRequestContext request, IHooks hooks, bool privacyPolicy)
     {
         ArgumentNullException.ThrowIfNull(hooks);
-        var candidates = hooks.Apply(TemplateHooks.Candidates, Candidates(request), request);
+        var candidates = hooks.Apply(TemplateHooks.Candidates, Candidates(request, privacyPolicy), request);
         var selected = Resolve(candidates) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
         return hooks.Apply(TemplateHooks.Selected, selected, new TemplateSelectedArgs(request, candidates));
     }
@@ -97,6 +105,7 @@ public sealed class TemplateResolver(IFileProvider files)
         var key = string.Join('|', candidates);
         return Volatile.Read(ref _cache).GetOrAdd(key, static (_, state) =>
         {
+            string? coreFallback = null;
             foreach (var name in state.candidates)
             {
                 var liquid = $"templates/{name}.liquid";
@@ -106,10 +115,14 @@ public sealed class TemplateResolver(IFileProvider files)
                 {
                     var jsonLayer = layered.LayerOf(blocks);
                     var liquidLayer = layered.LayerOf(liquid);
-                    if (jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer))
-                        return blocks;
-                    if (liquidLayer >= 0)
-                        return liquid;
+                    var useBlocks = jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer);
+                    var layer = useBlocks ? jsonLayer : liquidLayer;
+                    if (layer < 0)
+                        continue;
+                    var path = useBlocks ? blocks : liquid;
+                    if (!state.preferThemeFallback || layer < layered.LayerCount - 1)
+                        return path;
+                    coreFallback ??= path;
                 }
                 else
                 {
@@ -120,8 +133,8 @@ public sealed class TemplateResolver(IFileProvider files)
                 }
             }
 
-            return null;
-        }, (candidates, files));
+            return coreFallback;
+        }, (candidates, files, preferThemeFallback: PreferThemeFallback));
     }
 
     /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>

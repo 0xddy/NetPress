@@ -132,6 +132,9 @@ public sealed record MediaSettings
     /// <summary>上传的文件按年月放进目录（<c>2026/10/</c>）。</summary>
     public bool OrganizeByDate { get; init; } = true;
 
+    /// <summary>允许公开附件页面。关闭时已存在的附件地址跳转到媒体文件。</summary>
+    public bool AttachmentPagesEnabled { get; init; } = true;
+
     /// <summary>插图的缺省对齐（WordPress 的 <c>image_default_align</c>）：<c>none</c> / <c>left</c> / <c>center</c> / <c>right</c>。媒体窗口没记过用户的选择时用它。</summary>
     public string ImageDefaultAlign { get; init; } = "none";
 

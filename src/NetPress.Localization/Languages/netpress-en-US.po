@@ -10617,6 +10617,11 @@ msgstr "The sizes listed below determine the maximum dimensions in pixels to use
 msgid "MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"
 msgstr "Crop thumbnail to exact dimensions (normally thumbnails are proportional)"
 
+#. 显示附件页
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:56
+msgid "MediaSettingsPage.EnableAttachmentPages"
+msgstr "Show attachment pages"
+
 #. 图片大小
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:35
 msgid "MediaSettingsPage.ImageSizes"

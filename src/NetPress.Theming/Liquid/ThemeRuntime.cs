@@ -129,7 +129,10 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
-        Resolver = new TemplateResolver(Files);
+        Resolver = new TemplateResolver(Files)
+        {
+            PreferThemeFallback = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
+        };
         Translations = TranslationsFor(templateOptions.CultureInfo);
         Variations = LoadVariations(chain);
         Declarations = MergeDeclarations(chain);

@@ -335,6 +335,7 @@ public static class SiteEndpoints
             LargeWidth = body.LargeWidth ?? current.LargeWidth,
             LargeHeight = body.LargeHeight ?? current.LargeHeight,
             OrganizeByDate = body.OrganizeByDate ?? current.OrganizeByDate,
+            AttachmentPagesEnabled = body.AttachmentPagesEnabled ?? current.AttachmentPagesEnabled,
             ImageDefaultAlign = body.ImageDefaultAlign?.Trim().ToLowerInvariant() ?? current.ImageDefaultAlign,
             ImageDefaultLink = body.ImageDefaultLink?.Trim().ToLowerInvariant() ?? current.ImageDefaultLink,
             ImageDefaultSize = body.ImageDefaultSize?.Trim() ?? current.ImageDefaultSize,
@@ -435,7 +436,8 @@ public static class SiteEndpoints
     };
 
     private static MediaSettingsResponse Mapped(MediaSettings settings) =>
-        new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate, settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize);
+        new(settings.ThumbnailWidth, settings.ThumbnailHeight, settings.ThumbnailCrop, settings.MediumWidth, settings.MediumHeight, settings.LargeWidth, settings.LargeHeight, settings.OrganizeByDate, settings.ImageDefaultAlign, settings.ImageDefaultLink, settings.ImageDefaultSize)
+        { AttachmentPagesEnabled = settings.AttachmentPagesEnabled };
 
     private static GeneralSettingsResponse Mapped(GeneralSettings settings) =>
         new(settings.AdminEmail, settings.Membership, settings.DefaultRole, settings.DateFormat, settings.TimeFormat, (int)settings.WeekStart);

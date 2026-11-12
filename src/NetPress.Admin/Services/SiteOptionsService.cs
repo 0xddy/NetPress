@@ -288,6 +288,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             LargeWidth = Number(form, "largeWidth", current.LargeWidth),
             LargeHeight = Number(form, "largeHeight", current.LargeHeight),
             OrganizeByDate = form.ContainsKey("organizeByDate"),
+            AttachmentPagesEnabled = form.ContainsKey("attachmentPagesEnabled"),
         };
     }
 

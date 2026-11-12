@@ -10617,6 +10617,11 @@ msgstr "下面列出来的尺寸决定插入媒体库内的图片之最大尺寸
 msgid "MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"
 msgstr "总是裁剪缩略图到这个尺寸（一般情况下，缩略图应保持原始比例）"
 
+#. 显示附件页
+#: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:56
+msgid "MediaSettingsPage.EnableAttachmentPages"
+msgstr "显示附件页"
+
 #. 图片大小
 #: src/NetPress.Admin/Components/Pages/MediaSettingsPage.razor:35
 msgid "MediaSettingsPage.ImageSizes"

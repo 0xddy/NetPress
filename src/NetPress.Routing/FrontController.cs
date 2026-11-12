@@ -235,7 +235,8 @@ public sealed class FrontController
         if (route.Kind == RouteKind.Singular && contents.Items.Count == 0 && route.Slug is { } oldSlug)
         {
             var moved = await _contents.FindBySlugHistoryAsync(route.Types, oldSlug, cancellationToken);
-            if (moved is { IsPublished: true } && _router.PermalinkFor(moved) is { } permalink)
+            if (moved is { IsPublished: true } && _router.PermalinkFor(moved) is { } permalink &&
+                (moved.Type != MediaContentType.Name || await ReadVisibleAttachmentAsync(http, moved.Id, cancellationToken) is not null))
             {
                 redirect = permalink + http.Request.QueryString.Value;
             }
@@ -243,9 +244,17 @@ public sealed class FrontController
 
         // 2c. 附件页：媒体的文件信息（地址、类型、尺寸、说明）随请求上下文给模板
         MediaItem? attachment = null;
-        if (_media is not null && route.Kind == RouteKind.Singular && contents.Items.Count > 0 && contents.Items[0].Type == MediaContentType.Name)
+        if (route.Kind == RouteKind.Singular && contents.Items is [var mediaContent, ..] && mediaContent.Type == MediaContentType.Name)
         {
-            attachment = await _media.GetAsync(contents.Items[0].Id, cancellationToken);
+            attachment = await ReadVisibleAttachmentAsync(http, mediaContent.Id, cancellationToken);
+            if (attachment is null)
+            {
+                contents = ContentPage.Empty;
+            }
+            else if (_siteOptions is not null && !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled)
+            {
+                redirect = attachment.Url;
+            }
         }
 
         // 3. 请求上下文就绪
@@ -270,8 +279,11 @@ public sealed class FrontController
             else
             {
                 // 订阅等明确入口先接管请求，再尝试用最后一段猜旧固定链接。
-                if (contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound)
+                if (contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound &&
+                    !route.Types.Contains(MediaContentType.Name, StringComparer.Ordinal))
+                {
                     redirect = await GuessAsync(route, http, cancellationToken);
+                }
                 if (redirect is not null)
                 {
                     http.Response.Redirect(redirect, permanent: true);
@@ -309,6 +321,28 @@ public sealed class FrontController
                 headers.CacheControl = "private, no-store";
             http.Features.Get<IPageCacheFeature>()?.Exclude();
         }
+    }
+
+    /// <summary>附件路由沿用父内容的可见性，公开媒体文件仍由媒体服务提供。</summary>
+    private async Task<MediaItem?> ReadVisibleAttachmentAsync(HttpContext http, long id, CancellationToken cancellationToken)
+    {
+        http.Features.Get<IPageCacheFeature>()?.Exclude();
+        SetVisitorCacheHeaders(http);
+        if (_media is null || await _media.GetAsync(id, cancellationToken) is not { } attachment)
+            return null;
+
+        if (attachment.AttachedTo is not { } parentId || await _contents.GetAsync(parentId, cancellationToken) is not { } parent || parent.IsPublished)
+            return attachment;
+
+        if (parent.Status == ContentStatus.Trashed || _authorizer is null || !http.User.Identities.Any(static identity => identity.IsAuthenticated))
+            return null;
+
+        var operation = parent.Status == ContentStatus.Private ? ContentOperation.Read : ContentOperation.Edit;
+        if (!await _authorizer.CanAsync(http.User, operation, parent, cancellationToken))
+            return null;
+
+        http.Response.Headers["X-Robots-Tag"] = "noindex";
+        return attachment;
     }
 
     private async Task<ContentPage> ReadUnpublishedAsync(HttpContext http, RouteValues matched, ContentQuery query, CancellationToken cancellationToken)

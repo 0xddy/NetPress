@@ -837,7 +837,11 @@ public sealed record MediaSettingsResponse(
     bool OrganizeByDate,
     string ImageDefaultAlign,
     string ImageDefaultLink,
-    string ImageDefaultSize);
+    string ImageDefaultSize)
+{
+    /// <summary>允许公开附件页面。</summary>
+    public bool AttachmentPagesEnabled { get; init; }
+}
 
 /// <summary>改「媒体」设置；只改给了的字段。</summary>
 public sealed class MediaSettingsRequest
@@ -865,6 +869,9 @@ public sealed class MediaSettingsRequest
 
     /// <summary>按年月组织上传目录。</summary>
     public bool? OrganizeByDate { get; set; }
+
+    /// <summary>允许公开附件页面。</summary>
+    public bool? AttachmentPagesEnabled { get; set; }
 
     /// <summary>插图缺省对齐：none / left / center / right。</summary>
     public string? ImageDefaultAlign { get; set; }

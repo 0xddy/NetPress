@@ -101,6 +101,11 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         var contentPage = QueryPage(query, "page") ?? page;
         if (segments.Length == 0)
         {
+            if (_types.ContainsKey(MediaContentType.Name) &&
+                long.TryParse(query?["attachment_id"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var attachmentId) && attachmentId > 0)
+            {
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], ContentId = attachmentId, Page = contentPage };
+            }
             // 「朴素」结构：/?p=123
             if (tables.Plain && long.TryParse(query?["p"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
             {

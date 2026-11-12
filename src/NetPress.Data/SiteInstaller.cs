@@ -397,7 +397,8 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             return Stop(steps, Failed("migrate", "执行迁移", ex, step), started);
         }
 
-        if (!request.Force && await sites.LoadAsync(cancellationToken) is { } installed)
+        var installed = await sites.LoadAsync(cancellationToken);
+        if (!request.Force && installed is not null)
         {
             var current = Descriptors() is { } store ? await store.LoadAsync(cancellationToken) : null;
             return new SiteInstallResult
@@ -507,6 +508,11 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         try
         {
             // 站点已经换成新 Shell，旧 Shell 的服务可能已被回收：站点存储与快照都从新 Shell 的作用域拿
+            if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
+            {
+                var media = await options.MediaAsync(cancellationToken);
+                await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, cancellationToken);
+            }
             site = await Sites(shell.ServiceProvider).SaveAsync(request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), cancellationToken);
             shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
             steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", step));
