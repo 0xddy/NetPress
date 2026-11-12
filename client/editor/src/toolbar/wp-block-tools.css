@@ -55,9 +55,11 @@
 .npe-app .npe-doc .ProseMirror-selectednode::after,
 .npe-app .npe-doc.is-navigation-mode .npe-selected::after,
 .npe-app
-  .npe-doc
+  .npe-doc:where(:not(.npe-template-context > .npe-doc))
   .npe-group:hover:not(:has(.npe-group:hover, .npe-columns:hover, .npe-column:hover))::after,
-.npe-app .npe-doc .npe-columns:hover:not(:has(.npe-columns:hover, .npe-column:hover))::after {
+.npe-app
+  .npe-doc:where(:not(.npe-template-context > .npe-doc))
+  .npe-columns:hover:not(:has(.npe-columns:hover, .npe-column:hover))::after {
   content: "";
   position: absolute;
   inset: 0;

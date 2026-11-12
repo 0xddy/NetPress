@@ -78,3 +78,7 @@
   padding: var(--npa-sp-4);
   border: 1px dashed var(--npa-wp-border);
 }
+
+.npe-post-featured-placeholder:where([data-npe-fixed-height]) {
+  min-block-size: 48px;
+}

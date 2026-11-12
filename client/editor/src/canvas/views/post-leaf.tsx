@@ -42,6 +42,7 @@ export class PostLeafView implements NodeView {
   private excerptSource = "";
   private entityTarget: HTMLElement | undefined;
   private featuredPlaceholder: HTMLElement | undefined;
+  private featuredMediaTools?: HTMLElement;
   private key = "";
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
@@ -253,6 +254,7 @@ export class PostLeafView implements NodeView {
             if (attr.name.startsWith("on") || attr.name === "srcdoc" || ((attr.name === "href" || attr.name === "src") && !safeAddress(attr.value, true))) element.removeAttribute(attr.name);
         }
         this.styles.textContent = result.styles?.join("\n") ?? "";
+        this.placeFeaturedMediaTools(this.dom);
         this.body.replaceChildren(); this.entityTarget = undefined;
         if (this.definition.name === "core/post-title") {
           const level = Number(this.node.attrs.level);
@@ -326,10 +328,10 @@ export class PostLeafView implements NodeView {
     const { aspectRatio, width } = this.node.attrs;
     const height = imageDimension(this.node.attrs.height);
     frame.style.cssText = imageDimensionStyle({ aspectRatio, width, height }) ?? "";
-    if (height && height !== "auto") frame.style.minBlockSize = "48px";
+    frame.toggleAttribute("data-npe-fixed-height", !!height && height !== "auto");
     for (const [name, value] of Object.entries(borderDeclarations(this.node.attrs))) frame.style.setProperty(name, value);
     const id = String(this.node.attrs.id);
-    const existing = frame.querySelector("button");
+    const existing = frame.querySelector(":scope > button");
     const canChoose = this.context.setFeaturedMediaId && this.context.media.canPick &&
       !this.context.featuredMediaId?.() && editableFeaturedBlock(this.view, id);
     if (!canChoose) existing?.remove();
@@ -349,6 +351,16 @@ export class PostLeafView implements NodeView {
     }
     // 首次预览返回空图时复用空位，保留正在操作的按钮和焦点。
     if (this.body.firstElementChild !== frame) this.body.replaceChildren(frame);
+    this.placeFeaturedMediaTools(frame);
+  }
+  attachFeaturedMediaTools(tools: HTMLElement) {
+    this.featuredMediaTools = tools;
+    const frame = this.featuredPlaceholder;
+    this.placeFeaturedMediaTools(frame?.parentElement === this.body ? frame : this.dom);
+  }
+  private placeFeaturedMediaTools(host: HTMLElement) {
+    const tools = this.featuredMediaTools;
+    if (tools && tools.parentElement !== host) host.appendChild(tools);
   }
   private readonly featuredChanged = () => { this.key = ""; this.paint(); };
   private attachSlot() {

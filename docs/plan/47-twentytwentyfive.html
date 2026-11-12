@@ -2088,4 +2088,13 @@
 </tbody></table>
 <p>九对模板中的 207 组正文位置与宽度最大差 0.03px。两站共六次正文保存 200，重开及匿名读回通过。两站文章空特色图均完成取消、选择同一媒体样本、草稿隔离、保存与匿名读回。Debug／Release 构建零警告，两配置各 856 项通过、59 项按条件跳过。编辑器 1118 项通过，类型、改动文件 Stylelint、资产构建、格式、CLI、健康及匿名首页通过。全量 Stylelint 报告既有 <code>FocalPointControl.css</code> 的六处违规。</p>
 <p>手机截图中的模板主区域仍显示本站通用容器悬停边框，来源为 <code>wp-block-tools.css</code>。将其与自定义部件、导航覆盖配置和特色图固定尺寸一并核对。两站夹具已回收。G 盘保存 <code>w174-freeze.json</code>、<code>w174-verification.json</code>、<code>w174-verified.json</code> 和手机截图。</p>
+<h2 id="show-template-custom-parts-and-dimensions">TT5-W175 自定义模板的部件与特色图尺寸</h2>
+<p>基准 <code>9c1c48e4</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）和 NetPress（修前 5457，验收 5458，主题 1.0.33）。核读安装版 <code>block-library.js:59652–60010,77571–77720</code>，以及导航前端 PHP、编辑样式和特色图占位的尺寸规则。用七个独立自定义模板成组采集空图、真实媒体、顶部和嵌套部件。G 盘保留源码哈希、冻结清单与配对数据。</p>
+<table><thead><tr><th>范围</th><th>复核与处理</th></tr></thead><tbody>
+<tr><td>W175-A／E-039 特色图尺寸</td><td>媒体入口随真实图片框挂载。220px 空图在 645px 正文槽中原先向右偏 212.5px，修复后居中。132／164px 的显式高度保留在有图状态，空态按原版至少 200px。390px 时，640px 空位保留作者设定，有图时按正文槽限到 330px。</td></tr>
+<tr><td>W175-B／E-039 部件与正文布局</td><td>自定义全幅主区域补齐主题根留白。顶部的 <code>header</code>、<code>footer</code>、<code>aside</code> 和嵌套的 <code>header</code>、<code>section</code> 均按实际布局渲染。嵌套部件保留父容器限宽，直接段落恢复默认块边距。</td></tr>
+<tr><td>W175-C／E-039 导航及只读悬停</td><td>三个导航模式在自定义部件里正常投影，原版与本站均在 599px 显示移动菜单，600px 显示内联链接。图标和文字均经过实测。取消只读主区域的编辑悬停框，嵌入正文仍能取得实际编辑焦点。</td></tr>
+</tbody></table>
+<p>三十对自定义画布的部件及特色图宽高一致，九对默认模板的页眉页脚回归通过。两站十二次匿名菜单核对覆盖桌面与手机的三种模式。两站各一次在 390px 实际选图，保存 200 后匿名读回。本站用触屏模拟点击图片框、按钮及媒体选择。原版的文字触发器以可见的 Menu 为可访问名称，调整采集定位后复验通过。文字菜单在画布中的宽度最大差 0.41px。自定义覆盖层内容与编辑模板时的联动待复核。</p>
+<p>Debug／Release 零警告，两配置各通过 856 项、59 项条件跳过。编辑器全量首轮 1117 项通过，绑定面板一项超时，相关三文件共 29 项复跑通过。类型、改动文件 Stylelint、资产构建、格式、CLI、健康及匿名首页通过。夹具已回收。G 盘证据 <code>w175-freeze.json</code>、<code>w175-verification.json</code> 和 <code>w174-regression-w175.json</code>。</p>
 </article></main></body></html>

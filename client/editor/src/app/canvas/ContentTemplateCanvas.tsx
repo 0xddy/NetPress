@@ -3,6 +3,7 @@ import { createPortal } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { NodeViewConstructor } from "prosemirror-view";
 import { createCanvas } from "../../canvas/create";
+import { PostLeafView } from "../../canvas/views/post-leaf";
 import { nodeName } from "../../schema/schema";
 import { wrapperAttrs } from "../../schema/supports";
 import { canvasTypographyStyle } from "../../schema/typography";
@@ -59,7 +60,9 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
       dom.style.cssText = `${attrs.style ?? ""};${canvasTypographyStyle(definition, node.attrs) ?? ""}`;
       return { dom, stopEvent: () => true, ignoreMutation: () => true };
     };
-    const titleName = nodeName("core/post-title"), contentName = nodeName("core/post-content");
+    const titleName = nodeName("core/post-title"), contentName = nodeName("core/post-content"), featureName = nodeName("core/post-featured-image");
+    const featureId = contextSlots.get("core/post-featured-image")?.id;
+    let featuredView: PostLeafView | undefined;
     const view = createCanvas(holder, {
       definitions, tree: template.body, readOnly: true, isIsolatedEditor: true,
       regionNavigation: true, plugins: primary.plugins ?? undefined, media: primary.media,
@@ -68,6 +71,11 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
         ...views,
         [titleName]: project("core/post-title", "np-post-title npe-template-context__title", views[titleName]!),
         [contentName]: project("core/post-content", "np-post-content entry-content npe-template-context__content", views[contentName]!),
+        [featureName]: (node, ...args) => {
+          const leaf = views[featureName]!(node, ...args);
+          if (node.attrs.id === featureId && leaf instanceof PostLeafView) featuredView = leaf;
+          return leaf;
+        },
       }),
     });
     const display = createStore(view, app.context, primary.media);
@@ -88,13 +96,14 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
     titleHost.hidden = true;
     if (content) content.appendChild(canvasHost);
     else canvasHost.hidden = true;
-    const image = target("core/post-featured-image");
     let feature: HTMLElement | null = null;
-    if (image && primary.setFeaturedMediaId) {
+    if (featuredView && primary.setFeaturedMediaId) {
+      const image = featuredView.dom;
       image.dataset.npeTemplateFeature = "";
       image.tabIndex = -1;
       image.addEventListener("mousedown", event => {
-        if (event.button !== 0 || !(event.target instanceof Element) || !event.target.closest(".npe-post-featured-placeholder")) return;
+        if (event.button !== 0 || !(event.target instanceof Element) || !event.target.closest(".npe-post-featured-placeholder") ||
+          event.target.closest(".npe-template-context__media-tools")) return;
         // 焦点驱动媒体按钮。只读模板的选区无需随这次点击改动。
         event.preventDefault();
         event.stopPropagation();
@@ -102,7 +111,8 @@ export function ContentTemplateCanvas({ template, canvasHost, titleHost }: {
       }, { capture: true });
       feature = document.createElement("div");
       feature.className = "npe-template-context__media-tools";
-      image.appendChild(feature);
+      feature.addEventListener("mousedown", event => event.stopPropagation());
+      featuredView.attachFeaturedMediaTools(feature);
     }
     setFields({ title: target("core/post-title"), level: Number(contextSlots.get("core/post-title")?.attrs?.level ?? 2), feature });
     return () => {
