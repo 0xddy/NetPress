@@ -2667,6 +2667,8 @@ NetPress.Themes.ISeparatorGlobalStyles.GetAsync(System.Threading.CancellationTok
 NetPress.Themes.SeparatorStyleState
 NetPress.Blocks.SanitizeContext.AllowCustomCss.get -> bool
 NetPress.Blocks.SanitizeContext.AllowCustomCss.init -> void
+NetPress.Blocks.SanitizeContext.DropUnsafeUrls.get -> bool
+NetPress.Blocks.SanitizeContext.DropUnsafeUrls.init -> void
 
 NetPress.Themes.SeparatorStyleState.Inherited.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 NetPress.Themes.SeparatorStyleState.Inherited.set -> void

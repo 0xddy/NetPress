@@ -1,3 +1,4 @@
+import { apiFetch, type Block, type BlockEditContext, type BlockTree } from "@netpress/editor-sdk";
 import { Fragment } from "prosemirror-model";
 import { NodeSelection, Selection, type EditorState } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
@@ -6,14 +7,21 @@ import { type BlockSpan } from "../canvas/blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { navigationSubmenuWithChildren } from "../canvas/navigation-menu";
 import { copyBlocks } from "../patterns/commands";
-import { parseBlockClipboard } from "../serialize/clipboard";
 import { blocksToNodes, type Codec } from "../serialize/json";
 
+/** 普通外部文字和图片无法转换成导航区块；序列化正文优先读 HTML。 */
+export function wordpressClipboardMarkup(data: DataTransfer): string | null {
+  const markup = data.getData("text/html") || data.getData("text/plain");
+  return !data.files?.length && markup.includes("<!-- wp:") ? markup : null;
+}
+
+export function readWordPressClipboard(context: Pick<BlockEditContext, "apiBase" | "csrf">, markup: string, signal: AbortSignal) {
+  return apiFetch<BlockTree>(context, `${context.apiBase}/blocks/clipboard`, { body: { markup }, signal });
+}
+
 /** 粘贴完整区块。单选容器优先收为子块，否则替换所选的同级区块。 */
-export function pasteListBlocks(codec: Codec, state: EditorState, span: BlockSpan, text: string) {
-  const tree = parseBlockClipboard(text);
-  if (!tree?.blocks.length) return null;
-  const nodes = blocksToNodes(codec, copyBlocks(tree.blocks));
+export function pasteListBlocks(codec: Codec, state: EditorState, span: BlockSpan, blocks: readonly Block[]) {
+  const nodes = blocksToNodes(codec, copyBlocks(blocks));
   if (nodes.length === 0) return null;
   const content = Fragment.fromArray(nodes);
   const types = nodes.map(node => node.type);

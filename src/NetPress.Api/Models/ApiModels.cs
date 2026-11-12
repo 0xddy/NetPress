@@ -1308,6 +1308,13 @@ public sealed class BlockRenderRequest
     public BlockRenderContextRequest? Context { get; set; }
 }
 
+/// <summary>剪贴板里的 WordPress 序列化区块。</summary>
+public sealed class BlockClipboardRequest
+{
+    /// <summary>含 WordPress 区块注释的正文。</summary>
+    public string? Markup { get; set; }
+}
+
 /// <summary>单块预览的渲染上下文：下传给区块的 <c>contentId</c> / <c>contentType</c>。</summary>
 public sealed class BlockRenderContextRequest
 {
@@ -2476,6 +2483,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(SetupResultResponse))]
 [JsonSerializable(typeof(BlockDefinitionsResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
+[JsonSerializable(typeof(BlockClipboardRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
 [JsonSerializable(typeof(BlockBindingSourcesResponse))]
 [JsonSerializable(typeof(BlockPaletteResponse))]

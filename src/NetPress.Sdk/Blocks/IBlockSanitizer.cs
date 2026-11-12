@@ -6,6 +6,9 @@ public readonly record struct SanitizeContext(bool AllowUnfilteredHtml)
 {
     /// <summary>预览或有权限的导入可以保留区块外观声明，同时继续清洗原始 HTML。</summary>
     public bool AllowCustomCss { get; init; }
+
+    /// <summary>在插入外部区块之前移除不安全的地址属性。</summary>
+    public bool DropUnsafeUrls { get; init; }
 }
 
 /// <summary>

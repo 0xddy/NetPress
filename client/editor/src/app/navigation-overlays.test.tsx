@@ -293,6 +293,12 @@ it("父模板概览按引用展开共享部件，切换选区时保留独立草�
   const firstAnchor = manager.inlineAnchor;
   await act(() => choose(list()[4]!, true));
   expect(manager.inlineAnchor).toBe(firstAnchor);
+  await act(() => choose(list()[2]!));
+  await act(() => choose(list()[1]!, true));
+  expect(manager.active).toBeNull();
+  expect(manager.inlineAnchor).toBeNull();
+  expect(list().filter(row => row.getAttribute("aria-selected") === "true").map(row => row.dataset.blockId))
+    .toEqual(["first-header", "root"]);
   await act(() => session.store.canvas.view.dispatch(session.store.state.tr.insertText("共享草稿", 1)));
   await act(() => choose(list()[4]!));
   expect(manager.active).toBe(session);

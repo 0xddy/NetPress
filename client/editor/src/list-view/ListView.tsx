@@ -5,12 +5,12 @@
  * 画布里换了选区，这边自动展开祖先、滚到那一行；容器缺省收起。很长的文档只渲染看得见的那些行。
  */
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { NodeSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
+import { NodeSelection, type Command, type EditorState, type Selection, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode, isTemplatePartContentOnly } from "../canvas/editing-mode";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory, redo, undo } from "prosemirror-history";
-import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
+import { sprintf, __, WpIcon, type Block } from "@netpress/editor-sdk";
 import {
   blockSpan,
   blockRange,
@@ -47,11 +47,12 @@ import { copyBlocks } from "../toolbar/clipboard";
 import { scrollBehavior } from "../ui/motion";
 import { animatePosition, canAnimateMove } from "../canvas/move";
 import { findById } from "../serialize/ids";
+import { parseBlockClipboard } from "../serialize/clipboard";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import { ContextMenu } from "../app/components/DropdownMenu";
 import type { MenuGroup } from "../app/components/DropdownMenu";
-import { pasteListBlocks } from "./clipboard";
+import { pasteListBlocks, readWordPressClipboard, wordpressClipboardMarkup } from "./clipboard";
 import {
   displacement,
   dragSource,
@@ -141,7 +142,10 @@ export function ListView(props: ListViewProps) {
   const [expandedParts, setExpandedParts] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [plainCursor, setPlainCursor] = useState(0);
   const [cursorKey, setCursorKey] = useState<string | null>(null);
-  const clipboardFocus = useRef<{ pos: number; id: string | null } | null>(null);
+  const listRangeSelection = useRef<Selection | null>(null);
+  const clipboardFocus = useRef<{ store: EditorStore; reference: string | null; pos: number; id: string | null } | null>(null);
+  const clipboardRequest = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => clipboardRequest.current?.abort(), []);
   const [grabbed, setGrabbed] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [drag, setDrag] = useState<{ source: DragSource; doc: PmNode; store: EditorStore; instance: string | null } | null>(null);
@@ -186,6 +190,10 @@ export function ListView(props: ListViewProps) {
     }
     const entry = entries[index];
     if (entry) setCursorKey(entry.row.key);
+  };
+  const moveCursor = (index: number): void => {
+    setCursor(index);
+    scroller.current?.querySelector<HTMLElement>(`[data-row="${index}"] .npe-lv__button`)?.focus();
   };
   const cursorEntry = entries[cursor];
   const cursorLocal = cursorEntry && isActive(cursorEntry) ? cursorEntry.local : -1;
@@ -312,8 +320,10 @@ export function ListView(props: ListViewProps) {
     -1;
   const activeRow = toVisual(localActive);
   useEffect(() => {
+    if (listRangeSelection.current === state.selection) return;
+    listRangeSelection.current = null;
     if (activeRow >= 0) setCursor(activeRow);
-  }, [activeRow, store, instance]);
+  }, [activeRow, store, instance, state.selection]);
 
   // 当前行滚进视野（jsdom 里没有 scrollIntoView）
   useEffect(() => {
@@ -342,29 +352,30 @@ export function ListView(props: ListViewProps) {
     clipboardFocus.current = null;
     const active = host.ownerDocument.activeElement;
     if (active !== host.ownerDocument.body && !host.contains(active)) return;
-    const at = entries.findIndex(entry => isActive(entry) &&
+    const inDocument = (entry: ListEntry) => entry.store === next.store && (entry.reference?.key ?? null) === next.reference;
+    const at = entries.findIndex(entry => inDocument(entry) &&
       (next.id ? entry.row.id === next.id : entry.row.pos === next.pos));
-    const index = at >= 0 ? at : entries.findIndex(isActive);
+    const index = at >= 0 ? at : entries.findIndex(inDocument);
     if (index >= 0) setCursor(index);
     (host.querySelector<HTMLElement>(`[data-row="${index}"] .npe-lv__button`) ??
       host.querySelector<HTMLElement>(".npe-lv__tree"))?.focus();
   });
 
-  const restoreClipboardFocus = (pos: number): void => {
-    const doc = view.state.doc;
-    clipboardFocus.current = { pos, id: doc.nodeAt(pos)?.attrs.id ?? null };
+  const restoreClipboardFocus = (pos: number, entry?: ListEntry): void => {
+    const owner = entry?.store ?? store;
+    const reference = entry ? entry.reference?.key ?? null : instance;
+    const doc = owner.canvas.view.state.doc;
+    clipboardFocus.current = { store: owner, reference, pos, id: doc.nodeAt(pos)?.attrs.id ?? null };
     const keys = ancestorKeys(doc, pos);
-    setExpansions(previous => new Map(previous).set(instance, new Set([...(previous.get(instance) ?? []), ...keys])));
+    setExpansions(previous => new Map(previous).set(reference, new Set([...(previous.get(reference) ?? []), ...keys])));
   };
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
+  const positionIn = (doc: PmNode, row: TreeRow): number | null =>
+    row.id ? findById(doc, row.id)?.pos ?? null : doc.nodeAt(row.pos) === row.node ? row.pos : null;
   const rowPosition = (row: TreeRow): number | null => {
-    const pos = row.id
-      ? findById(view.state.doc, row.id)?.pos
-      : view.state.doc.nodeAt(row.pos) === row.node
-        ? row.pos
-        : null;
-    if (pos === undefined || pos === null) return null;
+    const pos = positionIn(view.state.doc, row);
+    if (pos === null) return null;
     if (props.rootId !== undefined) {
       const current = findById(view.state.doc, props.rootId);
       if (
@@ -406,29 +417,32 @@ export function ListView(props: ListViewProps) {
     if (focusCanvas) view.focus();
   };
 
+  const withRow = (current: EditorState, pos: number): EditorState => {
+    let next = current;
+    selectBlockAt(pos)(current, tr => { next = current.apply(tr); });
+    return next;
+  };
+
   /** 选中那一行之后的状态（菜单项灰不灰按它算）。 */
   const stateAt = (row: TreeRow): EditorState => {
-    let next = view.state;
-    if (inRange(row)) return next;
     const pos = rowPosition(row);
-    if (pos === null) return next;
-    selectBlockAt(pos)(view.state, (tr) => {
-      next = view.state.apply(tr);
-    });
-    return next;
+    return pos === null || inRange(row) ? view.state : withRow(view.state, pos);
   };
 
   const can = (row: TreeRow, command: Command): boolean =>
     rowPosition(row) !== null && command(stateAt(row), undefined);
 
-  const cutToClipboard = (current: EditorState, span: NonNullable<ReturnType<typeof blockSpan>>): void => {
-    const before = view.state.doc;
+  const clipboardDispatch = (entry?: ListEntry) => entry && entry.store !== store ? entry.store.canvas.view.dispatch : scopedDispatch;
+
+  const cutToClipboard = (current: EditorState, span: NonNullable<ReturnType<typeof blockSpan>>, entry?: ListEntry): void => {
+    const owner = entry?.store.canvas.view ?? view;
+    const before = owner.state.doc;
     const $from = before.resolve(span.from);
     const previous = $from.nodeBefore;
     const pos = previous ? span.from - previous.nodeSize : $from.depth > 0 ? $from.before() : 0;
-    removeBlocks(current, tr => scopedDispatch(closeHistory(tr)));
-    if (view.state.doc === before) return;
-    restoreClipboardFocus(pos);
+    removeBlocks(current, tr => clipboardDispatch(entry)(closeHistory(tr)));
+    if (owner.state.doc === before) return;
+    restoreClipboardFocus(pos, entry);
     props.announce?.(__("BlockTools.CutToClipboard"));
   };
 
@@ -446,25 +460,48 @@ export function ListView(props: ListViewProps) {
       if (event.defaultPrevented || !event.clipboardData || !host.contains(focus) ||
           !focus?.matches('.npe-lv__button, .npe-lv__menu-cell button[aria-haspopup]')) return;
       const entry = entryAtElement(focus);
-      if (!entry || !isActive(entry) || entry.row.dynamicPage) return;
-      const pos = rowPosition(entry.row);
-      if (pos === null || blockEditingMode(view.state, pos) === "disabled") return;
-      const current = stateAt(entry.row);
+      if (!entry || entry.row.dynamicPage) return;
+      const target = entry.store.canvas.view;
+      if (target.isDestroyed) return;
+      const active = isActive(entry);
+      const row = active ? rows[entry.local]! : entry.row;
+      const pos = active ? rowPosition(row) : positionIn(target.state.doc, row);
+      if (pos === null || blockEditingMode(target.state, pos) === "disabled") return;
+      const current = active ? stateAt(row) : withRow(target.state, pos);
       const span = blockSpan(current);
       if (!span) return;
       event.preventDefault();
       if (event.type === "paste") {
-        if (!view.editable) return;
-        const paste = pasteListBlocks(store.canvas.codec, current, span, event.clipboardData.getData("text/plain"));
-        if (!paste) return;
-        const before = view.state.doc;
-        scopedDispatch(paste.tr);
-        if (view.state.doc === before) return;
-        restoreClipboardFocus(paste.first);
-        props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
+        clipboardRequest.current?.abort();
+        if (!target.editable) return;
+        const apply = (blocks: readonly Block[]) => {
+          const paste = pasteListBlocks(entry.store.canvas.codec, current, span, blocks);
+          if (!paste) return;
+          clipboardDispatch(entry)(paste.tr);
+          if (target.state.doc === current.doc) return;
+          restoreClipboardFocus(paste.first, entry);
+          props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
+        };
+        const tree = parseBlockClipboard(event.clipboardData.getData("text/plain"));
+        if (tree) { apply(tree.blocks); return; }
+        const markup = wordpressClipboardMarkup(event.clipboardData);
+        const context = entry.store.context;
+        if (!markup || !context) return;
+        const request = new AbortController();
+        clipboardRequest.current = request;
+        const selection = target.state.selection;
+        const currentTarget = () => !request.signal.aborted && !target.isDestroyed && target.editable &&
+          owner.activeElement === focus && target.state.doc === current.doc && target.state.selection.eq(selection);
+        void readWordPressClipboard(context, markup, request.signal).then(result => {
+          if (currentTarget()) apply(result.blocks);
+        }).catch((error: unknown) => {
+          if (currentTarget() && error instanceof Error) app?.notices.notify(error.message);
+        }).finally(() => {
+          if (clipboardRequest.current === request) clipboardRequest.current = null;
+        });
       } else {
-        void copyBlocks(view, span, event.clipboardData);
-        if (event.type === "cut" && view.editable) cutToClipboard(current, span);
+        void copyBlocks(target, span, event.clipboardData);
+        if (event.type === "cut" && target.editable) cutToClipboard(current, span, entry);
       }
     };
     owner.addEventListener("copy", onClipboard);
@@ -548,7 +585,6 @@ export function ListView(props: ListViewProps) {
       });
   };
 
-  /** 把两端提升至较浅一行的层级；只有同父的行可以组成范围。 */
   const selectEntry = (entry: ListEntry, focusCanvas = false) => {
     if (!isActive(entry) && !documents?.activate(entry.reference)) return false;
     const { view: owner } = entry.store.canvas;
@@ -561,15 +597,52 @@ export function ListView(props: ListViewProps) {
     }
     return true;
   };
+
+  /** 跨分支的范围落在共同父级，部件内的坐标始终只用于所属文档。 */
+  const selectRange = (index: number, fallback: number, fromKeyboard: boolean): void => {
+    const focused = entries[fallback];
+    if (!focused || focused.row.dynamicPage) return;
+    const reversed = state.selection.anchor > state.selection.head;
+    const anchor = reversed ? selection?.rows.at(-1) : selection?.rows[0];
+    let inSelection = false;
+    for (let at = fallback; at >= 0; at = entries[at]!.row.parent) {
+      const ancestor = entries[at]!;
+      if (isActive(ancestor) && selection?.rows.includes(ancestor.local)) {
+        inSelection = true;
+        break;
+      }
+    }
+    const fromFocus = fromKeyboard && !inSelection;
+    const anchorIndex = anchor === undefined || fromFocus ? -1 : toVisual(anchor);
+    let start = entries[anchorIndex < 0 ? fallback : anchorIndex]!;
+    let end = entries[index]!;
+    moveCursor(index);
+    while (start.row.depth > end.row.depth) start = entries[start.row.parent]!;
+    while (end.row.depth > start.row.depth) end = entries[end.row.parent]!;
+    if (start.row.parent !== end.row.parent || start.store !== end.store ||
+        (!isActive(start) && !documents?.activate(start.reference))) return;
+    const owner = start.store.canvas.view;
+    const { doc } = owner.state;
+    const from = positionIn(doc, start.row), to = positionIn(doc, end.row);
+    if (from === null || to === null) return;
+    const tr = owner.state.tr.setSelection(SiblingSelection.betweenBlocks(doc, from, to));
+    listRangeSelection.current = tr.selection;
+    owner.dispatch(tr);
+    props.announce?.(start === end
+      ? sprintf(__("ListView.Selected"), start.row.title)
+      : sprintf(__("ListView.SelectedBlocks"), Math.abs(start.row.childIndex - end.row.childIndex) + 1));
+  };
+
   const select = (index: number, event: MouseEvent | KeyboardEvent, fallback = index): void => {
     const entry = entries[index];
     if (!entry) return;
     const { row } = entry;
+    if (event.shiftKey && !row.dynamicPage && (selection || event.type === "keydown")) {
+      event.preventDefault();
+      selectRange(index, fallback, event.type === "keydown");
+      return;
+    }
     if (!isActive(entry)) {
-      if (event.shiftKey) {
-        event.preventDefault();
-        return;
-      }
       if (selectEntry(entry)) {
         setCursor(index);
         props.announce?.(sprintf(__("ListView.Selected"), row.title));
@@ -579,34 +652,6 @@ export function ListView(props: ListViewProps) {
     setCursor(index);
     if (row.dynamicPage) {
       if (event.type !== "keydown") editDynamicPage(row);
-      return;
-    }
-    const from = entries[fallback];
-    if (event.shiftKey && (!from || !isActive(from) || from.row.dynamicPage)) return;
-    if (event.shiftKey && (selection || event.type === "keydown")) {
-      event.preventDefault();
-      const reversed = state.selection.anchor > state.selection.head;
-      const anchor = reversed ? selection?.rows.at(-1) : selection?.rows[0];
-      const focused = rows[from!.local]!;
-      const fromFocus =
-        event.type === "keydown" &&
-        !selection?.rows.some((at) => {
-          const picked = rows[at]!;
-          return focused.pos >= picked.pos && focused.pos < picked.pos + picked.node.nodeSize;
-        });
-      let start = rows[fromFocus ? from!.local : (anchor ?? from!.local)]!;
-      let end = rows[entry.local]!;
-      while (start.depth > end.depth) start = rows[start.parent]!;
-      while (end.depth > start.depth) end = rows[end.parent]!;
-      if (start.parent !== end.parent || start.parentPos !== end.parentPos) return;
-      view.dispatch(
-        view.state.tr.setSelection(SiblingSelection.betweenBlocks(state.doc, start.pos, end.pos)),
-      );
-      props.announce?.(
-        start === end
-          ? sprintf(__("ListView.Selected"), start.title)
-          : sprintf(__("ListView.SelectedBlocks"), Math.abs(start.childIndex - end.childIndex) + 1),
-      );
       return;
     }
     if (run(selectBlockAt(row.pos))) props.announce?.(sprintf(__("ListView.Selected"), row.title));
@@ -690,7 +735,7 @@ export function ListView(props: ListViewProps) {
     props.announce?.(sprintf(__("ListView.PickUp"), row.title));
   };
 
-  const go = (index: number): void => setCursor(Math.max(0, Math.min(index, entries.length - 1)));
+  const go = (index: number): void => moveCursor(Math.max(0, Math.min(index, entries.length - 1)));
 
   const visibilityRows = (row: TreeRow): TreeRow[] => {
     const selected =
@@ -704,17 +749,18 @@ export function ListView(props: ListViewProps) {
     if (target?.closest('input, textarea, select, [role="menu"]')) return;
     if (target?.closest(".npe-lv__menu-cell") && event.key !== "Escape") return;
     const focusedEntry = entryAtElement(target);
-    const listFocus = isActive(focusedEntry) && target?.matches(".npe-lv__button") ||
+    const historyView = focusedEntry?.store.canvas.view ?? view;
+    const listFocus = focusedEntry && target?.matches(".npe-lv__button") ||
       entries.length === 0 && target?.matches(".npe-lv__tree");
-    if (view.editable && listFocus && (event.ctrlKey || event.metaKey) && !event.altKey &&
+    if (!historyView.isDestroyed && historyView.editable && listFocus && (event.ctrlKey || event.metaKey) && !event.altKey &&
         (event.code === "KeyZ" || event.code === "KeyY" && !event.shiftKey)) {
       const forward = event.shiftKey || event.code === "KeyY";
-      const before = view.state;
-      if ((forward ? redo : undo)(before, view.dispatch)) {
+      const before = historyView.state;
+      if ((forward ? redo : undo)(before, historyView.dispatch)) {
         event.preventDefault();
         event.stopPropagation();
-        if (view.state !== before) {
-          restoreClipboardFocus(blockSpan(view.state)?.from ?? 0);
+        if (historyView.state !== before) {
+          restoreClipboardFocus(blockSpan(historyView.state)?.from ?? 0, focusedEntry);
           props.announce?.(forward ? __("Header.Redone") : __("Header.Undone"));
         }
       }

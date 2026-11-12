@@ -1767,4 +1767,14 @@
 <p>两站各在 1440／390px 执行真实浏览器剪贴板、保存 200、重开和匿名页眉读回，四个场景共回收 24 项夹具。本站复验键盘菜单剪切、清空列表后撤销、粘贴撤销重做、锁定和非法粘贴。两宽都从父模板的共享页眉重新选中并复制已保存的嵌套链接。普通页面、索引和独立页脚共六个场景复跑 W64 的概览、设置遮挡及回焦，证据 <code>w64-keys-w141-regression.json</code>。</p>
 <p>本站使用自己的区块剪贴板格式保存结构和属性。本批覆盖站内复制、剪切与粘贴。原版列表还会解析外部 HTML、纯文本和文件，这些输入另待核对。手机视口使用 Chrome 模拟触摸，快捷键使用浏览器键盘事件。</p>
 <p>Debug／Release 构建零警告，两配置全量各 847 项通过、59 项按条件跳过。编辑器全量 1088 项通过，类型、静态检查、格式、5685 条原文、CLI 及宿主冒烟通过。G 盘证据 <code>w141-native-source.txt</code>、<code>w141-freeze.json</code>、<code>w141-baseline-{wp,np}-{1440,390}.json</code>、<code>w141-accepted-np-{1440,390}.json</code> 和 <code>w141-verification.json</code>。</p>
+<h2 id="external-navigation-clipboard-and-template-selection">TT5-W142 导航外部剪贴板与模板跨层选择</h2>
+<p>基准 <code>579099ec</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站基线 5416、验收 5417。原版 <code>block-editor.js:45771–45853,63733–63851</code> 按焦点行和选区读取剪贴板及检查可插入类型，<code>blocks.js:8043–8135</code> 解析 WordPress 序列化正文。<code>block-editor.js:63225–63333</code> 将选择端点提升到较浅一层，仍分属不同父项时保留已有选区。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W142-A 外部导航块</td><td>粘贴有效的 WordPress 序列化链接、子菜单和可恢复的未闭合子菜单。复用 WXR 解析器和区块清洗，安全链接属性和嵌套结构随区块粘贴。普通网址、文本、网页链接、图片及含不兼容根区块的混合内容在导航列表中保持原树。</td></tr>
+<tr><td>W142-B 跨层多选与真实焦点</td><td>模板正文与页眉子行的 Shift 范围在根模板中选中页眉引用和正文。方向键焦点留在实际到达的子行，反向按键可缩回原选区。在已选引用行复制时携带整个选区。</td></tr>
+<tr><td>W142-C 非活动部件的剪贴板</td><td>焦点进入已展开的页眉子行后，可直接复制、剪切和粘贴。变更及撤销在页眉自己的文档中执行，原有模板草稿保持完整。外部转换仅在原焦点、正文和选区仍有效时提交。</td></tr>
+</tbody></table>
+<p>1440／390px 各核对 11 种真实浏览器输入，22 对的接受或拒绝结果与原版一致。本站两宽保存 200、重开及匿名页眉读回，复跑 W141 站内导航剪贴板。最终四个对照场景和两次回归共回收 36 项夹具。接口复核匿名 401、订阅者 403、作者 200、防伪保护、非法格式及危险协议清洗，回收两个测试账号。窄屏使用 Chrome 模拟触摸。</p>
+<p>Debug／Release 构建零警告，两配置全量各 847 项通过、59 项按条件跳过。编辑器全量 1091 项通过，类型、静态检查、5685 条原文、CLI、健康端点和匿名首页均通过。</p>
+<p>证据在 G 盘 <code>w142-native-source.txt</code>、<code>w142-freeze.json</code>、<code>w142-reference-final-wp-{1440,390}.json</code>、<code>w142-accepted-np-{1440,390}.json</code>、<code>w142-clipboard-api.json</code>、<code>w142-w141-accepted-np-{1440,390}.json</code> 和 <code>w142-verification.json</code>。</p>
 </article></main></body></html>

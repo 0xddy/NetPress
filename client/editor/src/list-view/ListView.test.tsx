@@ -12,12 +12,14 @@ import { blockMarksKey } from "../canvas/decorations";
 import { canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
 import { blockRange } from "../canvas/blocks";
 import { SiblingSelection } from "../canvas/block-selection";
+import type { MountContext } from "../context";
 import type { PatternService } from "../patterns/service";
 import { fakePatternService, PATTERN_REF_DEFINITION } from "../patterns/testing";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createStore, type EditorStore } from "../ui/store";
 import { DocumentOutline } from "./DocumentOutline";
 import { ListView } from "./ListView";
+import type { ListDocuments } from "./documents";
 import { parseBlockClipboard } from "../serialize/clipboard";
 import { findById } from "../serialize/ids";
 
@@ -131,8 +133,8 @@ function click(element: Element, init: MouseEventInit = {}): void {
   element.dispatchEvent(new MouseEvent("click", { bubbles: true, ...init }));
 }
 
-function press(element: Element, key: string): void {
-  element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+function press(element: Element, key: string, init: KeyboardEventInit = {}): void {
+  element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
 }
 
 it("重命名快捷键使用列表光标所在行，行菜单选择另一行时同步画布选区", () => {
@@ -201,7 +203,193 @@ function clipboardEvent(
   return event as ClipboardEvent;
 }
 
+function mountTemplateList() {
+  const h = mount({ v: 1, blocks: [
+    { id: "header", type: "core/template-part", attrs: { slug: "header" } },
+    { id: "body", type: "core/paragraph", attrs: { text: "模板正文" } },
+  ] }, false, undefined, [...CORE_BLOCKS, {
+    name: "core/template-part", title: "模板部件", category: "theme", icon: "layout",
+    content: { kind: "none" }, attributes: { slug: { type: "string" } },
+  }]);
+  const context: MountContext = {
+    apiBase: "/tenant/api/v1",
+    csrf: { header: "X-Csrf", token: "test-token" },
+    user: { id: 1, name: "作者", capabilities: [] },
+    locale: "zh-CN",
+    page: { url: "/admin/template", title: "编辑模板", pluginId: "netpress" },
+  };
+  const partHost = document.createElement("div");
+  h.host.append(partHost);
+  let notify = (): void => {};
+  const part = createCanvas(partHost, {
+    definitions: CORE_BLOCKS,
+    tree: { v: 1, blocks: [
+      { id: "intro", type: "core/paragraph", attrs: { text: "页眉第一段" } },
+      { id: "links", type: "core/paragraph", attrs: { text: "页眉第二段" } },
+    ] },
+    onTransaction: () => notify(),
+  });
+  const partStore = createStore(part, context);
+  let active: string | null = null;
+  const activate = vi.fn<ListDocuments["activate"]>((reference) => {
+    active = reference?.key ?? null;
+    refresh();
+    return true;
+  });
+  const refresh = () => {
+    const documents: ListDocuments = {
+      root: h.store, active, activate,
+      parts: new Map([["header", "页眉"]]),
+      getPart: (name) => name === "header" ? partStore : undefined,
+      loadPart: () => {},
+      focusCanvas: (store) => store.canvas.view.focus(),
+      transfer: () => false,
+    };
+    render(<ListView store={active === null ? h.store : partStore} documents={documents} />, h.panel);
+  };
+  notify = () => {
+    partStore.notify();
+    refresh();
+  };
+  refresh();
+  const row = (id: string) => rows(h).find((item) => item.dataset.blockId === id)!;
+  const item = (id: string) => button(row(id));
+  const picked = () => rows(h).filter((item) => item.getAttribute("aria-selected") === "true")
+    .map((item) => item.dataset.blockId);
+  click(row("header").querySelector(".npe-lv__expander")!);
+  const close = () => {
+    render(null, h.panel);
+    part.destroy();
+  };
+  return { ...h, part, item, picked, activate, close };
+}
+
 describe("列表视图", () => {
+  it("从模板正文 Shift 移到页眉子行时，焦点随按键移动，选区提升到根模板", () => {
+    const h = mountTemplateList();
+    try {
+      h.item("body").focus();
+      click(h.item("body"));
+      expect(h.picked()).toEqual(["body"]);
+
+      press(h.item("body"), "ArrowUp", { shiftKey: true });
+      expect(document.activeElement).toBe(h.item("links"));
+      expect(h.picked()).toEqual(["header", "body"]);
+
+      press(h.item("links"), "ArrowDown", { shiftKey: true });
+      expect(document.activeElement).toBe(h.item("body"));
+      expect(h.picked()).toEqual(["body"]);
+      expect(h.activate).not.toHaveBeenCalled();
+    } finally {
+      h.close();
+    }
+  });
+
+  it("根模板 Shift 选择提升到部件引用，键盘聚焦页眉后剪贴板只操作页眉行", () => {
+    const h = mountTemplateList();
+    try {
+      const rootDoc = h.canvas.view.state.doc;
+      const partDoc = h.part.view.state.doc;
+      click(h.item("body"));
+      click(h.item("links"), { shiftKey: true });
+      expect(h.picked()).toEqual(["header", "body"]);
+      expect(h.canvas.view.state.selection).toBeInstanceOf(SiblingSelection);
+      expect(h.part.view.state.doc).toBe(partDoc);
+
+      h.item("header").focus();
+      const rangeClipboard: Record<string, string> = {};
+      expect(clipboardEvent(h.item("header"), "copy", rangeClipboard).defaultPrevented).toBe(true);
+      expect(parseBlockClipboard(rangeClipboard["text/plain"]!)?.blocks.map((block) => block.id))
+        .toEqual(["header", "body"]);
+
+      h.item("body").focus();
+      press(h.item("body"), "ArrowUp");
+      expect(document.activeElement).toBe(h.item("links"));
+      expect(h.picked()).toEqual(["header", "body"]);
+      const clipboard: Record<string, string> = {};
+      expect(clipboardEvent(h.item("links"), "copy", clipboard).defaultPrevented).toBe(true);
+      expect(parseBlockClipboard(clipboard["text/plain"]!)?.blocks).toMatchObject([
+        { id: "links", attrs: { text: "页眉第二段" } },
+      ]);
+      expect(h.part.view.state.doc).toBe(partDoc);
+
+      const cut: Record<string, string> = {};
+      expect(clipboardEvent(h.item("links"), "cut", cut).defaultPrevented).toBe(true);
+      expect(parseBlockClipboard(cut["text/plain"]!)?.blocks).toEqual(
+        parseBlockClipboard(clipboard["text/plain"]!)?.blocks,
+      );
+      expect(h.part.getTree().blocks.map((block) => block.id)).toEqual(["intro"]);
+      expect(document.activeElement).toBe(h.item("intro"));
+      expect(clipboardEvent(h.item("intro"), "paste", cut).defaultPrevented).toBe(true);
+      const [pasted] = h.part.getTree().blocks;
+      expect(h.part.getTree().blocks).toMatchObject([{ attrs: { text: "页眉第二段" } }]);
+      expect(pasted!.id).not.toBe("links");
+      expect(document.activeElement).toBe(h.item(pasted!.id));
+      expect(h.canvas.view.state.doc).toBe(rootDoc);
+      expect(h.picked()).toEqual(["header", "body"]);
+      expect(h.activate).not.toHaveBeenCalled();
+    } finally {
+      h.close();
+    }
+  });
+
+  it("原生粘贴将 WordPress 注释转换到焦点所属部件，忽略焦点或部件正文变化后的响应", async () => {
+    const h = mountTemplateList();
+    const pending: ((response: Response) => void)[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(
+      () => new Promise<Response>((resolve) => pending.push(resolve)),
+    );
+    const markup = "<!-- wp:paragraph --><p>外部段落</p><!-- /wp:paragraph -->";
+    const resolvePaste = (index: number) => act(async () => {
+      pending[index]!(Response.json({ v: 1, blocks: [
+        { id: "external", type: "core/paragraph", attrs: { text: "外部段落" } },
+      ] }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    try {
+      const rootDoc = h.canvas.view.state.doc;
+      const originalPart = h.part.view.state.doc;
+      const intro = h.item("intro");
+      intro.focus();
+      expect(clipboardEvent(intro, "paste", { "text/plain": markup }).defaultPrevented).toBe(true);
+      expect(request).toHaveBeenCalledTimes(1);
+      press(intro, "End");
+      expect(document.activeElement).toBe(h.item("body"));
+      await resolvePaste(0);
+      expect(h.part.view.state.doc).toBe(originalPart);
+
+      intro.focus();
+      expect(clipboardEvent(intro, "paste", { "text/plain": markup }).defaultPrevented).toBe(true);
+      expect(request).toHaveBeenCalledTimes(2);
+      const view = h.part.view;
+      view.dispatch(view.state.tr.insertText("已编辑", 1));
+      const editedPart = view.state.doc;
+      expect(document.activeElement).toBe(intro);
+      await resolvePaste(1);
+      expect(view.state.doc).toBe(editedPart);
+
+      expect(clipboardEvent(intro, "paste", {
+        "text/html": markup, "text/plain": "外部段落",
+      }).defaultPrevented).toBe(true);
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(request).toHaveBeenLastCalledWith("/tenant/api/v1/blocks/clipboard", expect.objectContaining({
+        method: "POST", body: JSON.stringify({ markup }),
+        headers: expect.objectContaining({ "X-Csrf": "test-token" }),
+      }));
+      await resolvePaste(2);
+      const pasted = h.part.getTree().blocks[0]!;
+      expect(pasted).toMatchObject({ type: "core/paragraph", attrs: { text: "外部段落" } });
+      expect(pasted.id).not.toBe("external");
+      expect(h.part.getTree().blocks[1]?.id).toBe("links");
+      expect(document.activeElement).toBe(h.item(pasted.id));
+      expect(h.canvas.view.state.doc).toBe(rootDoc);
+      expect(h.activate).not.toHaveBeenCalled();
+    } finally {
+      request.mockRestore();
+      h.close();
+    }
+  });
+
   it("导航列表的原生剪贴板保留嵌套菜单，把目标链接转为子菜单，并遵守锁和焦点", () => {
     const source = {
       id: "source",

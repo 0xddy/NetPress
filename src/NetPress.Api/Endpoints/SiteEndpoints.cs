@@ -71,6 +71,7 @@ public static class SiteEndpoints
         blocks.MapGet("/palette", Palette).WithName("GetBlockPalette").WithSummary("当前主题的颜色、字号、间距预设：编辑器的对应控件按它出选项（要登录）");  // i18n: ignore
         blocks.MapGet("/page-list", PageListAsync).WithName("GetBlockPageList");
         blocks.MapPost("/render", RenderAsync).WithName("RenderBlocks").WithSummary("服务端预览：整棵树（tree）或单个区块（block + context），清洗后渲染成 HTML 与缓存标签（要登录）");  // i18n: ignore
+        blocks.MapPost("/clipboard", ReadClipboardAsync).WithName("ReadBlockClipboard").WithSummary("将剪贴板的 WordPress 正文转换成可粘贴的区块树");  // i18n: ignore
         blocks.MapPost("/bindings", BindingsAsync).WithName("ListBlockBindingFields").WithSummary("当前区块可选的绑定数据源与字段（要登录，有内容上下文时要能编辑）");  // i18n: ignore
 
         api.MapPost("/embeds", ResolveEmbedAsync).WithTags("区块").WithName("ResolveEmbed")  // i18n: ignore
@@ -577,6 +578,34 @@ public static class SiteEndpoints
         var tree = sanitizer.Sanitize(body.Tree ?? body.Body ?? BlockTree.Empty, clean);
         var result = await renderer.RenderDocumentAsync(tree, options, cancellationToken);
         return Results.Ok(new BlockRenderResponse(result.Html.ToString(), result.CacheTags) { Styles = result.Styles, BindingValues = result.BindingValues });
+    }
+
+    private static async Task<IResult> ReadClipboardAsync(HttpContext http, BlockClipboardRequest body, IBlockSanitizer sanitizer,
+        ICapabilityChecker checker, IContentTypeRegistry types, CancellationToken cancellationToken)
+    {
+        if (!RequestIdentity.IsAuthenticated(http.User))
+        {
+            return CapabilityEndpointExtensions.Unauthenticated();
+        }
+
+        var capabilities = await checker.CapabilitiesAsync(http.User, cancellationToken);
+        if (!capabilities.Contains(Capabilities.SiteThemes) && !types.All.Any(type => type.ShowInAdmin &&
+            capabilities.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit))))
+        {
+            return CapabilityEndpointExtensions.Forbidden([]);
+        }
+
+        if (body.Markup is not { Length: > 0 } markup || !markup.Contains("<!-- wp:", StringComparison.Ordinal))
+        {
+            return Results.BadRequest();
+        }
+        if (http.RequestServices.GetService<IWordPressBlockReader>() is not { } reader)
+        {
+            return Results.StatusCode(StatusCodes.Status501NotImplemented);
+        }
+
+        var tree = sanitizer.Sanitize(reader.Read(markup), new SanitizeContext(false) { DropUnsafeUrls = true });
+        return Results.Json(tree, BlockTreeJsonContext.Default.BlockTree);
     }
 
     private static async Task<IResult> BindingsAsync(HttpContext http, BlockRenderRequest body, IBlockRegistry blocks, IBlockBindingRegistry bindings, IStringLocalizer translator, CancellationToken cancellationToken)

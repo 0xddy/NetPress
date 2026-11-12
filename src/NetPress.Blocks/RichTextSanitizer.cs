@@ -282,6 +282,12 @@ public sealed class BlockSanitizer : IBlockSanitizer
                 {
                     attrsChanged |= Clean(attrs, attribute.Name, _sanitizer.SanitizeBlockInline);
                 }
+                else if (context.DropUnsafeUrls && attribute.Type == BlockAttributeType.Url &&
+                    attrs[attribute.Name] is JsonValue address && address.TryGetValue<string>(out var url) &&
+                    url != "" && BlockSchema.NavigationUrl(url) is null)
+                {
+                    attrsChanged |= attrs.Remove(attribute.Name);
+                }
                 else if (attribute is { Type: BlockAttributeType.List, Items: BlockAttributeType.Record })
                 {
                     attrsChanged |= CleanRows(attrs, attribute.Name, block.Type == "core/tab-list" && attribute.Name == "tabs");
