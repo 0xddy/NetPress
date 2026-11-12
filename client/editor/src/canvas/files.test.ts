@@ -3,7 +3,7 @@ import { act } from "preact/test-utils";
 import { undo, redo } from "prosemirror-history";
 import { FileSettingsPanel } from "../inspector/FileSettingsPanel";
 import { createStore } from "../ui/store";
-import { blockTarget, transformOptions } from "./blocks";
+import { blockSpan, blockTarget, transformOptions } from "./blocks";
 import { fileUpdate } from "./file";
 import { __ } from "@netpress/editor-sdk";
 import { NodeSelection, TextSelection } from "prosemirror-state";
@@ -11,12 +11,13 @@ import type { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MountContext } from "../context";
 import { downloadOpenverse, searchOpenverse } from "../inserter/openverse";
+import { pasteListNodes } from "../list-view/clipboard";
 import { createMediaService } from "../media/service";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { createCanvas } from "./create";
-import { fileKind, filesPlugin, insertUploads, isEmptyMedia, uploadInto } from "./files";
+import { fileKind, filesPlugin, insertUploads, isEmptyMedia, preparePastedImages, uploadInto } from "./files";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 let hosts: HTMLElement[] = [];
@@ -424,5 +425,61 @@ describe("文件拖入 / 粘贴上传", () => {
         null as never,
       ),
     ).toBe(false);
+  });
+
+  it("在列表粘贴图片后可一次撤销，迟到的上传结果在重做时直接恢复", async () => {
+    const first = mediaInfo(21);
+    const second = mediaInfo(22);
+    let finishSecond!: (info: ReturnType<typeof mediaInfo>) => void;
+    const pendingSecond = new Promise<ReturnType<typeof mediaInfo>>(resolve => { finishSecond = resolve; });
+    const upload = vi.fn((file: File) => file.name === "first.png" ? Promise.resolve(first) : pendingSecond);
+    const media = fakeMediaService({ upload });
+    const { canvas, view } = setup(media, {
+      v: 1,
+      blocks: [{
+        id: "group", type: "core/group",
+        children: [{ id: "p", type: "core/paragraph", attrs: { text: "原文" } }],
+      }],
+    });
+    vi.stubGlobal("URL", class extends URL {
+      static override createObjectURL(file: File) { return `blob:${file.name}`; }
+    });
+    try {
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+      const before = canvas.getTree();
+      const files = [png("first.png"), png("second.png")];
+      const paste = preparePastedImages(view, files)!;
+      const span = blockSpan(view.state)!;
+      const result = pasteListNodes(view.state, span, paste.nodes)!;
+      view.dispatch(result.tr);
+      const group = () => view.state.doc.child(0);
+      const images = () => canvas.getTree().blocks[0]!.children!.slice(1);
+      expect(group().childCount).toBe(3);
+      expect([group().child(1).attrs.src, group().child(2).attrs.src]).toEqual(["blob:first.png", "blob:second.png"]);
+      expect(images().map(image => image.attrs?.src)).toEqual([undefined, undefined]);
+      const ids = images().map(image => image.id);
+
+      // 同一次粘贴中，一张在撤销前完成，另一张在撤销后才完成。
+      paste.start({ media });
+      await flush();
+      expect(images()[0]?.attrs).toMatchObject({ media: first.id, src: first.url });
+      expect(group().child(2).attrs.src).toBe("blob:second.png");
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+
+      finishSecond(second);
+      await flush();
+      expect(canvas.getTree()).toEqual(before);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(images()).toMatchObject([
+        { id: ids[0], type: "core/image", attrs: { media: first.id, src: first.url } },
+        { id: ids[1], type: "core/image", attrs: { media: second.id, src: second.url } },
+      ]);
+      await flush();
+      expect(upload.mock.calls).toEqual(files.map(file => [file]));
+    } finally {
+      canvas.destroy();
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -13,6 +13,7 @@ import { canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
 import { blockRange } from "../canvas/blocks";
 import { SiblingSelection } from "../canvas/block-selection";
 import type { MountContext } from "../context";
+import { nullMediaService, type MediaService } from "../media/service";
 import type { PatternService } from "../patterns/service";
 import { fakePatternService, PATTERN_REF_DEFINITION } from "../patterns/testing";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
@@ -63,6 +64,7 @@ function mount(
   outline = false,
   patterns?: PatternService,
   definitions: readonly BlockDefinition[] = [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
+  media: MediaService = nullMediaService,
 ): Harness {
   const host = document.createElement("div");
   const panel = document.createElement("div");
@@ -71,10 +73,11 @@ function mount(
   const canvas = createCanvas(host, {
     definitions,
     patterns,
+    media,
     tree: tree as never,
     onTransaction: () => notify(),
   });
-  const store = createStore(canvas, null);
+  const store = createStore(canvas, null, media);
   notify = store.notify;
   const closed: string[] = [];
   const said: string[] = [];
@@ -191,10 +194,12 @@ function clipboardEvent(
   target: HTMLElement,
   type: "copy" | "cut" | "paste",
   data: Record<string, string> = {},
+  files: readonly File[] = [],
 ): ClipboardEvent {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: {
+      files,
       getData: (format: string) => data[format] ?? "",
       setData: (format: string, value: string) => { data[format] = value; },
     },
@@ -388,6 +393,63 @@ describe("列表视图", () => {
       request.mockRestore();
       h.close();
     }
+  });
+
+  it("列表原生粘贴把文本追加到容器，用网页图文替换多选并保留删除锁", () => {
+    const locked = { id: "locked", type: "core/paragraph", attrs: { text: "锁定段落", lock: { remove: true } } };
+    const upload = vi.fn<MediaService["upload"]>(() => Promise.reject(new Error("意外上传")));
+    const h = mount({ v: 1, blocks: [...SAMPLE.blocks, locked] }, false, undefined, undefined, {
+      ...nullMediaService, canUpload: true, upload,
+    });
+    const heading = h.canvas.getTree().blocks[0]!;
+    const item = (id: string) => button(rows(h).find((row) => row.dataset.blockId === id)!);
+    const group = item("dddddddddddddddddddddd");
+    group.focus();
+    expect(clipboardEvent(group, "paste", {
+      "text/plain": "第一行 < 标签 & 值\r\n换行\r\n\r\n另起一段",
+    }).defaultPrevented).toBe(true);
+    const pastedGroup = h.canvas.getTree().blocks[3]!;
+    expect(pastedGroup).toMatchObject({
+      id: "dddddddddddddddddddddd", type: "core/group", children: [
+        ...SAMPLE.blocks[3]!.children!,
+        { type: "core/paragraph", attrs: { text: "第一行 &lt; 标签 &amp; 值<br>换行" } },
+        { type: "core/paragraph", attrs: { text: "另起一段" } },
+      ],
+    });
+    expect(document.activeElement).toBe(item(pastedGroup.children![2]!.id));
+
+    const first = item("bbbbbbbbbbbbbbbbbbbbbb");
+    const second = item("cccccccccccccccccccccc");
+    click(first);
+    second.focus();
+    click(second, { shiftKey: true });
+    expect(h.canvas.view.state.selection).toBeInstanceOf(SiblingSelection);
+    const files = [new File(["位图"], "clipboard.png", { type: "image/png" })];
+    // 浏览器复制网页多图时还可能给一张位图，粘贴应保留 HTML 中的图文及地址。
+    expect(clipboardEvent(second, "paste", {
+      "text/html": '<p><strong>网页正文</strong></p><p><img src="/first.png" alt="图一"><img src="/second.png" alt="图二"></p>',
+      "text/plain": "纯文本副本",
+    }, files).defaultPrevented).toBe(true);
+    const blocks = h.canvas.getTree().blocks;
+    expect(blocks).toMatchObject([
+      heading,
+      { type: "core/paragraph", attrs: { text: "<strong>网页正文</strong>" } },
+      { type: "core/image", attrs: { src: "/first.png", alt: "图一" } },
+      { type: "core/image", attrs: { src: "/second.png", alt: "图二" } },
+      pastedGroup,
+      locked,
+    ]);
+    expect(document.activeElement).toBe(item(blocks[1]!.id));
+    expect(upload).not.toHaveBeenCalled();
+
+    const protectedItem = item(locked.id);
+    protectedItem.focus();
+    const protectedDoc = h.canvas.view.state.doc;
+    expect(clipboardEvent(protectedItem, "paste", { "text/plain": "替换内容" }).defaultPrevented).toBe(true);
+    expect(clipboardEvent(protectedItem, "paste", {}, files).defaultPrevented).toBe(true);
+    expect(h.canvas.view.state.doc).toBe(protectedDoc);
+    expect(document.activeElement).toBe(protectedItem);
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("导航列表的原生剪贴板保留嵌套菜单，把目标链接转为子菜单，并遵守锁和焦点", () => {

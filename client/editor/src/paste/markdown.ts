@@ -264,18 +264,18 @@ function startsBlock(line: string): boolean {
   );
 }
 
-/** 纯文本切成段落区块（按空行分段）；少于两段返回空数组，交给默认的粘贴行为。 */
-export function textToParagraphs(text: string): Block[] {
+/** 按空行分段。列表粘贴整块并保留软换行，画布里的单段交给默认行内粘贴。 */
+export function textToParagraphs(text: string, wholeBlocks = false): Block[] {
   const parts = text
     .replace(/\r\n?/g, "\n")
     .split(/\n{2,}/)
     .map((part) => part.trim())
     .filter((part) => part !== "");
-  if (parts.length < 2) return [];
+  if (parts.length < 2 && !wholeBlocks) return [];
   return parts.map((part) => ({
     id: newId(),
     type: "core/paragraph",
-    attrs: { text: escapeHtml(part.replace(/\s*\n\s*/g, " ")) },
+    attrs: { text: wholeBlocks ? escapeHtml(part).replace(/\n/g, "<br>") : escapeHtml(part.replace(/\s*\n\s*/g, " ")) },
   }));
 }
 

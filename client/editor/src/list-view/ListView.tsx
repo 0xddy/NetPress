@@ -8,6 +8,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { NodeSelection, type Command, type EditorState, type Selection, type Transaction } from "prosemirror-state";
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode, isTemplatePartContentOnly } from "../canvas/editing-mode";
+import { preparePastedImages } from "../canvas/files";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { sprintf, __, WpIcon, type Block } from "@netpress/editor-sdk";
@@ -52,7 +53,7 @@ import { useEditorState, type EditorStore } from "../ui/store";
 import { canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import { ContextMenu } from "../app/components/DropdownMenu";
 import type { MenuGroup } from "../app/components/DropdownMenu";
-import { pasteListBlocks, readWordPressClipboard, wordpressClipboardMarkup } from "./clipboard";
+import { clipboardFiles, externalClipboardNodes, pasteListBlocks, pasteListNodes, readWordPressClipboard, wordpressClipboardMarkup } from "./clipboard";
 import {
   displacement,
   dragSource,
@@ -474,26 +475,45 @@ export function ListView(props: ListViewProps) {
       if (event.type === "paste") {
         clipboardRequest.current?.abort();
         if (!target.editable) return;
-        const apply = (blocks: readonly Block[]) => {
-          const paste = pasteListBlocks(entry.store.canvas.codec, current, span, blocks);
-          if (!paste) return;
+        const codec = entry.store.canvas.codec;
+        const apply = (paste: ReturnType<typeof pasteListNodes>, announce = true): boolean => {
+          if (!paste) return false;
           clipboardDispatch(entry)(paste.tr);
-          if (target.state.doc === current.doc) return;
+          if (target.state.doc === current.doc) return false;
           restoreClipboardFocus(paste.first, entry);
-          props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
+          if (announce) props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
+          return true;
         };
+        const applyBlocks = (blocks: readonly Block[]) => apply(pasteListBlocks(codec, current, span, blocks));
         const tree = parseBlockClipboard(event.clipboardData.getData("text/plain"));
-        if (tree) { apply(tree.blocks); return; }
+        if (tree) { applyBlocks(tree.blocks); return; }
+        const files = clipboardFiles(event.clipboardData);
+        if (files.length > 0) {
+          const media = entry.store.media;
+          if (!media.canUpload) {
+            props.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
+            return;
+          }
+          const upload = preparePastedImages(target, files);
+          if (!upload) return;
+          if (apply(pasteListNodes(current, span, upload.nodes), false)) upload.start({ media, announce: props.announce });
+          else upload.discard();
+          return;
+        }
         const markup = wordpressClipboardMarkup(event.clipboardData);
+        if (!markup) {
+          apply(pasteListNodes(current, span, externalClipboardNodes(codec, event.clipboardData)));
+          return;
+        }
         const context = entry.store.context;
-        if (!markup || !context) return;
+        if (!context) return;
         const request = new AbortController();
         clipboardRequest.current = request;
         const selection = target.state.selection;
         const currentTarget = () => !request.signal.aborted && !target.isDestroyed && target.editable &&
           owner.activeElement === focus && target.state.doc === current.doc && target.state.selection.eq(selection);
         void readWordPressClipboard(context, markup, request.signal).then(result => {
-          if (currentTarget()) apply(result.blocks);
+          if (currentTarget()) applyBlocks(result.blocks);
         }).catch((error: unknown) => {
           if (currentTarget() && error instanceof Error) app?.notices.notify(error.message);
         }).finally(() => {

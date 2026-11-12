@@ -7,7 +7,7 @@ import { fileWritable, FILE_REPLACE_KEYS, rememberFileMedia, isPdf } from "./fil
 import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
 import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
-import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
+import { NodeSelection, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
 import { playlistTrackAttrs } from "../media/audio";
@@ -39,6 +39,14 @@ const NODE_OF: Readonly<Record<FileKind, string>> = {
   file: nodeName("core/file"),
 };
 
+interface PastedImageResult {
+  readonly id: string;
+  readonly preview: string;
+  readonly info: MediaInfo | null;
+}
+
+const pastedImagesKey = new PluginKey<ReadonlyMap<string, PastedImageResult>>("npe-pasted-images");
+
 /** 本地预览地址（jsdom 没有 createObjectURL，测试里给空串）。 */
 function previewUrl(file: File): string {
   return typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
@@ -47,6 +55,46 @@ function previewUrl(file: File): string {
 function revoke(url: string): void {
   if (url.startsWith("blob:") && typeof URL.revokeObjectURL === "function")
     URL.revokeObjectURL(url);
+}
+
+/** 列表先检查整段替换，事务成功后才为这些本地图片启动上传。 */
+export function preparePastedImages(view: EditorView, files: readonly File[]) {
+  const type = view.state.schema.nodes[NODE_OF.image];
+  if (!type || !pastedImagesKey.getState(view.state) || files.some(file => fileKind(file) !== "image")) return null;
+  const pending = files.map(file => ({ file, id: newId(), preview: previewUrl(file) }));
+  return {
+    nodes: pending.map(({ id, preview }) => type.create({ id, src: preview })),
+    discard: () => pending.forEach(({ preview }) => revoke(preview)),
+    start(options: FilesOptions) {
+      options.announce?.(pending.length === 1 ? __("Files.Uploading") : sprintf(__("Files.UploadingFiles"), pending.length));
+      for (const { file, id, preview } of pending) {
+        const finish = (info: MediaInfo | null) => {
+          if (view.isDestroyed || !view.editable) return false;
+          const result: PastedImageResult = { id, preview, info };
+          const found = findById(view.state.doc, id);
+          const tr = view.state.tr.setMeta(pastedImagesKey, result).setMeta("addToHistory", false);
+          const present = !!found && applyPastedImage(tr, found.node, found.pos, result);
+          view.dispatch(tr);
+          return present;
+        };
+        void options.media.upload(file).then(info => {
+          if (finish(info)) options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
+        }).catch((error: unknown) => {
+          if (finish(null)) options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
+        }).finally(() => revoke(preview));
+      }
+    },
+  };
+}
+
+function applyPastedImage(tr: Transaction, node: Node, pos: number, result: PastedImageResult): boolean {
+  if (node.type.name !== NODE_OF.image || node.attrs.src !== result.preview || node.attrs.media ||
+      bindingsOf(node).media || bindingsOf(node).src) return false;
+  const attrs = result.info ? uploadedAttrs(node, result.info) : { src: "", media: null };
+  for (const [name, value] of Object.entries(attrs)) {
+    if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
+  }
+  return true;
 }
 
 /** 这个节点是不是正在上传（预览地址是 blob:）。 */
@@ -241,6 +289,24 @@ function filesOf(transfer: DataTransfer | null): File[] {
 /** 拖入 / 粘贴文件的插件。 */
 export function filesPlugin(options: FilesOptions): Plugin {
   return new Plugin({
+    key: pastedImagesKey,
+    state: {
+      init: () => new Map<string, PastedImageResult>(),
+      apply(tr, previous) {
+        const result: PastedImageResult | undefined = tr.getMeta(pastedImagesKey);
+        return result ? new Map(previous).set(result.id, result) : previous;
+      },
+    },
+    appendTransaction(transactions, _old, state) {
+      const results = pastedImagesKey.getState(state);
+      if (!results?.size || !transactions.some(tr => tr.docChanged)) return null;
+      const update = state.tr.setMeta("addToHistory", false);
+      state.doc.descendants((node, pos) => {
+        const result = results.get(node.attrs.id);
+        if (result) applyPastedImage(update, node, pos, result);
+      });
+      return update.docChanged ? update : null;
+    },
     props: {
       handleDrop(view, event, _slice, moved) {
         if (moved) return false;

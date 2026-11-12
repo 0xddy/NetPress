@@ -1,27 +1,97 @@
 import { apiFetch, type Block, type BlockEditContext, type BlockTree } from "@netpress/editor-sdk";
-import { Fragment } from "prosemirror-model";
+import { DOMParser as BlockParser, Fragment, type Node } from "prosemirror-model";
 import { NodeSelection, Selection, type EditorState } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { allowsBlockNodes, permitsAllowedBlocks } from "../canvas/allowed-blocks";
 import { type BlockSpan } from "../canvas/blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { navigationSubmenuWithChildren } from "../canvas/navigation-menu";
+import { publicationEmbedSourceOf } from "../media/publication-embed";
+import { embedUrlOf } from "../paste/embed";
+import { cleanPastedHtml } from "../paste/html";
+import { looksLikeMarkdown, markdownToBlocks, textToParagraphs } from "../paste/markdown";
 import { copyBlocks } from "../patterns/commands";
+import { nodeName } from "../schema/schema";
+import { newId } from "../serialize/ids";
 import { blocksToNodes, type Codec } from "../serialize/json";
 
-/** 普通外部文字和图片无法转换成导航区块；序列化正文优先读 HTML。 */
+/** 复制网页多图时 Chrome 也提供一张位图，整段 HTML 保留所有图和对应地址。 */
+export function clipboardFiles(data: DataTransfer): readonly File[] {
+  const files = Array.from(data.files ?? []);
+  const html = data.getData("text/html");
+  if (files.length !== 1 || !files[0]!.type.startsWith("image/") || !html) return files;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const images = template.content.querySelectorAll("img");
+  return images.length === 1 && !images[0]!.getAttribute("src")?.startsWith("file://") ? files : [];
+}
+
+/** 序列化正文优先读 HTML。 */
 export function wordpressClipboardMarkup(data: DataTransfer): string | null {
   const markup = data.getData("text/html") || data.getData("text/plain");
-  return !data.files?.length && markup.includes("<!-- wp:") ? markup : null;
+  return markup.includes("<!-- wp:") ? markup : null;
 }
 
 export function readWordPressClipboard(context: Pick<BlockEditContext, "apiBase" | "csrf">, markup: string, signal: AbortSignal) {
   return apiFetch<BlockTree>(context, `${context.apiBase}/blocks/clipboard`, { body: { markup }, signal });
 }
 
+/** 把剪贴板的普通 HTML 和纯文本解析成列表可插入的完整区块。 */
+export function externalClipboardNodes(codec: Codec, data: DataTransfer): readonly Node[] {
+  const html = data.getData("text/html");
+  const text = data.getData("text/plain");
+  if (html.trim() === "") {
+    const url = embedUrlOf(text);
+    if (url) {
+      const publication = publicationEmbedSourceOf(url);
+      return blocksToNodes(codec, [{ id: newId(), type: "core/embed", attrs: publication ? { url, provider: publication.provider } : { url } }]);
+    }
+    return blocksToNodes(codec, looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text, true));
+  }
+
+  const template = document.createElement("template");
+  template.innerHTML = cleanPastedHtml(html);
+  // 图片独占段落时是块级粘贴，正文段落里带文字的图片保留为行内对象。
+  for (const paragraph of template.content.querySelectorAll("p")) {
+    const images = [...paragraph.children].filter(element => element.matches("img[src], a:has(> img[src])"));
+    if (!images.length || paragraph.textContent?.trim() || images.length !== paragraph.children.length) continue;
+    paragraph.replaceWith(...images.map(image => {
+      const figure = document.createElement("figure");
+      figure.append(image);
+      return figure;
+    }));
+  }
+  for (const image of [...template.content.children].filter(element => element.matches("img[src]"))) {
+    const figure = document.createElement("figure");
+    image.before(figure);
+    figure.append(image);
+  }
+
+  const parsed = BlockParser.fromSchema(codec.schema).parseSlice(template.content).content;
+  const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
+  const blocks: Node[] = [];
+  let inline: Node[] = [];
+  const flushInline = () => {
+    if (paragraph && inline.length) blocks.push(paragraph.create(null, inline));
+    inline = [];
+  };
+  parsed.forEach(node => {
+    if (node.isInline) inline.push(node);
+    else {
+      flushInline();
+      if (node.type.spec.npeBlock) blocks.push(node);
+    }
+  });
+  flushInline();
+  return blocks;
+}
+
 /** 粘贴完整区块。单选容器优先收为子块，否则替换所选的同级区块。 */
 export function pasteListBlocks(codec: Codec, state: EditorState, span: BlockSpan, blocks: readonly Block[]) {
-  const nodes = blocksToNodes(codec, copyBlocks(blocks));
+  return pasteListNodes(state, span, blocksToNodes(codec, copyBlocks(blocks)));
+}
+
+export function pasteListNodes(state: EditorState, span: BlockSpan, nodes: readonly Node[]) {
   if (nodes.length === 0) return null;
   const content = Fragment.fromArray(nodes);
   const types = nodes.map(node => node.type);
