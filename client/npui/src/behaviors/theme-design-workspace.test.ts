@@ -20,6 +20,8 @@ const form = (version: number, css = "", errors = "") => `
   </form>`;
 const field = (name: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
 const click = (action: string) => document.querySelector<HTMLButtonElement>(`[data-np-theme-${action}]`)!.click();
+const press = (button: HTMLButtonElement, key: string) =>
+  button.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
 
 function edit(css: string): void {
   field("css").value = css;
@@ -125,8 +127,6 @@ it("样式历史用方向键移动焦点，明确选中后预览并可回到原�
   const rects = Object.assign([new DOMRect()], { item: (index: number) => index === 0 ? new DOMRect() : null });
   vi.spyOn(shortcut, "getClientRects").mockReturnValue(rects);
   vi.spyOn(summary, "getClientRects").mockReturnValue(rects);
-  const press = (button: HTMLButtonElement, key: string) =>
-    button.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
 
   try {
     init();
@@ -168,6 +168,153 @@ it("样式历史用方向键移动焦点，明确选中后预览并可回到原�
     expect(document.activeElement).toBe(summary);
     click("discard");
   } finally {
+    document.body.replaceChildren();
+    init();
+    history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+  }
+});
+
+it("站点样式历史只在当前页移动焦点，确认后才用旧版本替换草稿", () => {
+  const storedCss = "p { color: red; }";
+  const draftCss = "p { color: green; }";
+  const olderCss = "p { color: blue; }";
+  const styles = (css: string) => JSON.stringify({ styles: { css } });
+  const requests: URLSearchParams[] = [];
+  vi.stubGlobal("fetch", vi.fn((_url: URL, request: RequestInit) => {
+    requests.push(request.body as URLSearchParams);
+    return new Promise<Response>(() => {});
+  }));
+  history.replaceState(null, "", `${route}?section=history`);
+  document.body.innerHTML = form(7, storedCss)
+    .replace("twentytwentyfive", "revision-pages-test")
+    .replace("<form ", `<form data-np-theme-styles='${styles(storedCss)}' `)
+    .replace("</form>", `
+    <input type="hidden" name="styleSection" value="history" />
+    <input type="hidden" name="styleRevision" value="" />
+    <a data-site-style-link="history" data-style-label="History" href="?section=history">History</a>
+    <div data-site-style-subheader><h3 data-site-style-title tabindex="-1"></h3></div>
+    <details data-np-theme-revisions data-site-style-panel="history" open>
+      <div role="listbox" aria-label="Style history" data-np-theme-revision-pages="2">
+        <button type="button" role="option" data-np-theme-revision-draft hidden>
+          Unsaved changes <span data-np-theme-revision-active hidden>Active</span>
+        </button>
+        ${[
+          { id: 7, page: 0, css: storedCss },
+          { id: 6, page: 0, css: "p { color: purple; }" },
+          { id: 5, page: 1, css: olderCss },
+          { id: 4, page: 1, css: "p { color: black; }" },
+        ].map(({ id, page, css }) => `
+          <button type="button" role="option" data-np-theme-revision="${id}" data-np-theme-revision-page="${page}"
+                  data-styles='${styles(css)}' ${page === 0 ? "" : "hidden"}>
+            Revision ${id} <span data-np-theme-revision-active hidden>Active</span>
+          </button>`).join("")}
+      </div>
+      <nav aria-label="Style history">
+        <button type="button" data-np-theme-revision-nav="first" disabled>First</button>
+        <button type="button" data-np-theme-revision-nav="previous" disabled>Previous</button>
+        <span aria-live="polite">
+          <span data-np-theme-revision-status="0">Page 1 of 2</span>
+          <span data-np-theme-revision-status="1" hidden>Page 2 of 2</span>
+        </span>
+        <button type="button" data-np-theme-revision-nav="next">Next</button>
+        <button type="button" data-np-theme-revision-nav="last">Last</button>
+      </nav>
+      <div data-np-theme-revision-actions hidden>
+        <button type="button" data-np-theme-revision-cancel>Cancel</button>
+        <button type="button" data-np-theme-revision-apply>Apply</button>
+      </div>
+    </details>
+    <dialog data-np-theme-revision-confirm>
+      <button type="button" data-np-theme-revision-keep>Keep draft</button>
+      <button type="button" data-np-theme-revision-replace>Replace draft</button>
+    </dialog>
+    <iframe data-np-theme-frame></iframe>
+  </form>`);
+
+  const revision = (id: number) => document.querySelector<HTMLButtonElement>(`[data-np-theme-revision="${id}"]`)!;
+  const nav = (action: string) => document.querySelector<HTMLButtonElement>(`[data-np-theme-revision-nav="${action}"]`)!;
+  const active = (option: HTMLButtonElement) => option.querySelector<HTMLElement>("[data-np-theme-revision-active]")!;
+  const draft = document.querySelector<HTMLButtonElement>("[data-np-theme-revision-draft]")!;
+  const actions = document.querySelector<HTMLElement>("[data-np-theme-revision-actions]")!;
+  const dialog = document.querySelector<HTMLDialogElement>("[data-np-theme-revision-confirm]")!;
+  const keep = dialog.querySelector<HTMLButtonElement>("[data-np-theme-revision-keep]")!;
+  // jsdom 只提供 open 属性，在这个弹窗实例上补足打开和关闭行为。
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => {
+    dialog.open = false;
+    dialog.dispatchEvent(new Event("close"));
+  };
+
+  try {
+    init();
+    const stored = revision(7);
+    const older = revision(5);
+    expect(stored.getAttribute("aria-selected")).toBe("true");
+    expect(active(stored).hidden).toBe(false);
+    expect(stored.tabIndex).toBe(0);
+    expect(draft.hidden).toBe(true);
+    expect(older.hidden).toBe(true);
+    expect(nav("first").disabled).toBe(true);
+    expect(nav("previous").disabled).toBe(true);
+    stored.click();
+    expect(actions.hidden).toBe(true);
+    expect(requests.at(-1)?.has("stylePreviewRevision")).toBe(false);
+
+    stored.focus();
+    press(stored, "ArrowDown");
+    expect(document.activeElement).toBe(revision(6));
+    press(revision(6), "ArrowDown");
+    expect(document.activeElement).toBe(revision(6));
+    expect(stored.getAttribute("aria-selected")).toBe("true");
+
+    edit(draftCss);
+    expect(draft.hidden).toBe(false);
+    expect(draft.getAttribute("aria-selected")).toBe("true");
+    expect(active(draft).hidden).toBe(false);
+    nav("next").click();
+    expect(draft.hidden).toBe(true);
+    expect(stored.hidden).toBe(true);
+    expect(older.hidden).toBe(false);
+    expect(nav("next").disabled).toBe(true);
+    expect(nav("last").disabled).toBe(true);
+    expect(nav("previous").disabled).toBe(false);
+    expect(document.querySelector<HTMLElement>("[data-np-theme-revision-status]:not([hidden])")?.textContent).toBe("Page 2 of 2");
+    expect(document.activeElement).toBe(older);
+    press(older, "ArrowUp");
+    expect(document.activeElement).toBe(older);
+    press(older, "ArrowDown");
+    expect(document.activeElement).toBe(revision(4));
+    press(revision(4), "Home");
+    expect(document.activeElement).toBe(older);
+
+    older.click();
+    expect(older.getAttribute("aria-selected")).toBe("true");
+    expect(active(older).hidden).toBe(true);
+    expect(requests.at(-1)?.get("stylePreviewRevision")).toBe("5");
+    click("revision-apply");
+    expect(dialog.open).toBe(true);
+    expect(document.activeElement).toBe(keep);
+    expect(field("css").value).toBe(draftCss);
+    expect(field("styleRevision").value).toBe("");
+    click("revision-keep");
+    expect(dialog.open).toBe(false);
+    expect(field("css").value).toBe(draftCss);
+    expect(field("styleRevision").value).toBe("");
+    expect(pendingWorkspaceChanges()).toHaveLength(1);
+
+    click("revision-apply");
+    click("revision-replace");
+    expect(dialog.open).toBe(false);
+    expect(actions.hidden).toBe(true);
+    expect(older.getAttribute("aria-selected")).toBe("true");
+    expect(active(older).hidden).toBe(false);
+    expect(field("css").value).toBe(olderCss);
+    expect(field("styleRevision").value).toBe("5");
+    expect(requests.at(-1)?.has("stylePreviewRevision")).toBe(false);
+    expect(pendingWorkspaceChanges()).toHaveLength(1);
+  } finally {
+    click("discard");
     document.body.replaceChildren();
     init();
     history.replaceState(null, "", "/");

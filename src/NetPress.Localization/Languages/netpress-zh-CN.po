@@ -27184,6 +27184,15 @@ msgstr "添加阴影层"
 msgid "ThemeDesign.ApplyToDraft"
 msgstr "应用到草稿"
 
+msgid "ThemeDesign.ConfirmApplyRevision"
+msgstr "要应用此修订吗？此操作会替换你尚未保存的样式更改。"
+
+msgid "ThemeDesign.DefaultStyles"
+msgstr "主题默认样式"
+
+msgid "ThemeDesign.RevisionElements"
+msgstr "元素样式"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
 msgid "ThemeDesign.Background"
 msgstr "背景"

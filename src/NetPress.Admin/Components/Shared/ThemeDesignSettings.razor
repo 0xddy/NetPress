@@ -1,4 +1,5 @@
 @using NetPress.Admin.Endpoints
+@using NetPress.Themes
 @using System.Globalization
 @using System.Text.Json
 @if (InSiteEditor)
@@ -157,7 +158,18 @@
       <iframe title="@T["ThemeDesign.SitePreview"].Value" name="np-theme-settings-frame" sandbox="allow-same-origin" data-np-theme-frame></iframe>
     </div>
   </section>
-  @if (!InSiteEditor)
+  @if (InSiteEditor)
+  {
+    <dialog class="pg-design__review" aria-labelledby="np-theme-revision-confirm-title" data-np-theme-revision-confirm>
+      <h2 id="np-theme-revision-confirm-title">@T["ThemeDesign.ApplyToDraft"].Value</h2>
+      <p>@T["ThemeDesign.ConfirmApplyRevision"].Value</p>
+      <div class="pg-design__review-actions">
+        <NpButton Type="button" data-np-theme-revision-keep>@T["Common.Cancel"].Value</NpButton>
+        <NpButton Type="button" Variant="NpVariant.Primary" data-np-theme-revision-replace>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
+      </div>
+    </dialog>
+  }
+  else
   {
     <dialog class="pg-design__review" aria-labelledby="np-theme-review-title" data-np-theme-review>
       <h2 id="np-theme-review-title">@T["ThemeDesign.ReviewChanges"].Value</h2>
@@ -184,6 +196,7 @@
     [Parameter] public bool CanPages { get; set; }
 
     private static readonly string[] MainSections = ["typography", "colors", "background", "shadows", "layout", "blocks"];
+    private const int RevisionsPerPage = 10;
     private bool Hidden(string section) => InSiteEditor && section != StyleSection;
     private bool HiddenSubheader => StyleSection == "overview";
     private bool HasStoredStyle => !string.IsNullOrEmpty(Model.Stored.Variation) ||
@@ -255,21 +268,73 @@
       else
       {
         <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
-        <div class="pg-design__revisions" role="listbox" aria-label="@T["ThemeDesign.StyleHistory"].Value">
-          @for (var index = 0; index < timeline.Revisions.Count; index++)
+        var saved = timeline.Revisions.Where(static revision => revision.Version >= 0).ToArray();
+        var pages = Math.Max(1, (saved.Length + RevisionsPerPage - 1) / RevisionsPerPage);
+        var revisions = InSiteEditor ? saved.Append(new ThemeStyleRevision(ThemeSettingsService.DefaultStyleRevision, default, null, null, null)).ToArray()
+            : timeline.Revisions;
+        <div class="pg-design__revisions" role="listbox" aria-label="@T["ThemeDesign.StyleHistory"].Value"
+             data-np-theme-revision-pages="@(InSiteEditor ? pages : null)">
+          @if (InSiteEditor)
           {
-            var revision = timeline.Revisions[index];
-            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="false" tabindex="@(index == 0 ? 0 : -1)"
+            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="false" tabindex="-1"
+                    data-np-theme-revision-draft hidden>
+              <span>@T["ThemeDesign.UnsavedChanges"].Value</span>
+              <span class="pg-design__revision-active" data-np-theme-revision-active hidden>@T["ThemeDesign.BlockActive"].Value</span>
+            </button>
+          }
+          @for (var index = 0; index < revisions.Count; index++)
+          {
+            var revision = revisions[index];
+            var isDefault = revision.Version == ThemeSettingsService.DefaultStyleRevision;
+            var page = isDefault ? pages - 1 : index / RevisionsPerPage;
+            var matches = InSiteEditor && MatchesStored(revision);
+            var previous = index + 1 < revisions.Count ? revisions[index + 1] : null;
+            var changes = InSiteEditor && !isDefault ? RevisionChanges(revision, previous).ToArray() : [];
+            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="@(matches && index == 0 ? "true" : "false")"
+                    tabindex="@(index == 0 ? 0 : -1)" hidden="@(InSiteEditor && page > 0)"
                     data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
+                    data-np-theme-revision-page="@(InSiteEditor ? page : null)"
                     data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
-              <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
-              @if (!string.IsNullOrWhiteSpace(revision.Author))
+              <span class="pg-design__revision-meta">
+              @if (InSiteEditor && isDefault)
               {
-                <span>@revision.Author</span>
+                <span>@T["ThemeDesign.DefaultStyles"].Value</span><span>@Model.Theme.Name</span>
+              }
+              else
+              {
+                <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+                @if (!string.IsNullOrWhiteSpace(revision.Author))
+                {
+                  <span>@revision.Author</span>
+                }
+              }
+              </span>
+              @if (InSiteEditor)
+              {
+                <span class="pg-design__revision-active" data-np-theme-revision-active hidden="@(!matches || index != 0)">@T["ThemeDesign.BlockActive"].Value</span>
+                @if (changes.Length > 0)
+                {
+                  <span class="pg-design__revision-summary" data-np-theme-revision-summary hidden="@(!matches || index != 0)">@string.Join(", ", changes)</span>
+                }
               }
             </button>
           }
         </div>
+        @if (InSiteEditor && pages > 1)
+        {
+          <nav class="pg-design__revision-pages" aria-label="@T["ThemeDesign.StyleHistory"].Value">
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="first" aria-label="@T["PatternExplorer.FirstPage"].Value" disabled>«</NpButton>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="previous" aria-label="@T["Querypagination.PreviousPage"].Value" disabled>‹</NpButton>
+            <span aria-live="polite">
+              @for (var page = 0; page < pages; page++)
+              {
+                <span data-np-theme-revision-status="@(page)" hidden="@(page > 0)">@T["NpText.PageOf", page + 1, pages].Value</span>
+              }
+            </span>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="next" aria-label="@T["Querypagination.NextPage"].Value">›</NpButton>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="last" aria-label="@T["NpText.LastPage"].Value">»</NpButton>
+          </nav>
+        }
         <div class="pg-design__history" data-np-theme-revision-actions hidden>
           <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-cancel>@T["Common.Cancel"].Value</NpButton>
           <NpButton Type="button" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-theme-revision-apply>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
@@ -278,6 +343,43 @@
     </div>
   </details>
 </div>;
+
+    private bool MatchesStored(ThemeStyleRevision revision) =>
+        (revision.Variation ?? "") == (Model.Stored.Variation ?? "") && EqualStyle(revision.Styles, Model.Stored.Styles);
+
+    private IEnumerable<string> RevisionChanges(ThemeStyleRevision revision, ThemeStyleRevision? previous)
+    {
+        if ((revision.Variation ?? "") != (previous?.Variation ?? ""))
+            yield return T["ThemeSettingsPage.StyleVariations"].Value;
+        var groups = new (string Section, string Settings, string Styles)[]
+        {
+            ("colors", "color", "color"), ("typography", "typography", "typography"),
+            ("layout", "layout", "spacing"), ("background", "background", "background"),
+            ("shadows", "shadow", "shadow"), ("blocks", "blocks", "blocks"),
+        };
+        foreach (var (section, settings, styles) in groups)
+        {
+            if (Changed("settings", settings) || Changed("styles", styles))
+                yield return StyleTitle(section);
+        }
+        if (Changed("styles", "elements"))
+            yield return T["ThemeDesign.RevisionElements"].Value;
+        if (Changed("styles", "css"))
+            yield return T["ThemeSettingsPage.CustomCSS"].Value;
+
+        bool Changed(string group, string property) =>
+            !EqualStyle(StyleProperty(revision.Styles, group, property), StyleProperty(previous?.Styles, group, property));
+    }
+
+    private static JsonElement? StyleProperty(JsonElement? root, string group, string property) =>
+        root is { ValueKind: JsonValueKind.Object } item && item.TryGetProperty(group, out var section) &&
+        section.ValueKind == JsonValueKind.Object && section.TryGetProperty(property, out var value) ? value : null;
+
+    private static bool EqualStyle(JsonElement? a, JsonElement? b) =>
+        EmptyStyle(a) && EmptyStyle(b) || a is { } first && b is { } second && JsonElement.DeepEquals(first, second);
+
+    private static bool EmptyStyle(JsonElement? value) => value is null or { ValueKind: JsonValueKind.Null } ||
+        value is { ValueKind: JsonValueKind.Object } item && !item.EnumerateObject().Any();
 
     private static string TokenKind(ThemeTokenGroup group) => group.Tokens[0].Name.Split('.')[1];
 

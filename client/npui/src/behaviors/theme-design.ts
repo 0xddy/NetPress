@@ -16,6 +16,7 @@ const COLOR = 'input[type="color"][data-np-theme-color]';
 const COLOR_VALUE = "input[data-np-theme-color-value]";
 const REVISION = "styleRevision";
 const REVISION_OPTION = "button[data-np-theme-revision]";
+const REVISION_CHOICE = `${REVISION_OPTION}, button[data-np-theme-revision-draft]`;
 const RESET = "styleReset";
 const PATCH_FIELDS = [
   "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
@@ -139,6 +140,8 @@ class Workspace {
   private renderedTarget: Target | undefined;
   private readonly scrollPositions = new Map<string, number>();
   private revision: HTMLButtonElement | undefined;
+  private matchingRevision: HTMLButtonElement | undefined;
+  private revisionPage = 0;
   private timer: number | undefined;
   private previewRequest: AbortController | undefined;
   private blockScope: BlockScope | undefined;
@@ -246,7 +249,7 @@ class Workspace {
     this.form.addEventListener("click", (event) => this.click(event));
     this.form.addEventListener("keydown", (event) => this.tabKey(event));
     this.form.addEventListener("focusin", (event) => {
-      if (event.target instanceof HTMLButtonElement && event.target.matches(REVISION_OPTION)) {
+      if (event.target instanceof HTMLButtonElement && event.target.matches(REVISION_CHOICE)) {
         this.roveRevision(event.target);
       }
     });
@@ -267,13 +270,21 @@ class Workspace {
     this.setDevice(this.session?.device ?? asDevice(device?.dataset["npThemeDevice"]) ?? "desktop");
     this.outline = initStyleOutline(this.form, (section, book) => this.navigateStyle(section, book));
     this.form.querySelector("dialog[data-np-theme-review]")?.addEventListener("close", () => this.submitter?.focus({ preventScroll: true }));
+    this.revisionConfirm()?.addEventListener("close", () => {
+      if (this.revision) this.form.querySelector<HTMLElement>("[data-np-theme-revision-apply]")?.focus({ preventScroll: true });
+    });
     this.updateHistoryButtons();
     if (this.target !== "book") this.preview();
   }
 
   private navigateStyle(section: string, book: boolean): void {
     const historical = this.revision && section !== "history";
+    if (section !== "history") {
+      this.revisionPage = 0;
+      this.matchingRevision = undefined;
+    }
     if (historical) this.selectRevision(undefined);
+    else if (section === "history") this.updateRevisionChoices(this.snapshot());
     if (book) {
       const loadingBook = this.target !== "book";
       this.setTarget("book");
@@ -360,16 +371,30 @@ class Workspace {
     } else if (button.hasAttribute("data-np-theme-token-reset")) {
       event.preventDefault();
       this.resetToken(button);
-    } else if (button.matches(REVISION_OPTION)) {
+    } else if (button.matches(REVISION_CHOICE)) {
       this.roveRevision(button);
-      this.selectRevision(button);
+      const current = this.currentRevision(this.snapshot());
+      const active = sameRevisionStyles(button, current);
+      this.matchingRevision = active ? button : undefined;
+      this.selectRevision(button.hasAttribute("data-np-theme-revision-draft") || active ? undefined : button);
       this.preview();
+    } else if (button.hasAttribute("data-np-theme-revision-nav")) {
+      this.changeRevisionPage(button.dataset["npThemeRevisionNav"]);
     } else if (button.hasAttribute("data-np-theme-revision-cancel")) {
       const previous = this.revision;
       this.selectRevision(undefined);
       previous?.focus();
       this.preview();
     } else if (button.hasAttribute("data-np-theme-revision-apply")) {
+      const confirm = this.revisionConfirm();
+      if (this.revision && confirm && !same(this.snapshot(), this.history[0])) {
+        confirm.showModal();
+        confirm.querySelector<HTMLElement>("[data-np-theme-revision-keep]")?.focus();
+      } else this.applyRevision();
+    } else if (button.hasAttribute("data-np-theme-revision-keep")) {
+      this.revisionConfirm()?.close();
+    } else if (button.hasAttribute("data-np-theme-revision-replace")) {
+      this.revisionConfirm()?.close();
       this.applyRevision();
     } else if (button.hasAttribute("data-np-theme-review-cancel")) {
       event.preventDefault();
@@ -383,7 +408,7 @@ class Workspace {
   private tabKey(event: KeyboardEvent): void {
     const button = event.target;
     if (!(button instanceof HTMLButtonElement)) return;
-    if (button.matches(REVISION_OPTION)) {
+    if (button.matches(REVISION_CHOICE)) {
       this.revisionKey(event, button);
       return;
     }
@@ -449,12 +474,16 @@ class Workspace {
     return this.form.querySelectorAll(REVISION_OPTION);
   }
 
+  private revisionChoices(): HTMLButtonElement[] {
+    return [...this.form.querySelectorAll<HTMLButtonElement>(REVISION_CHOICE)];
+  }
+
   private roveRevision(active: HTMLButtonElement): void {
-    for (const option of this.revisions()) option.tabIndex = option === active ? 0 : -1;
+    for (const option of this.revisionChoices()) option.tabIndex = option === active ? 0 : -1;
   }
 
   private revisionKey(event: KeyboardEvent, active: HTMLButtonElement): void {
-    const options = [...this.revisions()];
+    const options = this.revisionChoices().filter((option) => !option.hidden);
     const index = options.indexOf(active);
     if (index < 0) return;
 
@@ -466,8 +495,86 @@ class Workspace {
     options[next]?.focus();
   }
 
+  private revisionConfirm(): HTMLDialogElement | null {
+    return this.form.querySelector("dialog[data-np-theme-revision-confirm]");
+  }
+
+  private revisionPages(): number {
+    return Number(this.form.querySelector<HTMLElement>("[data-np-theme-revision-pages]")?.dataset["npThemeRevisionPages"]) || 0;
+  }
+
+  private changeRevisionPage(action: string | undefined): void {
+    const last = this.revisionPages() - 1;
+    const next = action === "first" ? 0 : action === "last" ? last : this.revisionPage + (action === "next" ? 1 : -1);
+    if (next < 0 || next > last || next === this.revisionPage) return;
+    this.revisionPage = next;
+    this.matchingRevision = undefined;
+    if (this.revision) {
+      this.selectRevision(undefined);
+      this.preview();
+    } else this.updateRevisionChoices(this.snapshot());
+    this.revisionChoices().find((option) => !option.hidden && option.tabIndex === 0)?.focus();
+  }
+
+  private currentRevision(snapshot: Snapshot): HTMLButtonElement | undefined {
+    if (!this.revisionPages()) return undefined;
+    const revisions = [...this.revisions()];
+    if (same(snapshot, this.history[0])) {
+      const styles = JSON.stringify(parseRecord(this.form.dataset["npThemeStyles"]));
+      const variation = this.form.dataset["npThemeStoredVariation"] ?? "";
+      return revisions.find((option) => (option.dataset["variation"] ?? "") === variation &&
+        JSON.stringify(parseRecord(option.dataset["styles"])) === styles);
+    }
+    const applied = this.input(REVISION)?.value;
+    const candidate = revisions.find((option) => option.dataset["npThemeRevision"] === applied);
+    if (candidate && !PATCH_FIELDS.some((name) => this.input(name)?.value)) {
+      const source = parseRecord(candidate.dataset["styles"]);
+      const variation = candidate.dataset["variation"] ?? "";
+      const matches = this.fields.every((field) => {
+        if (field.name === "variation" && field instanceof HTMLInputElement && field.type === "radio") {
+          return field.checked === (field.value === variation);
+        }
+        return field.value === revisionFieldValue(source, field.name, field.value);
+      });
+      if (matches) return candidate;
+    }
+    return this.form.querySelector<HTMLButtonElement>("[data-np-theme-revision-draft]") ?? undefined;
+  }
+
+  private updateRevisionChoices(snapshot: Snapshot): void {
+    const pages = this.revisionPages();
+    if (!pages) return;
+    const choices = this.revisionChoices();
+    const current = this.currentRevision(snapshot);
+    const matching = this.matchingRevision && sameRevisionStyles(this.matchingRevision, current);
+    const selected = this.revision ?? (matching ? this.matchingRevision : current);
+    const dirty = !same(snapshot, this.history[0]);
+    for (const option of choices) {
+      option.hidden = option.hasAttribute("data-np-theme-revision-draft") ? this.revisionPage !== 0 || !dirty :
+        Number(option.dataset["npThemeRevisionPage"]) !== this.revisionPage;
+      option.setAttribute("aria-selected", String(!option.hidden && option === selected));
+      const active = option.querySelector<HTMLElement>("[data-np-theme-revision-active]");
+      if (active) active.hidden = option !== selected || !sameRevisionStyles(option, current);
+      const summary = option.querySelector<HTMLElement>("[data-np-theme-revision-summary]");
+      if (summary) summary.hidden = option !== selected;
+    }
+    const tabbable = choices.find((option) => !option.hidden && option === document.activeElement) ??
+      choices.find((option) => !option.hidden && option === selected) ?? choices.find((option) => !option.hidden);
+    if (tabbable) this.roveRevision(tabbable);
+    for (const button of this.form.querySelectorAll<HTMLButtonElement>("[data-np-theme-revision-nav]")) {
+      const action = button.dataset["npThemeRevisionNav"];
+      button.disabled = action === "first" || action === "previous" ? this.revisionPage === 0 : this.revisionPage === pages - 1;
+    }
+    for (const status of this.form.querySelectorAll<HTMLElement>("[data-np-theme-revision-status]")) {
+      status.hidden = Number(status.dataset["npThemeRevisionStatus"]) !== this.revisionPage;
+    }
+  }
+
   private selectRevision(revision: HTMLButtonElement | undefined): void {
-    if (this.revision === revision) return;
+    if (this.revision === revision) {
+      this.updateRevisionChoices(this.snapshot());
+      return;
+    }
     this.revision = revision;
     for (const option of this.revisions()) {
       option.setAttribute("aria-selected", String(option === revision));
@@ -542,10 +649,8 @@ class Workspace {
     for (const field of this.fields) {
       if (field.name === "variation" && field instanceof HTMLInputElement && field.type === "radio") {
         field.checked = field.value === variation;
-      } else if (field.name.startsWith("token.")) {
-        field.value = revisionToken(record(source["settings"]), field.name);
-      } else if (field.name === "css") {
-        field.value = stringValue(record(source["styles"])["css"]);
+      } else if (field.name === "css" || field.name.startsWith("token.")) {
+        field.value = revisionFieldValue(source, field.name, field.value);
       }
     }
     for (const name of PATCH_FIELDS) {
@@ -864,6 +969,7 @@ class Workspace {
   private updateHistoryButtons(snapshot = this.snapshot()): void {
     const dirty = !same(snapshot, this.history[0]);
     this.form.toggleAttribute("data-np-dirty", dirty);
+    this.updateRevisionChoices(snapshot);
     if (this.session) {
       const body = dirty ? new URLSearchParams() : undefined;
       if (body) {
@@ -989,6 +1095,18 @@ function parseRecord(json: string | undefined): Record<string, unknown> {
 
 function stringValue(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function revisionFieldValue(source: Record<string, unknown>, name: string, fallback: string): string {
+  if (name === "css") return stringValue(record(source["styles"])["css"]);
+  if (name.startsWith("token.")) return revisionToken(record(source["settings"]), name);
+  return fallback;
+}
+
+function sameRevisionStyles(option: HTMLButtonElement, current: HTMLButtonElement | undefined): boolean {
+  return option === current || Boolean(current?.matches(REVISION_OPTION) && option.matches(REVISION_OPTION) &&
+    (option.dataset["variation"] ?? "") === (current.dataset["variation"] ?? "") &&
+    JSON.stringify(parseRecord(option.dataset["styles"])) === JSON.stringify(parseRecord(current.dataset["styles"])));
 }
 
 function revisionToken(settings: Record<string, unknown>, field: string): string {

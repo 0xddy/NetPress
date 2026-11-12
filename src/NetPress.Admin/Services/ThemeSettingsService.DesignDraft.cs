@@ -13,6 +13,7 @@ public sealed partial class ThemeSettingsService
 {
     internal const string DesignVersionField = "designVersion";
     internal const string DesignRevisionField = "styleRevision";
+    internal const int DefaultStyleRevision = -1;
     internal const string PreviewRevisionField = "stylePreviewRevision";
     internal const string BlockPatchField = "styleBlockPatch";
     internal const string BackgroundPatchField = "styleBackgroundPatch";
@@ -39,9 +40,10 @@ public sealed partial class ThemeSettingsService
                 return null;
             }
             var timeline = model.Timeline ?? await history.ListAsync(model.Theme.Id, cancellationToken);
-            if (timeline.Revisions.FirstOrDefault(item => item.Version == id) is not { } selected)
+            var selected = timeline.Revisions.FirstOrDefault(item => item.Version == id);
+            if (selected is null && id != DefaultStyleRevision)
                 return null;
-            var restored = model.Stored with { Variation = selected.Variation, Styles = selected.Styles, Options = options };
+            var restored = model.Stored with { Variation = selected?.Variation, Styles = selected?.Styles, Options = options };
             if (previewRevision.Length > 0)
                 return restored;
             model = model with { Stored = restored };

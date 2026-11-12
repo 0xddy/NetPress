@@ -27184,6 +27184,15 @@ msgstr "Add shadow layer"
 msgid "ThemeDesign.ApplyToDraft"
 msgstr "Apply to draft"
 
+msgid "ThemeDesign.ConfirmApplyRevision"
+msgstr "Apply this revision? It will replace your unsaved style changes."
+
+msgid "ThemeDesign.DefaultStyles"
+msgstr "Default styles"
+
+msgid "ThemeDesign.RevisionElements"
+msgstr "Element styles"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
 msgid "ThemeDesign.Background"
 msgstr "Background"
