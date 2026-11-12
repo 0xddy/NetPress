@@ -25,6 +25,7 @@ import { WelcomeGuide } from "./header/WelcomeGuide";
 import { StarterPatterns } from "./header/StarterPatterns";
 import { MetaBoxes } from "./canvas/MetaBoxes";
 import { Snackbars } from "./components/Snackbars";
+import { Button } from "./components/Button";
 import { ReviewNotice } from "./components/ReviewNotice";
 import { Breadcrumb } from "./footer/Breadcrumb";
 import { Header } from "./header/Header";
@@ -123,7 +124,12 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const browsing = revisions.selection !== null;
   const historySession = revisions.part && services.data.region
     ? overlays.sessions.get(`${services.data.region.theme}//part:${revisions.part}`) : null;
-  const openHistory = () => revisions.open(overlays.active?.part?.name ?? null);
+  const historyTrigger = useRef<HTMLElement | null>(null);
+  const openHistory = () => {
+    historyTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    revisions.open(overlays.active?.part?.name ?? null);
+  };
+  const newerAutosave = services.data.newerAutosave;
   const restored = useRef(false);
   const wasBrowsing = useRef(false);
   const partPicker = rootUi.modal && typeof rootUi.modal === "object" ? rootUi.modal : null;
@@ -149,19 +155,24 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     wasBrowsing.current = browsing;
     if (!returning) return;
     // 等浏览器完成历史遍历和 iframe 的卸载，再把焦点交还给入口。
-    const frame = requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLButtonElement>(".npe-app:not([inert]) .npe-post-revisions button")
-        ?.focus({ preventScroll: true }),
-    );
+    const frame = requestAnimationFrame(() => {
+      const trigger = historyTrigger.current;
+      historyTrigger.current = null;
+      const target = trigger?.isConnected && trigger !== document.body ? trigger :
+        document.querySelector<HTMLButtonElement>(".npe-app:not([inert]) .npe-post-revisions button");
+      target?.focus({ preventScroll: true });
+    });
     return () => cancelAnimationFrame(frame);
   }, [browsing]);
+
+  const hasUnsavedChanges = () => services.post.isDirty() || blockGlobals(services.store).pending ||
+    !!overlays.pending.length || !!menus.pending.length || !!services.siteIdentity?.pending.length ||
+    !!services.store.canvas.relatedDiscussions?.pending.length || related.hasUnsavedChanges();
 
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (restored.current) return;
-      if (!services.post.isDirty() && !blockGlobals(services.store).pending && !overlays.pending.length && !menus.pending.length && !services.siteIdentity?.pending.length && !services.store.canvas.relatedDiscussions?.pending.length && !related.hasUnsavedChanges()) return;
+      if (restored.current || !hasUnsavedChanges()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -212,6 +223,13 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
               <AppContext.Provider value={services}>
                 {services.data.postsPage && <div class="npe-notice npe-notice--warning" role="status">
                   <span class="npe-notice__text">{__("Rows.PostsPageNotice")}</span>
+                </div>}
+                {newerAutosave && post.savedAt === null && <div class="npe-notice npe-notice--warning" role="status">
+                  <span class="npe-notice__text">{__("ContentEdit.ThereIsAnAutosaveOfThisPostThatIsMore")}</span>
+                  <Button variant="link" onClick={(event) => {
+                    historyTrigger.current = event.currentTarget;
+                    revisions.open(null, String(newerAutosave.revisionId));
+                  }}>{__("ContentEdit.ViewAutosave")}</Button>
                 </div>}
                 <ReviewNotice />
                 <Canvas canvasHost={canvasHost} inactive={!!inline || navigationBrowsing} />
@@ -329,6 +347,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           selection={revisions.selection}
           select={revisions.select}
           exit={revisions.exit}
+          dirty={hasUnsavedChanges}
           restored={() => {
             restored.current = true;
             window.location.replace(revisions.restoredUrl());

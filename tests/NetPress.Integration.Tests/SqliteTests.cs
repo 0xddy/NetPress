@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -209,6 +210,83 @@ public sealed class SqliteTests : IAsyncDisposable
         Assert.Equal("quote", created.GetProperty("format").GetString());
         Assert.Equal(category.Id, created.GetProperty("terms").GetProperty("category")[0].GetInt64());
         Assert.Equal(tag.Id, created.GetProperty("terms").GetProperty("tag")[0].GetInt64());
+    }
+
+    [Fact]
+    public async Task 自动保存覆盖后恢复接口拒绝旧快照并恢复当前快照()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(new TestSiteOptions(), plugins: [typeof(PostsPlugin)], cancellationToken: Ct);
+        const string userName = "snapshot-author";
+        var saved = await site.Users.SaveAsync(new UserDraft { UserName = userName, Email = $"{userName}@example.test", Roles = [CoreRoles.Author] }, "secret-pass-1", Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        var author = NetPressClaims.ForUser(saved.User!.Id, userName);
+
+        async Task<TestResponse> Request(string method, string path, int expected, string? title = null, string? etag = null)
+        {
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (etag is not null)
+            {
+                headers["If-Match"] = etag;
+            }
+            var response = await site.SendAsync(new TestRequest(path)
+            {
+                Method = method,
+                User = author,
+                Body = title is null ? null : JsonSerializer.Serialize(new { title }, JsonSerializerOptions.Web),
+                Headers = headers,
+            }, Ct);
+            Assert.True(response.StatusCode == expected, $"{method} {path}: {response.StatusCode}, {response.Body}");
+            return response;
+        }
+
+        static JsonElement ReadBody(TestResponse response)
+        {
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+
+        const string originalTitle = "文章原题";
+        const string newTitle = "自动保存乙";
+        var creation = await Request("POST", "/api/v1/content/post", StatusCodes.Status201Created, originalTitle);
+        var original = ReadBody(creation);
+        var originalVersion = original.GetProperty("version").GetInt32();
+        var originalEtag = creation.Headers.ETag.ToString();
+        Assert.NotEmpty(originalEtag);
+        var contentPath = $"/api/v1/content/post/{original.GetProperty("id").GetInt64()}";
+        var autosavePath = $"{contentPath}/autosave";
+        var first = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, "自动保存甲"));
+        var revisionId = first.GetProperty("id").GetInt64();
+        var revisionPath = $"{contentPath}/revisions/{revisionId}";
+        var oldSnapshot = ReadBody(await Request("GET", revisionPath, StatusCodes.Status200OK));
+        Assert.Equal("自动保存甲", oldSnapshot.GetProperty("title").GetString());
+        var oldTimestamp = oldSnapshot.GetProperty("createdAt");
+
+        // 冻结的夹具时钟下，覆盖仍应更新同一条修订的时间戳。
+        var second = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, newTitle));
+        Assert.Equal(revisionId, second.GetProperty("id").GetInt64());
+        Assert.True(second.GetProperty("createdAt").GetDateTimeOffset() > oldTimestamp.GetDateTimeOffset());
+
+        var restorePath = $"{revisionPath}/restore";
+        await Request("POST", $"{restorePath}?revisionAt={Uri.EscapeDataString(oldTimestamp.GetString()!)}", StatusCodes.Status409Conflict, etag: originalEtag);
+        var unchanged = ReadBody(await Request("GET", contentPath, StatusCodes.Status200OK));
+        Assert.Equal(originalTitle, unchanged.GetProperty("title").GetString());
+        Assert.Equal(originalVersion, unchanged.GetProperty("version").GetInt32());
+
+        var current = ReadBody(await Request("GET", revisionPath, StatusCodes.Status200OK));
+        Assert.Equal(newTitle, current.GetProperty("title").GetString());
+        var currentTimestamp = Uri.EscapeDataString(current.GetProperty("createdAt").GetString()!);
+        var restored = await Request("POST", $"{restorePath}?revisionAt={currentTimestamp}", StatusCodes.Status200OK, etag: originalEtag);
+        var reloaded = ReadBody(await Request("GET", contentPath, StatusCodes.Status200OK));
+        Assert.Equal(newTitle, reloaded.GetProperty("title").GetString());
+        Assert.True(reloaded.GetProperty("version").GetInt32() > originalVersion);
+
+        // 旧客户端省略快照时间时，仍按修订 ID 恢复最新内容。
+        const string legacyTitle = "自动保存丙";
+        var legacyAutosave = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, legacyTitle));
+        var legacyPath = $"{contentPath}/revisions/{legacyAutosave.GetProperty("id").GetInt64()}/restore";
+        var legacy = ReadBody(await Request("POST", legacyPath, StatusCodes.Status200OK, etag: restored.Headers.ETag.ToString()));
+        Assert.Equal(legacyTitle, legacy.GetProperty("title").GetString());
     }
 
     [Theory]

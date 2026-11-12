@@ -545,7 +545,7 @@ public static class ContentEndpoints
         return Results.Ok(Mappers.ToResponse(revision));
     }
 
-    private static async Task<IResult> RestoreAsync(HttpContext http, string type, long id, long revisionId, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RestoreAsync(HttpContext http, string type, long id, long revisionId, DateTimeOffset? revisionAt, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, ContentJson writer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -568,7 +568,9 @@ public static class ContentEndpoints
             return Problems.PreconditionFailed();
         }
 
-        var result = await contents.RestoreAsync(id, revisionId, existing.Version, cancellationToken);
+        var result = revisionAt is { } snapshot
+            ? await contents.RestoreSnapshotAsync(id, revisionId, existing.Version, snapshot, cancellationToken)
+            : await contents.RestoreAsync(id, revisionId, existing.Version, cancellationToken);
         if (result.Vetoed)
         {
             return Problems.Rejected(result.Messages);

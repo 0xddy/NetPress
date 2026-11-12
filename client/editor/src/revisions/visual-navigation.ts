@@ -46,12 +46,12 @@ export function useRevisionNavigation(enabled: boolean) {
 
   return {
     ...target,
-    open(part: string | null = null) {
+    open(part: string | null = null, selection = "latest") {
       if (!enabled || target.selection !== null) return;
       const state = { ...history.state, npRevisionEditor: revisionUrl(null, null).href };
       history.replaceState(state, "");
-      history.pushState({ ...state, npVisualRevision: true }, "", revisionUrl("latest", part));
-      setTarget({ selection: "latest", part, entity: null });
+      history.pushState({ ...state, npVisualRevision: true }, "", revisionUrl(selection, part));
+      setTarget({ selection, part, entity: null });
     },
     select(id: number, entityId?: number | null) {
       const entity = entityId === undefined ? target.entity : entityId === null ? null : String(entityId);

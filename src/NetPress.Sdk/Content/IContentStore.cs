@@ -106,6 +106,17 @@ public interface IContentStore
     /// <exception cref="ContentNotFoundException">内容或修订不存在。</exception>
     Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default);
 
+    /// <summary>只在修订仍是作者读到的快照时恢复。</summary>
+    /// <param name="contentId">内容 ID。</param>
+    /// <param name="revisionId">修订 ID。</param>
+    /// <param name="version">内容版本号。</param>
+    /// <param name="revisionAt">比较页读取的修订时间。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存结果。</returns>
+    /// <exception cref="ContentConflictException">修订已变更或存储无法核验快照。</exception>
+    Task<ContentSaveResult> RestoreSnapshotAsync(long contentId, long revisionId, int version, DateTimeOffset revisionAt, CancellationToken cancellationToken = default) =>
+        Task.FromException<ContentSaveResult>(new ContentConflictException("无法核验要恢复的修订快照。"));
+
     /// <summary>自动保存：每人每篇只保留一条，不校验、不触发保存钩子、不碰正式内容。</summary>
     /// <param name="draft">草稿（必须带 <see cref="ContentDraft.Id"/>）。</param>
     /// <param name="cancellationToken">取消令牌。</param>

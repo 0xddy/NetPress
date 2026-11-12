@@ -6,6 +6,7 @@
 @inherits AdminPage
 @using System.Globalization
 @using System.Text.Json
+@using Microsoft.AspNetCore.WebUtilities
 @inject IContentTypeRegistry Types
 @inject IContentStore Contents
 @inject ContentEditService Edit
@@ -29,7 +30,7 @@
   return;
 }
 @{
-  var editUrl = AdminPaths.ContentEdit(_definition.Name, Id);
+  var editUrl = EditorUrl(_definition.Name);
   var titleLink = "<a href=\"" + WebUtility.HtmlEncode(editUrl) + "\">" + WebUtility.HtmlEncode(DisplayTitle) + "</a>";
 }
 <div class="np-page-head pg-revs__head">
@@ -76,6 +77,23 @@
     /// <summary>内容 ID。</summary>
     [Parameter]
     public long Id { get; set; }
+
+    /// <summary>返回打开比较的块编辑器及其站点工作区。</summary>
+    private string EditorUrl(string type)
+    {
+        var url = AdminPaths.ContentEdit(type, Id);
+        var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        var back = query.GetValueOrDefault("siteEditorBack").ToString();
+        var workspace = type switch
+        {
+            "page" => AdminPaths.SiteEditorReturn(back),
+            NetPress.Blocks.PatternContent.Type => AdminPaths.PatternWorkspaceReturn(back),
+            _ => null,
+        };
+        if (workspace is not null)
+            return QueryHelpers.AddQueryString(url + "?editor=block", "siteEditorBack", workspace);
+        return query.GetValueOrDefault("editor") == "block" ? url + "?editor=block" : url;
+    }
 
     /// <summary>每次保存都给保存后的状态留一条修订，所以最新那条往往就是当前版本的快照：内容逐项相同（与 ContentStore 判「有变化」同一把尺）。</summary>
     private bool IsCurrent(Revision revision) =>

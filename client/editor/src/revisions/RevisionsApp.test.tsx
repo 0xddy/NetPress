@@ -95,7 +95,7 @@ const CURRENT: BlockTree = {
 };
 const OLD: BlockTree = { v: 1, blocks: [paragraph("a", "你好"), paragraph("b", "第二段不变")] };
 
-function fakeFetch() {
+function fakeFetch(restoreStatus: number) {
   const calls: { url: string; method: string; ifMatch: string | null }[] = [];
   const fetcher: typeof fetch = (input, init) => {
     const url = String(input);
@@ -104,12 +104,17 @@ function fakeFetch() {
       method: init?.method ?? "GET",
       ifMatch: new Headers(init?.headers).get("If-Match"),
     });
-    const json = (body: unknown) =>
+    const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), {
-        status: 200,
+        status,
         headers: { "Content-Type": "application/json" },
       });
-    if (url.endsWith("/restore")) return Promise.resolve(json({ id: 7, version: 4 }));
+    if (url.endsWith("/restore"))
+      return Promise.resolve(
+        restoreStatus === 200
+          ? json({ id: 7, version: 4 })
+          : json({ title: "版本已更新" }, restoreStatus),
+      );
     if (url.endsWith("/content/post/7"))
       return Promise.resolve(json({ id: 7, title: "新标题", excerpt: "摘要", body: CURRENT }));
     if (url.endsWith("/revisions/9"))
@@ -143,11 +148,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(props: Partial<RevisionsAppProps> = {}) {
+function mount(props: Partial<RevisionsAppProps> = {}, restoreStatus = 200) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   hosts.push(host);
-  const { fetcher, calls } = fakeFetch();
+  const { fetcher, calls } = fakeFetch(restoreStatus);
   const navigate = vi.fn();
   const replaceUrl = vi.fn();
   render(
@@ -327,5 +332,52 @@ describe("对比页", () => {
       ),
     ).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/admin/content/post/7");
+  });
+
+  it("经典修订链接失效时等待选择，恢复遇到 412 后保留比较并提示重新加载", async () => {
+    vi.useFakeTimers();
+    const alert = '[role="alert"]';
+    const openMissing = async (search: string) => {
+      const compare = new URLSearchParams(search).get("compare");
+      const mounted = mount({ search, compare }, 412);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(text(mounted.host, `${alert} p`), search).toBe("此修订版本不可用。");
+      expect(mounted.host.querySelector<HTMLButtonElement>(".npe-revs__restore")!.disabled).toBe(true);
+      expect(mounted.calls).toEqual([]);
+      expect(mounted.replaceUrl).not.toHaveBeenCalled();
+      return mounted;
+    };
+
+    for (const search of ["?from=999&to=10", "?from=9&to=999&compare=mine"]) {
+      const { host } = await openMissing(search);
+      render(null, host);
+    }
+
+    const { host, calls, navigate, replaceUrl } = await openMissing("?revision=999");
+    host.querySelector<HTMLElement>(".npe-revs__handle")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }),
+    );
+    await vi.advanceTimersByTimeAsync(400);
+    expect(host.querySelector(alert)).toBeNull();
+    expect(replaceUrl).toHaveBeenCalledExactlyOnceWith("?revision=9");
+    const comparison = text(host, ".npe-revs__fields");
+    expect(comparison).toContain("更早");
+    const restore = host.querySelector<HTMLButtonElement>(".npe-revs__restore")!;
+    expect(restore.disabled).toBe(false);
+
+    restore.click();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(text(host, `${alert} p`)).toBe("这篇内容已更新。请重新加载比较后再恢复。");
+    expect(text(host, `${alert} button`)).toBe("重新加载比较");
+    expect(text(host, ".npe-revs__fields")).toBe(comparison);
+    expect(replaceUrl).toHaveBeenCalledExactlyOnceWith("?revision=9");
+    expect(restore.disabled).toBe(true);
+    restore.click();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(calls).toEqual([
+      { url: "/api/v1/content/post/7/revisions/9", method: "GET", ifMatch: null },
+      { url: "/api/v1/content/post/7/revisions/9/restore", method: "POST", ifMatch: 'W/"3"' },
+    ]);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

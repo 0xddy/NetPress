@@ -8,7 +8,7 @@
  * - 地址栏跟着换成 ?revision=ID 或 ?from=ID&to=ID（replaceState，250ms 防抖）；往下滚过控件时控件钉在顶上。
  * 正文按需取（GET …/revisions/{id} 与 GET …/content/{type}/{id}），对比在前端算（lines.ts / diff.ts）；恢复走 POST …/revisions/{id}/restore 后回编辑页。
  */
-import { __, sprintf, apiFetch, Icon, type BlockTree } from "@netpress/editor-sdk";
+import { __, sprintf, apiFetch, ApiError, Icon, type BlockTree } from "@netpress/editor-sdk";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { MountContext } from "../context";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -58,6 +58,7 @@ export interface VersionBody {
   readonly title: string;
   readonly excerpt: string;
   readonly body: BlockTree;
+  readonly createdAt?: string;
 }
 
 /** 主题画布复用对比交互，并用其自身的版本标识读写。 */
@@ -93,12 +94,13 @@ const EMPTY_TREE: BlockTree = { v: 1, blocks: [] };
 const EMPTY_BODY: VersionBody = { title: "", excerpt: "", body: EMPTY_TREE };
 
 function asBody(raw: unknown): VersionBody {
-  const r = (raw ?? {}) as { title?: unknown; excerpt?: unknown; body?: unknown };
+  const r = (raw ?? {}) as { title?: unknown; excerpt?: unknown; body?: unknown; createdAt?: unknown };
   const body = r.body as BlockTree | null | undefined;
   return {
     title: typeof r.title === "string" ? r.title : "",
     excerpt: typeof r.excerpt === "string" ? r.excerpt : "",
     body: body && Array.isArray(body.blocks) ? body : EMPTY_TREE,
+    ...(typeof r.createdAt === "string" && { createdAt: r.createdAt }),
   };
 }
 
@@ -188,6 +190,16 @@ export function initialSelection(
   }
 
   return { compareTwo: false, from: last - 1, to: last };
+}
+
+function unavailableSelection(positions: readonly Position[], search: string): boolean {
+  const params = new URLSearchParams(search);
+  const indexOf = (id: string | null) => positions.findIndex(position =>
+    position.revisionId !== null && String(position.revisionId) === id);
+  if (params.has("revision") && indexOf(params.get("revision")) < 0) return true;
+  if (!params.has("from") && !params.has("to")) return false;
+  const from = indexOf(params.get("from"));
+  return from < 0 || indexOf(params.get("to")) <= from;
 }
 
 function Segments({ segments }: { readonly segments: readonly TextSegment[] }) {
@@ -308,6 +320,8 @@ export function RevisionsApp(props: RevisionsAppProps) {
   );
   const [bodies, setBodies] = useState<ReadonlyMap<string, VersionBody>>(new Map());
   const [error, setError] = useState(false);
+  const [unavailable, setUnavailable] = useState(() => !revisionSource && unavailableSelection(positions, props.search ?? ""));
+  const [restoreConflict, setRestoreConflict] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
   const [hovering, setHovering] = useState(false);
@@ -325,6 +339,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // 取「从」与「到」两版的正文（各取一次）
   useLayoutEffect(() => {
+    if (unavailable) return;
     const base = `${context.apiBase}/content/${contentType}/${contentId}`;
     const want = [fromPos, toPos].filter(
       (p): p is Position => p !== undefined && !bodies.has(p.key),
@@ -363,11 +378,11 @@ export function RevisionsApp(props: RevisionsAppProps) {
     return () => {
       cancelled = true;
     };
-  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher, revisionSource]);
+  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher, revisionSource, unavailable]);
 
   const toBody = bodies.get(toPos.key);
   const fromBody = fromPos === undefined ? EMPTY_BODY : bodies.get(fromPos.key);
-  const loading = toBody === undefined || fromBody === undefined;
+  const loading = !unavailable && (toBody === undefined || fromBody === undefined);
   const fields = useMemo(() => {
     if (toBody === undefined || fromBody === undefined) return null;
     const title = diffLines(textLines(fromBody.title), textLines(toBody.title));
@@ -387,19 +402,18 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // 地址栏：?revision=ID 或 ?from=ID&to=ID（Router.updateUrl，250ms 防抖）
   const replaceUrl = props.replaceUrl;
+  const query = compareTwo && fromPos?.revisionId != null && toPos.revisionId !== null
+    ? `?from=${fromPos.revisionId}&to=${toPos.revisionId}`
+    : toPos.revisionId !== null ? `?revision=${toPos.revisionId}` : "";
+  const writeSelectionUrl = useCallback(() => {
+    if (replaceUrl) replaceUrl(query);
+    else history.replaceState(history.state, "", location.pathname + query);
+  }, [query, replaceUrl]);
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const query =
-        compareTwo && fromPos?.revisionId != null && toPos.revisionId !== null
-          ? `?from=${fromPos.revisionId}&to=${toPos.revisionId}`
-          : toPos.revisionId !== null
-            ? `?revision=${toPos.revisionId}`
-            : "";
-      if (replaceUrl) replaceUrl(query);
-      else history.replaceState(history.state, "", location.pathname + query);
-    }, 250);
+    if (unavailable) return;
+    const timer = window.setTimeout(writeSelectionUrl, 250);
     return () => window.clearTimeout(timer);
-  }, [compareTwo, fromPos, toPos, replaceUrl]);
+  }, [unavailable, writeSelectionUrl]);
 
   // 控件往下滚过就钉在顶上（Controls.ready 的 pinned）
   useEffect(() => {
@@ -425,6 +439,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   const go = useCallback(
     (next: Selection) => {
+      setUnavailable(false);
       setSelection(next);
     },
     [setSelection],
@@ -593,19 +608,21 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // ───── 恢复 ─────
 
-  const restoreDisabled = toPos.current || toPos.revisionId === null || restoring ||
-    (!!revisionSource && (loading || error));
+  const restoreDisabled = toPos.current || toPos.revisionId === null || restoring || loading || error || unavailable || restoreConflict;
   const restore = async () => {
     if (restoreDisabled || toPos.revisionId === null) return;
     setRestoring(true);
     try {
       if (revisionSource) await revisionSource.restore(toPos.revisionId);
-      else
+      else {
+        const base = `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`;
+        const query = toPos.autosave && toBody?.createdAt ? `?${new URLSearchParams({ revisionAt: toBody.createdAt })}` : "";
         await apiFetch(
           context,
-          `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
+          base + query,
           { method: "POST", body: {}, ifMatch: `W/"${payload.current.version}"`, fetcher },
         );
+      }
       announce?.(__("RevisionsApp.Restored"));
       // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）
       const item = payload.revisions.find((r) => r.id === toPos.revisionId);
@@ -615,8 +632,10 @@ export function RevisionsApp(props: RevisionsAppProps) {
       );
       document.cookie = `np_flash=${encodeURIComponent(JSON.stringify({ tone: "success", text: message }))}; path=/; max-age=300; samesite=lax`;
       (props.navigate ?? ((url) => window.location.assign(url)))(props.editUrl);
-    } catch {
-      setError(true);
+    } catch (failure) {
+      if (!revisionSource && failure instanceof ApiError && (failure.status === 409 || failure.status === 412))
+        setRestoreConflict(true);
+      else setError(true);
       setRestoring(false);
     }
   };
@@ -787,6 +806,22 @@ export function RevisionsApp(props: RevisionsAppProps) {
               {__("RevisionsApp.AnErrorOccurredWhileLoadingTheComparisonPleaseReloadThe")}
             </div>
           )}
+          {unavailable && <div class="npe-revs__error" role="alert">
+            <p>{__("VisualRevision.Missing")}</p>
+            <button type="button" class="np-btn" onClick={() => {
+              const current = positions.findIndex((position) => position.current);
+              go({ compareTwo: false, from: current - 1, to: current });
+            }}>
+              {__("RevisionsApp.ViewAvailableRevisions")}
+            </button>
+          </div>}
+          {restoreConflict && <div class="npe-revs__error" role="alert">
+            <p>{__("VisualRevision.RefreshBeforeRestore")}</p>
+            <button type="button" class="np-btn" onClick={() => {
+              writeSelectionUrl();
+              window.location.reload();
+            }}>{__("RevisionsApp.ReloadComparison")}</button>
+          </div>}
           <div class="npe-revs__fields" aria-busy={loading ? "true" : "false"}>
             {fields && (
               <>

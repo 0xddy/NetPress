@@ -76,9 +76,9 @@ function themeRevisionSource(
   };
 }
 
-function replaceThemeRevisionUrl(query: string, entity?: string): void {
+function replaceRevisionUrl(query: string, entity?: string): void {
   const url = new URL(window.location.href);
-  for (const key of ["revision", "from", "to"]) url.searchParams.delete(key);
+  for (const key of ["revision", "from", "to", "compare"]) url.searchParams.delete(key);
   for (const [key, value] of new URLSearchParams(query)) url.searchParams.set(key, value);
   if (entity) url.searchParams.set("revisionEntity", entity);
   history.replaceState(history.state, "", url);
@@ -114,7 +114,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
         search: window.location.search,
         restoredMessage: element.dataset.npRestored,
         revisionSource,
-        replaceUrl: revisionSource ? (query: string) => replaceThemeRevisionUrl(query, revisionEntity) : undefined,
+        replaceUrl: (query: string) => replaceRevisionUrl(query, revisionEntity),
         announce: announcer.announce,
       }),
       host,

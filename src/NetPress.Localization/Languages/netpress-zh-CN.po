@@ -5105,6 +5105,7 @@ msgstr "摘要是可选的手工撰写的内容概要，留空时取正文开头
 
 #. 此文章存在比以下修订版本更新的自动保存。
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:271
+#: client/editor/src/app/App.tsx
 msgid "ContentEdit.ThereIsAnAutosaveOfThisPostThatIsMore"
 msgstr "此文章存在比以下修订版本更新的自动保存。"
 
@@ -5137,6 +5138,7 @@ msgstr "通过使用复选框，可以显示或隐藏某些界面元素。 通�
 
 #. 查看自动保存
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:271
+#: client/editor/src/app/App.tsx
 msgid "ContentEdit.ViewAutosave"
 msgstr "查看自动保存"
 
@@ -21350,8 +21352,22 @@ msgid "VisualRevision.RestoreFailed"
 msgstr "未能恢复此修订版本。"
 
 #: client/editor/src/app/App.tsx
+#: client/editor/src/revisions/RevisionsApp.tsx
 msgid "VisualRevision.Missing"
 msgstr "此修订版本不可用。"
+
+#: client/editor/src/revisions/VisualRevisionView.tsx
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "VisualRevision.RefreshBeforeRestore"
+msgstr "这篇内容已更新。请重新加载比较后再恢复。"
+
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "RevisionsApp.ReloadComparison"
+msgstr "重新加载比较"
+
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "RevisionsApp.ViewAvailableRevisions"
+msgstr "查看可用修订版本"
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Added"

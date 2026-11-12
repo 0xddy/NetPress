@@ -104,7 +104,7 @@ export function TemplateRevisionView({ app, historyPath, selection, revisionEnti
       restored(record);
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409
-        ? __(isPart ? "TemplateWorkbench.HistoryConflict" : "VisualRevision.VersionConflict") :
+        ? isPart ? __("TemplateWorkbench.HistoryConflict") : __("VisualRevision.VersionConflict") :
         failure instanceof Error ? failure.message : __("VisualRevision.RestoreFailed"));
       pending.current = false;
       setRestoring(false);

@@ -5105,6 +5105,7 @@ msgstr "The excerpt is an optional hand-crafted summary of your content; when it
 
 #. 此文章存在比以下修订版本更新的自动保存。
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:271
+#: client/editor/src/app/App.tsx
 msgid "ContentEdit.ThereIsAnAutosaveOfThisPostThatIsMore"
 msgstr "There is an autosave of this post that is more recent than the revision below."
 
@@ -5137,6 +5138,7 @@ msgstr "Use the checkboxes to show or hide screen elements. Click a heading to e
 
 #. 查看自动保存
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:271
+#: client/editor/src/app/App.tsx
 msgid "ContentEdit.ViewAutosave"
 msgstr "View autosave"
 
@@ -21350,8 +21352,22 @@ msgid "VisualRevision.RestoreFailed"
 msgstr "This revision could not be restored."
 
 #: client/editor/src/app/App.tsx
+#: client/editor/src/revisions/RevisionsApp.tsx
 msgid "VisualRevision.Missing"
 msgstr "This revision is unavailable."
+
+#: client/editor/src/revisions/VisualRevisionView.tsx
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "VisualRevision.RefreshBeforeRestore"
+msgstr "This content has changed. Reload the comparison before restoring."
+
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "RevisionsApp.ReloadComparison"
+msgstr "Reload comparison"
+
+#: client/editor/src/revisions/RevisionsApp.tsx
+msgid "RevisionsApp.ViewAvailableRevisions"
+msgstr "View available revisions"
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx
 msgid "VisualRevision.Added"

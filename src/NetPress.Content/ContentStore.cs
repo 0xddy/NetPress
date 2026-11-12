@@ -36,6 +36,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
     private const string FallbackSlug = "untitled";
     private const string DefaultLocale = "zh-CN";
+    private const string ChangedRevision = "要恢复的修订已变更，请重新读取后再恢复。";
     private static readonly TimeSpan QueryCacheTtl = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TermResolveTtl = TimeSpan.FromMinutes(10);
 
@@ -139,7 +140,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     public Task<ContentSaveResult> SaveAsync(ContentDraft draft, CancellationToken cancellationToken = default) =>
         SaveCoreAsync(draft, null, cancellationToken);
 
-    private async Task<ContentSaveResult> SaveCoreAsync(ContentDraft draft, long? reservedId, CancellationToken cancellationToken)
+    private async Task<ContentSaveResult> SaveCoreAsync(ContentDraft draft, long? reservedId, CancellationToken cancellationToken,
+        (long Id, DateTime CreatedAt)? restoreSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var importKey = draft.Id is null ? draft.ImportKey : null;
@@ -291,6 +293,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             // 内容行、索引行、术语关联、旧 slug、修订同一事务：先存内容拿到 ID，再整体替换从属行
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+            if (restoreSnapshot is { } snapshot &&
+                (!await _db.LockContentForAutosaveAsync(row.Id, type.Name, cancellationToken) ||
+                 !await _db.ContentRevisions.AsNoTracking().AnyAsync(revision => revision.ContentId == row.Id &&
+                     revision.Id == snapshot.Id && revision.CreatedAt == snapshot.CreatedAt, cancellationToken)))
+            {
+                _db.Entry(row).State = EntityState.Detached;
+                throw new ContentConflictException(ChangedRevision);
+            }
             await _db.SaveChangesAsync(cancellationToken);
             var contentId = row.Id;
             if (before is not null)
@@ -1052,13 +1062,24 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <inheritdoc />
-    public async Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default)
+    public Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default) =>
+        RestoreCoreAsync(contentId, revisionId, version, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ContentSaveResult> RestoreSnapshotAsync(long contentId, long revisionId, int version, DateTimeOffset revisionAt, CancellationToken cancellationToken = default) =>
+        RestoreCoreAsync(contentId, revisionId, version, revisionAt, cancellationToken);
+
+    private async Task<ContentSaveResult> RestoreCoreAsync(long contentId, long revisionId, int version, DateTimeOffset? revisionAt, CancellationToken cancellationToken)
     {
         var content = await GetAsync(contentId, cancellationToken) ?? throw new ContentNotFoundException(contentId);
         var revision = await GetRevisionAsync(revisionId, cancellationToken);
         if (revision is null || revision.ContentId != contentId)
         {
             throw new ContentNotFoundException($"修订 {revisionId} 不存在或不属于内容 {contentId}");
+        }
+        if (revisionAt is { } expected && revision.CreatedAt != expected)
+        {
+            throw new ContentConflictException(ChangedRevision);
         }
 
         var draft = content.ToDraft() with
@@ -1070,7 +1091,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Fields = revision.Fields,
             CustomFields = revision.CustomFields,
         };
-        var result = await SaveAsync(draft, cancellationToken);
+        var result = await SaveCoreAsync(draft, null, cancellationToken, revisionAt is { } seen ? (revisionId, seen.UtcDateTime) : null);
         if (result.Content is { } restored)
         {
             await _hooks.DoAsync(ContentHooks.Restored.For(restored.Type), new ContentRestored(restored, revision), cancellationToken);
@@ -1116,7 +1137,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         row.Body = draft.Body.ToJson();
         row.Fields = SerializeFields(draft.Fields);
         row.CustomFields = SerializeCustomFields(customFields);
-        row.CreatedAt = _time.GetUtcNow().UtcDateTime;
+        var now = _time.GetUtcNow().UtcDateTime;
+        // 同一条自动保存会被覆盖，数据库截断时间精度后仍需有可区分的快照。
+        var next = row.CreatedAt.AddMilliseconds(1);
+        row.CreatedAt = now >= next ? now : next;
         await _db.SaveChangesAsync(cancellationToken);
         if (transaction is not null)
         {
