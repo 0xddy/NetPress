@@ -1,0 +1,151 @@
+let returnFocus;
+
+export function mountTemplateActions(root, signal, visit) {
+  const workspace = root.querySelector('[data-np-template-workspace]');
+  const dialog = workspace?.querySelector('[data-template-action-dialog]');
+  if (!dialog) return;
+
+  const form = dialog.querySelector('form');
+  const title = form.elements.title;
+  const cancel = form.querySelector('[data-template-cancel]');
+  const confirm = form.querySelector('[data-template-confirm]');
+  const items = form.querySelector('[data-template-action-items]');
+  const error = form.querySelector('[data-template-action-error]');
+  const selected = () => [...workspace.querySelectorAll('[data-template-select]:checked')];
+  let operation;
+  let busy = false;
+
+  function showItems(rows) {
+    items.replaceChildren(...rows.map(row => {
+      const item = document.createElement('li');
+      item.textContent = row.name;
+      return item;
+    }));
+  }
+
+  function updateSelection() {
+    const bulk = workspace.querySelector('[data-template-bulk]');
+    if (!bulk) return;
+    const rows = selected();
+    bulk.hidden = rows.length === 0;
+    const count = bulk.querySelector('[data-template-selection-count]');
+    count.textContent = count.dataset.templateSelectionCount.replace('{0}', rows.length);
+    for (const button of bulk.querySelectorAll('[data-template-action]')) {
+      button.hidden = !rows.some(row => row.dataset.templateSelect === button.dataset.templateAction);
+    }
+    const all = workspace.querySelector('[data-template-select-all]');
+    if (all) {
+      all.checked = rows.length > 0 && rows.length === workspace.querySelectorAll('[data-template-select]').length;
+      all.indeterminate = rows.length > 0 && !all.checked;
+    }
+  }
+
+  function focusRow(path) {
+    const row = path && workspace.querySelector(`[data-np-template-item="${CSS.escape(path)}"]`);
+    const trigger = row?.closest('li,tr')?.querySelector('[aria-haspopup="menu"]');
+    (trigger ?? workspace.querySelector('input[type="search"]'))?.focus({ preventScroll: true });
+  }
+
+  if (returnFocus) {
+    const path = returnFocus.path;
+    returnFocus = undefined;
+    focusRow(path);
+  }
+
+  workspace.addEventListener('change', ({ target }) => {
+    if (target.matches('[data-template-select-all]')) {
+      for (const input of workspace.querySelectorAll('[data-template-select]')) input.checked = target.checked;
+    } else if (!target.matches('[data-template-select]')) return;
+    updateSelection();
+  }, { signal });
+
+  workspace.addEventListener('click', event => {
+    if (event.target.closest('[data-template-clear]')) {
+      const rows = selected();
+      for (const row of rows) row.checked = false;
+      updateSelection();
+      rows[0]?.focus({ preventScroll: true });
+      return;
+    }
+    const trigger = event.target.closest('[data-template-action]');
+    if (!trigger || busy || dialog.open) return;
+    const kind = trigger.dataset.templateAction;
+    const controls = trigger.dataset.templatePath ? [trigger] : selected().filter(row => row.dataset.templateSelect === kind);
+    if (!controls.length) return;
+    const rows = controls.map(({ dataset }) => ({
+      path: dataset.templatePath, name: dataset.templateName,
+      entityVersion: { id: Number(dataset.templateId), version: Number(dataset.templateVersion) },
+    }));
+    const menu = trigger.closest('[popover]');
+    const focus = menu ? workspace.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`) : trigger;
+    if (menu?.matches(':popover-open')) menu.hidePopover();
+    operation = { kind, rows, focus, saved: [] };
+    const label = trigger.textContent.trim();
+    form.querySelector('[data-template-action-heading]').textContent = label;
+    form.querySelector('[data-template-title-field]').hidden = kind !== 'rename';
+    form.querySelector('[data-template-reset-message]').hidden = kind !== 'reset';
+    form.querySelector('[data-template-delete-message]').hidden = kind !== 'delete';
+    title.disabled = kind !== 'rename';
+    title.value = kind === 'rename' ? rows[0].name : '';
+    items.hidden = kind === 'rename';
+    showItems(rows);
+    error.hidden = true;
+    confirm.textContent = kind === 'rename' ? confirm.dataset.saveLabel : label;
+    dialog.showModal();
+    if (kind === 'rename') title.select();
+    else cancel.focus();
+  }, { signal });
+
+  cancel.addEventListener('click', () => dialog.close(), { signal });
+  dialog.addEventListener('cancel', event => {
+    if (busy) event.preventDefault();
+  }, { signal });
+  dialog.addEventListener('close', () => {
+    const finished = operation;
+    operation = undefined;
+    if (!finished?.saved.length) {
+      finished?.focus?.focus({ preventScroll: true });
+      return;
+    }
+    const url = new URL(location.href);
+    const path = url.searchParams.get('selected');
+    if (finished.kind !== 'rename' && finished.saved.includes(path)) url.searchParams.delete('selected');
+    returnFocus = { path: finished.kind === 'rename' ? finished.saved[0] : null };
+    visit(url.href, true);
+  }, { signal });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || !operation) return;
+    const csrf = document.querySelector('meta[name="np-csrf"]');
+    const { kind, rows, saved } = operation;
+    const rename = kind === 'rename';
+    busy = confirm.disabled = cancel.disabled = true;
+    error.hidden = true;
+    try {
+      const results = await Promise.allSettled(rows.map(async ({ path, entityVersion }) => {
+        const query = new URLSearchParams({ path });
+        const response = await fetch(`/api/v1/admin/template-workbench/${rename ? 'title' : 'reset'}?${query}`, {
+          method: rename ? 'PUT' : 'POST', signal,
+          headers: { 'Content-Type': 'application/json', [csrf.dataset.header || 'X-CSRF-Token']: csrf.content },
+          body: JSON.stringify({ entityVersion, ...(rename && { title: title.value }) }),
+        });
+        if (!response.ok) throw Error(response.status === 409 ? dialog.dataset.conflict : dialog.dataset.error);
+        saved.push(path);
+      }));
+      if (signal.aborted) return;
+      const failures = rows.flatMap((row, index) => results[index].status === 'rejected' ? [{ row, result: results[index] }] : []);
+      if (!failures.length) {
+        dialog.close();
+        return;
+      }
+      operation.rows = failures.map(({ row }) => row);
+      showItems(operation.rows);
+      error.textContent = failures.map(({ row, result }) => `${row.name} — ${result.reason.message}`).join('\n');
+      error.hidden = false;
+    } finally {
+      busy = confirm.disabled = cancel.disabled = false;
+    }
+  }, { signal });
+  updateSelection();
+}

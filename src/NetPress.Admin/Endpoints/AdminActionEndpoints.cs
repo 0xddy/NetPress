@@ -322,6 +322,7 @@ public static class AdminActionEndpoints
         var succeeded = 0;
         var failed = 0;
         var done = new List<long>();
+        var sitePageDirectory = type.Name == "page" && returnUrl.Split('?', 2)[0] == AdminPaths.SiteEditorPages;
         foreach (var id in ids)
         {
             var content = await contents.GetAsync(id, cancellationToken);
@@ -331,11 +332,21 @@ public static class AdminActionEndpoints
                 continue;
             }
 
+            // 目录中的恢复和永久删除仅处理当前回收站项目。
+            if (sitePageDirectory && (action is ContentListService.Actions.Restore or ContentListService.Actions.Delete) != (content.Status == ContentStatus.Trashed))
+            {
+                failed++;
+                continue;
+            }
+
             try
             {
                 if (status is null)
                 {
-                    if (await contents.DeleteAsync(id, cancellationToken))
+                    var removed = sitePageDirectory && contents is IVersionedContentDeletion versioned
+                        ? await versioned.DeleteVersionAsync(id, content.Version, cancellationToken)
+                        : await contents.DeleteAsync(id, cancellationToken);
+                    if (removed)
                     {
                         succeeded++;
                     }

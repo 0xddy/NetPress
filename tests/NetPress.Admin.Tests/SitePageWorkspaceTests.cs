@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
@@ -24,6 +25,9 @@ public sealed class SitePageWorkspaceTests
         Content child;
         Content future;
         Content protectedPage;
+        Content postsPage;
+        Content removedPage;
+        Content restoredPage;
         DateTimeOffset scheduled;
         await using (var scope = site.Site.CreateScope())
         {
@@ -63,7 +67,15 @@ public sealed class SitePageWorkspaceTests
                 AuthorId = site.Admin.GetUserId(),
                 Password = "only-fixture-secret",
             });
-            await settings.SaveReadingAsync(new ReadingSettings { FrontPage = FrontPageMode.Page, FrontPageId = front.Id }, Ct);
+            postsPage = await SaveAsync(new ContentDraft("page")
+            {
+                Title = "W09 Posts",
+                Status = ContentStatus.Published,
+                AuthorId = site.Admin.GetUserId(),
+            });
+            removedPage = await SaveAsync(new ContentDraft("page") { Title = "W09 Remove", Status = ContentStatus.Trashed, AuthorId = site.Admin.GetUserId() });
+            restoredPage = await SaveAsync(new ContentDraft("page") { Title = "W09 Restore", Status = ContentStatus.Trashed, AuthorId = site.Admin.GetUserId() });
+            await settings.SaveReadingAsync(new ReadingSettings { FrontPage = FrontPageMode.Page, FrontPageId = front.Id, PostsPageId = postsPage.Id }, Ct);
 
             async Task<Content> SaveAsync(ContentDraft draft)
             {
@@ -76,6 +88,19 @@ public sealed class SitePageWorkspaceTests
         var defaults = await site.GetAsync(pages, site.Admin, Ct);
         var defaultChild = defaults.Body.IndexOf(Row(child), StringComparison.Ordinal);
         Assert.True(defaultChild >= 0 && defaults.Body.IndexOf(Row(front), StringComparison.Ordinal) > defaultChild);
+        using (var directory = new HtmlParser().ParseDocument(defaults.Body))
+        {
+            Assert.NotNull(directory.QuerySelector("[data-page-bulk][hidden]"));
+            Assert.NotNull(directory.QuerySelector($"[{Row(future)}] [data-site-select][data-page-publish]"));
+            Assert.Null(directory.QuerySelector($"[{Row(child)}] [data-page-publish]"));
+            Assert.NotNull(directory.QuerySelector($"[{Row(child)}] [data-page-open=home]"));
+            Assert.NotNull(directory.QuerySelector($"[{Row(child)}] [data-page-open=posts]"));
+            Assert.Null(directory.QuerySelector($"[{Row(front)}] :is([data-page-open=home], [data-page-open=posts])"));
+            Assert.Null(directory.QuerySelector($"[{Row(postsPage)}] :is([data-page-open=home], [data-page-open=posts])"));
+        }
+        var list = await site.GetAsync(pages.Replace("view=table", "view=list", StringComparison.Ordinal), site.Admin, Ct);
+        Assert.DoesNotContain("data-site-select", list.Body, StringComparison.Ordinal);
+        Assert.Contains("data-site-page-pick", list.Body, StringComparison.Ordinal);
         var sorted = await site.GetAsync(pages + "&dateFrom=2025-06-11&dateTo=2025-06-11&sortBy=slug&direction=desc&property=custom&property=parent", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, sorted.StatusCode);
         var frontRow = sorted.Body.IndexOf(Row(front), StringComparison.Ordinal);
@@ -108,6 +133,43 @@ public sealed class SitePageWorkspaceTests
         Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
         Assert.True(Json(saved).GetProperty("publishedAt").GetDateTimeOffset() < scheduled);
         Assert.Equal(StatusCodes.Status412PreconditionFailed, (await UpdateAsync(future, site.Admin, new { commentsOpen = false })).StatusCode);
+
+        var trashUrl = pages + "&status=trashed";
+        var trash = await site.GetAsync(trashUrl, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, trash.StatusCode);
+        using (var directory = new HtmlParser().ParseDocument(trash.Body))
+        {
+            Assert.NotNull(directory.QuerySelector($"[{Row(removedPage)}] [data-site-select][data-page-delete]"));
+            Assert.NotNull(directory.QuerySelector($"[{Row(removedPage)}] [data-page-delete-trigger='delete:{removedPage.Id}'][aria-haspopup=dialog]"));
+            Assert.NotNull(directory.QuerySelector("[data-page-bulk-action=delete][data-page-delete-trigger=delete]"));
+            Assert.NotNull(directory.QuerySelector("dialog[data-page-dialog=delete] [data-page-delete-confirm][form=site-page-actions]"));
+            var token = directory.QuerySelector("#site-page-actions input[name=__RequestVerificationToken]")?.GetAttribute("value");
+            Assert.NotNull(token);
+            var cookie = trash.Headers.SetCookie.Select(static value => value!.Split(';')[0]).First(static value => value.StartsWith("np_csrf=", StringComparison.Ordinal));
+            var headers = new Dictionary<string, string> { ["Cookie"] = cookie };
+            var restored = await ActionAsync($"restore:{restoredPage.Id}", []);
+            Assert.Equal(StatusCodes.Status302Found, restored.StatusCode);
+            Assert.Contains("untrashed=1", restored.Headers.Location.ToString(), StringComparison.Ordinal);
+            var deleted = await ActionAsync("delete", [removedPage.Id, child.Id, restoredPage.Id]);
+            Assert.Equal(StatusCodes.Status302Found, deleted.StatusCode);
+            Assert.Contains("deleted=1", deleted.Headers.Location.ToString(), StringComparison.Ordinal);
+
+            Task<TestResponse> ActionAsync(string action, IReadOnlyList<long> ids)
+            {
+                KeyValuePair<string, string>[] fields = [
+                    new("__RequestVerificationToken", token), new("type", "page"), new("returnUrl", trashUrl), new("action", action),
+                    .. ids.Select(static id => new KeyValuePair<string, string>("ids", id.ToString(CultureInfo.InvariantCulture)))
+                ];
+                return site.FormAsync("/admin/_actions/content", fields, site.Admin, headers, Ct);
+            }
+        }
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            Assert.Null(await store.GetAsync(removedPage.Id, Ct));
+            Assert.Equal(ContentStatus.Draft, (await store.GetAsync(restoredPage.Id, Ct))?.Status);
+            Assert.Equal(ContentStatus.Published, (await store.GetAsync(child.Id, Ct))?.Status);
+        }
 
         Task<TestResponse> UpdateAsync(Content content, ClaimsPrincipal user, object patch) =>
             site.Site.SendAsync(new TestRequest(Quick(content))

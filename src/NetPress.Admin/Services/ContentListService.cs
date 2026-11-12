@@ -112,6 +112,8 @@ public sealed record ContentListRow
     /// <summary>能否删除（进回收站 / 彻底删除）。</summary>
     public bool CanDelete { get; init; }
 
+    internal bool CanPublish { get; init; }
+
     /// <summary>计算列与字段列的单元格文字（列 ID → 文字）。</summary>
     public IReadOnlyDictionary<string, string?> Cells { get; init; } = new Dictionary<string, string?>(StringComparer.Ordinal);
 
@@ -624,6 +626,8 @@ public sealed class ContentListService(
                 ShowTitleExcerpt = showTitle && canReadExcerpt,
                 ProtectedExcerpt = locked,
                 CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
+                CanPublish = query.Path == AdminPaths.SiteEditorPages && content.Status is not (ContentStatus.Published or ContentStatus.Trashed)
+                    && await authorizer.CanAsync(admin.Principal, ContentOperation.Publish, content, cancellationToken),
                 Cells = cells,
                 Inline = canEdit && content.Status != ContentStatus.Trashed ? InlineData(content, rowTerms) : null,
             });

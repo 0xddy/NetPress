@@ -176,6 +176,10 @@
         <table class="pg-template-workspace__table" aria-label="@T["Rows.Templates"].Value">
           <thead>
             <tr>
+              @if (_versions.Count > 0)
+              {
+                <th scope="col" class="pg-template-workspace__selection"><input type="checkbox" data-template-select-all aria-label="@T["SiteEditor.SelectAll"].Value" /></th>
+              }
               <th scope="col" aria-sort="@SortState("title")">@T["TemplateWorkspace.TemplateName"].Value</th>
               @if (InSiteEditor && _showPreview)
               {
@@ -197,6 +201,10 @@
             {
               var entry = _pageItems[index];
               <tr>
+                @if (_versions.Count > 0)
+                {
+                  <td class="pg-template-workspace__selection">@Selection(entry)</td>
+                }
                 <th scope="row">
                   @TemplateTitle(entry)
                   <code class="pg-template-workspace__path">@entry.File.Path</code>
@@ -226,6 +234,10 @@
           {
             var entry = _pageItems[index];
             <li class="pg-template-workspace__item" data-template-selected="@(_listSelection == entry ? "" : null)">
+              @if (_view == "grid")
+              {
+                @Selection(entry)
+              }
               @if (_showPreview && (InSiteEditor || _view == "grid"))
               {
                 @Thumbnail(entry)
@@ -243,9 +255,39 @@
       }
       @if (InSiteEditor)
       {
+        @if (_view != "list" && _versions.Count > 0)
+        {
+          <div class="pg-site-editor__bulk" data-template-bulk hidden role="group" aria-label="@T["CommentList.BulkActions"].Value">
+            <span role="status" data-template-selection-count="@T["NpText.Selected", "{0}"].Value"></span>
+            <button class="np-btn" type="button" data-template-clear>@T["KeyboardShortcuts.ClearSelection"].Value</button>
+            <button class="np-btn" type="button" data-template-action="reset">@T["Common.Reset"].Value</button>
+            <button class="np-btn is-danger" type="button" data-template-action="delete">@T["Common.Delete"].Value</button>
+          </div>
+        }
         <SiteEditorDirectoryPager Page="@_page" PageCount="@_pageCount" UrlFor="@PageUrl" />
       }
     </div>
+    @if (InSiteEditor)
+    {
+      <dialog class="pg-site-editor__dialog" data-template-action-dialog aria-labelledby="site-template-action-title"
+              data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value" data-error="@T["Actions.SavingFailed"].Value">
+        <form>
+          <h2 id="site-template-action-title" data-template-action-heading></h2>
+          <p data-template-reset-message hidden>@T["TemplateWorkbench.ConfirmReset"].Value</p>
+          <p data-template-delete-message hidden>@T["ContentRowView.PermanentlyDeletedItemsCannotBeRestored"].Value</p>
+          <ul data-template-action-items hidden></ul>
+          <label data-template-title-field hidden>
+            @T["Decorations.Title"].Value
+            <input class="np-input" name="title" maxlength="200" required disabled />
+          </label>
+          <p role="alert" data-template-action-error hidden></p>
+          <footer class="pg-site-editor__dialog-actions">
+            <button class="np-btn" type="button" data-template-cancel>@T["Common.Cancel"].Value</button>
+            <button class="np-btn np-btn--primary" type="submit" data-template-confirm data-save-label="@T["Common.Save"].Value"></button>
+          </footer>
+        </form>
+      </dialog>
+    }
   }
 </div>
 </ChildContent>
@@ -266,6 +308,7 @@
     private bool _showAuthor;
     private bool _showDescription;
     private readonly HashSet<string> _editable = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VisualEntityVersion> _versions = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
     private WorkspaceTemplate? _listSelection;
     private string? _listPreviewUrl;
@@ -315,6 +358,7 @@
         _total = 0;
         _pageCount = 1;
         _editable.Clear();
+        _versions.Clear();
         _selected = null;
         _listSelection = null;
         _listPreviewUrl = null;
@@ -385,8 +429,12 @@
             {
                 foreach (var entry in _pageItems)
                 {
-                    if (await visuals.OpenAsync(entry.File.Path, ct) is not null)
+                    if (await visuals.OpenAsync(entry.File.Path, ct) is { } snapshot)
+                    {
                         _editable.Add(entry.File.Path);
+                        if (snapshot.Version is { } version && snapshot.Path == entry.File.Path)
+                            _versions[entry.File.Path] = version;
+                    }
                 }
             }
             if (HasListCanvas)
@@ -651,6 +699,17 @@
       </div>
     </text>;
 
+    private static string LifecycleAction(WorkspaceTemplate entry) => entry.Origin is null ? "delete" : "reset";
+
+    private RenderFragment Selection(WorkspaceTemplate entry) => @<text>
+      @if (_versions.TryGetValue(entry.File.Path, out var version))
+      {
+        <input type="checkbox" class="pg-template-workspace__selection" data-template-select="@LifecycleAction(entry)"
+               data-template-path="@entry.File.Path" data-template-name="@entry.Title"
+               data-template-id="@version.Id" data-template-version="@version.Version" aria-label="@T["SiteEditor.SelectPage", entry.Title].Value" />
+      }
+    </text>;
+
     private RenderFragment EntryActions(WorkspaceTemplate entry, int index) => @<div class="pg-template-workspace__entry-actions">
       @{
         var menu = $"site-template-actions-{index}";
@@ -665,6 +724,18 @@
         }
         <NpDropdownItem Href="@WorkspaceUrl(path)">@T["ContentEdit.Preview"].Value</NpDropdownItem>
         <NpDropdownItem Href="@SourceUrl(path)">@T["TemplateWorkspace.EditSource"].Value</NpDropdownItem>
+        @if (_versions.TryGetValue(path, out var version))
+        {
+          @if (entry.Origin is null)
+          {
+            <NpDropdownItem data-template-action="rename" data-template-path="@path" data-template-name="@entry.Title"
+                            data-template-id="@version.Id" data-template-version="@version.Version">@T["ListView.Rename"].Value</NpDropdownItem>
+          }
+          <NpDropdownItem Danger="@(entry.Origin is null)" data-template-action="@LifecycleAction(entry)" data-template-path="@path"
+                          data-template-name="@entry.Title" data-template-id="@version.Id" data-template-version="@version.Version">
+            @T[entry.Origin is null ? "Common.Delete" : "Common.Reset"].Value
+          </NpDropdownItem>
+        }
       </NpDropdown>
     </div>;
 

@@ -11,6 +11,7 @@ using NetPress.Contents;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Testing;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
@@ -309,8 +310,9 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "page/" + postKey + defaultTemplate, site.Admin, ct)).StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(contentPath + "post/" + long.MaxValue.ToString(CultureInfo.InvariantCulture) + defaultTemplate, site.Admin, ct)).StatusCode);
 
-        await CheckPageTemplatesAsync();
-        await CheckTemplatePreferencesAsync();
+        var otherAdmin = await CreateSecondAdminAsync();
+        await CheckPageTemplatesAsync(otherAdmin);
+        await CheckTemplatePreferencesAsync(otherAdmin);
 
         var footer = await ReadAsync(parts + "footer");
         var stale = ReadVersion(await ReadAsync(parts + slug));
@@ -410,7 +412,7 @@ public sealed partial class PatternWorkspaceTests
             return response.Body;
         }
 
-        async Task CheckPageTemplatesAsync()
+        async Task CheckPageTemplatesAsync(ClaimsPrincipal otherAdmin)
         {
             const string customTemplate = "page-no-title";
             const string choicesQuery = "?choices=true";
@@ -488,11 +490,12 @@ public sealed partial class PatternWorkspaceTests
             Assert.Equal(JsonValueKind.Null, (await ReadJsonAsync(pagePath)).GetProperty("template").ValueKind);
             Assert.Equal(JsonValueKind.Null, (await ReadJsonAsync("/api/v1/content/post/" + postKey)).GetProperty("template").ValueKind);
 
-            var edited = await SendAsync(Put(first.Path, new { body = BlockTree.FromText("Edited custom design"), entityVersion = first.Version }));
+            var edited = await SendAsync(Put(first.Path, new { body = BlockTree.FromText("Edited custom design"), description = "Directory description", entityVersion = first.Version }));
             Assert.Equal(StatusCodes.Status200OK, edited.StatusCode);
             Assert.True(JsonElement.DeepEquals(second.Body, (await ReadJsonAsync(second.Path)).GetProperty("body")));
             await UpdatePageAsync(new { template = firstName }, firstName);
             Assert.Contains("Edited custom design", (await ReadJsonAsync(frontPath)).GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            await CheckTemplateRenameAsync(first.Path[workbench.Length..], firstName, frontPath, otherAdmin);
 
             var unnamed = await SendAsync(CreateTemplate(postPath, null));
             Assert.Equal(StatusCodes.Status201Created, unnamed.StatusCode);
@@ -544,12 +547,59 @@ public sealed partial class PatternWorkspaceTests
             }
         }
 
-        async Task CheckTemplatePreferencesAsync()
+        async Task CheckTemplateRenameAsync(string query, string slug, string assignedPage, ClaimsPrincipal otherAdmin)
         {
-            const string preferences = workbench + "/preferences/";
-            const string theme = "?theme=twentytwentyfive";
-            const string post = preferences + "post" + theme;
-            const string page = preferences + "page" + theme;
+            const string renamed = "Directory design";
+            const string stockQuery = "?path=templates%2Fsearch.liquid";
+            const string stockOverrideQuery = "?path=templates%2Fsearch.json";
+            var path = "templates/" + slug + ".json";
+            var original = await ReadVisualAsync(path);
+            var originalVersion = Assert.IsType<VisualEntityVersion>(original.Version);
+            Assert.Equal("Directory description", original.Document.Description);
+            Assert.Equal(site.Admin.GetUserId(), original.Document.AuthorId);
+            Assert.NotEqual(otherAdmin.GetUserId(), original.Document.AuthorId);
+
+            var (otherToken, otherHeaders) = Antiforgery(await site.GetAsync("/admin/site-editor/patterns?kind=parts", otherAdmin, ct));
+            var rename = Put(workbench + "/title" + query, new { title = "  " + renamed + "  ", entityVersion = originalVersion }) with { User = otherAdmin };
+            Assert.Equal(StatusCodes.Status401Unauthorized, (await SendAsync(rename with { User = null })).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await SendAsync(rename with { User = site.Subscriber })).StatusCode);
+            Assert.Equal(StatusCodes.Status400BadRequest, (await SendAsync(rename with { Headers = otherHeaders })).StatusCode);
+            otherHeaders["X-CSRF-Token"] = otherToken;
+            rename = rename with { Headers = otherHeaders };
+            Assert.Equal(StatusCodes.Status204NoContent, (await SendAsync(rename)).StatusCode);
+            Assert.Equal(StatusCodes.Status409Conflict, (await SendAsync(rename)).StatusCode);
+
+            // 第二位管理员改名后，原路径的正文、说明、类型和创建者保持一致。
+            var current = await ReadVisualAsync(path);
+            Assert.Equal(path, current.Path);
+            Assert.Equal(originalVersion with { Version = originalVersion.Version + 1 }, current.Version);
+            Assert.Equal(renamed, current.Document.Title);
+            Assert.Equal(original.Document.Description, current.Document.Description);
+            Assert.Equal(original.Document.AuthorId, current.Document.AuthorId);
+            Assert.Equal(original.Document.ContentTypes.ToArray(), current.Document.ContentTypes.ToArray());
+            Assert.Equal(original.Document.Body.ToJson(), current.Document.Body.ToJson());
+            var canvas = await ReadJsonAsync(assignedPage);
+            Assert.Equal(renamed, canvas.GetProperty("title").GetString());
+            Assert.Equal("/admin/site-editor/templates/edit" + query, canvas.GetProperty("editUrl").GetString());
+
+            var stock = await ReadJsonAsync(workbench + stockQuery);
+            Assert.Equal(StatusCodes.Status404NotFound, (await SendAsync(rename with { Path = workbench + "/title" + stockQuery })).StatusCode);
+            Assert.Equal(StatusCodes.Status200OK, (await SendAsync(Put(workbench + stockQuery, new { body = stock.GetProperty("body") }))).StatusCode);
+            var stockOverride = await ReadJsonAsync(workbench + stockOverrideQuery);
+            var renameStock = Put(workbench + "/title" + stockOverrideQuery, new { title = renamed, entityVersion = stockOverride.GetProperty("entityVersion") });
+            Assert.Equal(StatusCodes.Status404NotFound, (await SendAsync(renameStock)).StatusCode);
+            Assert.True(JsonElement.DeepEquals(stockOverride, await ReadJsonAsync(workbench + stockOverrideQuery)));
+
+            async Task<VisualTemplateSnapshot> ReadVisualAsync(string template)
+            {
+                await using var scope = site.Site.CreateScope();
+                var store = scope.ServiceProvider.GetRequiredService<IVisualTemplateStore>();
+                return Assert.IsType<VisualTemplateSnapshot>(await store.OpenAsync(template, ct));
+            }
+        }
+
+        async Task<ClaimsPrincipal> CreateSecondAdminAsync()
+        {
             await using var scope = site.Site.CreateScope();
             var saved = await scope.ServiceProvider.GetRequiredService<IUserDirectory>().SaveAsync(new UserDraft
             {
@@ -557,8 +607,15 @@ public sealed partial class PatternWorkspaceTests
                 Email = "template-admin@example.com",
                 Roles = [CoreRoles.Administrator],
             }, AdminSite.Password, ct);
-            var otherAdmin = NetPressClaims.ForUser(Assert.IsType<User>(saved.User).Id, "template-admin");
+            return NetPressClaims.ForUser(Assert.IsType<User>(saved.User).Id, "template-admin");
+        }
 
+        async Task CheckTemplatePreferencesAsync(ClaimsPrincipal otherAdmin)
+        {
+            const string preferences = workbench + "/preferences/";
+            const string theme = "?theme=twentytwentyfive";
+            const string post = preferences + "post" + theme;
+            const string page = preferences + "page" + theme;
             Assert.Null(await ReadPreferenceAsync(post, site.Admin));
             Assert.Equal(StatusCodes.Status204NoContent, (await SendAsync(Put(post, new { showTemplate = true }))).StatusCode);
             Assert.True(await ReadPreferenceAsync(post, site.Admin));

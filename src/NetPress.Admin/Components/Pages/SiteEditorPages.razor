@@ -8,6 +8,8 @@
         ? [status] : Model.Query.Values("pageStatus");
     var selectedProperties = SelectedProperties;
     var orderedProperties = selectedProperties.Concat(AvailableProperties.Except(selectedProperties)).ToArray();
+    var hasSelection = View != "list" && Model.Rows.Any(static row => row.CanEdit || row.CanDelete || row.CanPublish);
+    var canPermanentlyDelete = Model.InTrash && Model.Rows.Any(static row => row.CanDelete);
 }
 
 <section class="pg-site-editor__pages" aria-labelledby="site-pages-title" data-site-pages data-directory-preferences="@DirectoryViewPreferences.Pages"
@@ -171,27 +173,11 @@
         <AntiforgeryToken />
         <input type="hidden" name="type" value="page" />
         <input type="hidden" name="returnUrl" value="@Model.Query.ToString()" />
+        <div data-page-action-ids></div>
       </form>
-      @if (Model.BulkActions.Count > 0 || Model.QuickEdit is not null)
+      @if (hasSelection)
       {
-        <div class="pg-site-editor__bulk">
-          <label><input type="checkbox" data-site-select-all /> @T["SiteEditor.SelectAll"].Value</label>
-          @if (Model.QuickEdit is not null)
-          {
-            <button type="button" class="np-btn" data-page-open="bulk-quick" aria-haspopup="dialog">@T["SiteEditor.QuickEdit"].Value</button>
-          }
-          @if (Model.BulkActions.Any(static action => action.Id is "trash" or "restore" or "publish"))
-          {
-            <select name="action" class="np-select" form="site-page-actions" aria-label="@T["CommentList.BulkActions"].Value">
-              <option value="">@T["CommentList.BulkActions"].Value</option>
-              @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
-              {
-                <option value="@action.Id">@action.Label</option>
-              }
-            </select>
-            <button type="submit" form="site-page-actions" class="np-btn">@T["Linktoolbar.Apply"].Value</button>
-          }
-        </div>
+        <label class="pg-site-editor__select-all"><input type="checkbox" data-site-select-all /> @T["SiteEditor.SelectAll"].Value</label>
       }
       <div role="grid" aria-label="@T["Linkoptions.Pages"].Value" class="pg-site-editor__results is-@View density-@Density">
         @foreach (var row in Model.Rows)
@@ -201,13 +187,16 @@
           var edit = EditLink(content.Id);
           var selected = SelectedPage == content.Id;
           var state = Model.Tabs.FirstOrDefault(tab => tab.Key == content.Status) is { } tab ? StatusLabel(T, tab) : content.Status;
+          var assigned = Reading.FrontPageId == content.Id || Reading.PostsPageId == content.Id;
           <article role="row" class="pg-site-editor__row" data-page-id="@content.Id" data-page-version="@content.Version"
                    data-page-can-edit="@(row.CanEdit && !Model.InTrash ? "true" : null)" data-site-page-selected="@(selected ? "" : null)"
-                   data-page-title="@content.Title" data-page-order="@content.SortOrder" data-page-home="@(Reading.FrontPageId == content.Id ? "true" : null)" data-page-posts="@(Reading.PostsPageId == content.Id ? "true" : null)">
+                   data-page-title="@content.Title" data-page-order="@content.SortOrder">
             <div role="gridcell" class="pg-site-editor__title-cell">
-              @if (row.CanDelete || row.CanEdit)
+              @if (hasSelection && (row.CanDelete || row.CanEdit || row.CanPublish))
               {
-                <input type="checkbox" name="ids" value="@content.Id" form="site-page-actions" data-site-select aria-label="@T["SiteEditor.SelectPage", title].Value" />
+                <input type="checkbox" value="@content.Id" data-site-select aria-label="@T["SiteEditor.SelectPage", title].Value"
+                       data-page-publish="@(row.CanPublish ? "" : null)" data-page-trash="@(!Model.InTrash && row.CanDelete ? "" : null)"
+                       data-page-restore="@(Model.InTrash && row.CanEdit ? "" : null)" data-page-delete="@(Model.InTrash && row.CanDelete ? "" : null)" />
               }
               @if (row.CanEdit && !Model.InTrash)
               {
@@ -275,21 +264,28 @@
                   {
                     <a href="@view" role="menuitem" target="_blank" rel="noopener">@T["SiteEditor.View"].Value</a>
                   }
-                  @if (row.CanEdit && CanSettings && content.Status == ContentStatus.Published)
+                  @if (row.CanEdit && CanSettings && !assigned && content.Status == ContentStatus.Published)
                   {
-                    @if (Reading.FrontPageId != content.Id || Reading.FrontPage != FrontPageMode.Page)
-                    {
-                      <button type="button" role="menuitem" data-page-open="home">@T["SiteEditor.SetHomepage"].Value</button>
-                    }
-                    @if (Reading.PostsPageId != content.Id)
-                    {
-                      <button type="button" role="menuitem" data-page-open="posts">@T["SiteEditor.SetPostsPage"].Value</button>
-                    }
+                    <button type="button" role="menuitem" data-page-open="home">@T["SiteEditor.SetHomepage"].Value</button>
+                    <button type="button" role="menuitem" data-page-open="posts">@T["SiteEditor.SetPostsPage"].Value</button>
+                  }
+                  @if (Model.InTrash && row.CanEdit)
+                  {
+                    <button type="submit" role="menuitem" name="action" value="@($"restore:{content.Id}")"
+                            form="site-page-actions">@T["SiteEditor.Restore"].Value</button>
                   }
                   @if (row.CanDelete)
                   {
-                    <button type="submit" role="menuitem" name="action" value="@(Model.InTrash ? $"restore:{content.Id}" : $"trash:{content.Id}")"
-                            form="site-page-actions">@T[Model.InTrash ? I18n.Mark("SiteEditor.Restore") : "Format.Trash"].Value</button>
+                    @if (Model.InTrash)
+                    {
+                      <button type="button" role="menuitem" data-page-delete-trigger="@($"delete:{content.Id}")"
+                              aria-haspopup="dialog">@T["Mediapicker.DeletePermanently"].Value</button>
+                    }
+                    else
+                    {
+                      <button type="submit" role="menuitem" name="action" value="@($"trash:{content.Id}")"
+                              form="site-page-actions">@T["Format.Trash"].Value</button>
+                    }
                   }
                 </div>
               </details>
@@ -297,12 +293,32 @@
           </article>
         }
       </div>
+      @if (hasSelection)
+      {
+        <div class="pg-site-editor__bulk" data-page-bulk hidden aria-label="@T["CommentList.BulkActions"].Value" role="group">
+          <span role="status" data-page-selected-count="@T["NpText.Selected", "{0}"].Value"></span>
+          <button type="button" class="np-btn np-btn--sm" data-page-clear-selection>@T["KeyboardShortcuts.ClearSelection"].Value</button>
+          @if (Model.QuickEdit is not null)
+          {
+            <button type="button" class="np-btn np-btn--sm" data-page-open="bulk-quick" aria-haspopup="dialog" hidden>@T["SiteEditor.QuickEdit"].Value</button>
+          }
+          @foreach (var action in Model.BulkActions.Where(static action => action.Id is "trash" or "restore" or "publish"))
+          {
+            <button type="submit" class="np-btn np-btn--sm" form="site-page-actions" name="action" value="@action.Id" data-page-bulk-action="@action.Id" hidden>@action.Label</button>
+          }
+          @if (canPermanentlyDelete)
+          {
+            <button type="button" class="np-btn np-btn--sm" data-page-bulk-action="delete" data-page-delete-trigger="delete"
+                    aria-haspopup="dialog" hidden>@T["Mediapicker.DeletePermanently"].Value</button>
+          }
+        </div>
+      }
     }
     <footer class="pg-site-editor__pagination" aria-label="@T["SiteEditor.ItemsFound"].Value">
       <span>@T["SiteEditor.ItemsCount", Model.Page.Total].Value</span>
       <SiteEditorDirectoryPager Page="@Model.Page.Page" PageCount="@PageCount" UrlFor="@PageUrl" />
     </footer>
-    <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" CanChooseMedia="@CanChooseMedia" />
+    <SiteEditorPageDialogs Options="@Model.QuickEdit" CanCreate="@Model.CanCreate" CanChooseMedia="@CanChooseMedia" CanPermanentlyDelete="@canPermanentlyDelete" />
   </div>
 </section>
 

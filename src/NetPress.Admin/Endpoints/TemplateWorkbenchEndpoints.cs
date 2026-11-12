@@ -36,6 +36,7 @@ internal static class TemplateWorkbenchEndpoints
         group.MapGet("/preferences/{type}", ReadContentTemplatePreferenceAsync);
         group.MapPut("/preferences/{type}", SaveContentTemplatePreferenceAsync).DisableAntiforgery();
         group.MapPut("", SaveAsync).DisableAntiforgery();
+        group.MapPut("/title", RenameAsync).DisableAntiforgery();
         group.MapPut("/linked", SaveLinkedAsync).DisableAntiforgery();
         group.MapGet("/history", HistoryAsync);
         group.MapPost("/history/restore", RestoreAsync).DisableAntiforgery();
@@ -211,6 +212,29 @@ internal static class TemplateWorkbenchEndpoints
         var document = WithWrite(template.Document, body, request.Description);
         var result = await store.SaveAsync(template.Path, document, request.EntityVersion, ct);
         return SaveResult(result, document.Description);
+    }
+
+    private static async Task<IResult> RenameAsync(HttpContext http, string? path, IVisualTemplateStore store,
+        TemplateWorkspaceService workspace, ShellBuildContext shell, CancellationToken ct)
+    {
+        if (!ValidPath(path) || shell.Descriptor.Theme is not { } theme ||
+            await ReadBodyAsync(http, ct) is not { Title: { } name, EntityVersion: { } expected } ||
+            name.Trim() is not { Length: > 0 and <= 200 } title)
+        {
+            return Results.BadRequest();
+        }
+
+        if (await workspace.ListAsync(theme, ct) is not { } entries ||
+            !entries.Any(entry => entry.File.Path == path && entry.File.Overridden && entry.Origin is null) ||
+            await store.OpenAsync(path!, ct) is not { Version: { } actual } template || template.Path != path)
+        {
+            return Results.NotFound();
+        }
+
+        if (actual != expected)
+            return Results.Conflict();
+        var result = await store.SaveAsync(template.Path, template.Document with { Title = title }, expected, ct);
+        return result?.Override is not null ? Results.NoContent() : SaveResult(result);
     }
 
     private static async Task<IResult> SaveLinkedAsync(HttpContext http, string? path, IVisualTemplateStore store,
@@ -486,6 +510,7 @@ internal class TemplateWorkbenchWrite
     public BlockTree? Body { get; set; }
     public VisualEntityVersion? EntityVersion { get; set; }
     public string? Description { get; set; }
+    public string? Title { get; set; }
 }
 
 internal sealed class TemplateWorkbenchPartWrite : TemplateWorkbenchWrite

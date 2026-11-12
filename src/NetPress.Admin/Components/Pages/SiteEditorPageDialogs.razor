@@ -12,6 +12,18 @@
     </form>
   </dialog>
 }
+@if (CanPermanentlyDelete)
+{
+  <dialog class="pg-site-editor__dialog" data-page-dialog="delete" aria-labelledby="site-page-delete-title" aria-describedby="site-page-delete-warning">
+    <header><h2 id="site-page-delete-title">@T["Mediapicker.DeletePermanently"].Value</h2>@CloseButton()</header>
+    <p data-page-delete-target></p>
+    <p id="site-page-delete-warning">@T["ContentRowView.PermanentlyDeletedItemsCannotBeRestored"].Value</p>
+    <footer>
+      <button class="np-btn" type="button" data-page-cancel autofocus>@T["Common.Cancel"].Value</button>
+      <button class="np-btn np-btn--danger" type="submit" name="action" form="site-page-actions" data-page-delete-confirm>@T["Mediapicker.DeletePermanently"].Value</button>
+    </footer>
+  </dialog>
+}
 @foreach (var (action, title, save) in SimpleDialogs)
 {
   <dialog class="pg-site-editor__dialog" data-page-dialog="@action" aria-label="@T[title].Value">
@@ -143,6 +155,7 @@
 @code {
     [Parameter] public bool CanCreate { get; set; }
     [Parameter] public bool CanChooseMedia { get; set; }
+    [Parameter] public bool CanPermanentlyDelete { get; set; }
     [Parameter] public ContentQuickEditOptions? Options { get; set; }
     private static readonly (string Action, string Title, string Save)[] SimpleDialogs =
         [("rename", "ListView.Rename", "Common.Save"), ("order", "Rows.Order", "Common.Save"),

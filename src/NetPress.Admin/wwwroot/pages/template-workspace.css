@@ -420,3 +420,13 @@
   .pg-template-wizard[open],
   .pg-template-wizard[open]::backdrop { animation: none; }
 }
+.pg-template-workspace__selection { width: 1.2rem; }
+.pg-template-workspace__results[data-np-template-results="grid"] .pg-template-workspace__item > .pg-template-workspace__selection {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+}
+.pg-template-workspace__results[data-np-template-results="grid"] .pg-template-workspace__item { position: relative; }
+[data-template-bulk][hidden], [data-template-bulk] button[hidden] { display: none; }
+[data-template-action-error] { white-space: pre-line; }

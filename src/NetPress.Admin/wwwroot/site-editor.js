@@ -1,4 +1,5 @@
 import { initSitePageDirectory, mountDirectoryCanvas, retainDirectorySearch } from './site-page-directory.js';
+import { mountTemplateActions } from './site-template-actions.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -243,6 +244,7 @@ export default function mount(root) {
   const remember = directoryPreferenceWriter(root, signal);
   mountDirectoryCanvas(root, signal);
   mountDirectoryView(root, signal, remember);
+  mountTemplateActions(root, signal, visit);
   root.addEventListener('click', event => {
     const choice = event.target.closest('[data-directory-layout] a, [data-pattern-layout-options] a');
     if (!choice || !isPlainClick(event)) return;
@@ -804,6 +806,32 @@ export default function mount(root) {
     }
   }
 
+  function pageChecks() {
+    return [...page.querySelectorAll('[data-site-select]:not(:disabled)')];
+  }
+
+  function eligiblePageChecks(action) {
+    return pageChecks().filter(check => check.checked && check.hasAttribute(`data-page-${action}`));
+  }
+
+  function updatePageSelection() {
+    const all = page.querySelector('[data-site-select-all]');
+    const bulk = page.querySelector('[data-page-bulk]');
+    if (!all || !bulk) return;
+    const checks = pageChecks();
+    const selectedChecks = checks.filter(check => check.checked);
+    all.checked = checks.length > 0 && selectedChecks.length === checks.length;
+    all.indeterminate = selectedChecks.length > 0 && !all.checked;
+    bulk.hidden = selectedChecks.length === 0;
+    const count = bulk.querySelector('[data-page-selected-count]');
+    count.textContent = count.dataset.pageSelectedCount.replace('{0}', selectedChecks.length);
+    for (const button of bulk.querySelectorAll('[data-page-bulk-action]')) {
+      button.hidden = !selectedChecks.some(check => check.hasAttribute(`data-page-${button.dataset.pageBulkAction}`));
+    }
+    const quickButton = bulk.querySelector('[data-page-open="bulk-quick"]');
+    if (quickButton) quickButton.hidden = !selectedChecks.some(check => check.closest('[data-page-can-edit="true"]'));
+  }
+
   function quickRows() {
     return [...page.querySelectorAll('[data-page-id][data-page-can-edit="true"]')]
       .filter(row => !row.closest('[hidden]'));
@@ -871,8 +899,8 @@ export default function mount(root) {
         visit('/admin/content/page/' + saved.id + '?editor=block&siteEditorBack=' + encodeURIComponent(returnUrl()));
       } else if (action === 'home' || action === 'posts') {
         const values = action === 'home'
-          ? { frontPage: 'page', frontPageId: row.id, ...(row.posts ? { postsPageId: 0 } : {}) }
-          : { postsPageId: row.id, ...(row.home ? { frontPage: 'posts', frontPageId: 0 } : {}) };
+          ? { frontPage: 'page', frontPageId: row.id }
+          : { postsPageId: row.id };
         await request('/settings/reading', 'PUT', values);
         visit(returnUrl(), true);
       } else {
@@ -915,6 +943,32 @@ export default function mount(root) {
       if (!busy) el.closest('dialog').close();
       return;
     }
+    if (el.closest('[data-page-clear-selection]')) {
+      for (const check of pageChecks()) check.checked = false;
+      updatePageSelection();
+      page.querySelector('[data-site-select-all]')?.focus({ preventScroll: true });
+      return;
+    }
+    const deleteTrigger = el.closest('[data-page-delete-trigger]');
+    if (deleteTrigger && !busy) {
+      const dialog = page.querySelector('[data-page-dialog="delete"]');
+      if (!dialog) return;
+      const row = deleteTrigger.closest('[data-page-id]');
+      const confirm = dialog.querySelector('[data-page-delete-confirm]');
+      const focus = deleteTrigger.closest('details')?.querySelector('summary') ?? deleteTrigger;
+      const count = eligiblePageChecks('delete').length;
+      if (!row && !count) return;
+      confirm.value = deleteTrigger.dataset.pageDeleteTrigger;
+      if (row) delete confirm.dataset.pageBulkAction;
+      else confirm.dataset.pageBulkAction = 'delete';
+      dialog.querySelector('[data-page-delete-target]').textContent = row
+        ? row.querySelector('.pg-site-editor__name').textContent
+        : page.querySelector('[data-page-selected-count]').dataset.pageSelectedCount.replace('{0}', count);
+      closeMenus();
+      dialog.showModal();
+      dialog.addEventListener('close', () => focus.focus({ preventScroll: true }), { once: true, signal });
+      return;
+    }
     const trigger = el.closest('[data-page-open]');
     if (trigger && !busy) {
       const action = trigger.dataset.pageOpen;
@@ -935,7 +989,6 @@ export default function mount(root) {
       const focus = trigger.closest('details')?.querySelector('summary') ?? trigger;
       selected = row ? {
         id: Number(row.dataset.pageId), version: Number(row.dataset.pageVersion),
-        home: row.dataset.pageHome === 'true', posts: row.dataset.pagePosts === 'true',
       } : null;
       form.reset();
       if (form.elements.title) form.elements.title.value = row?.dataset.pageTitle ?? '';
@@ -959,6 +1012,25 @@ export default function mount(root) {
   }, { signal });
 
   root.addEventListener('submit', event => {
+    if (event.target.id === 'site-page-actions') {
+      const ids = event.target.querySelector('[data-page-action-ids]');
+      ids.replaceChildren();
+      const action = event.submitter?.dataset.pageBulkAction;
+      if (!action) return;
+      const eligible = eligiblePageChecks(action);
+      if (!eligible.length) {
+        event.preventDefault();
+        return;
+      }
+      for (const check of eligible) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids';
+        input.value = check.value;
+        ids.append(input);
+      }
+      return;
+    }
     const form = event.target.closest('[data-page-write]');
     if (!form) return;
     event.preventDefault();
@@ -968,12 +1040,10 @@ export default function mount(root) {
   root.addEventListener('change', event => {
     const all = page.querySelector('[data-site-select-all]');
     if (event.target === all) {
-      for (const check of page.querySelectorAll('[data-site-select]:not(:disabled)')) check.checked = all.checked;
-    } else if (all && event.target.matches('[data-site-select]')) {
-      const checks = [...page.querySelectorAll('[data-site-select]:not(:disabled)')];
-      const checked = checks.filter(check => check.checked).length;
-      all.checked = checked === checks.length;
-      all.indeterminate = checked > 0 && !all.checked;
+      for (const check of pageChecks()) check.checked = all.checked;
+      updatePageSelection();
+    } else if (event.target.matches('[data-site-select]')) {
+      updatePageSelection();
     }
     if (quick && event.target.matches('[name=status], [data-page-password-toggle]')) syncPassword(quick);
     const group = event.target.closest('[data-page-field]');
@@ -1011,6 +1081,7 @@ export default function mount(root) {
   }, { signal });
 
   document.addEventListener('np:content-replaced', () => {
+    updatePageSelection();
     if (!quick || quick.dialog.isConnected) return;
     quick.parentRequest?.abort();
     closeField();
@@ -1018,6 +1089,7 @@ export default function mount(root) {
     busy = false;
   }, { signal });
 
+  updatePageSelection();
   const urlIds = new URL(location.href).searchParams.get('quickEdit');
   if (urlIds !== null) {
     const ids = urlIds.split(',');
