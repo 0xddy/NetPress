@@ -364,7 +364,7 @@ function canReplaceContainer(state: EditorState, span: BlockSpan, type: NodeType
 /** 将同级区块包进容器，保留原子树和区块 ID。 */
 export function wrapBlocks(
   codec: Codec,
-  name: "core/group" | (typeof CONTAINER_TRANSFORMS)[number],
+  name: "core/group" | "core/quote" | (typeof CONTAINER_TRANSFORMS)[number],
   layout?: Readonly<Record<string, unknown>>,
 ): Command {
   return (state, dispatch, view) => {
@@ -380,6 +380,11 @@ export function wrapBlocks(
     )
       return false;
     const content = state.doc.slice(span.from, span.to).content;
+    if (name === "core/quote") {
+      for (let index = 0; index < content.childCount; index++) {
+        if (content.child(index).type === type) return false;
+      }
+    }
     // 变换事务先分配新 ID，避免补号事务重映射容器的节点选区。
     const allocateId = dispatch ? newId : () => null;
     let wrapper: Node;
@@ -401,6 +406,8 @@ export function wrapBlocks(
         const summary = codec.schema.nodes[DETAILS_SUMMARY];
         if (!summary) return false;
         wrapper = type.createChecked({ id: allocateId() }, Fragment.from(summary.create()).append(content));
+      } else if (name === "core/quote") {
+        wrapper = type.createChecked({ id: allocateId() }, content);
       } else {
         wrapper = type.createChecked(layout ? { id: newId(), layout } : null, content);
       }
@@ -456,7 +463,7 @@ export function transformColumnsToGrid(codec: Codec): Command {
 
 const definitionCache = new WeakMap<Codec, Map<string, BlockDefinition>>();
 
-/** 解除当前单个分组，原位保留子区块ID与顺序；不绕过父容器和子块的结构限制。 */
+/** 解除当前分组或引用，原位保留子区块与出处，并遵守父容器和子块的限制。 */
 export const ungroupBlocks: Command = (state, dispatch) => {
   const target = blockTarget(state);
   const span = blockSpan(state);
@@ -465,13 +472,17 @@ export const ungroupBlocks: Command = (state, dispatch) => {
     !span ||
     span.count !== 1 ||
     span.from !== target.pos ||
-    target.node.type.name !== "core_group"
+    !["core_group", "core_quote"].includes(target.node.type.name)
   )
     return false;
   const { node, pos } = target;
   const $pos = state.doc.resolve(pos);
+  const paragraph = state.schema.nodes.core_paragraph;
+  const quote = node.type.name === "core_quote";
+  if (quote && (!paragraph || Object.keys(bindingsOf(node)).length > 0 || finiteBlocked(state, pos, true))) return false;
+  const content = quote && paragraph ? Fragment.from(quoteChildrenWithCitation(node, paragraph, dispatch ? newId : () => null)) : node.content;
   const children: Node[] = [];
-  node.forEach((child) => children.push(child));
+  content.forEach((child) => children.push(child));
   if (
     children.length === 0 ||
     !canRemoveBlock(state, pos) ||
@@ -480,17 +491,17 @@ export const ungroupBlocks: Command = (state, dispatch) => {
     !canChangeBlocks(state, pos + 1, pos + node.nodeSize - 1, "move") ||
     !canChangeBlocks(state, pos + 1, pos + node.nodeSize - 1, "remove") ||
     !allowsBlockNodes($pos.parent, children) ||
-    !$pos.parent.canReplace($pos.index(), $pos.index() + 1, node.content)
+    !$pos.parent.canReplace($pos.index(), $pos.index() + 1, content)
   )
     return false;
   if (dispatch) {
-    const tr = closeHistory(state.tr).replaceWith(pos, pos + node.nodeSize, node.content);
+    const tr = closeHistory(state.tr).replaceWith(pos, pos + node.nodeSize, content);
     tr.setSelection(
       children.length > 1
         ? SiblingSelection.betweenBlocks(
             tr.doc,
             pos,
-            pos + node.content.size - node.lastChild!.nodeSize,
+            pos + content.size - children.at(-1)!.nodeSize,
           )
         : NodeSelection.create(tr.doc, pos),
     );
@@ -541,6 +552,153 @@ export function inlineContents(codec: Codec, node: Node): Fragment[] {
       return out;
     }
   }
+}
+
+function quoteAttribution(node: Node, paragraph: NodeType): Fragment {
+  const citation = String(node.attrs.citation ?? "");
+  if (!citation) return Fragment.empty;
+  return node.type.name === "core_quote" && node.attrs.citationFormat !== "html"
+    ? Fragment.from(paragraph.schema.text(citation))
+    : parseInline(paragraph.schema, citation, paragraph.create(), true);
+}
+
+function quoteChildrenWithCitation(node: Node, paragraph: NodeType, id: () => string | null): Node[] {
+  const children: Node[] = [];
+  node.forEach((child) => children.push(child.attrs.quoteLead
+    ? child.type.create({ ...child.attrs, quoteLead: false }, child.content) : child));
+  const citation = quoteAttribution(node, paragraph);
+  if (citation.size) children.push(paragraph.create({ id: id() }, citation));
+  return children;
+}
+
+function quoteTargets(from: string): readonly string[] {
+  if (from === "core/quote") return ["core/pullquote", "core/paragraph", "core/verse", "core/group"];
+  if (from === "core/pullquote" || from === "core/verse") return ["core/quote"];
+  return [];
+}
+
+/** 引用正文的分行在诗歌中是换行符，在普通富文本中是可见换行。 */
+function quoteBreaks(content: Fragment, paragraph: NodeType, literal: boolean): Fragment {
+  const schema = paragraph.schema;
+  const inline: Node[] = [];
+  content.forEach((child) => {
+    if (literal && child.type === schema.nodes.hard_break) {
+      inline.push(schema.text("\n", child.marks));
+    } else if (!literal && child.isText && child.text?.includes("\n")) {
+      child.text.split("\n").forEach((line, index) => {
+        if (index) inline.push(schema.nodes.hard_break!.create());
+        if (line) inline.push(schema.text(line, child.marks));
+      });
+    } else inline.push(child);
+  });
+  return Fragment.from(inline);
+}
+
+function joinQuoteLines(parts: readonly Fragment[], separator: Node): Fragment {
+  const split = Fragment.from(separator);
+  return parts.reduce((result, part, index) => (index ? result.append(split) : result).append(part), Fragment.empty);
+}
+
+function quoteParagraphs(codec: Codec, node: Node, paragraph: NodeType, id: () => string | null): Node[] | null {
+  const children: Node[] = [];
+  for (const child of quoteChildrenWithCitation(node, paragraph, id)) {
+    if (child.type === paragraph) {
+      children.push(child);
+    } else if (child.type.name === "core_quote") {
+      const nested = quoteParagraphs(codec, child, paragraph, id);
+      if (!nested) return null;
+      children.push(...nested);
+    } else if (child.type.name === "core_pullquote") {
+      const citation = quoteAttribution(child, paragraph);
+      if (child.content.size || !citation.size) children.push(paragraph.create({ id: child.attrs.id }, child.content));
+      if (citation.size) children.push(paragraph.create({ id: id() }, citation));
+    } else if (["core_heading", "core_list", "core_verse", "core_preformatted", "core_code"].includes(child.type.name)) {
+      const inline = inlineContents(codec, child);
+      for (const [index, content] of inline.entries()) {
+        children.push(paragraph.create({ ...child.attrs, id: index === 0 ? child.attrs.id : id() }, quoteBreaks(content, paragraph, false)));
+      }
+    } else return null;
+  }
+  return children;
+}
+
+function quoteReplacement(
+  codec: Codec,
+  node: Node,
+  type: NodeType,
+  attrs: Readonly<Record<string, unknown>>,
+  id: () => string | null,
+): Node[] | null {
+  const paragraph = codec.schema.nodes.core_paragraph;
+  if (!paragraph) return null;
+  const common = { id: node.attrs.id, lock: node.attrs.lock, [NAME_ATTR]: node.attrs[NAME_ATTR],
+    [VISIBILITY_ATTR]: node.attrs[VISIBILITY_ATTR], [EXTRA_ATTRS]: node.attrs[EXTRA_ATTRS], ...attrs };
+  if (type.name === "core_quote") {
+    const rich = node.type.name === "core_pullquote";
+    const wrapper = rich ? { ...node.attrs, ...common, className: null, citationFormat: "html" } : common;
+    return [type.createChecked(wrapper, paragraph.create({ id: id() }, quoteBreaks(node.content, paragraph, false)))];
+  }
+  if (type.name === "core_pullquote") {
+    const parts: Fragment[] = [];
+    for (let index = 0; index < node.childCount; index++) {
+      const child = node.child(index);
+      if (child.type !== paragraph) return null;
+      parts.push(child.content);
+    }
+    const citation = serializeInline(codec.schema, quoteAttribution(node, paragraph));
+    return [type.createChecked({ ...node.attrs, ...common, className: null, citation },
+      joinQuoteLines(parts, codec.schema.nodes.hard_break!.create()))];
+  }
+  if (type.name === "core_group") {
+    return [type.createChecked({ anchor: node.attrs.anchor, ...common }, quoteChildrenWithCitation(node, paragraph, id))];
+  }
+  const paragraphs = quoteParagraphs(codec, node, paragraph, id);
+  if (!paragraphs?.length) return null;
+  if (type.name === "core_verse") {
+    // 诗歌没有出处字段，保留为末行，避免转换时丢失作者已写内容。
+    const lines = paragraphs.filter((child) => child.content.size).map((child) => quoteBreaks(child.content, paragraph, true));
+    return [type.createChecked(common, joinQuoteLines(lines, codec.schema.text("\n")))];
+  }
+  const first = paragraphs[0]!;
+  paragraphs[0] = paragraph.createChecked({ ...first.attrs, ...common }, first.content);
+  return paragraphs;
+}
+
+function transformQuote(
+  codec: Codec,
+  state: EditorState,
+  dispatch: Parameters<Command>[1],
+  target: BlockTarget,
+  type: NodeType,
+  attrs: Readonly<Record<string, unknown>>,
+): boolean {
+  const span = blockSpan(state);
+  const { node, pos } = target;
+  if (!span || span.count !== 1 || span.from !== pos || !canReplaceContainer(state, span, type) ||
+      finiteBlocked(state, pos, true) || Object.keys(bindingsOf(node)).length > 0) return false;
+  if (node.type.name === "core_quote" && type.name !== "core_group") {
+    let removable = true;
+    node.descendants((child, offset) => {
+      if (child.isBlock && (!canRemoveBlock(state, pos + 1 + offset) || Object.keys(bindingsOf(child)).length > 0)) removable = false;
+      return removable;
+    });
+    if (!removable) return false;
+  }
+  let replacement: Fragment;
+  try {
+    const nodes = quoteReplacement(codec, node, type, attrs, dispatch ? newId : () => null);
+    if (!nodes || !allowsBlockNodes(span.parent, nodes)) return false;
+    replacement = Fragment.from(nodes);
+  } catch {
+    return false;
+  }
+  if (!span.parent.canReplace(span.index, span.index + 1, replacement)) return false;
+  if (dispatch) {
+    const tr = closeHistory(state.tr).replaceWith(span.from, span.to, replacement);
+    tr.setSelection(NodeSelection.create(tr.doc, span.from));
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
 }
 
 /** 能互相变换的文本区块（定义里有的才列）。 */
@@ -625,11 +783,16 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
     return calendar && type && allowsBlockTypes(target.parent, [type]) ? [calendar] : [];
   }
   if (!from || from.content.kind === "none") return [];
-  if (!canFlatten(codec, target.node)) return [];
+  const quoteOptions = quoteTargets(from.name).flatMap((name) => {
+    const definition = codec.definitions.get(name);
+    const type = codec.schema.nodes[nodeName(name)];
+    return definition && type && allowsBlockTypes(target.parent, [type]) ? [definition] : [];
+  });
+  if (!canFlatten(codec, target.node)) return quoteOptions;
   // 父级限定了孩子类型的（按钮组里的按钮）不能变成别的
-  if (!isFreeContainer(target.parent.type)) return [];
-  if (inlineContents(codec, target.node).length === 0 && from.content.kind !== "inline") return [];
-  return TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
+  if (!isFreeContainer(target.parent.type)) return quoteOptions;
+  if (inlineContents(codec, target.node).length === 0 && from.content.kind !== "inline") return quoteOptions;
+  const textOptions = TRANSFORM_TARGETS.map((name) => codec.definitions.get(name)).filter(
     (d): d is BlockDefinition =>
       d !== undefined &&
       supportsTextTransform(from.name, d.name) &&
@@ -637,6 +800,7 @@ export function transformOptions(codec: Codec, target: BlockTarget): BlockDefini
       (d.name === from.name ||
         allowsBlockTypes(target.parent, [codec.schema.nodes[nodeName(d.name)]!])),
   );
+  return [...new Set([...textOptions, ...quoteOptions])];
 }
 
 /** 通用容器变换保留原区块，独立于直接类型变换。 */
@@ -732,6 +896,10 @@ export function transformBlock(
       return true;
     }
     const range = blockRange(state);
+    if (toName === "core/quote" && ((range?.count ?? 0) > 1 ||
+        fileTarget && ["core_paragraph", "core_heading", "core_list"].includes(fileTarget.node.type.name))) {
+      return wrapBlocks(codec, "core/quote")(state, dispatch, view);
+    }
     const audioSpan = blockSpan(state);
     if (toType && toName === "core/playlist" && audioSpan) {
       const source: Node[] = [];
@@ -799,6 +967,9 @@ export function transformBlock(
     const target = blockTarget(state);
     if (!target || !toType || !toDefinition) return false;
     const fromDefinition = definitionOf(codec, target.node.type);
+    if (fromDefinition && quoteTargets(fromDefinition.name).includes(toName)) {
+      return transformQuote(codec, state, dispatch, target, toType, attrs);
+    }
     if (fromDefinition?.name === "core/post-author" && ["core/post-author-name", "core/post-author-biography"].includes(toName)) {
       if (!canRemoveBlock(state, target.pos) || Object.keys(bindingsOf(target.node)).length || !allowsBlockTypes(target.parent, [toType])) return false;
       const replacement = toType.createChecked({

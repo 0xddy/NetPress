@@ -311,7 +311,7 @@ export function BlockTools(props: BlockToolsProps) {
     visibilitySelection.length > 0 &&
     visibilitySelection.every((item) => isBlockHidden(codec, item.node, currentViewport(state)));
   const multiTransforms = range && !hidden
-    ? ["core/pullquote", "core/playlist", "core/columns", "core/details"].flatMap((name) => {
+    ? ["core/pullquote", "core/playlist", "core/columns", "core/details", "core/quote"].flatMap((name) => {
         const definition = codec.definitions.get(name);
         const command = transformBlock(codec, name);
         return definition && can(command) ? [{
@@ -449,7 +449,7 @@ export function BlockTools(props: BlockToolsProps) {
               },
             ]
           : []),
-        ...(target && definition?.name === "core/group" && can(ungroupBlocks)
+        ...(target && can(ungroupBlocks)
           ? [
               {
                 id: "ungroup",

@@ -3656,12 +3656,27 @@ describe("变换", () => {
     expect(docToTree(codec, paragraphs.doc).blocks[0]!.id).toBe("l");
   });
 
-  it("段落变引用、引用变段落", () => {
+  it("标题转引用保留标题块，引用转段落保持正文顺序", () => {
     const quote = run(transformBlock(codec, "core/quote"), stateOf(THREE, inHeading))!;
     expect(types(quote)).toEqual(["core/paragraph", "core/quote", "core/paragraph"]);
-    expect(docToTree(codec, quote.doc).blocks[1]!.attrs?.text).toBe("二");
+    expect(docToTree(codec, quote.doc).blocks[1]!.children).toMatchObject([
+      { id: "b", type: "core/heading", attrs: { text: "二" } },
+    ]);
     const back = run(transformBlock(codec, "core/paragraph"), quote)!;
     expect(texts(back)).toEqual(["一", "二", "三"]);
+  });
+
+  it("旧纯文本出处转换时保留字面的标签和实体字符", () => {
+    const quote = stateOf(
+      `{"v":1,"blocks":[{"id":"q","type":"core/quote","attrs":{"text":"正文","citation":"旧 <literal> &amp; 出处"}}]}`,
+      (doc) => NodeSelection.create(doc, 0),
+    );
+    const pullquote = run(transformBlock(codec, "core/pullquote"), quote)!;
+    const attrs = docToTree(codec, pullquote.doc).blocks[0]!.attrs;
+    expect(attrs?.citation).toBe("旧 &lt;literal&gt; &amp;amp; 出处");
+    const paragraphs = run(transformBlock(codec, "core/paragraph"), quote)!;
+    expect(texts(paragraphs)).toEqual(["正文", "旧 &lt;literal&gt; &amp;amp; 出处"]);
+    expect(paragraphs.doc.child(1).textContent).toBe("旧 <literal> &amp; 出处");
   });
 
   it("富文本与代码互转保留换行、字面量和 ID，去掉标记；同类型只改属性", () => {

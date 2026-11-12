@@ -9207,7 +9207,7 @@ msgstr ""
 msgid "FileBlock.Description"
 msgstr ""
 
-#: client/editor/src/canvas/blocks.ts:1139
+#: client/editor/src/canvas/blocks.ts:1310
 #: client/editor/src/canvas/files.ts:130
 msgid "FileBlock.Download"
 msgstr ""

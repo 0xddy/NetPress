@@ -318,7 +318,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(button(ui, __("GroupLayout.Group"))).not.toBeNull();
     const before = canvas.getTree();
     await click(button(ui, __("BlockToolbar.TransformTo")));
-    expect(menuLabels()).toEqual(["栏目", __("Finite.Details")]);
+    expect(menuLabels()).toEqual(["栏目", __("Finite.Details"), __("Common.Quote")]);
     await click(menuItem(__("Finite.Details")));
     const details = canvas.getTree().blocks[0]!;
     expect(details.type).toBe("core/details");

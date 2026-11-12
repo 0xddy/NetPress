@@ -289,7 +289,59 @@ it("引文完整画布场景：双编辑区、富文本换行、稳定DOM、绑�
       undo(view.state, view.dispatch);
       expect(canvas.getTree()).toEqual(before);
     }
-    for (const source of ["core/quote", "core/list", "core/code"]) {
+    const sharedQuoteAttrs = {
+      citation: richCitation,
+      anchor: "retained-anchor",
+      textAlign: "right",
+      textColor: "#cc2200",
+    };
+    await load([
+      { id: "pull", type: "core/pullquote", attrs: { ...sharedQuoteAttrs, value: richValue } },
+    ]);
+    const pullquote = canvas.getTree();
+    await switchType("core/pullquote", "core/quote");
+    const quote = canvas.getTree();
+    expect(quote.blocks).toMatchObject([
+      {
+        id: "pull",
+        type: "core/quote",
+        attrs: { ...sharedQuoteAttrs, citationFormat: "html" },
+        children: [{ type: "core/paragraph", attrs: { text: richValue } }],
+      },
+    ]);
+    await switchType("core/quote", "core/pullquote");
+    expect(canvas.getTree()).toEqual(pullquote);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(quote);
+    expect(convert("core/paragraph")).toBe(true);
+    expect(canvas.getTree().blocks).toMatchObject([
+      { id: "pull", type: "core/paragraph", attrs: { text: richValue } },
+      { type: "core/paragraph", attrs: { text: richCitation } },
+    ]);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(canvas.getTree()).toEqual(quote);
+
+    const structuredSources: BlockTree["blocks"] = [
+      { id: "pull", type: "core/heading", attrs: { level: 3, text: richValue } },
+      {
+        id: "pull",
+        type: "core/list",
+        children: [{ id: "item", type: "core/list-item", attrs: { text: "<em>列表项</em>" } }],
+      },
+    ];
+    for (const source of structuredSources) {
+      await load([source]);
+      const before = canvas.getTree();
+      expect(convert("core/quote")).toBe(true);
+      const wrapped = canvas.getTree();
+      expect(wrapped.blocks).toMatchObject([{ type: "core/quote", children: before.blocks }]);
+      expect(convert("core/pullquote")).toBe(false);
+      expect(canvas.getTree()).toEqual(wrapped);
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+    }
+
+    for (const source of ["core/list", "core/code"]) {
       await load([{ id: "pull", type: source }]);
       expect(convert("core/pullquote")).toBe(false);
       expect(
