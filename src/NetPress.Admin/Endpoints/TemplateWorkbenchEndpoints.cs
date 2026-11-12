@@ -432,7 +432,7 @@ internal static class TemplateWorkbenchEndpoints
         }
         else
         {
-            if (operation is not ("duplicate" or "rename" or "delete"))
+            if (operation is not ("duplicate" or "rename" or "delete" or "reset"))
                 return Results.BadRequest();
             if (await parts.GetAsync(theme, form["slug"].ToString(), ct) is not { } part)
                 return ChangeError(TemplatePartWriteStatus.Missing);
@@ -446,11 +446,18 @@ internal static class TemplateWorkbenchEndpoints
             {
                 "duplicate" => await parts.CreateAsync(theme, title, area, part.Body ?? BlockTree.Empty, author, unfiltered, ct),
                 "rename" => await parts.RenameAsync(theme, part, title, unfiltered, ct),
+                "reset" => await parts.ResetAsync(theme, part, ct),
                 _ => await parts.DeleteAsync(part, ct),
             };
         }
         if (result.Status != TemplatePartWriteStatus.Saved)
             return ChangeError(result.Status);
+
+        if (operation is "delete" or "reset" &&
+            http.Request.GetTypedHeaders().Accept?.Any(static item => item.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)) == true)
+        {
+            return Results.NoContent();
+        }
 
         return Results.LocalRedirect(result.Part is { } created && operation is "create" or "duplicate"
             ? QueryHelpers.AddQueryString(AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(created.Slug), "siteEditorBack", back) : back);

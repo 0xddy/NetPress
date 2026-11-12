@@ -143,7 +143,17 @@ public sealed class RegionStore : IRegionStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(string themeId, string region, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteAsync(string themeId, string region, CancellationToken cancellationToken = default) =>
+        DeleteCoreAsync(themeId, region, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> TryDeleteAsync(string themeId, string region, VisualEntityVersion expected, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        return DeleteCoreAsync(themeId, region, expected, cancellationToken);
+    }
+
+    private async Task<bool> DeleteCoreAsync(string themeId, string region, VisualEntityVersion? expected, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(region);
@@ -153,6 +163,8 @@ public sealed class RegionStore : IRegionStore
             _cache.Remove(Key(themeId, region));
             return false;
         }
+        if (expected is not null && expected != new VisualEntityVersion(row.Id, row.Version))
+            return false;
         var key = HistoryKey(row.Id);
         var history = await _db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
         _db.ThemeRegions.Remove(row);
@@ -172,7 +184,11 @@ public sealed class RegionStore : IRegionStore
             if (history is not null)
                 _db.Entry(history).State = EntityState.Detached;
         }
-        _cache.Remove(Key(themeId, region));
+        await _db.AfterSaveAsync(_ =>
+        {
+            _cache.Remove(Key(themeId, region));
+            return Task.CompletedTask;
+        }, cancellationToken);
         return true;
     }
 

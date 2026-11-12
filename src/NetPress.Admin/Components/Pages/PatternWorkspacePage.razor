@@ -9,11 +9,13 @@
 @using NetPress.Blocks
 @using NetPress.Contents.Taxonomies
 @using NetPress.Kernel.Shells
+@using NetPress.Themes
 @using Microsoft.AspNetCore.WebUtilities
 @inject PatternWorkspaceService Workspace
 @inject IContentAuthorizer ContentAuthorizer
 @inject NavigationManager Navigation
 @inject SiteTemplatePartsService Parts
+@inject IThemeCatalog Themes
 @inject ITermStore Terms
 @inject DirectoryViewPreferences ViewPreferences
 
@@ -273,12 +275,19 @@
   @CategoryDialog(categoryOperation, currentCategory)
 }
 
-@if (InSiteEditor && !_parts && _trashVersions.Count > 0)
+@if (_parts ? _canManageParts : InSiteEditor && _trashVersions.Count > 0)
 {
   <dialog class="pg-site-editor__dialog" data-pattern-delete-dialog aria-labelledby="np-pattern-delete-title"
+          data-part-action-url="@(_parts ? TemplateWorkbenchEndpoints.PartActionPath : null)"
+          data-delete-title="@T["Mediapicker.DeletePermanently"].Value" data-delete-label="@T["Common.Delete"].Value"
+          data-reset-title="@T["ThemeSettingsPage.ResetToDefault"].Value" data-reset-label="@T["Common.Reset"].Value"
           data-conflict="@T["PatternTools.Conflict"].Value" data-error="@T["PatternTools.SaveFailed"].Value">
     <form>
       <h2 id="np-pattern-delete-title">@T["Mediapicker.DeletePermanently"].Value</h2>
+      @if (_parts)
+      {
+        <p data-pattern-reset-message hidden>@T["PatternWorkspace.ResetTemplatePartConfirm"].Value</p>
+      }
       <ul data-pattern-delete-items></ul>
       <p data-pattern-delete-error role="alert" hidden></p>
       <footer class="pg-site-editor__dialog-actions">
@@ -537,6 +546,7 @@
             "create-part" when !_parts => "create",
             "duplicate" when _actionPart is not null => "duplicate",
             "rename" or "delete" when _actionPart is { FromTheme: false, Version: not null } => Action,
+            "reset" when _actionPart is { FromTheme: true, Version: not null } => Action,
             _ => null,
         } : null;
         _canAssignCategories = InSiteEditor && _canCreate && await Admin.HasAnyAsync([PatternWorkspaceEndpoints.AssignPatternCategories], ct);
@@ -800,7 +810,7 @@
 
     private RenderFragment DirectoryControls() => @<div class="pg-pattern-workspace__toolbar" data-pattern-toolbar>
       <form id="np-pattern-search-form" method="get" action="@PagePath" role="search">
-        @InputsExcept("q", "sync", "source", "dir", "density", "size", "previewWidth", "titleField", "statusField", _view == "grid" || !_parts ? "preview" : "")
+        @InputsExcept("q", "sync", "source", "dir", "density", "size", "previewWidth", "titleField", "statusField", "preview")
         <input type="hidden" name="previewWidth" value="@_previewWidth" disabled="@(_previewWidth == DefaultPreviewWidth && !_explicitViewFields.Contains("previewWidth"))" />
         <label class="np-sr" for="np-pattern-search">@SearchLabel</label>
         <input class="np-input" id="np-pattern-search" type="search" name="q" value="@_query" placeholder="@SearchLabel"
@@ -884,10 +894,7 @@
               {
                 <label><input type="checkbox" name="titleField" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showTitle)" />@T["PatternWorkspace.HideTitle"].Value</label>
               }
-              @if (_view == "grid" || !_parts)
-              {
-                <label><input type="checkbox" name="preview" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showPreview)" />@T["PatternWorkspace.HidePreview"].Value</label>
-              }
+              <label><input type="checkbox" name="preview" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showPreview)" />@T["PatternWorkspace.HidePreview"].Value</label>
               @if (!_parts)
               {
                 <label><input type="checkbox" name="statusField" value="hide" form="np-pattern-search-form" data-pattern-live-option data-pattern-property checked="@(!_showStatus)" />@T["PatternWorkspace.HideSyncStatus"].Value</label>
@@ -941,24 +948,40 @@
 
     private RenderFragment PartLink(SiteTemplatePart part) => @<a href="@PartUrl(part)" data-enhance-nav="false" data-pattern-part="@part.Slug">@part.Title</a>;
 
-    private string PartAuthor(SiteTemplatePart part) => part.FromTheme ? SourceLabel(BlockPatternSource.Theme)
+    private string PartAuthor(SiteTemplatePart part) => part.FromTheme
+        ? (Admin.Descriptor.Theme is { } theme ? Themes.Find(theme)?.Name : null) ?? SourceLabel(BlockPatternSource.Theme)
         : part.Author ?? SourceLabel(BlockPatternSource.User);
 
     private RenderFragment PartCards() => @<text>
+      @{ var selectable = _canManageParts && _partItems.Any(static part => part.Version is not null); }
       @if (_view == "table")
       {
         <table class="pg-pattern-workspace__table pg-pattern-workspace__parts-table" aria-label="@DirectoryTitle">
           <thead><tr>
-            <th scope="col">@T["Decorations.Title"].Value</th>
-            <th scope="col">@T["RegionEditorPage.Area"].Value</th>
-            <th scope="col">@T["SiteEditor.Author"].Value</th>
+            @if (selectable)
+            {
+              <th scope="col" class="pg-pattern-workspace__selection"><input type="checkbox" data-pattern-select-all aria-label="@T["SiteEditor.SelectAll"].Value" /></th>
+            }
+            <th scope="col" class="pg-pattern-workspace__title-column">@T["Decorations.Title"].Value</th>
+            <th scope="col" class="pg-pattern-workspace__part-author">@T["SiteEditor.Author"].Value</th>
             <th scope="col"><span class="np-sr">@T["PostSummary.Actions"].Value</span></th>
           </tr></thead>
           <tbody>
             @foreach (var part in _partItems)
             {
               <tr data-pattern-part-row="@part.Slug">
-                <th scope="row">@PartLink(part)</th><td>@PartLabel(part.Area)</td><td>@PartAuthor(part)</td><td>@PartActions(part)</td>
+                @if (selectable)
+                {
+                  <td class="pg-pattern-workspace__selection">@PartSelection(part)</td>
+                }
+                <th scope="row" class="pg-pattern-workspace__table-title"><div>
+                  @if (_showPreview)
+                  {
+                    @PartThumbnail(part, table: true)
+                  }
+                  @PartLink(part)
+                </div></th>
+                <td class="pg-pattern-workspace__part-author">@PartAuthor(part)</td><td>@PartActions(part)</td>
               </tr>
             }
           </tbody>
@@ -972,14 +995,15 @@
             <li class="pg-pattern-workspace__card" data-pattern-part-row="@part.Slug">
               @if (_showPreview)
               {
-                <div class="pg-pattern-workspace__thumbnail" aria-hidden="true" inert>
-                  <iframe title="@part.Title" src="@TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug)" loading="lazy"
-                          sandbox="allow-same-origin" tabindex="-1" data-pattern-part-preview></iframe>
-                </div>
+                @PartThumbnail(part)
+              }
+              @if (selectable)
+              {
+                @PartSelection(part)
               }
               <div class="pg-pattern-workspace__label">
                 <h2>@PartLink(part)</h2>
-                <div class="pg-pattern-workspace__badges"><span>@PartLabel(part.Area)</span><span>@PartAuthor(part)</span></div>
+                <div class="pg-pattern-workspace__badges"><span>@PartAuthor(part)</span></div>
                 @PartActions(part)
               </div>
             </li>
@@ -987,7 +1011,21 @@
         </ul>
       }
       @DirectoryPager()
+      @if (selectable) { @PatternBulk() }
     </text>;
+
+    private RenderFragment PartThumbnail(SiteTemplatePart part, bool table = false) => @<div
+        class="pg-pattern-workspace__thumbnail @(table ? "pg-pattern-workspace__thumbnail--table" : null)" aria-hidden="true" inert>
+      <iframe title="@part.Title" src="@TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug)" loading="lazy"
+              sandbox="allow-same-origin" tabindex="-1" data-pattern-part-preview></iframe>
+    </div>;
+
+    private RenderFragment PartSelection(SiteTemplatePart part) => @<input type="checkbox" class="pg-pattern-workspace__select" data-pattern-select
+        value="@part.Slug" data-part-slug="@part.Slug" data-pattern-name="@part.Title"
+        data-pattern-id="@part.Version?.Id.ToString(CultureInfo.InvariantCulture)"
+        data-pattern-version="@part.Version?.Version.ToString(CultureInfo.InvariantCulture)"
+        data-part-operation="@(part.Version is null ? null : part.FromTheme ? "reset" : "delete")"
+        aria-label="@T["SiteEditor.SelectPage", part.Title].Value" disabled="@(part.Version is null)" />;
 
     private static string PartMenuId(SiteTemplatePart part) => "np-template-part-actions-" + part.Slug;
 
@@ -1006,6 +1044,10 @@
           <NpDropdownItem Href="@WorkspaceUrl(_page, action: "rename", target: part.Slug)" data-pattern-part-action="rename" data-enhance-nav="false">@T["ListView.Rename"].Value</NpDropdownItem>
           <NpDropdownItem Href="@WorkspaceUrl(_page, action: "delete", target: part.Slug)" data-pattern-part-action="delete" data-enhance-nav="false" Danger>@T["Common.Delete"].Value</NpDropdownItem>
         }
+        @if (part is { FromTheme: true, Version: not null })
+        {
+          <NpDropdownItem Href="@WorkspaceUrl(_page, action: "reset", target: part.Slug)" data-pattern-part-action="reset" data-enhance-nav="false">@T["Common.Reset"].Value</NpDropdownItem>
+        }
       </NpDropdown>
     </text>;
 
@@ -1015,6 +1057,7 @@
           var back = PageUrl(_page);
           var cancel = back + "#" + (part is null ? PartAddId : PartMenuId(part) + "-trigger");
           var deleting = operation == "delete";
+          var resetting = operation == "reset";
           var hasArea = operation is "create" or "duplicate";
           var area = part?.Area ?? "general";
           var title = part is null ? "" : operation == "duplicate" ? DuplicateTitle(part.Title) : part.Title;
@@ -1023,6 +1066,7 @@
               "duplicate" => I18n.Mark("Navigation.DuplicateTemplatePart"),
               "rename" => I18n.Mark("PatternWorkspace.RenameTemplatePart"),
               "delete" => I18n.Mark("PatternWorkspace.DeleteTemplatePart"),
+              "reset" => I18n.Mark("ThemeSettingsPage.ResetToDefault"),
               _ => I18n.Mark("PatternWorkspace.AddTemplatePart"),
           }].Value;
           var submitLabel = T[operation switch
@@ -1030,6 +1074,7 @@
               "duplicate" => I18n.Mark("ListView.Duplicate"),
               "rename" => I18n.Mark("Common.Save"),
               "delete" => I18n.Mark("Common.Delete"),
+              "reset" => I18n.Mark("Common.Reset"),
               _ => I18n.Mark("Common.Add"),
           }].Value;
       }
@@ -1055,6 +1100,11 @@
               {
                 <p>@T["PatternWorkspace.DeleteTemplatePartConfirm", title].Value</p>
               }
+              else if (resetting)
+              {
+                <p><strong>@title</strong></p>
+                <p>@T["PatternWorkspace.ResetTemplatePartConfirm"].Value</p>
+              }
               else
               {
                 <NpInput Id="np-template-part-title" Name="title" Label="@T["PatternTools.Name"].Value" Value="@title"
@@ -1078,7 +1128,7 @@
               }
             </ChildContent>
             <Footer>
-              <NpButton Href="@cancel" autofocus="@deleting" data-site-pattern-cancel data-pattern-part-cancel data-enhance-nav="false">@T["Common.Cancel"].Value</NpButton>
+              <NpButton Href="@cancel" autofocus="@(deleting || resetting)" data-site-pattern-cancel data-pattern-part-cancel data-enhance-nav="false">@T["Common.Cancel"].Value</NpButton>
               <NpButton Type="submit" Variant="@(deleting ? NpVariant.Danger : NpVariant.Primary)">@submitLabel</NpButton>
             </Footer>
           </NpDialog>
@@ -1128,17 +1178,21 @@
       }
     </text>;
 
-    private RenderFragment PatternBulk() => @<div class="pg-site-editor__bulk pg-pattern-workspace__bulk" data-pattern-bulk hidden role="group"
+    private RenderFragment PatternBulk() => @<div class="pg-site-editor__bulk pg-pattern-workspace__bulk" data-pattern-bulk data-part-bulk="@(_parts ? "" : null)" hidden role="group"
                                             aria-label="@T["CommentList.BulkActions"].Value">
       <input type="checkbox" data-pattern-select-all aria-label="@T["SiteEditor.SelectAll"].Value" />
       <span data-pattern-total>@T["SiteEditor.ItemsCount", _total].Value</span>
       <span role="status" data-pattern-selected-count="@T["NpText.Selected", "{0}"].Value" hidden></span>
       <button type="button" class="np-btn" data-pattern-clear-selection hidden>@T["KeyboardShortcuts.ClearSelection"].Value</button>
-      @if (Workspace.Writer is not null)
+      @if (!_parts && Workspace.Writer is not null)
       {
         <a class="np-btn" data-pattern-export="@PatternWorkspaceEndpoints.DownloadSelectionPath" download data-enhance-nav="false" hidden>@T["PatternTools.ExportJson"].Value</a>
       }
-      @if (_trashVersions.Count > 0)
+      @if (_parts)
+      {
+        <button type="button" class="np-btn" data-pattern-action="reset" aria-haspopup="dialog" hidden>@T["Common.Reset"].Value</button>
+      }
+      @if (_parts || _trashVersions.Count > 0)
       {
         <button type="button" class="np-btn is-danger" data-pattern-action="delete" aria-haspopup="dialog" hidden>@T["Common.Delete"].Value</button>
       }

@@ -289,6 +289,38 @@ public sealed class ThemingTests
             Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-trigger"));
             Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-indicator"));
 
+            // 在部件工作台清除覆盖后，原 slug 重新读取继承的主题文件，已删除的内容修订随记录清理。
+            const string parts = "/api/v1/admin/template-workbench/parts/";
+            const string inherited = parts + "inherited";
+            var csrf = await ApiClient.GetAsync(site, "/api/v1/account/csrf", admin, cancellationToken: Ct);
+            Assert.Equal(200, csrf.StatusCode);
+            var csrfHeaders = ApiClient.Headers(("Accept", "application/json"), ("Cookie", ApiClient.Cookie(csrf, "np_csrf")),
+                ("X-CSRF-Token", ApiClient.Json(csrf).GetProperty("token").GetString()!));
+            var firstEdit = await ApiClient.SendAsync(site, "PUT", inherited, new { body = BlockTree.FromText("覆盖层初次保存") }, admin, csrfHeaders, Ct);
+            Assert.Equal(200, firstEdit.StatusCode);
+            var secondEdit = await ApiClient.SendAsync(site, "PUT", inherited,
+                new { body = BlockTree.FromText("覆盖层再次保存"), entityVersion = ApiClient.Json(firstEdit).GetProperty("entityVersion") }, admin, csrfHeaders, Ct);
+            Assert.Equal(200, secondEdit.StatusCode);
+            var expected = ApiClient.Json(secondEdit).GetProperty("entityVersion");
+            var expectedId = expected.GetProperty("id");
+            var expectedVersion = expected.GetProperty("version");
+            Assert.True(await contents.CountRevisionsAsync(expectedId.GetInt64(), Ct) > 0);
+
+            var reset = await site.SendAsync(new TestRequest(parts + "action")
+            {
+                Method = "POST",
+                User = admin,
+                Headers = csrfHeaders,
+                ContentType = "application/x-www-form-urlencoded",
+                Body = $"operation=reset&slug=inherited&expectedId={expectedId.GetRawText()}&expectedVersion={expectedVersion.GetRawText()}",
+            }, Ct);
+            Assert.Equal(204, reset.StatusCode);
+            var resetPart = await ApiClient.GetAsync(site, inherited, admin, cancellationToken: Ct);
+            Assert.Equal(200, resetPart.StatusCode);
+            Assert.Contains("父级正文", ApiClient.Json(resetPart).GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            Assert.Equal(JsonValueKind.Null, ApiClient.Json(resetPart).GetProperty("entityVersion").ValueKind);
+            Assert.Equal(0, await contents.CountRevisionsAsync(expectedId.GetInt64(), Ct));
+
             // 没有 Transfer 时依然能通过 DI 验证并列出目录，正文不会绕过解析和清洗。
             var services = new ServiceCollection();
             services.AddSingleton(site.Shell.Services.GetRequiredService<ThemeDirectory>());

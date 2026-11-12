@@ -177,9 +177,25 @@ internal sealed class SiteTemplatePartsService(
             ? WriteContentAsync(content.ToDraft() with { Title = title.Trim(), AllowUnfilteredHtml = unfiltered }, theme, part, ct)
             : Task.FromResult(new TemplatePartWrite(TemplatePartWriteStatus.Invalid));
 
-    internal async Task<TemplatePartWrite> DeleteAsync(SiteTemplatePart part, CancellationToken ct)
+    internal Task<TemplatePartWrite> DeleteAsync(SiteTemplatePart part, CancellationToken ct) =>
+        part is { FromTheme: false, Content: { } content }
+            ? DeleteRecordAsync(content, ct)
+            : Task.FromResult(new TemplatePartWrite(TemplatePartWriteStatus.Invalid));
+
+    internal async Task<TemplatePartWrite> ResetAsync(string theme, SiteTemplatePart part, CancellationToken ct)
     {
-        if (part is not { FromTheme: false, Content: { } content } || contents is not IVersionedContentDeletion deletion)
+        if (part is not { FromTheme: true, Version: { } version })
+            return new(TemplatePartWriteStatus.Invalid);
+        if (part.Content is { } content)
+            return await DeleteRecordAsync(content, ct);
+
+        return new(await regionStore.TryDeleteAsync(theme, part.Slug, version, ct)
+            ? TemplatePartWriteStatus.Saved : TemplatePartWriteStatus.Conflict);
+    }
+
+    private async Task<TemplatePartWrite> DeleteRecordAsync(Content content, CancellationToken ct)
+    {
+        if (contents is not IVersionedContentDeletion deletion)
             return new(TemplatePartWriteStatus.Invalid);
         try
         {

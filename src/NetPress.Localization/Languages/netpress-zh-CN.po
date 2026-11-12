@@ -28222,6 +28222,9 @@ msgstr "删除模板部件"
 msgid "PatternWorkspace.DeleteTemplatePartConfirm"
 msgstr "永久删除“{0}”？"
 
+msgid "PatternWorkspace.ResetTemplatePartConfirm"
+msgstr "恢复主题原件并清除所有自定义修改？"
+
 msgid "PatternWorkspace.SearchParts"
 msgstr "搜索模板部件"
 

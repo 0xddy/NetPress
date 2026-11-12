@@ -3238,6 +3238,7 @@ internal static class SourceMessages
         ["PatternWorkspace.ReadOnlyPattern"] = ["\u6B64\u6837\u677F\u65E0\u6CD5\u7F16\u8F91\u3002"],
         ["PatternWorkspace.RemoveFilter"] = ["\u79FB\u9664\u7B5B\u9009\u6761\u4EF6\u300C{0}\u300D"],
         ["PatternWorkspace.RenameTemplatePart"] = ["\u91CD\u547D\u540D\u6A21\u677F\u90E8\u4EF6"],
+        ["PatternWorkspace.ResetTemplatePartConfirm"] = ["\u6062\u590D\u4E3B\u9898\u539F\u4EF6\u5E76\u6E05\u9664\u6240\u6709\u81EA\u5B9A\u4E49\u4FEE\u6539\uFF1F"],
         ["PatternWorkspace.Search"] = ["\u641C\u7D22\u6837\u677F"],
         ["PatternWorkspace.SearchParts"] = ["\u641C\u7D22\u6A21\u677F\u90E8\u4EF6"],
         ["PatternWorkspace.Theme"] = ["\u4E3B\u9898"],

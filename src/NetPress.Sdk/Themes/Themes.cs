@@ -189,6 +189,11 @@ public interface IRegionStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(string themeId, string region, CancellationToken cancellationToken = default);
+
+    /// <summary>仅在当前覆盖的标识和版本匹配时删除覆盖及其修订。</summary>
+    /// <returns>已删除为 <see langword="true"/>，缺失或版本不匹配为 <see langword="false"/>。</returns>
+    Task<bool> TryDeleteAsync(string themeId, string region, VisualEntityVersion expected, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 }
 
 /// <summary>一个前台表单的声明：<c>{% form 'comment' %}</c> 按名字找到 action（16「核心提供的标签」）。</summary>

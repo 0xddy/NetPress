@@ -3518,6 +3518,7 @@ NetPress.Themes.VisualTemplateDocument.Title.get -> string?
 NetPress.Themes.VisualTemplateDocument.Title.init -> void
 NetPress.Themes.VisualTemplateDocument.VisualTemplateDocument(NetPress.Blocks.BlockTree! Body) -> void
 NetPress.Themes.IRegionStore.HistoryAsync(string! themeId, string! region, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.RegionContent!>!>!
+NetPress.Themes.IRegionStore.TryDeleteAsync(string! themeId, string! region, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 NetPress.Themes.IRegionStore.TrySaveAsync(string! themeId, string! region, NetPress.Blocks.BlockTree! body, NetPress.Themes.VisualEntityVersion? expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.RegionContent?>!
 NetPress.Themes.IVisualTemplateStore
 NetPress.Themes.IVisualTemplateStore.HistoryAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.VisualTemplateRevision!>!>!

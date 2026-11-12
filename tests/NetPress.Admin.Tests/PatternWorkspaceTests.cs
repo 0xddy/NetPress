@@ -154,6 +154,82 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
+    /// <summary>已修改的主题部件可按当前版本恢复原稿，恢复后旧修订不可再用。</summary>
+    [Fact]
+    public async Task 主题部件按当前版本恢复同名原稿并清除历史()
+    {
+        const string directory = "/admin/site-editor/patterns?kind=parts";
+        const string parts = "/api/v1/admin/template-workbench/parts/";
+        const string slug = "footer";
+        var ct = TestContext.Current.CancellationToken;
+        var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
+        var (token, headers) = Antiforgery(await site.GetAsync(directory, site.Admin, ct));
+        headers["Accept"] = "application/json";
+
+        var stock = Json(await site.GetAsync(parts + slug, site.Admin, ct));
+        var stockBody = stock.GetProperty("body");
+        Assert.NotEmpty(stockBody.GetProperty("blocks").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, stock.GetProperty("entityVersion").ValueKind);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ResetAsync(slug, null, site.Admin)).StatusCode);
+
+        var first = Json(await SaveAsync(stock.GetProperty("entityVersion"), "First footer customization")).GetProperty("entityVersion");
+        var latest = Json(await SaveAsync(first, "Current footer customization"));
+        var current = latest.GetProperty("entityVersion");
+        var history = Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct));
+        Assert.Contains(history.EnumerateArray(), static revision => revision.GetRawText().Contains("First footer customization", StringComparison.Ordinal));
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ResetAsync(slug, current, null)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ResetAsync(slug, current, site.Subscriber)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ResetAsync(slug, current, site.Admin, "invalid-token")).StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, null, site.Admin)).StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, first, site.Admin)).StatusCode);
+        var wrongId = JsonSerializer.SerializeToElement(new { id = long.MaxValue, version = current.GetProperty("version") });
+        Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, wrongId, site.Admin)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ResetAsync(slug, current, site.Admin, operation: "delete")).StatusCode);
+        Assert.Equal(latest.GetRawText(), Json(await site.GetAsync(parts + slug, site.Admin, ct)).GetRawText());
+        Assert.Equal(history.GetRawText(), Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct)).GetRawText());
+
+        var created = await site.FormAsync(parts + "action",
+            [new("__RequestVerificationToken", token), new("operation", "create"), new("title", "Independent footer"), new("area", "footer")],
+            site.Admin, headers, ct);
+        Assert.Equal(StatusCodes.Status302Found, created.StatusCode);
+        var customSlug = new Uri("http://localhost" + created.Headers.Location).Segments[^1];
+        var custom = Json(await site.GetAsync(parts + customSlug, site.Admin, ct));
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ResetAsync(customSlug, custom.GetProperty("entityVersion"), site.Admin)).StatusCode);
+
+        var reset = await ResetAsync(slug, current, site.Admin);
+        Assert.Equal(StatusCodes.Status204NoContent, reset.StatusCode);
+        Assert.Empty(reset.Body);
+        var restored = Json(await site.GetAsync(parts + slug, site.Admin, ct));
+        Assert.Equal(stockBody.GetRawText(), restored.GetProperty("body").GetRawText());
+        Assert.Equal(JsonValueKind.Null, restored.GetProperty("entityVersion").ValueKind);
+        Assert.Empty(Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct)).EnumerateArray());
+        Assert.Equal(custom.GetRawText(), Json(await site.GetAsync(parts + customSlug, site.Admin, ct)).GetRawText());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, current, site.Admin)).StatusCode);
+
+        Task<TestResponse> ResetAsync(string name, JsonElement? expected, ClaimsPrincipal? user, string? formToken = null, string operation = "reset") =>
+            site.FormAsync(parts + "action", [new("__RequestVerificationToken", formToken ?? token), new("operation", operation), new("slug", name),
+                new("expectedId", expected?.GetProperty("id").GetRawText() ?? ""), new("expectedVersion", expected?.GetProperty("version").GetRawText() ?? "")],
+                user, headers, ct);
+
+        Task<TestResponse> SaveAsync(JsonElement version, string text) => site.Site.SendAsync(new TestRequest(parts + slug)
+        {
+            Method = "PUT",
+            User = site.Admin,
+            ContentType = "application/json",
+            Headers = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase) { ["X-CSRF-Token"] = token },
+            Body = JsonSerializer.Serialize(new { entityVersion = version, body = BlockTree.FromText(text) }),
+        }, ct);
+
+        static JsonElement Json(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+    }
+
     /// <summary>关联保存遇到过期模板版本时回滚已写入的模板和部件，并允许以当前版本重试。</summary>
     [Fact]
     public async Task 跨模板部件移动遇到源版本冲突时回滚所有部件()

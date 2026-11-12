@@ -28222,6 +28222,9 @@ msgstr "Delete template part"
 msgid "PatternWorkspace.DeleteTemplatePartConfirm"
 msgstr "Permanently delete “{0}”?"
 
+msgid "PatternWorkspace.ResetTemplatePartConfirm"
+msgstr "Restore the theme’s original and clear all customizations?"
+
 msgid "PatternWorkspace.SearchParts"
 msgstr "Search template parts"
 
