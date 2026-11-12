@@ -302,17 +302,24 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
       </OpenVisualRevisions.Provider>}
       {revisions.selection !== null && (revisions.part ? historySession?.part?.historyPath && (
         <TemplateRevisionView key={historySession.part.name} app={historySession.app} historyPath={historySession.part.historyPath}
-          classicHistoryUrl={historySession.part.classicHistoryUrl} selection={revisions.selection}
-          part={{ title: historySession.record.title, version: historySession.part.entityVersion, dirty: () => overlays.dirty(historySession),
+          classicHistoryUrl={historySession.part.classicHistoryUrl} selection={revisions.selection} revisionEntity={revisions.entity}
+          part={{ title: historySession.record.title, dirty: () => overlays.dirty(historySession),
             linked: () => overlays.linkedParts.has(historySession) || historySession.part?.shared?.hasLinkedChanges === true }}
           select={revisions.select} exit={revisions.exit} restored={(record) => {
             overlays.acceptPartRestore(historySession, record);
             revisions.exit();
+            services.notices.notify(__("RevisionsApp.Restored"));
           }} />
       ) : templateHistory ? (
-        <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection}
+        <TemplateRevisionView app={services} historyPath={templateHistory} selection={revisions.selection} revisionEntity={revisions.entity}
           classicHistoryUrl={services.data.region?.classicHistoryUrl}
-          select={revisions.select} exit={revisions.exit} restored={() => {
+          select={revisions.select} exit={revisions.exit} restored={(record) => {
+            if (services.sharedTemplatePart) {
+              services.sharedTemplatePart.acceptRestore(record);
+              revisions.exit();
+              services.notices.notify(__("RevisionsApp.Restored"));
+              return;
+            }
             restored.current = true;
             window.location.replace(revisions.restoredUrl());
           }} />

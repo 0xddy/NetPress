@@ -144,7 +144,7 @@ export function TemplatePartTab() {
       </div>
       {session.record.updatedAt && <p class="npe-post-info__line">{lastEditedLabel(session.record.updatedAt)}</p>}
     </div>
-    {!partContentOnly && session.part?.historyPath && session.part.entityVersion && <div class="npe-post-revisions">
+    {session.part?.historyPath && session.part.entityVersion && <div class="npe-post-revisions">
       <Button variant="tertiary" onClick={openHistory}>{__("TemplateWorkbench.Revisions")}</Button>
     </div>}
     {contents.length > 0 && <PanelBody title={__("CommandPalette.Content")}>

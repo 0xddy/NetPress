@@ -2,6 +2,7 @@
 @inherits AdminPage
 @using System.Globalization
 @using System.Text.Json
+@using Microsoft.AspNetCore.WebUtilities
 @using NetPress.Admin.Endpoints
 @using NetPress.Themes
 @inject IServiceProvider Services
@@ -30,8 +31,18 @@
   <h1 class="np-h1 pg-revs__title">@((MarkupString)T["ContentRevisions.CompareRevisionsOf", titleLink].Value)</h1>
 </div>
 <a class="pg-revs__back" href="@_editUrl">&larr; @T["ContentRevisions.GoToTheEditor"].Value</a>
+@if (_missingSelection)
+{
+  <p class="np-banner np-banner--warning" role="alert">@T["VisualRevision.Missing"].Value</p>
+  @if (_browseUrl is not null)
+  {
+    <a href="@_browseUrl">@T["TemplateWorkbench.Revisions"].Value</a>
+  }
+  return;
+}
 <div class="pg-revisions" data-np-mount="module" data-np-module="@AdminImportMap.RevisionsSpecifier" data-np-style="@AdminImportMap.RevisionsStyle"
-     data-np-content-id="@_entityId" data-np-edit-url="@_editUrl" data-np-history-path="@_historyPath" data-enhance-nav="false">
+     data-np-content-id="@_entityId" data-np-edit-url="@_editUrl" data-np-history-path="@_historyPath"
+     data-np-part-history="@(PartSlug is not null ? "true" : null)" data-enhance-nav="false">
   <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_context)</script>
   <script type="application/json" data-np-revisions nonce="@_nonce">@((MarkupString)_revisions)</script>
   <div class="np-card pg-revisions__nojs">
@@ -63,6 +74,8 @@
     private string _displayTitle = "";
     private string _editUrl = "";
     private string _historyPath = "";
+    private string? _browseUrl;
+    private bool _missingSelection;
     private long _entityId;
     private IReadOnlyList<ContentRevisionsItem> _versions = [];
     private string _context = "{}";
@@ -72,6 +85,8 @@
     protected override async Task OnParametersSetAsync()
     {
         _title = null;
+        _browseUrl = null;
+        _missingSelection = false;
         if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
             return;
 
@@ -83,6 +98,11 @@
         }
 
         var entity = TemplatePath is not null ? await LoadTemplateAsync(theme, ct) : await LoadPartAsync(theme, ct);
+        if (_missingSelection)
+        {
+            _title = T["ContentRevisions.CompareRevisionsOf", _displayTitle].Value;
+            return;
+        }
         if (entity is null || _versions.Count == 0)
         {
             Navigation.NotFound();
@@ -122,19 +142,43 @@
     private async Task<VisualEntityVersion?> LoadPartAsync(string theme, CancellationToken ct)
     {
         if (PartSlug is not { Length: > 0 and <= 100 } slug ||
-            await Parts.GetAsync(theme, slug, ct) is not { Version: { } entity } part)
+            await Parts.GetAsync(theme, slug, ct) is not { } part)
+            return null;
+
+        _displayTitle = part.Title;
+        _editUrl = AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(part.Slug);
+        var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        var hasSelection = query.ContainsKey("revision") || query.ContainsKey("from") || query.ContainsKey("to");
+        var scoped = query.TryGetValue("revisionEntity", out var rawEntity);
+        var entity = part.Version;
+        if (scoped && (!long.TryParse(rawEntity, out var requested) || requested != entity?.Id) ||
+            hasSelection && (entity is null || part.Content is null && !scoped))
+        {
+            _missingSelection = true;
+            if (entity is not null)
+                _browseUrl = AdminPaths.SiteEditor + "/revisions" + QueryString.Create("part", part.Slug);
+            return null;
+        }
+        if (entity is null)
             return null;
 
         var history = await Parts.HistoryAsync(theme, part, ct);
         if (history.Count == 0 || !string.Equals(history[0].Document.Title, part.Title, StringComparison.Ordinal) ||
             !history[0].Document.Body.Equals(part.Body))
             return null;
-        _displayTitle = part.Title;
+        if (MissingRevision("revision") || MissingRevision("from") || MissingRevision("to"))
+        {
+            _missingSelection = true;
+            _browseUrl = AdminPaths.SiteEditor + "/revisions" + QueryString.Create("part", part.Slug);
+            return null;
+        }
         _historyPath = TemplateWorkbenchEndpoints.PartHistoryPath(part.Slug);
-        _editUrl = AdminPaths.SiteEditorPatternParts + "/" + Uri.EscapeDataString(part.Slug);
         var current = history[0].Version;
         _versions = [.. history.Select(item => Item(item.Version, item.SavedAt, item.Document.Title, item.AuthorId, item.AuthorName, item.Version == current))];
         return entity;
+
+        bool MissingRevision(string key) => query.TryGetValue(key, out var value) &&
+            (!long.TryParse(value, out var id) || !history.Any(item => item.Version == id));
     }
 
     private ContentRevisionsItem Item(long id, DateTimeOffset at, string title, long? authorId, string? author, bool current) =>

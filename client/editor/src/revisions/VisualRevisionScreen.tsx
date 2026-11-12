@@ -1,5 +1,6 @@
 import { __, sprintf, WpIcon, Icon, type BlockTree } from "@netpress/editor-sdk";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { MIN_PREVIEW_WIDTH, RegionResizeHandle, useCanvasLimits } from "../app/canvas/RegionResizeHandle";
 import { useViewportMatch } from "../app/components/useViewportMatch";
 import { treeToDoc } from "../serialize/json";
 import { outlineStats, READING_RATE } from "../list-view/outline";
@@ -72,6 +73,11 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [tab, setTab] = useState<"revisions" | "block">("revisions");
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const [previewWidth, setPreviewWidth] = useState<number>();
+  const frameId = useId();
+  const { width: limit } = useCanvasLimits(stage);
+  const width = !compact && limit > MIN_PREVIEW_WIDTH ? Math.min(previewWidth ?? limit, limit) : undefined;
   const slider = useRef<HTMLInputElement>(null);
   const initiallyFocused = useRef(false);
   const settings = useRef<HTMLButtonElement>(null);
@@ -103,6 +109,9 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   useEffect(() => {
     setSelectedBlockId(null);
   }, [selectedId]);
+  useEffect(() => {
+    if (error && compact) setSidebarOpen(false);
+  }, [error, compact]);
 
   function selectRevision(index: number) {
     const entry = entries[index];
@@ -264,33 +273,41 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
         </div>
       </header>
       <div class="npe-vr__workspace">
-        <main class="npe-vr__main" aria-busy={loading} inert={compact && sidebarOpen}>
+        <main ref={setStage} class={`npe-vr__main${snapshot && !error && !loading ? " has-canvas" : ""}`}
+          aria-busy={loading} inert={compact && sidebarOpen}>
           {error ? (
             <div class="npe-vr__message" role="alert">
               <p>{error}</p>
-              <button
+              {props.onRetry && <button
                 type="button"
                 class="npe-vr__button"
                 onClick={props.onRetry}
                 disabled={blocked}
               >
                 {__("VisualRevision.Retry")}
-              </button>
+              </button>}
             </div>
           ) : loading ? (
             <div class="npe-vr__message" role="status">
               {__("VisualRevision.Loading")}
             </div>
           ) : snapshot ? (
-            <VisualRevisionCanvas
-              app={app}
-              snapshot={snapshot}
-              previous={previous}
-              rows={rows}
-              showChanges={showChanges}
-              selectedBlockId={selectedBlockId}
-              onSelectBlock={selectBlock}
-            />
+            <div class="npe-vr__canvas-frame" id={frameId}
+              style={width === undefined ? undefined : { "--npe-vr-frame-width": `${width}px` }}>
+              <VisualRevisionCanvas
+                app={app}
+                snapshot={snapshot}
+                previous={previous}
+                rows={rows}
+                showChanges={showChanges}
+                selectedBlockId={selectedBlockId}
+                onSelectBlock={selectBlock}
+              />
+              {width !== undefined && (["left", "right"] as const).map(side => (
+                <RegionResizeHandle key={side} side={side} frameId={frameId} width={width} limit={limit}
+                  onChange={setPreviewWidth} />
+              ))}
+            </div>
           ) : (
             <div class="npe-vr__message" role="status">
               {__("VisualRevision.NoRevisions")}

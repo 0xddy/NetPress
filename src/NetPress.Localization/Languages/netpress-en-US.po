@@ -27597,6 +27597,11 @@ msgstr "Undo or redo the newer change in the other document first."
 msgid "TemplateWorkbench.LinkedMove"
 msgstr "The block move will be saved with the affected template parts."
 
+#: client/editor/src/revisions/TemplateRevisionView.tsx:77
+#: client/editor/src/revisions/main.ts:59
+msgid "TemplateWorkbench.HistoryConflict"
+msgstr "This template part changed. Reload the revisions before restoring."
+
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr "Open block editor"

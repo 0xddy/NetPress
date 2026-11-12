@@ -18,7 +18,7 @@ import type { BlockDefinition } from "../schema/definitions";
 import { SiteIdentityStore } from "../site-identity";
 import { createAnnouncer } from "../ui/announce";
 import type { RegionInfo, TemplatePartInfo } from "./data";
-import type { NavigationOverlays } from "./navigation-overlays";
+import type { NavigationOverlays, TemplatePartRecord } from "./navigation-overlays";
 import type { SaveOutcome } from "./post";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
@@ -186,6 +186,12 @@ export class WorkspaceTemplatePart {
 
   get canRefresh(): boolean {
     return !this.post.isDirty() && !this.post.get().saving && !this.hasLinkedChanges;
+  }
+
+  acceptRestore(record: TemplatePartRecord): void {
+    if (this.canvas.view.isDestroyed) return;
+    this.canvas.setTree(materializeHooks(this.canvas.codec.definitions, record.body, null));
+    this.post.acceptSaved(record, this.canvas.getTree(), record.title ?? undefined);
   }
 
   refresh(record: RegionRecord, previous: RegionRecord): void {

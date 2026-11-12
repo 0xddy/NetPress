@@ -27597,6 +27597,11 @@ msgstr "请先撤销或重做另一处模板中的较新更改。"
 msgid "TemplateWorkbench.LinkedMove"
 msgstr "区块移动会与所涉及的模板部件一起保存。"
 
+#: client/editor/src/revisions/TemplateRevisionView.tsx:77
+#: client/editor/src/revisions/main.ts:59
+msgid "TemplateWorkbench.HistoryConflict"
+msgstr "此模板部件已更新。请重新加载修订记录，再选择要恢复的版本。"
+
 #: src/NetPress.Admin/Components/Pages/TemplateCreatePage.razor:62
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr "打开区块编辑器"

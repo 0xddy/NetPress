@@ -154,13 +154,16 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
-    /// <summary>已修改的主题部件可按当前版本恢复原稿，恢复后旧修订不可再用。</summary>
+    /// <summary>主题部件可按当前版本恢复原稿，重置后旧修订链接无法选中新实体的同号修订。</summary>
     [Fact]
     public async Task 主题部件按当前版本恢复同名原稿并清除历史()
     {
         const string directory = "/admin/site-editor/patterns?kind=parts";
         const string parts = "/api/v1/admin/template-workbench/parts/";
         const string slug = "footer";
+        const string historyPath = parts + slug + "/history";
+        const string revisionsPage = "/admin/site-editor/revisions?part=" + slug;
+        const string revisionMount = "data-np-mount=\"module\" data-np-module=\"@netpress/editor/revisions\"";
         var ct = TestContext.Current.CancellationToken;
         var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", ct);
@@ -176,8 +179,18 @@ public sealed partial class PatternWorkspaceTests
         var first = Json(await SaveAsync(stock.GetProperty("entityVersion"), "First footer customization")).GetProperty("entityVersion");
         var latest = Json(await SaveAsync(first, "Current footer customization"));
         var current = latest.GetProperty("entityVersion");
-        var history = Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct));
-        Assert.Contains(history.EnumerateArray(), static revision => revision.GetRawText().Contains("First footer customization", StringComparison.Ordinal));
+        var history = Json(await site.GetAsync(historyPath, site.Admin, ct));
+        var revision = Assert.Single(history.EnumerateArray(), static entry =>
+            entry.GetRawText().Contains("First footer customization", StringComparison.Ordinal)).GetProperty("version").GetRawText();
+        var snapshot = Json(await site.GetAsync(historyPath + "?snapshot=true", site.Admin, ct));
+        Assert.True(snapshot.GetProperty("requiresEntity").GetBoolean());
+        Assert.Equal(current.GetRawText(), snapshot.GetProperty("entityVersion").GetRawText());
+        Assert.Equal(history.GetRawText(), snapshot.GetProperty("revisions").GetRawText());
+
+        var selection = revisionsPage + "&revision=" + revision;
+        var oldId = current.GetProperty("id").GetRawText();
+        var oldLink = selection + "&revisionEntity=" + oldId;
+        await AssertRevisionMountAsync(oldLink, oldId);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, (await ResetAsync(slug, current, null)).StatusCode);
         Assert.Equal(StatusCodes.Status403Forbidden, (await ResetAsync(slug, current, site.Subscriber)).StatusCode);
@@ -188,7 +201,7 @@ public sealed partial class PatternWorkspaceTests
         Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, wrongId, site.Admin)).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ResetAsync(slug, current, site.Admin, operation: "delete")).StatusCode);
         Assert.Equal(latest.GetRawText(), Json(await site.GetAsync(parts + slug, site.Admin, ct)).GetRawText());
-        Assert.Equal(history.GetRawText(), Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct)).GetRawText());
+        Assert.Equal(history.GetRawText(), Json(await site.GetAsync(historyPath, site.Admin, ct)).GetRawText());
 
         var created = await site.FormAsync(parts + "action",
             [new("__RequestVerificationToken", token), new("operation", "create"), new("title", "Independent footer"), new("area", "footer")],
@@ -204,22 +217,62 @@ public sealed partial class PatternWorkspaceTests
         var restored = Json(await site.GetAsync(parts + slug, site.Admin, ct));
         Assert.Equal(stockBody.GetRawText(), restored.GetProperty("body").GetRawText());
         Assert.Equal(JsonValueKind.Null, restored.GetProperty("entityVersion").ValueKind);
-        Assert.Empty(Json(await site.GetAsync(parts + slug + "/history", site.Admin, ct)).EnumerateArray());
+        Assert.Empty(Json(await site.GetAsync(historyPath, site.Admin, ct)).EnumerateArray());
+        var resetSnapshot = Json(await site.GetAsync(historyPath + "?snapshot=true", site.Admin, ct));
+        Assert.True(resetSnapshot.GetProperty("requiresEntity").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, resetSnapshot.GetProperty("entityVersion").ValueKind);
+        Assert.Empty(resetSnapshot.GetProperty("revisions").EnumerateArray());
         Assert.Equal(custom.GetRawText(), Json(await site.GetAsync(parts + customSlug, site.Admin, ct)).GetRawText());
         Assert.Equal(StatusCodes.Status409Conflict, (await ResetAsync(slug, current, site.Admin)).StatusCode);
+        await AssertRevisionMissingAsync(oldLink);
+
+        var replacementFirst = Json(await SaveAsync(restored.GetProperty("entityVersion"), "Replacement first customization")).GetProperty("entityVersion");
+        var replacement = Json(await SaveAsync(replacementFirst, "Replacement current customization")).GetProperty("entityVersion");
+        var replacementId = replacement.GetProperty("id").GetRawText();
+        Assert.NotEqual(oldId, replacementId);
+        var replacementHistory = Json(await site.GetAsync(historyPath + "?snapshot=true", site.Admin, ct));
+        Assert.Equal(replacement.GetRawText(), replacementHistory.GetProperty("entityVersion").GetRawText());
+        var reused = Assert.Single(replacementHistory.GetProperty("revisions").EnumerateArray(), entry => entry.GetProperty("version").GetRawText() == revision);
+        Assert.Contains("Replacement first customization", reused.GetRawText(), StringComparison.Ordinal);
+        await AssertRevisionMountAsync(selection + "&revisionEntity=" + replacementId, replacementId);
+        await AssertRevisionMissingAsync(oldLink);
+        await AssertRevisionMissingAsync(selection);
+        await AssertRevisionMissingAsync(revisionsPage + "&revision=" + long.MaxValue.ToString(CultureInfo.InvariantCulture) + "&revisionEntity=" + replacementId);
+        var staleRestore = await WriteAsync(historyPath + "/restore?revision=" + revision, "POST", new { entityVersion = current });
+        Assert.Equal(StatusCodes.Status409Conflict, staleRestore.StatusCode);
+
+        async Task AssertRevisionMountAsync(string url, string id)
+        {
+            var page = await site.GetAsync(url, site.Admin, ct);
+            Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+            Assert.Contains(revisionMount, page.Body, StringComparison.Ordinal);
+            Assert.Contains($"data-np-content-id=\"{id}\"", page.Body, StringComparison.Ordinal);
+            Assert.Contains("data-np-revisions", page.Body, StringComparison.Ordinal);
+        }
+
+        async Task AssertRevisionMissingAsync(string url)
+        {
+            var page = await site.GetAsync(url, site.Admin, ct);
+            Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+            Assert.Contains("此修订版本不可用。", page.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(revisionMount, page.Body, StringComparison.Ordinal);
+        }
 
         Task<TestResponse> ResetAsync(string name, JsonElement? expected, ClaimsPrincipal? user, string? formToken = null, string operation = "reset") =>
             site.FormAsync(parts + "action", [new("__RequestVerificationToken", formToken ?? token), new("operation", operation), new("slug", name),
                 new("expectedId", expected?.GetProperty("id").GetRawText() ?? ""), new("expectedVersion", expected?.GetProperty("version").GetRawText() ?? "")],
                 user, headers, ct);
 
-        Task<TestResponse> SaveAsync(JsonElement version, string text) => site.Site.SendAsync(new TestRequest(parts + slug)
+        Task<TestResponse> SaveAsync(JsonElement version, string text) =>
+            WriteAsync(parts + slug, "PUT", new { entityVersion = version, body = BlockTree.FromText(text) });
+
+        Task<TestResponse> WriteAsync(string url, string method, object payload) => site.Site.SendAsync(new TestRequest(url)
         {
-            Method = "PUT",
+            Method = method,
             User = site.Admin,
             ContentType = "application/json",
             Headers = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase) { ["X-CSRF-Token"] = token },
-            Body = JsonSerializer.Serialize(new { entityVersion = version, body = BlockTree.FromText(text) }),
+            Body = JsonSerializer.Serialize(payload),
         }, ct);
 
         static JsonElement Json(TestResponse response)

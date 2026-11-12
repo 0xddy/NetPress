@@ -593,8 +593,10 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // ───── 恢复 ─────
 
+  const restoreDisabled = toPos.current || toPos.revisionId === null || restoring ||
+    (!!revisionSource && (loading || error));
   const restore = async () => {
-    if (toPos.current || toPos.revisionId === null) return;
+    if (restoreDisabled || toPos.revisionId === null) return;
     setRestoring(true);
     try {
       if (revisionSource) await revisionSource.restore(toPos.revisionId);
@@ -762,7 +764,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                 <button
                   type="button"
                   class="np-btn np-btn--primary np-btn--sm npe-revs__restore"
-                  disabled={toPos.current || toPos.revisionId === null || restoring}
+                  disabled={restoreDisabled}
                   onClick={() => void restore()}
                 >
                   {toPos.autosave

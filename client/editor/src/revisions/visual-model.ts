@@ -32,7 +32,7 @@ export interface VisualRevisionScreenProps {
   readonly onSelect: (id: number) => void;
   readonly onExit: () => void;
   readonly onRestore: () => void;
-  readonly onRetry: () => void;
+  readonly onRetry: (() => void) | null;
 }
 
 export interface VisualRevisionCanvasProps {

@@ -388,11 +388,18 @@ internal static class TemplateWorkbenchEndpoints
         return Results.Content(preview ?? "<!doctype html><meta charset=\"utf-8\">", "text/html; charset=utf-8");
     }
 
-    private static async Task<IResult> PartHistoryAsync(string region, ShellBuildContext shell, SiteTemplatePartsService parts, CancellationToken ct)
+    private static async Task<IResult> PartHistoryAsync(string region, bool? snapshot, ShellBuildContext shell, SiteTemplatePartsService parts, CancellationToken ct)
     {
         if (shell.Descriptor.Theme is not { } theme || await parts.GetAsync(theme, region, ct) is not { } part)
             return Results.NotFound();
-        return Results.Ok(await parts.HistoryAsync(theme, part, ct));
+        var revisions = await parts.HistoryAsync(theme, part, ct);
+        if (snapshot != true)
+            return Results.Ok(revisions);
+        if (await parts.GetAsync(theme, region, ct) is not { } current)
+            return Results.NotFound();
+        if (current.Version != part.Version)
+            return Results.Conflict();
+        return Results.Ok(new { entityVersion = part.Version, requiresEntity = part.Content is null, revisions });
     }
 
     private static async Task<IResult> RestorePartAsync(HttpContext http, string region, long revision, ShellBuildContext shell,

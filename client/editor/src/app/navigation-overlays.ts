@@ -536,8 +536,8 @@ export class NavigationOverlays {
     const title = restored.title ?? session.record.title;
     session.part.entityVersion = restored.entityVersion;
     session.record = { ...session.record, title, body: restored.body, version: restored.version, updatedAt: restored.updatedAt };
-    session.store.canvas.setTree(restored.body);
-    session.part.shared?.post.acceptSaved(restored, session.store.canvas.getTree(), title);
+    if (session.part.shared) session.part.shared.acceptRestore(restored);
+    else session.store.canvas.setTree(restored.body);
     session.savedBody = JSON.stringify(session.store.canvas.getTree());
     session.savedTitle = title;
     session.store.notify();

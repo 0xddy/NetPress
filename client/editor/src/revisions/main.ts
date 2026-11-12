@@ -4,7 +4,7 @@
  * 修订列表在子元素 script[data-np-revisions] 里；正文按需从 API 取，对比在前端算。
  */
 import { h, render } from "preact";
-import { apiFetch } from "@netpress/editor-sdk";
+import { __, apiFetch } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import { loadDefinitions } from "../schema/load";
 import { createAnnouncer } from "../ui/announce";
@@ -47,12 +47,21 @@ function themeRevisionSource(
   const restore = new URL(endpoint);
   restore.pathname += "/restore";
   const entityVersion = { id: Number(element.dataset.npContentId), version: payload.current.version };
+  const isPart = element.hasAttribute("data-np-part-history");
   const current = payload.revisions.find((item) => item.isCurrent)?.id;
   type Snapshot = { version: number; document: { title: string | null; body: unknown } };
   let snapshots: Promise<Snapshot[]> | undefined;
+  const readSnapshots = async () => {
+    if (!isPart) return apiFetch<Snapshot[]>(context, endpoint.href);
+    endpoint.searchParams.set("snapshot", "true");
+    const history = await apiFetch<{ entityVersion: typeof entityVersion | null; revisions: Snapshot[] }>(context, endpoint.href);
+    if (history.entityVersion?.id !== entityVersion.id || history.entityVersion.version !== entityVersion.version)
+      throw new Error(__("TemplateWorkbench.HistoryConflict"));
+    return history.revisions;
+  };
   return {
     async read(revisionId) {
-      const versions = await (snapshots ??= apiFetch<Snapshot[]>(context, endpoint.href).catch((error: unknown) => {
+      const versions = await (snapshots ??= readSnapshots().catch((error: unknown) => {
         snapshots = undefined;
         throw error;
       }));
@@ -67,10 +76,11 @@ function themeRevisionSource(
   };
 }
 
-function replaceThemeRevisionUrl(query: string): void {
+function replaceThemeRevisionUrl(query: string, entity?: string): void {
   const url = new URL(window.location.href);
   for (const key of ["revision", "from", "to"]) url.searchParams.delete(key);
   for (const [key, value] of new URLSearchParams(query)) url.searchParams.set(key, value);
+  if (entity) url.searchParams.set("revisionEntity", entity);
   history.replaceState(history.state, "", url);
 }
 
@@ -82,6 +92,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   const editUrl = element.dataset.npEditUrl ?? "";
   const compare = new URLSearchParams(window.location.search).get("compare");
   const revisionSource = themeRevisionSource(element, context, payload);
+  const revisionEntity = element.hasAttribute("data-np-part-history") ? element.dataset.npContentId : undefined;
   element.querySelector<HTMLElement>(".pg-revisions__nojs")?.setAttribute("hidden", "");
   const host = document.createElement("div");
   host.className = "npe-rev-host";
@@ -103,7 +114,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
         search: window.location.search,
         restoredMessage: element.dataset.npRestored,
         revisionSource,
-        replaceUrl: revisionSource ? replaceThemeRevisionUrl : undefined,
+        replaceUrl: revisionSource ? (query: string) => replaceThemeRevisionUrl(query, revisionEntity) : undefined,
         announce: announcer.announce,
       }),
       host,
