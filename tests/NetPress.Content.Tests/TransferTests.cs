@@ -4469,6 +4469,99 @@ public sealed class TransferTests
         Assert.Equal(custom.Version, (await contents.GetAsync(custom.Id, Ct))!.Version);
     }
 
+    [Fact]
+    public async Task WordPress导航配色经公开正文往返且常开层级无需按钮()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], configure: null, theme: "twentytwentyfive",
+            themesPath: SiteFactory.BundledThemesPath, cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var contents = services.GetRequiredService<IContentStore>();
+        XNamespace wp = "http://wordpress.org/export/1.2/";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        const string markup = """
+            <!-- wp:navigation {"ariaLabel":"主题预设","overlayMenu":"mobile","overlayTextColor":"base","overlayBackgroundColor":"accent-4"} -->
+            <!-- wp:navigation-submenu {"label":"弹出菜单","url":"/popup"} -->
+            <!-- wp:navigation-link {"label":"弹出子项","url":"/popup-child"} /-->
+            <!-- /wp:navigation-submenu -->
+            <!-- /wp:navigation -->
+            <!-- wp:navigation {"ariaLabel":"自定义配色","overlayMenu":"never","submenuVisibility":"always","layout":{"type":"flex","orientation":"vertical"},"customOverlayTextColor":"#203050","customOverlayBackgroundColor":"#503aa8"} -->
+            <!-- wp:navigation-submenu {"label":"常开菜单","url":"/parent"} -->
+            <!-- wp:navigation-link {"label":"常开子项","url":"/child"} /-->
+            <!-- wp:navigation-submenu {"label":"下级菜单","url":"/nested"} -->
+            <!-- wp:navigation-link {"label":"深层子项","url":"/deep"} /-->
+            <!-- /wp:navigation-submenu -->
+            <!-- /wp:navigation-submenu -->
+            <!-- /wp:navigation -->
+            <!-- wp:navigation {"ariaLabel":"不可用配色","overlayMenu":"never","overlayTextColor":"accent-4);color:hotpink","customOverlayBackgroundColor":"url(https://example.invalid/injected)"} -->
+            <!-- wp:navigation-link {"label":"安全链接","url":"/safe"} /-->
+            <!-- /wp:navigation -->
+            """;
+        var input = new XDocument(new XElement("rss", new XAttribute("version", "2.0"),
+            new XAttribute(XNamespace.Xmlns + "wp", wp), new XAttribute(XNamespace.Xmlns + "content", content),
+            new XElement("channel", new XElement("title", "导航配色迁移"), new XElement("link", "https://example.invalid"),
+                new XElement(wp + "wxr_version", "1.2"), new XElement("item", new XElement("title", "访客导航"),
+                    new XElement(wp + "post_id", 9_100_001), new XElement(wp + "post_type", "page"),
+                    new XElement(wp + "post_name", "navigation-colors"), new XElement(wp + "status", "publish"),
+                    new XElement(content + "encoded", new XCData(markup))))));
+
+        async Task ImportAndVerify(XDocument document, string slug)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(document.ToString()));
+            var report = await services.GetRequiredService<IWxrImporter>().ImportAsync(stream, new WxrImportOptions(), Ct);
+            Assert.Equal(1, report.Contents);
+            Assert.Empty(report.Problems);
+            var page = Assert.IsType<Content>(await contents.FindAsync("page", slug, Ct));
+            Assert.Equal("base", page.Body.Blocks[0].GetString("overlayTextColor"));
+            Assert.Equal("accent-4", page.Body.Blocks[0].GetString("overlayBackgroundColor"));
+            Assert.False(page.Body.Blocks[0].NeedsReview);
+            Assert.Equal("#203050", page.Body.Blocks[1].GetString("customOverlayTextColor"));
+            Assert.Equal("#503aa8", page.Body.Blocks[1].GetString("customOverlayBackgroundColor"));
+            Assert.False(page.Body.Blocks[1].NeedsReview);
+
+            var response = await site.SendAsync("/" + slug, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var html = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(response.Body);
+            var preset = Assert.Single(html.QuerySelectorAll("nav[aria-label='主题预设']"));
+            Assert.Contains("--np-navigation-popup-text:var(--np-color-base);", preset.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("--np-navigation-popup-background:var(--np-color-accent-4);", preset.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Single(preset.QuerySelectorAll("dialog.np-navigation__dialog > button.np-navigation__close"));
+            Assert.Single(preset.QuerySelectorAll(".np-navigation__toggle"));
+
+            var always = Assert.Single(html.QuerySelectorAll("nav[aria-label='自定义配色']"));
+            Assert.Contains("--np-navigation-popup-text:#203050;", always.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("--np-navigation-popup-background:#503aa8;", always.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.NotNull(always.QuerySelector("ul.np-navigation__list.is-vertical"));
+            Assert.Empty(always.QuerySelectorAll("button, [hidden], [inert], a[aria-hidden='true']"));
+            Assert.Equal(2, always.QuerySelectorAll(".np-navigation__always-indicator[aria-hidden='true']").Length);
+            var submenus = always.QuerySelectorAll("li.np-navigation-submenu--always > ul.np-navigation__submenu-list");
+            Assert.Equal(2, submenus.Length);
+            Assert.Equal("/child", submenus[0].QuerySelector("a")!.GetAttribute("href"));
+            var deepLink = Assert.Single(submenus[1].QuerySelectorAll("a"));
+            Assert.Equal("/deep", deepLink.GetAttribute("href"));
+            Assert.Equal("深层子项", deepLink.TextContent);
+
+            var invalid = Assert.Single(html.QuerySelectorAll("nav[aria-label='不可用配色']"));
+            Assert.DoesNotContain("--np-navigation-popup-", invalid.OuterHtml, StringComparison.Ordinal);
+            Assert.DoesNotContain("hotpink", invalid.OuterHtml, StringComparison.Ordinal);
+            Assert.DoesNotContain("example.invalid", invalid.OuterHtml, StringComparison.Ordinal);
+        }
+
+        await ImportAndVerify(input, "navigation-colors");
+
+        using var buffer = new MemoryStream();
+        await services.GetRequiredService<IWxrExporter>().ExportAsync(buffer, new WxrExportOptions(), Ct);
+        var output = XDocument.Parse(Encoding.UTF8.GetString(buffer.ToArray()));
+        var items = output.Root!.Element("channel")!.Elements("item");
+        var exported = Assert.Single(items, item => item.Element(wp + "post_name")?.Value == "navigation-colors");
+        items.Where(item => item != exported).Remove();
+        exported.Elements(wp + "postmeta").Remove();
+        exported.Element(wp + "post_name")!.Value = "navigation-colors-public";
+        Assert.DoesNotContain("np-navigation__", exported.Element(content + "encoded")!.Value, StringComparison.Ordinal);
+        await ImportAndVerify(output, "navigation-colors-public");
+    }
+
     /// <summary>为同一迁移站点登记可读取非空、空及缺失值的公开字段。</summary>
     public sealed class NavigationFieldsPlugin : Plugin
     {

@@ -79,7 +79,23 @@ public sealed class NavigationBlock : BlockRenderer
         var layout = BlockLayout.Build(context.Definition, context.Attrs);
         var listClass = "np-navigation__list" + (layout is null ? "" : " is-layout-" + layout.Mode + " " + layout.ClassName)
             + (BlockLayout.FlexClasses(context.Attrs) is { } flex ? " " + flex : "");
-        return new Html($"<nav{context.Wrapper("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
+        var wrapper = context.WrapperAttributes;
+        var submenuColors = SubmenuColors(context.Block);
+        if (submenuColors.Length > 0)
+            wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? submenuColors : wrapper.Style.TrimEnd(';') + ";" + submenuColors };
+        return new Html($"<nav{wrapper.ToAttributes("np-navigation")}{aria} data-np-overlay=\"{mode}\">{controls}<ul class=\"{listClass}\">{items.Value}</ul></nav>\n");
+    }
+
+    private static string SubmenuColors(Block block)
+    {
+        var text = Color("overlayTextColor", "customOverlayTextColor");
+        var background = Color("overlayBackgroundColor", "customOverlayBackgroundColor");
+        return (text is null ? "" : "--np-navigation-popup-text:" + text + ";") +
+            (background is null ? "" : "--np-navigation-popup-background:" + background + ";");
+
+        string? Color(string preset, string custom) =>
+            (block.GetString(preset) is { Length: > 0 } slug ? BlockBorder.Color("var:preset|color|" + slug) : null)
+            ?? BlockBorder.Color(BlockElements.StoredColor(block.GetString(custom)));
     }
 
     private const string OverlayContext = "netpress.insideNavigationOverlay";
@@ -183,7 +199,8 @@ public sealed class NavigationItemBlock : BlockRenderer
         var rawUrl = home ? context.Services.GetService<ISiteInfo>()?.Current.Absolute("/") ?? "/" : block.GetString("url");
         var url = rawUrl == "" ? "" : BlockSchema.NavigationUrl(rawUrl);
         var submenu = block.Type == "core/navigation-submenu";
-        var css = submenu ? "np-navigation-item np-navigation-submenu"
+        var visibility = context.Context.GetValueOrDefault(NavigationBlock.SubmenuVisibility) as string;
+        var css = submenu ? "np-navigation-item np-navigation-submenu" + (visibility == "always" ? " np-navigation-submenu--always" : "")
             : home ? "np-navigation-item np-block-home-link wp-block-home-link" : "np-navigation-item";
         var html = new StringBuilder("<li").Append(context.Wrapper(current ? css + " current-menu-item" : css)).Append('>');
         html.Append(home ? "<a class=\"np-navigation-item__content wp-block-home-link__content\"" : "<a class=\"np-navigation-item__content\"");
@@ -210,16 +227,27 @@ public sealed class NavigationItemBlock : BlockRenderer
         var children = submenu ? await context.RenderChildrenAsync(SubmenuContext).ConfigureAwait(false) : Html.Empty;
         if (children.Value.Length > 0)
         {
-            var visibility = context.Context.GetValueOrDefault(NavigationBlock.SubmenuVisibility) as string;
             if (visibility != "always")
             {
                 using var labelDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(safeLabel);
                 var plain = labelDocument.Body?.TextContent ?? "";
                 AppendToggle(html, context, plain, safeLabel, visibility);
             }
+            else
+            {
+                AppendAlwaysIndicator(html, context);
+            }
             html.Append("<ul class=\"np-navigation__submenu-list\">").Append(children.Value).Append("</ul>");
         }
         return new Html(html.Append("</li>\n").ToString());
+    }
+
+    private const string SubmenuIcon = "<svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" focusable=\"false\"><path d=\"M1.50002 4L6.00002 8L10.5 4\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>";
+
+    internal static void AppendAlwaysIndicator(StringBuilder html, BlockRenderContext context)
+    {
+        if (context.Context.GetValueOrDefault(NavigationBlock.SubmenuIcons) is not false)
+            html.Append("<span class=\"np-navigation__indicator np-navigation__always-indicator\" aria-hidden=\"true\">").Append(SubmenuIcon).Append("</span>");
     }
 
     internal static void AppendToggle(StringBuilder html, BlockRenderContext context, string plain, string safeLabel, string? visibility)
@@ -236,7 +264,7 @@ public sealed class NavigationItemBlock : BlockRenderer
         html.Append('>');
         if (visibility == "click")
             html.Append("<span class=\"np-navigation-item__label\">").Append(safeLabel).Append("</span>");
-        html.Append("<span class=\"np-navigation__indicator\" aria-hidden=\"true\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\"><path d=\"M1.50002 4L6.00002 8L10.5 4\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg></span></button>");
+        html.Append("<span class=\"np-navigation__indicator\" aria-hidden=\"true\">").Append(SubmenuIcon).Append("</span></button>");
     }
 }
 

@@ -60,7 +60,11 @@ public sealed class PageListBlock : BlockRenderer
             if (navigation)
                 html.Append(" np-navigation-item");
             if (item.Children.Count > 0)
+            {
                 html.Append(navigation ? " has-child np-navigation-submenu" : " has-child");
+                if (navigation && visibility == "always")
+                    html.Append(" np-navigation-submenu--always");
+            }
             if (item.IsAncestor)
                 html.Append(" current-menu-ancestor");
             if (page.Id == currentPage)
@@ -74,8 +78,13 @@ public sealed class PageListBlock : BlockRenderer
                 html.Append("</li>");
                 continue;
             }
-            if (navigation && visibility != "always")
-                NavigationItemBlock.AppendToggle(html, context, title, safeLabel, visibility);
+            if (navigation)
+            {
+                if (visibility == "always")
+                    NavigationItemBlock.AppendAlwaysIndicator(html, context);
+                else
+                    NavigationItemBlock.AppendToggle(html, context, title, safeLabel, visibility);
+            }
             html.Append("<ul class=\"np-navigation__submenu-list\">");
             pending.Push((item, true));
             PushItems(item.Children);

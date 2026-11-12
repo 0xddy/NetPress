@@ -11,7 +11,7 @@
   const render = (menu) => {
     const open = menu.modal || isOpen(menu);
     menu.button.setAttribute("aria-expanded", String(open));
-    menu.button.hidden = !!menu.modal;
+    menu.button.hidden = !!menu.modal && !menu.showToggleInModal;
     menu.list.hidden = !open;
     if (!open) {
       for (const child of menus.values()) {
@@ -156,18 +156,22 @@
       update();
       if (returnFocus && opener.isConnected) (visible(opener) ? opener : focusable(list)[0])?.focus({ preventScroll: true });
     };
-    const dismiss = () => {
+    const dismiss = (returnFocus = true) => {
       if (!active) return;
       dialog.close();
-      restore(true);
+      restore(returnFocus);
     };
     opener.addEventListener("click", () => {
       if (active) return;
-      // 自定义模板保留自己的子菜单交互；默认覆盖层才将原列表全部展开。
-      previousMenus = content ? [] : [...menus.values()].filter((menu) => list.contains(menu.item))
+      // 覆盖层打开时，默认菜单和作者模板内的所有子菜单一并展开。
+      previousMenus = [...menus.values()].filter((menu) => (content || list).contains(menu.item))
         .map((menu) => ({ menu, click: menu.click, hover: menu.hover, focus: menu.focus }));
       active = true;
-      for (const { menu } of previousMenus) { menu.modal = true; render(menu); }
+      for (const { menu } of previousMenus) {
+        menu.modal = true;
+        menu.showToggleInModal = !!content || menu.button.dataset.trigger === "click";
+        render(menu);
+      }
       if (!content) dialog.append(list);
       update();
       try {
@@ -183,7 +187,16 @@
       const first = content ? focusable(content)[0] : focusable(list).find((element) => element.matches("a[href]"));
       (first || focusable(dialog)[0] || dialog).focus({ preventScroll: true });
     });
-    for (const closer of closers) closer.addEventListener("click", dismiss);
+    for (const closer of closers) closer.addEventListener("click", () => dismiss());
+    dialog.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+      const target = new URL(link.href, location.href);
+      // 先解除模态限制，让浏览器正常跳到当前页面的锚点。
+      if (target.hash && target.origin === location.origin && target.pathname === location.pathname && target.search === location.search)
+        dismiss(false);
+    });
     dialog.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(); });
     dialog.addEventListener("close", () => {
       // 原生 close 事件异步触发；忽略上一次关闭后已重新打开的事件。

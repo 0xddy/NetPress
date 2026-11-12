@@ -550,7 +550,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.26",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.27",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -733,12 +733,12 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 :where(.np-twentytwentyfive:is(.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])),
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>.is-tt5-vertical-layout main .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])){margin-block-end:1.75em}
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image) img{inline-size:100%}
-""" + SEARCH_CSS.replace(".np-block-search", ".np-twentytwentyfive .np-block-search") + """/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
+""" + SEARCH_CSS.replace(".np-block-search", ".np-twentytwentyfive .np-block-search") + """/* 默认覆盖层沿用原版黑白，作者模板自行定义颜色。 */
+.np-twentytwentyfive .np-navigation>.np-navigation__dialog:not(:has(>.np-navigation__overlay-content)){background-color:var(--np-navigation-popup-background,#fff);color:var(--np-navigation-popup-text,#000)}
+/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
-	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
-	@media(min-width:600px){
-		.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
-	}
+	.np-twentytwentyfive .np-navigation>.np-navigation__dialog[open]{animation:tt5-navigation-fade-in 100ms ease-out}
+	.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
 }
 @keyframes tt5-navigation-fade-in{from{opacity:0}to{opacity:1}}
 """

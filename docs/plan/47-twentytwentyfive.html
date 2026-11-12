@@ -1856,4 +1856,15 @@
 <p>1440／390px 共 108 对主要输入、20 对边界输入，118 对结构、文字及样式语义与原版相同。本站保留六个禁止移除的空段落，清洗两次不安全的脚本和链接，并为两次未闭合区块保留可恢复的对齐属性。两端在文章与页面以及边界样本中同时取得 92 对剪贴板类型和标记记录，原版父模板另有输入和画布模型证据。122 次有实际改动的粘贴通过撤销重做，四个未知区块保留插件属性。两宽六次保存 200、重开及匿名读回均通过，并复验移动选区、画布失焦、连续粘贴与接口 500。</p>
 <p>G 盘证据 <code>w150-native-source-sha256.txt</code>、<code>w150-freeze.json</code>、<code>w150-baseline-*</code>、<code>w150-edge-baseline-*</code>、<code>w150-accepted*</code>、<code>w150-reference-save-wp-1440.json</code> 和 <code>w150-verification.json</code>。</p>
 <p>原剪贴板接口定向回归验证作者 200、匿名 401、订阅者及缺失防伪凭证 403、普通正文 400，证据见 <code>w150-clipboard-api.json</code>。Debug／Release 构建零警告，两配置全量各 852 项通过、59 项按条件跳过。编辑器 160 个文件的 1109 项通过，类型、静态检查、打包、格式、5686 条原文与 CLI／宿主通过。</p>
+<h2 id="visitor-navigation-overlay-parity">TT5-W151 访客导航的展开、配色与页内跳转</h2>
+<p>基准 <code>21534499</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站修前 5427，验收 5428、主题 1.0.27。先复跑 W117 的 32 个访客入口，1440／768／390px 共 96 对、192 次真实加载，查询顺序、关键地标、分页、菜单、搜索和灯箱均无新回归。专项核读安装版 <code>blocks/navigation/style.css:198–217,235–254,275–316,494–517,573–588,606–612</code>、<code>blocks/navigation.php:789–816,1326–1360</code>、<code>blocks/navigation-submenu.php:248–260</code> 和导航 <code>view.js:108–156</code>。</p>
+<table><thead><tr><th>问题</th><th>批量修复与验收</th></tr></thead><tbody>
+<tr><td>W151-A 打开动效</td><td>手机正文子菜单和作者自定义覆盖层也按原版淡入 100 ms。减少动效时为零。常开子项不播放打开动画。</td></tr>
+<tr><td>W151-B 配色</td><td>主题预设和自定义色应用到桌面下拉与默认覆盖层。自定义覆盖层使用作者模板自己的背景，透明模板保持透明。站点测试验证合法自定义色不会触发待修正、安全 CSS 投影和公开 WXR 往返。原版样式侧栏的两个配色入口仍待对照，源码在 <code>block-library.js:48536–48552</code>。</td></tr>
+<tr><td>W151-C 层级与常开布局</td><td>常开子项使用弹性布局，按设置显示装饰箭头，父子链接无需折叠控件。16 对纵向常开菜单和嵌套列表的宽高一致到采集精度。默认覆盖层中的点击型父项仍是按钮，自定义覆盖层中的子项随打开显示。两种覆盖层均核对可见链接顺序、Tab 循环、Escape 和回焦。无脚本时可从内联菜单访问子项。</td></tr>
+<tr><td>W151-D 页内跳转</td><td>默认和自定义覆盖层内点击当前页锚点会先关闭菜单，再由浏览器跳转。两站手机文章与页面均实测到达目标，本站目标与视口顶边误差小于 1px。</td></tr>
+</tbody></table>
+<p>专项在 1440／782／768／600／599／390px 核对文章和普通页面，1440／390px 同时覆盖正常和减少动效。最终 16 对页面包含 52 组子菜单、38 组覆盖层、46 组配色、16 组常开布局及 4 组页内跳转。本站另验 12 个无脚本链接。修后复跑首页、404、搜索、单篇、归档和新闻网格的 18 对访客视图。临时内容与原版请求筛选器均回收。</p>
+<p>G 盘证据 <code>w151-native-source-sha256.txt</code>、<code>w151-freeze.json</code>、<code>w151-navigation-baseline*.json</code>、<code>w151-navigation-accepted-final.json</code>、<code>w151-navigation-layout-{diagnostic,final}.json</code>、<code>w151-verification.json</code>、<code>w117-comparison-w151-current.json</code> 和 <code>w117-comparison-w151-regression.json</code>。</p>
+<p>Debug／Release 最终构建零警告。Debug 全量 853 项通过、59 项按条件跳过。Release 首轮唯一失败是区块参考尚未同步，其余 852 项通过、59 项按条件跳过。同步生成参考后，两配置的参考及导航场景定向通过。编辑器全量 1109 项通过，类型、变更文件静态检查、打包、格式、5686 条原文与 CLI／宿主通过。</p>
 </article></main></body></html>

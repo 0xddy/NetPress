@@ -237,11 +237,11 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 .np-twentytwentyfive .np-block-search.wp-block-search__icon-button.wp-block-search__searchfield-hidden .wp-block-search__button{padding-inline:clamp(0px,(100% - 1.5rem) / 2,2.25rem)}
 .np-twentytwentyfive .np-block-search .wp-block-search__inside-wrapper>.wp-block-search__input{min-width:0;padding-inline:clamp(0px,(100% - 3rem) / 2,1.5625rem)}
 .np-twentytwentyfive .np-block-search.wp-block-search__button-inside .wp-block-search__input{border-radius:3.125rem}
+/* 默认覆盖层沿用原版黑白，作者模板自行定义颜色。 */
+.np-twentytwentyfive .np-navigation>.np-navigation__dialog:not(:has(>.np-navigation__overlay-content)){background-color:var(--np-navigation-popup-background,#fff);color:var(--np-navigation-popup-text,#000)}
 /* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
-	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}
-	@media(min-width:600px){
-		.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
-	}
+	.np-twentytwentyfive .np-navigation>.np-navigation__dialog[open]{animation:tt5-navigation-fade-in 100ms ease-out}
+	.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
 }
 @keyframes tt5-navigation-fade-in{from{opacity:0}to{opacity:1}}
