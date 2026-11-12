@@ -3492,6 +3492,9 @@ NetPress.Themes.IThemeStyleHistory.SaveAsync(string! themeId, NetPress.Themes.Th
 NetPress.Themes.IBlockGlobalStyleDrafts
 NetPress.Themes.IBlockGlobalStyleDrafts.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
 NetPress.Themes.IBlockGlobalStyleDrafts.Apply(NetPress.Themes.ThemeSettings! settings, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes) -> NetPress.Themes.ThemeSettings?
+NetPress.Rendering.IContentEditorCanvasFeature
+NetPress.Rendering.IContentEditorCanvasFeature.ContentId.get -> long
+NetPress.Rendering.IContentEditorCanvasFeature.ContentOnly.get -> bool
 NetPress.Rendering.ITemplatePreviewFeature
 NetPress.Rendering.ITemplatePreviewFeature.TemplatePath.get -> string!
 NetPress.Blocks.IWordPressBlockWriter

@@ -210,8 +210,9 @@ public sealed class ContentView
     /// Liquid 模板与异步渲染器都能用，不用同步等异步。
     /// </summary>
     /// <param name="page">本次请求的页面上下文；区块模板的 <c>{% asset %}</c> 与取消令牌从它来。</param>
+    /// <param name="editorDocument">渲染供作者查看的完整正文，保留区块样式和正文分页两侧的内容。</param>
     /// <returns>HTML。</returns>
-    internal async ValueTask<Html> BodyAsync(PageContext? page)
+    internal async ValueTask<Html> BodyAsync(PageContext? page, bool editorDocument = false)
     {
         if (Protected)
         {
@@ -224,8 +225,20 @@ public sealed class ContentView
         }
 
         // 正文是 core/post-content 的内容：钩在正文上的区块插到开头或末尾
-        var options = BlockContexts.For(_content.Ref, page, model: _content) with { HookAnchor = BlockHookAnchors.PostContent };
-        var html = await _blocks.RenderAsync(_content.Body, options, page?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        var options = BlockContexts.For(_content.Ref, page, preview: editorDocument, model: _content) with { HookAnchor = BlockHookAnchors.PostContent };
+        var ct = page?.CancellationToken ?? CancellationToken.None;
+        Html html;
+        if (editorDocument && page is not null)
+        {
+            var result = await _blocks.RenderDocumentAsync(_content.Body, options, ct).ConfigureAwait(false);
+            foreach (var style in result.Styles)
+                page.Assets.Queue.AddInlineStyle(style);
+            html = result.Html;
+        }
+        else
+        {
+            html = await _blocks.RenderAsync(_content.Body, options, ct).ConfigureAwait(false);
+        }
         return _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), html, _content.Ref);
     }
 

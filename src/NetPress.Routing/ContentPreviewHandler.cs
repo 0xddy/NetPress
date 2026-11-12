@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Rendering;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Routing;
@@ -89,19 +91,28 @@ internal sealed class ContentPreviewHandler
             content = content with { Title = autosave.Title, Excerpt = autosave.Excerpt, Body = autosave.Body, Fields = autosave.Fields };
         }
 
-        // 站点编辑器的画布由具备单页编辑权限的当前用户查看。
-        if (content is { Type: "page", IsProtected: true } && IsOn(http.Request.Query["editorCanvas"]))
+        var staticFrontPage = false;
+        if (content.Type == "page" && IsOn(http.Request.Query["editorCanvas"]))
         {
-            content = content with { Password = null };
+            var contentOnly = IsOn(http.Request.Query["contentOnly"]);
+            http.Features.Set<IContentEditorCanvasFeature>(new EditorCanvas(content.Id, contentOnly));
+            if (content.IsProtected)
+                content = content with { Password = null };
+            if (http.RequestServices.GetService<ISiteOptions>() is { } options)
+            {
+                var reading = await options.ReadingAsync(cancellationToken);
+                staticFrontPage = reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == content.Id;
+            }
         }
 
         // 构造与固定链接命中时相同的上下文：单页、当前内容就是这一条（类型不公开时路径退回预览地址）
         var route = new RouteValues
         {
             Kind = RouteKind.Singular,
-            Path = _router.PermalinkFor(content) ?? http.Request.Path.Value ?? ContentPreview.Path(id),
+            Path = staticFrontPage ? _router.FrontPage() : _router.PermalinkFor(content) ?? http.Request.Path.Value ?? ContentPreview.Path(id),
             Types = [content.Type],
             Slug = content.Slug,
+            StaticFrontPage = staticFrontPage,
         };
         _request.SetMain(route, new ContentPage([content], 1, 1, 1));
         await _renderer.RenderAsync(http, _request, cancellationToken);
@@ -125,4 +136,6 @@ internal sealed class ContentPreviewHandler
 
     private static bool IsOn(string? value) =>
         value is "1" or "on" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record EditorCanvas(long ContentId, bool ContentOnly) : IContentEditorCanvasFeature;
 }

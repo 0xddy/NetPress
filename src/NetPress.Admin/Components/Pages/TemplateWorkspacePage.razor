@@ -207,7 +207,10 @@
                 }
                 <th scope="row">
                   @TemplateTitle(entry)
-                  <code class="pg-template-workspace__path">@entry.File.Path</code>
+                  @if (!InSiteEditor)
+                  {
+                    <code class="pg-template-workspace__path">@entry.File.Path</code>
+                  }
                 </th>
                 @if (InSiteEditor && _showPreview)
                 {
@@ -219,7 +222,16 @@
                 }
                 @if (_showAuthor)
                 {
-                    <td>@SourceBadges(entry)</td>
+                  <td>
+                    @if (InSiteEditor)
+                    {
+                      @AuthorLabel(SourceKey(entry))
+                    }
+                    else
+                    {
+                      @SourceBadges(entry)
+                    }
+                  </td>
                 }
                 <td>@(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))</td>
               </tr>
@@ -242,12 +254,18 @@
               {
                 @Thumbnail(entry)
               }
-              <h2>@TemplateTitle(entry)</h2>
-              @DescriptionText(entry)
-              @if (_showAuthor || !InSiteEditor)
-              {
-                @FileDetails(entry)
-              }
+              <div class="pg-template-workspace__item-main">
+                <h2>@TemplateTitle(entry)</h2>
+                @DescriptionText(entry)
+                @if (!InSiteEditor)
+                {
+                  @FileDetails(entry)
+                }
+                else if (_showAuthor)
+                {
+                  <span class="pg-template-workspace__author"><span class="np-sr">@T["SiteEditor.Author"].Value</span>@AuthorLabel(SourceKey(entry))</span>
+                }
+              </div>
               @(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))
             </li>
           }

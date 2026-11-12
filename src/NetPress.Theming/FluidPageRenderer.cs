@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Assets;
 using NetPress.Comments;
@@ -15,6 +16,7 @@ using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Rendering;
@@ -134,12 +136,13 @@ public sealed class FluidPageRenderer : IPageRenderer
     {
         string html;
         var preview = http.Features.Get<ITemplatePreviewFeature>();
+        var editorCanvas = http.Features.Get<IContentEditorCanvasFeature>();
         if (request is CustomRequest && preview is not null &&
             !string.Equals(request.Route.Template, Path.GetFileNameWithoutExtension(preview.TemplatePath), StringComparison.Ordinal))
         {
             preview = null;
         }
-        var cache = preview is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
+        var cache = preview is null && editorCanvas is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
             ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
         try
         {
@@ -152,12 +155,20 @@ public sealed class FluidPageRenderer : IPageRenderer
                 var policyId = http.RequestServices.GetService<ISiteOptions>() is { } options
                     ? (await options.PrivacyAsync(cancellationToken)).PolicyPageId : null;
                 var privacyPolicy = request.Content is { Type: "page" } current && current.Id == policyId;
-                var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks, privacyPolicy);
-                var context = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy, cancellationToken);
+                var (context, content) = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy, cancellationToken);
                 using var writer = new StringWriter(CultureInfo.InvariantCulture);
-                var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;
+                var page = (PageContext)context.AmbientValues[PageContext.AmbientKey];
+                var pageAssets = page.Assets;
                 pageAssets.DeferOutput();
-                await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
+                if (editorCanvas is { ContentOnly: true } && content is not null)
+                {
+                    await RenderEditorDocumentAsync(http, writer, page, content);
+                }
+                else
+                {
+                    var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks, privacyPolicy);
+                    await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
+                }
                 html = pageAssets.CompleteOutput(MainContentLink.Bind(writer.ToString()));
                 cache?.Stage(http, request, _queue.Nonce, html);
             }
@@ -180,6 +191,33 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
 
         await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+    }
+
+    private async Task RenderEditorDocumentAsync(HttpContext http, TextWriter writer, PageContext page, ContentView content)
+    {
+        var title = content.Model.Title;
+        var untitled = string.IsNullOrWhiteSpace(title);
+        if (untitled)
+            title = (http.RequestServices.GetService<IStringLocalizer>() ?? I18n.Source)["CodeEditor.AddTitle"].Value;
+        var escapedTitle = WebUtility.HtmlEncode(title);
+        var locale = WebUtility.HtmlEncode(_site.Current.Locale);
+        var body = await content.BodyAsync(page, editorDocument: true);
+        writer.Write($$"""
+            <!doctype html><html lang="{{locale}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>{{escapedTitle}}</title><link rel="stylesheet" href="{{EditorStylesPipeline.RoutePath}}">
+            <style nonce="{{page.Assets.Nonce}}">
+            body.npe-canvas { margin: 0; padding: 0; }
+            .np-editor-document { padding: 4rem var(--npe-root-padding, 24px) 2rem; }
+            .np-editor-document > h1 { margin: 0 auto 1.5rem; max-width: var(--np-layout-content, 720px); overflow-wrap: anywhere; }
+            .np-editor-document > h1[data-placeholder] { opacity: .5; }
+            </style>
+            """);
+        page.Assets.WriteHead(writer);
+        writer.Write($"""
+            </head><body class="npe-canvas singular"><main class="np-editor-document">
+            <h1{(untitled ? " data-placeholder" : "")}>{escapedTitle}</h1>
+            <div class="np-post-content is-layout-constrained">{body.Value}</div></main></body></html>
+            """);
     }
 
     /// <summary>端点自己渲染的页面的请求上下文：没有主查询，只有模板名与数据。</summary>
@@ -263,7 +301,7 @@ public sealed class FluidPageRenderer : IPageRenderer
             $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
     }
 
-    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, long? policyId, bool privacyPolicy, CancellationToken cancellationToken)
+    private async Task<(TemplateContext Context, ContentView? Content)> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, long? policyId, bool privacyPolicy, CancellationToken cancellationToken)
     {
         var site = _site.Current;
         if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
@@ -436,7 +474,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
 
         context.AmbientValues[PageContext.AmbientKey] = page;
-        return context;
+        return (context, content);
     }
 
     /// <summary>查询串里的评论页码；没给或不合法为 0，交给讨论默认页设置。</summary>

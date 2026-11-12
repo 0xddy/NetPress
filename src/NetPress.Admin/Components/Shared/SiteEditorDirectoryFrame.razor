@@ -21,13 +21,15 @@
     </aside>
     <div class="pg-site-editor__directory">
       <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile" data-enhance-nav="false">@T["SiteEditor.GoToEditor"].Value</a>
-      <button type="button" class="pg-site-editor__mobile pg-site-editor__mobile-review" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
       @if (MobileCategories is { } categories)
       {
         <a href="@categories" class="pg-site-editor__mobile" data-enhance-nav="false">@T["PostTerms.Categories"].Value</a>
       }
       @ChildContent
     </div>
+    <footer class="pg-site-editor__mobile-footer">
+      <button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
+    </footer>
     @Canvas
   </div>
 }

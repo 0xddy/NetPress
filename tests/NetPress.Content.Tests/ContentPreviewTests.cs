@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
@@ -154,28 +156,51 @@ public sealed class ContentPreviewTests
         var users = await TestUsers.CreateAsync(site, Ct);
         const string title = "Canvas Protected Page";
         const string text = "站点画布里的口令页面正文";
+        const string nextPageText = "站点画布里的第二页正文";
+        var body = new BlockTree { Blocks = [BlockTree.Paragraph(text), new Block { Type = "core/nextpage" }, BlockTree.Paragraph(nextPageText)] };
         var created = await ApiClient.SendAsync(site, "POST", "/api/v1/content/page",
-            new { title, text, status = "published", password = "canvas-fixture" }, users.Editor, cancellationToken: Ct);
+            new { title, body, status = "published", password = "canvas-fixture" }, users.Editor, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         var page = ApiClient.Json(created);
         var id = page.GetProperty("id").GetInt64();
         var preview = ContentPreview.Path(id);
         var canvas = preview + "?editorCanvas=1";
+        var contentCanvas = canvas + "&contentOnly=1";
+        var permalink = page.GetProperty("url").GetString()!;
+        var publicCanvas = QueryHelpers.AddQueryString(QueryHelpers.AddQueryString(permalink, "editorCanvas", "1"), "contentOnly", "1");
 
-        foreach (var path in new[] { page.GetProperty("url").GetString()! + "?editorCanvas=1", preview })
+        foreach (var path in new[] { publicCanvas, preview, preview + "?contentOnly=1" })
         {
             var locked = await site.SendAsync(path, users.Editor, Ct);
             Assert.Equal(StatusCodes.Status200OK, locked.StatusCode);
             Assert.DoesNotContain(text, locked.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(nextPageText, locked.Body, StringComparison.Ordinal);
+            Assert.Contains("class=\"site-header\"", locked.Body, StringComparison.Ordinal);
         }
-        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(canvas, Ct)).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(canvas, users.Subscriber, Ct)).StatusCode);
-        AssertProtectedPage(await site.SendAsync(canvas, users.Editor, Ct), title, text);
+        foreach (var path in new[] { canvas, contentCanvas })
+        {
+            Assert.Equal(StatusCodes.Status401Unauthorized, (await site.SendAsync(path, Ct)).StatusCode);
+            Assert.Equal(StatusCodes.Status403Forbidden, (await site.SendAsync(path, users.Subscriber, Ct)).StatusCode);
+        }
+
+        var template = await site.SendAsync(canvas, users.Editor, Ct);
+        AssertProtectedPage(template, title, text);
+        Assert.Contains("class=\"site-header\"", template.Body, StringComparison.Ordinal);
+        Assert.Contains("class=\"site-footer\"", template.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(nextPageText, template.Body, StringComparison.Ordinal);
+
+        var document = await site.SendAsync(contentCanvas, users.Editor, Ct);
+        AssertProtectedPage(document, title, text);
+        Assert.Contains($"<p>{nextPageText}</p>", document.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/_np/editor/styles.css\"", document.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"site-header\"", document.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"site-footer\"", document.Body, StringComparison.Ordinal);
 
         var trashed = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/page/{id}",
             new { status = "trashed" }, users.Editor, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, trashed.StatusCode);
         Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync(canvas, users.Editor, Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.SendAsync(contentCanvas, users.Editor, Ct)).StatusCode);
     }
 
     private static void AssertProtectedPage(TestResponse response, string title, string text)

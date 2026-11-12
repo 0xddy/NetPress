@@ -12,6 +12,7 @@ using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Localization;
 using NetPress.Media;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
@@ -850,11 +851,13 @@ internal static partial class PostData
     /// <summary>显示标题先加原生密码/私密装饰，再交给现有标题钩子；不改变原始草稿。</summary>
     internal static string DisplayTitle(BlockRenderContext context, Content content)
     {
-        var translator = Translator(context.Services);
         var title = content.Title;
+        var translator = Translator(context.Services);
+        var editorTitle = content.Status == ContentStatus.Private &&
+            context.Services.GetService<IHttpContextAccessor>()?.HttpContext?.Features.Get<IContentEditorCanvasFeature>()?.ContentId == content.Id;
         if (!string.IsNullOrEmpty(content.Password) && content.Password != "0")
             title = translator["PostTitle.Protected", title].Value;
-        else if (content.Status == ContentStatus.Private)
+        else if (content.Status == ContentStatus.Private && !editorTitle)
             title = translator["PostTitle.Private", title].Value;
         return context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(content.Type), title, content.Ref) ?? title;
     }

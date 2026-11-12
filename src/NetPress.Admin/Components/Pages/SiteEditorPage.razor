@@ -16,6 +16,8 @@
 @inject IContentAuthorizer Authorizer
 @inject IContentStore Contents
 @inject ContentListService Lists
+@inject ContentTemplatePreferences TemplatePreferences
+@inject IPermalinkRouter Router
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
 
@@ -71,8 +73,10 @@
   </aside>
   @if (_model is { } directory)
   {
-    <button type="button" class="pg-site-editor__mobile pg-site-editor__mobile-review" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
     <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" CanChooseMedia="_canChooseMedia" Reading="_reading" SelectedPage="@_selectedPage" />
+    <footer class="pg-site-editor__mobile-footer">
+      <button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
+    </footer>
     @if (_pageCanvas is { } canvas)
     {
       <SiteEditorDirectoryCanvas PreviewUrl="@canvas" EditUrl="@_editHome" />
@@ -161,18 +165,21 @@
             if (_model is { } directoryModel && query.Text("view") is not ("grid" or "table"))
             {
                 var directory = query.With("pageId", null, resetPage: false);
+                var showTemplate = Shell.Descriptor.Theme is { } theme && await TemplatePreferences.ReadAsync(theme, "page", ct) == true;
                 _pageCanvas = "/";
                 if (!directoryModel.InTrash && long.TryParse(query.Text("pageId"), out var pageId) && pageId > 0 &&
                     await Contents.GetAsync(pageId, ct) is { Type: "page", Status: not ContentStatus.Trashed } page &&
                     await Authorizer.CanAsync(Admin.Principal, ContentOperation.Edit, page, ct))
                 {
                     _selectedPage = pageId;
-                    _pageCanvas = ContentPreview.Path(pageId) + "?editorCanvas=1";
+                    _pageCanvas = PageCanvasUrl(page, showTemplate);
                     _editHome = AdminPaths.SiteEditorPageEdit(pageId, query.ToString());
                 }
                 else
                 {
                     _editHome = await HomeEditAsync(directory, ct);
+                    if (_editHome is not null && _reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId is { } frontId)
+                        _pageCanvas = PageCanvasUrl(frontId, showTemplate);
                 }
             }
         }
@@ -183,6 +190,14 @@
         _context = await ModuleContext.WriteAsync(Admin, HttpContext, uri.AbsolutePath, Heading, RegistrySet.CorePluginId, ct);
         _ready = true;
     }
+
+    private string PageCanvasUrl(Content page, bool showTemplate) =>
+        showTemplate && _reading.FrontPage == FrontPageMode.Page && _reading.PostsPageId == page.Id && page.IsPublished
+            ? Router.PermalinkFor(page) ?? PageCanvasUrl(page.Id, showTemplate)
+            : PageCanvasUrl(page.Id, showTemplate);
+
+    private static string PageCanvasUrl(long pageId, bool showTemplate) =>
+        ContentPreview.Path(pageId) + (showTemplate ? "?editorCanvas=1" : "?editorCanvas=1&contentOnly=1");
 
     private async Task<string?> HomeEditAsync(string back, CancellationToken ct)
     {

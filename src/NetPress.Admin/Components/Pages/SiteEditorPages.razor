@@ -7,6 +7,9 @@
     IReadOnlyList<string> selectedStatuses = Model.Tabs.FirstOrDefault(static tab => tab.IsCurrent)?.Key is { } status
         ? [status] : Model.Query.Values("pageStatus");
     var selectedProperties = SelectedProperties;
+    var list = View == "list";
+    var listImage = list && selectedProperties.Any(static property => property.Name == "image");
+    var rowProperties = listImage ? selectedProperties.Where(static property => property.Name != "image") : selectedProperties;
     var orderedProperties = selectedProperties.Concat(AvailableProperties.Except(selectedProperties)).ToArray();
     var hasSelection = View != "list" && Model.Rows.Any(static row => row.CanEdit || row.CanDelete || row.CanPublish);
     var canPermanentlyDelete = Model.InTrash && Model.Rows.Any(static row => row.CanDelete);
@@ -18,7 +21,7 @@
          data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value">
   <header class="pg-site-editor__pages-header">
     <button type="button" class="pg-site-editor__mobile" data-site-sidebar-toggle aria-expanded="false"
-            aria-label="@T["SiteEditor.GoToEditor"].Value">☰</button>
+            aria-label="@T["SiteEditor.GoToEditor"].Value">‹</button>
     <h2 id="site-pages-title">@T["Linkoptions.Pages"].Value</h2>
     @if (Model.CanCreate)
     {
@@ -191,60 +194,73 @@
           <article role="row" class="pg-site-editor__row" data-page-id="@content.Id" data-page-version="@content.Version"
                    data-page-can-edit="@(row.CanEdit && !Model.InTrash ? "true" : null)" data-site-page-selected="@(selected ? "" : null)"
                    data-page-title="@content.Title" data-page-order="@content.SortOrder">
-            <div role="gridcell" class="pg-site-editor__title-cell">
-              @if (hasSelection && (row.CanDelete || row.CanEdit || row.CanPublish))
-              {
-                <input type="checkbox" value="@content.Id" data-site-select aria-label="@T["SiteEditor.SelectPage", title].Value"
-                       data-page-publish="@(row.CanPublish ? "" : null)" data-page-trash="@(!Model.InTrash && row.CanDelete ? "" : null)"
-                       data-page-restore="@(Model.InTrash && row.CanEdit ? "" : null)" data-page-delete="@(Model.InTrash && row.CanDelete ? "" : null)" />
-              }
-              @if (row.CanEdit && !Model.InTrash)
-              {
-                @if (View == "list")
-                {
-                  <a href="@SelectionLink(selected ? null : content.Id)" class="pg-site-editor__name" data-site-page-pick aria-current="@(selected ? "true" : null)">@title</a>
-                }
-                else
-                {
-                  <a href="@edit" class="pg-site-editor__name" data-enhance-nav="false">@title</a>
-                }
-              }
-              else
-              {
-                <span class="pg-site-editor__name">@title</span>
-              }
-              @if (Reading.FrontPage == FrontPageMode.Page && Reading.FrontPageId == content.Id)
-              {
-                <small class="pg-site-editor__badge">@T["SiteEditor.FrontPage"].Value</small>
-              }
-              @if (Reading.PostsPageId == content.Id)
-              {
-                <small class="pg-site-editor__badge">@T["SiteEditor.PostsPage"].Value</small>
-              }
-            </div>
-            @foreach (var (property, key) in selectedProperties)
+            @if (listImage)
             {
-              <div role="gridcell" class="pg-site-editor__property" data-property="@property">
-                <span>@T[key].Value</span>
-                @switch (property)
+              <div role="gridcell" class="pg-site-editor__list-thumbnail" data-property="image" aria-label="@T["PostSummary.FeaturedImage"].Value">
+                @if (row.Cells.GetValueOrDefault("site-image") is { } image)
                 {
-                  case "author": <text>@row.AuthorName</text> break;
-                  case "status": <text>@state</text> break;
-                  case "date": <time datetime="@row.Date.Time.ToString("O", CultureInfo.InvariantCulture)">@Clock.Brief(row.Date.Time)</time> break;
-                  case "slug": <text>@content.Slug</text> break;
-                  case "template": <text>@(content.Template ?? T["SiteEditor.DefaultTemplate"].Value)</text> break;
-                  case "discussion": <text>@T[content.CommentsOpen ? I18n.Mark("SiteEditor.Open") : I18n.Mark("SiteEditor.Closed")].Value</text> break;
-                  case "image":
-                    @if (row.Cells.GetValueOrDefault("site-image") is { } image)
-                    {
-                      <img class="pg-site-editor__property-image" src="@image" alt="" loading="lazy" />
-                    }
-                    break;
-                  case "parent": <text>@row.Cells.GetValueOrDefault("site-parent")</text> break;
-                  case "notes": <text>@row.Cells.GetValueOrDefault("site-notes")</text> break;
+                  <img src="@image" alt="" loading="lazy" />
                 }
               </div>
             }
+            <div class="pg-site-editor__row-summary" role="presentation">
+              <div role="gridcell" class="pg-site-editor__title-cell">
+                @if (hasSelection && (row.CanDelete || row.CanEdit || row.CanPublish))
+                {
+                  <input type="checkbox" value="@content.Id" data-site-select aria-label="@T["SiteEditor.SelectPage", title].Value"
+                         data-page-publish="@(row.CanPublish ? "" : null)" data-page-trash="@(!Model.InTrash && row.CanDelete ? "" : null)"
+                         data-page-restore="@(Model.InTrash && row.CanEdit ? "" : null)" data-page-delete="@(Model.InTrash && row.CanDelete ? "" : null)" />
+                }
+                @if (row.CanEdit && !Model.InTrash)
+                {
+                  @if (list)
+                  {
+                    <a href="@SelectionLink(selected ? null : content.Id)" class="pg-site-editor__name" data-site-page-pick aria-current="@(selected ? "true" : null)">@title</a>
+                  }
+                  else
+                  {
+                    <a href="@edit" class="pg-site-editor__name" data-enhance-nav="false">@title</a>
+                  }
+                }
+                else
+                {
+                  <span class="pg-site-editor__name">@title</span>
+                }
+                @if (Reading.FrontPage == FrontPageMode.Page && Reading.FrontPageId == content.Id)
+                {
+                  <small class="pg-site-editor__badge">@T["SiteEditor.FrontPage"].Value</small>
+                }
+                @if (Reading.PostsPageId == content.Id)
+                {
+                  <small class="pg-site-editor__badge">@T["SiteEditor.PostsPage"].Value</small>
+                }
+              </div>
+              <div class="pg-site-editor__row-properties" role="presentation">
+                @foreach (var (property, key) in rowProperties)
+                {
+                  <div role="gridcell" class="pg-site-editor__property" data-property="@property">
+                    <span class="@(list ? "np-sr" : null)">@T[key].Value</span>
+                    @switch (property)
+                    {
+                      case "author": <text>@row.AuthorName</text> break;
+                      case "status": <text>@state</text> break;
+                      case "date": <time datetime="@row.Date.Time.ToString("O", CultureInfo.InvariantCulture)">@Clock.Brief(row.Date.Time)</time> break;
+                      case "slug": <text>@content.Slug</text> break;
+                      case "template": <text>@(content.Template ?? T["SiteEditor.DefaultTemplate"].Value)</text> break;
+                      case "discussion": <text>@T[content.CommentsOpen ? I18n.Mark("SiteEditor.Open") : I18n.Mark("SiteEditor.Closed")].Value</text> break;
+                      case "image":
+                        @if (row.Cells.GetValueOrDefault("site-image") is { } image)
+                        {
+                          <img class="pg-site-editor__property-image" src="@image" alt="" loading="lazy" />
+                        }
+                        break;
+                      case "parent": <text>@row.Cells.GetValueOrDefault("site-parent")</text> break;
+                      case "notes": <text>@row.Cells.GetValueOrDefault("site-notes")</text> break;
+                    }
+                  </div>
+                }
+              </div>
+            </div>
             <div role="gridcell" class="pg-site-editor__actions">
               @if (row.CanEdit && !Model.InTrash)
               {
@@ -366,7 +382,8 @@
             var available = AvailableProperties;
             if (choices.Count == 0)
             {
-                return [.. available.Where(property => property.Name is "author" or "status" || View == "table" && property.Name == "date")];
+                return [.. available.Where(property => property.Name is "author" or "status"
+                    || View == "table" && property.Name == "date" || View == "list" && property.Name == "image")];
             }
 
             var byName = available.ToDictionary(static property => property.Name, StringComparer.Ordinal);

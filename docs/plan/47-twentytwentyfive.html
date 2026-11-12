@@ -1942,4 +1942,14 @@
 </tbody></table>
 <p>两站 1440／390px 共 12 对目录布局、4 对进入块画布与返回、4 对独立浏览器视图读回。确认写入含 4 次页面永久删除、4 次模板改名、4 次模板恢复和 8 项批量模板删除。所有临时内容、模板、阅读设置与原版视图偏好均已清理或恢复。Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。JS 语法、格式、原文清单、CLI、首页和健康检查通过。G 盘记录 <code>w159-native-source.txt</code>、<code>w159-freeze.json</code>、<code>w159-accepted.json</code> 和 <code>w159-verification.json</code>。</p>
 <p>截图复核记录了下一批视觉差异。本站 390／782px 页面目录的禁用「已保存」按钮仍占栅格行，空白高度随列表变化，未筛选时测得 308.25px。手机模板目录也显示禁用按钮。模板列表额外显示文件路径和覆盖标签，所选页面预览在本站带完整页眉页脚，原版同夹具显示标题和正文。保留 <code>w159-mobile-shell.json</code> 和两宽 <code>w159-{wp,np}-{pages,templates}-*.jpg</code>，接续核对行密度和预览上下文后统一处理。</p>
+<h2 id="site-directory-layout-and-page-preview">TT5-W160 目录布局和页面画布的渲染模式</h2>
+<p>基准 <code>7bd55fe6</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）与本站二〇二五 1.0.28（基线 5435，验收 5436）。核读安装版 <code>edit-site.js:17087–17250,21627–21717,60525–60610</code>、<code>editor.js:8275–8304,77767,95059–95118</code>、<code>core-data.js:17093–17147</code> 和 <code>edit-site/style.css:1435–1457,1620–1640</code>。两种账号偏好下采集画布 DOM，四档宽度测量目录和底部状态后冻结。</p>
+<table><thead><tr><th>范围</th><th>修复和核对</th></tr></thead><tbody>
+<tr><td>W160-A 窄屏外壳</td><td>页面和模板目录在 782px 及以下把返回入口放进顶部深色栏，「已保存」和待保存确认入口位于底部。用暂存更改夹具验证按钮启用、打开对话框并调用保存回调。783px 切换到桌面预览。</td></tr>
+<tr><td>W160-B 目录行</td><td>页面列表显示 48px 媒体位，作者和状态位于标题下，窄屏可以从每一行进入编辑。模板目录采用分隔线和右侧操作，三种布局显示面向作者的信息。文件路径和来源标签可在独立源码工作区查看。</td></tr>
+<tr><td>W160-C 页面画布</td><td>目录读取当前主题、账号和页面类型的模板显示偏好。默认只显示标题和正文区块。显示模板时，静态首页和指定模板使用主题解析，文章页使用站点的文章归档。最新文章首页显示主题。草稿、私密和密码页走逐条编辑授权，普通访客和普通预览仍按原有授权与密码处理。</td></tr>
+</tbody></table>
+<p>页面与模板的列表、网格和表格共核对 16 对宽度／布局状态，页面画布核对 17 对上下文／模式组合。1440px 正文标题使用主题的 645px 内容宽度。手机端从真实块画布修改草稿标题，回到目录的底部入口保存后读回新值。两宽复验四次编辑器往返与视图偏好、永久删除、模板改名、恢复、批量删除及版本冲突。</p>
+<p>Debug／Release 最终构建零警告，两配置各核验 853 项通过、59 项按条件跳过。Release 的翻译提取清单更新后通过 CLI 复验，Debug 的临时目录锁在隔离目录重跑通过。格式、CLI、首页和健康检查通过。</p>
+<p>G 盘证据 <code>w160-native-source-sha256.txt</code>、<code>w160-baseline.json</code>、<code>w160-reference.json</code>、<code>w160-freeze.json</code>、<code>w160-accepted.json</code>、<code>w160-real-save.json</code>、<code>w160-verification.json</code> 及两端截图。</p>
 </article></main></body></html>
