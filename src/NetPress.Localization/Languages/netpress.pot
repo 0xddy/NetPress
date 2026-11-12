@@ -3061,15 +3061,15 @@ msgstr ""
 msgid "BreadcrumbsBlock.Title"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:621
+#: client/editor/src/inspector/supports.tsx:618
 msgid "Button.DefaultA"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:615
+#: client/editor/src/inspector/supports.tsx:612
 msgid "Button.ElementHelpA"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:614
+#: client/editor/src/inspector/supports.tsx:611
 msgid "Button.ElementHelpButton"
 msgstr ""
 
@@ -6528,7 +6528,7 @@ msgid "Cover.FullHeight"
 msgstr ""
 
 #: client/editor/src/inspector/supports.tsx:573
-#: client/editor/src/inspector/supports.tsx:611
+#: client/editor/src/inspector/supports.tsx:608
 msgid "Cover.HTMLElement"
 msgstr ""
 
@@ -15903,7 +15903,6 @@ msgstr ""
 msgid "NpText.ShowOrHidePanel"
 msgstr ""
 
-#: src/NetPress.Theming/core/internal/block-document.liquid:10
 #: src/NetPress.UI/NpText.cs:35
 msgid "NpText.SkipToMainContent"
 msgstr ""
@@ -19696,8 +19695,8 @@ msgstr ""
 msgid "QueryPanel.AZ"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:760
-#: client/editor/src/inspector/supports.tsx:598
+#: client/editor/src/inspector/query/QueryPanel.tsx:758
+#: client/editor/src/inspector/supports.tsx:595
 msgid "QueryPanel.AdditionalCSSClassEs"
 msgstr ""
 
@@ -19897,8 +19896,8 @@ msgstr ""
 msgid "QueryPanel.SelectTheTypeOfContentToDisplayPostsPagesOr"
 msgstr ""
 
-#: client/editor/src/inspector/query/QueryPanel.tsx:762
-#: client/editor/src/inspector/supports.tsx:599
+#: client/editor/src/inspector/query/QueryPanel.tsx:760
+#: client/editor/src/inspector/supports.tsx:596
 msgid "QueryPanel.SeparateMultipleClassesWithSpaces"
 msgstr ""
 
@@ -21829,7 +21828,7 @@ msgstr ""
 msgid "Separator.Current"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:648
+#: client/editor/src/inspector/supports.tsx:645
 msgid "Separator.DefaultHR"
 msgstr ""
 
@@ -21838,13 +21837,13 @@ msgstr ""
 msgid "Separator.Dots"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:643
+#: client/editor/src/inspector/supports.tsx:640
 #: client/editor/src/schema/definitions.ts:1264
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:473
 msgid "Separator.Element"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:644
+#: client/editor/src/inspector/supports.tsx:641
 msgid "Separator.ElementHelp"
 msgstr ""
 
@@ -23825,7 +23824,7 @@ msgstr ""
 msgid "Supports.Background"
 msgstr ""
 
-#: client/editor/src/inspector/supports.tsx:589
+#: client/editor/src/inspector/supports.tsx:588
 msgid "Supports.EnterAWordOrTwoWithoutSpacesToCreateA"
 msgstr ""
 

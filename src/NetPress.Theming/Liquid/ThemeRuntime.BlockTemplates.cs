@@ -36,7 +36,8 @@ public sealed partial class ThemeRuntime
             throw new InvalidOperationException("Block templates require the block renderer.");
         var content = page.Request?.Content;
         var options = BlockContexts.For(content?.Ref, page, model: content);
-        var tt5Frame = document.Frame == VisualTemplateFormat.TwentyTwentyFiveFrame && Theme?.Id == VisualTemplateFormat.TwentyTwentyFiveFrame;
+        var tt5Theme = Theme?.Id == VisualTemplateFormat.TwentyTwentyFiveFrame;
+        var tt5Frame = tt5Theme && document.Frame == VisualTemplateFormat.TwentyTwentyFiveFrame;
         var names = tree.Flatten().Where(static block => block.Type == "core/template-part")
             .Select(static block => block.GetString("slug")).OfType<string>().ToHashSet(StringComparer.Ordinal);
         if (names.Count != 0)
@@ -51,6 +52,8 @@ public sealed partial class ThemeRuntime
         }
         var body = await renderer.RenderAsync(tree, options, cancellationToken).ConfigureAwait(false);
         context.SetValue("np_block_template_body", body);
+        if (tt5Theme)
+            context.SetValue("np_tt5_skip_link_label", Translate("跳到主内容"));
         context.SetValue("np_tt5_block_frame", tt5Frame);
         await Renderer.RenderViewAsync(writer, "internal/block-document.liquid", context).ConfigureAwait(false);
     }

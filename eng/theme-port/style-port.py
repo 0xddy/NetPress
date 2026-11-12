@@ -502,9 +502,9 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
 body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
-:where(.site-header,.site-footer,#main){width:100%;max-width:none}
-#main{margin-block-start:0}
-#main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+:where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
+:is(#main,.np-template-main){margin-block-start:0}
+:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
 .np-block-table{box-sizing:content-box}
@@ -525,8 +525,9 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 .np-block-code>code{display:block;margin:0;padding:0;background:none;font:inherit;overflow-wrap:break-word;white-space:break-spaces;direction:ltr;text-align:initial}
 ul.is-style-checkmark-list{list-style-type:"\u2713"}
 ul.is-style-checkmark-list li{padding-inline-start:1ch}
-.skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
+.skip-link{position:absolute;margin:-1px;border:0;word-wrap:normal;word-break:normal}
+.skip-link:not(:focus){width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+.skip-link:focus{display:block;inset-block-start:5px;inset-inline-start:5px;z-index:100000;padding:15px 23px 14px;background:#eee;color:#444;font-size:1em;line-height:normal;text-decoration:none}
 .np-navigation__list>.np-navigation-item>.np-navigation-item__content{display:block}
 /* 桌面独立子菜单箭头按原版图标宽度占位。 */
 @media(min-width:600px){
@@ -549,7 +550,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.25",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.26",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -602,12 +603,12 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
 body{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
-.np-twentytwentyfive>#main>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+.np-twentytwentyfive>:is(#main,.np-template-main)>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
 /* 将 body 的横向留白移到地标内部，大标题组的底边也延伸至视口边缘。 */
 .np-twentytwentyfive>:is(.site-header,.site-footer),
 .np-twentytwentyfive>.site-header>.np-region-header-large-title>.np-group:not(.alignfull,.np-has-inline-padding):has(>.alignwide>.is-tt5-large-site-title),
-.np-twentytwentyfive>#main>:is(header,footer).np-group:not(.alignfull,.np-has-inline-padding,.is-tt5-left-header,.is-tt5-offset-header,.is-tt5-news-search-header){
+.np-twentytwentyfive>:is(#main,.np-template-main)>:is(header,footer).np-group:not(.alignfull,.np-has-inline-padding,.is-tt5-left-header,.is-tt5-offset-header,.is-tt5-news-search-header){
   width:calc(100% + var(--np-spacing-50) * 2);
   max-width:none;
   margin-inline:calc(var(--np-spacing-50) * -1);
@@ -621,66 +622,66 @@ body{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 }
 .np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
 /* 列表页的页眉内组和主容器承接全局留白。 */
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout:not(.alignfull){
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout:not(.alignfull){
   width:calc(100% + var(--np-spacing-50) * 2);
   max-width:none;
   margin-inline:calc(var(--np-spacing-50) * -1);
 }
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
 /* 普通新闻的全宽组跨出主容器留白；新闻网格由流式主容器的直属组各自留白。 */
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main)>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding)>.np-group.alignfull.is-layout-constrained{
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding)>.np-group.alignfull.is-layout-constrained{
   --np-parent-padding-left:var(--np-spacing-50);
   --np-parent-padding-right:var(--np-spacing-50);
 }
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main)>main.is-tt5-news-layout.is-layout-constrained>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
-:where(.np-twentytwentyfive.home>#main)>main.is-tt5-news-layout.is-layout-flow>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
-:where(.np-twentytwentyfive.home>#main)>main.is-tt5-news-layout.is-layout-flow>.np-group.alignwide.is-layout-constrained{max-width:none}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-constrained>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
+:where(.np-twentytwentyfive.home>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-flow>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+:where(.np-twentytwentyfive.home>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-flow>.np-group.alignwide.is-layout-constrained{max-width:none}
 /* 补齐页眉后的根间距，侧栏与网格的显式零值仍由区块自身提供。 */
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main)>main.is-tt5-news-layout:where(:not([class*="has-margin-top-"])),
-main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout:where(:not([class*="has-margin-top-"])),
+main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search-header+main:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 全宽查询和文章正文跨出父容器留白，约束组与正文在各自内部留白。 */
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull,
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding)>.np-post-content.alignfull.is-layout-constrained{
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull,
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding)>.np-post-content.alignfull.is-layout-constrained{
   --np-parent-padding-left:var(--np-spacing-50);
   --np-parent-padding-right:var(--np-spacing-50);
 }
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-group.is-layout-constrained:not(.np-has-inline-padding),
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained>.np-post-content.alignfull.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-group.is-layout-constrained:not(.np-has-inline-padding),
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained>.np-post-content.alignfull.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
 /* 流式查询不限制宽对齐分页外组，宽度由内层分页控制。 */
-.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull.is-layout-flow>.np-group.alignwide.is-layout-constrained:not(.np-has-inline-padding){max-width:none}
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.np-group.is-layout-constrained:has(>.np-query))+footer:where(:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout)~footer:where(:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search,.error404)>#main>.is-tt5-vertical-layout)+footer:where(:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive.error404>#main:has(>main.np-group))+footer:where(.site-footer:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main:has(>main.np-group.is-layout-constrained>.np-query))+footer:where(.site-footer:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull.is-layout-flow>.np-group.alignwide.is-layout-constrained:not(.np-has-inline-padding){max-width:none}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:has(>.np-query))+footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout)~footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search,.error404)>:is(#main,.np-template-main)>.is-tt5-vertical-layout)+footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.error404>:is(#main,.np-template-main):has(>main.np-group))+footer:where(.site-footer:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main):has(>main.np-group.is-layout-constrained>.np-query))+footer:where(.site-footer:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 单篇的主地标铺满视口，约束组在内部承接全局留白。 */
-:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright)),
-:where(.np-twentytwentyfive.error404>#main)>main.np-group:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.aligncenter)){
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignleft,.alignright)),
+:where(.np-twentytwentyfive.error404>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.aligncenter)){
   width:calc(100% + var(--np-spacing-50) * 2);
   max-width:none;
   margin-inline:calc(var(--np-spacing-50) * -1);
 }
-:where(.np-twentytwentyfive.singular>#main)>main.np-group:where(:not(.alignfull,.alignleft,.alignright,.np-has-inline-padding)),
-:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained)> .alignfull.is-layout-constrained:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
-:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull,.np-has-inline-padding))> :is(.alignfull.is-layout-constrained,.np-post-content.alignfull),
-:where(.np-twentytwentyfive.singular>#main>main.is-layout-constrained:not(.alignfull)>.alignfull.is-layout-constrained:not(.np-has-inline-padding))>.alignfull.is-layout-constrained{
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignleft,.alignright,.np-has-inline-padding)),
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained)> .alignfull.is-layout-constrained:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained:not(.alignfull,.np-has-inline-padding))> :is(.alignfull.is-layout-constrained,.np-post-content.alignfull),
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained:not(.alignfull)>.alignfull.is-layout-constrained:not(.np-has-inline-padding))>.alignfull.is-layout-constrained{
   --np-parent-padding-left:var(--np-spacing-50);
   --np-parent-padding-right:var(--np-spacing-50);
 }
-:where(.np-twentytwentyfive.singular>#main>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))> .np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding)),
-:where(.np-twentytwentyfive.singular>#main>main.is-layout-flow.alignwide:not(.np-has-inline-padding))>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding)){
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))> .np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding)),
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow.alignwide:not(.np-has-inline-padding))>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding)){
   max-width:none;
   margin-inline:calc(var(--np-spacing-50) * -1);
   padding-inline:var(--np-spacing-50);
 }
 /* 新闻页眉及原版页脚部件的根间距，摄影和纯文本的独立间隔块保留。 */
-:where(.np-twentytwentyfive.singular>#main>header:has(.is-tt5-large-site-title))+main:where(:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive.singular>#main>:is(main,.is-tt5-vertical-layout))+footer:where(:not([class*="has-margin-top-"])),
-:where(.np-twentytwentyfive.singular>#main:has(>main.np-group))+footer.site-footer:where(:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>header:has(.is-tt5-large-site-title))+main:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>:is(main,.is-tt5-vertical-layout))+footer:where(:not([class*="has-margin-top-"])),
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main):has(>main.np-group))+footer.site-footer:where(:not([class*="has-margin-top-"])){margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 单篇与查询中的文章正文图像遵循原版流式间距。 */
 :where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive main .np-query .np-post-content:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not(:first-child,[class*="has-margin-top-"])){margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))}
 :where(.np-twentytwentyfive.singular main :is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive.singular main:is(.is-layout-flow,.is-layout-constrained),.np-twentytwentyfive main .np-query .np-post-content:is(.is-layout-flow,.is-layout-constrained))>figure:is(.np-image,.np-post-featured-image):where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
@@ -716,22 +717,22 @@ main:where(.np-twentytwentyfive>#main>.is-tt5-news-search-header+main:not([class
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
 .np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
-.np-twentytwentyfive.error404>#main>main.np-group,
-.np-twentytwentyfive>#main>:is(.is-tt5-left-header,.is-tt5-offset-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
+.np-twentytwentyfive.error404>:is(#main,.np-template-main)>main.np-group,
+.np-twentytwentyfive>:is(#main,.np-template-main)>:is(.is-tt5-left-header,.is-tt5-offset-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 默认和纵向 404 的插图外不额外留白，列之间的距离由列间距控制。 */
-.np-twentytwentyfive.error404>#main main.np-group>.np-group>.np-columns>.np-column>figure.np-image{margin-block-end:0}
+.np-twentytwentyfive.error404>:is(#main,.np-template-main) main.np-group>.np-group>.np-columns>.np-column>figure.np-image{margin-block-end:0}
 /* 404 插图的实际尺寸为 1048×1342，延迟解码时也为插图保留空间。 */
-.np-twentytwentyfive.error404>#main img[src$="/images/404-image.webp"]{inline-size:min(100%,1048px);aspect-ratio:524/671}
+.np-twentytwentyfive.error404>:is(#main,.np-template-main) img[src$="/images/404-image.webp"]{inline-size:min(100%,1048px);aspect-ratio:524/671}
 /* 摄影网格、新闻头条和纵向列表的直属特色图保留底边距，新闻嵌套特色图由父布局控制。 */
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main main .np-post-template.is-layout-grid>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout .np-post-template>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>.is-tt5-vertical-layout main .np-post-template>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:1em}
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>main.is-tt5-news-layout .np-post-template>li :is(.is-layout-constrained,.is-layout-flow))>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
-:where(.np-twentytwentyfive.search>#main:has(>.is-tt5-news-search-header)>main:not(.is-tt5-news-layout) .np-post-template) .np-post-featured-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main) main .np-post-template.is-layout-grid>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout .np-post-template>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>.is-tt5-vertical-layout main .np-post-template>li)>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:1em}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout .np-post-template>li :is(.is-layout-constrained,.is-layout-flow))>.np-post-featured-image:where(:not([class*="has-margin-bottom-"])),
+:where(.np-twentytwentyfive.search>:is(#main,.np-template-main):has(>.is-tt5-news-search-header)>main:not(.is-tt5-news-layout) .np-post-template) .np-post-featured-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 /* 新闻归档、搜索和纵向列表沿用原版分栏后的流式间距。 */
-:where(.np-twentytwentyfive:is(.archive,.search)>#main>main.is-tt5-news-layout .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])),
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>.is-tt5-vertical-layout main .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])){margin-block-end:1.75em}
-:where(.np-twentytwentyfive:is(.home,.archive,.search)>#main>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image) img{inline-size:100%}
+:where(.np-twentytwentyfive:is(.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])),
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>.is-tt5-vertical-layout main .np-post-template>li)>.np-columns:where(:not([class*="has-margin-bottom-"])){margin-block-end:1.75em}
+:where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>.is-tt5-vertical-layout main .np-post-template>li>.np-post-featured-image) img{inline-size:100%}
 """ + SEARCH_CSS.replace(".np-block-search", ".np-twentytwentyfive .np-block-search") + """/* 仅给已展开的导航淡入；可见性和焦点仍由导航运行时管理。 */
 @media(prefers-reduced-motion:no-preference){
 	.np-twentytwentyfive .np-navigation:is([data-np-overlay="mobile"],[data-np-overlay="always"])>.np-navigation__dialog[open]:not(:has(>.np-navigation__overlay-content)){animation:tt5-navigation-fade-in 100ms ease-out}

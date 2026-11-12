@@ -16,7 +16,7 @@ import {
   ToggleGroupControl,
 } from "../../app/sidebar/controls/controls";
 import type { BlockDefinition } from "../../schema/definitions";
-import { isAnchor, supportsClassName } from "../../schema/supports";
+import { normalizeAnchor, supportsClassName } from "../../schema/supports";
 import type { EditorStore } from "../../ui/store";
 import { SupportsPanels } from "../supports";
 import { bindingsOf } from "../../bindings/service";
@@ -750,9 +750,7 @@ export function QueryPanel({
                   <TextControl
                     label={__("QueryPanel.HTMLAnchor")}
                     value={text("anchor")}
-                    onChange={(value) =>
-                      onChange({ anchor: value === "" || isAnchor(value) ? value || null : null })
-                    }
+                    onChange={(value) => onChange({ anchor: normalizeAnchor(value) })}
                   />
                 )}
                 {supportsClassName(definition) && (

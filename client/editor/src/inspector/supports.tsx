@@ -14,7 +14,7 @@ import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useContext } from "preact/hooks";
 import { AppContext } from "../app/services";
 import type { BlockDefinition } from "../schema/definitions";
-import { isAnchor, supportsClassName } from "../schema/supports";
+import { normalizeAnchor, supportsClassName } from "../schema/supports";
 import { PADDING_ATTRIBUTES, SPACING_SIDES } from "../schema/spacing";
 import { Icon } from "../ui/icon";
 import { ColorControl, SelectControl, TextControl } from "./controls";
@@ -585,11 +585,8 @@ export function SupportsPanels({
               id={`${prefix}-anchor`}
               label={__("QueryPanel.HTMLAnchor")}
               value={text(node, "anchor")}
-              pattern="^[A-Za-z][A-Za-z0-9_-]*$"
               help={__("Supports.EnterAWordOrTwoWithoutSpacesToCreateA")}
-              onChange={(value) =>
-                onChange("anchor", value === "" || isAnchor(value) ? value || null : null)
-              }
+              onChange={(value) => onChange("anchor", normalizeAnchor(value))}
             />
           )}
           {supportsClassName(definition) && (

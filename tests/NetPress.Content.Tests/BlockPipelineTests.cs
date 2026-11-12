@@ -215,7 +215,7 @@ public sealed class BlockPipelineTests
         var boxed = BlockTree.Parse("""
             { "v": 1, "blocks": [
               { "id": "b1", "type": "acme/boxed", "attrs": { "align": "wide", "backgroundColor": "primary", "textColor": "base", "padding": "40", "marginTop": "20", "marginBottom": "20", "anchor": "top", "className": "x  y", "style": "rounded" } },
-              { "id": "b2", "type": "acme/boxed", "attrs": { "align": "left", "backgroundColor": "bad value", "anchor": "1no", "style": "unregistered" } },
+              { "id": "b2", "type": "acme/boxed", "attrs": { "align": "left", "backgroundColor": "bad value", "anchor": "bad#anchor", "style": "unregistered" } },
               { "id": "b3", "type": "acme/boxed" }
             ] }
             """);
@@ -223,7 +223,7 @@ public sealed class BlockPipelineTests
         var lines = (await renderer.RenderAsync(boxed, cancellationToken: Ct)).Value.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         // 全部合法：顺序固定，marginBottom 没声明支持就不出
         Assert.Equal("<div class=\"acme-box alignwide has-background has-primary-background-color has-text-color has-base-color has-padding-40 has-margin-top-20 is-style-rounded x y\" id=\"top\">框</div>", lines[0]);
-        // 不在声明里的对齐、带空格的槽名、数字开头的锚点、没登记的样式都被丢掉
+        // 不在声明里的对齐、带空格的槽名、带片段分隔符的锚点、没登记的样式都被丢掉
         Assert.Equal("<div class=\"acme-box\">框</div>", lines[1]);
         Assert.Equal("<div class=\"acme-box\">框</div>", lines[2]);
 

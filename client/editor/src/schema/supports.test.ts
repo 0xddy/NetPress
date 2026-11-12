@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CORE_BLOCKS, indexDefinitions, type BlockDefinition } from "../schema/definitions";
 import { buildSchema, nodeName } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
-import { isAnchor, isClassName, supportAttributes, wrapperAttrs } from "./supports";
+import { isAnchor, isClassName, normalizeAnchor, supportAttributes, wrapperAttrs } from "./supports";
 import { viewportStyleCss } from "./viewport-css";
 import { projectViewportStyles } from "./viewport-styles";
 import { layoutStyle } from "./layout";
@@ -351,7 +351,7 @@ describe("supports 的隐含属性", () => {
       id: "intro",
       style: null,
     });
-    expect(wrapperAttrs(group, { align: "left", style: "unknown", anchor: "1abc" })).toEqual({
+    expect(wrapperAttrs(group, { align: "left", style: "unknown", anchor: "1#abc" })).toEqual({
       class: null,
       id: null,
       style: null,
@@ -367,7 +367,7 @@ describe("supports 的隐含属性", () => {
         {
           id: "g",
           type: "core/group",
-          attrs: { backgroundColor: "primary", anchor: "intro", style: "boxed" },
+          attrs: { backgroundColor: "primary", anchor: "2026概览", style: "boxed" },
           children: [{ id: "p", type: "core/paragraph", attrs: { text: "里面" } }],
         },
       ],
@@ -385,13 +385,20 @@ describe("supports 的隐含属性", () => {
     ];
     expect(spec[1]).toMatchObject({
       class: "npe-group np-group has-background has-primary-background-color is-style-boxed",
-      id: "intro",
+      id: "2026概览",
     });
   });
 
-  it("锚点与类名的校验", () => {
+  it("锚点的校验和规范化与类名的校验", () => {
     expect(isAnchor("intro-1")).toBe(true);
-    expect(isAnchor("1intro")).toBe(false);
+    expect(isAnchor("123")).toBe(true);
+    expect(isAnchor("概览")).toBe(true);
+    expect(isAnchor("")).toBe(false);
+    expect(isAnchor("目录 章节")).toBe(false);
+    expect(isAnchor("目录#章节")).toBe(false);
+    expect(isAnchor("目录\u007F章节")).toBe(false);
+    expect(normalizeAnchor("2026 目录#第\u007F一章")).toBe("2026-目录-第-一章");
+    expect(normalizeAnchor("")).toBeNull();
     expect(isClassName("a b-c _d")).toBe(true);
     expect(isClassName("9a")).toBe(false);
   });

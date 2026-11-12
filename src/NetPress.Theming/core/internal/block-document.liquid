@@ -6,8 +6,10 @@
   {% head %}
 </head>
 <body class="{{ request.body_class }}{% if np_tt5_block_frame %} np-twentytwentyfive{% endif %}">
+  {% if np_tt5_skip_link_label %}
+    <a class="skip-link" data-np-skip-link href="#main">{{ np_tt5_skip_link_label }}</a>
+  {% endif %}
   {% if np_tt5_block_frame %}
-    <a class="skip-link" href="#main">{{ 'NpText.SkipToMainContent' | t }}</a>
     {{ np_block_template_body }}
   {% else %}
     <div class="np-site-blocks">{{ np_block_template_body }}</div>

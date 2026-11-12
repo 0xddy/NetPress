@@ -26,11 +26,16 @@ import { viewportStyleClass } from "./viewport-css";
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const CLASS_TOKEN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const ANCHOR = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const INVALID_ANCHOR_CHARACTER = /[\s#\p{Cc}]/u;
 
 /** 锚点合法吗（页内链接用的 id）。 */
 export function isAnchor(value: string): boolean {
-  return ANCHOR.test(value);
+  return value.length > 0 && !INVALID_ANCHOR_CHARACTER.test(value);
+}
+
+/** 将输入中的空白、片段分隔符和控制字符改为连字符。 */
+export function normalizeAnchor(value: string): string | null {
+  return value.replace(/[\s#\p{Cc}]/gu, "-") || null;
 }
 
 /** 自定义类合法吗（空格分开的 token）。 */
@@ -142,7 +147,7 @@ export function wrapperAttrs(
   if (viewport) classes.push(viewport);
   if (supportsElements && elementTextColor(attrs.elements, "link")) classes.push("has-link-color");
   const anchor = text(attrs, "anchor");
-  const id = supports?.anchor && anchor && ANCHOR.test(anchor) ? anchor : null;
+  const id = supports?.anchor && anchor && isAnchor(anchor) ? anchor : null;
   return {
     class: classes.length > 0 ? classes.join(" ") : null,
     id,

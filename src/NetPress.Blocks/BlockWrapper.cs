@@ -168,6 +168,6 @@ public static partial class BlockWrapper
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_-]*$")]
     private static partial Regex ClassToken();
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]*$")]
+    [GeneratedRegex(@"\A[^\s#\p{Cc}\uFEFF]+\z")]
     private static partial Regex Anchor();
 }

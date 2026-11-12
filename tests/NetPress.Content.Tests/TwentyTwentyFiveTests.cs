@@ -1,4 +1,7 @@
 using System.Text.Json;
+using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
@@ -100,6 +103,96 @@ public sealed class TwentyTwentyFiveTests
         {
             Body = new BlockTree { Blocks = [.. document.Body.Blocks, .. BlockTree.FromText(marker).Blocks] },
         };
+    }
+
+    /// <summary>访客的跳过链接始终指向可聚焦的正文地标，并随模板发布更新。</summary>
+    [Fact]
+    public async Task 跳过链接随公开模板的正文地标更新()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, Theme, SiteFactory.BundledThemesPath, Ct);
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        const string slug = "skip-link-page";
+        const string bodyText = "跳过链接测试正文";
+        var page = await services.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("page")
+        {
+            Title = "跳过链接测试页",
+            Slug = slug,
+            Status = ContentStatus.Published,
+            Body = BlockTree.FromText(bodyText),
+        }, Ct);
+        Assert.NotNull(page.Content);
+
+        var parser = new HtmlParser();
+        using (var document = await ReadPageAsync())
+            Assert.Contains(bodyText, AssertSkipTarget(document).TextContent, StringComparison.Ordinal);
+
+        var templates = services.GetRequiredService<ITemplateOverrideStore>();
+        const string path = "templates/single-page.json";
+        const string authorAnchor = "阅读正文";
+        Assert.False((await templates.SaveAsync(Theme, path, Template("main", authorAnchor), Ct)).Vetoed);
+        using (var document = await ReadPageAsync())
+        {
+            var main = AssertSkipTarget(document);
+            Assert.Equal(authorAnchor, main.Id);
+            Assert.Contains(bodyText, main.TextContent, StringComparison.Ordinal);
+        }
+
+        Assert.False((await templates.SaveAsync(Theme, path, Template("main", "main"), Ct)).Vetoed);
+        using (var document = await ReadPageAsync())
+        {
+            var main = AssertSkipTarget(document);
+            Assert.Same(main, Assert.Single(document.QuerySelectorAll("#main")));
+            Assert.Same(main, document.QuerySelector("div.np-template-main > main"));
+        }
+
+        Assert.False((await templates.SaveAsync(Theme, path, Template("section", authorAnchor), Ct)).Vetoed);
+        using (var document = await ReadPageAsync())
+        {
+            Assert.Empty(document.QuerySelectorAll("main"));
+            Assert.Empty(document.QuerySelectorAll("a.skip-link"));
+            var section = Assert.Single(document.QuerySelectorAll("div.np-template-main > section"));
+            Assert.Contains(bodyText, section.TextContent, StringComparison.Ordinal);
+        }
+
+        async Task<IHtmlDocument> ReadPageAsync()
+        {
+            var response = await site.SendAsync("/" + slug, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            return parser.ParseDocument(response.Body);
+        }
+
+        static IElement AssertSkipTarget(IHtmlDocument document)
+        {
+            var main = Assert.Single(document.QuerySelectorAll("main"));
+            var href = Assert.Single(document.QuerySelectorAll("a.skip-link")).GetAttribute("href");
+            Assert.NotNull(href);
+            Assert.StartsWith("#", href, StringComparison.Ordinal);
+            Assert.Same(main, document.GetElementById(Uri.UnescapeDataString(href[1..])));
+            Assert.Equal("-1", main.GetAttribute("tabindex"));
+            return main;
+        }
+
+        static string Template(string tagName, string anchor) => $$"""
+            {
+              "v": 1,
+              "npTemplate": { "frame": "{{Theme}}" },
+              "blocks": [
+                {
+                  "type": "core/group",
+                  "attrs": { "anchor": "main", "className": "np-template-main" },
+                  "children": [
+                    {
+                      "type": "core/group",
+                      "attrs": { "tagName": "{{tagName}}", "anchor": "{{anchor}}" },
+                      "children": [{ "type": "core/post-content" }]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
     }
 
     /// <summary>真实主题的正文保留流式基础字号、设备固定字号和设备字号预设。</summary>

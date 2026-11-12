@@ -155,7 +155,7 @@ public sealed class FluidPageRenderer : IPageRenderer
                 var pageAssets = ((PageContext)context.AmbientValues[PageContext.AmbientKey]).Assets;
                 pageAssets.DeferOutput();
                 await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
-                html = pageAssets.CompleteOutput(writer.ToString());
+                html = pageAssets.CompleteOutput(MainContentLink.Bind(writer.ToString()));
                 cache?.Stage(http, request, _queue.Nonce, html);
             }
         }

@@ -13,6 +13,7 @@
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Fluid.Core" />
     <PackageReference Include="Fluid.ViewEngine" />
   </ItemGroup>

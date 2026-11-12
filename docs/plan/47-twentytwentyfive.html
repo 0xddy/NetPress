@@ -1787,4 +1787,14 @@
 <p>1440／390px 的文章、页面和父模板共 64 对剪贴板输入。本站六次实际保存 200，重开及匿名访客读回均通过。浏览器复核上传失败、延迟上传、删除锁、撤销重做及真实媒体请求。窄屏使用 Chrome 模拟触摸。</p>
 <p>W142 导航粘贴在两种宽度下回归通过，共回收 60 个临时内容及媒体夹具。Debug／Release 均构建通过且零警告，各 847 项测试通过、59 项按条件跳过。编辑器 160 个文件共 1093 项通过，类型检查、静态检查和打包通过。格式检查通过，加载工作区时有一条警告。5685 条原文及其位置与提取结果一致，CLI、健康端点和匿名首页均通过。</p>
 <p>证据在 G 盘 <code>w143-native-source.txt</code>、<code>w143-freeze.json</code>、<code>w143-baseline-{wp,np}-{1440,390}.json</code>、<code>w143-accepted-np-{1440,390}.json</code>、<code>w143-edges-wp-1440.json</code>、<code>w143-accepted-edges-np-1440.json</code>、<code>w143-w142-accepted-np-{1440,390}.json</code> 和 <code>w143-verification.json</code>。非图片文件及通用嵌入地址仍待核对。</p>
+<h2 id="visitor-skip-link-and-template-anchors">TT5-W144 访客跳到正文与模板锚点</h2>
+<p>基准 <code>560a1232</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站基线 5419、验收 5420。同名站点重新采集首页、归档、搜索、单篇、页面、无标题页和 404 等 32 个入口，覆盖三个视口。核读安装版 <code>block-template.php:337–399</code>、<code>theme-templates.php:110–129</code>、<code>wp-block-template-skip-link.css</code> 与 <code>block-editor.js:85736–85784</code>。另核对本站主题外壳、可视模板转换、访客输出与锚点检查器。</p>
+<table><thead><tr><th>问题</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W144-A 跳过链接指向外框</td><td>修前 96 个本站样本落到外框，66 个样本下一次 Tab 进入页眉。默认、变体、已保存及新建模板均从服务端生成指向实际 <code>main</code> 的链接。有正文地标时才显示入口。本站用 <code>tabindex="-1"</code> 让实际地标获得焦点，原版浏览器样本在激活后将焦点留在 <code>body</code>。</td></tr>
+<tr><td>W144-B 模板锚点与冲突</td><td>复用作者锚点，自动生成的 ID 遇到占用时递增后缀。旧外框与作者正文的 <code>main</code> 同名时让正文保留该 ID，外框通过类名保持样式。检查器将空格、<code>#</code> 和控制字符改为连字符，数字开头及中文锚点在画布和访客端保留。</td></tr>
+<tr><td>W144-C 键盘入口样式</td><td>使用主题语言和原版聚焦外观。正文位置与下一次 Tab 的元素均复验。96 对页面中，入口外框或激活后的滚动位置最大相差 5px。</td></tr>
+</tbody></table>
+<p>本站主题 1.0.26。1440／768／390px 共 96 对匿名页面通过，Tab 的下一落点全部匹配。布局、分页、菜单和灯箱及普通／减少动效回归通过。最终宿主 5421 复核 14 对禁用 JavaScript 的自定义模板及两宽真实编辑器操作，四次保存 200，重开及匿名读回均通过。</p>
+<p>Debug／Release 构建零警告，各 848 项测试通过、59 项按条件跳过。编辑器 160 个文件共 1093 项通过，类型、静态检查和打包通过。两份主题 CSS 与转换器生成结果一致，5685 条原文通过提取与编译，CLI、健康端点和匿名首页通过。格式检查通过，加载工作区时有一条警告。</p>
+<p>G 盘证据 <code>w144-native-source-sha256.txt</code>、<code>w144-freeze.json</code>、<code>w117-comparison-w144-{baseline,accepted}.json</code>、<code>w144-authored-{baseline,recheck,editor-recheck}.json</code> 和 <code>w144-verification.json</code>。附件、隐私政策和索引后备入口待进一步核对路由及可编辑模板。</p>
 </article></main></body></html>

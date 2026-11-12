@@ -73,7 +73,7 @@ internal sealed partial class VisualTemplateSource(ThemeRuntime runtime) : IVisu
 
     // 只转换这个主题已知的文档结构。额外的 HTML、脚本或修改过的外壳继续走源码编辑。
     [GeneratedRegex("""
-        <body\s+class="\s*np-twentytwentyfive">\s*<a\s+class="skip-link"\s+href="\#main">[^<]*</a>\s*
+        <body\s+class="\s*np-twentytwentyfive">\s*<a\s+class="skip-link"(?:\s+data-np-skip-link)?\s+href="\#main">[^<]*</a>\s*
         (?:<header\s+class="site-header">\s*<!--np-region:(?<header>[a-z0-9-]+)-->\s*</header>\s*)?
         <div\s+id="main"\s+tabindex="-1">\s*<!--np-blocks:(?<blocks>\d+)-->\s*
         (?:<aside\s+class="theme-sidebar">\s*<!--np-region:(?<sidebar>[a-z0-9-]+)-->\s*</aside>\s*)?

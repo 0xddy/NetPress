@@ -6,7 +6,7 @@
   {% head %}
 </head>
 <body class="{{ request.body_class }} np-twentytwentyfive">
-  <a class="skip-link" href="#main">{{ '跳到主内容' | t }}</a>
+  <a class="skip-link" data-np-skip-link href="#main">{{ '跳到主内容' | t }}</a>
   <div id="main" tabindex="-1">{% renderbody %}</div>
   {% footer %}
 </body>

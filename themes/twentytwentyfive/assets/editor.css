@@ -54,9 +54,9 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
 body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
-:where(.site-header,.site-footer,#main){width:100%;max-width:none}
-#main{margin-block-start:0}
-#main>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+:where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
+:is(#main,.np-template-main){margin-block-start:0}
+:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
 .np-block-table{box-sizing:content-box}
@@ -77,8 +77,9 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 .np-block-code>code{display:block;margin:0;padding:0;background:none;font:inherit;overflow-wrap:break-word;white-space:break-spaces;direction:ltr;text-align:initial}
 ul.is-style-checkmark-list{list-style-type:"✓"}
 ul.is-style-checkmark-list li{padding-inline-start:1ch}
-.skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.skip-link:focus{position:fixed;inset-block-start:1rem;inset-inline-start:1rem;z-index:100000;padding:.75rem 1rem;background:var(--np-color-base);color:var(--np-color-contrast)}
+.skip-link{position:absolute;margin:-1px;border:0;word-wrap:normal;word-break:normal}
+.skip-link:not(:focus){width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+.skip-link:focus{display:block;inset-block-start:5px;inset-inline-start:5px;z-index:100000;padding:15px 23px 14px;background:#eee;color:#444;font-size:1em;line-height:normal;text-decoration:none}
 .np-navigation__list>.np-navigation-item>.np-navigation-item__content{display:block}
 /* 桌面独立子菜单箭头按原版图标宽度占位。 */
 @media(min-width:600px){

@@ -489,9 +489,9 @@ it("一个站点的循环查询从默认切换自定义，编辑与重置扁平�
   click(reload());
   expect(attrs().enhancedPagination).toBe(false);
   edit(byLabel<HTMLSelectElement>(ui, "HTML 元素"), "section");
-  edit(byLabel<HTMLInputElement>(ui, "HTML 锚点"), "books");
+  edit(byLabel<HTMLInputElement>(ui, "HTML 锚点"), "2026 图书#目录");
   edit(byLabel<HTMLInputElement>(ui, "额外的 CSS 类"), "catalog");
-  expect(attrs()).toMatchObject({ tagName: "section", anchor: "books", className: "catalog" });
+  expect(attrs()).toMatchObject({ tagName: "section", anchor: "2026-图书-目录", className: "catalog" });
   click(byLabel(ui, "样式"));
   expect(ui.textContent).toContain("颜色");
   expect(ui.textContent).not.toContain("高级");
