@@ -3340,9 +3340,9 @@ msgid "Categories.CouldNotAddPleaseTryAgain"
 msgstr ""
 
 #: client/editor/src/canvas/views/chrome.ts:149
-#: client/editor/src/canvas/views/site-logo.ts:164
+#: client/editor/src/canvas/views/site-logo.ts:138
 #: client/editor/src/inserter/OpenversePanel.tsx:226
-#: client/editor/src/toolbar/SiteLogoControls.tsx:92
+#: client/editor/src/toolbar/SiteLogoControls.tsx:94
 #: client/editor/src/toolbar/VideoTracks.tsx:351
 #: client/npui/src/behaviors/media-picker.ts:1269
 msgid "Chrome.Uploading"
@@ -11098,7 +11098,7 @@ msgid "Image.ImageDeleted"
 msgstr ""
 
 #: client/editor/src/canvas/views/image.ts:208
-#: client/editor/src/canvas/views/site-logo.ts:162
+#: client/editor/src/canvas/views/site-logo.ts:136
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
 
@@ -11468,7 +11468,7 @@ msgstr ""
 #: client/editor/src/inspector/BlockPanel.tsx:780
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:255
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:25
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:65
 #: client/editor/src/schema/definitions.ts:1796
 #: client/editor/src/toolbar/ImageLinkControl.tsx:384
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
@@ -11571,13 +11571,13 @@ msgstr ""
 #: client/editor/src/canvas/views/image.ts:403
 #: client/editor/src/canvas/views/image.ts:432
 #: client/editor/src/canvas/views/post-leaf.tsx:347
-#: client/editor/src/canvas/views/site-logo.ts:46
-#: client/editor/src/canvas/views/site-logo.ts:79
-#: client/editor/src/canvas/views/site-logo.ts:101
+#: client/editor/src/canvas/views/site-logo.ts:45
+#: client/editor/src/canvas/views/site-logo.ts:78
+#: client/editor/src/canvas/views/site-logo.ts:105
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:230
 #: client/editor/src/toolbar/MediaTextControls.tsx:100
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:47
-#: client/editor/src/toolbar/SiteLogoControls.tsx:70
+#: client/editor/src/toolbar/SiteLogoControls.tsx:72
 msgid "ImageReplace.Failed"
 msgstr ""
 
@@ -11600,7 +11600,7 @@ msgstr ""
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:352
 #: client/editor/src/toolbar/MediaTextControls.tsx:245
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:54
-#: client/editor/src/toolbar/SiteLogoControls.tsx:102
+#: client/editor/src/toolbar/SiteLogoControls.tsx:104
 msgid "ImageReplace.OpenLibrary"
 msgstr ""
 
@@ -11623,7 +11623,7 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextControls.tsx:161
 #: client/editor/src/toolbar/MediaTextControls.tsx:167
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
-#: client/editor/src/toolbar/SiteLogoControls.tsx:81
+#: client/editor/src/toolbar/SiteLogoControls.tsx:83
 msgid "ImageReplace.Replace"
 msgstr ""
 
@@ -11646,15 +11646,15 @@ msgstr ""
 #: client/editor/src/canvas/featured-media.ts:32
 #: client/editor/src/canvas/views/image.ts:421
 #: client/editor/src/canvas/views/image.ts:424
-#: client/editor/src/canvas/views/site-logo.ts:73
-#: client/editor/src/canvas/views/site-logo.ts:76
+#: client/editor/src/canvas/views/site-logo.ts:72
+#: client/editor/src/canvas/views/site-logo.ts:75
 #: client/editor/src/toolbar/CoverControls.tsx:186
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:225
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:256
 #: client/editor/src/toolbar/MediaTextControls.tsx:98
 #: client/editor/src/toolbar/MediaTextControls.tsx:203
-#: client/editor/src/toolbar/SiteLogoControls.tsx:60
-#: client/editor/src/toolbar/SiteLogoControls.tsx:63
+#: client/editor/src/toolbar/SiteLogoControls.tsx:62
+#: client/editor/src/toolbar/SiteLogoControls.tsx:65
 msgid "ImageReplace.Unavailable"
 msgstr ""
 
@@ -11662,7 +11662,7 @@ msgstr ""
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:370
 #: client/editor/src/toolbar/MediaTextControls.tsx:256
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:55
-#: client/editor/src/toolbar/SiteLogoControls.tsx:103
+#: client/editor/src/toolbar/SiteLogoControls.tsx:105
 msgid "ImageReplace.Upload"
 msgstr ""
 
@@ -13724,7 +13724,7 @@ msgstr ""
 #: client/editor/src/inspector/PlaylistPanel.tsx:291
 #: client/editor/src/inspector/PosterImageControl.tsx:163
 #: client/editor/src/inspector/ShadowControl.tsx:69
-#: client/editor/src/toolbar/SiteLogoControls.tsx:104
+#: client/editor/src/toolbar/SiteLogoControls.tsx:106
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:87
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:110
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:63
@@ -23228,7 +23228,7 @@ msgid "SiteIdentity.Icon"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:769
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:23
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:63
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:920
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1225
 msgid "SiteIdentity.LinkToHome"
@@ -23266,8 +23266,8 @@ msgstr ""
 msgid "SiteIdentity.TitlePlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/views/site-logo.ts:154
-#: client/editor/src/toolbar/SiteLogoControls.tsx:81
+#: client/editor/src/canvas/views/site-logo.ts:128
+#: client/editor/src/toolbar/SiteLogoControls.tsx:83
 msgid "SiteLogo.Choose"
 msgstr ""
 
@@ -23280,11 +23280,11 @@ msgstr ""
 msgid "SiteLogo.HomeNewTab"
 msgstr ""
 
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:27
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:67
 msgid "SiteLogo.IconHelp"
 msgstr ""
 
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:19
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:58
 msgid "SiteLogo.Media"
 msgstr ""
 
@@ -23294,7 +23294,7 @@ msgstr ""
 msgid "SiteLogo.Rounded"
 msgstr ""
 
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:20
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:59
 msgid "SiteLogo.Settings"
 msgstr ""
 
@@ -23305,12 +23305,12 @@ msgstr ""
 msgid "SiteLogo.Title"
 msgstr ""
 
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:27
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:67
 msgid "SiteLogo.UseAsIcon"
 msgstr ""
 
-#: client/editor/src/canvas/views/site-logo.ts:120
-#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:21
+#: client/editor/src/canvas/views/site-logo-resize.ts:41
+#: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:60
 msgid "SiteLogo.Width"
 msgstr ""
 
@@ -23869,6 +23869,7 @@ msgid "Spacer.Description"
 msgstr ""
 
 #: client/editor/src/canvas/views/image-resize.ts:115
+#: client/editor/src/canvas/views/site-logo-resize.ts:41
 #: client/editor/src/inspector/FlexItemControl.tsx:21
 #: client/editor/src/inspector/ImageDimensionsControls.tsx:231
 #: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:30

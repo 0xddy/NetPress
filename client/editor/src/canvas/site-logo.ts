@@ -1,10 +1,32 @@
 /** Logo 媒体属于站点草稿；块内尺寸、同步偏好与公共历史在同一事务中更新。 */
-import type { Command } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
+import type { Command, EditorState } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
 import { FieldEdit } from "../bindings/field-edits";
+import { bindingsOf } from "../bindings/service";
 import type { SiteIdentityStore } from "../site-identity";
 import { findById } from "../serialize/ids";
 import { setBlockMarkup } from "./blocks";
+import { blockEditingMode } from "./editing-mode";
+
+export const siteLogoResizeQuery = "(min-width: 782px)";
+export const siteLogoDefaultWidth = 120;
+// 二〇二五沿用原版编辑器的 580px 基准与站点标志的 2.5 倍上限。
+const siteLogoMaxWidth = 1450;
+
+export function siteLogoWidthBounds(naturalWidth: number | undefined, naturalHeight: number | undefined) {
+  if (!naturalWidth || !naturalHeight) return null;
+  const ratio = naturalWidth / naturalHeight;
+  return { ratio, min: Math.min(siteLogoMaxWidth, Math.ceil(20 * Math.max(1, ratio))), max: siteLogoMaxWidth };
+}
+
+export function siteLogoHasResizableAlignment(node: Node): boolean {
+  return node.attrs.align !== "wide" && node.attrs.align !== "full";
+}
+
+export function siteLogoSizeEditable(state: EditorState, pos: number, node: Node): boolean {
+  return siteLogoHasResizableAlignment(node) && blockEditingMode(state, pos) === "default" && !bindingsOf(node).width;
+}
 
 export function changeSiteLogo(store: SiteIdentityStore | undefined, id: string, logoId: number,
   initial = false): Command {

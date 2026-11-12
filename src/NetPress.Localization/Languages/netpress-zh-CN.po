@@ -21694,60 +21694,84 @@ msgstr "裁剪图片"
 msgid "ImageStage.Straighten"
 msgstr "精细旋转"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:233
+#: client/editor/src/media/ImageEditorDialog.tsx:239
 msgid "ImageDialog.EditMedia"
 msgstr "编辑媒体"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:242
+#: client/editor/src/media/ImageEditorDialog.tsx:568
 msgid "ImageDialog.KeyboardShortcuts"
 msgstr "键盘快捷键"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:251
+#: client/editor/src/media/ImageEditorDialog.tsx:325
 msgid "ImageDialog.Details"
 msgstr "详情"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:260
+#: client/editor/src/media/ImageEditorDialog.tsx:588
 msgid "ImageDialog.Close"
 msgstr "关闭"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:329
 msgid "ImageDialog.ClosePanel"
 msgstr "关闭媒体面板"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:278
+#: client/editor/src/media/ImageEditorDialog.tsx:283
 msgid "ImageDialog.MediaDetails"
 msgstr "媒体详情"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:313
 msgid "ImageDialog.Crop"
 msgstr "裁剪"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:349
 msgid "ImageDialog.Rotate"
 msgstr "旋转"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:354
 msgid "ImageDialog.RotateLeft"
 msgstr "逆时针旋转 90°"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:363
 msgid "ImageDialog.RotateRight"
 msgstr "顺时针旋转 90°"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:372
 msgid "ImageDialog.Flip"
 msgstr "翻转"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:377
 msgid "ImageDialog.FlipHorizontal"
 msgstr "水平翻转"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:385
 msgid "ImageDialog.FlipVertical"
 msgstr "垂直翻转"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:394
 msgid "ImageDialog.Zoom"
 msgstr "缩放"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:399
 msgid "ImageDialog.ZoomIn"
 msgstr "放大"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:406
 msgid "ImageDialog.ZoomOut"
 msgstr "缩小"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:413
 msgid "ImageDialog.AspectRatio"
 msgstr "纵横比"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:423
 msgid "ImageDialog.AspectFree"
 msgstr "自由"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:424
 msgid "ImageDialog.AspectOriginal"
 msgstr "原始"
 
@@ -21783,90 +21807,118 @@ msgstr "高幅 - 9:16"
 msgid "ImageDialog.Title"
 msgstr "标题"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:454
 msgid "ImageDialog.Alt"
 msgstr "替代文字"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr "说明文字"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:487
 msgid "ImageDialog.Description"
 msgstr "描述"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:499
 msgid "ImageDialog.Date"
 msgstr "添加日期"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:501
 msgid "ImageDialog.Author"
 msgstr "作者"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:503
 msgid "ImageDialog.FileName"
 msgstr "文件名"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:505
 msgid "ImageDialog.FileType"
 msgstr "文件类型"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:507
 msgid "ImageDialog.FileSize"
 msgstr "文件大小"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:509
 msgid "ImageDialog.Dimensions"
 msgstr "尺寸"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:513
 msgid "ImageDialog.AttachedTo"
 msgstr "附加到"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:514
 msgid "ImageDialog.Unattached"
 msgstr "（尚未附加）"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:528
 msgid "ImageDialog.Reset"
 msgstr "重置"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:532
 msgid "ImageDialog.Undo"
 msgstr "撤销"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:538
 msgid "ImageDialog.Redo"
 msgstr "重做"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:544
 msgid "ImageDialog.Cancel"
 msgstr "取消"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:554
 msgid "ImageDialog.Save"
 msgstr "保存"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:554
 msgid "ImageDialog.Saving"
 msgstr "正在保存…"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:121
 msgid "ImageDialog.SaveError"
 msgstr "无法保存媒体，请重试。"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:568
 msgid "ImageDialog.DiscardTitle"
 msgstr "放弃更改？"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:572
 msgid "ImageDialog.DiscardDescription"
 msgstr "您有尚未保存的更改。如果离开，您的更改将丢失。"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:575
 msgid "ImageDialog.KeepEditing"
 msgstr "继续编辑"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:578
 msgid "ImageDialog.Discard"
 msgstr "放弃更改"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:584
 msgid "ImageDialog.KeyboardMove"
 msgstr "聚焦图片后，使用箭头键移动图片，使用加号或减号缩放。按 Tab 键可切换到调整大小手柄和控件。"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:585
 msgid "ImageDialog.KeyboardResize"
 msgstr "使用箭头键调整裁剪区域大小。按住 Shift 键可增大调整步长。"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:586
 msgid "ImageDialog.KeyboardHistory"
 msgstr "使用 Ctrl/Cmd+Z 撤销，Ctrl/Cmd+Shift+Z 重做，按 Escape 关闭。"
 
 msgid "Media.CannotUpdateImageDetails"
 msgstr "媒体库无法更新这些图片资料。"
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:30
 msgid "ImageCrop.Crop"
 msgstr "裁剪"
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:108
 msgid "ImageCrop.Saved"
 msgstr "媒体已保存。"
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:108
 msgid "ImageCrop.SavedToLibrary"
 msgstr "已保存至媒体库。"
 

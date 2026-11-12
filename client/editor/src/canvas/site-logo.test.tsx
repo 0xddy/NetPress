@@ -1,11 +1,11 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { __ } from "@netpress/editor-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NodeSelection } from "prosemirror-state";
 import { undo, redo } from "prosemirror-history";
 import { createCanvas } from "./create";
-import { changeSiteLogo, syncSiteLogoIcon } from "./site-logo";
+import { changeSiteLogo, siteLogoResizeQuery, syncSiteLogoIcon } from "./site-logo";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { fakeMediaService, mediaInfo, type FakeMediaOptions } from "../media/testing";
 import type { SiteIdentityStore } from "../site-identity";
@@ -43,6 +43,15 @@ function press(container: ParentNode, label: string) {
 }
 
 describe("站点 Logo", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === siteLogoResizeQuery,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
   it("画布初选初始化图标同步，多个Logo共享媒体，属性与站点草稿可一起撤销且不内联媒体", async () => {
     const s = setup();
     try {
@@ -113,6 +122,8 @@ describe("站点 Logo", () => {
       s.canvas.view.dispatch(s.canvas.view.state.tr.setSelection(NodeSelection.create(s.canvas.view.state.doc, 0)));
       render(<BlockPanel store={s.store} announce={() => {}} variant="sidebar" />, s.ui); await flush();
       expect(s.ui.textContent).toContain(__("SiteLogo.UseAsIcon"));
+      const width = s.ui.querySelector<HTMLInputElement>('input[type="range"]');
+      expect(width).toMatchObject({ min: "27", max: "1450", value: "120" });
       setBlockAttrs({ width: 160, align: "center", style: "rounded", duotone: ["#000000", "#ffffff"], isLink: false })(s.canvas.view.state, s.canvas.view.dispatch);
       expect(s.host.querySelector("img")?.style.width).toBe("160px");
       expect(s.host.querySelector(".npe-site-logo")?.querySelector("a")).toBeNull();
@@ -125,6 +136,22 @@ describe("站点 Logo", () => {
     const asset = { ...mediaInfo(8), width: 800, height: 600, size: 100, createdAt: "2026-11-04T00:00:00Z", attachedTo: null, canCreateEditedCopy: true };
     const requests: { url: string; init?: RequestInit }[] = [];
     const originalFetch = globalThis.fetch;
+    const naturalWidth = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(asset.width);
+    const naturalHeight = vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(asset.height);
+    const imageBox = vi.spyOn(HTMLImageElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLImageElement) {
+      const width = Number.parseFloat(this.style.width);
+      return new DOMRect(0, 0, width, width * asset.height / asset.width);
+    });
+    const handle = () => {
+      const button = s.host.querySelector<HTMLButtonElement>('.npe-site-logo-resize__handle[data-side="right"]')!;
+      Object.assign(button, { setPointerCapture() {}, hasPointerCapture: () => false });
+      return button;
+    };
+    const pointer = (button: HTMLButtonElement, type: string, clientX: number) => {
+      const event = new MouseEvent(type, { clientX, button: 0, bubbles: true });
+      Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+      button.dispatchEvent(event);
+    };
     globalThis.fetch = vi.fn(async (input, init) => {
       const url = String(input); requests.push({ url, init });
       return new Response(JSON.stringify(init?.method === "POST" ? { ...asset, id: 9, url: "/media/9.png" } : asset), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -132,17 +159,23 @@ describe("站点 Logo", () => {
     try {
       changeSiteLogo(s.identity, "one", 8, true)(s.canvas.view.state, s.canvas.view.dispatch, s.canvas.view); await flush();
       s.canvas.view.dispatch(s.canvas.view.state.tr.setSelection(NodeSelection.create(s.canvas.view.state.doc, 0)));
-      const handle = s.host.querySelector<HTMLButtonElement>(".npe-site-logo__resize")!;
-      handle.dispatchEvent(new MouseEvent("pointerdown", { clientX: 120, button: 0, bubbles: true }));
-      window.dispatchEvent(new MouseEvent("pointermove", { clientX: 180 }));
+      await flush();
+      const first = handle();
+      pointer(first, "pointerdown", 120);
+      pointer(first, "pointermove", 180);
       expect(s.canvas.getTree().blocks[0]!.attrs?.width).toBeUndefined();
-      window.dispatchEvent(new MouseEvent("pointerup", { clientX: 180 }));
+      pointer(first, "pointerup", 180);
       expect(s.canvas.getTree().blocks[0]!.attrs?.width).toBe(180);
-      const currentHandle = s.host.querySelector<HTMLButtonElement>(".npe-site-logo__resize")!;
-      currentHandle.dispatchEvent(new MouseEvent("pointerdown", { clientX: 180, button: 0, bubbles: true }));
-      window.dispatchEvent(new MouseEvent("pointermove", { clientX: 250 }));
+      await flush();
+      const current = handle();
+      pointer(current, "pointerdown", 180);
+      pointer(current, "pointermove", 250);
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       expect(s.host.querySelector<HTMLImageElement>("img")?.style.width).toBe("180px");
+      current.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
+      expect(s.canvas.getTree().blocks[0]!.attrs?.width).toBe(190);
+      undo(s.canvas.view.state, s.canvas.view.dispatch);
+      expect(s.canvas.getTree().blocks[0]!.attrs?.width).toBe(180);
       undo(s.canvas.view.state, s.canvas.view.dispatch);
       expect(s.canvas.getTree().blocks[0]!.attrs?.width).toBeUndefined();
       const store = createStore(s.canvas, { apiBase: "/api/v1", csrf: { header: "X-CSRF", token: "token" } } as MountContext, s.media);
@@ -165,7 +198,11 @@ describe("站点 Logo", () => {
       expect(s.identity.get()).toMatchObject({ logoId: 8, iconId: 8 });
       redo(s.canvas.view.state, s.canvas.view.dispatch); await flush();
       expect(s.identity.get().logoId).toBe(9);
-    } finally { globalThis.fetch = originalFetch; s.dispose(); }
+    } finally {
+      globalThis.fetch = originalFetch;
+      naturalWidth.mockRestore(); naturalHeight.mockRestore(); imageBox.mockRestore();
+      s.dispose();
+    }
   });
   it("只有上传权限时，画布选择 Logo 按钮打开文件选择并走同一初选流程", async () => {
     const s = setup(0, true, { canPick: false });

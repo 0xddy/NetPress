@@ -21694,60 +21694,84 @@ msgstr "Crop image"
 msgid "ImageStage.Straighten"
 msgstr "Fine rotation"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:233
+#: client/editor/src/media/ImageEditorDialog.tsx:239
 msgid "ImageDialog.EditMedia"
 msgstr "Edit media"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:242
+#: client/editor/src/media/ImageEditorDialog.tsx:568
 msgid "ImageDialog.KeyboardShortcuts"
 msgstr "Keyboard shortcuts"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:251
+#: client/editor/src/media/ImageEditorDialog.tsx:325
 msgid "ImageDialog.Details"
 msgstr "Details"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:260
+#: client/editor/src/media/ImageEditorDialog.tsx:588
 msgid "ImageDialog.Close"
 msgstr "Close"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:329
 msgid "ImageDialog.ClosePanel"
 msgstr "Close media panel"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:278
+#: client/editor/src/media/ImageEditorDialog.tsx:283
 msgid "ImageDialog.MediaDetails"
 msgstr "Media details"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:313
 msgid "ImageDialog.Crop"
 msgstr "Crop"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:349
 msgid "ImageDialog.Rotate"
 msgstr "Rotate"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:354
 msgid "ImageDialog.RotateLeft"
 msgstr "Rotate 90° counterclockwise"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:363
 msgid "ImageDialog.RotateRight"
 msgstr "Rotate 90° clockwise"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:372
 msgid "ImageDialog.Flip"
 msgstr "Flip"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:377
 msgid "ImageDialog.FlipHorizontal"
 msgstr "Flip horizontal"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:385
 msgid "ImageDialog.FlipVertical"
 msgstr "Flip vertical"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:394
 msgid "ImageDialog.Zoom"
 msgstr "Zoom"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:399
 msgid "ImageDialog.ZoomIn"
 msgstr "Zoom in"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:406
 msgid "ImageDialog.ZoomOut"
 msgstr "Zoom out"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:413
 msgid "ImageDialog.AspectRatio"
 msgstr "Aspect ratio"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:423
 msgid "ImageDialog.AspectFree"
 msgstr "Free"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:424
 msgid "ImageDialog.AspectOriginal"
 msgstr "Original"
 
@@ -21783,90 +21807,118 @@ msgstr "Tall - 9:16"
 msgid "ImageDialog.Title"
 msgstr "Title"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:454
 msgid "ImageDialog.Alt"
 msgstr "Alternative text"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr "Caption"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:487
 msgid "ImageDialog.Description"
 msgstr "Description"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:499
 msgid "ImageDialog.Date"
 msgstr "Uploaded on"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:501
 msgid "ImageDialog.Author"
 msgstr "Uploaded by"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:503
 msgid "ImageDialog.FileName"
 msgstr "File name"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:505
 msgid "ImageDialog.FileType"
 msgstr "File type"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:507
 msgid "ImageDialog.FileSize"
 msgstr "File size"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:509
 msgid "ImageDialog.Dimensions"
 msgstr "Dimensions"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:513
 msgid "ImageDialog.AttachedTo"
 msgstr "Uploaded to"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:514
 msgid "ImageDialog.Unattached"
 msgstr "(Unattached)"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:528
 msgid "ImageDialog.Reset"
 msgstr "Reset"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:532
 msgid "ImageDialog.Undo"
 msgstr "Undo"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:538
 msgid "ImageDialog.Redo"
 msgstr "Redo"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:544
 msgid "ImageDialog.Cancel"
 msgstr "Cancel"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:554
 msgid "ImageDialog.Save"
 msgstr "Save"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:554
 msgid "ImageDialog.Saving"
 msgstr "Saving…"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:121
 msgid "ImageDialog.SaveError"
 msgstr "The media could not be saved. Please try again."
 
+#: client/editor/src/media/ImageEditorDialog.tsx:568
 msgid "ImageDialog.DiscardTitle"
 msgstr "Discard changes?"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:572
 msgid "ImageDialog.DiscardDescription"
 msgstr "You have unsaved changes. If you leave, your changes will be lost."
 
+#: client/editor/src/media/ImageEditorDialog.tsx:575
 msgid "ImageDialog.KeepEditing"
 msgstr "Keep editing"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:578
 msgid "ImageDialog.Discard"
 msgstr "Discard changes"
 
+#: client/editor/src/media/ImageEditorDialog.tsx:584
 msgid "ImageDialog.KeyboardMove"
 msgstr "Focus the image and use the arrow keys to move it. Use plus or minus to zoom. Press Tab to move between resize handles and controls."
 
+#: client/editor/src/media/ImageEditorDialog.tsx:585
 msgid "ImageDialog.KeyboardResize"
 msgstr "Use the arrow keys to resize the crop area. Hold Shift to increase the step size."
 
+#: client/editor/src/media/ImageEditorDialog.tsx:586
 msgid "ImageDialog.KeyboardHistory"
 msgstr "Use Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo, and Escape to close."
 
 msgid "Media.CannotUpdateImageDetails"
 msgstr "The media library cannot update these image details."
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:30
 msgid "ImageCrop.Crop"
 msgstr "Crop"
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:108
 msgid "ImageCrop.Saved"
 msgstr "Media saved."
 
+#: client/editor/src/toolbar/ImageCropControl.tsx:108
 msgid "ImageCrop.SavedToLibrary"
 msgstr "Saved to the media library."
 

@@ -3,7 +3,8 @@ import { __ } from "@netpress/editor-sdk";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../app/components/Button";
 import { Popover } from "../app/components/Popover";
-import { changeSiteLogo, siteLogoMediaUpdated } from "../canvas/site-logo";
+import { useViewportMatch } from "../app/components/useViewportMatch";
+import { changeSiteLogo, siteLogoHasResizableAlignment, siteLogoMediaUpdated, siteLogoResizeQuery } from "../canvas/site-logo";
 import { useSiteIdentity } from "../site-identity";
 import type { EditorStore } from "../ui/store";
 import { ImageCropControl } from "./ImageCropControl";
@@ -15,13 +16,14 @@ import "./ImageReplaceMenu.css";
 export function SiteLogoSegment(props: SegmentProps) {
   const identity = useSiteIdentity(props.store.canvas.siteIdentity);
   const snapshot = identity?.get();
+  const desktop = useViewportMatch(siteLogoResizeQuery);
   return <>{!props.contentOnly && <><ImageDuotoneControl props={props} />
-    <ImageCropControl props={props} source={{ id: snapshot?.logoId ?? 0, editable: snapshot?.editable === true }}
+    {desktop && siteLogoHasResizableAlignment(props.target.node) && <ImageCropControl props={props} source={{ id: snapshot?.logoId ?? 0, editable: snapshot?.editable === true }}
       sync={(id, source, saved) => (state, dispatch, view) => {
         if (identity?.get().logoId !== source.id) return false;
         return changeSiteLogo(identity, id, saved.id)(state, dispatch, view);
       }}
-      onSaved={(saved) => props.store.canvas.events.dispatchEvent(new CustomEvent(siteLogoMediaUpdated, { detail: saved }))} /></>}<SiteLogoMediaControl store={props.store} id={String(props.target.node.attrs.id)} toolbar /></>;
+      onSaved={(saved) => props.store.canvas.events.dispatchEvent(new CustomEvent(siteLogoMediaUpdated, { detail: saved }))} />}</>}<SiteLogoMediaControl store={props.store} id={String(props.target.node.attrs.id)} toolbar /></>;
 }
 
 export function SiteLogoMediaControl({ store, id, toolbar = false }: {

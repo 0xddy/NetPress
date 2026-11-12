@@ -2,12 +2,11 @@
 import { __ } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
-import { changeSiteLogo, siteLogoMediaUpdated } from "../site-logo";
-import { setBlockMarkup } from "../blocks";
+import { changeSiteLogo, siteLogoDefaultWidth, siteLogoMediaUpdated } from "../site-logo";
 import { el, fileInput, selectOnMouseDown } from "./chrome";
 import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
+import { attachSiteLogoResize } from "./site-logo-resize";
 import type { ViewContext } from "./types";
 import "./site-logo.css";
 
@@ -87,6 +86,11 @@ export class SiteLogoView implements NodeView {
   }
   private readonly render = () => {
     if (this.destroyed) return;
+    const active = this.dom.ownerDocument.activeElement;
+    const resizeSide = active instanceof HTMLButtonElement && this.dom.contains(active) &&
+      active.classList.contains("npe-site-logo-resize__handle") ? active.dataset.side : null;
+    this.stopResize?.();
+    this.stopResize = null;
     const snapshot = this.context.siteIdentity?.get();
     const logo = snapshot?.logoId ?? 0;
     this.dom.id = typeof this.node.attrs.anchor === "string" ? this.node.attrs.anchor : "";
@@ -108,47 +112,17 @@ export class SiteLogoView implements NodeView {
     if (info) {
       const frame = el("span", "npe-site-logo__image"); this.dom.prepend(frame);
       const img = el("img", "custom-logo"); img.src = info.url; img.alt = info.alt; img.draggable = false;
-      img.style.width = `${Number(this.node.attrs.width) > 0 ? this.node.attrs.width : 120}px`;
+      img.style.width = `${Number(this.node.attrs.width) > 0 ? this.node.attrs.width : siteLogoDefaultWidth}px`;
       const svg = imageDuotone(img, "core/site-logo", this.node.attrs, this.context.events);
       if (this.node.attrs.isLink !== false) {
         const link = el("a"); link.href = snapshot?.url || "/"; link.target = String(this.node.attrs.linkTarget || "_self");
         link.addEventListener("click", (event) => event.preventDefault()); link.append(img); frame.append(link);
       } else frame.append(img);
       if (svg) this.dom.insertBefore(svg, this.input);
-      if (this.view.editable) {
-        const resize = el("button", "npe-site-logo__resize"); resize.type = "button";
-        resize.setAttribute("aria-label", __("SiteLogo.Width")); resize.setAttribute("role", "slider");
-        resize.setAttribute("aria-valuemin", "20"); resize.setAttribute("aria-valuemax", "1000");
-        resize.setAttribute("aria-valuenow", String(this.node.attrs.width || 120));
-        const commit = (width: number) => {
-          const pos = this.getPos(); if (pos === undefined || !this.view.editable || this.destroyed) return;
-          this.view.dispatch(setBlockMarkup(closeHistory(this.view.state.tr), pos, { ...this.node.attrs, width }));
-        };
-        resize.addEventListener("pointerdown", (event) => {
-          if (!this.view.editable || event.button !== 0) return;
-          event.preventDefault(); event.stopPropagation(); this.stopResize?.();
-          const start = event.clientX; const initial = Number(this.node.attrs.width) || 120; let width = initial;
-          const move = (next: PointerEvent) => {
-            width = Math.min(1000, Math.max(20, Math.round(initial + next.clientX - start)));
-            img.style.width = `${width}px`; resize.setAttribute("aria-valuenow", String(width));
-          };
-          const stop = () => {
-            window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
-            window.removeEventListener("pointercancel", cancel); window.removeEventListener("keydown", escape);
-            this.stopResize = null;
-          };
-          const cancel = () => { stop(); img.style.width = `${initial}px`; };
-          const escape = (key: KeyboardEvent) => { if (key.key === "Escape") { key.preventDefault(); cancel(); } };
-          const up = () => { stop(); if (width !== initial) commit(width); };
-          this.stopResize = cancel; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
-          window.addEventListener("pointercancel", cancel); window.addEventListener("keydown", escape);
-        });
-        resize.addEventListener("keydown", (event) => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault(); const width = Number(this.node.attrs.width) || 120;
-          commit(event.key === "Home" ? 20 : event.key === "End" ? 1000 : Math.max(20, Math.min(1000, width + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1))));
-        }); frame.append(resize);
-      }
+      if (this.view.editable) this.stopResize = attachSiteLogoResize(this.view, this.node, frame, img);
+      if (resizeSide)
+        queueMicrotask(() => frame.querySelector<HTMLButtonElement>(`.npe-site-logo-resize__handle[data-side="${resizeSide}"]`)
+          ?.focus({ preventScroll: true }));
     } else {
       if (placeholder === this.chooseButton) {
         this.chooseButton.setAttribute("aria-label", __("SiteLogo.Choose"));
