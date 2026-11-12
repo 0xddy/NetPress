@@ -68,6 +68,24 @@ const sample: BlockTree = {
 };
 
 describe("区块树 ↔ 文档", () => {
+  it("重开分段后的正文时保留选区两侧的空格", () => {
+    const tree: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "left", type: "core/paragraph", attrs: { text: "Before " } },
+        { id: "right", type: "core/paragraph", attrs: { text: " after" } },
+        {
+          id: "list",
+          type: "core/list",
+          children: [{ id: "item", type: "core/list-item", attrs: { text: " <strong>tail</strong> " } }],
+        },
+      ],
+    };
+    const reopened = treeToDoc(codec, tree);
+    expect(reopened.child(0).textContent).toBe("Before ");
+    expect(reopened.child(1).textContent).toBe(" after");
+    expect(docToTree(codec, reopened)).toEqual(tree);
+  });
   it("公式原子在正文、标题、单项与代码往返，代码图片取空而公式取LaTeX", () => {
     const latex = "\\frac{1}{2}";
     const math = `<math data-latex="${latex}"><semantics><mfrac><mn>1</mn><mn>2</mn></mfrac><annotation encoding="application/x-tex">${latex}</annotation></semantics></math>`;

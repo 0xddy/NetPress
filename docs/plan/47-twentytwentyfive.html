@@ -1846,4 +1846,14 @@
 </tbody></table>
 <p>1440／390px 的 120 对主要输入和 18 对同输入边界结果与原版匹配，其中 108 对文字光标与选区一致。另有两次跨段落探查，原版的独立编辑区域只选中首段，本站画布保留跨段落选区和既有粘贴行为。六次真实保存返回 200，重开及匿名访问均读回真实外站嵌入与选中文字链接。G 盘证据 <code>w149-native-source-sha256.txt</code>、<code>w149-freeze.json</code>、<code>w149-baseline-{wp,np}-{1440,390}.json</code>、<code>w149-edge-baseline-{wp,np}-{1440,390}.json</code>、<code>w149-accepted*-np-{1440,390}.json</code> 和 <code>w149-verification.json</code>。</p>
 <p>W147 块列表两宽回归的 84 次输入与六次保存、重开及媒体访问通过，390px 另实测触摸转换为链接。列表汇总见 <code>w149-list-regression-verification.json</code>。诊断时覆盖的 W147 手机保存报告已在原宿主 5425 重新采集，报告标记了重采并通过原核验脚本。Debug／Release 构建零警告，两配置全量各 851 项通过、59 项按条件跳过。编辑器 160 个文件的 1104 项通过，类型、变更文件静态检查、打包、格式、5686 条原文与 CLI／宿主通过。</p>
+<h2 id="canvas-wordpress-block-clipboard">TT5-W150 画布 WordPress 区块粘贴</h2>
+<p>基准 <code>0912e0c3</code>。使用 Docker WordPress 7.1.3／二〇二五 1.5（8096）与 NetPress 二〇二五 1.0.26（基线 5426，验收 5427）。核读安装版 <code>block-editor.js:45771–45830,47192–47380,72931–72995</code>、<code>blocks.js:8043–8085</code>、<code>block-library.js:13279–13301</code> 及本站画布、块列表和 WordPress 导入。先在桌面和手机宽度集中记录，再冻结、修复和验收。</p>
+<table><thead><tr><th>场景</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>剪贴板来源与区块结构</td><td>有 HTML 时优先使用 HTML。识别的 WordPress 序列化正文在清理注释前通过原剪贴板接口解析。保留有样式的段落、组区块、序号列表、作者复制的空段落、周围经典正文，以及未知插件区块的类型和原始属性。</td></tr>
+<tr><td>空段落、光标、选区和列表</td><td>空段落和完整文字选区替换为区块。局部选区或光标处，首段可并入现有文字，后续区块按原顺序插入，尾文另起一段。粘到列表正文的段落和列表项进入现有列表。实际保存及重开保留分段形成的首尾空格，沿用 HTML 内部的空白处理。</td></tr>
+<tr><td>按钮、源码、锁与在途请求</td><td>按钮富文本标签保留粗体和按钮自身的跳转目标，移除标签内部的链接。代码按字面粘贴，类似注释的普通文字保持原样。移动选区或发起新粘贴时丢弃旧转换，失败时保持正文并播报。</td></tr>
+</tbody></table>
+<p>1440／390px 共 108 对主要输入、20 对边界输入，118 对结构、文字及样式语义与原版相同。本站保留六个禁止移除的空段落，清洗两次不安全的脚本和链接，并为两次未闭合区块保留可恢复的对齐属性。两端在文章与页面以及边界样本中同时取得 92 对剪贴板类型和标记记录，原版父模板另有输入和画布模型证据。122 次有实际改动的粘贴通过撤销重做，四个未知区块保留插件属性。两宽六次保存 200、重开及匿名读回均通过，并复验移动选区、画布失焦、连续粘贴与接口 500。</p>
+<p>G 盘证据 <code>w150-native-source-sha256.txt</code>、<code>w150-freeze.json</code>、<code>w150-baseline-*</code>、<code>w150-edge-baseline-*</code>、<code>w150-accepted*</code>、<code>w150-reference-save-wp-1440.json</code> 和 <code>w150-verification.json</code>。</p>
+<p>原剪贴板接口定向回归验证作者 200、匿名 401、订阅者及缺失防伪凭证 403、普通正文 400，证据见 <code>w150-clipboard-api.json</code>。Debug／Release 构建零警告，两配置全量各 852 项通过、59 项按条件跳过。编辑器 160 个文件的 1109 项通过，类型、静态检查、打包、格式、5686 条原文与 CLI／宿主通过。</p>
 </article></main></body></html>

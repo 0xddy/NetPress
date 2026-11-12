@@ -2924,6 +2924,7 @@ NetPress.Blocks.INavigationOverlayFiles.ListAsync(string! theme, System.Threadin
 NetPress.Blocks.INavigationOverlayFiles.ReadAsync(string! theme, string! slug, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Blocks.BlockTree?>!
 NetPress.Blocks.IWordPressBlockReader
 NetPress.Blocks.IWordPressBlockReader.Read(string! markup) -> NetPress.Blocks.BlockTree!
+NetPress.Blocks.IWordPressBlockReader.ReadClipboard(string! markup) -> NetPress.Blocks.BlockTree!
 NetPress.Routing.PageListEntry
 NetPress.Routing.PageListEntry.<Clone>$() -> NetPress.Routing.PageListEntry!
 NetPress.Routing.PageListEntry.Deconstruct(out long Id, out long? ParentId, out string! Title, out string! Url) -> void

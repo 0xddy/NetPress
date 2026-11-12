@@ -51,6 +51,56 @@ public sealed class TransferTests
     }
 
     [Fact]
+    public async Task WordPress剪贴板保留混合正文与原有读取行为()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var reader = scope.ServiceProvider.GetRequiredService<IWordPressBlockReader>();
+        const string markup = """
+            <html><body>
+            <p>经典开头 <em>强调</em></p>
+
+            <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"vendor/custom-source","args":{"key":"headline","options":[1,null]}}}}} -->
+            <p>区块 <strong>原文</strong></p>
+            <!-- /wp:paragraph -->
+
+            <!-- wp:paragraph -->
+            <p></p>
+            <!-- /wp:paragraph -->
+
+            <!-- wp:vendor/callout {"tone":"warning"} -->
+            <div class="wp-block-vendor-callout">插件 <em>原文</em></div>
+            <!-- /wp:vendor/callout -->
+
+            <p>经典结尾 &amp; 后文</p>
+            </body></html>
+            """;
+
+        var clipboard = reader.ReadClipboard(markup).Blocks;
+        Assert.Equal(["core/freeform", "core/paragraph", "core/paragraph", "vendor/callout", "core/freeform"],
+            clipboard.Select(static block => block.Type));
+        Assert.Equal("<p>经典开头 <em>强调</em></p>", clipboard[0].GetString("html"));
+        Assert.Equal("区块 <strong>原文</strong>", clipboard[1].GetString("text"));
+        var binding = clipboard[1].Attrs!.Value.GetProperty("wpBindingDeclarations").GetProperty("content");
+        Assert.Equal("vendor/custom-source", binding.GetProperty("source").GetString());
+        var options = binding.GetProperty("args").GetProperty("options");
+        Assert.Equal(1, options[0].GetInt32());
+        Assert.Equal(JsonValueKind.Null, options[1].ValueKind);
+        Assert.Equal("", clipboard[2].GetString("text"));
+        var callout = clipboard[3];
+        Assert.Equal("warning", callout.GetString("tone"));
+        var fallback = Assert.Single(callout.Attrs!.Value.GetProperty("_netpressWpMarkup").EnumerateArray());
+        Assert.Equal("""<div class="wp-block-vendor-callout">插件 <em>原文</em></div>""", fallback.GetString()!.Trim());
+        Assert.Equal("<p>经典结尾 &amp; 后文</p>", clipboard[4].GetString("html"));
+
+        var legacy = reader.Read(markup).Blocks;
+        Assert.Equal(["core/paragraph", "core/paragraph", "vendor/callout", "core/paragraph"], legacy.Select(static block => block.Type));
+        Assert.Equal("经典开头 <em>强调</em>", legacy[0].GetString("text"));
+        Assert.Equal("经典结尾 &amp; 后文", legacy[3].GetString("text"));
+    }
+
+    [Fact]
     public async Task WXR页面缺省关闭评论并往返保留显式状态()
     {
         await using var factory = new SiteFactory();

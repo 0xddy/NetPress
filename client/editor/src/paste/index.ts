@@ -8,7 +8,7 @@
 import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
-import { Fragment, Slice } from "prosemirror-model";
+import { Fragment, Slice, type Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, Plugin, Selection, TextSelection } from "prosemirror-state";
 import { canSplit } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
@@ -19,11 +19,12 @@ import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
 import { newId } from "../serialize/ids";
-import { treeToDoc, type Codec } from "../serialize/json";
+import { blocksToNodes, treeToDoc, type Codec } from "../serialize/json";
 import { embedUrlOf } from "./embed";
 import { cleanPastedHtml } from "./html";
 import { looksLikeMarkdown, markdownToBlocks, textToParagraphs } from "./markdown";
 import { clipboardEmbed, embedClipboardParagraphs, isClipboardEmbedUrl, standaloneInlineUrl, standaloneWebUrl } from "./urls";
+import { canPasteWordPressBlocks, pasteWordPressNodes, readWordPressClipboard, wordpressClipboardMarkup, type WordPressClipboardContext } from "./wordpress";
 
 export { cleanPastedHtml } from "./html";
 export { embedUrlOf } from "./embed";
@@ -37,7 +38,36 @@ export { looksLikeMarkdown, markdownToBlocks } from "./markdown";
 export function createPastePlugin(
   codec: Codec,
   announce: (text: string) => void = () => {},
+  context?: WordPressClipboardContext,
 ): Plugin {
+  let pending: { view: EditorView; request: AbortController; doc: Node; selection: Selection } | null = null;
+  const cancel = () => {
+    pending?.request.abort();
+    pending = null;
+  };
+  const pasteWordPress = (view: EditorView, data: DataTransfer): boolean => {
+    const markup = context && wordpressClipboardMarkup(data);
+    if (!context || !markup || !view.editable || !canPasteWordPressBlocks(view.state.selection)) return false;
+    const { doc, selection } = view.state;
+    const request = new AbortController();
+    pending = { view, request, doc, selection };
+    const currentTarget = () => pending?.request === request && !view.isDestroyed && view.editable &&
+      view.hasFocus() && view.state.doc === doc && view.state.selection.eq(selection);
+    void readWordPressClipboard(context, markup, request.signal).then(result => {
+      if (!currentTarget()) return;
+      pending = null;
+      const nodes = blocksToNodes(codec, copyBlocks(result.blocks));
+      const transaction = pasteWordPressNodes(view.state, nodes);
+      if (!transaction) return;
+      view.dispatch(transaction);
+      if (view.state.doc !== doc) announce(sprintf(__("Common.PastedBlocks"), nodes.length));
+    }).catch((error: unknown) => {
+      if (currentTarget() && error instanceof Error) announce(error.message);
+    }).finally(() => {
+      if (pending?.request === request) pending = null;
+    });
+    return true;
+  };
   const pasteBlocks = (view: EditorView, text: string): boolean => {
     const tree = parseBlockClipboard(text);
     if (!tree) return false;
@@ -58,14 +88,33 @@ export function createPastePlugin(
     return true;
   };
   return new Plugin({
+    view(view) {
+      return {
+        update() {
+          if (pending?.view === view && (view.state.doc !== pending.doc || !view.state.selection.eq(pending.selection)))
+            cancel();
+        },
+        destroy() {
+          if (pending?.view === view) cancel();
+        },
+      };
+    },
     props: {
       clipboardTextSerializer: (slice) => blockClipboardText(codec, slice),
       handleDOMEvents: {
+        blur(view, event) {
+          if (pending?.view === view && !(event.relatedTarget instanceof globalThis.Node && view.dom.contains(event.relatedTarget)))
+            cancel();
+          return false;
+        },
         paste(view, event) {
-          // 原生解析先于 handlePaste；提前消费自己的树，避免 HTML 切片误播报。
+          cancel();
+          const data = event.clipboardData;
+          // 源码与序列化区块先于原生 HTML 解析，否则区块注释会被清掉。
           if (
             !pasteSource(view, event) &&
-            !pasteBlocks(view, event.clipboardData?.getData("text/plain") ?? "")
+            !pasteBlocks(view, data?.getData("text/plain") ?? "") &&
+            !(data && pasteWordPress(view, data))
           )
             return false;
           event.preventDefault();
@@ -75,6 +124,14 @@ export function createPastePlugin(
       transformPastedHTML: (html: string) => cleanPastedHtml(html),
       // 整块粘贴（复制出去的区块粘回来）：切片两头都是闭合的，数一下几块
       transformPasted(slice, view) {
+        const { $from, $to } = view.state.selection;
+        const link = view.state.schema.marks.link;
+        if (link && $from.sameParent($to) && $from.parent.type.name === nodeName("core/button")) {
+          const withoutLink = (node: Node): Node => node.isInline
+            ? node.mark(link.removeFromSet(node.marks))
+            : node.copy(Fragment.fromArray(node.content.content.map(withoutLink)));
+          slice = new Slice(Fragment.fromArray(slice.content.content.map(withoutLink)), slice.openStart, slice.openEnd);
+        }
         if (
           slice.openStart === 0 &&
           slice.openEnd === 0 &&

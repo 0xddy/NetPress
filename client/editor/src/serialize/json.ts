@@ -231,7 +231,8 @@ function blockToNode(codec: Codec, block: Block): Node | null {
         return type.create(attrs, source === "" ? undefined : codec.schema.text(source));
       }
       const shell = type.create(attrs);
-      return type.create(attrs, parseInline(codec.schema, textOf(block, textAttribute!), shell));
+      const keepEdges = block.type === "core/paragraph" || block.type === "core/heading";
+      return type.create(attrs, parseInline(codec.schema, textOf(block, textAttribute!), shell, keepEdges ? "edges" : false));
     }
     case "textblocks": {
       const paragraph = definition.name === "core/details" ? codec.schema.nodes[DETAILS_SUMMARY]! : typeOf(codec, "core/paragraph")!;
@@ -250,7 +251,7 @@ function blockToNode(codec: Codec, block: Block): Node | null {
       }
       const first = paragraph.create(
         null,
-        parseInline(codec.schema, textOf(block, textAttribute!), shell),
+        parseInline(codec.schema, textOf(block, textAttribute!), shell, block.type === "core/list-item" ? "edges" : false),
       );
       const children = childrenOf(codec, block, allowedChildren(content));
       return type.createAndFill(attrs, [first, ...children]) ?? type.create(attrs, [first]);

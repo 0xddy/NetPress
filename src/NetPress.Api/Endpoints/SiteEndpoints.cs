@@ -606,7 +606,7 @@ public static class SiteEndpoints
             return Results.StatusCode(StatusCodes.Status501NotImplemented);
         }
 
-        var tree = sanitizer.Sanitize(reader.Read(markup), new SanitizeContext(false) { DropUnsafeUrls = true });
+        var tree = sanitizer.Sanitize(reader.ReadClipboard(markup), new SanitizeContext(false) { DropUnsafeUrls = true });
         return Results.Json(tree, BlockTreeJsonContext.Default.BlockTree);
     }
 

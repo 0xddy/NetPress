@@ -53,7 +53,8 @@ import { useEditorState, type EditorStore } from "../ui/store";
 import { canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import { ContextMenu } from "../app/components/DropdownMenu";
 import type { MenuGroup } from "../app/components/DropdownMenu";
-import { clipboardFiles, externalClipboardNodes, pasteListBlocks, pasteListNodes, readWordPressClipboard, wordpressClipboardMarkup } from "./clipboard";
+import { readWordPressClipboard, wordpressClipboardMarkup } from "../paste/wordpress";
+import { clipboardFiles, externalClipboardNodes, pasteListBlocks, pasteListNodes } from "./clipboard";
 import {
   displacement,
   dragSource,

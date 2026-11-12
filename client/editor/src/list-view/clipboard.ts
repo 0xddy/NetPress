@@ -1,4 +1,4 @@
-import { apiFetch, type Block, type BlockEditContext, type BlockTree } from "@netpress/editor-sdk";
+import type { Block } from "@netpress/editor-sdk";
 import { DOMParser as BlockParser, Fragment, type Node } from "prosemirror-model";
 import { NodeSelection, Selection, type EditorState } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
@@ -28,16 +28,6 @@ export function clipboardFiles(data: DataTransfer): readonly File[] {
   template.innerHTML = html;
   const images = template.content.querySelectorAll("img");
   return images.length === 1 && !images[0]!.getAttribute("src")?.startsWith("file://") ? files : [];
-}
-
-/** 序列化正文优先读 HTML。 */
-export function wordpressClipboardMarkup(data: DataTransfer): string | null {
-  const markup = data.getData("text/html") || data.getData("text/plain");
-  return markup.includes("<!-- wp:") ? markup : null;
-}
-
-export function readWordPressClipboard(context: Pick<BlockEditContext, "apiBase" | "csrf">, markup: string, signal: AbortSignal) {
-  return apiFetch<BlockTree>(context, `${context.apiBase}/blocks/clipboard`, { body: { markup }, signal });
 }
 
 /** 把剪贴板的普通 HTML 和纯文本解析成列表可插入的完整区块。 */

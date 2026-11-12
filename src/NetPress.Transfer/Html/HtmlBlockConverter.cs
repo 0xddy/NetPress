@@ -36,8 +36,11 @@ public sealed record HtmlConvertOptions
     /// <summary>WXR 在所有内容登记后再回填查询内容引用；普通转换仍立即使用映射回调。</summary>
     internal bool DeferQueryContentReferences { get; init; }
 
-    /// <summary>远程样板是区块作者的布局，保留明确登记的空段落。</summary>
+    /// <summary>样板和剪贴板保留作者明确登记的空段落。</summary>
     internal bool PreserveEmptyParagraphs { get; init; }
+
+    /// <summary>剪贴板保留序列化区块周围的经典正文。</summary>
+    internal bool PreserveFreeform { get; init; }
 }
 
 /// <summary>
@@ -49,6 +52,8 @@ public sealed record HtmlConvertOptions
 public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 {
     BlockTree IWordPressBlockReader.Read(string markup) => Convert(markup);
+    BlockTree IWordPressBlockReader.ReadClipboard(string markup) =>
+        Convert(markup, new HtmlConvertOptions { PreserveEmptyParagraphs = true, PreserveFreeform = true });
 
     /// <summary>按钮组仅保存两个轴的安全间距；旧版 WordPress 标量同时作用于两轴。</summary>
     internal static JsonObject? ButtonGap(JsonNode? source)
@@ -269,7 +274,17 @@ public sealed partial class HtmlBlockConverter : IWordPressBlockReader
         }
         else if (!string.IsNullOrWhiteSpace(text))
         {
-            root.AddRange(ConvertClassic(text, options));
+            if (!options.PreserveFreeform)
+            {
+                root.AddRange(ConvertClassic(text, options));
+                return;
+            }
+
+            var body = Body(text);
+            foreach (var meta in body.QuerySelectorAll("meta"))
+                meta.Remove();
+            if (body.Children.Length > 0 || !string.IsNullOrWhiteSpace(body.TextContent))
+                root.Add(Make("core/freeform", Attrs(("html", body.InnerHtml.Trim()))));
         }
     }
 

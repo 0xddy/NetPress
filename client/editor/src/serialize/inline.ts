@@ -27,21 +27,27 @@ function serializerFor(schema: Schema): DOMSerializer {
   return serializer;
 }
 
-/** 受限 HTML → 行内片段（解析进一个段落，块级标签剥壳留文字）。 */
+/** 受限 HTML → 行内片段。正文可保留边缘空格，同时沿用 HTML 内部的空白规则。 */
 export function parseInline(
   schema: Schema,
   html: string,
   into: Node,
-  preserveWhitespace = false,
+  preserveWhitespace: boolean | "edges" = false,
 ): Fragment {
   if (!html) return Fragment.empty;
   const container = document.createElement("template");
   container.innerHTML = html;
-  const options =
-    into.type.spec.code || into.type.spec.whitespace === "pre" || preserveWhitespace
-      ? { topNode: into, preserveWhitespace: "full" as const }
-      : { topNode: into };
-  return parserFor(schema).parse(container.content, options).content;
+  const keepEdges = preserveWhitespace === "edges";
+  if (keepEdges) {
+    // 临时文字把片段边缘变成普通行内位置，让解析器保留分段产生的首尾空格。
+    container.content.prepend("\u2060");
+    container.content.append("\u2060");
+  }
+  const whitespace = into.type.spec.code || into.type.spec.whitespace === "pre" || preserveWhitespace === true
+    ? "full" as const
+    : false;
+  const content = parserFor(schema).parse(container.content, { topNode: into, preserveWhitespace: whitespace }).content;
+  return keepEdges ? content.cut(1, content.size - 1) : content;
 }
 
 /** 行内片段 → 受限 HTML。 */

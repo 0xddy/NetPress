@@ -567,7 +567,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     blockMarksPlugin(),
     // 文件先于文本粘贴：剪贴板里有图就上传
     ...(options.patternInstance ? [] : [filesPlugin({ media, announce })]),
-    createPastePlugin(codec, announce),
+    createPastePlugin(codec, announce, options.plugins?.host),
     announcePlugin(announce),
     // 表格的鼠标矩形选区与 Shift + 方向键放在末尾，让现有区块操作优先处理。
     ...(Object.values(schema.nodes).some((type) => type.spec.tableRole === "table")

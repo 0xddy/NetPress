@@ -15,4 +15,7 @@ public interface IWordPressBlockReader
 {
     /// <summary>解析正文中的区块与作者属性。</summary>
     BlockTree Read(string markup);
+
+    /// <summary>读取剪贴板中的区块，保留作者复制的空段落与经典内容。</summary>
+    BlockTree ReadClipboard(string markup) => Read(markup);
 }

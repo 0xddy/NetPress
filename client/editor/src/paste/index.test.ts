@@ -3,7 +3,7 @@ import { history, undo } from "prosemirror-history";
 import { Slice } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { blockLocksPlugin } from "../canvas/locks";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
@@ -12,6 +12,7 @@ import { createPastePlugin } from "./index";
 
 const schema = buildSchema(CORE_BLOCKS);
 const codec = createCodec(schema, indexDefinitions(CORE_BLOCKS));
+const clipboardContext = { apiBase: "/test/api/v1", csrf: { header: "X-CSRF", token: "test" } };
 
 const views: EditorView[] = [];
 
@@ -21,7 +22,7 @@ function open(announce?: (text: string) => void, tree?: BlockTree): EditorView {
   const view = new EditorView(element, {
     state: EditorState.create({
       doc: treeToDoc(codec, tree),
-      plugins: [history(), blockLocksPlugin(), createPastePlugin(codec, announce)],
+      plugins: [history(), blockLocksPlugin(), createPastePlugin(codec, announce, clipboardContext)],
     }),
   });
   views.push(view);
@@ -49,6 +50,7 @@ function pasteFromClipboard(view: EditorView, data: Readonly<Record<string, stri
 afterEach(() => {
   while (views.length > 0) views.pop()!.destroy();
   document.body.innerHTML = "";
+  vi.unstubAllGlobals();
 });
 
 describe("粘贴插件", () => {
@@ -230,6 +232,117 @@ describe("粘贴插件", () => {
     expect(view.state.doc.eq(doc)).toBe(true);
     expect(view.state.selection.eq(selection)).toBe(true);
     expect(undo(view.state)).toBe(false);
+  });
+
+  it("用 HTML 通道转换 WordPress 区块，首段并入部分选区、原尾文另起段落，一次撤销", async () => {
+    const markup = "<!-- wp:paragraph --><p><strong>复制首段</strong></p><!-- /wp:paragraph -->" +
+      '<!-- wp:heading {"level":3} --><h3>复制标题</h3><!-- /wp:heading -->';
+    const incoming: BlockTree = {
+      v: 1,
+      blocks: [
+        { id: "copied-paragraph", type: "core/paragraph", attrs: { text: "<strong>复制首段</strong>" } },
+        { id: "copied-heading", type: "core/heading", attrs: { text: "复制标题", level: 3 } },
+      ],
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(incoming));
+    vi.stubGlobal("fetch", fetcher);
+    const view = open(undefined, {
+      v: 1,
+      blocks: [
+        { id: "target", type: "core/paragraph", attrs: { text: "前文待替换尾文" } },
+        { id: "next", type: "core/paragraph", attrs: { text: "后续段落" } },
+      ],
+    });
+    const { doc } = view.state;
+    const selection = TextSelection.create(doc, 1 + "前文".length, 1 + "前文待替换".length);
+    view.dispatch(view.state.tr.setSelection(selection));
+    view.focus();
+
+    pasteFromClipboard(view, {
+      "text/html": markup,
+      "text/plain": "<!-- wp:paragraph --><p>纯文本通道</p><!-- /wp:paragraph -->",
+    });
+
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith("/test/api/v1/blocks/clipboard", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ "X-CSRF": "test", "Content-Type": "application/json" }),
+      body: JSON.stringify({ markup }),
+    }));
+    expect(view.state.doc).toBe(doc);
+    await vi.waitFor(() => expect(view.state.doc.childCount).toBe(4));
+    expect(docToTree(codec, view.state.doc).blocks).toMatchObject([
+      { id: "target", type: "core/paragraph", attrs: { text: "前文<strong>复制首段</strong>" } },
+      { type: "core/heading", attrs: { text: "复制标题", level: 3 } },
+      { type: "core/paragraph", attrs: { text: "尾文" } },
+      { id: "next", type: "core/paragraph", attrs: { text: "后续段落" } },
+    ]);
+    expect(view.state.selection.$from.parent.textContent).toBe("复制标题");
+    expect(view.state.selection.$from.parentOffset).toBe("复制标题".length);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(doc)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undo(view.state)).toBe(false);
+  });
+
+  it.each([
+    ["选区", (state: EditorState) => state.tr.setSelection(TextSelection.create(state.doc, 2))],
+    ["正文", (state: EditorState) => state.tr.insertText("改", 3)],
+  ] as const)("%s改变后拒绝迟到的 WordPress 粘贴响应", async (_target, change) => {
+    let respond!: (response: Response) => void;
+    const request = new Promise<Response>((resolve) => { respond = resolve; });
+    const fetcher = vi.fn<typeof fetch>().mockReturnValueOnce(request);
+    vi.stubGlobal("fetch", fetcher);
+    const view = open(undefined, {
+      v: 1,
+      blocks: [{ id: "target", type: "core/paragraph", attrs: { text: "原文" } }],
+    });
+    view.focus();
+
+    pasteFromClipboard(view, { "text/plain": "<!-- wp:paragraph --><p>迟到</p><!-- /wp:paragraph -->" });
+
+    expect(fetcher).toHaveBeenCalledOnce();
+    const signal = fetcher.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    view.dispatch(change(view.state));
+    const { doc, selection } = view.state;
+    expect(signal?.aborted).toBe(true);
+
+    // 模拟仍然返回成功的请求，让迟到的 JSON 走完异步处理。
+    const response = new Response();
+    const json = vi.spyOn(response, "json").mockResolvedValue({
+      v: 1,
+      blocks: [{ id: "late", type: "core/paragraph", attrs: { text: "迟到" } }],
+    } satisfies BlockTree);
+    respond(response);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    expect(json).toHaveBeenCalledOnce();
+    expect(view.state.doc).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+
+  it("按钮标签粘贴富文本时去掉嵌套链接，保留粗体和原按钮地址", () => {
+    const url = "https://example.test/button";
+    const view = open(undefined, {
+      v: 1,
+      blocks: [{
+        id: "buttons", type: "core/buttons",
+        children: [{ id: "button", type: "core/button", attrs: { text: "旧标签", url } }],
+      }],
+    });
+    const { doc, selection: { $from } } = view.state;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, $from.start(), $from.end())));
+
+    pasteFromClipboard(view, {
+      "text/html": '<a href="https://example.test/copied"><strong>新标签</strong></a>',
+      "text/plain": "新标签",
+    });
+
+    expect(docToTree(codec, view.state.doc).blocks[0]?.children).toMatchObject([
+      { id: "button", type: "core/button", attrs: { text: "<strong>新标签</strong>", url } },
+    ]);
+    expect(view.dom.querySelector("[data-url] strong")?.textContent).toBe("新标签");
+    expect(view.dom.querySelector("[data-url] a")).toBeNull();
   });
 });
 
