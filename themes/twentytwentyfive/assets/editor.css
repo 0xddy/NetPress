@@ -101,6 +101,20 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
 body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}
+/* 站点设计的流式根由约束组承接主题留白，并保留作者设置的内边距。 */
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+){
+	padding-inline:var(--npe-region-root-inset);
+}
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+)>.alignfull{
+	--np-parent-padding-left:var(--npe-region-root-inset);
+	--np-parent-padding-right:var(--npe-region-root-inset);
+}
 /* 独立正文画布的全幅块跨过画布留白。约束组为内部正文重新承接留白。 */
 body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + 2 * var(--npe-root-padding))}
 body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-inline:var(--npe-root-padding)}

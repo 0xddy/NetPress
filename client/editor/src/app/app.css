@@ -880,26 +880,46 @@ html:has(.npe-app) {
   letter-spacing: inherit;
 }
 
+.npe-app [data-npe-flow-root] > .npe-app__frame > .npe-canvas {
+  padding-inline: 0;
+}
+
+:where([data-npe-flow-root]) .npe-plugin[data-block="core/template-part"]:has(
+  > .npe-plugin__body > :is(.npe-preview, .npe-plugin__static) > .np-template-part,
+  > .npe-plugin__inline > [data-template-part-inline]
+) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  white-space: normal;
+}
+
 .npe-app .npe-doc > * + * {
   margin-top: var(--npa-wp-canvas-block-gap);
 }
 
 /* 内容宽度取参考站的 is-layout-constrained。
+   站点设计与原位部件的根使用流布局，由内层区块设置宽度。
    画布套着当前主题的样式表（运行时插进 head，比这里晚、也更具体），主题常给 p / h2 写死外边距，
    所以居中的 auto 外边距要像 WordPress 的 is-layout-constrained 一样加 !important。 */
 /* stylelint-disable declaration-no-important -- 要盖住运行时插进来的主题样式表 */
-:where(.npe-app) .npe-doc > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
+:where(.npe-app) .npe-doc:where(:not([data-npe-flow-root] > .npe-app__frame > .npe-canvas > .npe-doc)) > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
 .npe-post-title {
   max-width: var(--npa-wp-canvas-content-width);
   margin-right: auto !important;
   margin-left: auto !important;
 }
 
-:where(.npe-app) .npe-doc > :where(.alignwide) {
+:where(.npe-app) .npe-doc:where(:not([data-npe-flow-root] > .npe-app__frame > .npe-canvas > .npe-doc)) > :where(.alignwide) {
   max-width: var(--npa-wp-canvas-wide-width);
 }
 
-:where(.npe-app) .npe-doc > :where(.alignfull) {
+/* 主题生成的全局 wide 尺寸只在约束布局内生效。 */
+:where([data-npe-flow-root] > .npe-app__frame) > .npe-canvas > .npe-doc > .alignwide {
+  max-width: none;
+}
+
+:where(.npe-app) .npe-doc:where(:not([data-npe-flow-root] > .npe-app__frame > .npe-canvas > .npe-doc)) > :where(.alignfull) {
   max-width: none;
   margin-right: calc(-1 * var(--npe-root-padding, 50px)) !important;
   margin-left: calc(-1 * var(--npe-root-padding, 50px)) !important;
@@ -907,17 +927,17 @@ html:has(.npe-app) {
 /* stylelint-enable declaration-no-important */
 
 /* 区域最外层的约束组为内部内容提供布局，组本身占满可用宽度。 */
-:where(.is-region-stage > .npe-app__frame > .npe-canvas) > .npe-doc > :where(.is-layout-constrained) {
+:where(.is-region-stage:not([data-npe-flow-root]) > .npe-app__frame > .npe-canvas) > .npe-doc > :where(.is-layout-constrained) {
   max-width: none;
 }
 
-.is-region-stage :where(.npe-app__frame > .npe-canvas) > .npe-doc > .alignfull {
+.is-region-stage:where(:not([data-npe-flow-root])) :where(.npe-app__frame > .npe-canvas) > .npe-doc > .alignfull {
   width: calc(100% + 2 * var(--npe-root-padding));
 }
 
 /* 满宽组的背景延伸到边缘，承载正文的第一层约束组重新应用页面内边距。 */
-:where(.is-region-stage > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull.is-layout-constrained),
-:where(.is-region-stage > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull > .is-layout-constrained) {
+:where(.is-region-stage:not([data-npe-flow-root]) > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull.is-layout-constrained),
+:where(.is-region-stage:not([data-npe-flow-root]) > .npe-app__frame > .npe-canvas > .npe-doc > .alignfull > .is-layout-constrained) {
   padding-inline: var(--npe-root-padding);
 }
 

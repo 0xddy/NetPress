@@ -56,7 +56,8 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
 :where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
 :is(#main,.np-template-main){margin-block-start:0}
-:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+:is(#main,.np-template-main)>.alignfull,
+:where(.np-twentytwentyfive)>.np-group.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
 .np-block-table{box-sizing:content-box}

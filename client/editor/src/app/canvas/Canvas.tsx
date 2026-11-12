@@ -78,6 +78,8 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const [titleFocused, setTitleFocused] = useState(false);
   const phone = useViewportMatch("(max-width: 781px)");
   const regionStage = Boolean(app.data.region && (!app.data.region.historyPath || app.data.region.partHistory) && !app.overlayRoot && ui.mode === "visual" && !ui.zoomedOut);
+  const designRoot = app.data.siteEditor && (app.data.type.name === "template-part" ||
+    !app.overlayRoot && (app.data.region?.partHistory || app.data.region?.templateSlug));
   const desktopRegion = regionStage && !phone && ui.device === "desktop";
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const frameId = useId();
@@ -390,6 +392,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const canvas = (
     <div
       class={inlinePart ? "npe-inline-part-canvas" : `npe-app__canvas is-device-${ui.device}${hasDevicePreview ? " is-device-preview" : ""}${ui.zoomedOut ? " is-zoomed-out" : ""}${regionStage ? " is-region-stage" : ""}`}
+      data-npe-flow-root={inlinePart ? "inline" : designRoot ? "design" : undefined}
       ref={resizeCanvas ? setStage : null}
       style={{
         ...(previewWidth !== undefined && { "--npe-device-preview-width": `${previewWidth}px` }),

@@ -3204,7 +3204,7 @@ msgstr ""
 msgid "Canvas.DragToResize"
 msgstr ""
 
-#: client/editor/src/app/canvas/Canvas.tsx:399
+#: client/editor/src/app/canvas/Canvas.tsx:402
 msgid "Canvas.EditorCanvas"
 msgstr ""
 
