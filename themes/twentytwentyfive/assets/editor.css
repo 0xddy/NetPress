@@ -108,6 +108,34 @@ body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrain
 	--np-parent-padding-left:var(--npe-root-padding);
 	--np-parent-padding-right:var(--npe-root-padding);
 }
+/* 显示模板时由模板区块承接根留白，正文画布跟随插槽的实际内边距。 */
+body.npe-template-context>.npe-doc>.np-template-main:has(.npe-template-context__content){
+	width:calc(100% + 2 * var(--npe-root-padding));
+	margin-inline:calc(-1 * var(--npe-root-padding))!important;
+}
+body.npe-template-context :is(
+	.np-template-main :is(main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){
+	padding-inline:var(--npe-root-padding);
+}
+body.npe-template-context :is(
+	.np-template-main :is(main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
+body.npe-template-context .npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.npe-canvas{
+	--np-parent-padding-left:var(--npe-root-padding);
+	--np-parent-padding-right:var(--npe-root-padding);
+}
+body.npe-template-context .npe-template-context__content.is-layout-constrained>.npe-canvas>.npe-doc>.alignfull{
+	width:calc(100% + var(--np-parent-padding-left,0px) + var(--np-parent-padding-right,0px));
+	margin-left:calc(-1 * var(--np-parent-padding-left,0px))!important;
+	margin-right:calc(-1 * var(--np-parent-padding-right,0px))!important;
+}
+body.npe-template-context .npe-template-context__feature:where(:not(:first-child,[class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"])){
+	margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));
+}
 .npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 .npe-doc .np-block-table>figcaption{color:inherit}
 .npe-doc code:where(:not(.np-block-code code)){margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}

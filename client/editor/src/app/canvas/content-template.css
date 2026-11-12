@@ -1,5 +1,6 @@
-.npe-template-context__content > .npe-canvas {
+.npe-app .npe-template-context__content > .npe-canvas {
   width: auto;
+  max-width: none;
   min-height: 0;
   padding: 0;
 }
@@ -11,6 +12,10 @@
 
 .npe-template-context__feature {
   position: relative;
+}
+
+.npe-template-context__feature .npe-post-featured-placeholder {
+  min-block-size: 200px;
 }
 
 .npe-template-context__feature .npe-template-context__media-tools {

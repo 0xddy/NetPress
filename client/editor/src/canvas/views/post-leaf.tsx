@@ -9,6 +9,7 @@ import { nodeName } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { borderDeclarations } from "../../schema/border";
+import { imageDimension, imageDimensionStyle } from "../../schema/dimensions";
 import { canvasTypographyStyle } from "../../schema/typography";
 import { spacingAttrs } from "../../schema/spacing";
 import { serializeInline } from "../../serialize/inline";
@@ -322,7 +323,10 @@ export class PostLeafView implements NodeView {
       label.textContent = this.definition.title;
       frame.append(label);
     }
-    frame.style.cssText = "";
+    const { aspectRatio, width } = this.node.attrs;
+    const height = imageDimension(this.node.attrs.height);
+    frame.style.cssText = imageDimensionStyle({ aspectRatio, width, height }) ?? "";
+    if (height && height !== "auto") frame.style.minBlockSize = "48px";
     for (const [name, value] of Object.entries(borderDeclarations(this.node.attrs))) frame.style.setProperty(name, value);
     const id = String(this.node.attrs.id);
     const existing = frame.querySelector("button");
