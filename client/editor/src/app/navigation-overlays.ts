@@ -15,7 +15,7 @@ import type { AppServices } from "./services";
 import { readRegionEntityVersion, type LinkedPartSnapshot, type LinkedTemplateSave, type RegionEntityVersion } from "./region";
 import { emptyPost } from "./post";
 import { findWorkspaceTemplatePart, workspaceTemplatePart, type WorkspaceTemplatePart } from "./workspace-template-part";
-import { createUiStore } from "./ui";
+import { createUiStore, type DeviceType } from "./ui";
 import { isNavigationMenuOnly } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
 import { findById } from "../serialize/ids";
@@ -127,9 +127,11 @@ export class NavigationOverlays {
     };
   }
 
-  async open(record: OverlayRecord) {
+  async open(record: OverlayRecord, device?: DeviceType) {
     this.partRequest?.abort();
-    this.show(this.session(record), null);
+    const session = this.session(record);
+    if (device) session.app.ui.set({ device, canvasPreviewWidth: null });
+    this.show(session, null);
   }
   /** 仅打开当前模板声明的区域；再次进入时保留该区域的草稿与历史。 */
   async openPart(name: string, anchor: HTMLElement | null = null) {

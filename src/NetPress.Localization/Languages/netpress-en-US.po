@@ -14152,6 +14152,9 @@ msgstr "Select an overlay for navigation."
 msgid "Navigation.OverlayTemplate"
 msgstr "Overlay template"
 
+msgid "Navigation.OverlayTemplatePreview"
+msgstr "Navigation Overlay template part preview"
+
 msgid "Navigation.OverlayTemplateHelp"
 msgstr "Overlay templates let you customize the appearance of the dialog that opens when the menu button is pressed."
 

@@ -1,12 +1,41 @@
 import { __, apiFetch, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
-import { AppContext } from "../app/services";
-import { navigationOverlays, overlaySlug, overlayURL, type OverlayRecord } from "../app/navigation-overlays";
+import { AppContext, type AppServices } from "../app/services";
+import { navigationOverlays, overlaySlug, overlayURL, useNavigationOverlays, type OverlayRecord } from "../app/navigation-overlays";
 import { Button } from "../app/components/Button";
+import { PreviewFrame } from "../inserter/PreviewFrame";
+
+function OverlayThumbnail({ app, theme, slug }: { readonly app: AppServices; readonly theme: string; readonly slug: string }) {
+  const manager = useNavigationOverlays(app);
+  const session = manager.sessions.get(`${theme}//${slug}`);
+  const doc = session?.store.canvas.view.state.doc;
+  const revision = manager.indexRevision;
+  const patterns = app.store.canvas.patterns;
+  const [preview, setPreview] = useState<string | null>();
+  useEffect(() => {
+    const request = new AbortController();
+    setPreview(undefined);
+    const render = async () => {
+      const body = session?.store.canvas.getTree() ?? (await apiFetch<OverlayRecord>(app.context, overlayURL(app, theme, slug), { signal: request.signal })).body;
+      if (request.signal.aborted) return;
+      const html = await patterns.preview(body, true);
+      if (!request.signal.aborted) setPreview(html);
+    };
+    void render().catch(() => { if (!request.signal.aborted) setPreview(null); });
+    return () => request.abort();
+  }, [app, theme, slug, patterns, session, doc, revision]);
+  return <div class="npe-navigation-template__preview" role="region" aria-label={__("Navigation.OverlayTemplatePreview")} tabIndex={0}>
+    {preview === undefined ? <span class="npe-navigation-template__preview-status" role="status" aria-label={__("ThemeDesign.PreviewLoading")}>
+      <span class="np-spinner" aria-hidden="true" />
+    </span> : preview === null ? <p class="npe-navigation-template__preview-status" role="status">{__("ThemeDesign.PreviewUnavailable")}</p> :
+      <PreviewFrame html={preview} viewport={400} width={248} minHeight={198} class="is-directory-preview" />}
+  </div>;
+}
 
 /** 与当前主题匹配的模板引用；独立检查器没有外壳时不提供无法完成的入口。 */
-export function NavigationOverlayControl({ value, disabled, onChange }: {
+export function NavigationOverlayControl({ value, mode, disabled, onChange }: {
   readonly value: unknown;
+  readonly mode?: unknown;
   readonly disabled: boolean;
   readonly onChange: (slug: string | null) => void;
 }) {
@@ -52,7 +81,8 @@ export function NavigationOverlayControl({ value, disabled, onChange }: {
         onChange(record.slug);
         setIndex({ ...index, items: [...index.items, { slug: record.slug, title: record.title }] });
       }
-      await manager.open(record);
+      const device = app.data.siteEditor ? (mode === "always" ? app.ui.get().device : "mobile") : undefined;
+      await manager.open(record, device);
     } catch (reason) {
       if (mounted.current) setError(reason instanceof Error ? reason.message : __("Actions.SavingFailed"));
     } finally { if (mounted.current) setBusy(false); }
@@ -88,6 +118,7 @@ export function NavigationOverlayControl({ value, disabled, onChange }: {
       </>}
     {missing && <div class="npe-navigation-template__warning" role="status" aria-label={__("Navigation.OverlayWarning")}>{warning}</div>}
     <p class="np-help">{__("Navigation.OverlayTemplateHelp")}</p>
+    {index && selected && <OverlayThumbnail key={`${index.theme}//${selected.slug}`} app={app} theme={index.theme} slug={selected.slug} />}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

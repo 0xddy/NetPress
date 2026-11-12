@@ -14152,6 +14152,9 @@ msgstr "为导航选择一个覆盖层。"
 msgid "Navigation.OverlayTemplate"
 msgstr "覆盖层模板"
 
+msgid "Navigation.OverlayTemplatePreview"
+msgstr "导航覆盖层模板部件预览"
+
 msgid "Navigation.OverlayTemplateHelp"
 msgstr "覆盖层模板允许您自定义按下菜单按钮时打开的对话框的外观。"
 

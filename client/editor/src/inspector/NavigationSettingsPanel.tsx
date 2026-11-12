@@ -329,7 +329,7 @@ export function NavigationSettingsPanel({
             />
             <p class="np-help">{__("Navigation.OverlayHelp")}</p>
           </fieldset>
-          {node.attrs.overlayMenu !== "never" && <NavigationOverlayControl value={node.attrs.overlay}
+          {node.attrs.overlayMenu !== "never" && <NavigationOverlayControl value={node.attrs.overlay} mode={node.attrs.overlayMenu}
             disabled={disabled || !!bindings.overlay} onChange={(overlay) => change({ overlay })} />}
         </Box>
       )}

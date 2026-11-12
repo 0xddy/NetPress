@@ -2988,6 +2988,7 @@ internal static class SourceMessages
         ["Navigation.OverlayNever"] = ["\u7981\u7528"],
         ["Navigation.OverlayTemplate"] = ["\u8986\u76D6\u5C42\u6A21\u677F"],
         ["Navigation.OverlayTemplateHelp"] = ["\u8986\u76D6\u5C42\u6A21\u677F\u5141\u8BB8\u60A8\u81EA\u5B9A\u4E49\u6309\u4E0B\u83DC\u5355\u6309\u94AE\u65F6\u6253\u5F00\u7684\u5BF9\u8BDD\u6846\u7684\u5916\u89C2\u3002"],
+        ["Navigation.OverlayTemplatePreview"] = ["\u5BFC\u822A\u8986\u76D6\u5C42\u6A21\u677F\u90E8\u4EF6\u9884\u89C8"],
         ["Navigation.OverlayTemplateTitle"] = ["\u5BFC\u822A\u8986\u76D6\u5C42"],
         ["Navigation.OverlayVisibility"] = ["\u8986\u76D6\u5C42\u53EF\u89C1\u6027"],
         ["Navigation.OverlayWarning"] = ["\u8B66\u544A\u901A\u77E5"],

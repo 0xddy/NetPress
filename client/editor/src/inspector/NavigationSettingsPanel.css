@@ -143,6 +143,41 @@ button.npe-navigation-link:disabled {
   width: 100%;
 }
 
+.npe-navigation-template__preview {
+  block-size: 200px;
+  margin-block-start: 12px;
+  overflow: auto;
+  border: 1px solid var(--npa-wp-border);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+}
+
+.npe-navigation-template__preview-status {
+  display: grid;
+  min-block-size: 100%;
+  place-items: center;
+  margin: 0;
+  color: var(--npa-wp-text-muted);
+}
+
+.npe-navigation-template__preview .np-navigation__custom-close:where(:not(.has-background)) {
+  background: transparent;
+}
+
+.npe-navigation-template__preview .np-navigation__custom-close:where(:not(.has-text-color)) {
+  color: revert;
+}
+
+.npe-navigation-template__preview .np-navigation__custom-close:where(:not([class*="-font-family"])) {
+  font-family: revert;
+}
+
+.npe-navigation-template__preview .np-navigation__custom-close:where(:not([class*="-font-size"])) {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- 原版块预览使用浏览器默认按钮字号。 */
+  font-size: revert;
+  line-height: normal;
+}
+
 .npe-navigation-template__warning {
   padding: 14px 12px;
   margin-top: 12px;

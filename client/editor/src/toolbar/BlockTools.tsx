@@ -234,14 +234,17 @@ export function BlockTools(props: BlockToolsProps) {
       }
       const rect = relativeRect(dom, container);
       if (isBlockMoving(dom)) nextFrame = requestAnimationFrame(measure);
-      const next: Placement = { top: rect.top - BAR_HEIGHT - BAR_GAP, left: rect.left };
+      const above = rect.top - BAR_HEIGHT - BAR_GAP;
+      const viewportTop = scroller ? relativeRect(scroller, container).top : above;
+      // 首块仍在视区内时，工具栏不能落到外壳顶栏后面。
+      const next: Placement = { top: rect.top < viewportTop ? above : Math.max(above, viewportTop), left: rect.left };
       setPlacement((current) =>
         current && current.top === next.top && current.left === next.left ? current : next,
       );
     };
     measure();
     if (!nextFrame) nextFrame = requestAnimationFrame(measure);
-    // 侧栏开合、设备预览换宽度时重新量；不把浮动栏钳在画布顶端。
+    // 侧栏开合、设备预览换宽度时重新量，已滚出视区的区块仍带走工具栏。
     scroller?.addEventListener("scroll", measure);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(container);

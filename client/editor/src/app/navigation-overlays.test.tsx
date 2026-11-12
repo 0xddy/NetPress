@@ -470,6 +470,8 @@ it("导航侧栏创建后在同路由进入真正的模板区块画布，返回�
 
 it("覆盖层侧栏空列表保留陈旧引用；缺失警告可重置或创建，合法选择可编辑且禁用和失败安全恢复", async () => {
   const { app, manager } = setup();
+  const preview = vi.spyOn(app.store.canvas.patterns, "preview").mockResolvedValue("<p>已选覆盖层预览</p>");
+  cleanup.push(() => preview.mockRestore());
   app.post.edit({ title: "原文章草稿" });
   // 用带重排占位符和 HTML 字面量的完整译文验证安全插值。
   setTranslations({ locale: "zh-CN", domains: { netpress: { messages: {
@@ -535,12 +537,16 @@ it("覆盖层侧栏空列表保留陈旧引用；缺失警告可重置或创建�
   expect(value).toBeNull();
   expect(host.querySelector('[role="status"]')).toBeNull();
   await select(record.slug);
+  await act(async () => { await settle(); });
+  expect(preview).toHaveBeenCalledWith(record.body, true);
+  expect(host.querySelector(".npe-navigation-template__preview [inert] p")?.textContent).toBe("已选覆盖层预览");
   expect(host.querySelector(".npe-navigation-template__edit")?.getAttribute("aria-label")).toBe(sprintf(__("Navigation.EditOverlayTitle"), record.title));
   await act(async () => { button("Navigation.EditOverlay").click(); await settle(); });
   expect(manager.active?.record.slug).toBe(record.slug);
   await act(() => manager.close());
   await select("");
   expect(value).toBeNull();
+  expect(host.querySelector(".npe-navigation-template__preview")).toBeNull();
   expect(host.querySelector(".npe-navigation-template__edit")).toBeNull();
   // 其它主题引用只显示当前主题默认项，不能请求跨主题模板。
   value = "theme-b//dialog";
