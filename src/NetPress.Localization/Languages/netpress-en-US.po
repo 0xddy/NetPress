@@ -28188,6 +28188,12 @@ msgstr "General"
 msgid "PatternWorkspace.Balanced"
 msgstr "Balanced"
 
+msgid "PatternWorkspace.CategoryNameExists"
+msgstr "This category already exists. Please use a different name."
+
+msgid "PatternWorkspace.DeleteCategoryKeepsPatterns"
+msgstr "The patterns in this category will be kept."
+
 #. @source: Hide preview
 msgid "PatternWorkspace.HidePreview"
 msgstr "Hide preview"

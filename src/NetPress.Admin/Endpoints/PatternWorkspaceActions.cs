@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -20,7 +18,8 @@ internal static partial class PatternWorkspaceEndpoints
     public const string ActionPath = "/admin/_actions/pattern";
     public const string DownloadPath = "/admin/_actions/pattern-json";
     private const int FileLimit = 2 * 1024 * 1024;
-    private static readonly string[] WorkspaceFilters = ["q", "category", "source", "sync", "page", "view", "dir", "density", "size", "preview"];
+    private static readonly string[] WorkspaceFilters =
+        ["q", "category", "source", "sync", "page", "view", "dir", "density", "size", "preview", "previewWidth", "titleField", "statusField"];
 
     private static async Task<IResult> DownloadAsync(
         HttpContext http, PatternWorkspaceService workspace, ICapabilityChecker capabilities, CancellationToken ct)
@@ -33,21 +32,15 @@ internal static partial class PatternWorkspaceEndpoints
         var name = http.Request.Query["name"].ToString();
         if (workspace.Writer is not { } writer || name.Length is 0 or > 240 || await workspace.FindAsync(name, ct) is not { } pattern)
             return Results.NotFound();
-        var document = new JsonObject
-        {
-            ["__file"] = "wp_block",
-            ["title"] = pattern.Title,
-            ["content"] = await writer.WriteAsync(pattern.Content, ct),
-            ["syncStatus"] = pattern.Synced ? "" : PatternContent.Unsynced,
-        };
         http.Response.Headers.CacheControl = "no-store";
-        var stem = string.Concat(pattern.Title.ToLowerInvariant().Take(100).Select(static c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-');
-        return Results.File(Encoding.UTF8.GetBytes(document.ToJsonString()), "application/json", (stem.Length == 0 ? "pattern" : stem) + ".json");
+        return Results.File(await ExportJsonAsync(writer, pattern.Title, pattern.Content, pattern.Synced, ct),
+            "application/json", ExportStem(pattern.Title) + ".json");
     }
 
     private static async Task<IResult> SaveAsync(
         HttpContext http, IAntiforgery antiforgery, PatternWorkspaceService workspace, IContentStore contents,
-        IContentAuthorizer authorizer, ICapabilityChecker capabilities, ITermStore termsStore, IStringLocalizer translator, CancellationToken ct)
+        IContentAuthorizer authorizer, ICapabilityChecker capabilities, ITermStore termsStore, IStringLocalizer translator,
+        NetPress.Plugins.IDistributedLock categoryLock, CancellationToken ct)
     {
         if (http.User.Identity?.IsAuthenticated != true)
             return Results.Unauthorized();
@@ -76,6 +69,8 @@ internal static partial class PatternWorkspaceEndpoints
         }
 
         var operation = form["operation"].ToString();
+        if (operation is "category-rename" or "category-delete")
+            return await SaveCategoryAsync(http, form, operation, termsStore, capabilities, categoryLock, translator, ct);
         if (operation is not ("rename" or "duplicate" or "import" or "create" or "trash"))
             return Results.BadRequest();
         var name = form["name"].ToString();
@@ -90,24 +85,7 @@ internal static partial class PatternWorkspaceEndpoints
         {
             if (!ValidTitle(title))
                 return Error(http, translator["PatternTools.InvalidName"].Value);
-            var ids = new HashSet<long>();
-            foreach (var value in form["categoryId"])
-            {
-                if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
-                    return Results.BadRequest();
-                ids.Add(id);
-            }
-            if (ids.Count > 100)
-                return Results.BadRequest();
-            if (ids.Count > 0 && !await capabilities.HasAsync(http.User, Capabilities.Terms(PatternContent.CategoryTaxonomy, Capabilities.Assign), ct))
-                return Results.StatusCode(StatusCodes.Status403Forbidden);
-            long[] assigned = ids.Count == 0 ? [] : (await termsStore.QueryAsync(new TermQuery
-            { Taxonomy = PatternContent.CategoryTaxonomy, Ids = [.. ids], Unpaged = true }, ct)).Items.Select(static term => term.Id).ToArray();
-            if (assigned.Length != ids.Count)
-                return Results.BadRequest();
             draft = NewDraft(title, new BlockTree(), form["sync"].ToString() == PatternContent.Synced);
-            if (assigned.Length > 0)
-                draft = draft with { Terms = new Dictionary<string, IReadOnlyList<long>> { [PatternContent.CategoryTaxonomy] = assigned } };
         }
         else if (operation == "import")
         {
@@ -139,7 +117,7 @@ internal static partial class PatternWorkspaceEndpoints
             }
             else
             {
-                var terms = await capabilities.HasAsync(http.User, Capabilities.Terms(PatternContent.CategoryTaxonomy, Capabilities.Assign), ct)
+                var terms = await capabilities.HasAsync(http.User, AssignPatternCategories, ct)
                     ? await workspace.CopyCategoriesAsync(pattern, ct) : new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
                 draft = NewDraft(title, pattern.Content, form["sync"].ToString() == PatternContent.Synced) with
                 {
@@ -162,15 +140,34 @@ internal static partial class PatternWorkspaceEndpoints
         }
         try
         {
+            if (operation == "create" || operation == "duplicate" && form["categoryChoices"] == "1")
+            {
+                var (assigned, denied) = await ReadCategoryAssignmentsAsync(http, form, workspace, termsStore, capabilities, categoryLock, ct);
+                if (denied is not null)
+                    return denied;
+                draft = draft with { Terms = CategoryAssignments(assigned) };
+            }
+            if (operation == "import" && InSiteEditor(http) && http.Request.Query["kind"] != "parts" &&
+                await ReadImportCategoryAsync(http, workspace, termsStore, capabilities, categoryLock, ct) is { } term)
+            {
+                draft = draft with { Terms = CategoryAssignments([term.Id]) };
+            }
             var result = await contents.SaveAsync(draft, ct);
             if (result.Content is not { } saved || result.Vetoed)
                 return Error(http, translator["PatternTools.SaveFailed"].Value, name);
             AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
             if (operation == "trash")
                 return Results.Redirect(WorkspaceUrl(http, null));
-            return Results.Redirect(saved.IsPublished
-                ? WorkspaceUrl(http, PatternContent.UserNamespace + "/" + saved.Id.ToString(CultureInfo.InvariantCulture))
-                : EditorUrl(http, saved.Id));
+            if (!saved.IsPublished)
+                return Results.Redirect(EditorUrl(http, saved.Id));
+            var savedName = PatternContent.UserNamespace + "/" + saved.Id.ToString(CultureInfo.InvariantCulture);
+            if (InSiteEditor(http) && form["fromDirectory"] == "1")
+            {
+                var fromParts = operation == "import" && http.Request.Query["kind"] == "parts";
+                return Results.Redirect(WorkspaceUrl(http, null, clearCategory: fromParts, patternsOnly: fromParts) +
+                    "#np-pattern-user-" + saved.Id.ToString(CultureInfo.InvariantCulture));
+            }
+            return Results.Redirect(WorkspaceUrl(http, savedName));
         }
         catch (ContentConflictException)
         {
@@ -226,15 +223,20 @@ internal static partial class PatternWorkspaceEndpoints
         return Results.Redirect(WorkspaceUrl(http, name));
     }
 
-    private static string WorkspaceUrl(HttpContext http, string? name)
+    private static string WorkspaceUrl(HttpContext http, string? name, bool clearCategory = false, bool patternsOnly = false)
     {
         var query = string.IsNullOrEmpty(name) ? QueryString.Empty : QueryString.Create("name", name);
         foreach (var key in WorkspaceFilters)
         {
+            if (clearCategory && key is "category" or "page")
+                continue;
             if (http.Request.Query[key].ToString() is { Length: > 0 and <= 512 } value)
                 query = query.Add(key, value);
         }
-        return InSiteEditor(http) ? AdminPaths.SiteEditorPatterns + QueryString.Create("kind", "patterns").Add(query) : AdminPaths.PatternWorkspace + query;
+        if (!InSiteEditor(http))
+            return AdminPaths.PatternWorkspace + query;
+        var kind = !patternsOnly && http.Request.Query["kind"] == "parts" ? "parts" : "patterns";
+        return AdminPaths.SiteEditorPatterns + QueryString.Create("kind", kind).Add(query);
     }
 
     private static bool InSiteEditor(HttpContext http) => http.Request.Query["workspace"] == "site-editor";

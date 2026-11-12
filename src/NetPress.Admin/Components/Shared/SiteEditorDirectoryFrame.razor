@@ -23,7 +23,7 @@
       <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile" data-enhance-nav="false">@T["SiteEditor.GoToEditor"].Value</a>
       @if (MobileCategories is { } categories)
       {
-        <a href="@categories" class="pg-site-editor__mobile" data-enhance-nav="false">@T["PostTerms.Categories"].Value</a>
+        <a href="@categories" class="pg-site-editor__mobile" data-site-directory-categories data-enhance-nav="false">@T["PostTerms.Categories"].Value</a>
       }
       @ChildContent
     </div>

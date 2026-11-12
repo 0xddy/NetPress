@@ -1,5 +1,7 @@
 import { initSitePageDirectory, mountDirectoryCanvas, retainDirectorySearch } from './site-page-directory.js';
 import { mountTemplateActions } from './site-template-actions.js';
+import { mountPatternSelection } from './site-pattern-selection.js';
+import { mountPatternCategoryPickers } from './pattern-category-picker.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -259,7 +261,11 @@ export default function mount(root) {
     if (url) visit(url);
   }, { signal });
   if (root.matches('[data-site-directory]')) {
-    mountPatternThumbnails(root, signal);
+    if (root.querySelector('[data-np-pattern-workspace]')) {
+      mountPatternThumbnails(root, signal);
+      mountPatternSelection(root, signal, visit);
+      mountPatternCategoryPickers(root, signal);
+    }
     root.addEventListener('change', event => {
       const input = event.target;
       if (input.matches('[data-pattern-page]')) {
@@ -295,9 +301,10 @@ export default function mount(root) {
         cancel?.click();
       }, { signal });
       operation.dataset.sitePatternReady = '';
-    } else if (location.hash.startsWith('#np-template-part-')) {
-      const trigger = document.getElementById(location.hash.slice(1));
-      if (root.contains(trigger)) trigger.focus({ preventScroll: true });
+    } else if (/^#np-(?:template-part-|pattern-(?:user-|category-actions))/.test(location.hash)) {
+      const target = document.getElementById(location.hash.slice(1));
+      const trigger = root.contains(target) ? target : root.querySelector('#np-pattern-search');
+      trigger?.focus({ preventScroll: true });
     }
     root.addEventListener('click', event => {
       if (root.querySelector('[data-np-template-workspace]'))

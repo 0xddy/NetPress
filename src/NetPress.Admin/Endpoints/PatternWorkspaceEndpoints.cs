@@ -17,6 +17,7 @@ internal static partial class PatternWorkspaceEndpoints
     {
         endpoints.MapGet(PreviewPath, PreviewAsync).ExcludeFromDescription();
         endpoints.MapGet(DownloadPath, DownloadAsync).ExcludeFromDescription();
+        endpoints.MapGet(DownloadSelectionPath, DownloadSelectionAsync).ExcludeFromDescription();
         endpoints.MapPost(ActionPath, SaveAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
