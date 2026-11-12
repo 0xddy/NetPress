@@ -2,7 +2,6 @@ import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { blockGlobals } from "../app/block-global";
 import { navigationOverlays, type TemplatePartRecord } from "../app/navigation-overlays";
-import { readRegionEntityVersion } from "../app/region";
 import type { AppServices } from "../app/services";
 import { VisualRevisionScreen } from "./VisualRevisionScreen";
 import type { VisualRevisionSnapshot } from "./visual-model";
@@ -15,7 +14,7 @@ interface TemplateRevision {
   readonly document: { readonly title: string | null; readonly body: BlockTree };
 }
 
-interface PartHistory {
+interface ThemeHistory {
   readonly entityVersion: TemplatePartRecord["entityVersion"];
   readonly requiresEntity: boolean;
   readonly revisions: readonly TemplateRevision[];
@@ -37,14 +36,14 @@ interface Props {
 export function TemplateRevisionView({ app, historyPath, selection, revisionEntity, select, exit, restored, classicHistoryUrl, part }: Props) {
   const endpoint = app.context.apiBase + historyPath;
   const isPart = !!part || app.data.region?.partHistory === true;
-  const [history, setHistory] = useState<PartHistory | null>(null);
+  const [history, setHistory] = useState<ThemeHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [restoring, setRestoring] = useState(false);
   const pending = useRef(false);
   const entries = history?.revisions;
   const entityId = history?.entityVersion?.id ?? null;
-  const missing = isPart && history && selection !== "latest" &&
+  const missing = history && selection !== "latest" &&
     (revisionEntity !== null ? revisionEntity !== String(entityId) : history.requiresEntity);
   const latest = entries?.at(-1)?.version;
   const selected = selection === "latest" ? latest : Number(selection);
@@ -58,32 +57,27 @@ export function TemplateRevisionView({ app, historyPath, selection, revisionEnti
     classic.searchParams.set("revision", String(selected));
     if (entityId !== null) classic.searchParams.set("revisionEntity", String(entityId));
   }
-  const selectRevision = (id: number) => select(id, isPart ? entityId : undefined);
+  const selectRevision = (id: number) => select(id, entityId);
 
   useEffect(() => {
     const controller = new AbortController();
     const request = { signal: controller.signal };
     const url = new URL(endpoint, window.location.origin);
-    if (isPart) url.searchParams.set("snapshot", "true");
-    const load = isPart
-      ? apiFetch<PartHistory>(app.context, url.href, request)
-      : apiFetch<TemplateRevision[]>(app.context, endpoint, request).then(revisions => ({
-        revisions, entityVersion: null, requiresEntity: false,
-      }));
-    void load.then((result) => {
+    url.searchParams.set("snapshot", "true");
+    void apiFetch<ThemeHistory>(app.context, url.href, request).then((result) => {
       if (!controller.signal.aborted) setHistory({ ...result, revisions: result.revisions.slice().reverse() });
     }).catch((failure: Error) => {
-      if (!controller.signal.aborted) setError(failure instanceof ApiError && failure.status === 409 && isPart
+      if (!controller.signal.aborted) setError(failure instanceof ApiError && failure.status === 409
         ? __("TemplateWorkbench.HistoryConflict") : failure.message);
     });
     return () => controller.abort();
-  }, [app, endpoint, attempt, isPart]);
+  }, [app, endpoint, attempt]);
   useEffect(() => {
-    if (selection === "latest" && latest !== undefined) select(latest, isPart ? entityId : undefined);
-  }, [selection, latest, select, isPart, entityId]);
+    if (selection === "latest" && latest !== undefined) select(latest, entityId);
+  }, [selection, latest, select, entityId]);
 
   const restore = async () => {
-    const entityVersion = isPart ? history?.entityVersion : readRegionEntityVersion(app.post.get().record);
+    const entityVersion = history?.entityVersion;
     if (pending.current || selected === undefined || index < 0 || !entityVersion) return;
     const overlays = navigationOverlays(app);
     if (part ? part.linked() : app.sharedTemplatePart?.hasLinkedChanges || overlays.linkedTemplate) {
@@ -104,14 +98,14 @@ export function TemplateRevisionView({ app, historyPath, selection, revisionEnti
       restored(record);
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409
-        ? isPart ? __("TemplateWorkbench.HistoryConflict") : __("VisualRevision.VersionConflict") :
+        ? __("TemplateWorkbench.HistoryConflict") :
         failure instanceof Error ? failure.message : __("VisualRevision.RestoreFailed"));
       pending.current = false;
       setRestoring(false);
     }
   };
 
-  return <VisualRevisionScreen app={app} entries={(entries ?? []).map((entry) => ({
+  return <VisualRevisionScreen app={app} design={isPart ? "part" : "template"} entries={(entries ?? []).map((entry) => ({
     id: entry.version, kind: "revision", authorId: entry.authorId ?? null, authorName: entry.authorName ?? null, createdAt: entry.savedAt,
     title: entry.document.title || fallbackTitle,
   }))} selectedId={index >= 0 ? selected ?? null : null} snapshot={snapshot(entries?.[index])}

@@ -342,8 +342,22 @@ internal static class TemplateWorkbenchEndpoints
         return seed?.Path == path ? seed : null;
     }
 
-    private static async Task<IResult> HistoryAsync(string? path, IVisualTemplateStore store, CancellationToken ct) => ValidPath(path)
-        ? Results.Ok(await store.HistoryAsync(path!, ct)) : Results.NotFound();
+    private static async Task<IResult> HistoryAsync(string? path, bool? snapshot, IVisualTemplateStore store, CancellationToken ct)
+    {
+        if (!ValidPath(path))
+            return Results.NotFound();
+        if (snapshot != true)
+            return Results.Ok(await store.HistoryAsync(path!, ct));
+
+        var entityVersion = (await store.OpenAsync(path!, ct))?.Version;
+        var revisions = await store.HistoryAsync(path!, ct);
+        if ((await store.OpenAsync(path!, ct))?.Version != entityVersion ||
+            revisions.Count > 0 && revisions[0].Version != entityVersion?.Version)
+        {
+            return Results.Conflict();
+        }
+        return Results.Ok(new { entityVersion, requiresEntity = true, revisions });
+    }
 
     private static async Task<IResult> RestoreAsync(HttpContext http, string? path, int revision, IVisualTemplateStore store, CancellationToken ct)
     {

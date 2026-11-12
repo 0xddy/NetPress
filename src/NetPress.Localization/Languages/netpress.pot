@@ -1282,12 +1282,12 @@ msgstr ""
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:220
+#: client/editor/src/app/App.tsx:230
 #: client/editor/src/app/NavigationOverlayEditor.tsx:46
 msgid "App.EditorContent"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:254
+#: client/editor/src/app/App.tsx:264
 #: client/editor/src/app/NavigationOverlayEditor.tsx:53
 msgid "App.EditorFooter"
 msgstr ""
@@ -5065,7 +5065,7 @@ msgstr ""
 msgid "Common.DisplayMultipleImagesInARichGallery"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:248
+#: client/editor/src/app/App.tsx:258
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:100
 #: client/editor/src/canvas/views/pattern-instance.tsx:289
 #: client/editor/src/classic/link-toolbar.ts:89
@@ -5328,7 +5328,7 @@ msgstr ""
 msgid "Common.Rows"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:263
+#: client/editor/src/app/App.tsx:273
 #: client/editor/src/app/NavigationOverlayEditor.tsx:55
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/PublishButton.tsx:54
@@ -5540,7 +5540,7 @@ msgstr ""
 msgid "Content.ParentLabel"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:263
+#: client/editor/src/app/App.tsx:273
 #: client/editor/src/app/NavigationPageCreator.tsx:65
 #: client/editor/src/app/header/PublishButton.tsx:110
 #: client/editor/src/app/header/PublishButton.tsx:113
@@ -5693,7 +5693,7 @@ msgid "ContentEdit.Attributes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:426
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:163
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:165
 msgid "ContentEdit.Autosave"
 msgstr ""
 
@@ -5938,7 +5938,7 @@ msgstr ""
 msgid "ContentEdit.TheExcerptIsAnOptionalHandCraftedSummaryOfYour"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:228
+#: client/editor/src/app/App.tsx:238
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:330
 msgid "ContentEdit.ThereIsAnAutosaveOfThisPostThatIsMore"
 msgstr ""
@@ -5965,7 +5965,7 @@ msgstr ""
 msgid "ContentEdit.UseTheCheckboxesToShowOrHideScreenElementsClick"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:232
+#: client/editor/src/app/App.tsx:242
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:330
 msgid "ContentEdit.ViewAutosave"
 msgstr ""
@@ -6177,14 +6177,14 @@ msgstr ""
 msgid "ContentList.Yes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:117
-#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:187
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:119
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:210
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:986
 msgid "ContentRevisions.Ago"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:37
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:158
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:160
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:31
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:103
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:113
@@ -6202,16 +6202,16 @@ msgstr ""
 msgid "ContentRevisions.GoToTheEditor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:111
-#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:188
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:113
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:211
 msgid "ContentRevisions.MMMDYyyyHHMm"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:114
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:116
 msgid "ContentRevisions.ThePageHasBeenRestoredFromTheRevisionOf"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:114
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:116
 msgid "ContentRevisions.ThePostHasBeenRestoredToTheVersionFrom"
 msgstr ""
 
@@ -18942,10 +18942,10 @@ msgstr ""
 msgid "PostSummary.Replace"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:121
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:123
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:16
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:19
-#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:185
+#: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:208
 #: src/NetPress.Admin/Services/ContentEditService.cs:1441
 msgid "PostSummary.Revisions"
 msgstr ""
@@ -19608,7 +19608,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:210
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:97
 #: client/npui/src/behaviors/inline-edit.ts:506
-#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:108
+#: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:110
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:528
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:215
 #: src/NetPress.Admin/Services/ContentEditService.cs:1328
@@ -20825,10 +20825,10 @@ msgstr ""
 msgid "RevisionsApp.RestoreThisRevision"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:329
-#: client/editor/src/app/App.tsx:338
+#: client/editor/src/app/App.tsx:339
+#: client/editor/src/app/App.tsx:348
 #: client/editor/src/revisions/RevisionsApp.tsx:626
-#: client/editor/src/revisions/VisualRevisionView.tsx:107
+#: client/editor/src/revisions/VisualRevisionView.tsx:109
 msgid "RevisionsApp.Restored"
 msgstr ""
 
@@ -21312,7 +21312,7 @@ msgstr ""
 msgid "Rows.PostFormat"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:225
+#: client/editor/src/app/App.tsx:235
 msgid "Rows.PostsPageNotice"
 msgstr ""
 
@@ -24446,9 +24446,9 @@ msgstr ""
 msgid "TemplateWorkbench.FrontPage"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:77
-#: client/editor/src/revisions/TemplateRevisionView.tsx:107
-#: client/editor/src/revisions/main.ts:59
+#: client/editor/src/revisions/TemplateRevisionView.tsx:71
+#: client/editor/src/revisions/TemplateRevisionView.tsx:101
+#: client/editor/src/revisions/main.ts:57
 msgid "TemplateWorkbench.HistoryConflict"
 msgstr ""
 
@@ -24460,7 +24460,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
 #: client/editor/src/app/workspace-template-part.ts:124
-#: client/editor/src/revisions/TemplateRevisionView.tsx:90
+#: client/editor/src/revisions/TemplateRevisionView.tsx:84
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""
 
@@ -27767,125 +27767,125 @@ msgstr ""
 msgid "VideoTracks.WebVTTOnly"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:83
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:110
 msgid "VisualCanvas.AddedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:775
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:817
 msgid "VisualCanvas.Changes"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:594
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:636
 msgid "VisualCanvas.FormatAdded"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:596
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:638
 msgid "VisualCanvas.FormatChanged"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:595
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:637
 msgid "VisualCanvas.FormatRemoved"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:75
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:102
 msgid "VisualCanvas.GoToAddedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:77
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:104
 msgid "VisualCanvas.GoToBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:76
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:103
 msgid "VisualCanvas.GoToRemovedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:85
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:112
 msgid "VisualCanvas.ModifiedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:84
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:111
 msgid "VisualCanvas.RemovedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:756
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:798
 msgid "VisualCanvas.Title"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:478
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:534
-#: client/editor/src/revisions/VisualRevisionCanvas.tsx:650
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:519
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:575
+#: client/editor/src/revisions/VisualRevisionCanvas.tsx:692
 msgid "VisualCanvas.Unavailable"
 msgstr ""
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:36
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:320
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:323
 msgid "VisualRevision.Added"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:426
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:429
 msgid "VisualRevision.Author"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:423
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:426
 msgid "VisualRevision.Autosave"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:176
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:177
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:178
 msgid "VisualRevision.BackToEditor"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:365
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:368
 msgid "VisualRevision.Block"
 msgstr ""
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:42
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:321
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:324
 msgid "VisualRevision.Changed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:478
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:481
 msgid "VisualRevision.ChangedAttributes"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:495
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:496
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:498
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:499
 msgid "VisualRevision.ChangedBlocks"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:393
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:396
 msgid "VisualRevision.Classic"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:370
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:373
 msgid "VisualRevision.CloseSettings"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:462
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:465
 msgid "VisualRevision.Content"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:95
-#: client/editor/src/revisions/VisualRevisionView.tsx:94
+#: client/editor/src/revisions/TemplateRevisionView.tsx:89
+#: client/editor/src/revisions/VisualRevisionView.tsx:96
 msgid "VisualRevision.DiscardEdits"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:254
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:255
 msgid "VisualRevision.Exit"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:449
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:452
 msgid "VisualRevision.JumpSelected"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:291
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:292
 msgid "VisualRevision.Loading"
 msgstr ""
 
-#: client/editor/src/app/App.tsx:142
+#: client/editor/src/app/App.tsx:152
 #: client/editor/src/revisions/RevisionsApp.tsx:810
-#: client/editor/src/revisions/TemplateRevisionView.tsx:119
-#: client/editor/src/revisions/VisualRevisionView.tsx:60
+#: client/editor/src/revisions/TemplateRevisionView.tsx:113
+#: client/editor/src/revisions/VisualRevisionView.tsx:62
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:36
 msgid "VisualRevision.Missing"
 msgstr ""
@@ -27894,75 +27894,75 @@ msgstr ""
 msgid "VisualRevision.Moved"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:454
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:457
 msgid "VisualRevision.MovedPosition"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:326
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:327
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:329
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:330
 msgid "VisualRevision.NextChangedBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:441
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:444
 msgid "VisualRevision.NoBlock"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:221
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:313
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:398
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:222
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:316
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:401
 msgid "VisualRevision.NoRevisions"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:267
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:268
 msgid "VisualRevision.Options"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:417
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:420
 msgid "VisualRevision.ReadingTime"
 msgstr ""
 
 #: client/editor/src/revisions/RevisionsApp.tsx:819
-#: client/editor/src/revisions/VisualRevisionView.tsx:112
+#: client/editor/src/revisions/VisualRevisionView.tsx:114
 msgid "VisualRevision.RefreshBeforeRestore"
 msgstr ""
 
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:38
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:319
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:322
 msgid "VisualRevision.Removed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:262
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:263
 msgid "VisualRevision.Restore"
 msgstr ""
 
-#: client/editor/src/revisions/TemplateRevisionView.tsx:108
-#: client/editor/src/revisions/VisualRevisionView.tsx:115
+#: client/editor/src/revisions/TemplateRevisionView.tsx:102
+#: client/editor/src/revisions/VisualRevisionView.tsx:117
 msgid "VisualRevision.RestoreFailed"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:262
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:263
 msgid "VisualRevision.Restoring"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:286
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:287
 msgid "VisualRevision.Retry"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:171
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:219
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:353
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:172
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:220
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:356
 msgid "VisualRevision.Revisions"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:245
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:246
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:340
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:342
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:247
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:343
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:345
 msgid "VisualRevision.Settings"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:186
 #: client/editor/src/revisions/VisualRevisionScreen.tsx:187
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:188
 msgid "VisualRevision.ShowChanges"
 msgstr ""
 
@@ -27970,12 +27970,8 @@ msgstr ""
 msgid "VisualRevision.Unchanged"
 msgstr ""
 
-#: client/editor/src/revisions/VisualRevisionScreen.tsx:389
+#: client/editor/src/revisions/VisualRevisionScreen.tsx:392
 msgid "VisualRevision.Untitled"
-msgstr ""
-
-#: client/editor/src/revisions/TemplateRevisionView.tsx:107
-msgid "VisualRevision.VersionConflict"
 msgstr ""
 
 #: modules/NetPress.Modules.Webhooks/WebhooksPlugin.cs:34

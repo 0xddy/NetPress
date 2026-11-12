@@ -233,12 +233,14 @@
   top: calc(50% - 42px);
 }
 @media (width >= 782px) {
-  .npe-vr__main.has-canvas:not(.is-content-canvas) {
+  .npe-vr__main.has-canvas.can-resize {
     padding-inline: 16px;
     background: var(--npa-wp-canvas-backdrop);
   }
 }
-.npe-vr__main.is-content-canvas { margin-inline-end: 0; }
+.npe-vr__main.is-content-canvas,
+.npe-vr__main.is-design-canvas { margin-inline-end: 0; }
+.npe-vr__main.has-canvas.is-design-canvas.can-resize { padding-inline: 24px; }
 .npe-revision-rail {
   position: relative;
   flex: none;

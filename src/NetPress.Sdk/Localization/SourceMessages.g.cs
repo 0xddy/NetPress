@@ -5672,7 +5672,6 @@ internal static class SourceMessages
         ["VisualRevision.ShowChanges"] = ["\u663E\u793A\u66F4\u6539"],
         ["VisualRevision.Unchanged"] = ["\u65E0\u53D8\u5316"],
         ["VisualRevision.Untitled"] = ["\uFF08\u65E0\u6807\u9898\uFF09"],
-        ["VisualRevision.VersionConflict"] = ["\u6709\u4EBA\u5DF2\u66F4\u65B0\u8FD9\u7BC7\u5185\u5BB9\u3002\u8BF7\u9000\u51FA\u4FEE\u8BA2\u7248\u672C\uFF0C\u91CD\u65B0\u52A0\u8F7D\u7F16\u8F91\u5668\u540E\u518D\u6062\u590D\u3002"],
         ["Webhooks.Comment"] = ["\u65B0\u589E\u8BC4\u8BBA"],
         ["Webhooks.Deleted"] = ["\u6C38\u4E45\u5220\u9664\u5185\u5BB9"],
         ["Webhooks.Description"] = ["\u9009\u62E9\u8981\u901A\u77E5\u63A5\u6536\u65B9\u7684\u4E8B\u4EF6\u3002\u542F\u7528\u6295\u9012\u524D\uFF0C\u8BF7\u5728\u90E8\u7F72\u914D\u7F6E\u4E2D\u8BBE\u7F6E Webhooks:Endpoint \u548C Webhooks:SigningKey\u3002"],

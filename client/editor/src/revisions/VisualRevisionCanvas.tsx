@@ -48,6 +48,33 @@ body{overflow-wrap:anywhere}.npe-canvas{padding:56px 32px 100px;box-sizing:borde
 .npe-revision-content > .npe-doc > .alignfull { max-width: none; margin-inline: calc(-1 * var(--npe-revision-inset)); }
 .npe-revision-content > .npe-doc > .alignleft { margin-inline-start: 0; }
 .npe-revision-content > .npe-doc > .alignright { margin-inline-end: 0; }
+.npe-canvas.npe-revision-design {
+  --npe-revision-gap: var(--np-style-block-gap, var(--npa-wp-canvas-block-gap, 1.2rem));
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--np-font-size-large, var(--npa-wp-canvas-font-size, 22px));
+  line-height: var(--npa-wp-canvas-line-height, 1.4);
+}
+body:has(.npe-revision-design.is-centered) {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-height: 100vh;
+}
+.npe-revision-design > .npe-doc { max-width: none; min-height: 0; padding: 0; font: inherit; white-space: normal; }
+.npe-revision-design > .npe-doc > * { margin-block: 0; }
+.npe-revision-design > .npe-doc > * + * { margin-block-start: var(--npe-revision-gap); }
+.npe-revision-design.is-navigation > .npe-doc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--npe-revision-gap);
+  font-size: var(--np-font-size-medium, 18px);
+}
+.npe-revision-design.is-navigation > .npe-doc > * { margin: 0; }
+.npe-revision-design .npe-navigation-link { color: inherit; text-decoration: none; }
 img,video{max-width:100%;height:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}
 .npe-columns{display:flex;gap:24px}.npe-column{flex:1;min-width:0}.npe-gallery__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 [data-revision-block]{position:relative;cursor:pointer;scroll-margin:40px;outline-offset:5px}
@@ -67,7 +94,7 @@ ins{background:color-mix(in srgb,currentColor 5%,#00a32a 15%);text-decoration:no
 [data-revision-format=removed] { --npe-revision-format-color: #d63638; }
 [data-revision-format=changed] { --npe-revision-format-color: #9a7000; }
 .npe-revision-unavailable{font:14px/1.5 system-ui;padding:16px;border:1px dashed #757575;background:#f6f7f7}
-@media(max-width:600px){.npe-canvas:not(.npe-revision-content){padding:32px 24px}.npe-canvas:not(.npe-revision-content) > h1.npe-revision-title{font-size:32px}.npe-columns{display:block}}
+@media(max-width:600px){.npe-canvas:not(.npe-revision-content,.npe-revision-design){padding:32px 24px}.npe-canvas:not(.npe-revision-content) > h1.npe-revision-title{font-size:32px}.npe-columns{display:block}}
 `;
 
 function changeTarget(row: BlockRow): string {
@@ -414,7 +441,7 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     const doc = frame.current?.contentDocument;
     const changeRail = rail.current;
     if (!doc?.head || !doc.body || !changeRail) return;
-    const { app, snapshot, previous, rows, showChanges, contentTitle } = latest.current;
+    const { app, snapshot, previous, rows, showChanges, contentTitle, design, centerDesign } = latest.current;
     const old = painted.current;
     const scrolling = doc.documentElement;
     const previousScroll = scrolling.scrollTop;
@@ -430,11 +457,18 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
     const source = document.implementation.createHTMLDocument("");
     const canvas = source.createElement("main");
     canvas.className = contentTitle === undefined ? "npe-canvas" : "npe-canvas npe-revision-content";
-    const title = source.createElement("h1");
-    title.className = "npe-revision-title";
-    title.textContent = contentTitle ?? snapshot.title;
-    canvas.append(title);
-    const body = source.createElement("div");
+    if (design) {
+      canvas.classList.add("npe-revision-design");
+      if (centerDesign) canvas.classList.add("is-centered");
+      if (design === "navigation") canvas.classList.add("is-navigation");
+    } else {
+      const title = source.createElement("h1");
+      title.className = "npe-revision-title";
+      title.textContent = contentTitle ?? snapshot.title;
+      canvas.append(title);
+    }
+    const body = source.createElement(design === "navigation" ? "nav" : "div");
+    if (design === "navigation" && snapshot.title) body.setAttribute("aria-label", snapshot.title);
     body.className = "npe-doc";
     canvas.append(body);
     const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -452,16 +486,23 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
         name,
         (node: Parameters<typeof render>[0]): DOMOutputSpec => {
           const rendered = DOMSerializer.renderSpec(source, render(node));
-          const element =
+          let element =
             rendered.dom.nodeType === 1
               ? (rendered.dom as HTMLElement)
               : source.createElement("div");
+          let { contentDOM } = rendered;
+          if (design === "navigation" && element.matches("span.npe-navigation-link")) {
+            const link = source.createElement("a");
+            for (const attribute of element.attributes) link.setAttribute(attribute.name, attribute.value);
+            if (contentDOM === element) contentDOM = link;
+            element = link;
+          }
           if (node.attrs.id) {
             renderedNodes.set(String(node.attrs.id), node);
             element.dataset.revisionBlock = String(node.attrs.id);
             element.dataset.revisionBlockId = String(node.attrs.id);
           }
-          return rendered.contentDOM ? { dom: element, contentDOM: rendered.contentDOM } : element;
+          return contentDOM ? { dom: element, contentDOM } : element;
         },
       ]),
     );
@@ -534,7 +575,8 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
         notice.textContent = __("VisualCanvas.Unavailable");
         element.append(notice);
       }
-      if (showChanges && row?.kind === "changed" && row.text && !element.querySelector("[data-revision-block]")) {
+      if (showChanges && row?.kind === "changed" && row.text &&
+          !element.matches("a.npe-navigation-link") && !element.querySelector("[data-revision-block]")) {
         const caption = element.querySelector<HTMLElement>("figcaption");
         const formats = revisionFormats(readPrevious(id), renderedNodes.get(id), row.text);
         markText(caption ?? element, row.text, formats);
@@ -746,7 +788,7 @@ export function VisualRevisionCanvas(props: VisualRevisionCanvasProps) {
   useLayoutEffect(() => {
     populate();
     return () => cleanup.current?.();
-  }, [props.app, props.snapshot, props.previous, props.rows, props.showChanges, props.contentTitle]);
+  }, [props.app, props.snapshot, props.previous, props.rows, props.showChanges, props.contentTitle, props.design, props.centerDesign]);
   useLayoutEffect(select, [props.selectedBlockId]);
   return (
     <>

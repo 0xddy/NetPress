@@ -42,7 +42,7 @@
 }
 <div class="pg-revisions" data-np-mount="module" data-np-module="@AdminImportMap.RevisionsSpecifier" data-np-style="@AdminImportMap.RevisionsStyle"
      data-np-content-id="@_entityId" data-np-edit-url="@_editUrl" data-np-history-path="@_historyPath"
-     data-np-part-history="@(PartSlug is not null ? "true" : null)" data-enhance-nav="false">
+     data-enhance-nav="false">
   <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_context)</script>
   <script type="application/json" data-np-revisions nonce="@_nonce">@((MarkupString)_revisions)</script>
   <div class="np-card pg-revisions__nojs">
@@ -123,18 +123,41 @@
     {
         if (TemplatePath is not { Length: > 0 and <= 240 } path ||
             Services.GetService(typeof(IVisualTemplateStore)) is not IVisualTemplateStore templates ||
-            await templates.OpenAsync(path, ct) is not { Version: { } entity } template)
+            await templates.OpenAsync(path, ct) is not { } template)
+            return null;
+
+        _displayTitle = template.Document.Title
+            ?? (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path)?.Title
+            ?? System.IO.Path.GetFileNameWithoutExtension(template.Path);
+        var query = QueryString.Create("path", template.Path);
+        _editUrl = AdminPaths.SiteEditorTemplates + "/edit" + query;
+        var selection = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        var keys = new[] { "revision", "from", "to" };
+        var hasSelection = keys.Any(selection.ContainsKey);
+        var scoped = selection.TryGetValue("revisionEntity", out var rawEntity);
+        var entity = template.Version;
+        if (scoped && (!long.TryParse(rawEntity, out var requested) || requested != entity?.Id) ||
+            hasSelection && (entity is null || !scoped))
+        {
+            _missingSelection = true;
+            if (entity is not null)
+                _browseUrl = AdminPaths.SiteEditor + "/revisions" + query;
+            return null;
+        }
+        if (entity is null)
             return null;
 
         var history = await templates.HistoryAsync(template.Path, ct);
         if (history.Count == 0 || history[0].Version != entity.Version)
             return null;
-        _displayTitle = template.Document.Title
-            ?? (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path)?.Title
-            ?? System.IO.Path.GetFileNameWithoutExtension(template.Path);
-        var query = QueryString.Create("path", template.Path);
+        if (keys.Any(key => selection.TryGetValue(key, out var value) &&
+            (!int.TryParse(value, out var version) || !history.Any(item => item.Version == version))))
+        {
+            _missingSelection = true;
+            _browseUrl = AdminPaths.SiteEditor + "/revisions" + query;
+            return null;
+        }
         _historyPath = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
-        _editUrl = AdminPaths.SiteEditorTemplates + "/edit" + query;
         _versions = [.. history.Select(item => Item(item.Version, item.SavedAt, item.Document.Title ?? _displayTitle, null, null, item.Version == entity.Version))];
         return entity;
     }

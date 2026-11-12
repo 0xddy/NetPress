@@ -71,8 +71,18 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
   const ui = useUi(editor.ui);
-  const [navigationEditing, setNavigationEditing] = useState(false);
+  const [navigationEditing, setNavigationEditing] = useState(() => {
+    const query = new URL(location.href).searchParams;
+    return Boolean(navigationPanel && (query.get("canvas") === "edit" || query.has("revision")));
+  });
   const navigationBrowsing = !!navigationPanel && !navigationEditing;
+  useLayoutEffect(() => {
+    if (!navigationPanel) return;
+    const url = new URL(location.href);
+    if (navigationEditing) url.searchParams.set("canvas", "edit");
+    else url.searchParams.delete("canvas");
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }, [navigationPanel, navigationEditing]);
   const editNavigation = useCallback(() => {
     setNavigationEditing(true);
     requestAnimationFrame(() => {
@@ -348,6 +358,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           select={revisions.select}
           exit={revisions.exit}
           dirty={hasUnsavedChanges}
+          navigationWorkspace={!!navigationPanel}
           restored={() => {
             restored.current = true;
             window.location.replace(revisions.restoredUrl());

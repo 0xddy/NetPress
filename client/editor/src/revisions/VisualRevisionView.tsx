@@ -11,9 +11,10 @@ interface Props {
   readonly exit: () => void;
   readonly restored: () => void;
   readonly dirty: () => boolean;
+  readonly navigationWorkspace?: boolean;
 }
 
-export function VisualRevisionView({ app, selection, select, exit, restored, dirty }: Props) {
+export function VisualRevisionView({ app, selection, select, exit, restored, dirty, navigationWorkspace }: Props) {
   const { id, version, type } = app.post.get().record;
   const contentUrl = `${app.context.apiBase}/content/${encodeURIComponent(type)}/${id}`;
   const base = contentUrl + "/revisions";
@@ -37,6 +38,7 @@ export function VisualRevisionView({ app, selection, select, exit, restored, dir
   const workspace = new URL(location.href).searchParams.get("siteEditorBack");
   classicHref.searchParams.set("editor", "block");
   if (workspace) classicHref.searchParams.set("siteEditorBack", workspace);
+  if (navigationWorkspace) classicHref.searchParams.set("canvas", "edit");
   if (index >= 0) classicHref.searchParams.set("revision", String(selected));
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export function VisualRevisionView({ app, selection, select, exit, restored, dir
     <VisualRevisionScreen
       app={app}
       contentTitle={type === "post" || type === "page" ? app.post.current().title : undefined}
+      design={type === "navigation" || type === "pattern" ? type : undefined}
       entries={entries ?? []}
       selectedId={index >= 0 ? selected! : null}
       snapshot={current?.snapshot ?? null}

@@ -21344,10 +21344,6 @@ msgid "VisualRevision.DiscardEdits"
 msgstr "Restore this revision and discard your unsaved changes?"
 
 #: client/editor/src/revisions/VisualRevisionView.tsx
-msgid "VisualRevision.VersionConflict"
-msgstr "Someone else has updated this post. Exit revisions and reload the editor before restoring."
-
-#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.RestoreFailed"
 msgstr "This revision could not be restored."
 

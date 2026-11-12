@@ -31,10 +31,9 @@ export function useRevisionNavigation(enabled: boolean) {
       setTarget({ selection: null, part: null, entity: null });
       return;
     }
-    const editorUrl = revisionUrl(null, null).href;
     const sync = (event: Event) => {
       const traversal = (event as CustomEvent<PopStateEvent>).detail;
-      if (traversal.state?.npRevisionEditor === editorUrl && revisionUrl(null, null).href === editorUrl) {
+      if (traversal.state?.npRevisionEditor === revisionUrl(null, null).href) {
         event.preventDefault();
         setTarget(read());
       }

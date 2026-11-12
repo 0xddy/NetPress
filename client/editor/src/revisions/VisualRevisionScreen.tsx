@@ -67,9 +67,10 @@ function AttributeValue({ value }: { value: unknown }) {
 
 /** 可视修订外壳仅管理浏览状态，正文与恢复操作由宿主提供。 */
 export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
-  const { app, entries, selectedId, snapshot, previous, loading, restoring, error } = props;
+  const { app, entries, selectedId, snapshot, previous, loading, restoring, error, design } = props;
   const contentCanvas = props.contentTitle !== undefined;
   const compact = useViewportMatch("(width < 782px)");
+  const resizable = !contentCanvas && design !== "template" && !compact;
   const [showChanges, setShowChanges] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(() => !contentCanvas || app.ui.get().sidebarOpen);
   const [tab, setTab] = useState<"revisions" | "block">("revisions");
@@ -77,8 +78,8 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const [previewWidth, setPreviewWidth] = useState<number>();
   const frameId = useId();
-  const { width: limit } = useCanvasLimits(contentCanvas ? null : stage);
-  const width = !contentCanvas && !compact && limit > MIN_PREVIEW_WIDTH ? Math.min(previewWidth ?? limit, limit) : undefined;
+  const { width: limit } = useCanvasLimits(resizable ? stage : null);
+  const width = resizable && limit > MIN_PREVIEW_WIDTH ? Math.min(previewWidth ?? limit, limit) : undefined;
   const slider = useRef<HTMLInputElement>(null);
   const initiallyFocused = useRef(false);
   const settings = useRef<HTMLButtonElement>(null);
@@ -272,7 +273,7 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
         </div>
       </header>
       <div class="npe-vr__workspace">
-        <main ref={setStage} class={`npe-vr__main${snapshot && !error && !loading ? " has-canvas" : ""}${contentCanvas ? " is-content-canvas" : ""}`}
+        <main ref={setStage} class={`npe-vr__main${snapshot && !error && !loading ? " has-canvas" : ""}${contentCanvas ? " is-content-canvas" : ""}${design ? " is-design-canvas" : ""}${resizable ? " can-resize" : ""}`}
           aria-busy={loading} inert={compact && sidebarOpen}>
           {error ? (
             <div class="npe-vr__message" role="alert">
@@ -296,6 +297,8 @@ export function VisualRevisionScreen(props: VisualRevisionScreenProps) {
               <VisualRevisionCanvas
                 app={app}
                 contentTitle={props.contentTitle}
+                design={design}
+                centerDesign={Boolean(design && resizable)}
                 snapshot={snapshot}
                 previous={previous}
                 rows={rows}

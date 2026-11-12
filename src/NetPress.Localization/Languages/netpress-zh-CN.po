@@ -21344,10 +21344,6 @@ msgid "VisualRevision.DiscardEdits"
 msgstr "恢复此修订版本并放弃未保存的更改？"
 
 #: client/editor/src/revisions/VisualRevisionView.tsx
-msgid "VisualRevision.VersionConflict"
-msgstr "有人已更新这篇内容。请退出修订版本，重新加载编辑器后再恢复。"
-
-#: client/editor/src/revisions/VisualRevisionView.tsx
 msgid "VisualRevision.RestoreFailed"
 msgstr "未能恢复此修订版本。"
 

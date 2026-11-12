@@ -2014,4 +2014,14 @@
 <p>1440／768／390px 文章与页面共六对。三宽正文的左边距分别为 389.5／53.5／30px，字号分别为 22／19.6934／18.2117px，与原版测值一致。两档原版站点编辑器页面入口也测得同一几何。本站实测长文键盘定位、点击、触摸、显隐焦点、选中历史标题及三种格式变化。复验两宽模板部件及手机文章和页面的修订恢复。</p>
 <p>Debug／Release 构建零警告，全量各 856 项通过、59 项按条件跳过。编辑器全量 1116 项、修订定向 44 项通过。类型、资源、定向 ESLint／Stylelint、格式、翻译、CLI、健康检查与首页通过。</p>
 <p>G 盘证据 <code>w166-freeze.json</code>、<code>w166-discovery.json</code>、<code>w166-site-reference.json</code>、<code>w166-accepted.json</code>、<code>w166-rich.json</code>、<code>w166-verification.json</code> 及截图。</p>
+<h2 id="site-design-revision-canvas">TT5-W167 站点设计修订画布和恢复工作区</h2>
+<p>基准 <code>a6bf53bd</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）和本站二〇二五（基线 5442，验收 5443）。核读安装版 <code>editor.js:3020–3040,94956–94990,95055–95112,95426–95453,96489–96550,97789–97818</code> 的设计类型、缩放、区块画布、改动标记、时间线标题和经典比较，以及 <code>edit-site.js:21460–21545</code> 的修订地址和返回画布。</p>
+<table><thead><tr><th>范围</th><th>处理</th></tr></thead><tbody>
+<tr><td>W167-A 设计画布</td><td>模板、模板部件、同步样板和导航直接显示历史区块，修订名称留在侧栏。模板部件、样板和导航在桌面提供缩放并将短内容垂直居中。整页模板和窄屏使用全宽。导航以只读链接显示所选标签，保留区块改动定位。</td></tr>
+<tr><td>W167-B 导航往返</td><td>退出、浏览器后退和恢复返回同一菜单画布。经典比较的编辑链接也回到该画布。关闭画布仍可回到菜单目录。</td></tr>
+<tr><td>W167-C 模板恢复</td><td>比较读取修订及当前模板的同一版本快照，并在恢复时校验。并行保存后可刷新并重试。重建模板后，旧实体链接提示修订不可用。缺少实体标识的旧数字链接需从当前时间线重选。原有列表 API 继续返回数组。</td></tr>
+</tbody></table>
+<p>1440／390px 各完成四类、两站共 16 组比较、选择、退出和恢复。390px 显示改动时画布均为 374px。桌面模板与导航的框宽各相差 2px，首区块位置和正文字号与参照一致。本站三类可缩放画布验证键盘调整。声明模板部件复验实拖、方向键、减少动效与恢复。两宽导航另验经典返回、浏览器后退回焦和返回目录。模板并行保存复验 409／200，重建前的可视和经典链接均不可恢复。</p>
+<p>Release 构建零警告。Debug／Release 全量各 856 项通过、59 项按条件跳过。编辑器与后端门禁并行时有一项输入法测试失败，单独全量复跑 1117 项通过。类型、资源、定向 ESLint／Stylelint、格式、翻译、CLI、健康检查与首页通过。文章和页面另在两宽复验正文排版、轨标和键盘触摸。</p>
+<p>G 盘证据 <code>w167-freeze.json</code>、<code>w167-accepted.json</code>、<code>w167-navigation-traversal.json</code>、<code>w164-w167-regression.json</code>、<code>w167-w166-accepted.json</code>、<code>w167-verification.json</code> 及截图。</p>
 </article></main></body></html>

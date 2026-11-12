@@ -633,7 +633,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
       document.cookie = `np_flash=${encodeURIComponent(JSON.stringify({ tone: "success", text: message }))}; path=/; max-age=300; samesite=lax`;
       (props.navigate ?? ((url) => window.location.assign(url)))(props.editUrl);
     } catch (failure) {
-      if (!revisionSource && failure instanceof ApiError && (failure.status === 409 || failure.status === 412))
+      if (failure instanceof ApiError && (failure.status === 409 || failure.status === 412))
         setRestoreConflict(true);
       else setError(true);
       setRestoring(false);

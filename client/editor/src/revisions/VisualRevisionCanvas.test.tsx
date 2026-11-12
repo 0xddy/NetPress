@@ -187,6 +187,7 @@ it("只读修订保留格式、嵌套、媒体和删除块，外置导轨随布�
     const doc = frame.contentDocument!;
     expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(frame.style.borderRadius).toBe("0px");
+    expect(doc.querySelector("main.npe-revision-content")).not.toBeNull();
     expect(doc.querySelector("h1")?.textContent).toBe("当前文章标题");
     expect(doc.querySelector('[data-revision-block="rendered-plugin"]')?.textContent).toContain(
       "历史选中字段",
@@ -338,5 +339,84 @@ it("只读修订保留格式、嵌套、媒体和删除块，外置导轨随布�
     render(null, host);
     host.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+it("站点设计修订直接显示已保存的区块，导航保留所选标签和只读区块锚点", () => {
+  const definitions = indexDefinitions(CORE_BLOCKS);
+  const codec = createCodec(buildSchema(CORE_BLOCKS), definitions);
+  const app = {
+    store: { canvas: { codec } },
+    context: { locale: "zh-CN" },
+  } as unknown as AppServices;
+  const snapshot: VisualRevisionSnapshot = {
+    title: "站点设计名称",
+    fields: {},
+    excerpt: null,
+    body: {
+      v: 1,
+      blocks: [{ id: "heading", type: "core/heading", attrs: { level: 2, text: "区块标题" } }],
+    },
+  };
+  const menuLink = {
+    id: "menu-link",
+    type: "core/navigation-link",
+    attrs: { label: "所选菜单标签", url: "/contact", anchor: "contact-link" },
+  };
+  const menu: VisualRevisionSnapshot = {
+    ...snapshot,
+    title: "主导航",
+    body: { v: 1, blocks: [menuLink] },
+  };
+  const previous: VisualRevisionSnapshot = {
+    ...menu,
+    body: { v: 1, blocks: [{ ...menuLink, attrs: { ...menuLink.attrs, label: "旧菜单标签" } }] },
+  };
+  const onSelectBlock = vi.fn();
+  const props: VisualRevisionCanvasProps = {
+    app,
+    snapshot,
+    previous: null,
+    rows: [],
+    showChanges: true,
+    selectedBlockId: null,
+    onSelectBlock,
+  };
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    for (const design of ["template", "part", "pattern"] as const) {
+      render(<VisualRevisionCanvas {...props} design={design} />, host);
+      const frame = host.querySelector("iframe")!;
+      frame.dispatchEvent(new Event("load"));
+      const doc = frame.contentDocument!;
+      expect(doc.querySelector("h1")).toBeNull();
+      const heading = doc.querySelector('main.npe-revision-design h2[data-revision-block="heading"]');
+      expect(heading?.textContent).toBe("区块标题");
+    }
+
+    render(
+      <VisualRevisionCanvas
+        {...props}
+        design="navigation"
+        snapshot={menu}
+        previous={previous}
+        rows={diffTrees(previous.body, menu.body, definitions).rows}
+      />,
+      host,
+    );
+    const doc = host.querySelector("iframe")!.contentDocument!;
+    expect(doc.querySelector("h1")).toBeNull();
+    const nav = doc.querySelector('nav[aria-label="主导航"]');
+    const link = nav?.querySelector('a#contact-link[data-revision-block="menu-link"]');
+    expect(link?.textContent).toBe("所选菜单标签");
+    expect(link?.getAttribute("data-revision-change")).toBe("changed");
+    expect(link?.hasAttribute("href")).toBe(false);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    expect(link?.dispatchEvent(click)).toBe(false);
+    expect(onSelectBlock).toHaveBeenCalledWith("menu-link");
+  } finally {
+    render(null, host);
+    host.remove();
   }
 });

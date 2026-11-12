@@ -83,6 +83,8 @@
     {
         var url = AdminPaths.ContentEdit(type, Id);
         var query = QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        if (type == NetPress.Blocks.NavigationContent.Type && query.GetValueOrDefault("canvas") == "edit")
+            return $"{AdminPaths.SiteEditorNavigation}/{Id}?canvas=edit";
         var back = query.GetValueOrDefault("siteEditorBack").ToString();
         var workspace = type switch
         {

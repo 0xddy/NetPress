@@ -47,12 +47,10 @@ function themeRevisionSource(
   const restore = new URL(endpoint);
   restore.pathname += "/restore";
   const entityVersion = { id: Number(element.dataset.npContentId), version: payload.current.version };
-  const isPart = element.hasAttribute("data-np-part-history");
   const current = payload.revisions.find((item) => item.isCurrent)?.id;
   type Snapshot = { version: number; document: { title: string | null; body: unknown } };
   let snapshots: Promise<Snapshot[]> | undefined;
   const readSnapshots = async () => {
-    if (!isPart) return apiFetch<Snapshot[]>(context, endpoint.href);
     endpoint.searchParams.set("snapshot", "true");
     const history = await apiFetch<{ entityVersion: typeof entityVersion | null; revisions: Snapshot[] }>(context, endpoint.href);
     if (history.entityVersion?.id !== entityVersion.id || history.entityVersion.version !== entityVersion.version)
@@ -92,7 +90,7 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   const editUrl = element.dataset.npEditUrl ?? "";
   const compare = new URLSearchParams(window.location.search).get("compare");
   const revisionSource = themeRevisionSource(element, context, payload);
-  const revisionEntity = element.hasAttribute("data-np-part-history") ? element.dataset.npContentId : undefined;
+  const revisionEntity = revisionSource ? element.dataset.npContentId : undefined;
   element.querySelector<HTMLElement>(".pg-revisions__nojs")?.setAttribute("hidden", "");
   const host = document.createElement("div");
   host.className = "npe-rev-host";
