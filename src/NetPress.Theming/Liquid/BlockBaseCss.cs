@@ -367,6 +367,8 @@ public static class BlockBaseCss
         :where(.np-post-featured-image__overlay):where(.has-border-color,[style*=";border-width"]){border-style:solid}
         .np-image.aligncenter img{margin-left:auto;margin-right:auto}
         .np-image.alignleft,.np-image.alignright{max-width:50%}
+        .np-image:is(.alignleft,.alignright,.aligncenter):where(:not(.np-gallery__item)){display:table}
+        .np-image:is(.alignleft,.alignright,.aligncenter):where(:not(.np-gallery__item))>figcaption{display:table-caption;caption-side:bottom}
         .np-image figcaption,.np-gallery figcaption{margin-top:.5em;font-size:.875em;opacity:.8;text-align:center}
         .np-image>figcaption{margin-bottom:1em}
         .np-image:has(>.np-image__enlarge){position:relative}

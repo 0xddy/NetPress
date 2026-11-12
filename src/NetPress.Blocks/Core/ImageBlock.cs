@@ -63,6 +63,8 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var alt = attrs?.Alt ?? "";
         var width = ImageDimensions.Pixels(attrs?.Width);
         var height = ImageDimensions.Pixels(attrs?.Height);
+        var cssWidth = ImageDimensions.Length(attrs?.Width);
+        var cssHeight = ImageDimensions.Length(attrs?.Height);
         var fullSource = source;
         var decorative = attrs?.IsDecorative == true;
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
@@ -90,7 +92,10 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         if ((source.Length == 0 && !context.Options.Preview) || (gallery is not null && !InlineImage.IsSafeSource(source)))
             return Html.Empty;
         var html = new StringBuilder(192);
-        html.Append("<figure").Append(context.Wrapper(gallery is null ? "np-image" : "np-image np-gallery__item")).Append('>');
+        var figureClass = gallery is null ? "np-image" : "np-image np-gallery__item";
+        if (cssWidth is not null || cssHeight is not null)
+            figureClass += " is-resized";
+        html.Append("<figure").Append(context.Wrapper(figureClass)).Append('>');
         var filterId = ImageDuotone.AppendDefinition(html, context.Block, context.Services);
         if (link is not null)
         {
@@ -123,8 +128,6 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         if (context.Block.GetString("title") is { } title)
             html.Append(" title=\"").Append(Html.Escape(title)).Append('"');
         var ratio = ImageDimensions.Ratio(attrs?.AspectRatio);
-        var cssWidth = ImageDimensions.Length(attrs?.Width);
-        var cssHeight = ImageDimensions.Length(attrs?.Height);
         var scale = attrs?.Scale is "cover" or "contain" ? attrs.Scale : null;
         var position = scale is null ? null : ImageDimensions.Position(attrs?.FocalPoint);
         var styles = new List<string>();

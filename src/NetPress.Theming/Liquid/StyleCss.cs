@@ -522,6 +522,10 @@ public static class StyleCss
             css.Append(".has-padding-").Append(preset.Slug).Append("{padding:").Append(size).Append("}\n");
         }
 
+        // 对齐的默认留白让位于作者逐边设置的预设。
+        css.Append(".alignleft{float:left}.alignleft:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignleft){margin-right:1.5rem;margin-bottom:1rem}\n");
+        css.Append(".alignright{float:right}.alignright:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignright){margin-left:1.5rem;margin-bottom:1rem}\n");
+        css.Append(".aligncenter{margin-left:auto;margin-right:auto;text-align:center}\n");
         // 独立边放在所有整体预设之后，避免主题预设的声明顺序覆盖某一边。
         foreach (var preset in spacingPresets)
         {
@@ -546,10 +550,6 @@ public static class StyleCss
             : "1200px";
         css.Append(".alignwide{max-width:").Append(wide).Append(";margin-left:auto;margin-right:auto}\n");
         css.Append(".alignfull{max-width:none;width:100%}\n");
-        // 头像的默认留白可由父布局或作者逐边间距覆盖。
-        css.Append(".alignleft{float:left}.alignleft:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignleft){margin-right:1.5rem;margin-bottom:1rem}\n");
-        css.Append(".alignright{float:right}.alignright:where(:not(.np-block-avatar)),:where(.np-block-avatar.alignright){margin-left:1.5rem;margin-bottom:1rem}\n");
-        css.Append(".aligncenter{margin-left:auto;margin-right:auto;text-align:center}\n");
         css.Append(".np-table .has-text-align-left,.has-text-align-left{text-align:left}\n");
         css.Append(".np-table .has-text-align-center,.has-text-align-center{text-align:center}\n");
         css.Append(".np-table .has-text-align-right,.has-text-align-right{text-align:right}\n");

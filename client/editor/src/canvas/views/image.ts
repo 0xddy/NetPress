@@ -3,13 +3,12 @@
  * - 空态：没有地址也没有媒体 → 虚线框，「选择图片 / 上传」，提示能拖能粘贴；
  * - 上传中：地址是 blob: 预览 → 预览图 + 「上传中…」遮罩；
  * - 找不到：有媒体 ID 但媒体库查不到 → 提示条「图片找不到了，媒体库里已经删除。」+ 更换 / 删除区块；
- * - 正常：图 + 说明（figcaption 就地编辑，是节点内容）；有链接时右上角一个链接角标。
+ * - 正常：图 + 说明（figcaption 就地编辑，是节点内容）；链接只在画布中预览。
  * 其他节点视图（图集 / 视频 / 嵌入）按这个文件的结构写：dom / chrome / contentDOM 三段，stopEvent 与 ignoreMutation 一样。
  */
 import { __, sprintf } from "@netpress/editor-sdk";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { iconSvg } from "../../ui/icon";
 import { replaceImage } from "../image-replace";
 import { focalPreviewEvent, type FocalPreview } from "../focal-point";
 import { duotonePaletteChanged, imageDuotone } from "./image-duotone";
@@ -27,6 +26,7 @@ import {
 import { imageSource } from "../../schema/schema";
 import { focalPosition, imageDimension, imageDimensionStyle, imageFocalPosition, type FocalPoint } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
+import { imageAnchor } from "../../schema/image-link";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { bindingsOf } from "../../bindings/service";
@@ -45,7 +45,7 @@ export class ImageView implements NodeView {
   readonly contentDOM: HTMLElement;
   private readonly chrome: HTMLElement;
   private node: Node;
-  private variantClasses: string[] = [];
+  private wrapperClasses: string[] = [];
   private destroyed = false;
   private readonly emptySizeObserver?: ResizeObserver;
   private emptyUploadTarget: { id: string; signature: string } | undefined;
@@ -161,17 +161,22 @@ export class ImageView implements NodeView {
 
   private render(): void {
     this.mode = this.currentMode();
+    const width = imageDimension(this.node.attrs.width);
     if (this.definition) {
       const wrapper = wrapperAttrs(this.definition, this.node.attrs);
-      this.dom.classList.remove(...this.variantClasses);
-      this.variantClasses = (wrapper.class ?? "").split(/\s+/).filter((name) => name.startsWith("is-style-") || name === "has-custom-border");
-      this.dom.classList.add(...this.variantClasses);
+      this.dom.classList.remove(...this.wrapperClasses);
+      this.wrapperClasses = wrapper.class?.split(/\s+/).filter((name) => name && name !== "npe-image" && name !== "np-image") ?? [];
+      if (width || imageDimension(this.node.attrs.height)) this.wrapperClasses.push("is-resized");
+      this.dom.classList.add(...this.wrapperClasses);
+      if (wrapper.id) this.dom.id = wrapper.id;
+      else this.dom.removeAttribute("id");
+      if (wrapper.style) this.dom.style.cssText = wrapper.style;
+      else this.dom.removeAttribute("style");
     }
     this.stopResize?.();
     this.stopResize = undefined;
     const state = this.state();
     this.dom.dataset.state = state;
-    const width = imageDimension(this.node.attrs.width);
     const pixels = width && width !== "auto" ? Number.parseFloat(width) : null;
     this.chrome.style.width = state === "empty" ? (width ?? "") : "";
     this.chrome.style.maxWidth = state === "empty" ? "100%" : "";
@@ -215,18 +220,17 @@ export class ImageView implements NodeView {
         break;
       case "ready": {
         const img = this.image();
-        this.chrome.appendChild(img);
+        const href = imageAnchor(this.node.attrs)?.href;
+        if (href) {
+          const preview = el("a");
+          preview.href = href;
+          preview.tabIndex = -1;
+          preview.setAttribute("aria-disabled", "true");
+          preview.addEventListener("click", (event) => event.preventDefault());
+          preview.appendChild(img);
+          this.chrome.appendChild(preview);
+        } else this.chrome.appendChild(img);
         this.stopResize = attachImageResize(this.view, this.node, this.chrome, img);
-        if (
-          this.node.attrs.isDecorative !== true &&
-          typeof this.node.attrs.link === "string" &&
-          this.node.attrs.link
-        ) {
-          const badge = el("span", "npe-image__link");
-          badge.title = this.node.attrs.link;
-          badge.appendChild(iconSvg("link", 14));
-          this.chrome.appendChild(badge);
-        }
         this.verify();
         break;
       }

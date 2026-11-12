@@ -383,13 +383,17 @@ describe("图片节点视图", () => {
     expect(figure.querySelector('[role="combobox"]')).not.toBeNull();
   });
 
-  it("正常态：图 + 说明；有链接时右上角有角标", () => {
-    const { figure } = setup({
+  it("正常图片的外框跟随作者设置，画布链接可见且阻止导航", () => {
+    const { figure, view } = setup({
       src: "/a.png",
       alt: "山",
       title: "山的标题",
       caption: "秦岭",
       link: "https://x",
+      className: "photo-witness np-image",
+      anchor: "mountain",
+      width: "180px",
+      customMarginTop: "26px",
     });
     expect(figure.dataset.state).toBe("ready");
     const img = figure.querySelector("img")!;
@@ -398,7 +402,25 @@ describe("图片节点视图", () => {
     expect(img.title).toBe("山的标题");
     expect(figure.querySelector("img")!.getAttribute("title")).toBe("山的标题");
     expect(figure.querySelector("figcaption")!.textContent).toBe("秦岭");
-    expect(figure.querySelector(".npe-image__link")!.getAttribute("title")).toBe("https://x");
+    const preview = img.closest("a")!;
+    expect(preview.getAttribute("href")).toBe("https://x");
+    expect(preview.getAttribute("aria-disabled")).toBe("true");
+    expect(preview.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+    expect(figure.id).toBe("mountain");
+    expect(figure.classList.contains("photo-witness")).toBe(true);
+    expect(figure.classList.contains("is-resized")).toBe(true);
+    expect(figure.style.marginTop).toBe("26px");
+    view.dispatch(view.state.tr.setNodeMarkup(0, undefined, {
+      ...view.state.doc.firstChild!.attrs, className: "changed-photo", anchor: null, width: null,
+      customMarginTop: null, link: null,
+    }));
+    expect(figure.id).toBe("");
+    expect(figure.classList.contains("photo-witness")).toBe(false);
+    expect(figure.classList.contains("changed-photo")).toBe(true);
+    expect(figure.classList.contains("np-image")).toBe(true);
+    expect(figure.classList.contains("is-resized")).toBe(false);
+    expect(figure.style.marginTop).toBe("");
+    expect(figure.querySelector("a")).toBeNull();
     const old = { url: "/legacy.png", alt: "旧图", caption: "旧说明", pluginHint: "保留" };
     const legacy = setup(old);
     expect(legacy.figure.dataset.state).toBe("ready");

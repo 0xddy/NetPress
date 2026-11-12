@@ -167,7 +167,7 @@ public sealed class CoreBlockRendererHtmlTests
         foreach (var dimensions in new[] { "\"width\":123,\"height\":77", "\"width\":\"123px\",\"height\":\"77px\"" })
         {
             var sized = await RenderAsync("{\"type\":\"core/image\",\"attrs\":{\"media\":1,\"size\":\"thumbnail\",\"link\":\"/go\",\"caption\":\"说明\"," + dimensions + "}}");
-            Assert.Equal("<figure class=\"np-image\"><a href=\"/go\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" style=\"width:123px;height:77px\" width=\"123\" height=\"77\" loading=\"lazy\" decoding=\"async\"></a><figcaption>说明</figcaption></figure>\n", sized.Html.Value);
+            Assert.Equal("<figure class=\"np-image is-resized\"><a href=\"/go\"><img src=\"/media/a-150x150.webp\" alt=\"甲图\" style=\"width:123px;height:77px\" width=\"123\" height=\"77\" loading=\"lazy\" decoding=\"async\"></a><figcaption>说明</figcaption></figure>\n", sized.Html.Value);
             Assert.Equal(["media:1"], sized.CacheTags);
         }
         var customFrame = await RenderAsync("""{"type":"core/image","attrs":{"src":"/frame.png","width":"123.5px","height":"auto","aspectRatio":"123/77","scale":"contain","focalPoint":{"x":0,"y":1},"customMarginTop":"12px","customMarginBottom":"12px","customMarginLeft":"8px","customMarginRight":"8px"}}""");

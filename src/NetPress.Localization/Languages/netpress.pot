@@ -11075,15 +11075,15 @@ msgstr ""
 msgid "Image.DecorativeHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:174
+#: src/NetPress.Blocks/Core/ImageBlock.cs:177
 msgid "Image.Enlarge"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:175
+#: src/NetPress.Blocks/Core/ImageBlock.cs:178
 msgid "Image.Enlarged"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/ImageBlock.cs:175
+#: src/NetPress.Blocks/Core/ImageBlock.cs:178
 msgid "Image.EnlargedWithAlt"
 msgstr ""
 
@@ -11101,23 +11101,23 @@ msgstr ""
 msgid "Image.Image"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:450
+#: client/editor/src/canvas/views/image.ts:454
 msgid "Image.ImageDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:208
+#: client/editor/src/canvas/views/image.ts:213
 #: client/editor/src/canvas/views/site-logo.ts:136
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:177
-#: client/editor/src/canvas/views/image.ts:211
+#: client/editor/src/canvas/views/image.ts:216
 #: client/editor/src/canvas/views/video.ts:151
 msgid "Image.RemoveBlock"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:312
-#: client/editor/src/canvas/views/image.ts:400
+#: client/editor/src/canvas/views/image.ts:404
 #: client/editor/src/canvas/views/video.ts:263
 msgid "Image.Selected"
 msgstr ""
@@ -11576,8 +11576,8 @@ msgid "ImageReplace.EditURL"
 msgstr ""
 
 #: client/editor/src/canvas/views/bindings.ts:419
-#: client/editor/src/canvas/views/image.ts:403
-#: client/editor/src/canvas/views/image.ts:432
+#: client/editor/src/canvas/views/image.ts:407
+#: client/editor/src/canvas/views/image.ts:436
 #: client/editor/src/canvas/views/post-leaf.tsx:347
 #: client/editor/src/canvas/views/site-logo.ts:45
 #: client/editor/src/canvas/views/site-logo.ts:78
@@ -11652,8 +11652,8 @@ msgstr ""
 
 #: client/editor/src/canvas/featured-media.ts:27
 #: client/editor/src/canvas/featured-media.ts:32
-#: client/editor/src/canvas/views/image.ts:421
-#: client/editor/src/canvas/views/image.ts:424
+#: client/editor/src/canvas/views/image.ts:425
+#: client/editor/src/canvas/views/image.ts:428
 #: client/editor/src/canvas/views/site-logo.ts:72
 #: client/editor/src/canvas/views/site-logo.ts:75
 #: client/editor/src/toolbar/CoverControls.tsx:186
@@ -13747,7 +13747,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/app/template-part-actions.ts:95
 #: client/editor/src/canvas/views/audio.ts:172
-#: client/editor/src/canvas/views/image.ts:210
+#: client/editor/src/canvas/views/image.ts:215
 #: client/editor/src/canvas/views/video.ts:149
 #: client/editor/src/toolbar/FileControls.tsx:28
 #: client/editor/src/toolbar/PlaylistTools.tsx:45

@@ -327,16 +327,10 @@ input.npe-file {
   background: var(--npa-surface-subtle);
 }
 
-.npe-image__link {
-  position: absolute;
-  top: var(--npa-sp-2);
-  right: var(--npa-sp-2);
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--npa-r-xs);
-  background: var(--npa-surface);
-  color: var(--npa-text-2);
-  box-shadow: var(--npa-shadow-1);
+.npe-image__body > a[aria-disabled="true"] {
+  display: inline;
+  cursor: default;
+  pointer-events: none;
 }
 
 .npe-caption {
