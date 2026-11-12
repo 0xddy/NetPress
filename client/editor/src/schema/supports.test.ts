@@ -499,6 +499,30 @@ describe("画布设备样式", () => {
     );
   });
 
+  it("默认导航覆盖层保留自身方向并接收移动端零间距、换行和对齐", () => {
+    const definition = CORE_BLOCKS.find((block) => block.name === "core/navigation")!;
+    const rule = viewportStyleCss(definition, {
+      overlayMenu: "mobile",
+      customBlockGap: "24px",
+      layout: { type: "flex", orientation: "vertical", justifyContent: "right", flexWrap: "wrap" },
+      viewportStyles: {
+        "@mobile": {
+          spacing: { blockGap: "0px" },
+          layout: { orientation: "horizontal", flexWrap: "nowrap", justifyContent: "left" },
+        },
+      },
+    })!;
+    const root = `.${rule.className}`;
+    const panel = `${root}>.npe-region-navigation-panel`;
+    const inline = `:is(${root}>.np-navigation__list,${panel}:not([role="dialog"])>.np-navigation__list)`;
+    const overlay = `${panel}[role="dialog"]>.np-navigation__list`;
+    expect(rule.stylesheet).toBe(
+      `@container npe-canvas-width (width <= 480px){` +
+      `.npe-canvas ${inline}{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:0px!important}` +
+      `.npe-canvas ${overlay}{flex-wrap:nowrap!important;gap:0px!important;--np-navigation-overlay-align:flex-start!important}}`,
+    );
+  });
+
   it("同页画布分别更新断点和按钮盒宽，保留按钮状态与文档", () => {
     const host = document.createElement("div");
     const mirrorHost = document.createElement("div");

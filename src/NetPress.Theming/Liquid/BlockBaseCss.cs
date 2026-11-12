@@ -440,17 +440,20 @@ public static class BlockBaseCss
         .np-navigation__overlay-content{width:100%}
         :where(.np-navigation__custom-close){display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-width:24px;min-height:24px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
         .np-navigation__custom-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-        .np-navigation__dialog>.np-navigation__list{display:flex;flex-direction:column;align-items:flex-end;gap:var(--np-style-block-gap,1.2rem);padding-block-start:3.5rem}
-        .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation-submenu--interactive{display:flex;flex-direction:column;align-items:flex-end;gap:var(--np-style-block-gap,1.2rem)}
+        .np-navigation__dialog>.np-navigation__list{display:flex;flex-direction:column;justify-content:flex-start;align-items:var(--np-navigation-overlay-align,flex-start);padding-block-start:3.5rem}
+        .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation-submenu--interactive{display:flex;flex-direction:column;align-items:var(--np-navigation-overlay-align,flex-start);gap:var(--np-style-block-gap,1.2rem)}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation__toggle:not([data-trigger=click]){display:none!important}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation__toggle[data-trigger=click]{margin:0;min-height:0}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation__toggle[data-trigger=click] .np-navigation__indicator{display:none}
-        .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation-submenu--interactive>.np-navigation__submenu-list{position:static;display:flex;flex-direction:column;align-items:flex-end;gap:var(--np-style-block-gap,1.2rem);min-width:0;max-width:none;margin:0;padding:0;border:0;background:transparent;color:inherit}
+        .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation-submenu--interactive>.np-navigation__submenu-list{position:static;display:flex;flex-direction:column;align-items:var(--np-navigation-overlay-align,flex-start);gap:var(--np-style-block-gap,1.2rem);min-width:0;max-width:none;margin:0;padding:0;border:0;background:transparent;color:inherit}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) .np-navigation-submenu--interactive>.np-navigation__submenu-list>.np-navigation-item>.np-navigation-item__content{padding:0}
 
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content{color:inherit;text-decoration:none}
         .np-navigation__dialog:where(:not(:has(>.np-navigation__overlay-content))) a.np-navigation-item__content:hover{text-decoration:underline}
         .np-navigation__list{display:flex;flex-wrap:wrap;align-items:center;gap:var(--np-style-block-gap,1.2rem);list-style:none;margin:0;padding:0}
+        .np-navigation__list.is-content-justification-center{--np-navigation-overlay-align:center}
+        .np-navigation__list.is-content-justification-right{--np-navigation-overlay-align:flex-end}
+        .np-navigation__list.is-content-justification-space-between{--np-navigation-overlay-align:normal}
         .np-navigation-item--page-list{display:contents;flex-flow:inherit;justify-content:inherit;align-items:inherit;gap:inherit}
         .np-page-list{box-sizing:border-box}.np-page-list.is-navigation-child{display:flex;flex-flow:inherit;justify-content:inherit;align-items:inherit;gap:inherit;list-style:none;margin:0;padding:0}.np-page-list:not(.is-navigation-child) .np-navigation__submenu-list{list-style:revert;margin-block:0;padding-inline-start:revert}
         .np-navigation__submenu-list{list-style:none;margin:0;padding-inline-start:1em}

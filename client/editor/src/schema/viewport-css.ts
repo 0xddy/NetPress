@@ -177,10 +177,12 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
   const gap = record(native.spacing).blockGap;
   const layout = record(projected.layout);
   const effective = effectiveLayout(definition, attrs);
+  const navigation = definition.name === "core/navigation";
+  const navigationOverlay = `${root}>.npe-region-navigation-panel[role="dialog"]>.np-navigation__list`;
   const container =
     definition.name === "core/cover" ? `${root}>.np-cover__inner` :
-      definition.name === "core/navigation"
-        ? `:is(${root}>.np-navigation__list,${root}>.npe-region-navigation-panel>.np-navigation__list)`
+      navigation
+        ? `:is(${root}>.np-navigation__list,${root}>.npe-region-navigation-panel:not([role="dialog"])>.np-navigation__list)`
         : root;
   if (supports?.layout && effective) {
     const patch: Record<string, unknown> = {};
@@ -217,11 +219,21 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
         if (gap === null && gapChanged && !after.has("gap") &&
             (before.has("gap") || blockGapAxesStyle(attrs) || buttonGapStyle(attrs.buttonGap))) {
           const inherited = changed.css.match(/\{gap:([^{}]+)\}$/)?.[1];
-          if (inherited) differences.set("gap", inherited);
+          if (inherited) differences.set("gap", navigation ? "var(--np-style-block-gap,1.2rem)" : inherited);
         }
         if (differences.size) {
           const selector = changed.mode === "flow" || changed.mode === "constrained" ? `${container}>*` : container;
           rules.push({ selector, css: serialize(differences) });
+        }
+        if (navigation) {
+          const overlay = new Map([...differences].filter(([property]) => property === "gap" || property === "flex-wrap"));
+          if (Object.hasOwn(layout, "justifyContent")) {
+            const justification = layout.justifyContent;
+            const alignment = justification === "center" ? "center" : justification === "right" ? "flex-end" :
+              justification === "space-between" ? "normal" : "flex-start";
+            overlay.set("--np-navigation-overlay-align", alignment);
+          }
+          if (overlay.size) rules.push({ selector: navigationOverlay, css: serialize(overlay) });
         }
         if (definition.name === "core/buttons" && changed.mode === "flex" && differences.has("flex-direction")) {
           const width = after.get("flex-direction") === "column"
@@ -241,7 +253,7 @@ function containerLayout(rules: CssRule[], definition: BlockDefinition, attrs: A
       if (row !== null) rules.push({ selector: `${container}>*`, css: `--np-parent-block-gap:${row};${authoredFlowMargins(true)}` });
     } else {
       const css = buttonGapStyle({ top, left }, definition.name === "core/gallery");
-      if (css) rules.push({ selector: container, css });
+      if (css) rules.push({ selector: navigation ? `:is(${container},${navigationOverlay})` : container, css });
     }
   } else if (!supports.layout) {
     const value = blockGapValue(projected);

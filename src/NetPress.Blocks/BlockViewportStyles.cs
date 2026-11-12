@@ -221,12 +221,15 @@ internal static partial class BlockViewportStyles
                 fields[key] = Value(layout, key);
         }
         var changesContainer = ContainerFields.Any(key => Has(layout, key));
+        var navigation = definition.Name == "core/navigation";
         var container = definition.Name switch
         {
             "core/cover" => Root + ">.np-cover__inner",
             "core/navigation" => Root + ">.np-navigation__list",
             _ => Root,
         };
+        // 前台打开默认菜单时会移动列表。只给这个列表补间距、换行和覆盖层对齐。
+        const string navigationOverlay = Root + ">.np-navigation__dialog>.np-navigation__list";
         var itemSelector = definition.Name == "core/button" ? ".np-button-box:has(>" + Root + ")" : Root;
         if (supports.Layout && (changesContainer || patch.Count > 0 || gap.ValueKind == JsonValueKind.Null))
         {
@@ -251,15 +254,36 @@ internal static partial class BlockViewportStyles
                 var before = LayoutDeclarations(baseline);
                 var after = LayoutDeclarations(changed);
                 var differences = after.Where(item => before.GetValueOrDefault(item.Key) != item.Value || ExplicitLayoutRule(layout, item.Key))
-                    .Select(static item => item.Key + ":" + item.Value).ToList();
+                    .ToDictionary(static item => item.Key, static item => item.Value, StringComparer.Ordinal);
                 if (before.ContainsKey("grid-template-rows") && !after.ContainsKey("grid-template-rows"))
-                    differences.Add("grid-template-rows:none");
+                    differences["grid-template-rows"] = "none";
                 if (before.ContainsKey("container-type") && !after.ContainsKey("container-type"))
-                    differences.Add("container-type:normal");
+                    differences["container-type"] = "normal";
                 if (gap.ValueKind == JsonValueKind.Null && before.ContainsKey("gap") && !after.ContainsKey("gap"))
-                    differences.Add("gap:var(--np-style-block-gap,.5em)");
+                    differences["gap"] = navigation ? "var(--np-style-block-gap,1.2rem)" : "var(--np-style-block-gap,.5em)";
                 if (differences.Count > 0)
-                    rules.Add(new Rule(changed.Mode is "flow" or "constrained" ? container + ">*" : container, string.Join(';', differences)));
+                {
+                    rules.Add(new Rule(changed.Mode is "flow" or "constrained" ? container + ">*" : container,
+                        string.Join(';', differences.Select(static item => item.Key + ":" + item.Value))));
+                }
+                if (navigation)
+                {
+                    var overlay = differences.Where(static item => item.Key is "gap" or "flex-wrap")
+                        .Select(static item => item.Key + ":" + item.Value).ToList();
+                    if (Has(layout, "justifyContent"))
+                    {
+                        var alignment = Text(layout, "justifyContent") switch
+                        {
+                            "center" => "center",
+                            "right" => "flex-end",
+                            "space-between" => "normal",
+                            _ => "flex-start",
+                        };
+                        overlay.Add("--np-navigation-overlay-align:" + alignment);
+                    }
+                    if (overlay.Count > 0)
+                        rules.Add(new Rule(navigationOverlay, string.Join(';', overlay)));
+                }
                 if (definition.Name == "core/buttons" && Has(layout, "orientation"))
                 {
                     var width = Text(layout, "orientation") == "vertical"
@@ -281,7 +305,7 @@ internal static partial class BlockViewportStyles
             {
                 var axes = JsonSerializer.SerializeToElement(new { blockGap = new { top, left } }, BlockRenderer.JsonOptions);
                 if (BlockLayout.GapAxes(axes, definition.Name == "core/gallery") is { } values)
-                    rules.Add(new Rule(container, values));
+                    rules.Add(new Rule(navigation ? container + "," + navigationOverlay : container, values));
             }
         }
         else if (supports.BlockGap && !supports.Layout && BlockLayout.Spacing(NormalizePreset(Scalar(gap), "spacing")) is { } length)

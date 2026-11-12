@@ -221,11 +221,32 @@ public sealed class ThemingTests
             var submenuToggle = list.QuerySelector("button.np-navigation__toggle")!;
             Assert.Equal("click", submenuToggle.GetAttribute("data-trigger"));
             Assert.Equal("none", submenuToggle.GetAttribute("data-indicator"));
-            var menuIcon = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "mobile", icon = "menu", hasIcon = true }), cancellationToken: Ct);
+            var menuIcon = await renderer.RenderBlockAsync(Navigation(new
+            {
+                overlayMenu = "mobile",
+                icon = "menu",
+                hasIcon = true,
+                customBlockGap = "24px",
+                layout = new { type = "flex", orientation = "vertical", justifyContent = "right", flexWrap = "wrap" },
+                viewportStyles = new Dictionary<string, object>
+                {
+                    ["@mobile"] = new
+                    {
+                        spacing = new { blockGap = "0px" },
+                        layout = new { orientation = "horizontal", flexWrap = "nowrap", justifyContent = "left" },
+                    },
+                },
+            }), cancellationToken: Ct);
             using var iconDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(menuIcon.Html.Value);
-            Assert.Equal("mobile", iconDocument.QuerySelector("nav")!.GetAttribute("data-np-overlay"));
+            var mobileNavigation = iconDocument.QuerySelector("nav")!;
+            Assert.Equal("mobile", mobileNavigation.GetAttribute("data-np-overlay"));
             Assert.NotNull(iconDocument.QuerySelector("nav > ul.np-navigation__list.is-layout-flex"));
             Assert.Equal("M5 5v1.5h14V5H5zm0 7.8h14v-1.5H5v1.5zM5 19h14v-1.5H5V19z", iconDocument.QuerySelector(".np-navigation__open svg path")!.GetAttribute("d"));
+            var viewportClass = Assert.Single(mobileNavigation.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+            Assert.Contains("@media (width <= 480px){" +
+                $".{viewportClass}>.np-navigation__list{{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:0px!important}}" +
+                $".{viewportClass}>.np-navigation__dialog>.np-navigation__list{{flex-wrap:nowrap!important;gap:0px!important;--np-navigation-overlay-align:flex-start!important}}" +
+                "}", menuIcon.Styles);
             var textTrigger = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "always", hasIcon = false }), cancellationToken: Ct);
             using var textDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(textTrigger.Html.Value);
             var textButton = textDocument.QuerySelector(".np-navigation__open")!;

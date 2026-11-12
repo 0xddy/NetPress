@@ -217,9 +217,10 @@
   color: var(--np-navigation-popup-text, var(--np-navigation-text, var(--np-color-contrast, var(--npa-wp-canvas-text))));
 }
 
-.npe-doc .npe-navigation > .npe-region-navigation-panel[role="dialog"] :is(.npe-navigation-items, .np-navigation__list) {
+.npe-doc .npe-navigation > .npe-region-navigation-panel[role="dialog"] > .np-navigation__list {
   flex-direction: column;
-  align-items: flex-end;
+  justify-content: flex-start;
+  align-items: var(--np-navigation-overlay-align, flex-start);
 }
 
 .npe-region-navigation-close {

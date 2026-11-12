@@ -1894,4 +1894,14 @@
 </tbody></table>
 <p>1440／390px 文章、页面与分类模板共六对主流程，另外两对详验单项重置、布局组重置及换行显隐。两端 16 次保存成功，均重开并核对匿名布局。四个独立菜单目录状态保持子项操作，两宽内联模板复跑独立菜单保存、重开、匿名归档和 409。G 盘记录 <code>w154-native-source-sha256.txt</code>、<code>w154-freeze.json</code>、<code>w154-verification.json</code>。</p>
 <p>Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。编辑器全量 1110 项及三文件定向 73 项通过。类型、变更文件静态检查、格式、5696 条翻译、CLI 和宿主通过。</p>
+<h2 id="navigation-overlay-spacing-and-breakpoints">TT5-W155 导航覆盖层的间距和设备布局</h2>
+<p>基准 <code>9b04df2e</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）和本站二〇二五 1.0.28（基线 5431，验收 5432）。核读安装版 <code>blocks/navigation/block.json:132–147</code> 的尺寸和布局、<code>block-supports/layout.php:705–815,1155–1290</code> 的间距及设备声明、<code>blocks/navigation.php:53–81,1610–1719</code> 与 <code>blocks/navigation/style.css:514–560</code> 的覆盖层渲染。本站块间距、可用预设和默认控件由 <code>authoring-supports.json</code> 登记。基线在桌面与平板已经应用自定义值和主题预设。</p>
+<table><thead><tr><th>范围</th><th>批量修复</th></tr></thead><tbody>
+<tr><td>W155-A 菜单间距</td><td>默认覆盖层使用导航列表本身的间距。设备样式同时定位内联列表和同一导航移入覆盖层的列表，保留零间距。主题默认间距继续作用于其他共享引用、子菜单及自定义覆盖层自己的导航。</td></tr>
+<tr><td>W155-B 覆盖层布局</td><td>访客和画布中的默认覆盖层都纵向排列，主轴从起点开始。横向对齐与列表换行读取本导航在当前设备的设置。自定义模板的内层导航使用自己的布局。</td></tr>
+</tbody></table>
+<p>1440／768／390px 核对文章、页面及分类模板。桌面与平板分别核对 24px 自定义值和 30px 主题预设，手机初始 0px；另核对全宽打开的默认覆盖层和自定义模板。原版内联菜单切为竖排时，在特定基础布局下仍可保留桌面主轴对齐的计算值，此项留待后续单独核定。</p>
+<p>两端三对作者流程共八次保存 200。移动端数值从 0px 改为 12px，桌面从 24px 改为 32px，经过撤销、重做和重开，在画布与匿名覆盖层读回。两端文章另拖动滑块并重置，桌面回到 19.2px，平板与手机继续使用各自的值。共享菜单实体及同菜单的第二个引用通过隔离检查。原版将连续两次修改合为一次撤销，本站此次各自记录。另复跑八组访客场景和 20 次覆盖层，键盘回焦、100ms 动画和减少动效通过。</p>
+<p>G 盘记录 <code>w155-native-source-sha256.txt</code>、<code>w155-freeze.json</code>、<code>w155-baseline.json</code>、<code>w155-edge-default-fixed.json</code>、<code>w155-edge-custom-fixed.json</code> 和 <code>w155-verification.json</code>。</p>
+<p>Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。编辑器 160 个文件共 1111 项通过。TypeScript、变更文件静态检查、编辑器打包、格式、CLI 和宿主均通过。</p>
 </article></main></body></html>
