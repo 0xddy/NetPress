@@ -1857,6 +1857,8 @@ NetPress.Media.ImageScale.Width.get -> int
 NetPress.Media.ImageScale.Width.init -> void
 NetPress.Media.MediaItem.AttachedTo.get -> long?
 NetPress.Media.MediaItem.AttachedTo.init -> void
+NetPress.Media.MediaItem.CommentsOpen.get -> bool
+NetPress.Media.MediaItem.CommentsOpen.init -> void
 NetPress.Media.MediaItem.CanRestore.get -> bool
 NetPress.Media.MediaItem.OriginalPath.get -> string?
 NetPress.Media.MediaItem.OriginalPath.init -> void
@@ -3218,6 +3220,8 @@ static NetPress.Comments.CommentThreadQuery.operator !=(NetPress.Comments.Commen
 static NetPress.Comments.CommentThreadQuery.operator ==(NetPress.Comments.CommentThreadQuery? left, NetPress.Comments.CommentThreadQuery? right) -> bool
 NetPress.Comments.CommentQuery.ExcludeProtectedContents.get -> bool
 NetPress.Comments.CommentQuery.ExcludeProtectedContents.init -> void
+NetPress.Comments.CommentQuery.ExcludeRestrictedAttachmentParents.get -> bool
+NetPress.Comments.CommentQuery.ExcludeRestrictedAttachmentParents.init -> void
 NetPress.Comments.CommentQuery.PublicSearchOnly.get -> bool
 NetPress.Comments.CommentQuery.PublicSearchOnly.init -> void
 NetPress.Comments.CommentLinks
@@ -3293,6 +3297,24 @@ NetPress.Media.ImageCopyMetadata.Album.get -> string?
 NetPress.Media.ImageCopyMetadata.Album.init -> void
 NetPress.Media.ImageCopyMetadata.Artist.get -> string?
 NetPress.Media.ImageCopyMetadata.Artist.init -> void
+NetPress.Media.ImageCopyMetadata.CommentsOpen.get -> bool?
+NetPress.Media.ImageCopyMetadata.CommentsOpen.init -> void
+NetPress.Media.AttachmentPage
+NetPress.Media.AttachmentPage.<Clone>$() -> NetPress.Media.AttachmentPage!
+NetPress.Media.AttachmentPage.AttachmentPage(NetPress.Media.MediaItem! File, string! ParentStatus) -> void
+NetPress.Media.AttachmentPage.Deconstruct(out NetPress.Media.MediaItem! File, out string! ParentStatus) -> void
+NetPress.Media.AttachmentPage.Equals(NetPress.Media.AttachmentPage? other) -> bool
+NetPress.Media.AttachmentPage.File.get -> NetPress.Media.MediaItem!
+NetPress.Media.AttachmentPage.File.init -> void
+NetPress.Media.AttachmentPage.ParentStatus.get -> string!
+NetPress.Media.AttachmentPage.ParentStatus.init -> void
+override NetPress.Media.AttachmentPage.Equals(object? obj) -> bool
+override NetPress.Media.AttachmentPage.GetHashCode() -> int
+override NetPress.Media.AttachmentPage.ToString() -> string!
+static NetPress.Media.AttachmentPage.operator !=(NetPress.Media.AttachmentPage? left, NetPress.Media.AttachmentPage? right) -> bool
+static NetPress.Media.AttachmentPage.operator ==(NetPress.Media.AttachmentPage? left, NetPress.Media.AttachmentPage? right) -> bool
+NetPress.Media.IAttachmentPageAccess
+NetPress.Media.IAttachmentPageAccess.FindAsync(long id, System.Security.Claims.ClaimsPrincipal! visitor, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.AttachmentPage?>!
 NetPress.Media.MediaArtwork
 NetPress.Media.MediaArtwork.<Clone>$() -> NetPress.Media.MediaArtwork!
 NetPress.Media.MediaArtwork.Alt.get -> string!

@@ -13,7 +13,7 @@
       {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
       {% render 'parts/comment-form-body' %}
       {% render 'parts/comment-form-fields' %}
-      <p class="form-submit wp-block-button"><input name="submit" type="submit" class="wp-block-button__link" value="{{ 'Comments.PostComment' | t }}"></p>
+      <p class="form-submit wp-block-button"><input name="submit" type="submit" class="wp-block-button__link wp-element-button" value="{{ 'Comments.PostComment' | t }}"></p>
     </form>
   {% endif %}
 </div>

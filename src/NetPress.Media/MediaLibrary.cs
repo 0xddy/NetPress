@@ -379,11 +379,15 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
         if ((metadata.Artist is not null || metadata.Album is not null) && !item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
             throw new ContentException("Media.OnlyAudioTags");
-        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description.Trim() != (item.Description ?? ""))
-            || metadata.Artist is not null || metadata.Album is not null)
+        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description != (item.Description ?? ""))
+            || metadata.Artist is not null || metadata.Album is not null || (metadata.CommentsOpen is { } commentsOpen && commentsOpen != item.CommentsOpen))
         {
             var content = (await _contents.GetAsync(id, cancellationToken))!;
-            var draft = content.ToDraft() with { Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim() };
+            var draft = content.ToDraft() with
+            {
+                Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim(),
+                CommentsOpen = metadata.CommentsOpen ?? content.CommentsOpen,
+            };
             if (description is not null)
                 draft = MediaContentType.WithDescription(draft, description);
             draft = WithAudioTags(draft, metadata.Artist, metadata.Album);
@@ -556,6 +560,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
             AnimatedVideoPosterUrl = poster is null ? null : store.PublicUrl(poster.Path),
             AuthorId = content.AuthorId,
             AttachedTo = file.AttachedTo,
+            CommentsOpen = content.CommentsOpen,
             OriginalPath = file.OriginalPath,
             Url = store.PublicUrl(file.Path),
             CreatedAt = content.CreatedAt,

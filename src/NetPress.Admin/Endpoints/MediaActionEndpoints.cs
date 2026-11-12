@@ -20,7 +20,7 @@ namespace NetPress.Admin.Endpoints;
 /// <c>returnUrl</c>、防伪令牌；
 /// <c>delete</c> 是批量永久删除（网格的「批量选择」与列表的批量操作），带若干 <c>ids</c>；
 /// <c>upload</c> 是 <c>multipart/form-data</c>（<c>file</c> 可多选，逐个处理，另带 <c>title</c> / <c>alt</c> / <c>caption</c>），
-/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>；
+/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>；详情表单带 <c>commentsPresent</c> 时，未勾选 <c>commentsOpen</c> 表示关闭评论；
 /// <c>attach</c> 带 <c>ids</c>（可逗号分隔）与查找浮层选中的 <c>found_post_id</c>，没给 <c>found_post_id</c> 就 302 回列表把浮层打开（<c>attach=</c>），
 /// <c>detach</c> 解开（批量带 <c>ids</c>，行内用 <c>detach:{id}</c>）。
 /// 另有 <c>GET /admin/_actions/media/find-posts?ps=</c>：查找浮层的候选内容（公开类型、不含媒体），回 JSON。
@@ -268,16 +268,38 @@ public static class MediaActionEndpoints
                     return;
                 }
             }
-            // 新表单把标题和描述作为同一次内容更新；旧表单未提交描述时沿用原路径。
+
+            var alt = Text(form["alt"].ToString()) ?? "";
+            var caption = Text(form["caption"].ToString()) ?? "";
+            // 浏览器以 CRLF 提交 textarea。只改其他字段时保留原描述的换行表示。
+            var previous = current!.Fields.GetText(MediaContentType.DescriptionField) ?? "";
+            var submitted = form["description"].ToString();
+            var description = form.ContainsKey("description") && previous.ReplaceLineEndings("\n") != submitted.ReplaceLineEndings("\n")
+                ? submitted : null;
+            if (form.ContainsKey("commentsPresent"))
+            {
+                if (media is not IMediaImageCopies editor)
+                {
+                    AdminFlash.Error(http.Response, translator["Media.CannotUpdateImageDetails"].Value);
+                    return;
+                }
+
+                await editor.UpdateDetailsAsync(id, new ImageCopyMetadata(title, alt, caption, description)
+                {
+                    Artist = form.TryGetValue("artist", out var artist) ? artist.ToString() : null,
+                    Album = form.TryGetValue("album", out var album) ? album.ToString() : null,
+                    CommentsOpen = form["commentsOpen"] == "open",
+                }, cancellationToken);
+                AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
+                return;
+            }
+
+            // 旧表单可能提交描述或音频标签，继续沿用原有更新路径。
             string? remainingTitle = title;
             if (form.ContainsKey("description") || hasAudioTags)
             {
-                var original = current!.ToDraft();
-                // 浏览器以 CRLF 提交 textarea。只改标题时保留原描述的换行表示。
-                var previous = current.Fields.GetText(MediaContentType.DescriptionField) ?? "";
-                var submitted = form["description"].ToString();
-                var draft = !form.ContainsKey("description") || previous.ReplaceLineEndings("\n") == submitted.ReplaceLineEndings("\n")
-                    ? original : MediaContentType.WithDescription(original, submitted);
+                var original = current.ToDraft();
+                var draft = description is null ? original : MediaContentType.WithDescription(original, description);
                 if (title != draft.Title)
                 {
                     draft = draft with { Title = title };
@@ -311,7 +333,7 @@ public static class MediaActionEndpoints
                 remainingTitle = null;
             }
 
-            await media.UpdateAsync(id, remainingTitle, Text(form["alt"].ToString()) ?? "", Text(form["caption"].ToString()) ?? "", cancellationToken);
+            await media.UpdateAsync(id, remainingTitle, alt, caption, cancellationToken);
             AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
         }
         catch (ContentException exception)

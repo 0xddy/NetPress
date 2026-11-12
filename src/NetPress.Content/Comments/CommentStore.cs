@@ -11,6 +11,7 @@ using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Kernel.Http;
+using NetPress.Media;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -46,6 +47,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     private readonly ICommentPendingAccess? _pendingAccess;
     private readonly IContentAuthorizer? _authorizer;
     private readonly IContentPasswordGate? _passwords;
+    private readonly IAttachmentPageAccess? _attachmentPages;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -64,6 +66,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
     /// <param name="pendingAccess">当前请求已验证的本人待审凭据；没有时不接受匿名扩读。</param>
     /// <param name="authorizer">私密文章的读取授权。</param>
     /// <param name="passwords">当前请求的内容密码授权。</param>
+    /// <param name="attachmentPages">附件的父内容访问授权。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -79,7 +82,8 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         IObjectCache? cache = null,
         ICommentPendingAccess? pendingAccess = null,
         IContentAuthorizer? authorizer = null,
-        IContentPasswordGate? passwords = null)
+        IContentPasswordGate? passwords = null,
+        IAttachmentPageAccess? attachmentPages = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -95,6 +99,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         _pendingAccess = pendingAccess;
         _authorizer = authorizer;
         _passwords = passwords;
+        _attachmentPages = attachmentPages;
         _contents = contents;
         _types = types;
         _users = users;
@@ -137,6 +142,17 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         // 导入来的评论（WXR）不套对新评论的提交规则：原站当时能发，这里就照收
         var submitting = before is null && !draft.Imported;
         var publicSubmission = submitting && !_currentUser.Principal.IsSystem();
+        var effectiveStatus = content.Status;
+        if (publicSubmission && content.Type == MediaContentType.Name)
+        {
+            if (_siteOptions is null || !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled ||
+                _attachmentPages is null || await _attachmentPages.FindAsync(content.Id, _currentUser.Principal, cancellationToken) is not { } attachment)
+            {
+                throw new ContentNotFoundException(draft.ContentId);
+            }
+
+            effectiveStatus = attachment.ParentStatus;
+        }
         if (submitting && content.Status == ContentStatus.Private &&
             !(type.IsPublic && _currentUser.IsAuthenticated && _currentUser.Id is > 0 &&
                 _authorizer is not null && await _authorizer.CanAsync(_currentUser.Principal, ContentOperation.Read, content, cancellationToken)))
@@ -148,7 +164,7 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         {
             errors.Add($"内容类型 {type.Name} 不开放评论");
         }
-        else if (submitting && !content.IsPublished && content.Status != ContentStatus.Private)
+        else if (submitting && effectiveStatus is not (ContentStatus.Published or ContentStatus.Private))
         {
             errors.Add("内容未发布，不能评论");
         }
@@ -402,6 +418,13 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         if (query.ContentId is { } contentId)
         {
             source = source.Where(c => c.ContentId == contentId);
+        }
+
+        if (query.ExcludeRestrictedAttachmentParents)
+        {
+            source = source.Where(comment => !_db.Contents.Any(owner => owner.Id == comment.ContentId && owner.Type == MediaContentType.Name) ||
+                _db.MediaFiles.Any(file => file.ContentId == comment.ContentId && (file.AttachedTo == null ||
+                    !_db.Contents.Any(parent => parent.Id == file.AttachedTo && parent.Status != ContentStatus.Published))));
         }
 
         if (query.Statuses.Count > 0)

@@ -424,6 +424,7 @@
       <input type="hidden" name="action" value="update" />
       <input type="hidden" name="id" value="@Str(item.Id)" />
       <input type="hidden" name="returnUrl" value="@selfUrl" />
+      <input type="hidden" name="commentsPresent" value="1" />
     </form>
   }
   @if (detail.CanDelete)
@@ -596,6 +597,13 @@
               <div class="pg-media__setting">
                 <label class="pg-media__name" for="np-media-description">@T["Media.AttachmentDescription"].Value</label>
                 <textarea class="np-textarea" id="np-media-description" name="description" form="np-media-update" data-np-media-field="description">@item.Description</textarea>
+              </div>
+              <div class="pg-media__setting">
+                <span class="pg-media__name">@T["Rows.Discussion"].Value</span>
+                <label class="np-check">
+                  <input type="checkbox" name="commentsOpen" value="open" checked="@item.CommentsOpen" form="np-media-update" data-np-media-field="commentsOpen" />
+                  @T["ContentEdit.AllowComments"].Value
+                </label>
               </div>
             }
             else

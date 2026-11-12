@@ -201,6 +201,9 @@ public sealed record CommentQuery
     /// <summary>排除有访问密码的所属内容；在计数和分页之前过滤。</summary>
     public bool ExcludeProtectedContents { get; init; }
 
+    /// <summary>公开集合中的附件留言只取独立附件和父内容已发布的附件。</summary>
+    public bool ExcludeRestrictedAttachmentParents { get; init; }
+
     /// <summary>搜索仅匹配公开作者名、网址和正文，不按邮箱或 IP 匹配。</summary>
     public bool PublicSearchOnly { get; init; }
 

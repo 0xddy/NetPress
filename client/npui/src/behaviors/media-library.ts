@@ -704,22 +704,23 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
   const id = modal?.dataset["npMediaId"];
   const name = field.dataset["npMediaField"];
   // 值没变不存（Attachment.updateSetting：model.get(setting) !== value 才 save）；回车与失焦的 change 也不会存两次
-  const value = field.value;
+  const checkbox = field instanceof HTMLInputElement && field.type === "checkbox" ? field : null;
+  const value = checkbox?.checked ?? field.value;
+  const before = field.dataset["npSaved"] ?? String(checkbox?.defaultChecked ?? field.defaultValue);
   if (
     modal === null ||
     id === undefined ||
     name === undefined ||
-    (field.dataset["npSaved"] ?? field.defaultValue) === value
+    before === String(value)
   ) {
     return;
   }
 
-  const before = field.dataset["npSaved"] ?? field.defaultValue;
   const request = ++metadataRequest;
   fieldVersions.set(field, request);
   const current = () =>
     modal.isConnected && currentId() === id && fieldVersions.get(field) === request;
-  field.dataset["npSaved"] = value;
+  field.dataset["npSaved"] = String(value);
   showMetadataStatus(modal, "waiting");
 
   try {
@@ -735,13 +736,14 @@ async function autosave(field: HTMLInputElement | HTMLTextAreaElement): Promise<
             body: JSON.stringify({ [name]: value }),
           },
         );
+        if (checkbox !== null) checkbox.defaultChecked = value === true;
       },
     );
     if (!written) return;
   } catch (error) {
     if (!current()) return;
     // 没存上：下次改了照样存
-    field.dataset["npSaved"] = before;
+    field.dataset["npSaved"] = checkbox === null ? before : String(checkbox.defaultChecked);
     if (request === metadataRequest) showMetadataStatus(modal, "error");
 
     toast({ tone: "error", text: message(error) });

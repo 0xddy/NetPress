@@ -30,7 +30,7 @@ public sealed class FrontController
     private readonly IHooks _hooks;
     private readonly IContentTypeRegistry _types;
     private readonly ISiteOptions? _siteOptions;
-    private readonly IMediaLibrary? _media;
+    private readonly AttachmentPageAccess _attachmentPages;
     private readonly IContentAuthorizer? _authorizer;
 
     /// <summary>创建前端控制器。</summary>
@@ -50,7 +50,7 @@ public sealed class FrontController
         ArgumentNullException.ThrowIfNull(types);
         _types = types;
         _siteOptions = siteOptions;
-        _media = media;
+        _attachmentPages = new AttachmentPageAccess(contents, media, authorizer);
         _authorizer = authorizer;
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(contents);
@@ -246,14 +246,18 @@ public sealed class FrontController
         MediaItem? attachment = null;
         if (route.Kind == RouteKind.Singular && contents.Items is [var mediaContent, ..] && mediaContent.Type == MediaContentType.Name)
         {
-            attachment = await ReadVisibleAttachmentAsync(http, mediaContent.Id, cancellationToken);
-            if (attachment is null)
+            var page = await ReadVisibleAttachmentAsync(http, mediaContent.Id, cancellationToken);
+            if (page is null)
             {
                 contents = ContentPage.Empty;
             }
-            else if (_siteOptions is not null && !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled)
+            else
             {
-                redirect = attachment.Url;
+                attachment = page.File;
+                if (_siteOptions is not null && !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled)
+                    redirect = attachment.Url;
+                else if (page.ParentStatus is not (ContentStatus.Published or ContentStatus.Private))
+                    contents = contents with { Items = [mediaContent with { CommentsOpen = false }] };
             }
         }
 
@@ -324,24 +328,14 @@ public sealed class FrontController
     }
 
     /// <summary>附件路由沿用父内容的可见性，公开媒体文件仍由媒体服务提供。</summary>
-    private async Task<MediaItem?> ReadVisibleAttachmentAsync(HttpContext http, long id, CancellationToken cancellationToken)
+    private async Task<AttachmentPage?> ReadVisibleAttachmentAsync(HttpContext http, long id, CancellationToken cancellationToken)
     {
         http.Features.Get<IPageCacheFeature>()?.Exclude();
         SetVisitorCacheHeaders(http);
-        if (_media is null || await _media.GetAsync(id, cancellationToken) is not { } attachment)
+        if (await _attachmentPages.FindAsync(id, http.User, cancellationToken) is not { } attachment)
             return null;
-
-        if (attachment.AttachedTo is not { } parentId || await _contents.GetAsync(parentId, cancellationToken) is not { } parent || parent.IsPublished)
-            return attachment;
-
-        if (parent.Status == ContentStatus.Trashed || _authorizer is null || !http.User.Identities.Any(static identity => identity.IsAuthenticated))
-            return null;
-
-        var operation = parent.Status == ContentStatus.Private ? ContentOperation.Read : ContentOperation.Edit;
-        if (!await _authorizer.CanAsync(http.User, operation, parent, cancellationToken))
-            return null;
-
-        http.Response.Headers["X-Robots-Tag"] = "noindex";
+        if (attachment.ParentStatus != ContentStatus.Published)
+            http.Response.Headers["X-Robots-Tag"] = "noindex";
         return attachment;
     }
 

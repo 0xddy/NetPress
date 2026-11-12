@@ -11,6 +11,7 @@ using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Kernel.Http;
+using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Users;
@@ -72,13 +73,17 @@ public static class CommentEndpoints
                 return ReadNotFound(http, "BlockPreviewContext.ContentDoesNotExist", owner);
         }
 
-        var publicTypes = types.All.Where(value => value.IsPublic).Select(value => value.Name).ToArray();
+        var attachments = !moderator && await AttachmentDiscussionEnabledAsync(http, cancellationToken);
+        if (attachments)
+            NoStore(http);
+        var publicTypes = types.All.Where(value => value.IsPublic || attachments && value.Name == MediaContentType.Name).Select(value => value.Name).ToArray();
         var result = await comments.QueryAsync(new CommentQuery
         {
             ContentId = contentId,
             ContentStatuses = moderator ? [] : [scoped?.Status ?? ContentStatus.Published],
             ContentTypes = moderator ? [] : publicTypes.Length == 0 ? ["__no-public-content__"] : publicTypes,
             ExcludeProtectedContents = !moderator && scoped?.IsProtected != true,
+            ExcludeRestrictedAttachmentParents = attachments && scoped is null,
             PublicSearchOnly = !moderator,
             Statuses = statuses,
             ParentId = ContentEndpoints.Long(q["parent"]),
@@ -217,8 +222,8 @@ public static class CommentEndpoints
     {
         var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
         var content = moderator ? await contents.GetAsync(id, cancellationToken) : null;
-        // 审核员可继续读取已发布内容的树。私密内容仍须通过与文章一致的读取授权。
-        if (!moderator || content?.Status == ContentStatus.Private)
+        // 附件和私密内容的公开讨论树仍须通过对应页面的读取授权。
+        if (!moderator || content?.Status == ContentStatus.Private || content?.Type == MediaContentType.Name)
             content = await ReadableContentAsync(http, contents, types, authorizer, id, cancellationToken);
         if (content is null || content.Type != type || content.Status is not (ContentStatus.Published or ContentStatus.Private))
         {
@@ -246,7 +251,7 @@ public static class CommentEndpoints
             PageSize = 1,
             NoCache = true,
         }, cancellationToken);
-        var content = page.Items.FirstOrDefault(value => value.Id == id && types.Find(value.Type)?.IsPublic == true);
+        var content = page.Items.FirstOrDefault(value => value.Id == id);
         if (content is null || content.Status is not (ContentStatus.Published or ContentStatus.Private) ||
             content.Status == ContentStatus.Private && (!signedIn || !await authorizer.CanAsync(user, ContentOperation.Read, content, cancellationToken)) ||
             (http.RequestServices.GetService<IContentPasswordGate>()?.IsLocked(content) ?? content.IsProtected))
@@ -254,10 +259,24 @@ public static class CommentEndpoints
             return null;
         }
 
+        if (content.Type == MediaContentType.Name)
+        {
+            NoStore(http);
+            return await AttachmentDiscussionEnabledAsync(http, cancellationToken) &&
+                http.RequestServices.GetService<IAttachmentPageAccess>() is { } access &&
+                await access.FindAsync(content.Id, user, cancellationToken) is not null ? content : null;
+        }
+
+        if (types.Find(content.Type)?.IsPublic != true)
+            return null;
+
         if (content.Status == ContentStatus.Private || content.IsProtected)
             NoStore(http);
         return content;
     }
+
+    private static async Task<bool> AttachmentDiscussionEnabledAsync(HttpContext http, CancellationToken cancellationToken) =>
+        http.RequestServices.GetService<ISiteOptions>() is { } options && (await options.MediaAsync(cancellationToken)).AttachmentPagesEnabled;
 
     private static IResult ReadNotFound(HttpContext http, string key, long id)
     {

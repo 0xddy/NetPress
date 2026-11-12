@@ -5,6 +5,8 @@ using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Hooks;
 using NetPress.Localization;
+using NetPress.Media;
+using NetPress.Routing;
 using NetPress.Settings;
 
 namespace NetPress.Blocks;
@@ -17,7 +19,7 @@ public sealed class PostCommentsCountBlock : BlockRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
         var content = await PostData.CurrentAsync(context).ConfigureAwait(false);
-        if (content is null && !context.Options.Preview)
+        if (!context.Options.Preview && (content is null || !PostCommentsData.HasDiscussionContext(context, content)))
             return Html.Empty;
         var count = content is null ? 0 : await PostCommentsData.Scope(context).CountAsync(context, content.Id).ConfigureAwait(false);
         var wrapper = context.WrapperAttributes;
@@ -74,6 +76,11 @@ internal sealed class PostCommentsData(IReadOnlyList<long> contentIds)
     internal static PostCommentsData Scope(BlockRenderContext context) =>
         context.Context.GetValueOrDefault(Key) as PostCommentsData ?? new PostCommentsData([]);
 
+    // 媒体内容的存储状态不含父内容权限。仅附件路由已完成公开讨论的访问校验。
+    internal static bool HasDiscussionContext(BlockRenderContext context, Content content) =>
+        content.Type != MediaContentType.Name || context.Options.Preview ||
+        context.Services.GetService<IRequestContext>()?.Attachment?.Id == content.Id;
+
     internal async ValueTask<int> CountAsync(BlockRenderContext context, long id)
     {
         if (id <= 0 || context.Services.GetService<ICommentStore>() is not { } comments)
@@ -89,8 +96,11 @@ internal sealed class PostCommentsData(IReadOnlyList<long> contentIds)
 
     internal async ValueTask<bool> IsOpenAsync(BlockRenderContext context, Content content)
     {
-        if (!content.CommentsOpen || context.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) != true)
+        if (!content.CommentsOpen || !HasDiscussionContext(context, content) ||
+            context.Services.GetService<IContentTypeRegistry>()?.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) != true)
+        {
             return false;
+        }
         context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));
         _discussion ??= context.Services.GetService<ISiteOptions>()?.DiscussionAsync(context.CancellationToken) ?? Task.FromResult(new DiscussionSettings());
         return !CommentRules.IsAutoClosed(content, (await _discussion.ConfigureAwait(false)).AutoCloseDays, context.Services.GetService<TimeProvider>() ?? TimeProvider.System);

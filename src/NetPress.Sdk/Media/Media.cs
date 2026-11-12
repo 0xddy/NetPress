@@ -166,6 +166,9 @@ public sealed record MediaItem
     /// <summary>「上传至」：挂在哪条内容下（从编辑器里上传时记下的那篇；同 WordPress 附件的 <c>post_parent</c>）；<see langword="null"/> 未附加。那条内容删了会自动解开。</summary>
     public long? AttachedTo { get; init; }
 
+    /// <summary>附件页是否接受新评论。</summary>
+    public bool CommentsOpen { get; init; } = true;
+
     /// <summary>编辑图片前的原件路径；编辑过（<c>Path</c> 已是另存的 <c>-e{时间戳}</c> 文件）才有，「还原原始图片」靠它；没编辑过为 <see langword="null"/>。</summary>
     public string? OriginalPath { get; init; }
 
@@ -189,14 +192,14 @@ public sealed record MediaItem
         && Id == other.Id && Uid == other.Uid && Title == other.Title && Slug == other.Slug && Alt == other.Alt && Caption == other.Caption && Description == other.Description && FileName == other.FileName
         && Storage == other.Storage && Path == other.Path && MimeType == other.MimeType && Size == other.Size && Width == other.Width && Height == other.Height
         && Sha256 == other.Sha256 && FocalPoint == other.FocalPoint && AuthorId == other.AuthorId && AttachedTo == other.AttachedTo && OriginalPath == other.OriginalPath
-        && Url == other.Url && CreatedAt == other.CreatedAt
+        && Url == other.Url && CreatedAt == other.CreatedAt && CommentsOpen == other.CommentsOpen
         && Artist == other.Artist && Album == other.Album && Year == other.Year && TrackNumber == other.TrackNumber && Genre == other.Genre
         && DurationSeconds == other.DurationSeconds && Artwork == other.Artwork
         && AnimatedVideoUrl == other.AnimatedVideoUrl && AnimatedVideoPosterUrl == other.AnimatedVideoPosterUrl
         && Variants.Count == other.Variants.Count && Variants.All(v => other.Variants.TryGetValue(v.Key, out var variant) && variant == v.Value);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Id, Uid, Path, Sha256, Title);
+    public override int GetHashCode() => HashCode.Combine(Id, Uid, Path, Sha256, Title, CommentsOpen);
 }
 
 /// <summary>要上传的文件。</summary>
@@ -462,6 +465,9 @@ public sealed record ImageCopyMetadata(string? Title, string? Alt, string? Capti
 
     /// <summary>更新音频专辑；null 不改，空字符串清除。</summary>
     public string? Album { get; init; }
+
+    /// <summary>更新附件页的评论开关；null 保留现有设置。</summary>
+    public bool? CommentsOpen { get; init; }
 }
 
 /// <summary>媒体库可选能力：将图像变换结果存为新附件。</summary>

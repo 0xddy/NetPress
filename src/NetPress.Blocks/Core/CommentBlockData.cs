@@ -29,6 +29,8 @@ internal sealed class CommentBlockData(Content? content, DiscussionSettings sett
         if (context.Context.GetValueOrDefault(Key) is CommentBlockData known && known.Content?.Id == PostData.ContentId(context.Context))
             return known;
         var content = await PostData.CurrentAsync(context).ConfigureAwait(false);
+        if (content is not null && !PostCommentsData.HasDiscussionContext(context, content))
+            content = null;
         var settings = context.Services.GetService<ISiteOptions>() is { } options
             ? await options.DiscussionAsync(context.CancellationToken).ConfigureAwait(false) : new DiscussionSettings();
         context.AddCacheTag(CacheTags.Settings(DiscussionSettings.Key));

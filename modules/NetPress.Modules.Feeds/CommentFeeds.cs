@@ -8,6 +8,7 @@ using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Hooks;
 using NetPress.Localization;
+using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
@@ -22,6 +23,8 @@ internal static class CommentFeeds
 
     internal static RouteValues? QueryTarget(IQueryCollection query)
     {
+        if (long.TryParse(query["attachment_id"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var attachment) && attachment > 0)
+            return new RouteValues { Kind = RouteKind.Singular, Path = "/", Types = [MediaContentType.Name], ContentId = attachment };
         var post = query.TryGetValue("p", out var postId);
         var page = query.TryGetValue("page_id", out var pageId);
         return post != page && long.TryParse((post ? postId : pageId).ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
@@ -49,13 +52,15 @@ internal static class CommentFeeds
             return Takeover.Handled<IResult>(Results.NotFound());
         }
 
-        var publicTypes = types.All.Where(static type => type.IsPublic).Select(static type => type.Name).ToArray();
+        var attachments = services.GetService<ISiteOptions>() is { } mediaOptions && (await mediaOptions.MediaAsync(token)).AttachmentPagesEnabled;
+        var publicTypes = types.All.Where(type => type.IsPublic || attachments && type.Name == MediaContentType.Name).Select(static type => type.Name).ToArray();
         var settings = await services.GetRequiredService<ISettingStore>().GetAsync(FeedSettings.Key, FeedJsonContext.Default.FeedSettings, token) ?? new FeedSettings();
         var commentsPage = publicTypes.Length == 0 ? null : await comments.QueryAsync(new CommentQuery
         {
             ContentId = owner?.Id,
             ContentTypes = publicTypes,
             ContentStatuses = [owner?.Status ?? ContentStatus.Published],
+            ExcludeRestrictedAttachmentParents = attachments && owner is null,
             Statuses = [CommentStatus.Approved],
             PageSize = Math.Clamp(settings.ItemCount, 1, 100),
             Order = CommentOrder.NewestFirst,
@@ -109,7 +114,7 @@ internal static class CommentFeeds
             : translator[I18n.Mark("Feed.PostCommentsTitle"), Title(owner, translator)].Value, site.Absolute(page),
             site.Absolute(FeedHandler.FeedUrl(owner is null ? SitePrefix : page, suffix)), site.Description, site.Locale,
             items.Count > 0 ? items.Max(static item => item.Updated) : services.GetRequiredService<TimeProvider>().GetUtcNow(), items);
-        var cache = owners.Values.Any(static item => item.IsProtected || !item.IsPublished) ? "private, no-store" : "public,max-age=300";
+        var cache = owners.Values.Any(static item => item.IsProtected || !item.IsPublished || item.Type == MediaContentType.Name) ? "private, no-store" : "public,max-age=300";
         return Takeover.Handled<IResult>(new StaticResult(atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel),
             atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cache));
     }
@@ -123,7 +128,7 @@ internal static class CommentFeeds
         var translator = services.GetService<IStringLocalizer>() ?? I18n.Source;
         FeedHandler.Link(html, translator[I18n.Mark("Feed.SiteCommentsDiscovery"), site.Name].Value, SitePrefix + FeedHandler.RssSuffix);
         if (!request.IsSingular || request.Content is not { } owner || router.PermalinkFor(owner) is not { } permalink ||
-            services.GetRequiredService<IContentTypeRegistry>().Find(owner.Type) is not { IsPublic: true } type)
+            services.GetRequiredService<IContentTypeRegistry>().Find(owner.Type) is not { } type || !type.IsPublic && !request.IsAttachment)
         {
             return;
         }
@@ -150,12 +155,22 @@ internal static class CommentFeeds
         var page = await contents.QueryAsync(query, token);
         if (page.Items is not [var item, ..] || !route.Types.Contains(item.Type, StringComparer.Ordinal) ||
             (route.ContentId is { } id && item.Id != id) || (route.Slug is { } slug && item.Slug != slug) ||
-            types.Find(item.Type)?.IsPublic != true || router.PermalinkFor(item) is not { } permalink ||
+            router.PermalinkFor(item) is not { } permalink ||
             !(route.ContentId == item.Id && route.Path == "/") &&
             PathString.FromUriComponent(permalink.Split('?', 2)[0]).Value?.TrimEnd('/') != route.Path.TrimEnd('/'))
         {
             return null;
         }
+
+        if (item.Type == MediaContentType.Name)
+        {
+            return http is not null && context.Services.GetService<ISiteOptions>() is { } mediaOptions &&
+                (await mediaOptions.MediaAsync(token)).AttachmentPagesEnabled && context.Services.GetService<IAttachmentPageAccess>() is { } access &&
+                await access.FindAsync(item.Id, http.User, token) is not null ? item : null;
+        }
+
+        if (types.Find(item.Type)?.IsPublic != true)
+            return null;
 
         if (item.IsPublished)
             return item;
@@ -175,7 +190,7 @@ internal static class CommentFeeds
     }
 
     private static string StableId(SiteInfo site, Content content, long commentId) => site.Absolute(CommentLinks.ForComment(
-        string.Create(CultureInfo.InvariantCulture, $"/?{(content.Type == "page" ? "page_id" : "p")}={content.Id}"), commentId));
+        string.Create(CultureInfo.InvariantCulture, $"/?{(content.Type switch { "page" => "page_id", MediaContentType.Name => "attachment_id", _ => "p" })}={content.Id}"), commentId));
 
     private static string Title(Content content, IStringLocalizer translator) => content.Status switch
     {

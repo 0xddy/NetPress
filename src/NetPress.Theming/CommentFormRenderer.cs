@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
+using NetPress.Media;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Themes;
@@ -54,6 +55,11 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         {
             return Html.Empty;
         }
+        var attachment = content.Type == MediaContentType.Name;
+        if (attachment && http.RequestServices.GetService<IRequestContext>()?.Attachment?.Id != content.Id)
+        {
+            return Html.Empty;
+        }
         var discussion = await _options.DiscussionAsync(cancellationToken).ConfigureAwait(false);
         if (CommentRules.IsAutoClosed(content, discussion.AutoCloseDays, _time))
             return Html.Empty;
@@ -62,6 +68,7 @@ internal sealed class CommentFormRenderer : ICommentFormRenderer
         var onOwner = string.Equals(http.Request.Path.Value, canonical[0], StringComparison.Ordinal)
             && (canonical.Length == 1 || QueryHelpers.ParseQuery(canonical[1]).All(pair =>
                 http.Request.Query.TryGetValue(pair.Key, out var actual) && actual.SequenceEqual(pair.Value)));
+        onOwner |= attachment;
         var page = onOwner && int.TryParse(http.Request.Query["cpage"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : 0;
         var pendingAccess = http.RequestServices.GetService<ICommentPendingAccess>();
         if (onOwner && pendingAccess is not null)

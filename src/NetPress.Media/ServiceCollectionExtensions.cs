@@ -80,7 +80,7 @@ public static class ServiceCollectionExtensions
 
             registries.Get<IContentTypeRegistry>().Add(MediaContentType.Name, static t => t
                 .Label("媒体")
-                .Supports(ContentFeature.Title | ContentFeature.Author | ContentFeature.FeaturedImage)
+                .Supports(ContentFeature.Title | ContentFeature.Author | ContentFeature.FeaturedImage | ContentFeature.Comments)
                 .Fields(static fields => fields.Textarea(MediaContentType.DescriptionField, I18n.Mark("Media.AttachmentDescription"))
                     .Text(MediaContentType.ArtistField, I18n.Mark("Media.Artist"), maxLength: 4096)
                     .Text(MediaContentType.AlbumField, I18n.Mark("Media.Album"), maxLength: 4096)

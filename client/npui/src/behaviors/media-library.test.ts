@@ -338,6 +338,45 @@ it("音频艺术家与专辑改动只发送对应 PATCH，详情移除后忽略�
   vi.unstubAllGlobals();
 });
 
+it("附件评论开关仅在勾选状态改变时排队发送布尔值", async () => {
+  document.head.innerHTML = '<meta name="np-csrf" content="token">';
+  document.body.innerHTML = `${grid()}
+    <div data-np-media-detail><div data-np-media-modal data-np-media-id="7">
+      <label><input type="checkbox" data-np-media-field="commentsOpen" value="open" checked>允许评论</label>
+      <span data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden></span></span>
+    </div></div>`;
+  library.init();
+  const checkbox = document.querySelector<HTMLInputElement>('[data-np-media-field="commentsOpen"]')!;
+  const saved = document.querySelector<HTMLElement>(".pg-media__saved")!;
+  let completeFirst!: (response: Response) => void;
+  const fetchMock = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
+    .mockImplementationOnce(() => new Promise<Response>((done) => { completeFirst = done; }))
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  try {
+    checkbox.focus();
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    checkbox.click();
+    checkbox.click();
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    completeFirst(new Response(null, { status: 204 }));
+
+    await vi.waitFor(() => expect(saved.hidden).toBe(false));
+    expect(fetchMock.mock.calls.map(([url, options]) => {
+      expect(url).toBe("/api/v1/media/7");
+      expect(options.method).toBe("PATCH");
+      return JSON.parse(String(options.body));
+    })).toEqual([{ commentsOpen: false }, { commentsOpen: true }]);
+    expect(checkbox.checked).toBe(true);
+    expect(document.activeElement).toBe(checkbox);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("拖文件进来的蒙层", () => {
   it("showDrop 显示后加 is-shown，hideDrop 去掉后藏起来", () => {
     vi.useFakeTimers();
