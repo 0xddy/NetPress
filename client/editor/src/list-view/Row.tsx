@@ -177,7 +177,7 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
             placement="bottom-end"
             toggleProps={{
               size: "small",
-              tabIndex: -1,
+              tabIndex: flags.focused ? 0 : -1,
               onMouseDown: (event) => {
                 keepFocus(event);
                 if (selectOnMenuOpen && !flags.selected) actions.select(index, event);

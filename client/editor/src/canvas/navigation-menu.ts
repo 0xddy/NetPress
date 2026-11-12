@@ -3,10 +3,11 @@ import { closeHistory } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { nodeName } from "../schema/schema";
 import { newId, findById } from "../serialize/ids";
-import { blockTarget } from "./blocks";
+import { blockTarget, type BlockSpan } from "./blocks";
 import { canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
+import type { EditorState } from "prosemirror-state";
 
 /** ref 包括 0 在内均代表共享菜单，不能把本地影子内容当成真实菜单编辑。 */
 export function isSharedNavigation(node: Node): boolean {
@@ -22,31 +23,39 @@ function editableNavigation(doc: Node, pos: number): boolean {
 }
 
 /** 链接变为子菜单时原有身份、绑定、作者属性和标签全部保留。 */
+export function navigationSubmenuWithChildren(state: EditorState, span: BlockSpan, children: Fragment): Node | null {
+  const original = state.doc.nodeAt(span.from);
+  const submenu = state.schema.nodes[nodeName("core/navigation-submenu")];
+  const paragraph = state.schema.nodes[nodeName("core/paragraph")];
+  const $from = state.doc.resolve(span.from);
+  if (
+    span.count !== 1 ||
+    original?.type.name !== nodeName("core/navigation-link") ||
+    !submenu ||
+    !paragraph ||
+    !editableNavigation(state.doc, span.from) ||
+    !canRemoveBlock(state, span.from) ||
+    !canInsertChildren(
+      state,
+      $from.depth > 0 ? $from.before() : null,
+      [submenu],
+    ) ||
+    !span.parent.canReplaceWith(span.index, span.index + 1, submenu)
+  )
+    return null;
+  const content = Fragment.from(paragraph.create(null, original.content)).append(children);
+  return submenu.validContent(content) ? submenu.create(original.attrs, content) : null;
+}
+
 export const addNavigationSubmenu: Command = (state, dispatch) => {
   const target = blockTarget(state);
-  const submenu = state.schema.nodes[nodeName("core/navigation-submenu")];
   const link = state.schema.nodes[nodeName("core/navigation-link")];
-  const paragraph = state.schema.nodes[nodeName("core/paragraph")];
-  if (
-    !target ||
-    !submenu ||
-    !link ||
-    !paragraph ||
-    target.node.type !== link ||
-    !editableNavigation(state.doc, target.pos) ||
-    !canRemoveBlock(state, target.pos) ||
-    !canInsertChildren(
-      state.doc,
-      target.depth > 1 ? state.selection.$from.before(target.depth - 1) : null,
-    ) ||
-    !target.parent.canReplaceWith(target.index, target.index + 1, submenu)
-  )
-    return false;
+  if (!target || !link) return false;
+  const replacement = navigationSubmenuWithChildren(state,
+    { from: target.pos, to: target.end, parent: target.parent, index: target.index, count: 1 },
+    Fragment.from(link.create(dispatch ? { id: newId() } : null)));
+  if (!replacement) return false;
   if (dispatch) {
-    const replacement = submenu.create(target.node.attrs, [
-      paragraph.create(null, target.node.content),
-      link.create({ id: newId() }),
-    ]);
     const tr = closeHistory(state.tr).replaceWith(target.pos, target.end, replacement);
     tr.setSelection(NodeSelection.create(tr.doc, target.pos));
     dispatch(tr.scrollIntoView());

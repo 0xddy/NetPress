@@ -1757,4 +1757,14 @@
 <p>1440／768／390px 三对完整流程核对初始、拖入、切换模板、撤销、重做、保存、独立部件改字及取消和确认重载。54 对引用状态及 12 对匿名访问全部匹配，基线有 33 处引用状态不同。手机使用 Chrome 模拟触摸导航与复核，拖放使用浏览器指针。窄屏再验 W139 两模板连续拖放和联合保存，80 项临时夹具已回收。</p>
 <p>后台定向验证语义容器、空草稿、错部件、请求与存储隔离以及订阅者 403。Debug／Release 构建零警告，两配置全量各 847 项通过、59 项按条件跳过。编辑器全量 1086 项通过，定向预览 8 项通过。SDK、资源、类型、静态检查、格式、5685 条原文、CLI、健康端点与匿名首页通过。</p>
 <p>G 盘证据 <code>w140-verification.json</code>、<code>w140-freeze.json</code>、<code>w140-native-source.txt</code>、<code>w140-baseline-{wp,np}-{1440,768,390}.json</code>、<code>w140-accepted-np-{1440,768,390}.json</code> 和 <code>w139-w140-regression-np-390.json</code>。</p>
+<h2 id="navigation-list-clipboard-and-focus">TT5-W141 导航列表的剪贴板与键盘焦点</h2>
+<p>基准 <code>2bd10125</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站基线 5415、验收 5416。原版 <code>block-editor.js:45771–45853,63733–63851</code> 序列化整块，按焦点行和选区取目标。<code>block-library.js:50280–50306</code> 把收到子块的普通导航链接转为子菜单。<code>edit-site.js:54214–54579</code> 提供导航实体的目录与独立画布入口。</p>
+<table><thead><tr><th>问题</th><th>修复及验收</th></tr></thead><tbody>
+<tr><td>W141-A 列表剪贴板</td><td>复制及剪切保留嵌套区块和链接属性。粘贴到普通导航链接时保留原链接，将它转成子菜单父项，并给粘贴块及后代分配新 ID。焦点留在列表，撤销重做恢复完整结构。禁止删除的项目可复制，非法区块不会改变菜单。</td></tr>
+<tr><td>W141-B 行选项与窄屏焦点</td><td>用 Tab 到当前行的选项，Enter 或空格打开，Escape 返回选项按钮。本站保留窄屏回车进入画布时关闭概览的操作，独立导航画布与导航目录使用相同的键盘入口。</td></tr>
+<tr><td>W141-C 共享草稿同步</td><td>导航画布在共享草稿正文变动后投影，派发前记录已接收的正文，避免内部标签段落补 ID 触发重复同步。离开导航时跳过已销毁画布的高亮清理。</td></tr>
+</tbody></table>
+<p>两站各在 1440／390px 执行真实浏览器剪贴板、保存 200、重开和匿名页眉读回，四个场景共回收 24 项夹具。本站复验键盘菜单剪切、清空列表后撤销、粘贴撤销重做、锁定和非法粘贴。两宽都从父模板的共享页眉重新选中并复制已保存的嵌套链接。普通页面、索引和独立页脚共六个场景复跑 W64 的概览、设置遮挡及回焦，证据 <code>w64-keys-w141-regression.json</code>。</p>
+<p>本站使用自己的区块剪贴板格式保存结构和属性。本批覆盖站内复制、剪切与粘贴。原版列表还会解析外部 HTML、纯文本和文件，这些输入另待核对。手机视口使用 Chrome 模拟触摸，快捷键使用浏览器键盘事件。</p>
+<p>Debug／Release 构建零警告，两配置全量各 847 项通过、59 项按条件跳过。编辑器全量 1088 项通过，类型、静态检查、格式、5685 条原文、CLI 及宿主冒烟通过。G 盘证据 <code>w141-native-source.txt</code>、<code>w141-freeze.json</code>、<code>w141-baseline-{wp,np}-{1440,390}.json</code>、<code>w141-accepted-np-{1440,390}.json</code> 和 <code>w141-verification.json</code>。</p>
 </article></main></body></html>

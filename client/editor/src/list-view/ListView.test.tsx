@@ -18,6 +18,7 @@ import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { createStore, type EditorStore } from "../ui/store";
 import { DocumentOutline } from "./DocumentOutline";
 import { ListView } from "./ListView";
+import { parseBlockClipboard } from "../serialize/clipboard";
 import { findById } from "../serialize/ids";
 
 // 测试里让渲染与副作用同步跑，省得到处 await
@@ -177,13 +178,152 @@ function menuItems(row: HTMLElement): Map<string, HTMLButtonElement> {
   toggleMenu(row);
   return new Map(
     [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((item) => [
-      item.textContent ?? "",
+      item.querySelector(".npe-c-menu__text > span")?.textContent ?? "",
       item,
     ]),
   );
 }
 
+/** jsdom 没有 ClipboardEvent 构造函数，用会冒泡的 DOM 事件和剪贴板数据走原生监听。 */
+function clipboardEvent(
+  target: HTMLElement,
+  type: "copy" | "cut" | "paste",
+  data: Record<string, string> = {},
+): ClipboardEvent {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      getData: (format: string) => data[format] ?? "",
+      setData: (format: string, value: string) => { data[format] = value; },
+    },
+  });
+  target.dispatchEvent(event);
+  return event as ClipboardEvent;
+}
+
 describe("列表视图", () => {
+  it("导航列表的原生剪贴板保留嵌套菜单，把目标链接转为子菜单，并遵守锁和焦点", () => {
+    const source = {
+      id: "source",
+      type: "core/navigation-submenu",
+      attrs: { label: "<em>资源</em>", url: "/resources" },
+      children: [
+        {
+          id: "child-menu",
+          type: "core/navigation-submenu",
+          attrs: { label: "文档", url: "/docs" },
+          children: [
+            { id: "child-link", type: "core/navigation-link", attrs: { label: "指南", url: "/guide" } },
+          ],
+        },
+      ],
+    };
+    const target = {
+      id: "target",
+      type: "core/navigation-link",
+      attrs: { label: "<strong>帮助</strong>", url: "/help", opensInNewTab: true },
+    };
+    const locked = {
+      id: "locked",
+      type: "core/navigation-link",
+      attrs: { label: "锁定链接", url: "/locked", lock: { remove: true } },
+    };
+    const h = mount({ v: 1, blocks: [
+      { id: "nav", type: "core/navigation", children: [source, target, locked] },
+      { id: "outside", type: "core/paragraph", attrs: { text: "导航外" } },
+    ] });
+    const view = h.canvas.view;
+    const row = (id: string) => rows(h).find((item) => item.dataset.blockId === id)!;
+    const focusRow = (id: string) => {
+      const element = button(row(id));
+      element.focus();
+      return element;
+    };
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+    render(<ListView store={h.store} rootId="nav" />, h.panel);
+    const original = h.canvas.getTree();
+    const originalDoc = view.state.doc;
+    const clipboard: Record<string, string> = {};
+    expect(clipboardEvent(focusRow("source"), "copy", clipboard).defaultPrevented).toBe(true);
+    expect(parseBlockClipboard(clipboard["text/plain"]!)?.blocks).toMatchObject([source]);
+    expect(clipboard["text/html"]).toContain("/guide");
+    expect(view.state.doc).toBe(originalDoc);
+
+    const lockedClipboard: Record<string, string> = {};
+    expect(clipboardEvent(focusRow("locked"), "cut", lockedClipboard).defaultPrevented).toBe(true);
+    expect(parseBlockClipboard(lockedClipboard["text/plain"]!)?.blocks).toMatchObject([locked]);
+    expect(view.state.doc).toBe(originalDoc);
+    expect(document.activeElement).toBe(button(row("locked")));
+
+    const destination = focusRow("target");
+    for (const payload of [
+      "普通文本",
+      JSON.stringify({
+        v: 1,
+        blocks: [source, { id: "wrong", type: "core/paragraph", attrs: { text: "普通段落" } }],
+      }),
+    ]) {
+      expect(clipboardEvent(destination, "paste", { "text/plain": payload }).defaultPrevented).toBe(true);
+      expect(view.state.doc).toBe(originalDoc);
+      expect(document.activeElement).toBe(destination);
+    }
+
+    expect(clipboardEvent(destination, "paste", clipboard).defaultPrevented).toBe(true);
+    const pasted = h.canvas.getTree();
+    const converted = pasted.blocks[0]!.children![1]!;
+    expect(converted).toMatchObject({ ...target, type: "core/navigation-submenu" });
+    const inserted = converted.children![0]!;
+    const childMenu = source.children[0]!;
+    const childLink = childMenu.children[0]!;
+    expect(inserted).toMatchObject({
+      type: source.type,
+      attrs: source.attrs,
+      children: [{
+        type: childMenu.type,
+        attrs: childMenu.attrs,
+        children: [{ type: childLink.type, attrs: childLink.attrs }],
+      }],
+    });
+    const newIds = [inserted.id, inserted.children![0]!.id, inserted.children![0]!.children![0]!.id];
+    expect(new Set(newIds).size).toBe(3);
+    expect(newIds.every((id) => id && ![source.id, childMenu.id, childLink.id].includes(id))).toBe(true);
+    expect(pasted.blocks[0]!.children![0]).toEqual(original.blocks[0]!.children![0]);
+    expect(pasted.blocks[1]).toEqual(original.blocks[1]);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    expect((view.state.selection as NodeSelection).node.attrs.id).toBe("nav");
+    expect(row("target").getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(button(row(inserted.id)));
+
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(h.canvas.getTree()).toEqual(original);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(h.canvas.getTree()).toEqual(pasted);
+
+    const cutClipboard: Record<string, string> = {};
+    expect(clipboardEvent(focusRow("source"), "cut", cutClipboard).defaultPrevented).toBe(true);
+    expect(parseBlockClipboard(cutClipboard["text/plain"]!)?.blocks).toMatchObject([source]);
+    expect(h.canvas.getTree().blocks[0]!.children).toEqual(pasted.blocks[0]!.children!.slice(1));
+    expect(document.activeElement).toBe(button(row("target")));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(h.canvas.getTree()).toEqual(pasted);
+  });
+
+  it("剪切最后一个导航链接后可以从空列表按快捷键撤销", () => {
+    const link = { id: "only", type: "core/navigation-link", attrs: { label: "唯一链接", url: "/only" } };
+    const h = mount({ v: 1, blocks: [{ id: "nav", type: "core/navigation", children: [link] }] });
+    render(<ListView store={h.store} rootId="nav" />, h.panel);
+    const item = button(rows(h)[0]!);
+    item.focus();
+    clipboardEvent(item, "cut");
+    expect(rows(h)).toHaveLength(0);
+    expect(document.activeElement).toBe(tree(h));
+    const event = new KeyboardEvent("keydown", { key: "z", code: "KeyZ", ctrlKey: true, bubbles: true, cancelable: true });
+    tree(h).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(h.canvas.getTree().blocks[0]!.children).toMatchObject([link]);
+    expect(document.activeElement).toBe(button(rows(h)[0]!));
+  });
+
   it("父列表只列子项，菜单与追加保留父选区，遵守锁和撤销，失根不显示整文", () => {
     const h = mount({
       v: 1,

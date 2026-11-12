@@ -51,6 +51,7 @@ import { useEditorState, type EditorStore } from "../ui/store";
 import { canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import { ContextMenu } from "../app/components/DropdownMenu";
 import type { MenuGroup } from "../app/components/DropdownMenu";
+import { pasteListBlocks } from "./clipboard";
 import {
   displacement,
   dragSource,
@@ -140,6 +141,7 @@ export function ListView(props: ListViewProps) {
   const [expandedParts, setExpandedParts] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [plainCursor, setPlainCursor] = useState(0);
   const [cursorKey, setCursorKey] = useState<string | null>(null);
+  const clipboardFocus = useRef<{ pos: number; id: string | null } | null>(null);
   const [grabbed, setGrabbed] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [drag, setDrag] = useState<{ source: DragSource; doc: PmNode; store: EditorStore; instance: string | null } | null>(null);
@@ -324,13 +326,36 @@ export function ListView(props: ListViewProps) {
   useLayoutEffect(() => {
     const host = scroller.current;
     if (!host) return;
-    const inside = host.contains(document.activeElement);
+    const active = host.ownerDocument.activeElement;
+    const inside = host.contains(active) && active?.matches(".npe-lv__button");
     if (context) return;
     const focusOnOpen = !mounted.current && props.rootId === undefined;
     mounted.current = true;
     if (!inside && !focusOnOpen) return;
     host.querySelector<HTMLElement>(`[data-row="${cursor}"] .npe-lv__button`)?.focus();
   }, [cursor, cursorKey, props.rootId]);
+
+  useLayoutEffect(() => {
+    const next = clipboardFocus.current;
+    const host = scroller.current;
+    if (!next || !host) return;
+    clipboardFocus.current = null;
+    const active = host.ownerDocument.activeElement;
+    if (active !== host.ownerDocument.body && !host.contains(active)) return;
+    const at = entries.findIndex(entry => isActive(entry) &&
+      (next.id ? entry.row.id === next.id : entry.row.pos === next.pos));
+    const index = at >= 0 ? at : entries.findIndex(isActive);
+    if (index >= 0) setCursor(index);
+    (host.querySelector<HTMLElement>(`[data-row="${index}"] .npe-lv__button`) ??
+      host.querySelector<HTMLElement>(".npe-lv__tree"))?.focus();
+  });
+
+  const restoreClipboardFocus = (pos: number): void => {
+    const doc = view.state.doc;
+    clipboardFocus.current = { pos, id: doc.nodeAt(pos)?.attrs.id ?? null };
+    const keys = ancestorKeys(doc, pos);
+    setExpansions(previous => new Map(previous).set(instance, new Set([...(previous.get(instance) ?? []), ...keys])));
+  };
 
   const run = (command: Command): boolean => command(view.state, view.dispatch);
   const rowPosition = (row: TreeRow): number | null => {
@@ -385,7 +410,7 @@ export function ListView(props: ListViewProps) {
   const stateAt = (row: TreeRow): EditorState => {
     let next = view.state;
     if (inRange(row)) return next;
-    const pos = scoped ? rowPosition(row) : row.pos;
+    const pos = rowPosition(row);
     if (pos === null) return next;
     selectBlockAt(pos)(view.state, (tr) => {
       next = view.state.apply(tr);
@@ -394,7 +419,63 @@ export function ListView(props: ListViewProps) {
   };
 
   const can = (row: TreeRow, command: Command): boolean =>
-    (!scoped || rowPosition(row) !== null) && command(stateAt(row), undefined);
+    rowPosition(row) !== null && command(stateAt(row), undefined);
+
+  const cutToClipboard = (current: EditorState, span: NonNullable<ReturnType<typeof blockSpan>>): void => {
+    const before = view.state.doc;
+    const $from = before.resolve(span.from);
+    const previous = $from.nodeBefore;
+    const pos = previous ? span.from - previous.nodeSize : $from.depth > 0 ? $from.before() : 0;
+    removeBlocks(current, tr => scopedDispatch(closeHistory(tr)));
+    if (view.state.doc === before) return;
+    restoreClipboardFocus(pos);
+    props.announce?.(__("BlockTools.CutToClipboard"));
+  };
+
+  const entryAtElement = (element: Element | null): ListEntry | undefined => {
+    const item = element?.closest<HTMLElement>(".npe-lv__leaf[data-row]");
+    return item ? entries[Number(item.dataset.row)] : undefined;
+  };
+
+  useLayoutEffect(() => {
+    const host = scroller.current;
+    if (!host) return;
+    const owner = host.ownerDocument;
+    const onClipboard = (event: ClipboardEvent): void => {
+      const focus = owner.activeElement;
+      if (event.defaultPrevented || !event.clipboardData || !host.contains(focus) ||
+          !focus?.matches('.npe-lv__button, .npe-lv__menu-cell button[aria-haspopup]')) return;
+      const entry = entryAtElement(focus);
+      if (!entry || !isActive(entry) || entry.row.dynamicPage) return;
+      const pos = rowPosition(entry.row);
+      if (pos === null || blockEditingMode(view.state, pos) === "disabled") return;
+      const current = stateAt(entry.row);
+      const span = blockSpan(current);
+      if (!span) return;
+      event.preventDefault();
+      if (event.type === "paste") {
+        if (!view.editable) return;
+        const paste = pasteListBlocks(store.canvas.codec, current, span, event.clipboardData.getData("text/plain"));
+        if (!paste) return;
+        const before = view.state.doc;
+        scopedDispatch(paste.tr);
+        if (view.state.doc === before) return;
+        restoreClipboardFocus(paste.first);
+        props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
+      } else {
+        void copyBlocks(view, span, event.clipboardData);
+        if (event.type === "cut" && view.editable) cutToClipboard(current, span);
+      }
+    };
+    owner.addEventListener("copy", onClipboard);
+    owner.addEventListener("cut", onClipboard);
+    owner.addEventListener("paste", onClipboard);
+    return () => {
+      owner.removeEventListener("copy", onClipboard);
+      owner.removeEventListener("cut", onClipboard);
+      owner.removeEventListener("paste", onClipboard);
+    };
+  });
   const accordion = root?.node.type.name === "core_accordion";
   const insertBeside = (row: TreeRow, where: "before" | "after"): Command => {
     if (accordion && row.node.type.name !== "core_accordion_item") return () => false;
@@ -618,22 +699,28 @@ export function ListView(props: ListViewProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.isComposing) return;
-    if (documents && (event.ctrlKey || event.metaKey) && !event.altKey &&
-        (event.code === "KeyZ" || event.code === "KeyY" && !event.shiftKey) &&
-        event.target instanceof Element && event.target.matches(".npe-lv__button")) {
+    if (event.defaultPrevented || event.isComposing) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, [role="menu"]')) return;
+    if (target?.closest(".npe-lv__menu-cell") && event.key !== "Escape") return;
+    const focusedEntry = entryAtElement(target);
+    const listFocus = isActive(focusedEntry) && target?.matches(".npe-lv__button") ||
+      entries.length === 0 && target?.matches(".npe-lv__tree");
+    if (view.editable && listFocus && (event.ctrlKey || event.metaKey) && !event.altKey &&
+        (event.code === "KeyZ" || event.code === "KeyY" && !event.shiftKey)) {
       const forward = event.shiftKey || event.code === "KeyY";
       const before = view.state;
       if ((forward ? redo : undo)(before, view.dispatch)) {
         event.preventDefault();
         event.stopPropagation();
-        if (view.state !== before) props.announce?.(forward ? __("Header.Redone") : __("Header.Undone"));
+        if (view.state !== before) {
+          restoreClipboardFocus(blockSpan(view.state)?.from ?? 0);
+          props.announce?.(forward ? __("Header.Redone") : __("Header.Undone"));
+        }
       }
       return;
     }
-    const focused = documents && event.target instanceof Element
-      ? event.target.closest<HTMLElement>(".npe-lv__leaf[data-row]") : null;
-    const index = focused ? Number(focused.dataset.row) : cursor;
+    const index = focusedEntry ? entries.indexOf(focusedEntry) : cursor;
     const entry = entries[index];
     const mode = entry ? blockEditingMode(entry.store.state, entry.row.pos) : "default";
     const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
@@ -641,8 +728,7 @@ export function ListView(props: ListViewProps) {
     if (mode !== "default" && !partNavigation && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyG") {
       const range = blockRange(view.state);
-      if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2 ||
-        event.target instanceof Element && event.target.closest('input, textarea, select, [role="menu"]')) return;
+      if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2) return;
       for (let pos = range.from; pos < range.to;) {
         if (finiteBlocked(view.state, pos, true)) return;
         pos += view.state.doc.nodeAt(pos)!.nodeSize;
@@ -651,7 +737,6 @@ export function ListView(props: ListViewProps) {
       return;
     }
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyL") {
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [role="menu"]')) return;
       if (collapseOthers()) { event.preventDefault(); event.stopPropagation(); }
       return;
     }
@@ -786,14 +871,14 @@ export function ListView(props: ListViewProps) {
           {
             id: "copy",
             label: __("PublishPanel.Copy"),
+            shortcut: "Ctrl+C",
             onSelect: () => {
-              if (scoped && rowPosition(row) === null) return;
-              if (!scoped) selectForAction(row);
-              const span = blockSpan(scoped ? stateAt(row) : view.state);
+              if (rowPosition(row) === null) return;
+              const span = blockSpan(stateAt(row));
               if (span) void copyBlocks(view, span);
             },
           },
-          ...(scoped && can(row, removeBlocks)
+          ...(view.editable && can(row, removeBlocks)
             ? [
                 {
                   id: "cut",
@@ -802,16 +887,19 @@ export function ListView(props: ListViewProps) {
                   onSelect: () => {
                     void (async () => {
                       const before = view.state;
-                      const span = blockSpan(stateAt(row));
-                      if (!span || !can(row, removeBlocks) || !(await copyBlocks(view, span)))
+                      if (rowPosition(row) === null) return;
+                      const current = stateAt(row);
+                      const span = blockSpan(current);
+                      if (!span || !removeBlocks(current) || !(await copyBlocks(view, span)))
                         return;
                       if (
                         view.isDestroyed ||
                         view.state.doc !== before.doc ||
-                        !view.state.selection.eq(before.selection)
+                        !view.state.selection.eq(before.selection) ||
+                        !view.editable
                       )
                         return;
-                      act(row, removeBlocks, __("BlockTools.CutToClipboard"));
+                      cutToClipboard(stateAt(row), span);
                     })();
                   },
                 },
@@ -1167,6 +1255,7 @@ export function ListView(props: ListViewProps) {
           class={`npe-lv__tree ${source ? "is-dragging" : ""}`}
           role="treegrid"
           aria-label={__("ListView.BlockNavigationStructure")}
+          tabIndex={-1}
           onKeyDown={onKeyDown}
         >
           <tbody>

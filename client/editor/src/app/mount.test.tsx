@@ -187,8 +187,33 @@ it("模板内与独立画布的部件和导航只保留一份草稿及保存版�
       navigation = open({ ...data, contentId: 78, type: { ...data.type, name: "navigation" } },
         { ...emptyPost("navigation"), ...draft.record });
     });
-    const nav = navigation.services.store.canvas.view;
+    const canvas = navigation.services.store.canvas;
+    const nav = canvas.view;
     expect(nav.state.doc.firstChild?.attrs.url).toBe("/inline");
+    const submenu = {
+      id: "w118-submenu",
+      type: "core/navigation-submenu",
+      attrs: { label: "<strong>资源</strong>", url: "/resources" },
+      children: [
+        {
+          id: "w118-nested-menu",
+          type: "core/navigation-submenu",
+          attrs: { label: "文档", url: "/docs" },
+          children: [
+            { id: "w118-nested-link", type: "core/navigation-link", attrs: { label: "指南", url: "/guide" } },
+          ],
+        },
+      ],
+    };
+    const dispatch = vi.spyOn(nav, "dispatch");
+    await act(() => {
+      menus.editDocument(draft, { ...draft.body, blocks: [...draft.body.blocks, submenu] });
+      menus.notify();
+    });
+    expect(dispatch.mock.calls.filter(([tr]) => tr.getMeta("workspaceNavigationSync"))).toHaveLength(1);
+    expect(canvas.getTree().blocks[1]).toMatchObject(submenu);
+    dispatch.mockRestore();
+
     await act(async () => {
       nav.dispatch(nav.state.tr.setNodeAttribute(0, "url", "/standalone"));
       expect(draft.body.blocks[0]?.attrs?.url).toBe("/standalone");
@@ -197,6 +222,7 @@ it("模板内与独立画布的部件和导航只保留一份草稿及保存版�
       await menus.save(draft);
     });
     expect(requests.slice(-2).map(request => request.body.version)).toEqual([3, 4]);
+    expect(requests.at(-1)?.body.body).toMatchObject({ blocks: [{ attrs: { url: "/again" } }, submenu] });
     expect(navigation.services.post.get().record.version).toBe(5);
     expect(navigation.services.post.isDirty()).toBe(false);
   } finally {

@@ -12,11 +12,15 @@ export function connectWorkspaceNavigation(menus: NavigationMenus, draft: MenuDr
   let saving: SavingKind = null;
   let error: string | null = null;
   let version = draft.record.version;
+  let projectedBody = draft.body;
   const synchronize = () => {
     if (view.isDestroyed) return;
-    if (JSON.stringify(canvas.getTree()) !== JSON.stringify(draft.body)) {
+    const bodyChanged = projectedBody !== draft.body;
+    // 画布会补齐内部节点的 ID。先记住已接收的正文，再派发可能同步通知订阅者的事务。
+    projectedBody = draft.body;
+    if (bodyChanged && JSON.stringify(canvas.getTree()) !== JSON.stringify(projectedBody)) {
       const current = view.state.doc;
-      const next = treeToDoc(codec, draft.body);
+      const next = treeToDoc(codec, projectedBody);
       const tr = view.state.tr;
       let start = 0;
       let left = 0;

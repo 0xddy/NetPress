@@ -225,6 +225,7 @@ export function blockMarksPlugin(): Plugin<BlockMarks> {
 
 /** 高亮一个区块（null 取消）；画布没装这个插件时什么也不做。 */
 export function highlightBlock(view: EditorView, pos: number | null): void {
+  if (view.isDestroyed) return;
   const current = blockMarksKey.getState(view.state);
   if (!current || current.highlight === pos) return;
   view.dispatch(
