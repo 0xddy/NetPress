@@ -2044,4 +2044,12 @@
 <p>两站在 1440／390px 共核对 52 个对应工具栏场景。本站两宽各十个正向操作验证一次撤销重做，各三项验证不提供不适用的转换。十次实际保存返回 200，重开及匿名读回通过。旧纯文本的标签形字符及实体通过定向测试，浏览器比较重开模型时保留真实列表项 ID。</p>
 <p>Release 构建零警告。Debug／Release 全量各 856 项通过、59 项按条件跳过。编辑器全量首验 1116 项通过，两个断言按转换结构和序列化更新后，三个受影响文件 67 项通过。类型、ESLint、正式资源、格式、翻译、CLI 与宿主冒烟通过。</p>
 <p>G 盘证据 <code>w169-freeze.json</code>、<code>w169-discovery.json</code>、<code>w169-discovery-extra.json</code>、<code>w169-accepted.json</code>、<code>w169-accepted-persistence.json</code>、<code>w169-accepted-group.json</code>、<code>w169-verification.json</code> 及截图。</p>
+<h2 id="visitor-route-source-recheck">TT5-W170 访客模板与交互源码复核</h2>
+<p>基准 <code>e57eea5b</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）与隔离 NetPress（5449）。核读安装版 <code>template-loader.php</code>、<code>template.php</code>、<code>block-template.php</code>、主题模板和样板，以及查询、分页、搜索、评论、导航和图片区块的 PHP、访客脚本与动效 CSS。本站对应核读模板解析器、Liquid 模板、区块渲染器和访客脚本。W13 的受保护文章留言壳和密码按钮已有源码及验收证据，附件、隐私政策与索引后备沿用 W145／W146 的专项记录。</p>
+<table><thead><tr><th>范围</th><th>复核结果</th></tr></thead><tbody>
+<tr><td>W170-A 访客模板</td><td>默认首页、归档、搜索、文章、页面、无标题页面、404，以及文字、摄影、新闻和纵向页眉等变体，含分类、标签、作者和日期入口。加入安装版登记的纵向页眉 404 后，33 个入口在 1440／768／390px 共 99 对。页眉、正文和页脚外框坐标及尺寸最大差值为 0.13px，采集的内容节点无大于 1px 的偏移，两站均无横向溢出。</td></tr>
+<tr><td>W170-B 内页操作</td><td>1440／390px 核对查询结果、38 对翻页、40 对结果打开文章、10 对搜索空态及文章相邻链接、标签和留言表单。默认与纵向 404 均返回真实 HTTP 404，输入后按回车进入匹配的搜索结果。768px 核对渲染与布局。</td></tr>
+<tr><td>W170-C 焦点与动效</td><td>首次在四种手机首页的减少动效模式读到原版菜单焦点尚未移入。核对原版导航的聚焦回调与灯箱关闭后的 450ms 回焦后，采集器等待焦点实际进入和返回。七种手机首页与六对灯箱复跑通过。普通与减少动效分别测得菜单 100／0ms、灯箱 400／0ms，Esc 关闭并回到触发控件。</td></tr>
+</tbody></table>
+<p>两轮共采集 258 个页面状态，零路由和操作异常。两站测试内容及 WordPress 请求隔离插件均已清理。复核未发现需要调整产品代码的差异。后续访客回归用补齐纵向 404 和焦点等待的 <code>w170-extra-matrix.cjs</code>。G 盘证据 <code>w170-verification.json</code>、<code>w117-comparison-w170-current.json</code>、<code>w117-comparison-w170-focus-404.json</code> 和 <code>artifacts/w170-t/native-source-sha256.txt</code>。</p>
 </article></main></body></html>
