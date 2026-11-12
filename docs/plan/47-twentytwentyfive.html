@@ -1837,4 +1837,13 @@
 </tbody></table>
 <p>两宽完成两次真实编辑保存 200、重开和匿名读回，另外实按重试与转链接。真实外站验证 rich，原版受控响应与本站确定性站点测试分别验证 video、photo、link、XML、重定向和危险内容。测试域只在原版受控传输中可访问，本站生产宿主按真实网络访问两个公开来源。两站本批临时内容和原版请求夹具已回收。</p>
 <p>Debug／Release 构建零警告，全量各 851 项通过、59 项按条件跳过，十位握手修正后两配置定向通过。编辑器 160 个文件的 1096 项通过，类型、样式检查、打包、格式、5686 条原文与 CLI／宿主通过。G 盘证据 <code>w148-native-source-sha256.txt</code>、<code>w148-freeze.json</code>、<code>w148-baseline.json</code>、<code>w148-verified.json</code>、<code>w148-verification.json</code> 及两宽浏览器截图。</p>
+<h2 id="canvas-url-clipboard">TT5-W149 画布 URL 粘贴</h2>
+<p>基准 <code>731673a9</code>。使用 Docker WordPress 7.1.3／二〇二五 1.5（8096）和 NetPress 二〇二五 1.0.26（5426）。核读安装版 <code>block-editor.js:47295–47380,63816–63848,72931–72994</code>、<code>blocks.js:8043–8110</code>、<code>block-library.js:13279–13301,25349–25375,53176</code> 和 <code>format-library.js:5077–5104</code>。先用实际系统剪贴板记录文章、页面和父模板的原版与本站结果，再集中修复。</p>
+<table><thead><tr><th>场景</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>空段落和多块 HTML</td><td>独占空段落的合格 HTTPS 页面地址转换为嵌入。组区块内和混合 HTML 中的独占地址在原位转换，HTTP 与 PDF 等文件地址保留为可点击链接。混合粘贴后光标落在尾段，禁止移除的空段落受保护。</td></tr>
+<tr><td>正文、标题、列表和按钮</td><td>光标处插入可点击地址。选中文字后粘贴裸 URL 时，保留所选字词、粗体及选区，只更新该范围的链接。原链接的其余范围保留原地址。按钮标签接收文字，按钮目标由区块自身属性保留。</td></tr>
+<tr><td>富文本与历史</td><td>带名称的 HTML 链接按原富文本粘贴。独占 HTML 段落的合格 URL 粘到已有正文时，使用可见地址并把后文分到下一段。只含 URL 的行内 HTML 锚点可给所选文字加链接。实际粘贴改变内容的 138 次操作均可撤销重做。</td></tr>
+</tbody></table>
+<p>1440／390px 的 120 对主要输入和 18 对同输入边界结果与原版匹配，其中 108 对文字光标与选区一致。另有两次跨段落探查，原版的独立编辑区域只选中首段，本站画布保留跨段落选区和既有粘贴行为。六次真实保存返回 200，重开及匿名访问均读回真实外站嵌入与选中文字链接。G 盘证据 <code>w149-native-source-sha256.txt</code>、<code>w149-freeze.json</code>、<code>w149-baseline-{wp,np}-{1440,390}.json</code>、<code>w149-edge-baseline-{wp,np}-{1440,390}.json</code>、<code>w149-accepted*-np-{1440,390}.json</code> 和 <code>w149-verification.json</code>。</p>
+<p>W147 块列表两宽回归的 84 次输入与六次保存、重开及媒体访问通过，390px 另实测触摸转换为链接。列表汇总见 <code>w149-list-regression-verification.json</code>。诊断时覆盖的 W147 手机保存报告已在原宿主 5425 重新采集，报告标记了重采并通过原核验脚本。Debug／Release 构建零警告，两配置全量各 851 项通过、59 项按条件跳过。编辑器 160 个文件的 1104 项通过，类型、变更文件静态检查、打包、格式、5686 条原文与 CLI／宿主通过。</p>
 </article></main></body></html>

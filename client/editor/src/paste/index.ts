@@ -1,25 +1,29 @@
 /**
  * 粘贴转换插件：
  * - 自己的 JSON 区块树优先，深复制后重新分配区块 ID；
- * - 剪贴板里有 text/html：清洗后交给 ProseMirror 自己解析（`transformPastedHTML`）；
- * - 只有 text/plain，而且整段就是一个可嵌入的媒体地址：插一个嵌入区块；
+ * - 裸地址按画布位置转换为空段落中的嵌入、插入链接或给所选文字加链接；
+ * - 其余 text/html 清洗后交给 ProseMirror 解析；
  * - 其余纯文本：像 Markdown 就按 Markdown 转成区块，多段纯文本按段落切开，单行文字走默认行为。
  */
 import { sprintf, __ } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
-import { Slice } from "prosemirror-model";
-import { NodeSelection, Plugin } from "prosemirror-state";
+import { closeHistory } from "prosemirror-history";
+import { Fragment, Slice } from "prosemirror-model";
+import { AllSelection, NodeSelection, Plugin, Selection, TextSelection } from "prosemirror-state";
+import { canSplit } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
-import { canInsert, insertionPoint } from "../canvas/blocks";
 import { permitsAllowedBlocks } from "../canvas/allowed-blocks";
-import { publicationEmbedSourceOf } from "../media/publication-embed";
+import { canInsert, insertionPoint, isEmptyParagraph } from "../canvas/blocks";
+import { canInsertChildren, canRemoveBlock } from "../canvas/locks";
 import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
 import { blockClipboardText, parseBlockClipboard } from "../serialize/clipboard";
+import { newId } from "../serialize/ids";
 import { treeToDoc, type Codec } from "../serialize/json";
 import { embedUrlOf } from "./embed";
 import { cleanPastedHtml } from "./html";
 import { looksLikeMarkdown, markdownToBlocks, textToParagraphs } from "./markdown";
+import { clipboardEmbed, embedClipboardParagraphs, isClipboardEmbedUrl, standaloneInlineUrl, standaloneWebUrl } from "./urls";
 
 export { cleanPastedHtml } from "./html";
 export { embedUrlOf } from "./embed";
@@ -86,15 +90,12 @@ export function createPastePlugin(
         if (!data) return false;
         const text = data.getData("text/plain");
         if (pasteBlocks(view, text)) return true;
+        const html = data.getData("text/html").trim();
+        if (pasteUrl(view, text, html, slice, announce)) return true;
         // 有 HTML 就用清洗过的 HTML（ProseMirror 的解析器认 schema 里的 parseDOM 规则）
-        if (data.getData("text/html").trim() !== "")
+        if (html !== "")
           return !permitsAllowedBlocks(view.state.tr.replaceSelection(slice), view.state);
         if (text.trim() === "") return false;
-        // 整段就是一个可嵌入的媒体地址：变成嵌入区块
-        if (insertEmbed(view, text)) {
-          announce(__("Common.EmbedInserted"));
-          return true;
-        }
         const blocks = looksLikeMarkdown(text) ? markdownToBlocks(text) : textToParagraphs(text);
         if (blocks.length === 0) return false;
         if (insert(view, codec, blocks))
@@ -105,23 +106,78 @@ export function createPastePlugin(
   });
 }
 
-/**
- * 在插入点放一个嵌入区块并整块选中，当前是空段落就替换掉它。
- * 出版物先按白名单标记来源，节点视图解析后补齐预览资料。
- */
-function insertEmbed(view: EditorView, text: string): boolean {
-  const url = embedUrlOf(text);
+function pasteUrl(view: EditorView, text: string, html: string, slice: Slice, announce: (text: string) => void): boolean {
+  const { schema, selection } = view.state;
+  if (!html && (selection instanceof NodeSelection || selection instanceof AllSelection)) {
+    const url = embedUrlOf(text);
+    const embed = url && clipboardEmbed(schema, url);
+    return !!embed && insertClipboardEmbeds(view, Fragment.from(embed), announce);
+  }
+  if (!(selection instanceof TextSelection) || !selection.$from.sameParent(selection.$to)) return false;
+  const { $from, empty } = selection;
+  const paragraph = $from.parent.type.name === nodeName("core/paragraph");
+  const first = slice.content.firstChild;
+  const inline = slice.content.childCount === 1 && first?.type.name === nodeName("core/paragraph")
+    ? first.content
+    : slice.content;
+  const url = html ? standaloneInlineUrl(inline) : standaloneWebUrl(text);
+  if (empty && isEmptyParagraph($from.parent)) {
+    let content = Fragment.fromArray(slice.content.content.map(embedClipboardParagraphs));
+    if (content.eq(slice.content) && url && isClipboardEmbedUrl(url)) {
+      const embed = clipboardEmbed(schema, url);
+      if (embed) content = Fragment.from(embed);
+    }
+    if (!content.eq(slice.content)) {
+      if (!canRemoveBlock(view.state, $from.before())) return true;
+      if (insertClipboardEmbeds(view, content, announce)) return true;
+    }
+  }
   if (!url) return false;
-  const type = view.state.schema.nodes[nodeName("core/embed")];
-  if (!type) return false;
-  const publication = publicationEmbedSourceOf(url);
-  const node = type.createAndFill(publication ? { url, provider: publication.provider } : { url });
-  if (!node) return false;
+  // 按钮的链接来自区块属性；RichText 粘贴只修改标签文字。
+  if ($from.parent.type.name === nodeName("core/button")) return false;
+  const link = schema.marks.link;
+  if (!link || !$from.parent.type.allowsMarkType(link)) return false;
+  const htmlParagraph = html !== "" && /^<p(?:\s|>)/i.test(cleanPastedHtml(html).trim());
+  if (htmlParagraph && !paragraph) return false;
+  const splitParagraph = htmlParagraph && $from.parent.content.size > 0 && isClipboardEmbedUrl(url);
+  const mark = link.create({ href: url });
+  const tr = closeHistory(view.state.tr).setMeta("uiEvent", "paste");
+  if (!empty && !splitParagraph) {
+    tr.addMark(selection.from, selection.to, mark);
+  } else {
+    const marks = view.state.storedMarks ?? $from.marks();
+    tr.replaceSelectionWith(schema.text(url, mark.addToSet(marks)), false);
+    if (splitParagraph) {
+      const cursor = tr.selection.$from;
+      const parentPos = $from.depth > 1 ? $from.before(-1) : null;
+      const next = [{ type: cursor.parent.type, attrs: { ...cursor.parent.attrs, id: newId() } }];
+      if (cursor.parentOffset < cursor.parent.content.size &&
+          canInsertChildren(view.state, parentPos, [$from.parent.type]) &&
+          canSplit(tr.doc, cursor.pos, 1, next)) {
+        tr.split(cursor.pos, 1, next);
+        tr.setSelection(TextSelection.create(tr.doc, cursor.pos));
+      }
+    }
+  }
+  if (permitsAllowedBlocks(tr, view.state)) view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** 保留整块选择，混合内容粘贴则把光标放在最后一段。 */
+function insertClipboardEmbeds(view: EditorView, content: Fragment, announce: (text: string) => void): boolean {
   const point = insertionPoint(view.state);
-  if (!canInsert(point, type)) return false;
-  const tr = view.state.tr.replaceWith(point.from, point.to, node);
-  if (NodeSelection.isSelectable(node)) tr.setSelection(NodeSelection.create(tr.doc, point.from));
+  const end = point.index + (point.from === point.to ? 0 : 1);
+  const first = content.firstChild!;
+  if (!content.content.every(node => canInsert(point, node.type)) ||
+      !point.parent.canReplace(point.index, end, content)) return false;
+  const tr = closeHistory(view.state.tr).setMeta("uiEvent", "paste").replaceWith(point.from, point.to, content);
+  if (!permitsAllowedBlocks(tr, view.state)) return false;
+  const single = content.childCount === 1;
+  tr.setSelection(single && NodeSelection.isSelectable(first)
+    ? NodeSelection.create(tr.doc, point.from)
+    : Selection.near(tr.doc.resolve(point.from + content.size), -1));
   view.dispatch(tr.scrollIntoView());
+  announce(single ? __("Common.EmbedInserted") : sprintf(__("Common.PastedBlocks"), content.childCount));
   return true;
 }
 

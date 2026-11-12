@@ -5099,7 +5099,7 @@ msgstr ""
 msgid "Common.EmbedAVideoFromYourMediaLibraryOrUploadA"
 msgstr ""
 
-#: client/editor/src/paste/index.ts:95
+#: client/editor/src/paste/index.ts:180
 msgid "Common.EmbedInserted"
 msgstr ""
 
@@ -5229,9 +5229,10 @@ msgid "Common.PageNotFound"
 msgstr ""
 
 #: client/editor/src/list-view/ListView.tsx:484
-#: client/editor/src/paste/index.ts:43
-#: client/editor/src/paste/index.ts:80
-#: client/editor/src/paste/index.ts:101
+#: client/editor/src/paste/index.ts:47
+#: client/editor/src/paste/index.ts:84
+#: client/editor/src/paste/index.ts:102
+#: client/editor/src/paste/index.ts:180
 msgid "Common.PastedBlocks"
 msgstr ""
 

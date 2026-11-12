@@ -129,7 +129,7 @@ describe("embedUrlOf", () => {
   });
 });
 
-describe("粘贴视频地址", () => {
+describe("粘贴嵌入地址", () => {
   it("粘一个 B 站地址：变成嵌入区块并整块选中", () => {
     const view = open();
     const url = "https://www.bilibili.com/video/BV1xx411c7mD";
@@ -143,10 +143,29 @@ describe("粘贴视频地址", () => {
     expect(view.state.selection instanceof NodeSelection).toBe(true);
   });
 
-  it("空段落被替换掉，不会留一个空段落", () => {
+  it.each([
+    "https://vimeo.com/76979871",
+    "https://example.com/article",
+    "https://vimeo.com/channels/staffpicks",
+  ])("空段落中的 %s 转为单个嵌入占位区块", (url) => {
     const view = open();
-    paste(view, "https://vimeo.com/76979871");
-    expect(blocks(view).map((block) => block.type)).toEqual(["core/embed"]);
+    expect(paste(view, url)).toBe(true);
+    expect(blocks(view).map((block) => [block.type, block.attrs?.url, block.attrs?.provider ?? ""])).toEqual([
+      ["core/embed", url, ""],
+    ]);
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  });
+
+  it.each([
+    "http://example.com/article",
+    "http://youtu.be/dQw4w9WgXcQ",
+  ])("空段落中的 %s 保留为行内链接", (url) => {
+    const view = open();
+    expect(paste(view, url)).toBe(true);
+    expect(blocks(view).map((block) => block.type)).toEqual(["core/paragraph"]);
+    const paragraph = view.state.doc.firstChild!;
+    expect(paragraph.textContent).toBe(url);
+    expect(schema.marks.link!.isInSet(paragraph.firstChild!.marks)?.attrs.href).toBe(url);
   });
 
   it("仅为符合边界的 TikTok 视频及 YouTube Shorts、直播和播放列表读取播放器资料", () => {
@@ -186,11 +205,12 @@ describe("粘贴视频地址", () => {
       "https://www.youtube.com:8443/playlist?list=abcdef1234",
       "https://www.youtube.com.example.org/playlist?list=abcdef1234",
     ]) {
-      expect(paste(view, url), url).toBe(false);
+      expect(embedUrlOf(url), url).toBeNull();
       expect(supportsPastedEmbedPlayback(url), url).toBe(false);
     }
     for (const url of addresses) {
       expect(paste(view, url), url).toBe(true);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
       expect(supportsPastedEmbedPlayback(url), url).toBe(true);
     }
     expect(blocks(view).map((block) => [block.type, block.attrs?.url])).toEqual(
@@ -221,9 +241,9 @@ describe("粘贴视频地址", () => {
   it.each([
     ["https://www.mixcloud.com/sohoradio/the-dispatch-show-60-with-sonia-bernardo-26052025/", "https://www.mixcloud.com/sohoradio/"],
     ["https://www.reverbnation.com/whohasmusicforus/song/34998147-example", "https://www.reverbnation.com/whohasmusicforus"],
-  ])("粘贴 %s 时请求播放器资料，单段资料页保留为普通地址", (url, profile) => {
+  ])("粘贴 %s 时读取播放器资料，单段资料页不符合播放器地址规则", (url, profile) => {
     const view = open();
-    expect(paste(view, profile)).toBe(false);
+    expect(embedUrlOf(profile)).toBeNull();
     expect(paste(view, url)).toBe(true);
     expect(blocks(view)).toEqual([expect.objectContaining({ type: "core/embed", attrs: expect.objectContaining({ url }) })]);
     expect(supportsPastedEmbedPlayback(url)).toBe(true);
@@ -251,7 +271,7 @@ describe("粘贴视频地址", () => {
       "https://cloudup.com:8443/cI2ukH00HZ8",
       "https://www.cloudup.com/cI2ukH00HZ8",
       "https://cloudup.com/cI2ukH00HZ8/archive",
-    ]) expect(paste(view, url)).toBe(false);
+    ]) expect(embedUrlOf(url), url).toBeNull();
     for (const url of addresses) {
       expect(paste(view, url)).toBe(true);
       expect(view.state.selection).toBeInstanceOf(NodeSelection);
@@ -262,7 +282,7 @@ describe("粘贴视频地址", () => {
     );
   });
 
-  it("社交原帖分享地址可直接粘贴，主页、伪造域和特殊路径仍是普通地址", () => {
+  it("连续粘贴社交原帖分享地址，来源识别校验域名与原帖路径", () => {
     const view = open();
     const addresses = [
       "https://www.reddit.com/r/reddit/comments/135shj5/making_it_easier_to_share/",
@@ -290,7 +310,7 @@ describe("粘贴视频地址", () => {
       "https://author@x.com/Interior/status/463440424141459456",
       "https://x.com/Interior\\status/463440424141459456",
       `https://x.com/Interior/status/463440424141459456?share=${"a".repeat(2048)}`,
-    ]) expect(paste(view, url), url).toBe(false);
+    ]) expect(embedUrlOf(url), url).toBeNull();
     for (const url of addresses) {
       expect(paste(view, url), url).toBe(true);
       expect(view.state.selection).toBeInstanceOf(NodeSelection);
@@ -322,7 +342,7 @@ describe("粘贴视频地址", () => {
       "https://pin.it/12345",
       "https://www.amazon.co.uk/dp/B012345678",
       "https://author@www.amazon.com/dp/B012345678",
-    ]) expect(paste(view, url), url).toBe(false);
+    ]) expect(embedUrlOf(url), url).toBeNull();
     for (const [provider, url] of addresses) {
       expect(paste(view, url), provider).toBe(true);
       expect(view.state.selection).toBeInstanceOf(NodeSelection);

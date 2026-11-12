@@ -6,10 +6,9 @@ import { allowsBlockNodes, permitsAllowedBlocks } from "../canvas/allowed-blocks
 import { type BlockSpan } from "../canvas/blocks";
 import { canChangeBlocks, canInsertChildren } from "../canvas/locks";
 import { navigationSubmenuWithChildren } from "../canvas/navigation-menu";
-import { publicationEmbedSourceOf } from "../media/publication-embed";
-import { embedUrlOf } from "../paste/embed";
 import { cleanPastedHtml } from "../paste/html";
 import { looksLikeMarkdown, markdownToBlocks, textToParagraphs } from "../paste/markdown";
+import { clipboardEmbed, embedClipboardParagraphs, isClipboardEmbedUrl, standaloneWebUrl } from "../paste/urls";
 import { copyBlocks } from "../patterns/commands";
 import { nodeName } from "../schema/schema";
 import { newId } from "../serialize/ids";
@@ -41,40 +40,6 @@ export function readWordPressClipboard(context: Pick<BlockEditContext, "apiBase"
   return apiFetch<BlockTree>(context, `${context.apiBase}/blocks/clipboard`, { body: { markup }, signal });
 }
 
-function standaloneWebUrl(text: string): string | null {
-  const url = text.trim();
-  if (!/^https?:\/\//i.test(url) || /[\s\\\p{Cc}]/u.test(url)) return null;
-  try {
-    const address = new URL(url);
-    return address.username || address.password ? null : url;
-  } catch {
-    return null;
-  }
-}
-
-function clipboardEmbed(codec: Codec, url: string): Node | null {
-  const type = codec.schema.nodes[nodeName("core/embed")];
-  if (!type) return null;
-  if (!embedUrlOf(url)) {
-    const filename = new URL(url).pathname.split("/").at(-1) ?? "";
-    if (!/^https:\/\//i.test(url) || url.match(/https:\/\//gi)?.length !== 1 ||
-        /\.(?!(?:html?|php)$)[a-z0-9]+$/i.test(filename)) return null;
-  }
-  const publication = publicationEmbedSourceOf(url);
-  return type.createAndFill({ id: newId(), url, ...(publication && { provider: publication.provider }) });
-}
-
-/** 富文本里独占段落的地址与纯文本使用同一嵌入规则；列表项和表格保留自身结构。 */
-function embedClipboardParagraphs(codec: Codec, node: Node): Node {
-  if (node.type.name === nodeName("core/paragraph")) {
-    const url = node.content.content.every(child => child.isText) ? standaloneWebUrl(node.textContent) : null;
-    return (url && clipboardEmbed(codec, url)) || node;
-  }
-  if (node.isLeaf || node.inlineContent) return node;
-  const children = Fragment.fromArray(node.content.content.map(child => embedClipboardParagraphs(codec, child)));
-  return node.type.validContent(children) ? node.copy(children) : node;
-}
-
 /** 把剪贴板的普通 HTML 和纯文本解析成列表可插入的完整区块。 */
 export function externalClipboardNodes(codec: Codec, data: DataTransfer): readonly Node[] {
   const html = data.getData("text/html");
@@ -83,7 +48,7 @@ export function externalClipboardNodes(codec: Codec, data: DataTransfer): readon
   if (html.trim() === "") {
     const url = standaloneWebUrl(text);
     if (url) {
-      const embed = clipboardEmbed(codec, url);
+      const embed = isClipboardEmbedUrl(url) && clipboardEmbed(codec.schema, url);
       if (embed) return [embed];
       const link = codec.schema.marks.link;
       if (paragraph && link) return [paragraph.create({ id: newId() }, codec.schema.text(url, [link.create({ href: url })]))];
@@ -113,14 +78,14 @@ export function externalClipboardNodes(codec: Codec, data: DataTransfer): readon
   const blocks: Node[] = [];
   let inline: Node[] = [];
   const flushInline = () => {
-    if (paragraph && inline.length) blocks.push(embedClipboardParagraphs(codec, paragraph.create(null, inline)));
+    if (paragraph && inline.length) blocks.push(embedClipboardParagraphs(paragraph.create(null, inline)));
     inline = [];
   };
   parsed.forEach(node => {
     if (node.isInline) inline.push(node);
     else {
       flushInline();
-      if (node.type.spec.npeBlock) blocks.push(embedClipboardParagraphs(codec, node));
+      if (node.type.spec.npeBlock) blocks.push(embedClipboardParagraphs(node));
     }
   });
   flushInline();

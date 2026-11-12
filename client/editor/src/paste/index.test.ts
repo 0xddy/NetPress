@@ -1,8 +1,10 @@
 import type { BlockTree } from "@netpress/editor-sdk";
+import { history, undo } from "prosemirror-history";
 import { Slice } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it } from "vitest";
+import { blockLocksPlugin } from "../canvas/locks";
 import { CORE_BLOCKS, indexDefinitions } from "../schema/definitions";
 import { buildSchema } from "../schema/schema";
 import { createCodec, docToTree, treeToDoc } from "../serialize/json";
@@ -19,7 +21,7 @@ function open(announce?: (text: string) => void, tree?: BlockTree): EditorView {
   const view = new EditorView(element, {
     state: EditorState.create({
       doc: treeToDoc(codec, tree),
-      plugins: [createPastePlugin(codec, announce)],
+      plugins: [history(), blockLocksPlugin(), createPastePlugin(codec, announce)],
     }),
   });
   views.push(view);
@@ -32,6 +34,16 @@ function paste(view: EditorView, data: Readonly<Record<string, string>>): boolea
     clipboardData: { getData: (type: string) => data[type] ?? "" },
   } as unknown as ClipboardEvent;
   return view.someProp("handlePaste", (handler) => handler(view, event, Slice.empty)) === true;
+}
+
+/** 用 DOM 事件走完整粘贴流程，包括解析、事务和历史。 */
+function pasteFromClipboard(view: EditorView, data: Readonly<Record<string, string>>): void {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { getData: (type: string) => data[type] ?? "" },
+  });
+  view.dom.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
 }
 
 afterEach(() => {
@@ -131,6 +143,93 @@ describe("粘贴插件", () => {
     const view = open((text) => said.push(text));
     expect(paste(view, { "text/plain": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })).toBe(true);
     expect(said).toEqual(["已插入嵌入"]);
+  });
+
+  it("在原生粘贴中更新所选粗体文字的链接，保留文字、选区和相邻链接，并可撤销", () => {
+    const old = "https://example.test/old";
+    const url = "https://example.test/article";
+    const view = open(undefined, {
+      v: 1,
+      blocks: [
+        {
+          id: "text",
+          type: "core/paragraph",
+          attrs: { text: `Before <strong><a href="${old}">chosen</a></strong> after` },
+        },
+      ],
+    });
+    const { doc } = view.state;
+    const selection = TextSelection.create(doc, 1 + "Before ch".length, 1 + "Before chosen".length);
+    view.dispatch(view.state.tr.setSelection(selection));
+
+    pasteFromClipboard(view, { "text/plain": url });
+
+    expect(view.state.doc.textContent).toBe(doc.textContent);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    const bold = Array.from(view.dom.querySelectorAll("strong"), (node) => node.textContent);
+    const links = Array.from(view.dom.querySelectorAll("a"), (node) => [node.textContent, node.getAttribute("href")]);
+    expect(bold.join("")).toBe("chosen");
+    expect(links).toEqual([
+      ["ch", old],
+      ["osen", url],
+    ]);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(doc)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+  });
+
+  it("在空段落粘贴多段 HTML 时，只将独占段落的网址转换为嵌入", () => {
+    const url = "https://example.test/article";
+    const namedUrl = "https://example.test/next";
+    const view = open();
+    const { doc } = view.state;
+
+    pasteFromClipboard(view, {
+      "text/plain": `开头\n${url}\n结尾链接`,
+      "text/html": `<p><strong>开头</strong></p><p>${url}</p><p><a href="${namedUrl}">结尾链接</a></p>`,
+    });
+
+    expect(docToTree(codec, view.state.doc).blocks).toMatchObject([
+      { type: "core/paragraph", attrs: { text: "<strong>开头</strong>" } },
+      { type: "core/embed", attrs: { url } },
+      { type: "core/paragraph" },
+    ]);
+    expect(view.dom.querySelector(`a[href="${namedUrl}"]`)?.textContent).toBe("结尾链接");
+    expect(view.state.selection.$from.parent.textContent).toBe("结尾链接");
+    expect(view.state.selection.$from.parentOffset).toBe("结尾链接".length);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.eq(doc)).toBe(true);
+  });
+
+  it("在有文字的段落中粘贴已知视频地址时插入行内链接", () => {
+    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const view = open(undefined, {
+      v: 1,
+      blocks: [{ id: "text", type: "core/paragraph", attrs: { text: "视频：" } }],
+    });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + "视频：".length)));
+
+    pasteFromClipboard(view, { "text/plain": url });
+
+    expect(view.state.doc.childCount).toBe(1);
+    expect(view.state.doc.textContent).toBe(`视频：${url}`);
+    const link = view.dom.querySelector("p a");
+    expect(link?.textContent).toBe(url);
+    expect(link?.getAttribute("href")).toBe(url);
+  });
+
+  it("粘贴独占段落的网址时保留禁止移除的空段落", () => {
+    const view = open(undefined, {
+      v: 1,
+      blocks: [{ id: "locked", type: "core/paragraph", attrs: { lock: { remove: true } } }],
+    });
+    const { doc, selection } = view.state;
+
+    pasteFromClipboard(view, { "text/plain": "https://example.test/article" });
+
+    expect(view.state.doc.eq(doc)).toBe(true);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(undo(view.state)).toBe(false);
   });
 });
 
