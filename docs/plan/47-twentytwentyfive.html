@@ -1828,4 +1828,13 @@
 <p>1440／390px 三种文档的 84 对输入、焦点、撤销和重做通过。六次实际保存 200，重开读回块与媒体 ID，匿名页 18 个媒体链接和相应文件请求均通过。另有两宽文章和页面的删除锁、模拟 500 及迟到上传通过。URL 使用系统剪贴板与 Ctrl+V，二进制文件由 Chrome 接收浏览器剪贴板事件。所有临时内容与媒体夹具已回收。</p>
 <p>W143 的 64 个两宽粘贴场景回归通过。Debug／Release 构建零警告，全量各 850 项通过、59 项按条件跳过。编辑器 160 个文件的 1095 项通过，类型检查、变更文件静态检查、打包、5686 条原文和 CLI／宿主通过。格式检查通过，加载工作区时有一条警告。</p>
 <p>G 盘证据 <code>w147-native-source-sha256.txt</code>、<code>w147-freeze.json</code>、<code>w147-baseline-{wp,np}-{1440,390}.json</code>、<code>w147-accepted-np-{1440,390}.json</code>、<code>w147-accepted-save-np-390.json</code>、<code>w147-native-fallback-wp-1440.json</code>、<code>w147-accepted-edges-np-{1440,390}.json</code>、<code>w143-accepted-w147-regression-np-{1440,390}.json</code>、<code>w147-verification.json</code> 及画布截图。</p>
+<h2 id="generic-oembed-discovery">TT5-W148 未注册外站的 oEmbed 发现与预览</h2>
+<p>基准 <code>fe4f8b3a</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站基线 5425、验收 5426，主题 1.0.26。核读安装版 <code>class-wp-oembed.php:438–650,746–794</code>、<code>class-wp-oembed-controller.php:148–226</code>、<code>embed.php:934–999</code> 和 <code>wp-embed-template.js:211–247</code>。先完成 13 个原版来源对照，再集中实现并验收。</p>
+<table><thead><tr><th>问题</th><th>修复与验收</th></tr></thead><tbody>
+<tr><td>W148-A 未注册外站只能退回链接</td><td>从 HTML 页头前 150 KiB 发现绝对端点，优先 JSON，返回 501 后读取 XML。已知提供者及本站内容继续用原有路径。两条未注册的真实 WordPress.org 文章在原版和本站的编辑器与访客页均通过。页头以外、只有 HTTP Link 头及相对端点仍按原版样本回退。</td></tr>
+<tr><td>W148-B 画布与访客的四种输出</td><td>根据 rich、video、photo 与 link 资料生成受限标记。iframe 使用原版十位握手标记，匹配窗口与标记的高度消息才能显示卡片并隐藏备用引用。两条真实来源在 1440／390px 共收到四次有效高度，浏览器取得 iframe HTTP 200。原版样本的重复片段由本站生成一个有效片段。</td></tr>
+<tr><td>W148-C 失败、权限与下载边界</td><td>编辑器可重试及转为链接。发现与提供者请求绑定公开 DNS 地址和实际连接，逐跳核对协议、地址及端口，限制时长和解压后响应大小。输出重建 iframe、图像和链接，丢弃提供者脚本、事件属性与 <code>srcdoc</code>。不安全或无法解析的帧回退到来源链接。</td></tr>
+</tbody></table>
+<p>两宽完成两次真实编辑保存 200、重开和匿名读回，另外实按重试与转链接。真实外站验证 rich，原版受控响应与本站确定性站点测试分别验证 video、photo、link、XML、重定向和危险内容。测试域只在原版受控传输中可访问，本站生产宿主按真实网络访问两个公开来源。两站本批临时内容和原版请求夹具已回收。</p>
+<p>Debug／Release 构建零警告，全量各 851 项通过、59 项按条件跳过，十位握手修正后两配置定向通过。编辑器 160 个文件的 1096 项通过，类型、样式检查、打包、格式、5686 条原文与 CLI／宿主通过。G 盘证据 <code>w148-native-source-sha256.txt</code>、<code>w148-freeze.json</code>、<code>w148-baseline.json</code>、<code>w148-verified.json</code>、<code>w148-verification.json</code> 及两宽浏览器截图。</p>
 </article></main></body></html>

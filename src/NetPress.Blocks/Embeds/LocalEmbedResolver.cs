@@ -12,8 +12,10 @@ namespace NetPress.Blocks;
 /// <summary>本站文章只通过当前站点的固定链接路由和存储解析，不向作者提供的地址发送请求。</summary>
 internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbedResolver wordPressTv, IServiceProvider services,
     ReverbNationEmbedResolver? reverbNation = null, VisualEmbedResolver? visual = null, SocialEmbedResolver? social = null,
-    PublicationEmbedResolver? publication = null) : IEmbedResolver
+    PublicationEmbedResolver? publication = null, DiscoveredEmbedResolver? discovered = null) : IEmbedResolver
 {
+    internal EmbedResult? ResolveBackground(string url) => external.Resolve(url);
+
     public async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -81,7 +83,9 @@ internal sealed class LocalEmbedResolver(EmbedResolver external, WordPressTvEmbe
             PathString.FromUriComponent(target).StartsWithSegments(new PathString(candidate.AbsolutePath.TrimEnd('/'))));
         if (siteBase is null)
         {
-            return null;
+            // 本站同源地址始终走本地内容授权，包括站点配置在子目录的情况。
+            return discovered is not null && !bases.Any(candidate => candidate.IdnHost == target.IdnHost)
+                ? await discovered.ResolveAsync(url, cancellationToken).ConfigureAwait(false) : null;
         }
         PathString.FromUriComponent(target).StartsWithSegments(new PathString(siteBase.AbsolutePath.TrimEnd('/')), out var path);
         var route = router.Match(path.HasValue ? path : new PathString("/"), new QueryCollection(QueryHelpers.ParseQuery(target.Query)));

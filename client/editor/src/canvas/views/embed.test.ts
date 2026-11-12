@@ -377,6 +377,93 @@ describe("嵌入节点视图", () => {
     }
   });
 
+  it("发现型 oEmbed 在画布中切换备用引用并预览视频、照片和链接", async () => {
+    const fake = fakeMedia();
+    const richUrl = "https://example.test/post";
+    const videoUrl = "https://example.test/video";
+    const photoUrl = "https://example.test/photo";
+    const linkUrl = "https://example.test/link";
+    const secret = "discovered123";
+    const richPlayback = { url: richUrl, width: 500, height: 300, kind: "rich" } as const;
+    const videoPlayback = { url: videoUrl, width: 480, height: 360, kind: "video" } as const;
+    const resolve = vi.spyOn(fake.media, "resolveEmbed").mockResolvedValueOnce({
+      url: richUrl, provider: "oembed", title: "文章", playback: richPlayback,
+      html: `<blockquote class="wp-embedded-content" data-secret="${secret}"><a href="${richUrl}">文章引用</a></blockquote>` +
+        `<iframe class="wp-embedded-content" data-secret="${secret}" src="${richUrl}/embed#?secret=${secret}" ` +
+        'width="500" height="300" sandbox="allow-scripts" data-np-embed-fallback="true" style="position:absolute;visibility:hidden"></iframe>',
+    }).mockResolvedValueOnce({
+      url: videoUrl, provider: "oembed", title: "视频", playback: videoPlayback,
+      html: `<iframe class="wp-embedded-content" data-secret="video123" src="${videoUrl}/embed#?secret=video123" ` +
+        'width="480" height="360" sandbox="allow-scripts"></iframe>',
+    }).mockResolvedValueOnce({
+      url: photoUrl, provider: "oembed", title: "照片",
+      html: `<a href="${photoUrl}"><img src="${photoUrl}.jpg" alt="照片" width="600" height="400"></a>`,
+    }).mockResolvedValueOnce({
+      url: linkUrl, provider: "oembed", title: "链接", html: `<a href="${linkUrl}">链接</a>`,
+    });
+    const { view, dom } = open({}, fake);
+    const submit = async (url: string, replace = true) => {
+      if (replace) fake.events.dispatchEvent(new CustomEvent(EMBED_EDIT_EVENT, { detail: { pos: 0 } }));
+      press(type(dom, url), "Enter");
+      await flush();
+      expect(resolve.mock.lastCall).toEqual([url, true]);
+      expect(attrs(view)).toMatchObject({ url, provider: "oembed" });
+      expect(dom.dataset.state).toBe("ready");
+    };
+    const selectViaLink = (link: HTMLAnchorElement) => {
+      expect(link.tabIndex).toBe(-1);
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
+      expect(link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+      expect(view.state.selection).toBeInstanceOf(NodeSelection);
+      expect(link.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }))).toBe(false);
+    };
+
+    await submit(richUrl, false);
+    expect(attrs(view).playback).toEqual(richPlayback);
+    expect(dom.classList.contains("np-embed--rich")).toBe(true);
+    const iframe = dom.querySelector("iframe")!;
+    const quote = dom.querySelector("blockquote")!;
+    const ready = vi.spyOn(iframe.contentWindow!, "postMessage");
+    iframe.dispatchEvent(new Event("load"));
+    expect(ready).toHaveBeenCalledWith({ message: "ready", secret }, "*");
+    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+    selectViaLink(quote.querySelector("a")!);
+    const send = (value: unknown, token = secret, source: Window | null = iframe.contentWindow, message = "height") =>
+      window.dispatchEvent(new MessageEvent("message", { source, data: { secret: token, message, value } }));
+    send(450, "wrong");
+    send(450, secret, window);
+    send(Infinity);
+    send("https://example.test/leave", secret, iframe.contentWindow, "link");
+    expect(iframe.style.getPropertyValue("--npe-embed-frame-height")).toBe("");
+    expect(iframe.style.visibility).toBe("hidden");
+    expect(quote.hidden).toBe(false);
+    send(450);
+    expect(iframe.style.getPropertyValue("--npe-embed-frame-height")).toBe("450px");
+    expect(iframe.parentElement?.classList.contains("npe-embed__frame--reported-height")).toBe(true);
+    expect(iframe.style.position).toBe("");
+    expect(iframe.style.visibility).toBe("");
+    expect(quote.hidden).toBe(true);
+
+    await submit(videoUrl);
+    expect(attrs(view).playback).toEqual(videoPlayback);
+    expect(dom.style.getPropertyValue("--np-embed-ratio")).toBe("4 / 3");
+    expect(dom.querySelector("iframe")?.height).toBe("360");
+
+    await submit(photoUrl);
+    expect(attrs(view).playback).toBeUndefined();
+    expect(dom.dataset.embedResizable).toBe("true");
+    const photo = dom.querySelector(".npe-embed__frame--intrinsic img") as HTMLImageElement;
+    expect([photo.width, photo.height]).toEqual([600, 400]);
+    selectViaLink(photo.closest("a")!);
+
+    await submit(linkUrl);
+    expect(attrs(view).playback).toBeUndefined();
+    expect(dom.dataset.embedResizable).toBeUndefined();
+    const link = dom.querySelector<HTMLAnchorElement>(".npe-embed__frame a")!;
+    expect(link.href).toBe(linkUrl);
+    selectViaLink(link);
+  });
+
   it("作者提交原子保存同源尺寸，重开、换址和媒体设置使用当前播放器数据", async () => {
     const fake = fakeMedia();
     const spotify = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy";

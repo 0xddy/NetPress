@@ -356,9 +356,9 @@ public sealed record EmbedAttrs(string? Url, string? Provider)
 }
 
 /// <summary>
-/// <c>core/embed</c> 的渲染器：地址交给 <see cref="IEmbedResolver"/> 按白名单重新生成 iframe
+/// <c>core/embed</c> 的渲染器：地址交给 <see cref="IEmbedResolver"/> 校验并生成媒体标记
 /// （<c>&lt;figure class="np-embed np-embed--{提供者}"&gt;</c>），不信任存储里的任何 HTML。
-/// 白名单之外的地址渲染成一个新窗口打开的链接，什么都没给时不输出。
+/// 无法解析的地址渲染成一个新窗口打开的链接，什么都没给时不输出。
 /// </summary>
 public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
 {
@@ -390,6 +390,21 @@ public sealed class EmbedBlock : BlockRenderer<EmbedAttrs>
                 if (context.TypedAttrs.AllowResponsive != false)
                 {
                     sizing = " np-embed--responsive";
+                }
+            }
+            else if (embed.Provider == DiscoveredEmbedResolver.Provider)
+            {
+                if (embed.Playback is not { } playback)
+                {
+                    sizing = " np-embed--photo";
+                }
+                else
+                {
+                    context.Services.GetService<EmbedAssets>()?.Enqueue();
+                    if (context.TypedAttrs.AllowResponsive != false && playback.Aspect is { } ratio)
+                        wrapper = wrapper with { Style = wrapper.Style + ";--np-embed-ratio:" + ratio.Replace('-', '/') };
+                    else
+                        sizing = " np-embed--fixed";
                 }
             }
             else if (embed.Provider == "mixcloud" && EmbedResolver.IsMixcloudShow(embed.Url))

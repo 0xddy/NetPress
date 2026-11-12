@@ -16,6 +16,17 @@ public static class DownloadConnection
         return ConnectAsync(context, false, null, rejectMixed: true, cancellationToken);
     }
 
+    /// <summary>提前拒绝本机名称、私有 IP 字面量和没有域后缀的名称。请求仍须在连接时核对 DNS。</summary>
+    /// <param name="host">已由 URI 解析的主机。</param>
+    /// <returns>主机可作为公开地址时为真。</returns>
+    public static bool IsPublicHost(string host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var name = host.Trim('[', ']').TrimEnd('.');
+        return IPAddress.TryParse(name, out var literal) ? !IsPrivateAddress(literal) :
+            name.Contains('.', StringComparison.Ordinal) && !IsLocalName(name) && !name.EndsWith(".local", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary><c>localhost</c> 与 <c>*.localhost</c>（RFC 6761：一律指本机）。</summary>
     internal static bool IsLocalName(string host)
     {

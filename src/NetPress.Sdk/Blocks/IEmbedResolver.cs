@@ -11,6 +11,9 @@ public sealed record EmbedResult(string Provider, Html Html, string? Title, stri
 {
     /// <summary>提供者支持静音循环背景时的 HTTPS 播放器地址。</summary>
     public string? BackgroundPlayerUrl { get; init; }
+
+    /// <summary>解析时已经从同一来源得到的播放器尺寸与类型。</summary>
+    public EmbedPlayback? Playback { get; init; }
 }
 
 /// <summary>编辑器取得的播放器尺寸和媒体类型，绑定到原规范地址。</summary>
@@ -62,7 +65,7 @@ public interface IEmbedPlaybackReader
 }
 
 /// <summary>
-/// 把一个地址解析成嵌入：按已知提供者的规则生成 iframe，本站公开文章通过本地路由与存储核对；不认识的地址降级为链接。
+/// 把地址解析成嵌入：支持已知提供者、本站公开文章和经过校验的 oEmbed 发现；失败时降级为链接。
 /// 编辑器调用 <c>POST /api/v1/embeds</c> 后只保存规范地址和提供者；前台按当前公开状态重新生成，不信任存储里的 HTML。
 /// </summary>
 public interface IEmbedResolver

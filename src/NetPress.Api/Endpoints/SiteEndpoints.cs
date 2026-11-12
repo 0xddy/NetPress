@@ -648,7 +648,7 @@ public static class SiteEndpoints
         return Results.Ok(new BlockBindingSourcesResponse { Items = sources });
     }
 
-    /// <summary>把一个地址解析成嵌入：白名单之外的地址 422。结果由编辑器写进 <c>core/embed</c> 的属性，前台渲染时再按同样规则重新生成。</summary>
+    /// <summary>把地址解析成嵌入，无法解析时返回 422。前台按同样规则重新生成媒体。</summary>
     private static async Task<IResult> ResolveEmbedAsync(EmbedRequest body, HttpContext http, ICapabilityChecker checker, IContentTypeRegistry types,
         IEmbedResolver resolver, IStringLocalizer translator, CancellationToken cancellationToken)
     {
@@ -677,8 +677,8 @@ public static class SiteEndpoints
         EmbedPlayback? playback;
         try
         {
-            playback = body.IncludePlayback && http.RequestServices.GetService<IEmbedPlaybackReader>() is { } reader
-                ? await reader.ReadAsync(embed, cancellationToken).ConfigureAwait(false) : null;
+            playback = embed.Playback ?? (body.IncludePlayback && http.RequestServices.GetService<IEmbedPlaybackReader>() is { } reader
+                ? await reader.ReadAsync(embed, cancellationToken).ConfigureAwait(false) : null);
         }
         catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
         {

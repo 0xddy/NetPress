@@ -13,7 +13,16 @@
       if (data.secret !== frame.dataset.secret || event.source !== frame.contentWindow) continue;
       if (data.message === "height") {
         const height = Number.parseInt(data.value, 10);
-        if (Number.isFinite(height)) frame.height = String(Math.max(200, Math.min(1000, height)));
+        if (Number.isFinite(height)) {
+          frame.height = String(Math.max(200, Math.min(1000, height)));
+          const quote = frame.previousElementSibling;
+          if (frame.dataset.npEmbedFallback === "true" && quote?.matches("blockquote.wp-embedded-content") &&
+              quote.dataset.secret === data.secret) {
+            frame.style.removeProperty("position");
+            frame.style.removeProperty("visibility");
+            quote.hidden = true;
+          }
+        }
       } else if (data.message === "link" && typeof data.value === "string" && document.activeElement === frame) {
         try {
           const source = new URL(frame.src, location.href);

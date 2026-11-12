@@ -261,7 +261,7 @@ public sealed class BlockPreviewApiTests
         Assert.False(string.IsNullOrEmpty(json.GetProperty("title").GetString()));
 
         // 不认识的地址 422，没给地址 400
-        var rejected = await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = "https://example.com/x" }, users.Author, cancellationToken: Ct);
+        var rejected = await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = "https://127.0.0.1/x" }, users.Author, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejected.StatusCode);
         Assert.Contains("不支持这个地址", rejected.Body, StringComparison.Ordinal);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "POST", "/api/v1/embeds", new { url = " " }, users.Author, cancellationToken: Ct)).StatusCode);

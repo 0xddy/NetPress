@@ -1015,6 +1015,15 @@ input.npe-file {
   height: var(--npe-embed-frame-height, 200px);
 }
 
+/* 发现型嵌入按备用引用或沙箱回报的高度撑开预览。 */
+.npe-embed[data-provider="oembed"] .npe-embed__frame:is(.npe-embed__frame--reported-height, :has(> iframe[data-np-embed-fallback="true"])) {
+  aspect-ratio: auto;
+}
+
+.npe-embed[data-provider="oembed"] .npe-embed__frame.npe-embed__frame--reported-height iframe {
+  height: var(--npe-embed-frame-height);
+}
+
 /* 照片和相册按服务端给出的固有尺寸展示，窄画布等比缩小。 */
 .npe-embed__frame--intrinsic {
   display: block;

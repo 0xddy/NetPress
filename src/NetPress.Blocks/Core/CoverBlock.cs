@@ -63,7 +63,12 @@ public sealed class CoverBlock : BlockRenderer
             if (embedVideo)
             {
                 var resolver = context.Services.GetService<IEmbedResolver>();
-                var embed = resolver is null ? null : await resolver.ResolveAsync(safe, context.CancellationToken).ConfigureAwait(false);
+                var embed = resolver switch
+                {
+                    LocalEmbedResolver local => local.ResolveBackground(safe),
+                    null => null,
+                    _ => await resolver.ResolveAsync(safe, context.CancellationToken).ConfigureAwait(false),
+                };
                 if (Uri.TryCreate(embed?.BackgroundPlayerUrl, UriKind.Absolute, out var player) &&
                     player.Scheme == Uri.UriSchemeHttps && player.UserInfo.Length == 0)
                 {

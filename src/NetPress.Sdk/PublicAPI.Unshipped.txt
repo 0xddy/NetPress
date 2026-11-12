@@ -1244,6 +1244,8 @@ NetPress.Blocks.EmbedResult.EmbedResult(string! Provider, NetPress.Html Html, st
 NetPress.Blocks.EmbedResult.Equals(NetPress.Blocks.EmbedResult? other) -> bool
 NetPress.Blocks.EmbedResult.Html.get -> NetPress.Html
 NetPress.Blocks.EmbedResult.Html.init -> void
+NetPress.Blocks.EmbedResult.Playback.get -> NetPress.Blocks.EmbedPlayback?
+NetPress.Blocks.EmbedResult.Playback.init -> void
 NetPress.Blocks.EmbedResult.Provider.get -> string!
 NetPress.Blocks.EmbedResult.Provider.init -> void
 NetPress.Blocks.EmbedResult.Title.get -> string?

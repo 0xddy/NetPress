@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<VisualEmbedResolver>();
             shell.AddSingleton<PublicationEmbedResolver>();
             shell.AddSingleton<SocialEmbedResolver>();
+            shell.AddSingleton<DiscoveredEmbedResolver>();
             shell.AddSingleton<IEmbedPlaybackReader, EmbedPlaybackReader>();
             shell.AddScoped<IEmbedResolver, LocalEmbedResolver>();
             shell.AddScoped<EmbedAssets>();

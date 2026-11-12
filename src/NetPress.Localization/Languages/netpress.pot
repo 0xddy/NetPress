@@ -8592,8 +8592,8 @@ msgid "Embed.BlueskyTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:296
-#: client/editor/src/canvas/views/embed.ts:566
-#: client/editor/src/canvas/views/embed.ts:605
+#: client/editor/src/canvas/views/embed.ts:577
+#: client/editor/src/canvas/views/embed.ts:616
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:674
 #: src/NetPress.Api/Endpoints/SiteEndpoints.cs:685
 msgid "Embed.CannotEmbed"
@@ -8622,7 +8622,7 @@ msgstr ""
 msgid "Embed.CloudupTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:633
+#: client/editor/src/canvas/views/embed.ts:644
 msgid "Embed.ConvertToLink"
 msgstr ""
 
@@ -8638,7 +8638,7 @@ msgid "Embed.DailymotionTitle"
 msgstr ""
 
 #: client/editor/src/canvas/views/embed.ts:347
-#: client/editor/src/canvas/views/embed.ts:765
+#: client/editor/src/canvas/views/embed.ts:776
 #: client/editor/src/inserter/catalog.ts:79
 #: client/editor/src/schema/definitions.ts:1012
 #: client/editor/src/schema/schema.ts:543
@@ -8652,7 +8652,7 @@ msgstr ""
 msgid "Embed.EmbedURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:600
+#: client/editor/src/canvas/views/embed.ts:611
 msgid "Embed.Embedded"
 msgstr ""
 
@@ -8671,7 +8671,7 @@ msgstr ""
 msgid "Embed.FlickrTitle"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:544
+#: client/editor/src/canvas/views/embed.ts:555
 #: src/NetPress.Api/Endpoints/LinkPreviewEndpoints.cs:30
 msgid "Embed.InvalidURL"
 msgstr ""
@@ -8775,7 +8775,7 @@ msgstr ""
 msgid "Embed.ResizeResponsiveHelp"
 msgstr ""
 
-#: client/editor/src/canvas/views/embed.ts:631
+#: client/editor/src/canvas/views/embed.ts:642
 msgid "Embed.Retry"
 msgstr ""
 

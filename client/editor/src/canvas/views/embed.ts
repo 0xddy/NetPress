@@ -391,17 +391,19 @@ export class EmbedView implements NodeView {
       // 先把焦点留在画布，原帖备用链接仍可访问。
       iframe.tabIndex = -1;
     }
-    const photo = info.provider === "flickr" || info.provider === "cloudup"
+    const discovered = info.provider === "oembed";
+    const photo = discovered || info.provider === "flickr" || info.provider === "cloudup"
       ? frame.querySelector("a > img")?.closest("a") : null;
     const album = info.provider === "flickr" && iframe?.classList.contains("np-flickr-album");
-    if (photo || album) frame.classList.add("npe-embed__frame--intrinsic");
-    if (photo) {
-      // 图片链接仍保留在预览标记中，画布中的点击只用于选块。
-      photo.tabIndex = -1;
+    if (photo || album || (discovered && !iframe)) frame.classList.add("npe-embed__frame--intrinsic");
+    const previewLink = photo ?? (discovered ? frame.querySelector("a") : null);
+    if (previewLink) {
+      // 预览链接保留在标记中，画布中的点击只用于选块。
+      previewLink.tabIndex = -1;
       frame.addEventListener("auxclick", (event) => event.preventDefault());
     }
-    if (info.provider === "wordpress") this.connectFrame(frame);
-    else {
+    if (discovered || info.provider === "wordpress") this.connectFrame(frame, discovered);
+    if (info.provider !== "wordpress") {
       // 让选块的整个点击留在画布，避免按下后鼠标抬起落入刚启用的 iframe。
       frame.addEventListener("mousedown", (event) => {
         if (event.button !== 0) return;
@@ -409,7 +411,7 @@ export class EmbedView implements NodeView {
         event.stopPropagation();
       });
       frame.addEventListener("click", (event) => {
-        if (photo) event.preventDefault();
+        if (previewLink) event.preventDefault();
         if (event.button !== 0) return;
         const pos = this.getPos();
         if (pos === undefined) return;
@@ -426,8 +428,8 @@ export class EmbedView implements NodeView {
     this.setState("ready", resizable);
   }
 
-  /** 沙箱文章预览只接收本框的高度消息；链接消息不触发编辑器导航。 */
-  private connectFrame(frame: HTMLElement): void {
+  /** 沙箱预览只接收本框的高度消息；链接消息不触发编辑器导航。 */
+  private connectFrame(frame: HTMLElement, discovered: boolean): void {
     const iframe = frame.querySelector<HTMLIFrameElement>("iframe.wp-embedded-content[data-secret]");
     const secret = iframe?.dataset.secret;
     const host = this.dom.ownerDocument.defaultView;
@@ -435,12 +437,21 @@ export class EmbedView implements NodeView {
     iframe.setAttribute("sandbox", "allow-scripts");
     const ready = () => iframe.contentWindow?.postMessage({ message: "ready", secret }, "*");
     const receive = (event: MessageEvent<unknown>) => {
-      if (event.source !== iframe.contentWindow || !event.data || typeof event.data !== "object") return;
+      const source = iframe.contentWindow;
+      if (!source || event.source !== source || !event.data || typeof event.data !== "object") return;
       const data = event.data as Record<string, unknown>;
       if (data.secret !== secret || data.message !== "height" ||
           typeof data.value !== "number" || !Number.isFinite(data.value)) return;
       const height = Math.max(200, Math.min(1000, data.value));
       iframe.style.setProperty("--npe-embed-frame-height", `${height}px`);
+      if (discovered) frame.classList.add("npe-embed__frame--reported-height");
+      const quote = iframe.previousElementSibling;
+      if (iframe.dataset.npEmbedFallback === "true" && quote?.matches("blockquote.wp-embedded-content") &&
+          quote.getAttribute("data-secret") === secret) {
+        iframe.style.removeProperty("position");
+        iframe.style.removeProperty("visibility");
+        quote.setAttribute("hidden", "");
+      }
     };
     iframe.addEventListener("load", ready);
     host.addEventListener("message", receive);
@@ -734,7 +745,7 @@ function providerOf(node: Node): string {
 }
 
 function validPlayback(value: unknown, url: string, provider: string): value is EmbedPlayback {
-  if (!supportsEmbedPlayback(provider) || !value || typeof value !== "object") return false;
+  if ((provider !== "oembed" && !supportsEmbedPlayback(provider)) || !value || typeof value !== "object") return false;
   const { url: source, width, height, kind } = value as Partial<EmbedPlayback>;
   return source === url && (kind === "video" || kind === "rich") &&
     typeof width === "number" && typeof height === "number" &&
