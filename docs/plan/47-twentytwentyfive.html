@@ -2052,4 +2052,13 @@
 <tr><td>W170-C 焦点与动效</td><td>首次在四种手机首页的减少动效模式读到原版菜单焦点尚未移入。核对原版导航的聚焦回调与灯箱关闭后的 450ms 回焦后，采集器等待焦点实际进入和返回。七种手机首页与六对灯箱复跑通过。普通与减少动效分别测得菜单 100／0ms、灯箱 400／0ms，Esc 关闭并回到触发控件。</td></tr>
 </tbody></table>
 <p>两轮共采集 258 个页面状态，零路由和操作异常。两站测试内容及 WordPress 请求隔离插件均已清理。复核未发现需要调整产品代码的差异。后续访客回归用补齐纵向 404 和焦点等待的 <code>w170-extra-matrix.cjs</code>。G 盘证据 <code>w170-verification.json</code>、<code>w117-comparison-w170-current.json</code>、<code>w117-comparison-w170-focus-404.json</code> 和 <code>artifacts/w170-t/native-source-sha256.txt</code>。</p>
+<h2 id="content-gutters-and-full-width">TT5-W171 正文根留白与全幅嵌套</h2>
+<p>基准 <code>0f05e695</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）和 NetPress（修前 5449，验收 5450，主题 1.0.29）。核读安装版 <code>class-wp-theme-json.php:4246–4255</code> 的根留白、<code>block-supports/layout.php:327–364,581–601</code> 的约束布局、<code>block-supports/states.php:679–714</code> 的设备覆盖及三份内页模板。对照本站 <code>BlockBaseCss.cs:247–249</code> 和主题正文的限宽规则。</p>
+<table><thead><tr><th>范围</th><th>复核与处理</th></tr></thead><tbody>
+<tr><td>W171-A／E-039 设备外边距</td><td>文章、页面和嵌套全幅组的正文容器使用实际根内边距。常规、宽幅及有内边距的表格按父块内容区域限宽。零外边距的表格在 768／390px 从 x0 回到 x38.39／30，手机一侧或两侧有自定义外边距的段落与表格也对齐原版。</td></tr>
+<tr><td>W171-B 无标题页面</td><td>正文把实际根留白传给全幅直属子块。390px 的全幅分组从 330px 扩到 390px，嵌套全幅也覆盖画面边缘。保留作者明确设置的基础或设备内边距。</td></tr>
+</tbody></table>
+<p>三类模板、三档宽度及 23 个区块位置共 207 组横向对照，201 组位置和宽度最大差 0.02px。其余六组来自手机设备内边距下的嵌套全幅块及正文。原版按全局留白补偿，夹具出现 9px 横向溢出。本站按实际设备留白补偿，三类访客页均无溢出。</p>
+<p>桌面文章编辑器的手机作用域将表格左外边距从 8 改为 11px，保存后 390px 访客表格从 x38 到 x41。手机无标题页编辑器把表格基础上外边距从 4 改为 11px，手机横向设备值依然为 8／14px。两次均完成撤销、重做、保存 200、重开及匿名读回。手机文章及页面的编辑画布仍将全幅分组显示为 330px，原版为 390px，已保留下一批的对照证据。</p>
+<p>33 个访客入口的三宽回归共 99 对，零操作异常及比较告警。Debug／Release 构建零警告，全量各 856 项通过、59 项按条件跳过。格式检查退出 0，CLI 识别主题 1.0.29，宿主健康及匿名首页返回 200。两站夹具已回收。G 盘证据 <code>w171-freeze.json</code>、<code>w171-verification.json</code>、<code>w171-mobile-action-final.json</code>、<code>w117-comparison-w171-regression.json</code>。</p>
 </article></main></body></html>

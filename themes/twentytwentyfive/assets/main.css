@@ -198,17 +198,21 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:where(:not([class*="has-margin-bottom-"])){margin-block-end:.83em}
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>:is(.np-block-spacer,.np-query):where(:not([class*="has-margin-top-"])){margin-block-start:0}
 .np-post-content>.post-password-form{max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
-/* 按视口限宽。作者设置横向留白时，子块按父块的内容区域限宽。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>*{--np-parent-inline-size:100%}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>*{--np-parent-inline-size:calc(100vw - var(--np-spacing-50) * 2)}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-parent-inline-size))}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-parent-inline-size))}
+/* 全幅正文和嵌套约束组在自己的内容区域承接主题留白。 */
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-inline:var(--np-spacing-50)}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))>.np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding))>.alignfull{
+	--np-parent-padding-left:var(--np-spacing-50);
+	--np-parent-padding-right:var(--np-spacing-50);
+}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),100%)}
 /* 表格的内容宽度不含 figure 内边距；横向可用宽度包含内边距。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
-	--np-table-available:calc(var(--np-parent-inline-size) - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
+	--np-table-available:calc(100% - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
 	max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-table-available));
 }
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
 .post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .post-password-form .wp-element-button{border:0;line-height:1.4}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
