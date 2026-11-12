@@ -1351,6 +1351,9 @@ input.npe-file {
 }
 
 /* 封面背景不能遮住内部文字选区；空态把空间留给媒体入口。 */
+.npe-app__canvas .npe-cover {
+  --npe-cover-viewport-height-unit: var(--npe-preview-viewport-height-unit, 1cqh);
+}
 .npe-cover__surface {
   position: absolute;
   inset: 0;
@@ -1383,17 +1386,77 @@ input.npe-file {
   background: black;
 }
 .npe-doc .npe-cover.is-empty-cover {
-  display: block;
-  min-height: 0;
+  align-items: stretch;
+  min-height: 240px;
   padding: 0;
   color: var(--npa-wp-text);
 }
 .npe-doc .npe-cover.is-empty-cover .npe-cover__surface {
   position: static;
+  display: flex;
+  flex-direction: column;
   width: 100%;
 }
 .npe-doc .npe-cover.is-empty-cover .npe-ph--media {
-  min-height: 240px;
+  flex: 1;
+}
+.npe-cover__resize {
+  display: none;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: var(--npa-wp-z-sticky);
+  height: 23px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.npe-cover:is(.npe-selected, .ProseMirror-selectednode) > .npe-cover__resize:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+.npe-doc[contenteditable="false"] .npe-cover__resize {
+  display: none;
+}
+.npe-cover__resize::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--npa-wp-accent);
+  opacity: 0;
+  transform: scaleX(0);
+  content: "";
+}
+.npe-cover__resize:is(:hover, :active)::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .npe-cover__resize::before {
+    transition: transform 0.1s ease-out, opacity 0.1s ease-out;
+  }
+}
+.npe-cover__resize::after {
+  width: 40px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--npa-wp-accent);
+  border-radius: var(--npa-r-full);
+  background: var(--npa-wp-surface);
+  content: "";
+}
+.npe-cover__resize:focus-visible::after {
+  outline: 2px solid var(--npa-wp-surface);
+  outline-offset: 1px;
+}
+.npe-cover__resize-value {
+  position: absolute;
+  inset-block-end: 100%;
+  padding: 2px 6px;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-tooltip-bg);
+  color: var(--npa-wp-surface);
+  font: var(--npa-wp-fs-sm) / 1.5 var(--npa-wp-font-components);
+  white-space: nowrap;
+  pointer-events: none;
 }
 .npe-cover__swatches {
   display: flex;

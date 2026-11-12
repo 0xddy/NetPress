@@ -101,7 +101,7 @@ export function createNodeViews(
   for (const name of FINITE_NAMES) if (definitions.some(item => item.name === name)) views[nodeName(name)] = (node, view, getPos, decorations) => new FiniteView(node, view, getPos, definitions.find(item => item.name === name)!, decorations);
   const cover = definitions.find((definition) => definition.name === "core/cover");
   if (cover)
-    views[nodeName("core/cover")] = (node, view) => new CoverView(node, view, context, cover);
+    views[nodeName("core/cover")] = (node, view, getPos) => new CoverView(node, view, getPos, context, cover);
   const mediaText = definitions.find((definition) => definition.name === "core/media-text");
   for (const definition of definitions.filter((definition) => ["core/more", "core/nextpage"].includes(definition.name)))
     views[nodeName(definition.name)] = (node, view, getPos) => new ContentBoundaryView(node, view, getPos, definition);

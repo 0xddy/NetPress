@@ -6572,7 +6572,7 @@ msgstr ""
 msgid "Cover.Inspector"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:265
+#: client/editor/src/canvas/views/cover.ts:396
 #: client/editor/src/canvas/views/media-text.ts:208
 msgid "Cover.Library"
 msgstr ""
@@ -6587,12 +6587,12 @@ msgstr ""
 msgid "Cover.Opacity"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:284
+#: client/editor/src/canvas/views/cover.ts:415
 #: client/editor/src/inspector/OverlayColorPanel.tsx:50
 msgid "Cover.Overlay"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:278
+#: client/editor/src/canvas/views/cover.ts:409
 msgid "Cover.Placeholder"
 msgstr ""
 
@@ -6673,14 +6673,14 @@ msgstr ""
 msgid "Cover.Styles"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:276
+#: client/editor/src/canvas/views/cover.ts:407
 #: client/editor/src/schema/definitions.ts:747
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:343
 msgid "Cover.Title"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:335
-#: client/editor/src/canvas/views/cover.ts:345
+#: client/editor/src/canvas/views/cover.ts:466
+#: client/editor/src/canvas/views/cover.ts:476
 #: client/editor/src/canvas/views/media-text.ts:297
 #: client/editor/src/canvas/views/media-text.ts:314
 msgid "Cover.UnsupportedMedia"
@@ -6691,7 +6691,7 @@ msgstr ""
 msgid "Cover.UnsupportedVideoURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/cover.ts:268
+#: client/editor/src/canvas/views/cover.ts:399
 #: client/editor/src/canvas/views/media-text.ts:211
 #: client/editor/src/toolbar/ImageReplaceMenu.tsx:397
 #: client/editor/src/toolbar/MediaTextControls.tsx:276
@@ -8001,6 +8001,7 @@ msgstr ""
 msgid "DimensionsPanel.Margin"
 msgstr ""
 
+#: client/editor/src/canvas/views/cover.ts:74
 #: client/editor/src/inspector/BlockAdvanced.tsx:341
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:73
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:184
@@ -9309,7 +9310,7 @@ msgstr ""
 #: client/editor/src/canvas/file.ts:70
 #: client/editor/src/canvas/files.ts:97
 #: client/editor/src/canvas/files.ts:217
-#: client/editor/src/canvas/views/cover.ts:359
+#: client/editor/src/canvas/views/cover.ts:490
 #: client/editor/src/canvas/views/gallery.ts:310
 #: client/editor/src/canvas/views/gallery.ts:367
 #: client/editor/src/canvas/views/media-text.ts:324
@@ -9928,7 +9929,7 @@ msgid "Gallery.Removed"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:218
-#: client/editor/src/canvas/views/cover.ts:260
+#: client/editor/src/canvas/views/cover.ts:391
 #: client/editor/src/canvas/views/file.ts:98
 #: client/editor/src/canvas/views/gallery.ts:212
 #: client/editor/src/canvas/views/gallery.ts:279

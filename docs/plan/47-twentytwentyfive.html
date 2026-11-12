@@ -2106,4 +2106,13 @@
 </tbody></table>
 <p>两端共四次实际保存 200，其中两次替换页眉、两次仅更新覆盖层。两端十个匿名状态核对移动及始终显示模式、自定义与默认关闭按钮、Escape 回焦和 100ms／0ms 打开动效。缩略图两宽同为 200px 高，所测关闭按钮、标题和链接的横向位置一致，纵向最大差 1.68px。本站浮动工具栏在首块可用，落点仍与原版不同。G 盘保留 <code>w176-freeze.json</code>、<code>w176-verification.json</code>、浏览器截图和源码哈希。</p>
 <p>Debug／Release 构建零警告，两配置各 856 项通过、59 项按条件跳过。编辑器 160 文件、1118 项通过。类型、改动文件 Stylelint、正式资产、格式、5716 条翻译、CLI、宿主健康和匿名首页通过。两站测试数据已回收。</p>
+<h2 id="cover-canvas-height-and-resize">TT5-W177 封面画布高度与底边拖动</h2>
+<p>基准 <code>9042f13a</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）和 NetPress（修前 5461，验收 5462）。核读安装版 <code>block-library.js:22185–22225,22324–22384,23343–23351,23520–23543,23702</code>、<code>blocks/cover/block.json</code>、<code>blocks/cover/editor.css</code> 和主题 <code>theme.json</code>。原版在画布底边显示 23px 高的手柄，拖动时将视口单位转换为像素。固定比例和仅内容模式隐藏尺寸入口。本站对应实现和控件路径见 <code>canvas/views/cover.ts</code>、<code>canvas/cover.ts</code> 和 <code>toolbar/CoverControls.tsx</code>。</p>
+<table><thead><tr><th>范围</th><th>复核与处理</th></tr></thead><tbody>
+<tr><td>W177-A／E-039 画布拖动</td><td>空态、纯色、有图、视口单位和全高封面在选中时提供底边手柄。鼠标和触摸拖动显示实时像素值，释放提交一次事务，取消恢复原值。方向键可调高，Shift 每次调整 10px。固定比例、仅内容及只读画布受现有编辑边界约束。</td></tr>
+<tr><td>W177-B／E-039 视口单位</td><td>画布中的 <code>100vh</code> 在 1440px 宽为 791px，在 390px 宽为 764px，实测与原版一致。保存的全高仍为 <code>100vh</code>，两站匿名页面在 920px 浏览器视口内均为 920px。</td></tr>
+</tbody></table>
+<p>文章和页面共 28 对区块状态，鼠标及触摸实际拖动 24 次。两站四次保存返回 200，重开与十二项匿名尺寸读回通过。图片从 220px 拖至 284px，撤销和重做分别恢复这两个值。两宽的比例封面尺寸一致。390px 空媒体占位两端仍相差 8px，手柄在本站置于封面底边内侧。G 盘记录 <code>w177-freeze.json</code> 和 <code>w177-verification.json</code>，包括源码哈希与逐项测量。</p>
+<p>两站各在独立模板将封面从 180px 拖至 212px。在文章「显示模板」中，点击只读模板封面时该封面无手柄，正文封面可从 220px 拖至 252px，模板封面维持 180px。</p>
+<p>Debug／Release 构建零警告，两配置各 856 项通过、59 项按条件跳过。编辑器首轮 1117 项通过，术语场景的一项输入法计时断言单独复验通过。类型、改动文件 Stylelint、正式资产、格式、5716 条翻译、CLI、宿主健康和匿名首页通过。两站测试数据已回收。</p>
 </article></main></body></html>

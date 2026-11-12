@@ -9,21 +9,34 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { layoutStyle } from "../../schema/layout";
 import { coverBackground, coverOverlay, coverPosition, coverSolid, coverTag } from "../../schema/cover";
-import { focalPosition, type FocalPoint } from "../../schema/dimensions";
+import { containerAspectRatio, focalPosition, type FocalPoint } from "../../schema/dimensions";
 import { findById } from "../../serialize/ids";
+import { blockTarget } from "../blocks";
 import { setCoverBackground, setCoverFeaturedImage } from "../cover";
+import { blockEditingMode } from "../editing-mode";
 import { focalPreviewEvent, type FocalPreview } from "../focal-point";
 import { coverColorProjection, coverIsDark, coverOverlayIsManual, sampleCoverColor } from "../cover-color";
 import { el, fileInput, placeholderBox } from "./chrome";
 import { canvasPalette, duotonePaletteChanged, imageDuotone } from "./image-duotone";
 import type { ViewContext } from "./types";
 
+const MINIMUM_DRAG_HEIGHT = 50;
+
 /** 背景与按钮由节点视图管理，内部区块始终由同一个 ProseMirror 内容容器管理。 */
 export class CoverView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM = el("div", "np-cover__inner");
   private readonly surface = el("div", "npe-cover__surface");
+  private readonly resizeHandle = el("div", "npe-cover__resize");
+  private readonly resizeValue = el("span", "npe-cover__resize-value");
   private readonly input: HTMLInputElement;
+  private resize: {
+    pointer: number;
+    start: number;
+    height: number;
+    next: number;
+    inlineHeight: string;
+  } | null = null;
   private asset: MediaInfo | null = null;
   private mediaId = 0;
   private mediaRequest = 0;
@@ -45,6 +58,7 @@ export class CoverView implements NodeView {
   constructor(
     private node: Node,
     private readonly view: EditorView,
+    private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
     private readonly definition: BlockDefinition,
   ) {
@@ -54,7 +68,21 @@ export class CoverView implements NodeView {
     this.input = fileInput("image/*,video/*", false, (files) => {
       if (files[0]) void this.choose(files[0]);
     });
-    this.dom.append(this.surface, this.contentDOM, this.input);
+    this.resizeHandle.contentEditable = "false";
+    this.resizeHandle.tabIndex = 0;
+    this.resizeHandle.setAttribute("role", "separator");
+    this.resizeHandle.setAttribute("aria-label", __("DimensionsPanel.MinimumHeight"));
+    this.resizeHandle.setAttribute("aria-valuemin", String(MINIMUM_DRAG_HEIGHT));
+    this.resizeValue.setAttribute("aria-hidden", "true");
+    this.resizeValue.hidden = true;
+    this.resizeHandle.append(this.resizeValue);
+    this.resizeHandle.addEventListener("pointerdown", this.startResize);
+    this.resizeHandle.addEventListener("pointermove", this.moveResize);
+    this.resizeHandle.addEventListener("pointerup", this.finishResize);
+    this.resizeHandle.addEventListener("pointercancel", this.cancelResize);
+    this.resizeHandle.addEventListener("lostpointercapture", this.cancelResize);
+    this.resizeHandle.addEventListener("keydown", this.resizeKey);
+    this.dom.append(this.surface, this.contentDOM, this.input, this.resizeHandle);
     this.surface.addEventListener("dragover", (e) => {
       if (
         this.empty &&
@@ -93,6 +121,101 @@ export class CoverView implements NodeView {
       !a.overlayGradient &&
       !a.customOverlayGradient &&
       !this.node.childCount
+    );
+  }
+
+  private canResize(): boolean {
+    if (this.destroyed || !this.view.editable) return false;
+    const pos = this.getPos();
+    if (pos === undefined || blockTarget(this.view.state)?.pos !== pos) return false;
+    const ratio = containerAspectRatio(this.node.attrs.aspectRatio);
+    const bindings = bindingsOf(this.node);
+    return (ratio === null || ratio === "auto") &&
+      !bindings.minHeight && !bindings.aspectRatio &&
+      blockEditingMode(this.view.state, pos) === "default";
+  }
+
+  private syncResizeHandle(): void {
+    const enabled = this.canResize();
+    if (!enabled && this.resize) this.resetResize();
+    this.resizeHandle.hidden = !enabled;
+    if (enabled)
+      this.resizeHandle.setAttribute("aria-valuenow", String(this.dom.clientHeight));
+  }
+
+  private readonly startResize = (event: PointerEvent) => {
+    if (event.button !== 0 || !event.isPrimary || this.resize || !this.canResize()) return;
+    event.preventDefault();
+    const height = this.dom.clientHeight;
+    this.resize = {
+      pointer: event.pointerId,
+      start: event.clientY,
+      height,
+      next: height,
+      inlineHeight: this.dom.style.minHeight,
+    };
+    this.resizeHandle.setPointerCapture(event.pointerId);
+    this.dom.ownerDocument.addEventListener("keydown", this.escapeResize, true);
+  };
+
+  private readonly moveResize = (event: PointerEvent) => {
+    const resize = this.resize;
+    if (!resize || resize.pointer !== event.pointerId) return;
+    if (!this.canResize()) {
+      this.resetResize();
+      return;
+    }
+    resize.next = Math.max(MINIMUM_DRAG_HEIGHT, Math.round(resize.height + event.clientY - resize.start));
+    this.dom.style.minHeight = `${resize.next}px`;
+    this.resizeHandle.setAttribute("aria-valuenow", String(resize.next));
+    this.resizeValue.textContent = `${resize.next} px`;
+    this.resizeValue.hidden = false;
+  };
+
+  private readonly finishResize = (event: PointerEvent) => {
+    if (this.resize?.pointer !== event.pointerId) return;
+    if (this.resize.next !== this.resize.height || event.clientY !== this.resize.start)
+      this.moveResize(event);
+    const resize = this.resize;
+    this.resetResize();
+    if (resize && resize.next !== resize.height && this.canResize()) this.commitHeight(resize.next);
+  };
+
+  private readonly cancelResize = (event: PointerEvent) => {
+    if (event.pointerId === this.resize?.pointer) this.resetResize();
+  };
+
+  private readonly escapeResize = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !this.resize) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.resetResize();
+  };
+
+  private resetResize(): void {
+    const resize = this.resize;
+    if (!resize) return;
+    this.resize = null;
+    this.dom.style.minHeight = resize.inlineHeight;
+    this.resizeHandle.setAttribute("aria-valuenow", String(this.dom.clientHeight));
+    this.resizeValue.hidden = true;
+    this.dom.ownerDocument.removeEventListener("keydown", this.escapeResize, true);
+    if (this.resizeHandle.hasPointerCapture(resize.pointer))
+      this.resizeHandle.releasePointerCapture(resize.pointer);
+  }
+
+  private readonly resizeKey = (event: KeyboardEvent) => {
+    if (this.resize || !["ArrowUp", "ArrowDown"].includes(event.key) || !this.canResize()) return;
+    event.preventDefault();
+    const step = (event.key === "ArrowDown" ? 1 : -1) * (event.shiftKey ? 10 : 1);
+    const height = this.dom.clientHeight;
+    const next = Math.max(MINIMUM_DRAG_HEIGHT, height + step);
+    if (next !== height) this.commitHeight(next);
+  };
+
+  private commitHeight(height: number): void {
+    setCoverBackground(String(this.node.attrs.id), { minHeight: `${height}px` })(
+      this.view.state, this.view.dispatch, this.view,
     );
   }
 
@@ -219,6 +342,13 @@ export class CoverView implements NodeView {
     else this.dom.removeAttribute("id");
     if (wrapper.style) this.dom.style.cssText = wrapper.style;
     else this.dom.removeAttribute("style");
+    const minHeight = this.dom.style.minHeight;
+    if (minHeight.endsWith("vh"))
+      this.dom.style.minHeight = `calc(${parseFloat(minHeight)} * var(--npe-cover-viewport-height-unit, 1vh))`;
+    if (this.resize) {
+      this.resize.inlineHeight = this.dom.style.minHeight;
+      this.dom.style.minHeight = `${this.resize.next}px`;
+    }
     const layout = layoutStyle(this.definition, a);
     this.contentDOM.classList.remove(...this.innerLayoutClasses);
     this.innerLayoutClasses = layout ? [`is-layout-${layout.mode}`, layout.className] : [];
@@ -240,6 +370,7 @@ export class CoverView implements NodeView {
       if (cls.startsWith("has-position-") && cls !== nextPosition) this.dom.classList.remove(cls);
     this.dom.classList.add(nextPosition);
     this.contentDOM.hidden = this.empty;
+    this.syncResizeHandle();
     this.syncEmbed(
       !featured && a.backgroundType === "embed-video" && typeof a.src === "string" ? a.src : "",
     );
@@ -360,12 +491,15 @@ export class CoverView implements NodeView {
     }
   }
   update(next: Node): boolean {
-    if (next.type !== this.node.type || next.attrs.tagName !== this.node.attrs.tagName)
+    if (next.type !== this.node.type || next.attrs.id !== this.node.attrs.id ||
+      next.attrs.tagName !== this.node.attrs.tagName)
       return false;
     const before = this.empty,
       changed = next.attrs !== this.node.attrs;
     const previous = this.node.attrs;
     const attrs = next.attrs;
+    if (attrs.minHeight !== previous.minHeight || attrs.aspectRatio !== previous.aspectRatio)
+      this.resetResize();
     const mediaChanged = previous.useFeaturedImage !== attrs.useFeaturedImage ||
       previous.backgroundType !== attrs.backgroundType || previous.src !== attrs.src ||
       previous.media !== attrs.media;
@@ -390,11 +524,13 @@ export class CoverView implements NodeView {
     this.node = next;
     if (before !== this.empty) this.generation++;
     if (changed || before !== this.empty) this.refresh();
+    else this.syncResizeHandle();
     return true;
   }
   stopEvent(event: Event): boolean {
     return (
       event.target === this.input ||
+      this.resizeHandle.contains(event.target as globalThis.Node) ||
       (this.surface.contains(event.target as globalThis.Node) &&
         (event.target as Element).closest?.("button,input") != null)
     );
@@ -407,6 +543,7 @@ export class CoverView implements NodeView {
   }
   destroy(): void {
     this.destroyed = true;
+    this.resetResize();
     this.generation++;
     this.context.events.removeEventListener(duotonePaletteChanged, this.refresh);
     this.context.events.removeEventListener("npe:featured-media", this.featuredChanged);
