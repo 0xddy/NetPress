@@ -23,6 +23,7 @@ import { isPatternInstance } from "../canvas/editing-mode";
 import { CLASSIC_EDIT_EVENT } from "../canvas/views/classic-block";
 import { convertClassic } from "../canvas/classic-convert";
 import { convertNavigationSubmenuToLink } from "../canvas/navigation";
+import { canAddNavigationSubmenuAt } from "../canvas/navigation-depth";
 import { addButton } from "../canvas/buttons";
 import {
   addNavigationLink,
@@ -674,6 +675,7 @@ function NavigationSegment(props: SegmentProps) {
   const instance = isPatternInstance(props.store.state);
   const edit = navigationLinkEdit(props.store, props.target, props.run);
   const convert = convertNavigationSubmenuToLink(props.store.canvas.codec);
+  const showAddSubmenu = link && canAddNavigationSubmenuAt(props.store.state.doc, props.target.pos);
   return (
     <>
       <Sep />
@@ -695,7 +697,7 @@ function NavigationSegment(props: SegmentProps) {
           </svg>
         </ToolbarButton>
       )}
-      {!instance && (link ? (
+      {!instance && (link ? showAddSubmenu && (
         <IconButton
           label={__("Navigation.AddSubmenu")}
           icon="format-indent"

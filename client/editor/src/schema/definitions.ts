@@ -82,6 +82,7 @@ export const NAVIGATION_ROOT_BLOCKS = [
   "core/buttons", "core/search", "core/social-links", "core/spacer", "core/icon",
   "core/site-title", "core/site-logo", "core/loginout",
 ] as const;
+export const DEFAULT_NAVIGATION_NESTING_LEVEL = 5;
 
 /** 通用能力（服务端 BlockSupports）：声明了的，检查器自动给控件，渲染与画布都包上 class。 */
 export interface BlockSupportsModel {
@@ -1587,6 +1588,7 @@ const CORE_BASE_BLOCKS: readonly BlockDefinition[] = [
       submenuVisibility: { type: "enum", values: ["hover", "click", "always"], default: "hover" },
       openSubmenusOnClick: { type: "boolean" },
       overlay: { type: "string" },
+      maxNestingLevel: { type: "number", default: DEFAULT_NAVIGATION_NESTING_LEVEL },
       overlayTextColor: { type: "color" },
       customOverlayTextColor: { type: "string" },
       overlayBackgroundColor: { type: "color" },

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { editPostText, closePostTextHistory } from "../canvas/post-text";
 import { toggleBlockHtml } from "../canvas/inline-html";
 import { setImageDimensions } from "../canvas/image-dimensions";
+import { removeBlocks } from "../canvas/blocks";
 import { findById } from "../serialize/ids";
 import type { MountContext } from "../context";
 import { BINDINGS_ATTR } from "../schema/schema";
@@ -120,8 +121,24 @@ it("模板内与独立画布的部件和导航只保留一份草稿及保存版�
   const partPath = "/admin/template-workbench/parts/w118-header";
   const partBody = { v: 1 as const, blocks: [{ id: "w118-text", type: "core/paragraph", attrs: { text: "页眉" } }] };
   const part = { body: partBody, title: "共享页眉", entityVersion: { id: 77, version: 7 }, version: 7, updatedAt: null };
+  const submenu = {
+    id: "w118-submenu",
+    type: "core/navigation-submenu",
+    attrs: { label: "<strong>资源</strong>", url: "/resources" },
+    children: [
+      {
+        id: "w118-nested-menu",
+        type: "core/navigation-submenu",
+        attrs: { label: "文档", url: "/docs" },
+        children: [
+          { id: "w118-nested-link", type: "core/navigation-link", attrs: { label: "指南", url: "/guide" } },
+        ],
+      },
+    ],
+  };
   const menuBody = { v: 1 as const, blocks: [
-    { id: "w118-nav", type: "core/navigation-link", attrs: { label: "菜单", url: "/first", kind: "custom" } },
+    { id: "w118-nav", type: "core/navigation-link", attrs: { kind: "custom", label: "菜单", url: "/first" }, children: [] },
+    submenu,
   ] };
   const fetchBefore = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (url, init) => {
@@ -190,31 +207,37 @@ it("模板内与独立画布的部件和导航只保留一份草稿及保存版�
     const canvas = navigation.services.store.canvas;
     const nav = canvas.view;
     expect(nav.state.doc.firstChild?.attrs.url).toBe("/inline");
-    const submenu = {
-      id: "w118-submenu",
-      type: "core/navigation-submenu",
-      attrs: { label: "<strong>资源</strong>", url: "/resources" },
-      children: [
-        {
-          id: "w118-nested-menu",
-          type: "core/navigation-submenu",
-          attrs: { label: "文档", url: "/docs" },
-          children: [
-            { id: "w118-nested-link", type: "core/navigation-link", attrs: { label: "指南", url: "/guide" } },
-          ],
-        },
-      ],
-    };
     const dispatch = vi.spyOn(nav, "dispatch");
     await act(() => {
-      menus.editDocument(draft, { ...draft.body, blocks: [...draft.body.blocks, submenu] });
+      menus.editDocument(draft, menuBody);
       menus.notify();
     });
     expect(dispatch.mock.calls.filter(([tr]) => tr.getMeta("workspaceNavigationSync"))).toHaveLength(1);
     expect(canvas.getTree().blocks[1]).toMatchObject(submenu);
+    dispatch.mockClear();
+
+    const savedTree = canvas.getTree();
+    expect(draft.saved.blocks[0]!.children).toEqual([]);
+    expect(savedTree.blocks[0]!.children).toBeUndefined();
+    await act(() => {
+      const { pos } = findById(nav.state.doc, "w118-nested-link")!;
+      nav.dispatch(nav.state.tr.setSelection(NodeSelection.create(nav.state.doc, pos)));
+      expect(removeBlocks(nav.state, nav.dispatch)).toBe(true);
+      const editedTree = canvas.getTree();
+      expect(editedTree.blocks[1]!.children![0]!.children).toBeUndefined();
+      expect(draft.body).toEqual(editedTree);
+      expect(undo(nav.state, nav.dispatch)).toBe(true);
+      expect(draft.body).toBe(draft.saved);
+      expect(canvas.getTree()).toEqual(savedTree);
+      expect(redo(nav.state, nav.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(editedTree);
+      expect(draft.body).toEqual(editedTree);
+    });
+    expect(dispatch.mock.calls.some(([tr]) => tr.getMeta("workspaceNavigationSync"))).toBe(false);
     dispatch.mockRestore();
 
     await act(async () => {
+      expect(undo(nav.state, nav.dispatch)).toBe(true);
       nav.dispatch(nav.state.tr.setNodeAttribute(0, "url", "/standalone"));
       expect(draft.body.blocks[0]?.attrs?.url).toBe("/standalone");
       await menus.save(draft);

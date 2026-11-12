@@ -8,6 +8,7 @@ import { canInsertChildren, canRemoveBlock } from "./locks";
 import { bindingsOf } from "../bindings/service";
 import { Fragment, type Node } from "prosemirror-model";
 import { editingDocument, type EditingContext } from "./editing-mode";
+import { canAddNavigationSubmenuAt } from "./navigation-depth";
 
 /** ref 包括 0 在内均代表共享菜单，不能把本地影子内容当成真实菜单编辑。 */
 export function isSharedNavigation(node: Node): boolean {
@@ -58,7 +59,7 @@ export function navigationSubmenuWithChildren(context: EditingContext, span: Blo
 export const addNavigationSubmenu: Command = (state, dispatch) => {
   const target = blockTarget(state);
   const link = state.schema.nodes[nodeName("core/navigation-link")];
-  if (!target || !link) return false;
+  if (!target || !link || !canAddNavigationSubmenuAt(state.doc, target.pos)) return false;
   const replacement = navigationSubmenuWithChildren(state,
     { from: target.pos, to: target.end, parent: target.parent, index: target.index, count: 1 },
     Fragment.from(link.create(dispatch ? { id: newId() } : null)));

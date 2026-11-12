@@ -2,7 +2,7 @@ import { __ } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import type { Canvas } from "../canvas/create";
 import { flushBlockHtml } from "../canvas/inline-html";
-import type { MenuDraft, NavigationMenus } from "../navigation-menus";
+import { menuBodyKey, type MenuDraft, type NavigationMenus } from "../navigation-menus";
 import { treeToDoc } from "../serialize/json";
 import type { PostState, PostStore, SavingKind } from "./post";
 
@@ -18,7 +18,7 @@ export function connectWorkspaceNavigation(menus: NavigationMenus, draft: MenuDr
     const bodyChanged = projectedBody !== draft.body;
     // 画布会补齐内部节点的 ID。先记住已接收的正文，再派发可能同步通知订阅者的事务。
     projectedBody = draft.body;
-    if (bodyChanged && JSON.stringify(canvas.getTree()) !== JSON.stringify(projectedBody)) {
+    if (bodyChanged && menuBodyKey(canvas.getTree()) !== menuBodyKey(projectedBody)) {
       const current = view.state.doc;
       const next = treeToDoc(codec, projectedBody);
       const tr = view.state.tr;
@@ -39,7 +39,8 @@ export function connectWorkspaceNavigation(menus: NavigationMenus, draft: MenuDr
       }
       if (oldEnd !== start || newEnd !== start) tr.replaceWith(start, oldEnd, next.content.cut(start, newEnd));
       for (const name of Object.keys(next.attrs)) if (current.attrs[name] !== next.attrs[name]) tr.setDocAttribute(name, next.attrs[name]);
-      if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false).setMeta("workspaceNavigationSync", true));
+      if (tr.docChanged)
+        view.dispatch(tr.setMeta("addToHistory", false).setMeta("workspaceNavigationSync", true).setMeta("navigationMenuSync", true));
     }
     if (version !== draft.record.version) {
       version = draft.record.version;

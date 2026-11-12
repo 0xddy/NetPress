@@ -37,7 +37,7 @@ type Context = MountContext | BlockEditContext;
 const menuBodyKeys = new WeakMap<BlockTree, string>();
 
 /** 属性顺序与空子区块在服务端 JSON 和画布树里不同，菜单顺序和内容仍须逐项比较。 */
-function menuBodyKey(body: BlockTree): string {
+export function menuBodyKey(body: BlockTree): string {
   const cached = menuBodyKeys.get(body);
   if (cached !== undefined) return cached;
   const blockValue = ({ attrs, children, ...block }: Block): Block => ({

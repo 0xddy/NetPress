@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvas, type Canvas, type CanvasOptions } from "../canvas/create";
 import { fakeMediaService, mediaInfo } from "../media/testing";
 import { createMediaService, type MediaService } from "../media/service";
-import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
+import { CORE_BLOCKS, NAVIGATION_ROOT_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { pasteBlockStyles } from "../canvas/styles";
-import { BINDINGS_ATTR } from "../schema/schema";
+import { BINDINGS_ATTR, nodeName } from "../schema/schema";
 import { createStore } from "../ui/store";
 import { BlockToolbar } from "./BlockToolbar";
 import { BlockTools } from "./BlockTools";
@@ -25,8 +25,11 @@ import { AppContext, type AppServices } from "../app/services";
 import { DateTimePicker } from "../app/sidebar/post/DateTimePicker";
 import { createModuleRegistry } from "../plugins/modules";
 import { buttonLinkEdit } from "./segments";
-import { blockTarget } from "../canvas/blocks";
+import { blockTarget, canInsertAt } from "../canvas/blocks";
+import { addNavigationSubmenu } from "../canvas/navigation-menu";
 import { bindingFieldValue } from "../bindings/field-edits";
+import { dragSource, dropTarget, INDENT, moveTransaction, ROW_HEIGHT } from "../list-view/drag";
+import { buildTree } from "../list-view/tree";
 
 it("站点身份的块宽度与文本对齐独立，等级菜单遵循允许等级并可切回段落", async () => {
   const { canvas, ui, select } = await setupToolbar(BlockTools, fakeMediaService(), {
@@ -3571,6 +3574,80 @@ it("导航工具栏编辑属性链接并转换子菜单，标签富文本、邻�
   await restore(canvas);
   expect(item().type).toBe("core/navigation-link");
   canvas.destroy();
+});
+
+it("导航层级按各菜单限制转换和插入，保留旧深树与拖入链接转换", async () => {
+  const branch = (prefix: string, depth: number, last: number): Block[] => {
+    const link = { id: `${prefix}-link-${depth}`, type: "core/navigation-link", attrs: { label: `链接 ${depth}` } };
+    return depth === last ? [link] : [link, {
+      id: `${prefix}-submenu-${depth + 1}`,
+      type: "core/navigation-submenu",
+      attrs: { label: `子菜单 ${depth + 1}` },
+      children: branch(prefix, depth + 1, last),
+    }];
+  };
+  const { canvas, ui, select } = await setupToolbar(BlockTools, undefined, { v: 1, blocks: [
+    { id: "custom", type: "core/navigation", attrs: { maxNestingLevel: 2 }, children: branch("custom", 0, 3) },
+    { id: "default", type: "core/navigation", children: branch("default", 0, 5) },
+    { id: "zero", type: "core/navigation", attrs: { maxNestingLevel: 0 }, children: branch("zero", 0, 0) },
+  ] });
+  const standalone = createCanvas(document.createElement("div"), {
+    definitions: CORE_BLOCKS, topLevelBlocks: NAVIGATION_ROOT_BLOCKS,
+    tree: { v: 1, blocks: branch("standalone", 0, 5) },
+  });
+  const { view, codec } = canvas;
+  const addSubmenu = __("Navigation.AddSubmenu");
+  try {
+    await select("custom-link-1");
+    expect(namedButton(ui, addSubmenu).disabled).toBe(false);
+    await press(ui, addSubmenu);
+    expect(findById(view.state.doc, "custom-link-1")!.node.type.name).toBe(nodeName("core/navigation-submenu"));
+    await restore(canvas);
+    await select("default-link-4");
+    expect(namedButton(ui, addSubmenu).disabled).toBe(false);
+    for (const id of ["custom-link-2", "default-link-5", "zero-link-0"]) {
+      await select(id);
+      expect(labels(ui)).toContain(__("Common.Link"));
+      expect(namedButton(ui, addSubmenu)).toBeUndefined();
+      expect(addNavigationSubmenu(view.state, view.dispatch)).toBe(false);
+    }
+
+    const submenu = codec.schema.nodes[nodeName("core/navigation-submenu")]!;
+    const link = codec.schema.nodes[nodeName("core/navigation-link")]!;
+    const insertionAt = (id: string) => {
+      const { pos, node } = findById(view.state.doc, id)!;
+      return pos + node.nodeSize - 1;
+    };
+    expect(canInsertAt(view.state, insertionAt("custom-submenu-2"), submenu)).toBe(true);
+    expect(canInsertAt(view.state, insertionAt("custom-submenu-3"), link)).toBe(true);
+    expect(canInsertAt(view.state, insertionAt("custom-submenu-3"), submenu)).toBe(false);
+
+    const rows = buildTree(codec, view.state.doc, new Set(["custom-submenu-1", "custom-submenu-2"]), "custom");
+    const sourceIndex = rows.findIndex((row) => row.id === "custom-link-0");
+    const targetIndex = rows.findIndex((row) => row.id === "custom-link-2");
+    const source = dragSource(rows, sourceIndex, []);
+    const target = rows[targetIndex]!;
+    const drop = dropTarget(view.state, rows, source, {
+      x: (target.depth + 3) * INDENT,
+      y: (targetIndex - 1) * ROW_HEIGHT + ROW_HEIGHT - 4,
+    }, null)!;
+    expect(drop.parentPos).toBe(target.pos);
+    view.dispatch(moveTransaction(view.state, source, drop)!);
+    const converted = findById(view.state.doc, "custom-link-2")!.node;
+    expect(converted.type).toBe(submenu);
+    expect(converted.lastChild!.attrs.id).toBe("custom-link-0");
+
+    for (const depth of [4, 5]) {
+      const { state } = standalone.view;
+      const pos = posOf(standalone, `standalone-link-${depth}`);
+      standalone.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+      expect(addNavigationSubmenu(standalone.view.state)).toBe(depth === 4);
+    }
+  } finally {
+    standalone.destroy();
+    render(null, ui);
+    canvas.destroy();
+  }
 });
 
 

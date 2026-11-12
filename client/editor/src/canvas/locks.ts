@@ -4,6 +4,7 @@ import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { Plugin, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { blockEditingMode, editedSectionId, editingDocument, hasEditingRestrictions, hasExplicitEditingLock, isTemplatePartContentOnly, type EditingContext } from "./editing-mode";
 import { nodeName } from "../schema/schema";
+import { canAddNavigationSubmenuAt } from "./navigation-depth";
 
 export const TEMPLATE_DESIGN_META = "npe.template-design";
 
@@ -84,7 +85,14 @@ export function canRemoveBlock(context: EditingContext, pos: number): boolean {
 }
 
 export function canInsertChildren(context: EditingContext, parentPos: number | null, types?: readonly NodeType[]): boolean {
-  if (parentPos !== null && hasFixedChildren(editingDocument(context).nodeAt(parentPos))) return false;
+  if (parentPos !== null) {
+    const doc = editingDocument(context);
+    const parent = doc.nodeAt(parentPos);
+    if (hasFixedChildren(parent)) return false;
+    const submenu = nodeName("core/navigation-submenu");
+    if (parent?.type.name === submenu && types?.some(type => type.name === submenu) &&
+        !canAddNavigationSubmenuAt(doc, parentPos)) return false;
+  }
   return canInsertByTemplateLock(context, parentPos, types);
 }
 

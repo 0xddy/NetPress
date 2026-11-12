@@ -879,6 +879,7 @@ internal static partial class CoreBlocks
             .Attribute(BlockAttributeDefinition.Text("customOverlayBackgroundColor", defaultValue: null))
             .Attribute(BlockAttributeDefinition.Boolean("hasIcon", defaultValue: true))
             .Attribute(BlockAttributeDefinition.Enum("icon", ["handle", "menu"], defaultValue: "handle"))
+            .Attribute(BlockAttributeDefinition.Number("maxNestingLevel", defaultValue: 5))
             .Attribute(BlockAttributeDefinition.WholeNumber("ref", min: 0))
             .Content(BlockContent.Blocks("core/navigation-link", "core/navigation-submenu", "core/page-list", "core/home-link",
                 "core/buttons", "core/search", "core/social-links", "core/spacer", "core/icon", "core/site-title", "core/site-logo", "core/loginout"))

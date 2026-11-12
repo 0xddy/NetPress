@@ -1914,4 +1914,15 @@
 <p>两站文章、页面、分类模板在 1440／390px 共六对真实编辑流程。桌面三对实测拖入现有子菜单、移回顶层和拖入普通链接。两宽检查原版导航目录上下文操作，另在本站独立菜单画布完成转换、保存和重开。矩阵共 14 次保存 200，所属正文或模板保持原样，匿名页面的两处导航读回同一菜单。另实测跨引用拖动保留唯一来源，复验同一引用内拖动和保存。已记录原版最大层级和内联横转竖的主轴计算差异，后续核验。</p>
 <p>G 盘记录 <code>w156-native-source-sha256.txt</code>、<code>w156-freeze.json</code>、<code>w156-audit-v3.json</code>、<code>w156-audit-drag-wp.json</code> 和 <code>w156-verification.json</code>。</p>
 <p>Debug／Release 构建零警告，两配置各 853 项通过、59 项按条件跳过。编辑器 160 个文件共 1113 项通过。TypeScript、变更文件静态检查、打包、格式、CLI 与宿主健康检查通过。</p>
+<h2 id="navigation-nesting-boundaries">TT5-W157 导航嵌套边界与独立菜单历史</h2>
+<p>基准 <code>c798187e</code>。对照 Docker WordPress 7.1.3／二〇二五 1.5（8096）与本站二〇二五 1.0.28（基线 5432，验收 5433）。核读安装版 <code>navigation/block.json:85–87,109</code> 的默认配置、<code>block-library.js:50174,50249,50408,51070</code> 的祖先计算与插入规则，以及 <code>edit-site.js:54107–54134</code> 的独立菜单根。</p>
+<table><thead><tr><th>范围</th><th>修复与证据</th></tr></thead><tbody>
+<tr><td>W157-A</td><td>区块识别 <code>maxNestingLevel</code>，默认 5。工具栏按当前引用的配置，在到达层级边界时隐藏「添加子菜单」。默认 5、自定义 2 和 0 均核对过；同一共享菜单的另一个引用继续应用它自己的值。</td></tr>
+<tr><td>W157-B</td><td>在层级等于配置值的子菜单中，可拖入已有子菜单；在再下一层中，仍可插入普通链接。保留从列表将普通链接拖成子菜单的路径。已有的六层菜单可以编辑、撤销、重做及发布。</td></tr>
+<tr><td>W157-C</td><td>独立菜单画布用共享菜单相同的正文比较方式。撤销至已保存内容时，属性顺序和空子项的序列化差异不会触发替换事务。其它编辑器的真实草稿变更仍会同步。</td></tr>
+</tbody></table>
+<p>1440／390px 核对两站文章、页面、分类模板和独立菜单共八对入口，原版独立菜单核对目录内的区块树。矩阵合计 14 次保存返回 200。本站独立菜单在两宽通过删除、撤销、重做和重开，保留六层分支，两个共享引用均经匿名访问读回。</p>
+<p>W155 的内联横转竖在 768px 重测文章、页面及分类模板。WordPress 的主轴计算值为 <code>center</code>，本站为 <code>normal</code>。六个自适应高列表首尾余量均为 0，三对列表高度同为 120.06px。固定高度不在此次测量范围。</p>
+<p>Debug／Release 构建零警告。翻译模板仅刷新源码引用行号，定向复验后两配置各 853 项通过、59 项按条件跳过。编辑器 160 个文件共 1114 项通过。TypeScript、变更文件静态检查、打包、格式、CLI 与宿主健康检查通过。</p>
+<p>G 盘记录 <code>w157-native-source-sha256.txt</code>、<code>w157-freeze.json</code>、<code>w157-expanded-wp.json</code>、<code>w157-expanded-np.json</code>、<code>w155-w157-inline-axis.json</code> 和 <code>w157-verification.json</code>。</p>
 </article></main></body></html>
