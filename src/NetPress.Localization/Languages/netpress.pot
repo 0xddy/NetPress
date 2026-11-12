@@ -658,15 +658,16 @@ msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:26
 #: client/editor/src/app/actions.ts:62
-#: client/editor/src/app/navigation-overlays.ts:410
-#: client/editor/src/app/navigation-overlays.ts:414
-#: client/editor/src/app/navigation-overlays.ts:463
-#: client/editor/src/app/navigation-overlays.ts:467
-#: client/editor/src/app/navigation-overlays.ts:476
-#: client/editor/src/app/navigation-overlays.ts:481
-#: client/editor/src/app/navigation-overlays.ts:494
-#: client/editor/src/app/navigation-overlays.ts:497
-#: client/editor/src/app/navigation-overlays.ts:541
+#: client/editor/src/app/canvas/ConflictDialog.tsx:22
+#: client/editor/src/app/navigation-overlays.ts:417
+#: client/editor/src/app/navigation-overlays.ts:421
+#: client/editor/src/app/navigation-overlays.ts:470
+#: client/editor/src/app/navigation-overlays.ts:474
+#: client/editor/src/app/navigation-overlays.ts:483
+#: client/editor/src/app/navigation-overlays.ts:488
+#: client/editor/src/app/navigation-overlays.ts:501
+#: client/editor/src/app/navigation-overlays.ts:504
+#: client/editor/src/app/navigation-overlays.ts:548
 #: client/editor/src/app/secondary/ListViewPanel.tsx:53
 #: client/editor/src/app/sidebar/RegionTab.tsx:70
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:78
@@ -685,8 +686,8 @@ msgstr ""
 #: client/editor/src/navigation-menus.ts:202
 #: client/editor/src/related-discussions.ts:136
 #: client/editor/src/related-discussions.ts:142
-#: client/npui/src/behaviors/site-workspace.ts:312
-#: client/npui/src/behaviors/site-workspace.ts:316
+#: client/npui/src/behaviors/site-workspace.ts:336
+#: client/npui/src/behaviors/site-workspace.ts:342
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:291
 msgid "Actions.SavingFailed"
 msgstr ""
@@ -4786,7 +4787,7 @@ msgid "Common.Buttons"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:70
-#: client/editor/src/app/canvas/ConflictDialog.tsx:63
+#: client/editor/src/app/canvas/ConflictDialog.tsx:84
 #: client/editor/src/app/canvas/CustomFields.tsx:242
 #: client/editor/src/app/notes/NoteForm.tsx:99
 #: client/editor/src/app/notes/NoteForm.tsx:114
@@ -4871,7 +4872,7 @@ msgstr ""
 msgid "Common.Citation"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:22
+#: client/editor/src/app/canvas/ConflictDialog.tsx:33
 #: client/editor/src/app/components/Modal.tsx:117
 #: client/editor/src/app/components/Popover.tsx:260
 #: client/editor/src/app/header/Header.tsx:102
@@ -5340,7 +5341,7 @@ msgstr ""
 #: client/editor/src/canvas/views/classic-block.tsx:223
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:117
 #: client/npui/src/behaviors/site-workspace.ts:253
-#: client/npui/src/behaviors/site-workspace.ts:282
+#: client/npui/src/behaviors/site-workspace.ts:296
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:96
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:189
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:225
@@ -5483,27 +5484,29 @@ msgstr ""
 msgid "Common.Width"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:54
+#: client/editor/src/app/canvas/ConflictDialog.tsx:75
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:75
 msgid "ConflictDialog.CompareTwoVersions"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:69
+#: client/editor/src/app/canvas/ConflictDialog.tsx:35
+#: client/editor/src/app/canvas/ConflictDialog.tsx:90
+#: client/npui/src/behaviors/site-workspace.ts:270
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:83
 msgid "ConflictDialog.Overwrite"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:66
+#: client/editor/src/app/canvas/ConflictDialog.tsx:87
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:82
 msgid "ConflictDialog.Reload"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:46
+#: client/editor/src/app/canvas/ConflictDialog.tsx:67
 msgid "ConflictDialog.ReloadingWillDiscardYourChangesOverwritingWillReplaceTheOther"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:18
-#: client/editor/src/app/canvas/ConflictDialog.tsx:40
+#: client/editor/src/app/canvas/ConflictDialog.tsx:27
+#: client/editor/src/app/canvas/ConflictDialog.tsx:61
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:77
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:21
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:291
@@ -5511,7 +5514,7 @@ msgid "ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"
 msgstr ""
 
 #. {0} 是「对比两个版本」的链接。
-#: client/editor/src/app/canvas/ConflictDialog.tsx:49
+#: client/editor/src/app/canvas/ConflictDialog.tsx:70
 msgid "ConflictDialog.YourVersionHasBeenAutosavedYouCanBeforeDeciding"
 msgstr ""
 
@@ -15430,7 +15433,7 @@ msgstr ""
 msgid "Navigation.OverlayCloseDisplay"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:446
+#: client/editor/src/app/navigation-overlays.ts:453
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:48
 msgid "Navigation.OverlayConflict"
 msgstr ""
@@ -15589,10 +15592,10 @@ msgstr ""
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
 #: client/editor/src/app/mount.ts:454
 #: client/editor/src/app/navigation-overlays.ts:122
-#: client/editor/src/app/navigation-overlays.ts:311
+#: client/editor/src/app/navigation-overlays.ts:318
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:233
-#: client/editor/src/app/workspace-template-part.ts:151
+#: client/editor/src/app/workspace-template-part.ts:159
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
@@ -18332,7 +18335,7 @@ msgstr ""
 #: client/editor/src/app/canvas/CustomFields.tsx:124
 #: client/editor/src/app/post.ts:388
 #: client/editor/src/app/post.ts:454
-#: client/editor/src/app/region.ts:199
+#: client/editor/src/app/region.ts:204
 msgid "Post.SavingFailed"
 msgstr ""
 
@@ -19514,7 +19517,7 @@ msgstr ""
 #: client/editor/src/app/header/SavedState.tsx:30
 #: client/editor/src/app/sidebar/PublishPanel.tsx:195
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:125
-#: client/npui/src/behaviors/site-workspace.ts:282
+#: client/npui/src/behaviors/site-workspace.ts:296
 #: src/NetPress.UI/NpText.cs:17
 msgid "PublishButton.Saving"
 msgstr ""
@@ -20615,7 +20618,7 @@ msgstr ""
 msgid "RefControl.Searching"
 msgstr ""
 
-#: client/editor/src/app/region.ts:223
+#: client/editor/src/app/region.ts:232
 msgid "Region.RegionsCannotBeMovedToTheTrash"
 msgstr ""
 
@@ -24430,14 +24433,14 @@ msgstr ""
 msgid "TemplateWorkbench.FrontPage"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:250
+#: client/editor/src/app/navigation-overlays.ts:257
 msgid "TemplateWorkbench.LinkedHistoryBlocked"
 msgstr ""
 
-#: client/editor/src/app/navigation-overlays.ts:408
+#: client/editor/src/app/navigation-overlays.ts:415
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
-#: client/editor/src/app/workspace-template-part.ts:126
+#: client/editor/src/app/workspace-template-part.ts:124
 #: client/editor/src/revisions/TemplateRevisionView.tsx:63
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""
@@ -24446,13 +24449,23 @@ msgstr ""
 msgid "TemplateWorkbench.OpenCanvas"
 msgstr ""
 
-#: client/editor/src/app/canvas/ConflictDialog.tsx:20
-#: client/editor/src/app/navigation-overlays.ts:414
-#: client/editor/src/app/navigation-overlays.ts:446
-#: client/editor/src/app/navigation-overlays.ts:476
-#: client/editor/src/app/navigation-overlays.ts:518
-#: client/editor/src/app/workspace-template-part.ts:156
+#: client/editor/src/app/canvas/ConflictDialog.tsx:29
+#: client/editor/src/app/navigation-overlays.ts:421
+#: client/editor/src/app/navigation-overlays.ts:453
+#: client/editor/src/app/navigation-overlays.ts:483
+#: client/editor/src/app/navigation-overlays.ts:525
+#: client/editor/src/app/region.ts:206
 msgid "TemplateWorkbench.PartConflict"
+msgstr ""
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx:30
+msgid "TemplateWorkbench.PartOverwrite"
+msgstr ""
+
+#: client/editor/src/app/navigation-overlays.ts:196
+#: client/editor/src/app/region.ts:207
+#: client/editor/src/plugins/props.ts:73
+msgid "TemplateWorkbench.PartUnavailable"
 msgstr ""
 
 #: client/editor/src/app/sidebar/RegionTab.tsx:105

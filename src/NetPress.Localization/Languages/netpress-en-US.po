@@ -27606,6 +27606,16 @@ msgstr "Open block editor"
 msgid "TemplateWorkbench.PartConflict"
 msgstr "This template item changed elsewhere. Your draft has been kept."
 
+#: client/editor/src/app/canvas/ConflictDialog.tsx:30
+msgid "TemplateWorkbench.PartOverwrite"
+msgstr "Overwriting replaces the current template part with your draft."
+
+#: client/editor/src/app/navigation-overlays.ts:196
+#: client/editor/src/app/region.ts:207
+#: client/editor/src/plugins/props.ts:73
+msgid "TemplateWorkbench.PartUnavailable"
+msgstr "Template part has been deleted or is unavailable: {0}"
+
 #: client/editor/src/app/sidebar/RegionTab.tsx:103
 msgid "TemplateWorkbench.ResetTemplate"
 msgstr "Remove customization"

@@ -1,4 +1,4 @@
-import { __, ApiError, apiFetch, createPreviewClient, type BlockTree } from "@netpress/editor-sdk";
+import { __, ApiError, apiFetch, createPreviewClient, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
@@ -189,6 +189,13 @@ export class NavigationOverlays {
             ...(shared && { shared }) });
         this.notify();
         return session;
+      }).catch((error: unknown) => {
+        if (request.signal.aborted) return null;
+        if (error instanceof ApiError && error.status === 404) {
+          this.root.store.canvas.plugins?.preview.invalidate?.();
+          throw new Error(sprintf(__("TemplateWorkbench.PartUnavailable"), name));
+        }
+        throw error;
       }).finally(() => this.partLoads.delete(name));
     this.partLoads.set(name, { request, result });
     return result;

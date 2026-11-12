@@ -5,6 +5,10 @@ export interface WorkspaceChange {
   title(): string;
   dirty(): boolean;
   save(): Promise<boolean>;
+  readonly conflictResolution?: {
+    available(): boolean;
+    overwrite(): Promise<boolean>;
+  };
 }
 
 interface WorkspaceSession {

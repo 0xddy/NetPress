@@ -4,7 +4,9 @@
  * 节点视图（画布里）、检查器（inspector 插槽）、工具栏（toolbar 插槽）都用这一个函数，保证三处看到同一份。
  */
 import {
+  __,
   ServerPreview,
+  sprintf,
   useServerPreview,
   type BlockEditProps,
   type PreviewClient,
@@ -68,7 +70,8 @@ function PreviewOf(props: {
     : state;
   const shown = preview.html === null && preview.error === null && props.initialHtml !== undefined
     ? { ...preview, html: props.initialHtml, loading: false } : preview;
-  return h(ServerPreview, { state: shown, title: props.title, emptyText: props.emptyText });
+  const emptyText = partSlug ? sprintf(__("TemplateWorkbench.PartUnavailable"), partSlug) : props.emptyText;
+  return h(ServerPreview, { state: shown, title: props.title, emptyText });
 }
 
 /** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */

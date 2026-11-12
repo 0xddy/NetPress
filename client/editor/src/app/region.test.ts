@@ -176,6 +176,8 @@ it("新模板可以保存空白画布，后续保存使用服务端版本并保�
   });
   expect(store.get()).toMatchObject({ bodyDirty: true, conflict: true, saving: null });
   expect(readRegionEntityVersion(store.get().record)).toEqual(entityVersion);
+  expect(await store.overwritePart()).toEqual({ ok: false });
+  expect(fetcher).toHaveBeenCalledTimes(3);
   store.clearConflict();
   expect(store.get()).toMatchObject({ bodyDirty: true, conflict: false });
 });
@@ -215,4 +217,116 @@ it("使用已加载的组件版本保存组件，旧区域仍只发送区块树"
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(await legacyStore.save("save")).toMatchObject({ ok: true });
   expect(JSON.parse(String(fetcher.mock.calls[2]?.[1]?.body))).toEqual({ body: draft });
+});
+
+it("站点模板部件冲突后用当前版本覆盖，遇到新冲突或删除时保留草稿", async () => {
+  const region = {
+    ...template,
+    name: "header",
+    label: "页眉",
+    apiPath: "/admin/template-workbench/parts/header",
+    saved: true,
+    partHistory: true,
+  };
+  const endpoint = `${context.apiBase}${region.apiPath}`;
+  const customPart = {
+    ...region,
+    name: "announcement",
+    label: "公告",
+    apiPath: "/admin/template-workbench/parts/announcement",
+  };
+  const customEndpoint = `${context.apiBase}${customPart.apiPath}`;
+  const originalVersion = { id: 27, version: 3 };
+  const remoteVersion = { id: 27, version: 4 };
+  const saved = {
+    body: draft,
+    entityVersion: { id: 28, version: 1 },
+    version: 1,
+    updatedAt: "2026-11-08T03:00:00Z",
+  };
+  const customSaved = { body: empty, entityVersion: { id: 29, version: 1 }, version: 1, updatedAt: null };
+  const firstDraft: BlockTree = {
+    v: 1,
+    blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "覆盖前的草稿" } }],
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({ body: empty, entityVersion: originalVersion, version: 3, updatedAt: null }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(
+      Response.json({ body: empty, entityVersion: remoteVersion, version: 4, updatedAt: null }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(
+      Response.json({ body: empty, entityVersion: null, version: 0, updatedAt: null }),
+    )
+    .mockResolvedValueOnce(Response.json(saved))
+    .mockResolvedValueOnce(Response.json(saved))
+    .mockResolvedValueOnce(Response.json(customSaved))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const initial = await loadRegion(context, region, fetcher);
+  let body = initial.body;
+  const store = createRegionStore({ context, region, initial, getBody: () => body, fetcher });
+  const conflict = { ok: false, message: __("TemplateWorkbench.PartConflict") };
+
+  body = firstDraft;
+  store.markBodyChanged();
+  expect(await store.overwritePart()).toEqual({ ok: false });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(await store.save("save")).toEqual(conflict);
+
+  body = draft;
+  store.markBodyChanged();
+  expect(await store.overwritePart()).toEqual(conflict);
+  expect(store.get()).toMatchObject({ record: initial, bodyDirty: true, conflict: true, saving: null });
+
+  expect(await store.overwritePart()).toEqual({ ok: true, status: "published" });
+  expect(store.current()).toMatchObject(saved);
+  expect(store.get()).toMatchObject({ bodyDirty: false, conflict: false, error: null, saving: null });
+  expect(await loadRegion(context, region, fetcher)).toMatchObject(saved);
+
+  const customInitial = await loadRegion(context, customPart, fetcher);
+  let customBody = customInitial.body;
+  const customStore = createRegionStore({
+    context,
+    region: customPart,
+    initial: customInitial,
+    getBody: () => customBody,
+    fetcher,
+  });
+  customBody = firstDraft;
+  customStore.markBodyChanged();
+  expect(await customStore.save("save")).toEqual(conflict);
+  const message = "模板部件已删除或不可用：announcement";
+  expect(await customStore.overwritePart()).toEqual({ ok: false, message });
+  expect(customStore.get()).toMatchObject({
+    record: customInitial,
+    bodyDirty: true,
+    conflict: false,
+    error: message,
+    saving: null,
+  });
+  expect(await customStore.overwritePart()).toEqual({ ok: false });
+
+  expect(
+    fetcher.mock.calls.map(([url, init]) => ({
+      url,
+      method: init?.method,
+      ...(init?.body !== undefined && { body: JSON.parse(String(init.body)) }),
+    })),
+  ).toEqual([
+    { url: endpoint, method: "GET" },
+    { url: endpoint, method: "PUT", body: { body: firstDraft, entityVersion: originalVersion } },
+    { url: endpoint, method: "GET" },
+    { url: endpoint, method: "PUT", body: { body: draft, entityVersion: remoteVersion } },
+    { url: endpoint, method: "GET" },
+    { url: endpoint, method: "PUT", body: { body: draft, entityVersion: null } },
+    { url: endpoint, method: "GET" },
+    { url: customEndpoint, method: "GET" },
+    { url: customEndpoint, method: "PUT", body: { body: firstDraft, entityVersion: customSaved.entityVersion } },
+    { url: customEndpoint, method: "GET" },
+  ]);
 });

@@ -19,6 +19,7 @@ import { SiteIdentityStore } from "../site-identity";
 import { createAnnouncer } from "../ui/announce";
 import type { RegionInfo, TemplatePartInfo } from "./data";
 import type { NavigationOverlays } from "./navigation-overlays";
+import type { SaveOutcome } from "./post";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
 type Workspace = ReturnType<typeof siteWorkspace>;
@@ -119,16 +120,18 @@ export class WorkspaceTemplatePart {
     });
     const canvas = this.canvas;
     const store = createRegionStore({ context, region, initial, getBody: () => canvas.getTree() });
+    const persist = async (write: () => Promise<SaveOutcome>): Promise<SaveOutcome> => {
+      if (this.hasLinkedChanges) return { ok: false, message: __("TemplateWorkbench.LinkedMove") };
+      if (!flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
+      const result = await write();
+      if (result.ok) canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+      return result;
+    };
     this.post = {
       ...store,
       isDirty: () => store.isDirty() || hasPendingHtml(canvas.view.state),
-      save: async (kind, status) => {
-        if (this.hasLinkedChanges) return { ok: false, message: __("TemplateWorkbench.LinkedMove") };
-        if (!flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
-        const result = await store.save(kind, status);
-        if (result.ok) canvas.view.dispatch(closeHistory(canvas.view.state.tr));
-        return result;
-      },
+      save: (kind, status) => persist(() => store.save(kind, status)),
+      overwritePart: () => persist(store.overwritePart),
     };
     let lastSaved = this.post.get().record;
     this.post.subscribe(() => {
@@ -146,16 +149,20 @@ export class WorkspaceTemplatePart {
       pendingHtml = next;
       notifyWorkspace();
     });
+    const saveWorkspacePart = async (write: () => Promise<SaveOutcome>) => {
+      const result = await write();
+      if (!result.ok && result.message) throw new Error(result.message);
+      return result.ok;
+    };
     registerWorkspaceChange({
       key: key(context, region.apiPath),
       label: __("Navigation.TemplatePart"),
       title: () => this.post.current().title,
       dirty: () => this.post.isDirty() && !this.hasLinkedChanges,
-      save: async () => {
-        const result = await this.post.save("save");
-        if (!result.ok && this.post.get().conflict) throw new Error(__("TemplateWorkbench.PartConflict"));
-        if (!result.ok && result.message) throw new Error(result.message);
-        return result.ok;
+      save: () => saveWorkspacePart(() => this.post.save("save")),
+      conflictResolution: {
+        available: () => this.post.get().conflict && !this.hasLinkedChanges,
+        overwrite: () => saveWorkspacePart(this.post.overwritePart),
       },
     });
   }

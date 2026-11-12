@@ -3,7 +3,7 @@
  * 外面看起来是一条「已发布」的内容（顶栏右上是「保存」、没有「保存草稿」与发布面板），所以实现成与 PostStore 一样的接口。
  * 没在后台存过的区域打开时是主题的缺省内容。
  */
-import { __, ApiError, apiFetch, type BlockTree } from "@netpress/editor-sdk";
+import { __, ApiError, apiFetch, sprintf, type BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 import type { RegionInfo } from "./data";
 import {
@@ -104,6 +104,7 @@ export interface LinkedSaveOutcome extends SaveOutcome {
 
 export interface RegionStore extends PostStore {
   acceptSaved(snapshot: LinkedPartSnapshot, sentBody: BlockTree, title?: string): void;
+  overwritePart(): Promise<SaveOutcome>;
 }
 
 /** 建区域存取（PostStore 接口）。 */
@@ -153,14 +154,15 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
       },
     };
   };
-  const save = async (parts?: readonly LinkedPartWrite[]): Promise<LinkedSaveOutcome> => {
+  const save = async (parts?: readonly LinkedPartWrite[], overwrite = false): Promise<LinkedSaveOutcome> => {
     if (state.saving) return { ok: false };
     set({ saving: "save", error: null });
-    const sent = generation;
     try {
+      const latest = overwrite ? await loadRegion(options.context, options.region, options.fetcher) : state.record;
+      const entityVersion = readRegionEntityVersion(latest);
+      const sent = generation;
       const body = options.getBody();
       const endpoint = `${options.context.apiBase}${options.region.apiPath}`;
-      const entityVersion = readRegionEntityVersion(state.record);
       let json: RegionJson;
       let savedParts: LinkedSaveOutcome["parts"];
       if (parts) {
@@ -179,9 +181,9 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
         });
       }
       const record: RegionRecord = {
-        ...state.record,
-        body: json.body ?? state.record.body,
-        version: json.version ?? state.record.version,
+        ...latest,
+        body: json.body ?? latest.body,
+        version: json.version ?? latest.version,
         updatedAt: json.updatedAt ?? null,
         ...(options.region.versioned && { entityVersion: json.entityVersion ?? null }),
       };
@@ -196,10 +198,15 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
       });
       return { ok: true, status: "published", ...(savedParts ? { parts: savedParts } : {}) };
     } catch (error) {
-      const message = error instanceof Error ? error.message : __("Post.SavingFailed");
       const conflict =
         options.region.versioned === true && error instanceof ApiError && error.status === 409;
-      set({ saving: null, error: message, conflict });
+      const unavailable = options.region.partHistory && error instanceof ApiError && error.status === 404;
+      let message = error instanceof Error ? error.message : __("Post.SavingFailed");
+      if (options.region.partHistory) {
+        if (conflict) message = __("TemplateWorkbench.PartConflict");
+        if (unavailable) message = sprintf(__("TemplateWorkbench.PartUnavailable"), options.region.name);
+      }
+      set({ saving: null, error: message, conflict: conflict || (overwrite && !unavailable) });
       return { ok: false, message };
     }
   };
@@ -218,6 +225,8 @@ export function createRegionStore(options: RegionStoreOptions): RegionStore {
     markFieldsChanged: () => false,
     isDirty: () => state.bodyDirty,
     save: () => save(),
+    overwritePart: () => options.region.partHistory && state.conflict
+      ? save(undefined, true) : Promise.resolve({ ok: false }),
     ...(options.region.versioned ? { saveLinkedTemplate: (parts: readonly LinkedPartWrite[]) => save(parts), prepareLinkedTemplate } : {}),
     trash: () =>
       Promise.resolve({ ok: false, message: __("Region.RegionsCannotBeMovedToTheTrash") }),

@@ -27606,6 +27606,16 @@ msgstr "打开区块编辑器"
 msgid "TemplateWorkbench.PartConflict"
 msgstr "此模板内容已在别处更新。你的草稿已保留。"
 
+#: client/editor/src/app/canvas/ConflictDialog.tsx:30
+msgid "TemplateWorkbench.PartOverwrite"
+msgstr "覆盖会用你的草稿替换当前的模板部件。"
+
+#: client/editor/src/app/navigation-overlays.ts:196
+#: client/editor/src/app/region.ts:207
+#: client/editor/src/plugins/props.ts:73
+msgid "TemplateWorkbench.PartUnavailable"
+msgstr "模板部件已删除或不可用：{0}"
+
 #: client/editor/src/app/sidebar/RegionTab.tsx:103
 msgid "TemplateWorkbench.ResetTemplate"
 msgstr "移除自定义模板"

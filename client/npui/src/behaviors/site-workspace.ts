@@ -266,7 +266,15 @@ function showReview(): void {
       ),
     );
     body.append(row);
-    return { change, row, input };
+    const overwrite = change.conflictResolution
+      ? make("button", "np-btn np-btn--sm np-btn--danger-quiet", __("ConflictDialog.Overwrite"))
+      : null;
+    if (overwrite) {
+      overwrite.type = "button";
+      overwrite.hidden = true;
+      body.append(overwrite);
+    }
+    return { change, row, input, overwrite, failure: null as string | null };
   });
   const error = make("p", "np-inline-alert np-inline-alert--danger");
   error.setAttribute("role", "alert");
@@ -276,7 +284,13 @@ function showReview(): void {
   document.body.append(dialog);
 
   const sync = () => {
-    for (const item of rows) item.input.disabled = writing;
+    for (const item of rows) {
+      item.input.disabled = writing;
+      if (item.overwrite) {
+        item.overwrite.disabled = writing;
+        item.overwrite.hidden = !item.failure || !item.change.conflictResolution?.available();
+      }
+    }
     cancel.disabled = writing;
     save.disabled = writing || !rows.some(({ change, input }) => input.checked && change.dirty());
     save.textContent = writing ? __("PublishButton.Saving") : __("Common.Save");
@@ -299,34 +313,48 @@ function showReview(): void {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (writing || save.disabled) return;
-    void (async () => {
-      writing = true;
-      error.remove();
+    for (const item of rows) item.failure = null;
+    void writeChanges(rows.filter(({ input, change }) => input.checked && change.dirty()));
+  });
+  for (const item of rows) {
+    item.overwrite?.addEventListener("click", () => {
+      if (!writing && item.change.conflictResolution?.available()) void writeChanges([item], true);
+    });
+  }
+  async function writeChanges(selected: typeof rows, overwrite = false): Promise<void> {
+    writing = true;
+    error.remove();
+    sync();
+    updateControls();
+    try {
+      for (const item of selected) {
+        const { change } = item;
+        if (!change.dirty()) continue;
+        item.failure = null;
+        try {
+          const saved = overwrite ? await change.conflictResolution?.overwrite() : await change.save();
+          if (!saved) throw new Error(__("Actions.SavingFailed"));
+          if (!change.dirty()) {
+            item.row.remove();
+            item.overwrite?.remove();
+          }
+        } catch (reason) {
+          item.failure = `${change.title()} · ${reason instanceof Error ? reason.message : __("Actions.SavingFailed")}`;
+        }
+      }
+      const failures = rows.flatMap(({ failure }) => failure ? [failure] : []);
+      if (failures.length) {
+        error.textContent = failures.join("\n");
+        body.append(error);
+      } else if (!overwrite || !rows.some(({ change }) => change.dirty())) dialog.close();
+    } finally {
+      writing = false;
       sync();
       updateControls();
-      const failures: string[] = [];
-      try {
-        for (const { change, input, row } of rows) {
-          if (!input.checked || !change.dirty()) continue;
-          try {
-            if (!(await change.save())) throw new Error(__("Actions.SavingFailed"));
-            if (!change.dirty()) row.remove();
-          } catch (reason) {
-            failures.push(
-              `${change.title()} · ${reason instanceof Error ? reason.message : __("Actions.SavingFailed")}`,
-            );
-          }
-        }
-        if (failures.length) {
-          error.textContent = failures.join("\n");
-          body.append(error);
-        } else dialog.close();
-      } finally {
-        writing = false;
-        sync();
-        updateControls();
+      if (overwrite && dialog.open && !dialog.contains(document.activeElement)) {
+        (save.disabled ? cancel : save).focus();
       }
-    })();
-  });
+    }
+  }
   dialog.showModal();
 }
