@@ -101,6 +101,13 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
 body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}
+/* 独立正文画布的全幅块跨过画布留白。约束组为内部正文重新承接留白。 */
+body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + 2 * var(--npe-root-padding))}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-inline:var(--npe-root-padding)}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull{
+	--np-parent-padding-left:var(--npe-root-padding);
+	--np-parent-padding-right:var(--npe-root-padding);
+}
 .npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
 .npe-doc .np-block-table>figcaption{color:inherit}
 .npe-doc code:where(:not(.np-block-code code)){margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}
