@@ -14,6 +14,10 @@ import { finiteBlocked } from "./finite";
 import { safeAddress } from "./figure-html";
 import { blockEditingMode } from "./editing-mode";
 
+export const FILE_PREVIEW_HEIGHT = 600;
+export const FILE_PREVIEW_MIN_HEIGHT = 200;
+export const FILE_PREVIEW_MAX_HEIGHT = 2000;
+
 /** 相同数字附件 ID 在不同媒体服务中不代表同一附件。 */
 export const fileMedia = new WeakMap<MediaService, Map<number, MediaInfo>>();
 export const fileMediaScopes = new WeakMap<object, MediaService>();
@@ -54,7 +58,7 @@ export function replaceFile(view: EditorView, original: Node, info: MediaInfo | 
   return fileUpdate(original.attrs.id, { href: info?.url ?? null, media: info?.id ?? null,
     fileId: info ? `wp-block-file--media-${found.node.attrs.id}` : null, textLinkHref: info?.url ?? null,
     displayPreview: pdf ? found.node.attrs.displayPreview ?? true : null,
-    previewHeight: pdf ? found.node.attrs.previewHeight ?? 600 : null }, info?.title ?? "")(view.state, view.dispatch, view);
+    previewHeight: pdf ? found.node.attrs.previewHeight ?? FILE_PREVIEW_HEIGHT : null }, info?.title ?? "")(view.state, view.dispatch, view);
 }
 /** 上传期间不写临时地址；返回后重核身份、来源及选区。 */
 const pendingChoices = new WeakMap<EditorView, Map<string, number>>();

@@ -786,6 +786,7 @@ export const sourceMessages: Record<string, string> = {
   "FileBlock.Missing": "\u627E\u4E0D\u5230\u6B64\u6587\u4EF6\uFF0C\u53EF\u80FD\u5DF2\u88AB\u5220\u9664\u3002",
   "FileBlock.NewTab": "\u5728\u65B0\u7A97\u53E3\u6253\u5F00",
   "FileBlock.PdfSettings": "PDF \u8BBE\u7F6E",
+  "FileBlock.PreviewLabel": "\u6240\u9009 PDF \u6587\u4EF6\u7684\u5D4C\u5165\u9884\u89C8\u3002",
   "FileBlock.ShowDownload": "\u663E\u793A\u4E0B\u8F7D\u6309\u94AE",
   "FileBlock.ShowEmbed": "\u663E\u793A\u5185\u8054\u5D4C\u5165",
   "FileBlock.Title": "\u6587\u4EF6",

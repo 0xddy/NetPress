@@ -26422,6 +26422,14 @@ msgstr "Show inline embed"
 msgid "FileBlock.EmbedHelp"
 msgstr "Note: Most phone and tablet browsers won't display embedded PDFs."
 
+#: src/NetPress.Blocks/Core/FileBlock.cs:38
+msgid "FileBlock.EmbedOf"
+msgstr "Embed of {0}."
+
+#: client/editor/src/canvas/views/file.ts:231
+msgid "FileBlock.PreviewLabel"
+msgstr "Embed of the selected PDF file."
+
 #: client/editor/src/canvas/views/file.ts:122
 #: client/editor/src/inspector/FileSettingsPanel.tsx:32
 #: client/editor/src/inspector/FileSettingsPanel.tsx:34

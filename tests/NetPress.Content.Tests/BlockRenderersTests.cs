@@ -1125,6 +1125,8 @@ public sealed class CoreBlockRendererHtmlTests
             Assert.Equal("/one.pdf", preview.GetAttribute("data"));
             Assert.Equal("application/pdf", preview.GetAttribute("type"));
             Assert.Contains("height:720px", preview.GetAttribute("style"), StringComparison.Ordinal);
+            Assert.True(preview.HasAttribute("hidden"));
+            Assert.Contains(name.TextContent, preview.GetAttribute("aria-label"), StringComparison.Ordinal);
             Assert.Null(roots[1].QuerySelector("object"));
         });
         foreach (var variant in new[] { "empty-label", "hidden", "empty-name", "minimum-preview", "unsafe-link" })

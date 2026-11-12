@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Localization;
 using NetPress.Media;
 
 namespace NetPress.Blocks;
@@ -33,9 +34,12 @@ public sealed partial class FileBlock : BlockRenderer
             var height = block.Attrs is { ValueKind: System.Text.Json.JsonValueKind.Object } attrs &&
                 attrs.TryGetProperty("previewHeight", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.Number &&
                 value.TryGetDouble(out var storedHeight) && double.IsFinite(storedHeight) && storedHeight >= 0 ? storedHeight : 600;
-            output.Append("<object class=\"wp-block-file__embed\" data-np-file-preview data=\"").Append(Html.Escape(href))
+            var label = name.Length > 0
+                ? PostData.Translator(context.Services)[I18n.Mark("FileBlock.EmbedOf"), PlainText(name)].Value
+                : "PDF embed";
+            output.Append("<object class=\"wp-block-file__embed\" data-np-file-preview hidden data=\"").Append(Html.Escape(href))
                 .Append("\" type=\"application/pdf\" style=\"width:100%;height:").Append(height.ToString(CultureInfo.InvariantCulture))
-                .Append("px\" aria-label=\"").Append(Html.Escape(name.Length > 0 ? PlainText(name) : "PDF embed")).Append("\"></object>");
+                .Append("px\" aria-label=\"").Append(Html.Escape(label)).Append("\"></object>");
         }
         if (name.Length > 0)
         {

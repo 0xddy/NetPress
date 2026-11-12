@@ -9195,7 +9195,7 @@ msgstr ""
 msgid "FieldPanel.TheFieldHasTheTypeWhichHasNoEditorSo"
 msgstr ""
 
-#: client/editor/src/canvas/file.ts:81
+#: client/editor/src/canvas/file.ts:85
 msgid "FileBlock.AddText"
 msgstr ""
 
@@ -9213,7 +9213,7 @@ msgstr ""
 msgid "FileBlock.Download"
 msgstr ""
 
-#: client/editor/src/canvas/views/file.ts:96
+#: client/editor/src/canvas/views/file.ts:210
 msgid "FileBlock.DropFile"
 msgstr ""
 
@@ -9221,7 +9221,11 @@ msgstr ""
 msgid "FileBlock.EmbedHelp"
 msgstr ""
 
-#: client/editor/src/canvas/views/file.ts:122
+#: src/NetPress.Blocks/Core/FileBlock.cs:38
+msgid "FileBlock.EmbedOf"
+msgstr ""
+
+#: client/editor/src/canvas/views/file.ts:132
 #: client/editor/src/inspector/FileSettingsPanel.tsx:32
 #: client/editor/src/inspector/FileSettingsPanel.tsx:34
 #: client/editor/src/inspector/FileSettingsPanel.tsx:35
@@ -9238,7 +9242,7 @@ msgstr ""
 msgid "FileBlock.MediaFile"
 msgstr ""
 
-#: client/editor/src/canvas/views/file.ts:112
+#: client/editor/src/canvas/views/file.ts:226
 msgid "FileBlock.Missing"
 msgstr ""
 
@@ -9252,6 +9256,10 @@ msgstr ""
 msgid "FileBlock.PdfSettings"
 msgstr ""
 
+#: client/editor/src/canvas/views/file.ts:231
+msgid "FileBlock.PreviewLabel"
+msgstr ""
+
 #: client/editor/src/inspector/FileSettingsPanel.tsx:40
 #: client/editor/src/inspector/FileSettingsPanel.tsx:45
 msgid "FileBlock.ShowDownload"
@@ -9262,13 +9270,13 @@ msgstr ""
 msgid "FileBlock.ShowEmbed"
 msgstr ""
 
-#: client/editor/src/canvas/views/file.ts:94
+#: client/editor/src/canvas/views/file.ts:208
 #: client/editor/src/schema/definitions.ts:855
 #: src/NetPress.Blocks/Core/CoreBlocks.File.cs:8
 msgid "FileBlock.Title"
 msgstr ""
 
-#: client/editor/src/canvas/file.ts:81
+#: client/editor/src/canvas/file.ts:85
 msgid "FileBlock.WriteName"
 msgstr ""
 
@@ -9307,7 +9315,7 @@ msgstr ""
 msgid "Fileeditor.Warnings"
 msgstr ""
 
-#: client/editor/src/canvas/file.ts:70
+#: client/editor/src/canvas/file.ts:74
 #: client/editor/src/canvas/files.ts:97
 #: client/editor/src/canvas/files.ts:217
 #: client/editor/src/canvas/views/cover.ts:490
@@ -9930,7 +9938,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:218
 #: client/editor/src/canvas/views/cover.ts:391
-#: client/editor/src/canvas/views/file.ts:98
+#: client/editor/src/canvas/views/file.ts:212
 #: client/editor/src/canvas/views/gallery.ts:212
 #: client/editor/src/canvas/views/gallery.ts:279
 #: client/editor/src/canvas/views/media-text.ts:200
@@ -14507,7 +14515,7 @@ msgid "Mediapicker.MediaFile"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:226
-#: client/editor/src/canvas/views/file.ts:104
+#: client/editor/src/canvas/views/file.ts:218
 #: client/editor/src/canvas/views/gallery.ts:215
 #: client/editor/src/canvas/views/playlist.ts:175
 #: client/editor/src/canvas/views/playlist.ts:382

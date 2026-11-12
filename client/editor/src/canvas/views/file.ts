@@ -4,14 +4,24 @@ import type { BlockDefinition } from "../../schema/definitions";
 import { NodeSelection } from "prosemirror-state";
 import type { Node } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { chooseFile, FILE_REPLACE_KEYS, fileWritable, fileUpdate, rememberFileMedia } from "../file";
+import {
+  chooseFile, FILE_PREVIEW_HEIGHT, FILE_PREVIEW_MAX_HEIGHT, FILE_PREVIEW_MIN_HEIGHT, FILE_REPLACE_KEYS,
+  fileWritable, fileUpdate, rememberFileMedia,
+} from "../file";
+import { blockTarget } from "../blocks";
 import { safeAddress } from "../figure-html";
 import { wrapperAttrs } from "../../schema/supports";
 import type { ViewContext } from "./types";
 import { alignMediaView, el, fileInput, placeholderBox, notice, selectOnMouseDown, uploadingOverlay } from "./chrome";
 import "./file.css";
+import "./image-resize.css";
 
 const RESIZE_KEYS = ["previewHeight"] as const;
+const PREVIEW_GRID = 10;
+
+function visibleHeight(value: number): number {
+  return Math.max(FILE_PREVIEW_MIN_HEIGHT, Math.min(FILE_PREVIEW_MAX_HEIGHT, value));
+}
 
 export class FileView implements NodeView {
   readonly dom = el("div", "wp-block-file npe-file");
@@ -22,7 +32,10 @@ export class FileView implements NodeView {
   private checked: number | null = null;
   private missing = false;
   private dead = false;
-  private resizeAbort: AbortController | null = null;
+  private previewFrame: HTMLDivElement | null = null;
+  private resizeHandle: HTMLButtonElement | null = null;
+  private cancelResize: (() => void) | null = null;
+  private wrapperClasses: string[] = [];
   private controls = { upload: false, pick: false, resize: false };
   private readonly editabilityObserver = new MutationObserver(() => this.refreshControls());
 
@@ -42,15 +55,21 @@ export class FileView implements NodeView {
   }
   update(node: Node): boolean {
     if (node.type !== this.node.type || node.attrs.id !== this.node.attrs.id) return false;
-    const changed = node.attrs !== this.node.attrs;
-    if (node.attrs.media !== this.node.attrs.media) this.missing = false;
+    const previous = this.node.attrs;
+    const changed = node.attrs !== previous;
+    const samePreview = this.previewFrame && node.attrs.media === previous.media &&
+      node.attrs.href === previous.href && node.attrs.displayPreview === previous.displayPreview;
+    if (node.attrs.media !== previous.media || node.attrs.href !== previous.href) this.missing = false;
     this.node = node;
-    if (changed) {
-      this.refreshAppearance();
+    if (changed) this.refreshAppearance();
+    if (changed && !samePreview) {
       this.refresh();
     } else {
+      if (samePreview && node.attrs.previewHeight !== previous.previewHeight) {
+        this.cancelResize?.();
+        this.paintHeight(this.storedHeight);
+      }
       this.refreshControls();
-      this.chrome.querySelector("object")?.setAttribute("aria-label", node.firstChild?.textContent || "PDF embed");
     }
     return true;
   }
@@ -69,23 +88,118 @@ export class FileView implements NodeView {
   }
   private readonly refreshControls = (): void => {
     if (this.dead || this.view.isDestroyed) return;
+    this.dom.toggleAttribute("data-npe-file-editable", this.view.editable);
     const next = this.availableControls();
-    if (next.upload !== this.controls.upload || next.pick !== this.controls.pick || next.resize !== this.controls.resize)
-      this.refresh(next);
+    if (next.upload === this.controls.upload && next.pick === this.controls.pick && next.resize === this.controls.resize) return;
+    if (!this.previewFrame) { this.refresh(next); return; }
+    this.controls = next;
+    this.updateResizeHandle();
   };
   private refreshAppearance(): void {
+    this.dom.toggleAttribute("data-npe-file-editable", this.view.editable);
     alignMediaView(this.dom, this.node.attrs.align);
     const definition = this.definition;
     if (definition) {
       const attrs = wrapperAttrs(definition, this.node.attrs);
-      this.dom.className = `wp-block-file npe-file ${attrs.class ?? ""}`;
+      this.dom.classList.remove(...this.wrapperClasses);
+      this.wrapperClasses = attrs.class?.split(/\s+/).filter(Boolean) ?? [];
+      this.dom.classList.add(...this.wrapperClasses);
       this.dom.style.cssText = attrs.style ?? "";
     }
   }
+  private get storedHeight(): number {
+    return this.node.attrs.previewHeight ?? FILE_PREVIEW_HEIGHT;
+  }
+  private paintHeight(height: number): void {
+    const bounded = visibleHeight(height);
+    if (this.previewFrame) this.previewFrame.style.height = `${bounded}px`;
+    this.resizeHandle?.setAttribute("aria-valuenow", String(bounded));
+  }
+  private updateResizeHandle(): void {
+    const frame = this.previewFrame;
+    if (!frame) return;
+    if (!this.controls.resize) {
+      this.cancelResize?.();
+      this.resizeHandle?.remove();
+      this.resizeHandle = null;
+      return;
+    }
+    if (this.resizeHandle) return;
+    const handle = el("button", "npe-file__resize npe-image-resize__handle npe-image-resize__handle--bottom");
+    this.resizeHandle = handle;
+    handle.type = "button";
+    handle.setAttribute("role", "slider");
+    handle.setAttribute("aria-label", __("FileBlock.Height"));
+    handle.setAttribute("aria-orientation", "vertical");
+    handle.setAttribute("aria-valuemin", String(FILE_PREVIEW_MIN_HEIGHT));
+    handle.setAttribute("aria-valuemax", String(FILE_PREVIEW_MAX_HEIGHT));
+    frame.append(handle);
+    this.paintHeight(this.storedHeight);
+    const writable = () => frame === this.previewFrame && this.resizeHandle === handle && !this.dead &&
+      blockTarget(this.view.state)?.node.attrs.id === this.node.attrs.id &&
+      fileWritable(this.view, this.node, RESIZE_KEYS, true);
+    const commit = (height: number) => {
+      if (!writable() || height === this.storedHeight) return;
+      fileUpdate(this.node.attrs.id, { previewHeight: height })(this.view.state, this.view.dispatch, this.view);
+    };
+    handle.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || event.isPrimary === false || !writable()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelResize?.();
+      const { pointerId, clientY } = event;
+      const initial = this.storedHeight;
+      const displayed = visibleHeight(initial);
+      const controller = new AbortController();
+      const options = { signal: controller.signal };
+      const win = frame.ownerDocument.defaultView;
+      handle.setPointerCapture(pointerId);
+      const projected = (next: PointerEvent) => next.clientY === clientY ? displayed :
+        visibleHeight(Math.round((displayed + next.clientY - clientY) / PREVIEW_GRID) * PREVIEW_GRID);
+      const stop = () => {
+        this.cancelResize = null;
+        controller.abort();
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        this.paintHeight(this.storedHeight);
+      };
+      const cancel = (next: PointerEvent) => { if (next.pointerId === pointerId) stop(); };
+      this.cancelResize = stop;
+      handle.addEventListener("pointermove", next => {
+        if (next.pointerId !== pointerId) return;
+        if (!writable()) { stop(); return; }
+        this.paintHeight(projected(next));
+      }, options);
+      handle.addEventListener("pointerup", next => {
+        if (next.pointerId !== pointerId) return;
+        const height = projected(next);
+        stop();
+        // 旧文档的值可超出画布限高，原版提交实际拖动产生的差量。
+        if (height !== displayed) commit(Math.trunc(initial + height - displayed));
+      }, options);
+      handle.addEventListener("pointercancel", cancel, options);
+      handle.addEventListener("lostpointercapture", cancel, options);
+      win?.addEventListener("blur", stop, options);
+      win?.addEventListener("keydown", key => {
+        if (key.key !== "Escape") return;
+        key.preventDefault();
+        key.stopPropagation();
+        stop();
+      }, { ...options, capture: true });
+    });
+    handle.addEventListener("keydown", event => {
+      if (!writable() || this.cancelResize || !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = (event.key === "ArrowUp" ? -1 : 1) * PREVIEW_GRID * (event.shiftKey ? 10 : 1);
+      commit(event.key === "Home" ? FILE_PREVIEW_MIN_HEIGHT : event.key === "End" ? FILE_PREVIEW_MAX_HEIGHT :
+        visibleHeight(visibleHeight(this.storedHeight) + delta));
+    });
+  }
   private refresh(controls = this.availableControls()): void {
     this.controls = controls;
-    this.resizeAbort?.abort();
-    this.resizeAbort = null;
+    this.cancelResize?.();
+    this.previewFrame = null;
+    this.resizeHandle = null;
     this.chrome.replaceChildren();
     const href = this.node.attrs.href;
     this.contentDOM.hidden = !href;
@@ -111,36 +225,14 @@ export class FileView implements NodeView {
     else if (typeof href === "string" && href.startsWith("blob:")) this.chrome.append(uploadingOverlay());
     else if (this.missing) this.chrome.append(notice({ tone: "warning", text: __("FileBlock.Missing"), actions: [] }));
     else if (this.node.attrs.displayPreview === true && supportsPdf() && safeAddress(href)) {
+      this.previewFrame = el("div", "npe-file__preview-frame");
       const preview = el("object", "wp-block-file__embed");
       preview.type = "application/pdf"; preview.data = href;
-      preview.style.width = "100%"; preview.style.height = `${this.node.attrs.previewHeight ?? 600}px`;
-      preview.setAttribute("aria-label", this.node.firstChild?.textContent || "PDF embed");
-      preview.setAttribute("inert", "");
-      this.chrome.append(preview);
-      if (controls.resize) {
-        const handle = el("button", "npe-file__resize");
-        handle.type = "button"; handle.setAttribute("aria-label", __("FileBlock.Height"));
-        handle.addEventListener("pointerdown", event => {
-          if (event.button !== 0 || !fileWritable(this.view, this.node, RESIZE_KEYS, true)) return;
-          event.preventDefault();
-          this.select();
-          this.resizeAbort?.abort(); const controller = new AbortController(); this.resizeAbort = controller;
-          const start = event.clientY; const original = this.node;
-          const height = original.attrs.previewHeight ?? 600; let next = height;
-          window.addEventListener("pointermove", move => {
-            const snapped = Math.round((height + move.clientY - start) / 10) * 10;
-            next = Math.max(200, Math.min(2000, snapped));
-            preview.style.height = `${next}px`;
-          }, { signal: controller.signal });
-          window.addEventListener("pointerup", () => {
-            controller.abort();
-            if (!this.dead && this.node.attrs.href === original.attrs.href && this.node.attrs.previewHeight === original.attrs.previewHeight) fileUpdate(original.attrs.id, { previewHeight: next })(this.view.state, this.view.dispatch, this.view);
-            this.refresh();
-          }, { once: true, signal: controller.signal });
-          window.addEventListener("pointercancel", () => { controller.abort(); if (!this.dead) this.refresh(); }, { once: true, signal: controller.signal });
-        });
-        this.chrome.append(handle);
-      }
+      preview.setAttribute("aria-label", __("FileBlock.PreviewLabel"));
+      this.previewFrame.append(preview, el("div", "npe-file__preview-mask"));
+      this.chrome.append(this.previewFrame);
+      this.paintHeight(this.storedHeight);
+      this.updateResizeHandle();
     }
     const media = this.node.attrs.media;
     if (typeof media === "number" && media > 0 && this.checked !== media) {
@@ -157,7 +249,7 @@ export class FileView implements NodeView {
             if (pos !== undefined) this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, href: info.url }).setMeta("addToHistory", false));
           }
         }
-        this.refresh();
+        if (this.missing) this.refresh();
       }).catch(() => { /* 媒体服务失败不抹除已有链接。 */ });
     }
   }
@@ -167,7 +259,7 @@ export class FileView implements NodeView {
     this.dead = true;
     this.editabilityObserver.disconnect();
     this.context.media.changes?.removeEventListener("change", this.refreshControls);
-    this.resizeAbort?.abort();
+    this.cancelResize?.();
   }
 }
 /** 与公开文件预览采用相同的移动设备检测。 */

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -89,6 +90,13 @@ internal static partial class FileTransfer
             return (attrs.ToJsonString(), "");
         foreach (var field in new[] { "fileId", "fileName", "textLinkHref", "textLinkTarget", "downloadButtonText" })
             attrs.Remove(field);
+        if (shell.QuerySelector("object[data-np-file-preview]") is { } preview)
+        {
+            // 原生保存标记存放文件名。隐藏状态及翻译后的预览标签由访客渲染阶段添加。
+            var savedName = shell.QuerySelector("a:not([download])")?.InnerHtml;
+            preview.RemoveAttribute("hidden");
+            preview.SetAttribute("aria-label", string.IsNullOrEmpty(savedName) ? "PDF embed" : WebUtility.HtmlDecode(savedName));
+        }
         foreach (var element in shell.QuerySelectorAll("*").Prepend(shell))
         {
             foreach (var attribute in element.Attributes.Where(static attribute => attribute.Name.StartsWith("data-np-", StringComparison.Ordinal)).ToArray())

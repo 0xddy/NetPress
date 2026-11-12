@@ -275,7 +275,8 @@ describe("文件拖入 / 粘贴上传", () => {
   });
 
   it("插入新图片块并上传：成功后写进媒体 ID、地址与尺寸", async () => {
-    const { canvas, view, said, media } = setup();
+    const pdf = mediaInfo(1002, { url: "/media/guide.pdf", mimeType: "application/pdf" });
+    const { canvas, view, said, media } = setup(fakeMediaService({ items: { [pdf.id]: pdf } }));
     expect(insertUploads(view, [png()], undefined, { media, announce: (t) => said.push(t) })).toBe(
       true,
     );
@@ -308,13 +309,19 @@ describe("文件拖入 / 粘贴上传", () => {
     const currentFile = () => view.state.doc.child(2);
     const paint = async () => { await act(() => { render(h(FileSettingsPanel, { store, node: currentFile(), prefix: "file-ui" }), panel); }); };
     try {
+      const preview = view.dom.querySelector(".npe-file__preview-frame object")!;
+      expect(preview.getAttribute("aria-label")).toBe(__("FileBlock.PreviewLabel"));
+      expect(preview.hasAttribute("inert")).toBe(false);
       fileUpdate(stableId, { previewHeight: 2600.5 })(view.state, view.dispatch, view);
       await paint();
+      expect(view.dom.querySelector(".npe-file__preview-frame object")).toBe(preview);
+      expect(preview.parentElement!.style.height).toBe("2000px");
       const slider = panel.querySelector<HTMLInputElement>('input[type="range"]')!;
       const number = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
       expect([slider.min, slider.max, number.min, number.max, number.value]).toEqual(["200", "2600.5", "200", "2600.5", "2600.5"]);
       await act(() => { number.value = "301.7"; number.dispatchEvent(new Event("input", { bubbles: true })); });
       expect(currentFile().attrs.previewHeight).toBe(301);
+      expect(preview.parentElement!.style.height).toBe("301px");
       expect(undo(view.state, view.dispatch)).toBe(true);
       expect(currentFile().attrs.previewHeight).toBe(2600.5);
       expect(redo(view.state, view.dispatch)).toBe(true);

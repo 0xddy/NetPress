@@ -26422,6 +26422,14 @@ msgstr "显示内联嵌入"
 msgid "FileBlock.EmbedHelp"
 msgstr "注意：大多数手机和平板电脑浏览器不会显示嵌入式 PDF。"
 
+#: src/NetPress.Blocks/Core/FileBlock.cs:38
+msgid "FileBlock.EmbedOf"
+msgstr "“{0}”的嵌入预览。"
+
+#: client/editor/src/canvas/views/file.ts:231
+msgid "FileBlock.PreviewLabel"
+msgstr "所选 PDF 文件的嵌入预览。"
+
 #: client/editor/src/canvas/views/file.ts:122
 #: client/editor/src/inspector/FileSettingsPanel.tsx:32
 #: client/editor/src/inspector/FileSettingsPanel.tsx:34

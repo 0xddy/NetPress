@@ -1105,7 +1105,7 @@ public sealed class TransferTests
         var tree = new BlockTree
         {
             Blocks = [details, accordion, tabs, Make("details"), Make("accordion"), Make("tabs"), file,
-            Make("file", """{"href":"/manual.pdf","fileName":"PDF<em>说明</em>","downloadButtonText":"","displayPreview":true,"previewHeight":720}"""),
+            Make("file", """{"href":"/manual.pdf","fileName":"PDF &amp; <em>说明</em>","downloadButtonText":"","displayPreview":true,"previewHeight":720}"""),
             Make("file", """{"href":"/hidden.zip","fileName":"隐藏下载","showDownloadButton":false,"displayPreview":false}"""),
             Make("file", """{"href":"/nameless.zip","fileName":"","fileId":"unused-name"}""") ]
         };
@@ -1136,6 +1136,7 @@ public sealed class TransferTests
             Assert.Equal("group", document.QuerySelector("#authored-accordion")!.GetAttribute("role"));
             Assert.Equal(2, document.QuerySelectorAll("section[role=tabpanel][tabindex='0']").Length);
             Assert.NotNull(document.QuerySelector("#authored-panel"));
+            Assert.Equal("PDF & <em>说明</em>", document.QuerySelector("object[data='/manual.pdf']")!.GetAttribute("aria-label"));
             foreach (var element in document.QuerySelectorAll("*"))
             {
                 Assert.DoesNotContain(element.Attributes, attribute => attribute.Name.StartsWith("data-np-", StringComparison.Ordinal) || attribute.Name.StartsWith("data-wp-", StringComparison.Ordinal));
