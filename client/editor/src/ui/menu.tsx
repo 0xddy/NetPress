@@ -22,7 +22,9 @@ export interface MenuItem {
   readonly disabled?: boolean;
   /** 右侧的小字说明。 */
   readonly hint?: string;
-  readonly onSelect?: () => void;
+  readonly onSelect?: ((trigger?: HTMLElement, close?: () => void) => void) | undefined;
+  readonly closeOnSelect?: boolean | undefined;
+  readonly hasPopup?: "dialog" | undefined;
 }
 
 /** 分隔线。 */
@@ -77,6 +79,7 @@ export function DropMenu(props: DropMenuProps) {
     );
     first?.focus();
     const onDown = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(".npe-c-modal")) return;
       if (!root.current?.contains(event.target as Node)) close("canvas");
     };
     document.addEventListener("mousedown", onDown, true);
@@ -117,10 +120,10 @@ export function DropMenu(props: DropMenuProps) {
     event.stopPropagation();
   };
 
-  const select = (item: MenuItem) => {
+  const select = (item: MenuItem, trigger: HTMLElement) => {
     if (item.disabled) return;
-    close("canvas");
-    item.onSelect?.();
+    if (item.closeOnSelect !== false) close("canvas");
+    item.onSelect?.(trigger, () => close("canvas"));
   };
 
   return (
@@ -164,13 +167,14 @@ export function DropMenu(props: DropMenuProps) {
                 role={radio ? "menuitemradio" : "menuitem"}
                 aria-checked={radio ? item.checked : undefined}
                 aria-disabled={item.disabled ? true : undefined}
+                aria-haspopup={item.hasPopup}
                 tabIndex={-1}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => select(item)}
+                onClick={event => select(item, event.currentTarget)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    select(item);
+                    select(item, event.currentTarget);
                   }
                 }}
               >

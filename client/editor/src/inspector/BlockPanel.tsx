@@ -880,7 +880,7 @@ export function BlockPanel({
         {definition.name === "core/post-template" && autoInspector && <PostTemplatePanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {FINITE_NAMES.includes(definition.name) && autoInspector && ((!accordionSidebar && !detailsSidebar) || tab === "settings") && <FiniteSettingsPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/html" && autoInspector && <HtmlSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
-        {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
+        {definition.name === "core/pattern-ref" && autoInspector && <PatternRefPanel key={prefix} store={store} node={node} prefix={prefix} />}
         {definition.name === "core/table" && autoInspector && <TableSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {["core/columns", "core/column"].includes(definition.name) && autoInspector && <ColumnsSettingsPanel key={prefix} store={store} node={node} definition={definition} prefix={prefix} announce={announce} />}
         {definition.name === "core/post-terms" && autoInspector && (

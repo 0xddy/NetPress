@@ -48,7 +48,7 @@ import { TemplatePartPicker } from "./TemplatePartPicker";
 import { TemplateDesignStarter } from "./TemplateDesigns";
 import { useContentTemplate } from "./content-templates";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
-import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
+import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor, useRelatedPatternBack } from "./related-editor";
 
 export interface AppProps {
   readonly services: AppServices;
@@ -68,6 +68,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const related = useRelatedEditor();
   const relatedOpen = related.url !== null;
   const embeddedDestination = isRelatedEditorFrame();
+  const patternBack = useRelatedPatternBack(embeddedDestination && services.data.type.name === "pattern");
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
   const ui = useUi(editor.ui);
@@ -218,7 +219,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
       <OpenVisualRevisions.Provider value={openHistory}>
         {navigationBrowsing && navigationPanel && createPortal(<NavigationWorkspacePanel target={navigationPanel} edit={editNavigation} />, navigationPanel)}
         <div class={classes} style={browsing || focusedOverlay || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!focusedOverlay || relatedOpen}>
-          {!navigationBrowsing && <Header covered={coverAll} onBack={navigationPanel ? returnToNavigation : undefined} />}
+          {!navigationBrowsing && <Header covered={coverAll} onBack={patternBack ?? (navigationPanel ? returnToNavigation : undefined)} />}
           <div class="npe-app__body">
             {!navigationBrowsing && <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />}
             <div
@@ -365,7 +366,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           }}
         />
       ))}
-      {relatedOpen && <RelatedEditorFrame editor={related} />}
+      {related.editors.map(url => <RelatedEditorFrame key={url} editor={related} url={url} />)}
     </RelatedEditorContext.Provider>
     </AppContext.Provider>
   );

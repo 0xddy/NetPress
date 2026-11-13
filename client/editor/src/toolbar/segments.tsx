@@ -16,7 +16,7 @@ import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
-import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { isPatternInstance } from "../canvas/editing-mode";
@@ -45,8 +45,8 @@ import {
 } from "../canvas/table";
 import { EMBED_EDIT_EVENT } from "../canvas/views";
 import { EMBED_STATE_EVENT } from "../canvas/views/types";
-import { canDetachPattern, DetachPatternDialog } from "../patterns/DetachPatternDialog";
-import { usePatternInfo } from "../inspector/PatternRefPanel";
+import { RelatedEditorContext, relatedEditorUrl } from "../app/related-editor";
+import { usePatternInfo } from "../patterns/reference-info";
 import { PATTERN_REF, patternEditUrl } from "../patterns/service";
 import { setPatternInstanceContent } from "../patterns/commands";
 import { hasPatternContent } from "../patterns/overrides";
@@ -878,26 +878,20 @@ function ButtonsSegment(props: SegmentProps) {
 
 /** 同步样板：编辑原样板、脱离同步。 */
 function PatternRefSegment(props: SegmentProps) {
-  const { store, target, announce } = props;
-  const [confirming, setConfirming] = useState(false);
-  const opener = useRef<HTMLElement | null>(null);
+  const { store, target } = props;
   const ref = target.node.attrs.ref;
-  useLayoutEffect(() => { setConfirming(false); }, [store, target.node.attrs.id, ref]);
-  // 原文入口仅信任真实列表条目的服务端对象级授权。
+  const openEditor = useContext(RelatedEditorContext);
   const pattern = usePatternInfo(store, typeof ref === "number" ? ref : 0);
   if (typeof ref !== "number" || !Number.isInteger(ref) || ref <= 0) return null;
+  const edit = pattern?.canEdit === true ? relatedEditorUrl(patternEditUrl(ref)) : null;
+  const reset = hasPatternContent(target.node.attrs.content);
+  if (!(edit && openEditor) && !reset) return null;
   return <>
     <Sep />
-    {pattern?.canEdit === true && <ToolbarButton label={__("Segments.EditOriginalPattern")} href={patternEditUrl(ref)} target="_blank">{__("Segments.EditOriginalPattern")}</ToolbarButton>}
-    {hasPatternContent(target.node.attrs.content) && <TextButton label={__("Common.Reset")}
+    {edit && openEditor && <ToolbarButton label={__("Segments.EditOriginalPattern")}
+      onClick={event => openEditor(edit, event.currentTarget)}>{__("Segments.EditOriginalPattern")}</ToolbarButton>}
+    {reset && <TextButton label={__("Common.Reset")}
       onClick={() => props.run(setPatternInstanceContent(target.pos, {}, true))} />}
-    {pattern?.canEdit === true && <TextButton label={__("Segments.Detach")} disabled={!canDetachPattern(store, target.pos)}
-      haspopup="dialog" onClick={event => {
-        opener.current = event.currentTarget;
-        setConfirming(true);
-      }} />}
-    {confirming && <DetachPatternDialog key={`${String(target.node.attrs.id)}:${ref}`} store={store}
-      id={target.node.attrs.id} ref={ref} pos={target.pos} announce={announce} opener={opener.current} onClose={() => setConfirming(false)} />}
   </>;
 }
 

@@ -31,7 +31,7 @@ import { htmlDraft } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
-import { useResolvedPatternActions } from "../patterns/ResolvedPatternActions";
+import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
@@ -120,7 +120,6 @@ function dragGhost(): HTMLImageElement {
 export function ListView(props: ListViewProps) {
   const { store, documents } = props;
   const app = useContext(AppContext);
-  const resolvedPattern = useResolvedPatternActions(store, app?.data?.urls?.patterns);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
     props.announce?.(text);
@@ -200,6 +199,8 @@ export function ListView(props: ListViewProps) {
   const cursorEntry = entries[cursor];
   const cursorLocal = cursorEntry && isActive(cursorEntry) ? cursorEntry.local : -1;
   const selection = props.partEditor && !store.hasBlockSelection ? null : selectedRows(rows, state, props.rootId);
+  const patternActions = usePatternActions(store, selection?.rows.length === 1 ? rows[selection.rows[0]!]?.node ?? null : null,
+    props.announce ?? (() => {}), app?.data?.urls?.patterns);
 
   // 折叠其它分支时保留首个目标的完整祖先链，选区不写回画布。
   const collapseOthers = (fromCanvas = false): boolean => {
@@ -1090,7 +1091,7 @@ export function ListView(props: ListViewProps) {
                 },
               ]
             : []),
-          ...(props.onCreatePattern && store.canvas.patterns.available
+          ...(props.onCreatePattern && store.canvas.patterns.available && !isPatternBlock(row.node)
             ? [
                 {
                   id: "create-pattern",
@@ -1106,7 +1107,7 @@ export function ListView(props: ListViewProps) {
             : []),
         ],
       },
-      { items: (selection?.rows.length ?? 0) <= 1 ? resolvedPattern.items(row.node, row.pos) : [] },
+      { items: (selection?.rows.length ?? 0) <= 1 ? patternActions.items(row.node, row.pos) : [] },
       ...(canRemoveBlock(state, row.pos)
         ? [
             {
@@ -1450,7 +1451,7 @@ export function ListView(props: ListViewProps) {
       {pageEdit && (
         <PageListConvertModal store={store} node={pageEdit.node} onClose={closePageEdit} />
       )}
-      {resolvedPattern.dialog}
+      {patternActions.dialog}
       {rows.length === 0 && <p class="npe-lv__empty">{__("ListView.NoBlocksYet")}</p>}
     </div>
   );

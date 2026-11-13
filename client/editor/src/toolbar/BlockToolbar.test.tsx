@@ -2,6 +2,7 @@ import { render } from "preact";
 import { __, type BlockTree } from "@netpress/editor-sdk";
 import { undo, redo } from "prosemirror-history";
 import { PatternRefPanel } from "../inspector/PatternRefPanel";
+import { RelatedEditorContext } from "../app/related-editor";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockLock } from "../canvas/locks";
@@ -56,17 +57,20 @@ async function setup(
   });
   select(canvas);
   store.notify();
+  const openEditor = vi.fn();
   render(
-    <BlockToolbar
-      store={store}
-      container={host}
-      announce={(t) => said.push(t)}
-      onLockBlock={options.onLockBlock}
-    />,
+    <RelatedEditorContext.Provider value={openEditor}>
+      <BlockToolbar
+        store={store}
+        container={host}
+        announce={(t) => said.push(t)}
+        onLockBlock={options.onLockBlock}
+      />
+    </RelatedEditorContext.Provider>,
     ui,
   );
   await flush();
-  return { canvas, store, ui, said };
+  return { canvas, store, ui, said, openEditor };
 }
 
 afterEach(() => {
@@ -350,7 +354,7 @@ describe("区块工具栏", () => {
         bindings: { text: { source: "core/post-meta", args: { key: "caption" } } },
       }, THREE.blocks[1]!] } },
     });
-    const { ui, canvas, said, store } = await setup(
+    const { ui, canvas, said, store, openEditor } = await setup(
       (c) =>
         c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1, 5))),
       patterns,
@@ -401,32 +405,33 @@ describe("区块工具栏", () => {
     const sidebar = document.body.appendChild(document.createElement("div"));
     mounts.push(sidebar);
     const reference = canvas.view.state.doc.firstChild!;
-    const panel = (panelStore = store) => render(<PatternRefPanel store={panelStore} node={reference}
-      definition={PATTERN_REF_DEFINITION} prefix="pattern-test" announce={text => said.push(text)} />, sidebar);
+    const panel = (panelStore = store) => render(<RelatedEditorContext.Provider value={openEditor}>
+      <PatternRefPanel store={panelStore} node={reference} prefix="pattern-test" />
+    </RelatedEditorContext.Provider>, sidebar);
     panel(); await flush();
     expect(sidebar.textContent).toContain("页脚");
     expect(sidebar.querySelector('input[type="number"]')).toBeNull();
-    expect(sidebar.querySelector("a")?.getAttribute("href")).toBe("/admin/content/pattern/12");
+    click(sidebar, __("Segments.EditOriginalPattern"));
+    expect(openEditor).toHaveBeenCalledWith("/admin/content/pattern/12?editor=block", expect.any(HTMLElement));
     const loaded = patterns.loaded()!;
     const denied = { ...loaded, items: loaded.items.map(item => ({ ...item, canEdit: false })) };
     const deniedStore = { ...store, canvas: { ...canvas, patterns: { ...patterns, loaded: () => denied } } };
     panel(deniedStore); await flush();
-    expect(sidebar.querySelector("a")).toBeNull();
-    expect(sidebar.querySelector(`button[aria-label="${__("Segments.Detach")}"]`)).toBeNull();
-    panel(); await flush();
-    click(sidebar, __("Segments.Detach")); await flush();
-    expect(patterns.calls).not.toContain("read:12");
-    click(document.querySelector<HTMLElement>('.npe-pdlg[role="dialog"]')!, __("Common.Cancel")); await flush();
-    expect(patterns.calls).not.toContain("read:12");
+    expect(sidebar.textContent).not.toContain(__("Segments.EditOriginalPattern"));
     render(null, sidebar);
 
-    // 选中的是引用块：编辑原样板（新标签页）、脱离同步
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("同步样板");
-    // 离线宿主没有对象级授权，不能从服务可用推断编辑原文权限。
-    expect([...ui.querySelectorAll("a")].some(a => a.textContent === "编辑原样板")).toBe(true);
-    const detach = [...ui.querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent === "脱离同步",
-    )!;
+    click(ui, __("Segments.EditOriginalPattern"));
+    expect(openEditor).toHaveBeenCalledTimes(2);
+    const openOptions = async (root: HTMLElement) => {
+      click(root, __("MoreMenu.Options")); await flush();
+      return [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+        item => item.textContent === __("Segments.Detach"),
+      )!;
+    };
+    const detach = await openOptions(ui);
+    expect(detach.getAttribute("aria-haspopup")).toBe("dialog");
+    detach.focus();
     detach.click();
     await flush();
     expect(patterns.calls).not.toContain("read:12");
@@ -435,6 +440,7 @@ describe("区块工具栏", () => {
     click(detachDialog(), __("Common.Cancel"));
     await flush();
     expect(patterns.calls).not.toContain("read:12");
+    expect(document.activeElement).toBe(detach);
     expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
     detach.click(); await flush();
     const read = vi.spyOn(patterns, "read");
@@ -471,7 +477,7 @@ describe("区块工具栏", () => {
     const lateRead = vi.spyOn(lateService, "read").mockImplementation(() => new Promise(resolve => { resolveLate = resolve; }));
     const late = await setup(c => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))), lateService,
       { tree: { v: 1, blocks: [{ id: "late-pattern", type: "core/pattern-ref", attrs: { ref: 12 } }] } });
-    click(late.ui, __("Segments.Detach")); await flush();
+    (await openOptions(late.ui)).click(); await flush();
     const lateDialog = document.querySelector<HTMLElement>('.npe-pdlg[role="dialog"]')!;
     click(lateDialog, __("Pattern.DetachConfirm")); await flush();
     expect(lateRead).toHaveBeenCalledTimes(1);

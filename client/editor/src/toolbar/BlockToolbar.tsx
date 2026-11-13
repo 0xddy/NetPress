@@ -23,6 +23,7 @@ import {
 } from "../canvas/blocks";
 import { canChangeBlocks, lockAt } from "../canvas/locks";
 import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
+import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
@@ -99,6 +100,7 @@ export function BlockToolbar({
   const { view, codec } = store.canvas;
   const range = blockRange(state);
   const target = range ? null : blockTarget(state);
+  const patternActions = usePatternActions(store, target?.node ?? null, announce);
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
   // 「创建样板」对话框：打开时的范围（多选或当前区块）
@@ -166,6 +168,7 @@ export function BlockToolbar({
       {locking && (
         <BlockLockDialog store={store} blockId={locking} onClose={() => setLocking(null)} />
       )}
+      {patternActions.dialog}
     </>
   );
 
@@ -278,7 +281,9 @@ export function BlockToolbar({
         can={can}
         copy={copy}
         copyHtml={copyHtml}
-        createPattern={openCreate}
+        createPattern={isPatternBlock(target.node) ? undefined : openCreate}
+        patternItems={patternActions.items(target.node, target.pos).map(({ id, label, onSelect, closeOnSelect, hasPopup }) =>
+          ({ id, label, onSelect, closeOnSelect, hasPopup }))}
         lockBlock={onLockBlock ?? setLocking}
         announce={announce}
       />
@@ -297,6 +302,7 @@ interface SingleProps {
   readonly copyHtml: () => void;
   /** 打开「创建新样板」；没有宿主时不给（「选项」里不列）。 */
   readonly createPattern?: (() => void) | undefined;
+  readonly patternItems: readonly MenuItem[];
   readonly lockBlock: (id: string) => void;
   readonly announce: (text: string) => void;
 }
@@ -310,6 +316,7 @@ function SingleToolbar({
   copy,
   copyHtml,
   createPattern,
+  patternItems,
   lockBlock,
   announce,
 }: SingleProps) {
@@ -409,6 +416,7 @@ function SingleToolbar({
       icon: "lock",
       onSelect: openLock,
     });
+  if (patternItems.length) moreItems.push(SEPARATOR, ...patternItems);
   if (!lock.remove)
     moreItems.push(SEPARATOR, {
       id: "remove",

@@ -16,7 +16,7 @@ export interface DetachPatternDialogProps {
   readonly id: unknown;
   readonly ref: number;
   readonly pos: number;
-  readonly onClose: () => void;
+  readonly onClose: (detached: boolean) => void;
   readonly announce: (text: string) => void;
   readonly opener?: HTMLElement | null;
 }
@@ -48,7 +48,7 @@ export function DetachPatternDialog({ store, id, ref, pos, onClose, announce, op
   const close = (detached = false) => {
     // 点击取消立即作废请求，不能等待父组件下一次渲染才拒绝旧回包。
     lifetime.current++;
-    onClose();
+    onClose(detached);
     const { view } = store.canvas;
     queueMicrotask(() => {
       if (view.isDestroyed) return;

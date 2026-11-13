@@ -52,7 +52,7 @@ import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/vis
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
-import { useResolvedPatternActions } from "../patterns/ResolvedPatternActions";
+import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
@@ -184,7 +184,6 @@ export function BlockTools(props: BlockToolsProps) {
   const { store, container, announce, fixed = false, mobile = false } = props;
   const docked = fixed || mobile;
   const app = useContext(AppContext);
-  const resolvedPattern = useResolvedPatternActions(store, app?.data?.urls?.patterns);
   const notifyStyle = (text: string) => {
     app?.notices.notify(text);
     announce(text);
@@ -193,6 +192,7 @@ export function BlockTools(props: BlockToolsProps) {
   const { view, codec } = store.canvas;
   const range = blockRange(state);
   const target = range ? null : blockTarget(state);
+  const patternActions = usePatternActions(store, target?.node ?? null, announce, app?.data?.urls?.patterns);
   const htmlId =
     target && htmlDraft(state, target.node.attrs.id) ? String(target.node.attrs.id) : null;
   const anchorPos = range ? range.from : target?.pos;
@@ -351,7 +351,7 @@ export function BlockTools(props: BlockToolsProps) {
       ? () => props.onEditBlockHtml?.(blockId)
       : undefined;
   const openCreate =
-    store.canvas.patterns.available && props.onCreatePattern
+    store.canvas.patterns.available && props.onCreatePattern && !isPatternBlock(target?.node)
       ? () => {
           const span = blockSpan(view.state);
           if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
@@ -510,7 +510,7 @@ export function BlockTools(props: BlockToolsProps) {
           : []),
       ],
     },
-    { items: target ? resolvedPattern.items(target.node, target.pos) : [] },
+    { items: target ? patternActions.items(target.node, target.pos) : [] },
     {
       items: removable
         ? [
@@ -770,7 +770,7 @@ export function BlockTools(props: BlockToolsProps) {
           </>}
         </div>
       </div>
-      {resolvedPattern.dialog}
+      {patternActions.dialog}
     </div>
   );
 }

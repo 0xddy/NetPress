@@ -1213,6 +1213,29 @@ html:has(.npe-app) {
   border-bottom: 1px solid var(--npa-wp-border);
 }
 
+.npe-related-editor[hidden] {
+  display: none;
+}
+
+.npe-related-editor.has-editor-back {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.npe-app.is-related-destination .npe-header__back.is-workspace-back > button {
+  animation: npe-related-back-in 0.2s ease-out;
+}
+
+@keyframes npe-related-back-in {
+  from { opacity: 0; transform: translateX(15%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-app.is-related-destination .npe-header__back.is-workspace-back > button {
+    animation: none;
+  }
+}
+
 .npe-related-editor iframe {
   display: block;
   width: 100%;
@@ -1225,6 +1248,6 @@ html:has(.npe-app) {
 }
 
 .np-app:has(.npe-app.is-related-destination) :is(.np-adminbar, .np-menu, .np-menu-back),
-.npe-app.is-related-destination .npe-header__back:not(.is-part-back) {
+.npe-app.is-related-destination .npe-header__back:not(.is-part-back, .is-workspace-back) {
   display: none;
 }

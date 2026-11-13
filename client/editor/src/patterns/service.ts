@@ -91,7 +91,7 @@ export const PATTERN_TAXONOMY = "pattern-category";
 
 /** 样板在后台的编辑页（「编辑原样板」）。 */
 export function patternEditUrl(id: number): string {
-  return `/admin/content/pattern/${id}`;
+  return `/admin/content/pattern/${id}?editor=block`;
 }
 
 /** 列表里按内容 ID 找用户样板。 */
