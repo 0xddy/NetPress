@@ -24,6 +24,7 @@ import { resetImageMedia } from "./image-media";
 import { setImageDecorative } from "./image-decorative";
 import { setImageDimensions, setImageResolution } from "./image-dimensions";
 import { FieldEdit, bindingFieldValue } from "../bindings/field-edits";
+import { quoteInlineView } from "./quote-inline";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const mounted: { canvas: Canvas; ui: HTMLElement }[] = [];
@@ -45,7 +46,8 @@ async function setup(
 ) {
   const form = document.createElement("form");
   form.innerHTML =
-    '<input name="field.binding_url" data-np-binding-text="true" value="/source.png"><textarea name="field.binding_alt" data-np-binding-text="true">来源替代文本</textarea>';
+    '<input name="field.binding_url" data-np-binding-text="true" value="/source.png"><textarea name="field.binding_alt" data-np-binding-text="true">来源替代文本</textarea>' +
+    (caption === "core/field" ? '<textarea name="field.binding_caption" data-np-binding-text="true" data-np-binding-richtext="true"></textarea>' : "");
   const field = (key: string) => form.elements.namedItem("field." + key) as HTMLInputElement;
   for (const [key, value] of Object.entries(initialFields)) {
     field(key).value = value;
@@ -77,7 +79,7 @@ async function setup(
   const bindings: Record<string, BlockBinding> = {};
   if (src) bindings.src = { source: src, args: { key: "binding_url" } };
   if (alt) bindings.alt = { source: alt, args: { key: "binding_alt" } };
-  if (caption) bindings.caption = { source: caption, args: { key: "binding_alt" } };
+  if (caption) bindings.caption = { source: caption, args: { key: caption === "core/field" ? "binding_caption" : "binding_alt" } };
   const media = fakeMediaService();
   const preview = createPreviewClient({
     apiBase: "/api/v1",
@@ -187,6 +189,35 @@ it("retains the bound image caption and its focus across a preview refresh", asy
   caption.closest("figure")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(document.activeElement).toBe(input);
   expect(caption.textContent).toBe("来源替代文本");
+  expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("作者说明");
+});
+
+it("stores rich image caption formatting in its field and preserves the authored fallback through history", async () => {
+  const initial = '<em>来源</em><a href="javascript:attack()">文字</a><script>attack()</script>';
+  const { canvas, field } = await setup(null, null, {}, {}, "core/field");
+  const input = canvas.view.dom.querySelector<HTMLElement>('[data-np-bound-field="binding_caption"]')!;
+  const inner = quoteInlineView(input)!;
+  expect(inner.editable).toBe(true);
+  expect(input.textContent).toBe("作者说明");
+  field("binding_caption").value = initial;
+  field("binding_caption").dispatchEvent(new Event("input", { bubbles: true }));
+  expect(input.querySelector("em")?.textContent).toBe("来源");
+  expect(input.textContent).toBe("来源文字");
+  expect(input.querySelector("script,a")).toBeNull();
+
+  inner.focus();
+  const strong = inner.state.schema.marks.strong!.create();
+  inner.dispatch(inner.state.tr.addMark(2, 4, strong));
+  expect(field("binding_caption").value).toBe("<em>来源</em><strong>文字</strong>");
+  expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("作者说明");
+
+  inner.dispatch(inner.state.tr.delete(0, 4));
+  expect(bindingFieldValue(canvas.bindingForm!, "binding_caption")).toBe("");
+  expect(input.hasAttribute("data-np-field-empty")).toBe(true);
+  expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(input.querySelector("strong")?.textContent).toBe("文字");
+  expect(redo(canvas.view.state, canvas.view.dispatch)).toBe(true);
+  expect(input.hasAttribute("data-np-field-empty")).toBe(true);
   expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("作者说明");
 });
 

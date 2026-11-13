@@ -17,7 +17,7 @@ import {
   nodeName,
 } from "../schema/schema";
 import { parseInline } from "../serialize/inline";
-import { supportedInline } from "./figure-html";
+import { safeAddress, supportedInline } from "./figure-html";
 import { notifyQuoteFormat } from "./quote-format";
 import { importFootnoteClipboard } from "./footnotes";
 
@@ -34,7 +34,7 @@ export class QuoteInlineEditor {
     private readonly owner: EditorView,
     node: Node,
     private readonly onFocus: () => void,
-    private readonly onChange: () => void,
+    private readonly onChange: (previous: Node) => void,
     private readonly onSplitAtEnd?: () => boolean,
     private readonly options?: {
       readonly attribute: string;
@@ -43,6 +43,8 @@ export class QuoteInlineEditor {
       readonly plainText?: boolean;
       readonly singleLine?: boolean;
       readonly readText?: () => string;
+      /** 绑定图注的标记来自当前文章字段，格式和写权限由字段决定。 */
+      readonly readMarkup?: () => string;
       readonly editable?: () => boolean;
       readonly withoutInteractiveFormatting?: boolean;
       readonly allowedMarks?: readonly string[];
@@ -158,12 +160,12 @@ export class QuoteInlineEditor {
             return;
           const previous = this.view.state.doc;
           this.view.updateState(this.view.state.apply(tr));
-          if (!this.view.state.doc.eq(previous) && !(plain && this.view.composing)) this.onChange();
+          if (!this.view.state.doc.eq(previous) && !(plain && this.view.composing)) this.onChange(previous);
           this.notify("selection");
         },
         handleDOMEvents: {
           compositionend: () => {
-            if (plain) setTimeout(() => { if (!this.view.isDestroyed) this.onChange(); }, 0);
+            if (plain) setTimeout(() => { if (!this.view.isDestroyed) this.onChange(this.view.state.doc); }, 0);
             return false;
           },
           keydown: (_view, event) => {
@@ -227,10 +229,18 @@ export class QuoteInlineEditor {
   }
 
   private editable(): boolean {
-    return this.owner.editable && !bindingsOf(this.node)[this.options?.attribute ?? "citation"] && (this.options?.editable?.() ?? true);
+    return this.owner.editable && (this.options?.readMarkup || !bindingsOf(this.node)[this.options?.attribute ?? "citation"]) && (this.options?.editable?.() ?? true);
   }
 
   private fragment(schema: Schema): Fragment {
+    if (this.options?.readMarkup) {
+      const template = this.dom.ownerDocument.createElement("template");
+      template.innerHTML = this.options.readMarkup();
+      for (const node of template.content.querySelectorAll("script,style,iframe,object,embed,template,svg")) node.remove();
+      for (const link of template.content.querySelectorAll("a[href]"))
+        if (!safeAddress(link.getAttribute("href"), true)) link.removeAttribute("href");
+      return parseInline(schema, template.innerHTML, schema.topNodeType.create(), true);
+    }
     if (this.options?.plainText) {
       const text = this.options.readText?.() ?? "";
       const lines = (this.options.singleLine ? text.replace(/[\r\n]+/gu, " ") : text.replace(/\r\n?/gu, "\n")).split("\n");

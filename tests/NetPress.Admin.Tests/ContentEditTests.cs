@@ -558,7 +558,7 @@ public sealed partial class ContentEditTests
         Assert.Equal("", keptContent.Fields["binding_text"].GetString());
         Assert.Equal("山脚集合", keptContent.Fields["venue"].GetString());
 
-        // 同站点注册表：文本与多行文本共用空串约定，必填和其它类型没有被标记绕过。
+            // 同站点注册表：可绑定的文本字段共用空串约定，必填和其它类型没有被标记绕过。
         await using (var scope = site.Site.CreateScope())
         {
             var services = scope.ServiceProvider;
@@ -568,7 +568,7 @@ public sealed partial class ContentEditTests
                 ["field.value"] = "",
                 ["field.value.binding-empty"] = "1",
             });
-            foreach (var type in new[] { FieldTypes.Text, FieldTypes.Textarea })
+            foreach (var type in new[] { FieldTypes.Text, FieldTypes.Textarea, FieldTypes.RichText })
             {
                 var field = new FieldDefinition { Name = "value", Label = "文本", Type = type };
                 var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);
@@ -581,7 +581,7 @@ public sealed partial class ContentEditTests
                 Assert.False(required.Values.ContainsKey("value"));
             }
 
-            foreach (var type in new[] { FieldTypes.Email, FieldTypes.Url, FieldTypes.Color, FieldTypes.RichText, FieldTypes.Integer })
+            foreach (var type in new[] { FieldTypes.Email, FieldTypes.Url, FieldTypes.Color, FieldTypes.Integer })
             {
                 var field = new FieldDefinition { Name = "value", Label = "其它字段", Type = type };
                 var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);

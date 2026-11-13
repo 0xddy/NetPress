@@ -13,9 +13,11 @@ import {
   bindingFieldValue,
   FieldEdit,
   fieldChanges,
+  readableTextField,
   textField,
 } from "./field-edits";
 import type { BoundTextSource } from "./field-text";
+import { blockEditingMode } from "../canvas/editing-mode";
 
 export interface BindingControlHost {
   readonly view: EditorView;
@@ -27,6 +29,7 @@ export interface BindingControlHost {
 /** 无 setter 的只读来源仍允许其他原生操作更新区块的回退属性。 */
 export interface AttributeBindingControl extends BoundTextSource {
   readonly hasSetter: boolean;
+  readonly richTextKey?: string;
   isOmitted(): boolean;
   isCleared(): boolean;
 }
@@ -95,12 +98,23 @@ export function bindingControl(
   if (!current()) return;
   const key = binding.args?.key;
   if (binding.source === "core/field" && typeof key === "string") {
+    const richText = readableTextField(form, key)?.dataset.npBindingRichtext === "true";
+    if (richText && (node.type.name !== "core_image" || attribute !== "caption")) return;
     return {
       hasSetter: true,
-      read: () => (current() ? bindingFieldValue(form, key) : undefined),
+      ...(richText ? { richTextKey: key } : {}),
+      read: () => {
+        if (!current()) return;
+        const value = bindingFieldValue(form, key);
+        return richText && value === "" && !bindingFieldEmpty(form, key) ? undefined : value;
+      },
       isOmitted: () => !!current() && bindingFieldOmitted(form, key),
       isCleared: () => !!current() && (bindingFieldOmitted(form, key) || bindingFieldEmpty(form, key)),
-      editable: () => !!(host.view.editable && current() && textField(form, key)),
+      editable: () => {
+        const pos = getPos();
+        return !!(host.view.editable && current() && textField(form, key) &&
+          (!richText || (pos !== undefined && blockEditingMode(host.view.state, pos) !== "disabled")));
+      },
       edits: (value) => ({ [key]: value }),
       resetEdits: () => ({ [key]: undefined }),
     };
@@ -119,6 +133,7 @@ export function bindingControl(
       contentId: plugins.host.contentId ?? null,
       getField: (name) => {
         if (typeof name !== "string" || !current()) return;
+        if (readableTextField(form, name)?.dataset.npBindingRichtext === "true") return;
         observe?.(name);
         return bindingFieldValue(form, name);
       },
@@ -161,7 +176,7 @@ export function bindingControl(
 export function stageBindingValue(
   tr: Transaction,
   form: HTMLFormElement | null | undefined,
-  source: BoundTextSource | undefined,
+  source: (BoundTextSource & Pick<AttributeBindingControl, "richTextKey">) | undefined,
   value: string | undefined,
 ): boolean {
   if (!form || !source?.editable()) return false;
@@ -171,7 +186,7 @@ export function stageBindingValue(
   }
   const edits =
     value === undefined && source.resetEdits ? source.resetEdits() : source.edits(value ?? "");
-  const changes = fieldChanges(form, edits, staged, value === undefined && !!source.resetEdits);
+  const changes = fieldChanges(form, edits, staged, value === undefined && !!source.resetEdits, source.richTextKey);
   if (!changes) return false;
   for (const change of changes) tr.step(change);
   return true;

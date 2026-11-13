@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W184 基准 `1cf14afc`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5475／5476。核读原版 RichText、绑定元数据、撤销与 PHP 安全输出，复用本站行内编辑器给 `core/field` 富文本图注添加格式工具栏和字段历史。两宽八对视图、32 对图片、八次保存 200 和四次匿名链接跳转。通过粗斜体、链接、锁定投影、清空、遗漏回退、纯文本字面及危险标记过滤。原版链接标签在强调标记内，本站链接在最外。测试文章和原版 mu 插件均已回收，独立富文本夹具在 `artifacts/w184-t`。证据 `w184-freeze.json`、`w184-verification.json`，台账 `#bound-image-caption-richtext`。相邻入口从 `client/editor/src/bindings/control.ts` 与 `client/editor/src/canvas/views/bindings.ts` 核对原版支持绑定的段落、标题和按钮富文本编辑，以及查询隔离。先集中验证字段声明与各块的现有作者入口，再按缺口选择下批范围。
+
 - TT5-W183 基准 `ecc0b2b7`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5473／5474。核读安装版图注、来源读写与布局，修复绑定图注焦点、可恢复空态、只读投影与 2em 浮动侧距。两宽八对视图、72 对图片、32 对浮动测量。两端八次保存 200，明确空值和恢复后均重开及匿名验收，作者回退保留。双配置各 856 过、59 条件跳过，编辑器 1119 项，最终定向 47 项。G 盘 `w183-freeze.json`、`w183-verification.json`，台账 `#bound-image-caption-and-float-spacing`。两站临时内容与原版 mu 插件已回收。后续先从 `client/editor/src/bindings/control.ts`、`client/editor/src/canvas/quote-inline.ts` 和 `src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:188` 核对可明确提供富文本的来源、格式工具栏、权限及安全输出。原版实测粗体写入 `core/post-meta`，本站本批的示例来源是纯文本。原版重开后空图注未因选中重新挂载，本站可重新就地输入。
 
 - TT5-W182 基准 `e5544303`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5471／5472。核读安装版图片绑定字段、来源权限、链接和前台计算后冻结并修复 W182-A～C。两宽六对状态、36 对图片，手机实际点击、两端四次替代文本／图注／插 URL 保存重开和匿名读回。浮动外框 180px，两个空态 230×120、138×90px。明确空串抑制访客旧图，缺少来源保留回退。本站 24px 默认浮动右留白及已绑定说明的可写条件仍需核对。双配置各 856 过、59 条件跳过，编辑器 1118 过及最终 54 项。G 盘 `w182-freeze.json`、`w182-verification.json`，台账 `#bound-image-canvas-and-visitor`。后续以 `client/editor/src/canvas/views/bindings.ts`、`client/editor/src/bindings/control.ts` 和原版 `block-library.js:36983–37048` 为入口，优先核对可写图片说明及其他可写来源的现场输入、空串、撤销和访客。本站验收隔离 5472 装有 Events 现成夹具，WordPress 临时 mu 插件已回收，源文件留在 `artifacts/w182-t`，只在需复现时短时启用。

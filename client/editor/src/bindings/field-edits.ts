@@ -139,6 +139,7 @@ export function fieldChanges(
   edits: Readonly<Record<string, string | undefined>> | undefined,
   staged?: ReadonlyMap<string, FieldEdit>,
   allowOmission = false,
+  richTextKey?: string,
 ) {
   if (!edits || typeof edits !== "object" || Array.isArray(edits)) return;
   const changes: FieldEdit[] = [];
@@ -146,6 +147,7 @@ export function fieldChanges(
     for (const [key, value] of Object.entries(edits)) {
       const input = textField(form, key);
       if (!input || (typeof value !== "string" && !(allowOmission && value === undefined))) return;
+      if (input.dataset.npBindingRichtext === "true" && key !== richTextKey) return;
       const next = value === undefined ? null : input instanceof HTMLInputElement ? value.replace(/[\r\n]/g, "") : value;
       const stagedValue = staged?.get(key);
       const before = stagedValue ? stagedValue.after : currentValue(input);

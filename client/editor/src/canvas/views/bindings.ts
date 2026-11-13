@@ -20,6 +20,7 @@ import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
+import { BoundImageCaption } from "./bound-image-caption";
 import { imageDimension } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
 import { wrapperAttrs } from "../../schema/supports";
@@ -80,7 +81,7 @@ class BoundBlockView implements NodeView {
   private readonly styles = document.createElement("style");
   private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
-  private field: BoundFieldText | undefined;
+  private field: BoundFieldText | BoundImageCaption | undefined;
   private destroyed = false;
   private readonly bindingKey: string;
   private emptyObserver?: ResizeObserver;
@@ -176,7 +177,8 @@ class BoundBlockView implements NodeView {
       if (pos === undefined) return;
       event.preventDefault();
       if (this.field && event.target === this.field.dom.parentElement) {
-        this.field.dom.focus();
+        if (this.field instanceof BoundImageCaption) this.field.focus();
+        else this.field.dom.focus();
         return;
       }
       selectBlock();
@@ -187,8 +189,11 @@ class BoundBlockView implements NodeView {
       if (definition.name === "core/image" && field && event.target instanceof globalThis.Node &&
           field.contains(event.target) && field.isContentEditable && field.ownerDocument.activeElement !== field) {
         // 手机点空图注的占位时，浏览器可能没有给可编辑行设置光标。
-        field.focus();
-        field.ownerDocument.getSelection()?.collapse(field, field.childNodes.length);
+        if (this.field instanceof BoundImageCaption) this.field.focus();
+        else {
+          field.focus();
+          field.ownerDocument.getSelection()?.collapse(field, field.childNodes.length);
+        }
         return;
       }
       // 触屏点击图片时浏览器可直接发出 click，补齐与鼠标相同的区块选区。
@@ -546,7 +551,7 @@ class BoundBlockView implements NodeView {
     // 旧只读元框仍使用服务端预览；按钮和自定义来源提供本地只读镜像。
     const project =
       source &&
-      value !== undefined &&
+      (source.richTextKey || value !== undefined) &&
       (binding?.source !== "core/field" ||
         this.definition.name === "core/button" ||
         source.editable());
@@ -559,14 +564,16 @@ class BoundBlockView implements NodeView {
       return;
     }
     if (this.field) {
-      this.field.sync();
+      this.field.sync(this.node);
       return;
     }
     const key =
       binding!.source === "core/field" && typeof binding!.args?.key === "string"
         ? binding!.args.key
         : binding!.source;
-    this.field = new BoundFieldText(
+    this.field = source.richTextKey ? new BoundImageCaption(
+      this.view, this.node, this.getPos, this.context.bindingForm!, source, key,
+    ) : new BoundFieldText(
       this.view,
       this.getPos,
       this.context.bindingForm!,

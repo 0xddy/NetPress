@@ -51,6 +51,16 @@
   content: attr(data-placeholder);
 }
 
+.npe-bound-block[data-block="core/image"] > figcaption > [data-richtext-editable] {
+  position: relative;
+}
+
+.npe-bound-block[data-block="core/image"] > figcaption > [data-richtext-editable][data-np-field-empty]::after {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+}
+
 .npe-bound-list-children {
   display: contents;
 }

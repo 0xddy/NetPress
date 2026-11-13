@@ -2170,4 +2170,9 @@
 <p>流式及约束布局的图片默认浮动侧距改为 2em。390／1440px 下原 24px 分别恢复为 36.5488／44px，显式 13px 及本站手机顶部 41px、桌面 27px、底部 15px 均通过。八对视图、72 对图片、32 对浮动测量，包含普通与绑定图片。</p>
 <p>WordPress 原生图注可将粗体 HTML 写入元数据，本站本次验证的来源声明为纯文本。原版样本清空并重开后，即使选中图片也未重新挂载输入行，通过原生编辑器的来源数据恢复。本站在已选图片上可以直接再次输入。</p>
 <p>Debug／Release 各 856 项通过、59 项按条件跳过，编辑器 1119 项通过，最终受影响三文件 47 项通过。两站测试内容与 WordPress 临时来源已回收。G 盘证据为 <code>w183-freeze.json</code>、<code>w183-verification.json</code>。</p>
+<h2 id="bound-image-caption-richtext">TT5-W184 绑定图注的富文本格式和保存</h2>
+<p>基准 <code>1cf14afc</code>。在 Docker WordPress 7.1.3／二〇二五 1.5（8096）与 NetPress（修前 5475，验收 5476）核读原版 <code>blocks/image/block.json:40–44</code>、<code>block-library.js:6615–6696</code>、<code>block-editor.js:7500–7650,72570–72593,73500–73565</code>、<code>editor.js:101781–101875</code> 和 <code>class-wp-block.php:376–411</code>。原版将图注的行内 HTML 写到文章元数据，访客替换时使用 <code>wp_kses_post</code>。</p>
+<p>绑定到 <code>core/field</code> 富文本字段的图片图注使用现有行内编辑器和格式工具栏。字段变化写入文章字段撤销历史，解除绑定所需的作者原图注仍保存在块正文。清空后访客不显示图注，未赋值时 NetPress 显示作者回退。锁定或没有写权限时仅投影，纯文本来源继续显示字面内容。</p>
+<p>390／1440px 共八对视图、32 对图片。两端实测键入、粗体、斜体、加链接、撤销重做、只读镜像、八次保存 200、重开和四次匿名锚点跳转。NetPress 测试脚本、事件属性和危险链接在画布与访客页的过滤。原版序列化将链接置于强调标记内，本站将链接置于最外，两端均保留格式和可点击目标。</p>
+<p>本批的可写富文本来源由内容类型声明，通用插件文本来源仍按自己的纯文本契约处理。W183 的空态恢复继续适用。Debug／Release 构建零警告，两配置各通过 856 项、按条件跳过 59 项。编辑器 1120 项通过，最后定向复验 48 项。两端临时内容及 WordPress 临时来源已回收。源码位置、问题冻结和实际请求结果见 G 盘 <code>w184-freeze.json</code>、<code>w184-verification.json</code>。</p>
 </article></main></body></html>
