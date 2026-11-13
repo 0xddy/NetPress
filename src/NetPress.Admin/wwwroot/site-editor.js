@@ -6,6 +6,7 @@ import { mountPatternCategoryPickers } from './pattern-category-picker.js';
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
 let directoryAppearanceReturn;
+let templateColumnReturn;
 
 function visit(url, replaceHistoryEntry = false) {
   if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
@@ -49,8 +50,13 @@ function handleMenuKey(event, menu) {
   if (!menu) return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    menu.open = false;
-    menu.querySelector('summary').focus();
+    if (menu.matches('[popover]')) {
+      menu.hidePopover();
+      document.getElementById(menu.dataset.npAnchor)?.focus();
+    } else {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
     return;
   }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -278,16 +284,37 @@ export default function mount(root) {
   mountDirectoryCanvas(root, signal);
   mountDirectoryView(root, signal, remember);
   mountTemplateActions(root, signal, visit);
+  if (templateColumnReturn) {
+    const { url, key } = templateColumnReturn;
+    templateColumnReturn = undefined;
+    if (url === location.href) root.querySelector(`[data-template-column="${key}"]`)?.focus({ preventScroll: true });
+  }
+  root.addEventListener('keydown', event => {
+    const menu = event.target.closest('[data-template-column-menu]:popover-open');
+    if (menu) {
+      handleMenuKey(event, menu);
+      return;
+    }
+    const trigger = event.target.closest('[data-template-column]');
+    if (!trigger || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    const panel = document.getElementById(trigger.getAttribute('popovertarget'));
+    if (!panel) return;
+    event.preventDefault();
+    panel.showPopover({ source: trigger });
+    handleMenuKey(event, panel);
+  }, { signal });
   mountScaledThumbnails(root, signal, '[data-np-template-workspace]', '.pg-template-workspace__thumbnail:has(iframe[data-np-template-thumbnail])',
     'iframe[data-np-template-thumbnail]', () => 1200, true);
   root.addEventListener('click', event => {
     const choice = event.target.closest('[data-directory-layout] a, [data-pattern-layout-options] a');
     if (!choice || !isPlainClick(event)) return;
+    const isTemplate = root.querySelector('[data-np-template-workspace]');
+    if (isTemplate) retainDirectorySearch(root, choice, '[data-directory-layout] a');
     const url = new URL(choice.href);
     if (!url.searchParams.has('view')) url.searchParams.set('view', 'grid');
     event.preventDefault();
     const fields = ['view'];
-    if (root.querySelector('[data-np-template-workspace]') && choice.getAttribute('aria-checked') !== 'true') {
+    if (isTemplate && choice.getAttribute('aria-checked') !== 'true') {
       fields.push('density', 'previewWidth', 'hidePreview', 'showPreview');
     }
     remember(fields, url.searchParams, () => visit(url.href));
@@ -345,8 +372,28 @@ export default function mount(root) {
       trigger?.focus({ preventScroll: true });
     }
     root.addEventListener('click', event => {
-      if (root.querySelector('[data-np-template-workspace]'))
-        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit]');
+      if (root.querySelector('[data-np-template-workspace]')) {
+        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit], [data-template-column-change], [data-template-filter-link]');
+        const change = event.target.closest('[data-template-column-change]');
+        if (change && isPlainClick(event)) {
+          event.preventDefault();
+          change.closest('[popover]')?.hidePopover();
+          const url = new URL(change.href);
+          remember(change.dataset.templateColumnChange.split(' '), url.searchParams, () => {
+            templateColumnReturn = { url: url.href, key: change.dataset.templateColumnFocus };
+            visit(url.href, true);
+          });
+          return;
+        }
+        const author = event.target.closest('[data-template-open-author]');
+        if (author) {
+          author.closest('[popover]')?.hidePopover();
+          const menu = root.querySelector('.pg-site-editor__directory-filter');
+          menu.open = true;
+          menu.querySelector('[role=menuitemradio][aria-checked=true]')?.focus();
+          return;
+        }
+      }
       const reset = event.target.closest('[data-pattern-reset-view]');
       if (reset?.getAttribute('aria-disabled') === 'true') {
         event.preventDefault();
@@ -401,7 +448,7 @@ export default function mount(root) {
       event.target.action = url.href;
     }, { signal });
     document.addEventListener('click', event => {
-      const current = event.target.closest('[data-site-menu]');
+      const current = event.target.closest('[data-site-menu]') ?? (event.target.closest('[data-template-open-author]') && root.querySelector('.pg-site-editor__directory-filter'));
       for (const menu of root.querySelectorAll('[data-site-menu][open]')) {
         if (menu !== current) menu.open = false;
       }

@@ -108,7 +108,7 @@
         <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
         <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-template-filter-chip]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
                data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
         @if (InSiteEditor)
         {
@@ -161,6 +161,13 @@
       </form>
       }
     </div>
+    @if (InSiteEditor)
+    {
+      <div class="pg-template-workspace__filter-chip" data-template-filter-chip hidden="@(_source.Length == 0)">
+        <a href="@WorkspaceUrl(source: "")" data-template-filter-link
+           aria-label="@T["PatternWorkspace.RemoveFilter", AuthorLabel(_source)].Value">@T["SiteEditor.Author"].Value: @AuthorLabel(_source)<NpIcon Name="close" Size="14" /></a>
+      </div>
+    }
     <div class="pg-template-workspace__results" data-np-template-results="@_view" data-density="@_density" data-np-live-count="@_total"
          style="@ResultStyle">
       @if (_entries.Count == 0)
@@ -173,25 +180,23 @@
       }
       else if (_view == "table")
       {
+        <div class="pg-template-workspace__table-scroll" tabindex="@(InSiteEditor ? "0" : null)" role="@(InSiteEditor ? "region" : null)"
+             aria-label="@(InSiteEditor ? T["Rows.Templates"].Value : null)">
         <table class="pg-template-workspace__table" aria-label="@T["Rows.Templates"].Value">
           <thead>
             <tr>
               @if (_versions.Count > 0)
               {
-                <th scope="col" class="pg-template-workspace__selection"><input type="checkbox" data-template-select-all aria-label="@T["SiteEditor.SelectAll"].Value" /></th>
+                <th scope="col" class="pg-template-workspace__selection">@SelectAll()</th>
               }
-              <th scope="col" aria-sort="@SortState("title")">@T["TemplateWorkspace.TemplateName"].Value</th>
-              @if (InSiteEditor && _showPreview)
-              {
-                <th scope="col" class="pg-template-workspace__preview-column">@T["ContentEdit.Preview"].Value</th>
-              }
-              @if (_showDescription)
-              {
-                <th scope="col">@T["Common.Description"].Value</th>
-              }
+              <th scope="col" class="pg-template-workspace__primary-column" aria-sort="@SortState("title")">
+                @(InSiteEditor ? SortHeader("title", T["TemplateWorkbench.Template"].Value) : Text(T["TemplateWorkspace.TemplateName"].Value))
+              </th>
               @if (_showAuthor)
               {
-                <th scope="col" aria-sort="@SortState("source")">@T[InSiteEditor ? "SiteEditor.Author" : "Common.Source"].Value</th>
+                <th scope="col" class="pg-template-workspace__author-column" aria-sort="@SortState("source")">
+                  @(InSiteEditor ? SortHeader("source", T["SiteEditor.Author"].Value) : Text(T["Common.Source"].Value))
+                </th>
               }
               <th scope="col" class="pg-template-workspace__actions-column">@T["PostSummary.Actions"].Value</th>
             </tr>
@@ -205,21 +210,23 @@
                 {
                   <td class="pg-template-workspace__selection">@Selection(entry)</td>
                 }
-                <th scope="row">
-                  @TemplateTitle(entry)
-                  @if (!InSiteEditor)
+                <th scope="row" class="pg-template-workspace__primary-column">
+                  @if (InSiteEditor)
                   {
+                    <div class="pg-template-workspace__primary-content">
+                      @if (_showPreview)
+                      {
+                        @Thumbnail(entry)
+                      }
+                      <div>@TemplateTitle(entry)@DescriptionText(entry)</div>
+                    </div>
+                  }
+                  else
+                  {
+                    @TemplateTitle(entry)
                     <code class="pg-template-workspace__path">@entry.File.Path</code>
                   }
                 </th>
-                @if (InSiteEditor && _showPreview)
-                {
-                  <td>@Thumbnail(entry)</td>
-                }
-                @if (_showDescription)
-                {
-                  <td>@DescriptionText(entry)</td>
-                }
                 @if (_showAuthor)
                 {
                   <td>
@@ -233,11 +240,12 @@
                     }
                   </td>
                 }
-                <td>@(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))</td>
+                <td class="pg-template-workspace__actions-column">@(InSiteEditor ? EntryActions(entry, index) : SourceLink(entry))</td>
               </tr>
             }
           </tbody>
         </table>
+        </div>
       }
       else
       {
@@ -275,11 +283,13 @@
       {
         @if (_view != "list" && _versions.Count > 0)
         {
-          <div class="pg-site-editor__bulk" data-template-bulk hidden role="group" aria-label="@T["CommentList.BulkActions"].Value">
-            <span role="status" data-template-selection-count="@T["NpText.Selected", "{0}"].Value"></span>
-            <button class="np-btn" type="button" data-template-clear>@T["KeyboardShortcuts.ClearSelection"].Value</button>
-            <button class="np-btn" type="button" data-template-action="reset">@T["Common.Reset"].Value</button>
-            <button class="np-btn is-danger" type="button" data-template-action="delete">@T["Common.Delete"].Value</button>
+          <div class="pg-site-editor__bulk" data-template-bulk role="group" aria-label="@T["CommentList.BulkActions"].Value">
+            @SelectAll()
+            <span role="status" data-template-selection-count="@T["NpText.Selected", "{0}"].Value"
+                  data-template-total="@T["SiteEditor.ItemsCount", _total].Value">@T["SiteEditor.ItemsCount", _total].Value</span>
+            <NpIconButton Icon="close" Label="@T["KeyboardShortcuts.ClearSelection"].Value" Size="NpSize.Sm" data-template-clear hidden />
+            <button class="np-btn" type="button" data-template-action="reset" hidden>@T["Common.Reset"].Value</button>
+            <button class="np-btn is-danger" type="button" data-template-action="delete" hidden>@T["Common.Delete"].Value</button>
           </div>
         }
         <SiteEditorDirectoryPager Page="@_page" PageCount="@_pageCount" UrlFor="@PageUrl" />
@@ -513,12 +523,13 @@
         (InSiteEditor && entry.Description?.Contains(_query, StringComparison.CurrentCultureIgnoreCase) == true) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
-    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null, string? selection = null)
+    private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null,
+        string? selection = null, string? sort = null, string? direction = null, bool hideAuthor = false)
     {
         var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
         if (!resetView)
         {
-            query = query.Add("view", view ?? _view).Add("sort", _sort).Add("dir", _direction);
+            query = query.Add("view", view ?? _view).Add("sort", sort ?? _sort).Add("dir", direction ?? _direction);
             var keepLayout = view is null || view == _view;
             if (InSiteEditor && keepLayout && _density != "balanced")
                 query = query.Add("density", _density);
@@ -528,7 +539,7 @@
                 query = query.Add("previewWidth", _previewWidth.ToString(CultureInfo.InvariantCulture));
             if (InSiteEditor && keepLayout && _showPreview != (_view == "grid"))
                 query = query.Add(_view == "grid" ? "hidePreview" : "showPreview", "1");
-            if (!_showAuthor)
+            if (!_showAuthor || hideAuthor)
                 query = query.Add("hideAuthor", "1");
             if (InSiteEditor && !_showDescription)
                 query = query.Add("hideDescription", "1");
@@ -615,6 +626,41 @@
 
     private string? SortState(string key) => _sort == key ? (_direction == "desc" ? "descending" : "ascending") : null;
 
+    private static RenderFragment Text(string label) => @<text>@label</text>;
+
+    private RenderFragment SortHeader(string key, string label) => @<text>
+      @{
+        var menu = "np-template-column-" + key;
+        var trigger = menu + "-trigger";
+      }
+      <button class="pg-template-workspace__sort" type="button" id="@trigger" popovertarget="@menu" aria-haspopup="menu" data-template-column="@key">
+        @label
+        @if (_sort == key)
+        {
+          <NpIcon Name="@(_direction == "desc" ? "arrow-down-alt2" : "arrow-up-alt2")" Size="14" />
+        }
+      </button>
+      <NpDropdown Id="@menu" Anchor="@trigger" Label="@label" data-template-column-menu>
+        @foreach (var direction in new[] { "asc", "desc" })
+        {
+          <a class="np-dropdown__item" role="menuitemradio" aria-checked="@(_sort == key && _direction == direction ? "true" : "false")"
+             href="@WorkspaceUrl(sort: key, direction: direction)" data-template-column-change="sort dir" data-template-column-focus="@key">
+            @T[direction == "asc" ? "SiteEditor.SortAscending" : "SiteEditor.SortDescending"].Value
+          </a>
+        }
+        @if (key == "source")
+        {
+          <NpDropdownItem data-template-open-author>@T["SiteEditor.AddFilter"].Value</NpDropdownItem>
+          <NpDropdownItem Href="@WorkspaceUrl(hideAuthor: true)" data-template-column-change="hideAuthor" data-template-column-focus="title">
+            @T["TemplateWorkspace.HideColumn"].Value
+          </NpDropdownItem>
+        }
+      </NpDropdown>
+    </text>;
+
+    private RenderFragment SelectAll() => @<input type="checkbox" data-template-select-all aria-label="@T["SiteEditor.SelectAll"].Value"
+        data-select-label="@T["SiteEditor.SelectAll"].Value" data-deselect-label="@T["TemplateWorkspace.DeselectAll"].Value" />;
+
     private static bool IsAuthorSource(string? source) => source?.StartsWith("author-", StringComparison.Ordinal) == true
         && long.TryParse(source.AsSpan("author-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
 
@@ -663,7 +709,7 @@
     private RenderFragment SourceNavigation => @<nav aria-label="@T["SiteEditor.Author"].Value" data-template-source-links>
       @foreach (var source in AvailableSources.Prepend(""))
       {
-        <a href="@WorkspaceUrl(source: source)" aria-current="@(_source == source ? "page" : null)">@AuthorLabel(source)</a>
+        <a href="@WorkspaceUrl(source: source)" aria-current="@(_source == source ? "page" : null)" data-template-filter-link>@AuthorLabel(source)</a>
       }
     </nav>;
 
@@ -673,11 +719,12 @@
     private RenderFragment DirectoryOptions() => @<text>
       <details data-site-menu class="pg-site-editor__directory-filter">
         <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
-        <div class="pg-site-editor__menu" data-directory-source-menu>
+        <div class="pg-site-editor__menu" data-directory-source-menu role="menu" aria-label="@T["SiteEditor.Author"].Value">
           <strong>@T["SiteEditor.Author"].Value</strong>
           @foreach (var source in AvailableSources.Prepend(""))
           {
-            <a href="@WorkspaceUrl(source: source)" aria-current="@(_source == source ? "page" : null)">@AuthorLabel(source)</a>
+            <a href="@WorkspaceUrl(source: source)" role="menuitemradio" aria-checked="@(_source == source ? "true" : "false")"
+               aria-current="@(_source == source ? "page" : null)" data-template-filter-link>@AuthorLabel(source)</a>
           }
         </div>
       </details>

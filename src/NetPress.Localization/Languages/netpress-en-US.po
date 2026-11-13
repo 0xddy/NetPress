@@ -28255,6 +28255,14 @@ msgid "TemplateWorkspace.EmptyTemplate"
 msgstr "Empty template"
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.HideColumn"
+msgstr "Hide column"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.DeselectAll"
+msgstr "Deselect all"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
 msgid "TemplateWorkspace.ResetConfirm"
 msgstr "Reset to default and clear all customizations?"
 

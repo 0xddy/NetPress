@@ -203,7 +203,8 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
   const should = force || length >= min || state.previousLength > min;
   state.previousLength = length;
   input.setAttribute("autocomplete", should ? "off" : "on");
-  if (!should || (!force && state.term === input.value)) {
+  const currentTerm = new URLSearchParams(location.search).get(input.name) ?? "";
+  if (!should || (!force && state.term === input.value && currentTerm === input.value)) {
     return;
   }
 

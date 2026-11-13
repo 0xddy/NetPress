@@ -28255,6 +28255,14 @@ msgid "TemplateWorkspace.EmptyTemplate"
 msgstr "空模板"
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.HideColumn"
+msgstr "隐藏列"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.DeselectAll"
+msgstr "取消全选"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
 msgid "TemplateWorkspace.ResetConfirm"
 msgstr "恢复默认模板并清除所有自定义修改？"
 

@@ -1,4 +1,5 @@
 let returnFocus;
+const selection = new Set();
 
 export function mountTemplateActions(root, signal, visit) {
   const workspace = root.querySelector('[data-np-template-workspace]');
@@ -11,7 +12,8 @@ export function mountTemplateActions(root, signal, visit) {
   const confirm = form.querySelector('[data-template-confirm]');
   const items = form.querySelector('[data-template-action-items]');
   const error = form.querySelector('[data-template-action-error]');
-  const selected = () => [...workspace.querySelectorAll('[data-template-select]:checked')];
+  const controls = () => [...workspace.querySelectorAll('[data-template-select]')];
+  const selected = () => controls().filter(row => selection.has(row.dataset.templateId));
   let operation;
   let busy = false;
 
@@ -26,17 +28,19 @@ export function mountTemplateActions(root, signal, visit) {
   function updateSelection() {
     const bulk = workspace.querySelector('[data-template-bulk]');
     if (!bulk) return;
-    const rows = selected();
-    bulk.hidden = rows.length === 0;
+    const entries = controls();
+    for (const row of entries) row.checked = selection.has(row.dataset.templateId);
+    const rows = entries.filter(row => row.checked);
     const count = bulk.querySelector('[data-template-selection-count]');
-    count.textContent = count.dataset.templateSelectionCount.replace('{0}', rows.length);
+    count.textContent = rows.length ? count.dataset.templateSelectionCount.replace('{0}', new Intl.NumberFormat(document.documentElement.lang).format(rows.length)) : count.dataset.templateTotal;
+    bulk.querySelector('[data-template-clear]').hidden = rows.length === 0;
     for (const button of bulk.querySelectorAll('[data-template-action]')) {
       button.hidden = !rows.some(row => row.dataset.templateSelect === button.dataset.templateAction);
     }
-    const all = workspace.querySelector('[data-template-select-all]');
-    if (all) {
-      all.checked = rows.length > 0 && rows.length === workspace.querySelectorAll('[data-template-select]').length;
+    for (const all of workspace.querySelectorAll('[data-template-select-all]')) {
+      all.checked = rows.length > 0 && rows.length === entries.length;
       all.indeterminate = rows.length > 0 && !all.checked;
+      all.setAttribute('aria-label', all.checked ? all.dataset.deselectLabel : all.dataset.selectLabel);
     }
   }
 
@@ -52,18 +56,27 @@ export function mountTemplateActions(root, signal, visit) {
     focusRow(path);
     if (message) window.npui?.toast({ tone: 'success', text: message });
   }
+  updateSelection();
+  document.addEventListener('np:content-replaced', updateSelection, { signal });
+  signal.addEventListener('abort', () => {
+    if (location.pathname !== '/admin/site-editor/templates' && location.pathname !== '/admin/site-editor/templates/') selection.clear();
+  }, { once: true });
 
   workspace.addEventListener('change', ({ target }) => {
     if (target.matches('[data-template-select-all]')) {
-      for (const input of workspace.querySelectorAll('[data-template-select]')) input.checked = target.checked;
-    } else if (!target.matches('[data-template-select]')) return;
+      selection.clear();
+      if (target.checked) for (const row of controls()) selection.add(row.dataset.templateId);
+    } else if (target.matches('[data-template-select]')) {
+      if (target.checked) selection.add(target.dataset.templateId);
+      else selection.delete(target.dataset.templateId);
+    } else return;
     updateSelection();
   }, { signal });
 
   workspace.addEventListener('click', event => {
     if (event.target.closest('[data-template-clear]')) {
       const rows = selected();
-      for (const row of rows) row.checked = false;
+      selection.clear();
       updateSelection();
       rows[0]?.focus({ preventScroll: true });
       return;
@@ -114,6 +127,9 @@ export function mountTemplateActions(root, signal, visit) {
     if (finished.kind === 'reset' && selected?.origin) url.searchParams.set('selected', selected.origin);
     else if (finished.kind === 'delete' && selected) url.searchParams.delete('selected');
     const first = finished.saved[0];
+    for (const row of finished.saved) {
+      if (finished.kind !== 'rename') selection.delete(String(row.entityVersion.id));
+    }
     const message = finished.kind === 'reset' ? (finished.saved.length === 1
       ? dialog.dataset.resetOne.replace('{0}', () => first.name)
       : dialog.dataset.resetMany.replace('{0}', new Intl.NumberFormat(document.documentElement.lang).format(finished.saved.length))) : null;

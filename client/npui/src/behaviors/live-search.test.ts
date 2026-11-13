@@ -70,6 +70,20 @@ describe("即时搜索", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("布局导航改变查询词后，可以再次搜索此前的词", async () => {
+    const fetch = vi.fn(async () => new Response(page("<i>甲</i>", 1)));
+    vi.stubGlobal("fetch", fetch);
+    type("hel");
+    await vi.advanceTimersByTimeAsync(500);
+    history.replaceState(null, "", "/admin/plugins?view=table&q=other");
+    document.querySelector<HTMLInputElement>("input[type='search']")!.value = "other";
+    init();
+    type("hel");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(location.search).toBe("?filter=enabled&q=hel");
+  });
+
   it("回车立刻搜，不整页提交", async () => {
     const fetch = vi.fn(async () => new Response(page("", 0)));
     vi.stubGlobal("fetch", fetch);

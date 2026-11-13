@@ -566,8 +566,13 @@
   .pg-site-editor.is-pages .pg-site-editor__sidebar:not(.is-open),
   .pg-site-editor.is-pages:has(.pg-site-editor__sidebar.is-open) .pg-site-editor__pages,
   .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__sidebar { display: none; }
-  .pg-site-editor.is-pages .pg-site-editor__pages,
-  .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__directory { margin: 0; padding: 16px; border-radius: 0; }
+  .pg-site-editor.is-pages .pg-site-editor__pages { margin: 0; padding: 16px; border-radius: 0; }
+  .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__directory {
+    margin: 0;
+    margin-inline-end: 10px;
+    padding: 16px 24px;
+    border-radius: 0;
+  }
   .pg-site-editor:is(.is-pages, .is-directory:has([data-np-template-workspace])) .pg-site-editor__mobile {
     display: inline-block;
     border: 0;
@@ -591,7 +596,7 @@
     color: #e0e0e0;
     font-size: 24px;
   }
-  .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__directory > a.pg-site-editor__mobile { font-size: 0; }
+  .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__directory > a.pg-site-editor__mobile { margin-inline: -24px; font-size: 0; }
   .pg-site-editor.is-directory:has([data-np-template-workspace]) .pg-site-editor__directory > a.pg-site-editor__mobile::before { content: "‹" / ""; font-size: 24px; }
   .pg-site-editor__appearance:modal {
     position: fixed;
