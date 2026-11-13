@@ -99,7 +99,10 @@ export function bindingControl(
   const key = binding.args?.key;
   if (binding.source === "core/field" && typeof key === "string") {
     const richText = readableTextField(form, key)?.dataset.npBindingRichtext === "true";
-    if (richText && (node.type.name !== "core_image" || attribute !== "caption")) return;
+    if (richText && !(
+      node.type.name === "core_image" && attribute === "caption" ||
+      attribute === "text" && ["core_paragraph", "core_heading", "core_list_item", "core_button"].includes(node.type.name)
+    )) return;
     return {
       hasSetter: true,
       ...(richText ? { richTextKey: key } : {}),

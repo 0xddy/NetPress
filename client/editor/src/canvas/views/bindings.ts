@@ -20,7 +20,7 @@ import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
-import { BoundImageCaption } from "./bound-image-caption";
+import { BoundRichText } from "./bound-rich-text";
 import { imageDimension } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
 import { wrapperAttrs } from "../../schema/supports";
@@ -81,7 +81,7 @@ class BoundBlockView implements NodeView {
   private readonly styles = document.createElement("style");
   private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
-  private field: BoundFieldText | BoundImageCaption | undefined;
+  private field: BoundFieldText | BoundRichText | undefined;
   private destroyed = false;
   private readonly bindingKey: string;
   private emptyObserver?: ResizeObserver;
@@ -177,7 +177,7 @@ class BoundBlockView implements NodeView {
       if (pos === undefined) return;
       event.preventDefault();
       if (this.field && event.target === this.field.dom.parentElement) {
-        if (this.field instanceof BoundImageCaption) this.field.focus();
+        if (this.field instanceof BoundRichText) this.field.focus();
         else this.field.dom.focus();
         return;
       }
@@ -186,10 +186,10 @@ class BoundBlockView implements NodeView {
     this.dom.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
       const field = this.field?.dom;
-      if (definition.name === "core/image" && field && event.target instanceof globalThis.Node &&
+      if (field && event.target instanceof globalThis.Node &&
           field.contains(event.target) && field.isContentEditable && field.ownerDocument.activeElement !== field) {
-        // 手机点空图注的占位时，浏览器可能没有给可编辑行设置光标。
-        if (this.field instanceof BoundImageCaption) this.field.focus();
+        // 手机点空占位时，浏览器可能没有给可编辑行设置光标。
+        if (this.field instanceof BoundRichText) this.field.focus();
         else {
           field.focus();
           field.ownerDocument.getSelection()?.collapse(field, field.childNodes.length);
@@ -386,9 +386,14 @@ class BoundBlockView implements NodeView {
     if (!image && this.field && this.field.dom === this.dom.ownerDocument.activeElement) {
       // 挂载到新外壳会使浏览器丢失输入焦点与 IME；离开后再换最新预览。
       this.pendingPaint = { fragment, styles };
-      this.field.dom.onblur = this.afterComposition;
+      this.field.dom.onblur = (event) => {
+        if (this.field instanceof BoundRichText && event.relatedTarget instanceof Element &&
+            event.relatedTarget.closest(".npe-quote-format-toolbar")) return;
+        this.afterComposition();
+      };
       return;
     }
+    this.pendingPaint = null;
     if (image) this.prepareImage(fragment);
     let caption: HTMLElement | undefined;
     if (this.field) {
@@ -522,6 +527,8 @@ class BoundBlockView implements NodeView {
   private readonly afterComposition = () => {
     queueMicrotask(() => {
       if (this.destroyed) return;
+      if (this.field instanceof BoundRichText &&
+          this.dom.ownerDocument.activeElement?.closest(".npe-quote-format-toolbar")) return;
       const pending = this.pendingPaint;
       this.pendingPaint = null;
       if (pending) this.paint(pending.fragment, pending.styles);
@@ -571,8 +578,8 @@ class BoundBlockView implements NodeView {
       binding!.source === "core/field" && typeof binding!.args?.key === "string"
         ? binding!.args.key
         : binding!.source;
-    this.field = source.richTextKey ? new BoundImageCaption(
-      this.view, this.node, this.getPos, this.context.bindingForm!, source, key,
+    this.field = source.richTextKey ? new BoundRichText(
+      this.view, this.node, this.getPos, this.context.bindingForm!, source, key, attribute!, this.definition.title,
     ) : new BoundFieldText(
       this.view,
       this.getPos,

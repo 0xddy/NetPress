@@ -1,4 +1,6 @@
 using System.Text;
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
 using NetPress.Themes;
 
 namespace NetPress.Blocks;
@@ -36,6 +38,25 @@ public sealed class ButtonBlock : BlockRenderer<ButtonAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs;
         var text = attrs?.Text ?? "";
+        if (context.Block.Bindings?.ContainsKey("text") == true && text.Contains("<a", StringComparison.OrdinalIgnoreCase))
+        {
+            // 同一个富文本字段可以供段落使用。投影为按钮标签时只移除内层链接。
+            using var document = new HtmlParser().ParseDocument(text);
+            var body = document.Body!;
+            foreach (var link in body.QuerySelectorAll("a"))
+            {
+                var parent = link.Parent!;
+                foreach (var child in link.ChildNodes.ToArray())
+                {
+                    parent.InsertBefore(child, link);
+                }
+
+                link.Remove();
+            }
+
+            text = body.InnerHtml;
+        }
+
         if (text.Length == 0 && !context.Options.Preview)
             return ValueTask.FromResult(Html.Empty);
         var html = new StringBuilder(96);

@@ -138,6 +138,13 @@ public sealed class BlockBindingEditorTests
         Assert.Equal(expected, await RenderAsync(site, new { tree = previewTree, context = editing }, users.Author));
         Assert.Equal(expected, await RenderAsync(site, new { body = previewTree, context = editing }, users.Author));
         Assert.Equal("<p>&lt;b&gt;未保存地点&lt;/b&gt;</p>\n", await RenderAsync(site, new { block = venue, context = editing }, users.Author));
+        var richButton = Bound("core/button", "text", "按钮回退", BlockBindingSources.Field, JsonSerializer.SerializeToElement(new { key = "markup" }));
+        richButton.Attrs = JsonSerializer.SerializeToElement(new { text = "按钮回退", url = "#destination" });
+        var richSnapshot = new { contentId = id, draft = new { title = "临时标题", fields = new { markup = "<a href=\"/inline\"><strong>加粗</strong></a>" } } };
+        var richButtonHtml = await RenderAsync(site, new { block = richButton, context = richSnapshot }, users.Author);
+        Assert.Contains("href=\"#destination\"", richButtonHtml, StringComparison.Ordinal);
+        Assert.Contains("<strong>加粗</strong></a>", richButtonHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("/inline", richButtonHtml, StringComparison.Ordinal);
         Assert.Equal($"<p>插件|{id}|未保存标题|未保存摘要|未保存正文</p>\n", await RenderAsync(site, new { block = pluginBlock, context = editing }, users.Author));
         Assert.Contains("未保存标题", await RenderAsync(site, new { block = new { type = "core/post-title" }, context = editing }, users.Author), StringComparison.Ordinal);
 

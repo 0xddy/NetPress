@@ -558,7 +558,7 @@ public sealed partial class ContentEditTests
         Assert.Equal("", keptContent.Fields["binding_text"].GetString());
         Assert.Equal("山脚集合", keptContent.Fields["venue"].GetString());
 
-            // 同站点注册表：可绑定的文本字段共用空串约定，必填和其它类型没有被标记绕过。
+        // 同站点注册表：可绑定的文本字段共用空串约定，必填和其它类型没有被标记绕过。
         await using (var scope = site.Site.CreateScope())
         {
             var services = scope.ServiceProvider;

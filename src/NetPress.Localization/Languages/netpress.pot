@@ -7347,6 +7347,7 @@ msgid "Datepicker.YYYYMMDDHHMm"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:36
+#: client/editor/src/canvas/views/bound-rich-text.ts:34
 #: client/editor/src/canvas/views/button.ts:31
 msgid "Decorations.ButtonText"
 msgstr ""
@@ -7397,6 +7398,7 @@ msgid "Decorations.Title"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:59
+#: client/editor/src/canvas/views/bound-rich-text.ts:39
 #: client/editor/src/toolbar/DefaultAppender.tsx:197
 msgid "Decorations.TypeToChooseABlock"
 msgstr ""
@@ -11228,8 +11230,8 @@ msgstr ""
 msgid "ImageDialog.Cancel"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:584
-#: client/editor/src/canvas/views/bound-image-caption.ts:28
+#: client/editor/src/canvas/views/bindings.ts:591
+#: client/editor/src/canvas/views/bound-rich-text.ts:34
 #: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr ""
@@ -11577,7 +11579,7 @@ msgstr ""
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:497
+#: client/editor/src/canvas/views/bindings.ts:502
 #: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/image.ts:436
 #: client/editor/src/canvas/views/post-leaf.tsx:347
@@ -19376,7 +19378,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:635
+#: client/editor/src/canvas/views/bindings.ts:642
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:322
@@ -19396,7 +19398,7 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:636
+#: client/editor/src/canvas/views/bindings.ts:643
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:325
@@ -27607,8 +27609,8 @@ msgstr ""
 #: client/editor/src/canvas/table-caption.ts:82
 #: client/editor/src/canvas/views/audio.ts:75
 #: client/editor/src/canvas/views/bindings.ts:121
-#: client/editor/src/canvas/views/bindings.ts:584
-#: client/editor/src/canvas/views/bound-image-caption.ts:32
+#: client/editor/src/canvas/views/bindings.ts:591
+#: client/editor/src/canvas/views/bound-rich-text.ts:38
 #: client/editor/src/canvas/views/embed.ts:142
 #: client/editor/src/canvas/views/image.ts:76
 #: client/editor/src/canvas/views/video.ts:67

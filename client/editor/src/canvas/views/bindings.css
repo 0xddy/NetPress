@@ -47,18 +47,23 @@
   display: none;
 }
 
-.npe-bound-block[data-block="core/image"] > figcaption > [data-np-bound-field][data-np-field-empty]::after {
+.npe-bound-block [data-np-bound-field][data-placeholder][data-np-field-empty]::after {
   content: attr(data-placeholder);
 }
 
-.npe-bound-block[data-block="core/image"] > figcaption > [data-richtext-editable] {
+.npe-bound-block [data-np-bound-field][data-richtext-editable] {
   position: relative;
 }
 
-.npe-bound-block[data-block="core/image"] > figcaption > [data-richtext-editable][data-np-field-empty]::after {
+.npe-bound-block :is(p, h1, h2, h3, h4, h5, h6, figcaption) > [data-richtext-editable][data-np-field-empty]::after {
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
+}
+
+.npe-bound-block :is(.npe-bound-list-text, .np-button, .npe-button) > [data-richtext-editable][data-np-field-empty] {
+  display: inline-block;
+  min-block-size: 1lh;
 }
 
 .npe-bound-list-children {

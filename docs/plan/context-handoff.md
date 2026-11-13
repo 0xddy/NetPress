@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W185 基准 `bd4b035a`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5477／5478。集中核读原版段落、标题、列表项、按钮的富文本和查询写入。复用绑定图注编辑器，使四块的已声明富文本字段就地编辑。两站两宽 16 次区块输入与格式、四次保存重开及匿名读回，本站另验段落链接、按钮撤销重做、八次 Enter 插入与撤销、按钮标签排除嵌套链接。原版查询样本接受真实键入并更新暂存元数据，本站保持只读。原版实际按钮序列未单独撤销粗体。证据 `w185-freeze.json`、`w185-verification.json`，台账 `#bound-text-blocks-richtext`。接续先核对原版绑定文字中间按 Enter、空列表项退出和查询切换，结合 `block-library.js:41105–41165`、`block-editor.js` 的拆分条件及本站父级权限。若验证结果涉及多个入口，整批冻结并统一验收。
+
 - TT5-W184 基准 `1cf14afc`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5475／5476。核读原版 RichText、绑定元数据、撤销与 PHP 安全输出，复用本站行内编辑器给 `core/field` 富文本图注添加格式工具栏和字段历史。两宽八对视图、32 对图片、八次保存 200 和四次匿名链接跳转。通过粗斜体、链接、锁定投影、清空、遗漏回退、纯文本字面及危险标记过滤。原版链接标签在强调标记内，本站链接在最外。测试文章和原版 mu 插件均已回收，独立富文本夹具在 `artifacts/w184-t`。证据 `w184-freeze.json`、`w184-verification.json`，台账 `#bound-image-caption-richtext`。相邻入口从 `client/editor/src/bindings/control.ts` 与 `client/editor/src/canvas/views/bindings.ts` 核对原版支持绑定的段落、标题和按钮富文本编辑，以及查询隔离。先集中验证字段声明与各块的现有作者入口，再按缺口选择下批范围。
 
 - TT5-W183 基准 `ecc0b2b7`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5473／5474。核读安装版图注、来源读写与布局，修复绑定图注焦点、可恢复空态、只读投影与 2em 浮动侧距。两宽八对视图、72 对图片、32 对浮动测量。两端八次保存 200，明确空值和恢复后均重开及匿名验收，作者回退保留。双配置各 856 过、59 条件跳过，编辑器 1119 项，最终定向 47 项。G 盘 `w183-freeze.json`、`w183-verification.json`，台账 `#bound-image-caption-and-float-spacing`。两站临时内容与原版 mu 插件已回收。后续先从 `client/editor/src/bindings/control.ts`、`client/editor/src/canvas/quote-inline.ts` 和 `src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:188` 核对可明确提供富文本的来源、格式工具栏、权限及安全输出。原版实测粗体写入 `core/post-meta`，本站本批的示例来源是纯文本。原版重开后空图注未因选中重新挂载，本站可重新就地输入。
