@@ -59,7 +59,9 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs;
-        var source = attrs?.Src is { Length: > 0 } src ? src : attrs?.Url ?? "";
+        // 显式清空的绑定地址优先于旧地址和媒体 ID，未解析的来源仍沿用作者回退。
+        var cleared = attrs?.Src == "" && context.Block.Bindings?.ContainsKey("src") == true;
+        var source = cleared ? "" : attrs?.Src is { Length: > 0 } src ? src : attrs?.Url ?? "";
         var alt = attrs?.Alt ?? "";
         var width = ImageDimensions.Pixels(attrs?.Width);
         var height = ImageDimensions.Pixels(attrs?.Height);
@@ -70,7 +72,7 @@ public sealed class ImageBlock : BlockRenderer<ImageAttrs>
         var link = decorative ? null : BlockSchema.NavigationUrl(attrs?.Link);
         var enlarge = !decorative && link is null && LightboxEnabled(context.Block, attrs?.Lightbox, context.Services);
         var gallery = context.Context.GetValueOrDefault(GalleryBlock.MediaContextKey) as GalleryBlock.MediaLookup;
-        if (attrs?.Media is { } id && id > 0)
+        if (!cleared && attrs?.Media is { } id && id > 0)
         {
             context.Inner.AddCacheTag($"media:{id.ToString(CultureInfo.InvariantCulture)}");
             if (context.Services.GetService<IMediaLibrary>() is { } library &&

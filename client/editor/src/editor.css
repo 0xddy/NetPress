@@ -356,9 +356,7 @@ input.npe-file {
   box-shadow: none;
 }
 
-.npe-doc
-  [data-binding-image-empty="true"]
-  .npe-caption:is(:empty, :has(> .ProseMirror-trailingBreak:only-child)) {
+.npe-doc [data-binding-image-empty="true"] .npe-caption {
   display: none;
 }
 
@@ -410,8 +408,7 @@ input.npe-file {
   > .npe-image__body
   > .npe-image-empty-card
   > :not(.npe-image-empty-card__illustration),
-.npe-bound-block:is(.npe-selected, .ProseMirror-selectednode)
-  > .npe-image
+.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
   > .npe-image-empty-card
   > :not(.npe-image-empty-card__illustration),
 .npe-image-empty-card:focus-within > :not(.npe-image-empty-card__illustration) {
@@ -423,8 +420,7 @@ input.npe-file {
   > .npe-image__body
   > .npe-image-empty-card
   > .npe-image-empty-card__illustration,
-.npe-bound-block:is(.npe-selected, .ProseMirror-selectednode)
-  > .npe-image
+.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
   > .npe-image-empty-card
   > .npe-image-empty-card__illustration,
 .npe-image-empty-card:focus-within > .npe-image-empty-card__illustration {
@@ -453,16 +449,16 @@ input.npe-file {
   gap: 16px;
 }
 
-.npe-image[data-empty-size="medium"] .npe-image-empty-card .npe-ph__hint {
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__hint {
   display: none;
 }
 
-.npe-image[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions {
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions {
   flex-direction: column;
   flex-wrap: nowrap;
 }
 
-.npe-image[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions .np-btn {
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions .np-btn {
   width: 100%;
 }
 

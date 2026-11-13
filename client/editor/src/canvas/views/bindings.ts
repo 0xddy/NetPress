@@ -21,6 +21,8 @@ import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
 import { imageDimension } from "../../schema/dimensions";
+import { imageEffects } from "../../schema/image-effects";
+import { wrapperAttrs } from "../../schema/supports";
 import { replaceImage, type ImageReplacement } from "../image-replace";
 import { findById } from "../../serialize/ids";
 import "./bindings.css";
@@ -83,6 +85,8 @@ class BoundBlockView implements NodeView {
   private readonly bindingKey: string;
   private emptyObserver?: ResizeObserver;
   private stopImageResize: (() => void) | undefined;
+  private imageClasses: string[] = [];
+  private localImageEmpty: boolean | undefined;
 
   constructor(
     node: Node,
@@ -95,7 +99,7 @@ class BoundBlockView implements NodeView {
     this.node = node;
     this.bindingKey = JSON.stringify(bindingsOf(node));
     this.styles.dataset.npPreviewStyles = "";
-    this.dom = el(definition.name === "core/list-item" ? "li" : "div", "npe-bound-block");
+    this.dom = el(definition.name === "core/list-item" ? "li" : definition.name === "core/image" ? "figure" : "div", "npe-bound-block");
     this.dom.dataset.block = definition.name;
     if (definition.name === "core/list-item") {
       this.listText = el("span", "npe-bound-list-text");
@@ -116,6 +120,13 @@ class BoundBlockView implements NodeView {
         this.contentDOM.dataset.placeholder = __("VideoControls.AddCaption");
       }
     }
+    const selectBlock = () => {
+      const pos = this.getPos();
+      if (pos === undefined || !view.editable || view.state.doc.nodeAt(pos) !== this.node) return;
+      if (!(view.state.selection instanceof NodeSelection) || view.state.selection.from !== pos)
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+      view.focus();
+    };
     this.dom.addEventListener("mousedown", (event) => {
       if (
         event.target instanceof Element &&
@@ -168,11 +179,13 @@ class BoundBlockView implements NodeView {
         this.field.dom.focus();
         return;
       }
-      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
-      view.focus();
+      selectBlock();
     });
     this.dom.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+      // 触屏点击图片时浏览器可直接发出 click，补齐与鼠标相同的区块选区。
+      if (definition.name === "core/image" && event.target instanceof Element &&
+          !event.target.closest("button,input,textarea,select,form,figcaption,.npe-image-resize")) selectBlock();
     });
     // 服务端预览里的表单同样只供查看，不能从绑定视图提交或离开编辑器。
     this.dom.addEventListener("submit", (event) => event.preventDefault());
@@ -205,7 +218,9 @@ class BoundBlockView implements NodeView {
 
   ignoreMutation(record: ViewMutationRecord): boolean {
     if (this.field?.dom.contains(record.target)) return true;
-    return record.type !== "selection" && !this.contentDOM?.contains(record.target);
+    return record.type !== "selection" &&
+      (record.type === "attributes" && record.target === this.contentDOM ||
+        !this.contentDOM?.contains(record.target));
   }
 
   stopEvent(event: Event): boolean {
@@ -268,44 +283,71 @@ class BoundBlockView implements NodeView {
       : !bindings.media && !imageSource(node.attrs) && !node.attrs.media;
   }
 
-  private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
-    if (this.definition.name === "core/image") {
-      this.emptyObserver?.disconnect();
-      const cleared = this.imageEmpty();
-      if (cleared) {
-        // 已核实的省略或明确空串显示空图占位；未填写字段仍保留来源的回退行为。
-        const figure = el("figure", "npe-image np-image");
-        figure.dataset.state = "empty";
-        const width = imageDimension(this.node.attrs.width);
-        figure.style.width = width ?? "100%";
-        figure.style.maxWidth = "100%";
-        const resize = () => {
-          if (this.destroyed) return;
-          const measured =
-            figure.getBoundingClientRect().width ||
-            (width && width !== "auto" ? Number.parseFloat(width) : 200);
-          const compact = measured < 160;
-          figure.dataset.emptySize = compact ? "small" : measured < 480 ? "medium" : "large";
-          this.dom.toggleAttribute("data-binding-image-compact", compact);
-          if (figure.dataset.emptyCompact === String(compact)) return;
-          figure.dataset.emptyCompact = String(compact);
-          figure.replaceChildren(
-            compact ? imagePlaceholder(measured, this.node.attrs.height) : this.emptyCard(),
-          );
-        };
-        resize();
-        if (typeof ResizeObserver !== "undefined") {
-          this.emptyObserver = new ResizeObserver(resize);
-          this.emptyObserver.observe(figure);
-        }
-        fragment.replaceChildren(figure);
-        this.dom.dataset.bindingImageEmpty = "true";
-        styles = [];
-      } else {
-        delete this.dom.dataset.bindingImageEmpty;
-        delete this.dom.dataset.bindingImageCompact;
+  private prepareImage(fragment: DocumentFragment): void {
+    this.emptyObserver?.disconnect();
+    const figure = fragment.querySelector("figure") ?? el("figure");
+    const img = figure.querySelector("img");
+    const empty = this.imageEmpty() || img?.getAttribute("src") === "";
+    const attrs = this.node.attrs;
+    const wrapper = wrapperAttrs(this.definition, attrs);
+    const width = imageDimension(attrs.width);
+    this.dom.classList.remove(...this.imageClasses);
+    this.imageClasses = [...new Set([
+      ...figure.classList,
+      ...(wrapper.class?.split(/\s+/).filter(Boolean) ?? []),
+      ...(width || imageDimension(attrs.height) ? ["is-resized"] : []),
+      "np-image",
+    ])].filter((name) => name !== "npe-bound-block");
+    this.dom.classList.add(...this.imageClasses);
+    const id = figure.id || wrapper.id;
+    if (id) this.dom.id = id;
+    else this.dom.removeAttribute("id");
+    this.dom.style.cssText = [wrapper.style, figure.getAttribute("style")].filter(Boolean).join(";");
+    if (this.contentDOM) this.contentDOM.toggleAttribute("hidden", empty || attrs.isDecorative === true);
+    if (empty) {
+      const effects = imageEffects(attrs, this.definition);
+      const render = (container: HTMLElement) => {
+        const available = this.dom.getBoundingClientRect().width;
+        const authored = width && width !== "auto" ? Number.parseFloat(width) : 0;
+        const measured = authored ? (available ? Math.min(available, authored) : authored) : available || 200;
+        const compact = measured < 160;
+        this.dom.toggleAttribute("data-binding-image-compact", compact);
+        this.dom.dataset.emptySize = compact ? "small" : measured < 480 ? "medium" : "large";
+        const existing = container.querySelector(":scope > [data-npe-bound-image-placeholder]");
+        if (existing?.getAttribute("data-npe-bound-image-placeholder") === String(compact)) return;
+        const placeholder = compact ? imagePlaceholder(measured, attrs.height) : this.emptyCard();
+        placeholder.setAttribute("data-npe-bound-image-placeholder", String(compact));
+        placeholder.setAttribute("style", [placeholder.getAttribute("style"), effects.style, width && `width:${width}`].filter(Boolean).join(";"));
+        if (existing) existing.replaceWith(placeholder);
+        else if (container !== this.dom) container.replaceChildren(placeholder);
+      };
+      render(figure);
+      if (typeof ResizeObserver !== "undefined") {
+        this.emptyObserver = new ResizeObserver(() => {
+          if (!this.destroyed) render(this.dom);
+        });
+        this.emptyObserver.observe(this.dom);
+      }
+      this.dom.dataset.bindingImageEmpty = "true";
+    } else {
+      delete this.dom.dataset.bindingImageEmpty;
+      delete this.dom.dataset.bindingImageCompact;
+      delete this.dom.dataset.emptySize;
+      figure.querySelector(":scope > .np-image__enlarge")?.remove();
+      const link = img?.closest("a");
+      if (link) {
+        link.setAttribute("aria-disabled", "true");
+        link.tabIndex = -1;
+        link.removeAttribute("target");
+        link.removeAttribute("rel");
+        link.removeAttribute("class");
       }
     }
+    if (!fragment.contains(figure)) fragment.replaceChildren(figure);
+  }
+
+  private paint(fragment: DocumentFragment, styles: readonly string[] = []): void {
+    const image = this.definition.name === "core/image";
     if (this.listText) {
       this.dom.querySelector(":scope > .npe-bound-block__error")?.remove();
       const item = fragment.querySelector("li");
@@ -323,14 +365,20 @@ class BoundBlockView implements NodeView {
       this.listText.style.cssText = item?.style.cssText ?? "";
       return;
     }
+    if (this.contentDOM && this.view.composing) {
+      this.pendingPaint = { fragment, styles };
+      return;
+    }
+    if (this.field && this.field.dom === this.dom.ownerDocument.activeElement) {
+      // 挂载到新外壳会使浏览器丢失输入焦点与 IME；离开后再换最新预览。
+      this.pendingPaint = { fragment, styles };
+      this.field.dom.onblur = this.afterComposition;
+      return;
+    }
+    if (image) this.prepareImage(fragment);
     if (this.field) {
       const field = this.field.dom;
-      if (field === field.ownerDocument.activeElement) {
-        // 挂载到新外壳会使浏览器丢失输入焦点与 IME；离开后再换最新预览。
-        this.pendingPaint = { fragment, styles };
-        field.onblur = this.afterComposition;
-        return;
-      }
+      field.hidden = image && this.dom.dataset.bindingImageEmpty === "true";
       let slot =
         this.definition.name === "core/image"
           ? fragment.querySelector("figcaption")
@@ -342,10 +390,6 @@ class BoundBlockView implements NodeView {
       if (!slot && this.definition.name === "core/image" && fragment.querySelector("figure"))
         slot = fragment.querySelector("figure")!.appendChild(document.createElement("figcaption"));
       (slot ?? fragment).replaceChildren(field);
-    }
-    if (this.contentDOM && this.view.composing) {
-      this.pendingPaint = { fragment, styles };
-      return;
     }
     const selection = this.dom.ownerDocument.getSelection();
     const saved =
@@ -377,9 +421,10 @@ class BoundBlockView implements NodeView {
     this.styles.textContent = styles.join("\n");
     this.stopImageResize?.();
     this.stopImageResize = undefined;
-    this.dom.replaceChildren(...(styles.length ? [this.styles, fragment] : [fragment]));
-    if (this.definition.name === "core/image") {
-      const img = this.dom.querySelector<HTMLImageElement>("figure img");
+    const output = image ? Array.from(fragment.querySelector("figure")!.childNodes) : [fragment];
+    this.dom.replaceChildren(...(styles.length ? [this.styles, ...output] : output));
+    if (image) {
+      const img = this.dom.querySelector<HTMLImageElement>("img");
       if (img) this.stopImageResize = attachImageResize(this.view, this.node, this.dom, img);
     }
     if (saved)
@@ -454,7 +499,9 @@ class BoundBlockView implements NodeView {
     if (this.destroyed) return;
     if (this.definition.name === "core/image") {
       const cleared = this.imageEmpty();
-      if (cleared !== (this.dom.dataset.bindingImageEmpty === "true")) {
+      const previous = this.localImageEmpty;
+      this.localImageEmpty = cleared;
+      if (cleared !== (previous ?? false)) {
         this.key = "";
         this.paintFallback();
         // 来源恢复时重新请求预览；明确清空期间不显示服务器旧值或区块原始回退。

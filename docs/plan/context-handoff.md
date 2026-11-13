@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W182 基准 `e5544303`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5471／5472。核读安装版图片绑定字段、来源权限、链接和前台计算后冻结并修复 W182-A～C。两宽六对状态、36 对图片，手机实际点击、两端四次替代文本／图注／插 URL 保存重开和匿名读回。浮动外框 180px，两个空态 230×120、138×90px。明确空串抑制访客旧图，缺少来源保留回退。本站 24px 默认浮动右留白及已绑定说明的可写条件仍需核对。双配置各 856 过、59 条件跳过，编辑器 1118 过及最终 54 项。G 盘 `w182-freeze.json`、`w182-verification.json`，台账 `#bound-image-canvas-and-visitor`。后续以 `client/editor/src/canvas/views/bindings.ts`、`client/editor/src/bindings/control.ts` 和原版 `block-library.js:36983–37048` 为入口，优先核对可写图片说明及其他可写来源的现场输入、空串、撤销和访客。本站验收隔离 5472 装有 Events 现成夹具，WordPress 临时 mu 插件已回收，源文件留在 `artifacts/w182-t`，只在需复现时短时启用。
+
 - TT5-W181 基准 `5348fdde`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站隔离 5469／5470。核读原版图片编辑、样式、链接、保存及访客灯箱。集中修复 W181-A～D 的作者外框、设备间距、对齐、禁用链接预览及访客全幅部件。18 对状态／144 对图片宽高一致，两站拖动 210→230px 及历史、六次保存重开、九个原生 WXR 有效。99 对匿名路由最大差 0.13px。普通灯箱 400ms，两端分别 3／2 个动画实例，减少动态均为零。双配置各 856 过、59 条件跳过，编辑器 1118 过及图片图库 27 项最终复验。G 盘 `w181-freeze.json`、`w181-verification.json`，台账 `#image-author-wrapper-and-layout`。接续核对 `client/editor/src/canvas/views/bindings.ts` 的绑定图片占位、服务端预览 figure 及动态样式，从原版支持的图片绑定字段、绑定来源和锁定交互一起查，复用本站既有绑定场景与本批 WXR、尺寸、访客证据。
 
 - TT5-W180 基准 `9d43caba`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站隔离 5467／5468。核读安装版编辑器根布局、受控部件及主题约束组后，修复独立部件、父模板原位和访客全幅投影 W180-A～C。三宽 42 对核心状态，489 项横向差 ≤0.016px，桌面两端实拖 1392→1112→1392px，六次部件保存重开。真实 PDF 的 390／1392／1112px 及 18 对匿名路由复验通过。768px 本站设置栏仍按窄屏规则覆盖画布。Debug／Release 各 856 过、59 条件跳过，编辑器 1118 过。证据 `w180-freeze.json`、`w180-verification.json`，台账 `#site-template-part-root-layout`。接续从 `client/editor/src/canvas/views/image.ts` 的 `ImageView.render` 对照原版图片编辑外框、注册的类名及间距支持。W180 在同一真实图片上发现本站画布缺少作者的自定义类，访客仍有。先核对同页可编辑、投影和保存重开，再集中修复。

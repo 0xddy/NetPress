@@ -1,13 +1,25 @@
-.npe-bound-block > :first-child {
+.npe-bound-block:where(:not(figure)) > :first-child {
   margin-block-start: 0;
 }
 
-.npe-bound-block > :last-child {
+.npe-bound-block:where(:not(figure)) > :last-child {
   margin-block-end: 0;
 }
 
-.npe-bound-block > figure {
-  margin-inline: 0;
+.npe-bound-block[data-block="core/image"] > a[aria-disabled="true"] {
+  display: inline;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* 浮动图的正文兄弟有自己的定位层，图像仍须接收其可见区域内的点击。 */
+.npe-bound-block[data-block="core/image"]:is(.alignleft, .alignright) {
+  z-index: var(--npa-wp-z-raised);
+}
+
+.npe-bound-block[data-block="core/image"] > [data-npe-bound-image-placeholder] {
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .npe-bound-block img {

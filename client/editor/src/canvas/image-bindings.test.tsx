@@ -988,14 +988,24 @@ it("重置或明确空串显示占位，保存重开后可添加图片，未加�
   expect(legacy.field("binding_url").hasAttribute("data-np-binding-omitted")).toBe(false);
   expect(legacy.field("binding_url").hasAttribute("data-np-binding-empty")).toBe(true);
   expect(legacy.canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).not.toBeNull();
-  const reopened = await setup("sample/write", null, { width: 123, height: 77 }, { binding_url: "" });
+  const reopened = await setup("sample/write", null, {
+    width: 123, height: 77, className: "bound-empty-photo", anchor: "bound-photo",
+    customMarginTop: "27px", borderRadius: { all: "14px" },
+  }, { binding_url: "" });
   const raw = reopened.canvas.getTree();
   expect(reopened.canvas.view.dom.querySelector("img")).toBeNull();
-  expect(reopened.canvas.view.dom.querySelector('[data-binding-image-empty="true"]')).not.toBeNull();
+  const empty = reopened.canvas.view.dom.querySelector<HTMLElement>('figure[data-binding-image-empty="true"]')!;
+  expect(empty.id).toBe("bound-photo");
+  expect(empty.classList.contains("bound-empty-photo")).toBe(true);
+  expect(empty.style.marginTop).toBe("27px");
+  expect(empty.querySelector("svg")?.getAttribute("style")).toContain("border-radius:14px");
+  expect(empty.querySelector("figcaption")?.hidden).toBe(true);
   expect(reopened.ui.querySelector('.npe-image-add-control button')?.getAttribute("aria-label")).toBe(__("ImageReplace.AddImage"));
   expect(raw.blocks[0]!.attrs?.src).toBe("/fallback.png");
   expect(replaceImage("image", { kind: "url", url: "/new-after-empty.png", size: "large" }, reopened.canvas)(reopened.canvas.view.state, reopened.canvas.view.dispatch)).toBe(true);
   await vi.waitFor(() => expect(reopened.canvas.view.dom.querySelector('img[src="/new-after-empty.png"]')).not.toBeNull());
+  expect(reopened.canvas.view.dom.querySelector("figure")).toBe(empty);
+  expect(empty.querySelector("figcaption")?.hidden).toBe(false);
   expect(undo(reopened.canvas.view.state, reopened.canvas.view.dispatch)).toBe(true);
   if (reopened.field("binding_url").value !== "") expect(undo(reopened.canvas.view.state, reopened.canvas.view.dispatch)).toBe(true);
   expect(reopened.field("binding_url").hasAttribute("data-np-binding-empty")).toBe(true);

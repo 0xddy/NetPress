@@ -663,6 +663,8 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                     return JsonValue.Create(text);
                 case BlockAttributeType.Url when text == "" && blockType is "core/navigation-link" or "core/navigation-submenu":
                     return JsonValue.Create("");
+                case BlockAttributeType.Url when text == "" && blockType == "core/image" && attribute.Name == "src":
+                    return JsonValue.Create("");
                 case BlockAttributeType.Url when text is not null:
                     return JsonValue.Create(BlockSchema.NavigationUrl(text, allowRelativePath: false));
                 case BlockAttributeType.Number:
