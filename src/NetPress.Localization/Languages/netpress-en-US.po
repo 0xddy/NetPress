@@ -28326,6 +28326,21 @@ msgstr "Preview size"
 msgid "PatternWorkspace.RemoveFilter"
 msgstr "Remove the {0} filter"
 
+msgid "PatternWorkspace.NoResults"
+msgstr "No results"
+
+msgid "PatternWorkspace.SyncStatus"
+msgstr "Sync status"
+
+msgid "PatternWorkspace.SyncStatusIs"
+msgstr "Sync status is: {0}"
+
+msgid "PatternWorkspace.SourceIs"
+msgstr "Source is: {0}"
+
+msgid "PatternWorkspace.ResetFilter"
+msgstr "Reset {0}"
+
 msgid "PatternWorkspace.PageOf"
 msgstr "Page {0} of {1}"
 

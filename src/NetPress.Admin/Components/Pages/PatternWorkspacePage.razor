@@ -170,7 +170,7 @@
       }
       @if (_total == 0)
       {
-        <p class="pg-pattern-workspace__empty">@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : HasFilters ? "PatternWorkspace.NoMatches" : "PatternsPanel.NoPatternsYet"].Value</p>
+        <p class="pg-pattern-workspace__empty">@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : InSiteEditor ? I18n.Mark("PatternWorkspace.NoResults") : HasFilters ? "PatternWorkspace.NoMatches" : "PatternsPanel.NoPatternsYet"].Value</p>
       }
       else if (_parts)
       {
@@ -658,6 +658,7 @@
 
     private string PageUrl(int page) => WorkspaceUrl(page);
     private string ClearFilterUrl(string filter) => PagePath + FilterQuery(1, clearFilter: filter);
+    private string SetFilterUrl(string filter, string value) => PagePath + FilterQuery(1, clearFilter: filter).Add(filter, value);
 
     private string WorkspaceUrl(int page, string? name = null, string? action = null, string? target = null, string? view = null,
         bool resetView = false, string? direction = null, bool hideStatus = false)
@@ -777,7 +778,7 @@
     private static readonly string[] PartCategories = ["header", "footer", "general", SiteTemplatePartsService.OverlayArea];
 
     private RenderFragment CategoryLink(bool parts, string key, string label, int count) => @<a href="@CategoryUrl(parts, key)"
-        aria-current="@(parts == _parts && key == _category ? "page" : null)" data-pattern-category="@key">
+        aria-current="@(parts == _parts && key == _category ? "page" : null)" data-pattern-category="@key" data-pattern-catalog-category="@(!parts && !_parts ? "" : null)">
       <span>@label</span><span class="pg-pattern-workspace__count">@count</span>
     </a>;
 
@@ -824,6 +825,48 @@
 
     private string SearchLabel => T[_parts ? I18n.Mark("PatternWorkspace.SearchParts") : "PatternWorkspace.Search"].Value;
 
+    private string SyncFilterLabel => T[I18n.Mark("PatternWorkspace.SyncStatus")].Value;
+
+    private string PatternFilterLabel(string field, string value)
+    {
+        if (field == "sync")
+        {
+            return value == "all" ? SyncFilterLabel : T["PatternWorkspace.SyncStatusIs", T[value == "synced" ? "PatternsPanel.Synced" : "PatternsPanel.NotSynced"].Value].Value;
+        }
+        return value == "all" ? T["PatternsPanel.Source"].Value : T["PatternWorkspace.SourceIs", PatternSourceLabel(value)].Value;
+    }
+
+    private string PatternSourceLabel(string source) => source switch
+    {
+        "theme" => SourceLabel(BlockPatternSource.Theme),
+        "plugin" => SourceLabel(BlockPatternSource.Plugin),
+        "user" => SourceLabel(BlockPatternSource.User),
+        _ => T["PluginInstall.AllSources"].Value,
+    };
+
+    private RenderFragment PatternFilter(string field, string current, string title) => @<div class="pg-pattern-workspace__filter-chip" data-pattern-filter="@field">
+      @{
+        var id = $"np-pattern-filter-{field}";
+        var panel = id + "-options";
+        var choices = field == "sync" ? new[] { "synced", "unsynced" } : new[] { "all", "theme", "plugin", "user" };
+      }
+      <button type="button" id="@id" popovertarget="@panel" aria-haspopup="listbox" aria-expanded="false" data-pattern-filter-trigger
+              data-pattern-filter-default="@title" class="pg-pattern-workspace__chip" data-filtered="@(current != "all" ? "true" : null)">
+        <span data-pattern-filter-label>@PatternFilterLabel(field, current)</span><NpIcon Name="chevron-down" Size="14" />
+      </button>
+      <a href="@SetFilterUrl(field, "all")" class="pg-pattern-workspace__chip-clear" data-pattern-clear="@field" hidden="@(current == "all")"
+         aria-label="@T["PatternWorkspace.ResetFilter", title].Value" title="@T["PatternWorkspace.ResetFilter", title].Value"><NpIcon Name="close" Size="14" /></a>
+      <div id="@panel" class="np-dropdown pg-pattern-workspace__filter-options" popover role="listbox" aria-label="@title"
+           data-np-anchor="@id" data-pattern-filter-options>
+        @foreach (var value in choices)
+        {
+          <a href="@SetFilterUrl(field, value)" class="np-dropdown__item" role="option" aria-selected="@(current == value ? "true" : "false")"
+             data-pattern-filter-option="@value" data-pattern-filter-caption="@PatternFilterLabel(field, value)"
+             tabindex="-1">@(field == "source" ? PatternSourceLabel(value) : T[value == "synced" ? "PatternsPanel.Synced" : "PatternsPanel.NotSynced"].Value)</a>
+        }
+      </div>
+    </div>;
+
     private string? PatternSortState => _direction switch { "asc" => "ascending", "desc" => "descending", _ => null };
 
     private RenderFragment PatternColumnHeader(string key, string label) => @<text>
@@ -860,12 +903,14 @@
       </NpDropdown>
     </text>;
 
-    private RenderFragment DirectoryControls() => @<div class="pg-pattern-workspace__toolbar" data-pattern-toolbar>
+    private RenderFragment DirectoryControls() => @<div class="pg-pattern-workspace__toolbar" data-pattern-toolbar data-pattern-catalog="@(!_parts ? "" : null)">
       <form id="np-pattern-search-form" method="get" action="@PagePath" role="search">
         @InputsExcept("q", "sync", "source", "dir", "density", "size", "previewWidth", "titleField", "statusField", "preview")
         <input type="hidden" name="previewWidth" value="@_previewWidth" disabled="@(_previewWidth == DefaultPreviewWidth && !_explicitViewFields.Contains("previewWidth"))" />
         @if (!_parts)
         {
+          <input type="hidden" name="sync" value="@_sync" />
+          <input type="hidden" name="source" value="@_source" />
           <input type="hidden" name="titleField" value="hide" disabled="@_showTitle" />
           <input type="hidden" name="preview" value="hide" disabled="@_showPreview" />
           <input type="hidden" name="statusField" value="hide" disabled="@_showStatus" />
@@ -875,32 +920,23 @@
                data-np-live-search data-np-live-min="0"
                data-np-live-target=".pg-pattern-workspace__results|[data-pattern-navigation]|[data-pattern-layout-options]|[data-pattern-active-filters]|[data-pattern-reset-view]|[data-np-pattern-action=import]|[data-pattern-part-action=create]"
                data-np-live-found="@T[_parts ? I18n.Mark("PatternWorkspace.PartsFoundD") : "PatternWorkspace.FoundD"].Value"
-               data-np-live-none="@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : "PatternWorkspace.NoMatches"].Value" />
+               data-np-live-none="@T[_parts ? I18n.Mark("PatternWorkspace.NoMatchingParts") : "PatternWorkspace.NoResults"].Value" />
         <button class="np-sr" type="submit">@T["Common.Search"].Value</button>
       </form>
+      @if (_parts)
+      {
         <details class="pg-pattern-workspace__filter" data-site-menu>
           <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
           <div class="pg-site-editor__menu">
-            @if (!_parts)
-            {
-              <label>@T["PostsPlugin.SyncStatus"].Value<select class="np-select" name="sync" form="np-pattern-search-form" data-pattern-live-option>
-                <option value="all">@T["PatternsPanel.All"].Value</option>
-                <option value="synced" selected="@(_sync == "synced")">@T["PatternsPanel.Synced"].Value</option>
-                <option value="unsynced" selected="@(_sync == "unsynced")">@T["PatternsPanel.NotSynced"].Value</option>
-              </select></label>
-            }
             <label>@T["PatternsPanel.Source"].Value<select class="np-select" name="source" form="np-pattern-search-form" data-pattern-live-option>
               <option value="all">@T["PluginInstall.AllSources"].Value</option>
               <option value="theme" selected="@(_source == "theme")">@SourceLabel(BlockPatternSource.Theme)</option>
-              @if (!_parts)
-              {
-                <option value="plugin" selected="@(_source == "plugin")">@SourceLabel(BlockPatternSource.Plugin)</option>
-              }
               <option value="user" selected="@(_source == "user")">@SourceLabel(BlockPatternSource.User)</option>
             </select></label>
             <noscript><button class="np-btn" type="submit" form="np-pattern-search-form">@T["Linktoolbar.Apply"].Value</button></noscript>
           </div>
         </details>
+      }
       <div class="pg-site-editor__options" data-pattern-controls>
         <details data-site-menu>
           <summary aria-label="@T["LayoutPanel.Layout"].Value" title="@T["LayoutPanel.Layout"].Value"><NpIcon Name="@_view" /></summary>
@@ -962,20 +998,29 @@
           </dialog>
         </details>
       </div>
-      <div class="pg-pattern-workspace__active-filters" data-pattern-active-filters hidden="@(_sync == "all" && _source == "all")">
-        @if (_sync != "all")
-        {
-          var sync = T[_sync == "synced" ? "PatternsPanel.Synced" : "PatternsPanel.NotSynced"].Value;
-          <a href="@ClearFilterUrl("sync")" data-pattern-clear="sync" aria-label="@T["PatternWorkspace.RemoveFilter", sync].Value">@sync<NpIcon Name="close" Size="14" /></a>
-        }
-        @if (_source != "all")
-        {
-          var source = SourceLabel(_source == "theme" ? BlockPatternSource.Theme : _source == "user" ? BlockPatternSource.User : BlockPatternSource.Plugin);
-          <a href="@ClearFilterUrl("source")" data-pattern-clear="source" aria-label="@T["PatternWorkspace.RemoveFilter", source].Value">@source<NpIcon Name="close" Size="14" /></a>
-        }
-        <a href="@ClearFilterUrl("all")" data-pattern-clear="all">@T["Common.Reset"].Value</a>
-      </div>
+      @if (_parts)
+      {
+        <div class="pg-pattern-workspace__active-filters" data-pattern-active-filters hidden="@(_source == "all")">
+          @if (_source != "all")
+          {
+            var source = PatternSourceLabel(_source);
+            <a href="@ClearFilterUrl("source")" data-pattern-clear="source" aria-label="@T["PatternWorkspace.RemoveFilter", source].Value">@source<NpIcon Name="close" Size="14" /></a>
+          }
+          <a href="@ClearFilterUrl("all")" data-pattern-clear="all">@T["Common.Reset"].Value</a>
+        </div>
+      }
+      else
+      {
+        <div class="pg-pattern-workspace__active-filters" data-pattern-filters>
+          @PatternFilter("sync", _sync, SyncFilterLabel)
+          @PatternFilter("source", _source, T["PatternsPanel.Source"].Value)
+          <a href="@ClearFilterUrl("all")" class="pg-pattern-workspace__filter-reset" data-pattern-clear="all"
+             aria-disabled="@(HasPatternFilter ? "false" : "true")">@T["Common.Reset"].Value</a>
+        </div>
+      }
     </div>;
+
+    private bool HasPatternFilter => _query.Length > 0 || _sync != "all" || _source != "all";
 
     private RenderFragment DirectoryPager() => @<text>
       @if (_pages > 1)

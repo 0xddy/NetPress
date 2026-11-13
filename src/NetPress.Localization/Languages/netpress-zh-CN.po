@@ -28323,6 +28323,21 @@ msgstr "此样板无法编辑。"
 msgid "PatternWorkspace.PreviewSize"
 msgstr "预览尺寸"
 
+msgid "PatternWorkspace.NoResults"
+msgstr "无结果"
+
+msgid "PatternWorkspace.SyncStatus"
+msgstr "同步状态"
+
+msgid "PatternWorkspace.SyncStatusIs"
+msgstr "同步状态为：{0}"
+
+msgid "PatternWorkspace.SourceIs"
+msgstr "来源为：{0}"
+
+msgid "PatternWorkspace.ResetFilter"
+msgstr "重置{0}"
+
 msgid "PatternWorkspace.RemoveFilter"
 msgstr "移除筛选条件「{0}」"
 

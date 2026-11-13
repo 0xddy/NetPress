@@ -3,6 +3,7 @@ import { mountTemplateActions } from './site-template-actions.js';
 import { mountPatternSelection } from './site-pattern-selection.js';
 import { mountPatternCategoryPickers } from './pattern-category-picker.js';
 import { mountTemplateAuthorFilter } from './site-template-author-filter.js';
+import { mountPatternFilters } from './site-pattern-filters.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -344,6 +345,7 @@ export default function mount(root) {
         'iframe[data-pattern-viewport]', frame => Number(frame.dataset.patternViewport));
       mountPatternSelection(root, signal, visit);
       mountPatternCategoryPickers(root, signal);
+      mountPatternFilters(root, signal, remember);
     }
     root.addEventListener('change', event => {
       const input = event.target;
@@ -432,9 +434,6 @@ export default function mount(root) {
       if (clear && isPlainClick(event)) {
         event.preventDefault();
         const form = root.querySelector('#np-pattern-search-form');
-        if (clear.dataset.patternClear === 'all' && root.querySelector('[data-directory-preferences="patterns"]')) {
-          form.elements.namedItem('q').value = '';
-        }
         for (const name of ['sync', 'source']) {
           const field = form.elements.namedItem(name);
           if (field && (clear.dataset.patternClear === name || clear.dataset.patternClear === 'all')) field.value = 'all';
