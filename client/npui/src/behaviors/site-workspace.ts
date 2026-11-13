@@ -1,8 +1,11 @@
 import { __, sprintf } from "@netpress/i18n";
 import {
+  canReviewWorkspace,
   isWorkspaceUrl,
+  notifyWorkspace,
   openWorkspaceReview,
   pendingWorkspaceChanges,
+  relatedPatternOwner,
   siteWorkspace,
 } from "../../../site-workspace";
 import { closestFrom, make } from "./util";
@@ -29,6 +32,7 @@ let review: HTMLDialogElement | undefined;
 let writing = false;
 
 export function init(): void {
+  if (relatedPatternOwner()) return;
   if (!installed) {
     installed = true;
     document.addEventListener("click", navigate);
@@ -171,7 +175,7 @@ function navigate(event: MouseEvent): void {
   )
     return;
   const current = new URL(location.href);
-  if (!isWorkspaceUrl(current)) return;
+  if (!canReviewWorkspace()) return;
   const next = new URL(link.href);
   if (
     next.origin !== current.origin ||
@@ -180,7 +184,7 @@ function navigate(event: MouseEvent): void {
     return;
   const blazor = window.Blazor;
   if (!blazor?.navigateTo) return;
-  const within = isWorkspaceUrl(next);
+  const within = isWorkspaceUrl(current) && isWorkspaceUrl(next);
   if (!within && !pendingWorkspaceChanges().length) return;
   pageReturnRequested = next.pathname === PAGES_PATH && editorReturnsToPages(current.search);
   event.preventDefault();
@@ -230,12 +234,13 @@ function updateControls(): void {
   }
 }
 
-function showReview(): void {
-  if ((review?.open && review.isConnected) || writing || !isWorkspaceUrl(new URL(location.href)))
+function showReview(event: Event): void {
+  if ((review?.open && review.isConnected) || writing || !canReviewWorkspace())
     return;
   const changes = pendingWorkspaceChanges();
   if (!changes.length) return;
-  const previous = document.activeElement;
+  const trigger = (event as CustomEvent<HTMLElement | null>).detail;
+  const previous = trigger?.isConnected ? trigger : document.activeElement as HTMLElement | null;
   const dialog = make("dialog", "np-dialog np-scope");
   review = dialog;
   dialog.dataset.siteWorkspaceDialog = "";
@@ -305,8 +310,11 @@ function showReview(): void {
     () => {
       dialog.remove();
       if (review === dialog) review = undefined;
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true });
+      siteWorkspace().reviewing = false;
+      notifyWorkspace();
+      requestAnimationFrame(() => {
+        if (!review?.open && previous?.isConnected) previous.focus({ preventScroll: true });
+      });
     },
     { once: true },
   );
@@ -351,10 +359,12 @@ function showReview(): void {
       writing = false;
       sync();
       updateControls();
-      if (overwrite && dialog.open && !dialog.contains(document.activeElement)) {
+      if (dialog.open && !dialog.contains(document.activeElement)) {
         (save.disabled ? cancel : save).focus();
       }
     }
   }
   dialog.showModal();
+  siteWorkspace().reviewing = true;
+  notifyWorkspace();
 }

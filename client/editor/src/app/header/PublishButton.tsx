@@ -35,19 +35,18 @@ export function PublishButton() {
   const workspace = (app.overlayRoot ?? app).workspace;
   const [, refresh] = useState(0);
   useLayoutEffect(() => {
-    if (!workspace) return;
     const { events } = siteWorkspace();
     const update = () => refresh((value) => value + 1);
     events.addEventListener("change", update);
     return () => events.removeEventListener("change", update);
-  }, [workspace]);
+  }, []);
   const current = app.post.current();
   const status = post.record.status;
   if (status === "trashed") return null;
-  const pending = workspace ? pendingWorkspaceChanges() : [];
+  const pending = pendingWorkspaceChanges();
   const siteEntity = app.overlayRoot || app.data.type.name === "navigation";
-  if (workspace && (siteEntity || (isPublished(status) && workspaceNeedsReview(app, pending.length)))) {
-    const busy = menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
+  if ((workspace && siteEntity) || (isPublished(status) && workspaceNeedsReview(app, pending.length))) {
+    const busy = siteWorkspace().reviewing || menus.busy || overlays.busy || globals.busy || post.saving !== null || related?.busy === true;
     return <Button class="npe-header__publish" variant="primary" size="compact" busy={busy}
       disabled={busy || pending.length === 0} accessibleWhenDisabled shortcut="Ctrl+S"
       aria-haspopup="dialog" onClick={openWorkspaceReview}>

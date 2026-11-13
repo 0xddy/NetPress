@@ -9,6 +9,7 @@ import { isTemplatePartContentOnly } from "../canvas/editing-mode";
 import type { AppServices } from "./services";
 import { navigationOverlays } from "./navigation-overlays";
 import { navigationMenus } from "../navigation-menus";
+import { canReviewWorkspace } from "../../../site-workspace";
 import { blockGlobals } from "./block-global";
 
 /** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
@@ -40,9 +41,12 @@ export function isPublished(status: string): boolean {
 
 /** 有其他站点实体待保存时先复核；当前文档可以直接保存。 */
 export function workspaceNeedsReview(app: AppServices, pending: number): boolean {
-  return !!((app.overlayRoot ?? app).workspace && pending && (app.overlayRoot ||
-    app.data.type.name === "navigation" || app.sharedTemplatePart?.hasLinkedChanges ||
-    navigationOverlays(app).linkedParts.size || pending > Number(app.post.isDirty())));
+  return pending > 0 && canReviewWorkspace() && (
+    pending > Number(app.post.isDirty()) || Boolean((app.overlayRoot ?? app).workspace && (
+      app.overlayRoot || app.data.type.name === "navigation" || app.sharedTemplatePart?.hasLinkedChanges ||
+      navigationOverlays(app).linkedParts.size
+    ))
+  );
 }
 
 /** 发布时间在将来（主按钮叫「计划…」）。 */

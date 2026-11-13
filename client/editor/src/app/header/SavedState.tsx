@@ -4,7 +4,9 @@
  * 待审的叫「另存为待审」。已发布 / 计划 / 私密的内容不显示（主按钮那里叫「保存」）。
  */
 import { __ } from "@netpress/editor-sdk";
-import { isPublished, saveDraft } from "../actions";
+import { useLayoutEffect, useState } from "preact/hooks";
+import { openWorkspaceReview, pendingWorkspaceChanges, siteWorkspace } from "../../../../site-workspace";
+import { isPublished, saveDraft, workspaceNeedsReview } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, useAutosave, usePost } from "../services";
 
@@ -13,9 +15,17 @@ export function SavedState() {
   const app = useApp();
   const post = usePost(app.post);
   const autosave = useAutosave(app.autosave);
+  const workspace = siteWorkspace();
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const update = () => refresh(value => value + 1);
+    workspace.events.addEventListener("change", update);
+    return () => workspace.events.removeEventListener("change", update);
+  }, [workspace]);
   const status = post.record.status;
   if (isPublished(status) || status === "trashed") return null;
   const dirty = app.post.isDirty();
+  const review = post.record.id !== null && workspaceNeedsReview(app, pendingWorkspaceChanges().length);
   if (post.saving === "draft" || (autosave.saving && post.saving === null)) {
     return (
       <Button
@@ -31,7 +41,7 @@ export function SavedState() {
       </Button>
     );
   }
-  if (!dirty && post.record.id !== null && (post.savedAt !== null || autosave.savedAt !== null)) {
+  if (!dirty && !review && post.record.id !== null && (post.savedAt !== null || autosave.savedAt !== null)) {
     return (
       <Button
         class="npe-saved-state is-saved"
@@ -52,9 +62,10 @@ export function SavedState() {
       label={status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}
       variant="tertiary"
       size="compact"
-      disabled={post.saving !== null}
+      disabled={post.saving !== null || workspace.reviewing}
       shortcut="Ctrl+S"
-      onClick={() => void saveDraft(app)}
+      aria-haspopup={review ? "dialog" : undefined}
+      onClick={() => { if (review) openWorkspaceReview(); else void saveDraft(app); }}
     >
       <span class="npe-saved-state__text">
         {status === "pending" ? __("SavedState.SaveAsPending") : __("SavedState.SaveDraft")}

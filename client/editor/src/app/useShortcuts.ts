@@ -135,7 +135,7 @@ export function useShortcuts(app: AppServices, active: boolean) {
       }
       if (mod && !event.shiftKey && !event.altKey && key === "s") {
         event.preventDefault();
-        if ((app.overlayRoot ?? app).workspace && workspaceNeedsReview(app, pendingWorkspaceChanges().length)) {
+        if ((app.post.get().record.id !== null || app.overlayRoot) && workspaceNeedsReview(app, pendingWorkspaceChanges().length)) {
           openWorkspaceReview();
           return;
         }

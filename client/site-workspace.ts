@@ -15,6 +15,8 @@ interface WorkspaceSession {
   readonly changes: Map<string, WorkspaceChange>;
   readonly sources: Set<() => WorkspaceChange[]>;
   readonly events: EventTarget;
+  relatedPatterns: number;
+  reviewing: boolean;
 }
 
 declare global {
@@ -23,12 +25,22 @@ declare global {
   }
 }
 
+/** A related pattern is a full, same-origin admin editor hosted by this workspace. */
+export function relatedPatternOwner(): Window | null {
+  return window.frameElement?.parentElement?.hasAttribute("data-np-related-pattern") === true &&
+    /^\/admin\/content\/pattern\/[1-9][0-9]*\/?$/.test(location.pathname) &&
+    new URLSearchParams(location.search).get("np-related-editor") === "1" ? window.parent : null;
+}
+
 /** NP/UI and the block editor are delivered in separate bundles. */
 export function siteWorkspace(): WorkspaceSession {
-  return (window.netpressSiteWorkspace ??= {
+  const owner = relatedPatternOwner() ?? window;
+  return (owner.netpressSiteWorkspace ??= {
     changes: new Map(),
     sources: new Set(),
     events: new EventTarget(),
+    relatedPatterns: 0,
+    reviewing: false,
   });
 }
 
@@ -70,7 +82,7 @@ export function registerWorkspaceChange(change: WorkspaceChange): () => void {
 }
 
 export function openWorkspaceReview(): void {
-  siteWorkspace().events.dispatchEvent(new Event("review"));
+  siteWorkspace().events.dispatchEvent(new CustomEvent("review", { detail: document.activeElement }));
 }
 
 const SITE_EDITOR =
@@ -85,4 +97,8 @@ export function isWorkspaceUrl(url: URL): boolean {
   if (!/^\/admin\/content\/(?:page|pattern)\/(?:new|\d+)\/?$/.test(url.pathname)) return false;
   const back = url.searchParams.get("siteEditorBack");
   return back !== null && SITE_EDITOR.test(back.split(/[?#]/, 1)[0] ?? "");
+}
+
+export function canReviewWorkspace(): boolean {
+  return isWorkspaceUrl(new URL((relatedPatternOwner() ?? window).location.href)) || siteWorkspace().relatedPatterns > 0;
 }

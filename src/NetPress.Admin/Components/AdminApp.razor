@@ -23,6 +23,7 @@
 </head>
 <body>
     <AdminRoutes />
+    <div id="np-related-pattern-editors" data-permanent></div>
     @* 共享依赖（react、prosemirror、编辑器 SDK…）由后台提供一份 import map：JS 应用页与区块编辑模块里只写说明符，不各带一份副本。
        必须排在所有模块脚本前面。 *@
     <script type="importmap" nonce="@_nonce">@((MarkupString)AdminImportMap.Json)</script>

@@ -3,7 +3,8 @@
  * 与「覆盖」（取服务端现在的版本号再存一次，用你的版本盖掉对方的）。你这版先自动保存一份，可以去修订页对比。
  */
 import { __ } from "@netpress/editor-sdk";
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
+import { siteWorkspace } from "../../../../site-workspace";
 import { loadPost, type PostState } from "../post";
 import { isPublished, saveDraft, update } from "../actions";
 import { Button } from "../components/Button";
@@ -42,7 +43,14 @@ function TemplateConflictDialog({ app, post }: { app: AppServices; post: PostSta
 export function ConflictDialog() {
   const app = useApp();
   const post = usePost(app.post);
-  if (!post.conflict) return null;
+  const workspace = siteWorkspace();
+  const [reviewing, setReviewing] = useState(workspace.reviewing);
+  useLayoutEffect(() => {
+    const update = () => setReviewing(workspace.reviewing);
+    workspace.events.addEventListener("change", update);
+    return () => workspace.events.removeEventListener("change", update);
+  }, [workspace]);
+  if (reviewing || !post.conflict) return null;
   if (app.data.region?.versioned) return <TemplateConflictDialog app={app} post={post} />;
   const id = post.record.id;
   const compare =

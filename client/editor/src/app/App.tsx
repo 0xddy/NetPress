@@ -48,7 +48,8 @@ import { TemplatePartPicker } from "./TemplatePartPicker";
 import { TemplateDesignStarter } from "./TemplateDesigns";
 import { useContentTemplate } from "./content-templates";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
-import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor, useRelatedPatternBack } from "./related-editor";
+import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
+import { useRelatedPatternBack, useRelatedPatternOpen } from "./related-patterns";
 
 export interface AppProps {
   readonly services: AppServices;
@@ -66,9 +67,10 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const focusedOverlay = anchor ? null : overlays.active;
   const editor = inline?.app ?? services;
   const related = useRelatedEditor();
-  const relatedOpen = related.url !== null;
+  const patternOpen = useRelatedPatternOpen();
+  const relatedOpen = related.url !== null || patternOpen;
   const embeddedDestination = isRelatedEditorFrame();
-  const patternBack = useRelatedPatternBack(embeddedDestination && services.data.type.name === "pattern");
+  const patternBack = useRelatedPatternBack();
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
   const ui = useUi(editor.ui);
@@ -366,7 +368,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
           }}
         />
       ))}
-      {related.editors.map(url => <RelatedEditorFrame key={url} editor={related} url={url} />)}
+      {related.url && <RelatedEditorFrame editor={related} />}
     </RelatedEditorContext.Provider>
     </AppContext.Provider>
   );

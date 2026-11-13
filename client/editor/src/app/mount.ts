@@ -45,7 +45,8 @@ import { isPublished } from "./actions";
 import { setTemplatePartContentOnly } from "../canvas/editing-mode";
 import { loadWorkspaceTemplatePart, workspaceSiteServices, workspaceTemplatePart, workspaceTemplatePartPreviews } from "./workspace-template-part";
 import { connectWorkspaceNavigation } from "./workspace-navigation";
-import { isWorkspaceUrl, notifyWorkspace, registerWorkspaceSource, type WorkspaceChange } from "../../../site-workspace";
+import { setRelatedPatternLifecycle } from "./related-patterns";
+import { isWorkspaceUrl, notifyWorkspace, registerWorkspaceSource, relatedPatternOwner, type WorkspaceChange } from "../../../site-workspace";
 
 /** 起好的外壳（测试用）。 */
 export interface MountedApp {
@@ -433,6 +434,11 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   const related = store.canvas.relatedDiscussions;
   const subscriptions = [post.subscribe(notifyWorkspace), overlays.subscribe(notifyWorkspace), globals.subscribe(notifyWorkspace),
     menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace)];
+  const saveContent = async () => {
+    const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
+    if (!result.ok && result.message) throw new Error(result.message);
+    return result.ok;
+  };
   const unregister = registerWorkspaceSource(() => {
     const linked = overlays.linkedParts;
     const changeKey = editorKey(context, data, post.current().id);
@@ -443,11 +449,18 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
       label: data.type.label,
       title: () => post.current().title || data.region?.label || data.type.label,
       dirty: () => !overlays.linkedTemplate && !app.services.sharedTemplatePart && !app.services.sharedNavigation && post.isDirty(),
-      async save() {
-        const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
-        if (!result.ok && result.message) throw new Error(result.message);
-        return result.ok;
-      },
+      save: saveContent,
+      ...(!data.region && { conflictResolution: {
+        available: () => post.get().conflict,
+        async overwrite() {
+          const id = post.current().id;
+          if (id === null || !post.get().conflict || post.get().saving) return false;
+          const latest = await loadPost(context, data.type.name, id, data);
+          if (!post.get().conflict || post.get().saving || latest.status === "trashed") return false;
+          post.rebase(latest.version);
+          return saveContent();
+        },
+      } }),
     });
     for (const session of overlays.pending) if (!linked.has(session) && !session.part?.shared) changes.push({
       key: entityKey(context, session.part?.apiPath ?? `navigation-overlay:${session.record.theme}:${session.record.slug}`),
@@ -486,16 +499,26 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
     });
     return changes;
   });
-  return {
+  let destroyed = false;
+  const editor = {
     app,
     pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || overlays.linkedParts.size > 0 || globals.pending ||
       overlays.hasLinkedHistory || menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
       unregister();
+      window.removeEventListener("pagehide", unload);
       for (const unsubscribe of subscriptions) unsubscribe?.();
       app.destroy();
     },
   };
+  const unload = (event: PageTransitionEvent) => { if (!event.persisted) editor.destroy(); };
+  if (relatedPatternOwner()) {
+    setRelatedPatternLifecycle(editor.pending, editor.destroy);
+    window.addEventListener("pagehide", unload);
+  }
+  return editor;
 }
 
 /** 入口：取定义与文章再起外壳；返回卸载函数。 */
@@ -510,6 +533,7 @@ export function mountApp(
   let disposed = false;
   const url = new URL(location.href);
   const key = isWorkspaceUrl(url) ? editorKey(context, data) : null;
+  const register = key !== null || relatedPatternOwner() !== null || ["page", "post", "pattern"].includes(data.type.name);
   const retained = key === null ? undefined : retainedEditors.get(key);
   if (key !== null && retained) {
     retainedEditors.delete(key);
@@ -532,7 +556,7 @@ export function mountApp(
         ]);
         if (disposed || !element.isConnected) return;
         app = startApp(element, context, data, catalog.items, record, catalog.bindingEditors, key !== null);
-        if (key !== null) workspace = registerWorkspaceEditor(app, key);
+        if (register) workspace = registerWorkspaceEditor(app, key ?? editorKey(context, data));
       } catch (error) {
         if (disposed || !element.isConnected) return;
         console.error("[editor] 打开编辑器失败", error); // i18n: ignore — 开发者诊断。
@@ -549,8 +573,8 @@ export function mountApp(
   }
   return () => {
     disposed = true;
-    if (workspace && key !== null) {
-      if (workspace.pending()) {
+    if (workspace) {
+      if (key !== null && workspace.pending()) {
         workspace.app.detach();
         retainedEditors.set(editorKey(context, data, workspace.app.services.post.current().id), workspace);
       } else {
