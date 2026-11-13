@@ -77,8 +77,9 @@ export function DetachPatternDialog({ store, id, ref, pos, onClose, announce, op
       if (generation !== lifetime.current || view.isDestroyed) return;
       if (sourceChanged) throw new Error(__("Segments.CouldNotDetachFromSync"));
       const current = findPatternRef(view.state.doc, id, ref, pos);
-      if (!view.editable || current === null || !canDetachPattern(store, current) || !detachPatternRef(codec, current, tree)(view.state, tr => view.dispatch(closeHistory(tr))))
+      if (!view.editable || current === null || !canDetachPattern(store, current) || !detachPatternRef(codec, current, tree)(view.state, view.dispatch))
         throw new Error(__("Segments.CouldNotDetachFromSync"));
+      view.dispatch(closeHistory(view.state.tr));
       announce(tree.blocks.length === 0 ? __("Pattern.DetachEmpty")
         : sprintf(__("Segments.DetachedFromSyncAndReplacedWithBlocks"), tree.blocks.length));
       close(true);

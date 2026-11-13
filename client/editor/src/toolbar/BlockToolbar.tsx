@@ -23,7 +23,8 @@ import {
 } from "../canvas/blocks";
 import { canChangeBlocks, lockAt } from "../canvas/locks";
 import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
-import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
+import { usePatternActions } from "../patterns/ResolvedPatternActions";
+import { patternCreationSpan } from "../patterns/commands";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
@@ -148,9 +149,9 @@ export function BlockToolbar({
 
   if (!placement) return null;
 
-  const openCreate = store.canvas.patterns.available
+  const openCreate = view.editable && store.canvas.patterns.canCreate && patternCreationSpan(codec, state)
     ? () => {
-        const span = blockSpan(view.state);
+        const span = patternCreationSpan(codec, view.state);
         if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to });
       }
     : undefined;
@@ -281,7 +282,7 @@ export function BlockToolbar({
         can={can}
         copy={copy}
         copyHtml={copyHtml}
-        createPattern={isPatternBlock(target.node) ? undefined : openCreate}
+        createPattern={openCreate}
         patternItems={patternActions.items(target.node, target.pos).map(({ id, label, onSelect, closeOnSelect, hasPopup }) =>
           ({ id, label, onSelect, closeOnSelect, hasPopup }))}
         lockBlock={onLockBlock ?? setLocking}

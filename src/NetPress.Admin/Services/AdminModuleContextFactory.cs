@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -24,6 +28,10 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
         ArgumentNullException.ThrowIfNull(admin);
         var user = await admin.GetUserAsync(cancellationToken);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
+        var services = http?.RequestServices;
+        var canCreatePatterns = services?.GetService<IContentTypeRegistry>()?.Find(PatternContent.Type) is not null &&
+            services.GetService<IContentAuthorizer>() is { } authorizer &&
+            await authorizer.CanCreateAsync(admin.Principal, PatternContent.Type, cancellationToken);
         return AdminModuleJson.Write(new AdminModuleContext
         {
             Csrf = new AdminModuleCsrf { Token = http is null ? "" : antiforgery.GetAndStoreTokens(http).RequestToken ?? "" },
@@ -32,6 +40,7 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
                 Id = admin.UserId ?? 0,
                 Name = user?.DisplayName ?? user?.UserName ?? "",
                 Capabilities = [.. capabilities.Order(StringComparer.Ordinal)],
+                CanCreatePatterns = canCreatePatterns,
             },
             Locale = string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
             OpenverseMaxBytes = options.OpenverseMaxBytes,

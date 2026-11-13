@@ -63,8 +63,10 @@ export interface NewPattern {
 
 /** 样板服务。 */
 export interface PatternService {
-  /** 有没有宿主（能取列表、能创建）。 */
+  /** 有没有能读取样板的宿主。 */
   readonly available: boolean;
+  /** 宿主是否授权创建用户样板。 */
+  readonly canCreate: boolean;
   /** 取列表：第一次真发请求，之后给同一份；失败不缓存，下次再试。 */
   list(): Promise<PatternList>;
   /** 已经取回来的列表；还没取过（或正在取）给 null。 */
@@ -105,6 +107,7 @@ const EMPTY_LIST: PatternList = { items: [], categories: [] };
 /** 没有宿主时的空服务。 */
 export const nullPatternService: PatternService = {
   available: false,
+  canCreate: false,
   list: () => Promise.resolve(EMPTY_LIST),
   loaded: () => null,
   subscribe: () => () => {},
@@ -249,6 +252,7 @@ export function createPatternService(
 
   return {
     available: true,
+    canCreate: context.user.canCreatePatterns === true,
     list,
     loaded: () => current,
     subscribe(listener) {

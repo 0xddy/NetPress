@@ -6,6 +6,7 @@ export interface MountContext {
     readonly id: number;
     readonly name: string;
     readonly capabilities: readonly string[];
+    readonly canCreatePatterns?: boolean;
   };
   readonly locale: string;
   readonly openverseMaxBytes?: number;

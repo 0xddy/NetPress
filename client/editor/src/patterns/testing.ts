@@ -75,6 +75,7 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
     calls,
     created,
     available: true,
+    canCreate: true,
     list() {
       calls.push("list");
       current ??= {

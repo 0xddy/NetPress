@@ -29,13 +29,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(patterns: PatternService = fakePatternService()) {
+async function setup(patterns: PatternService = fakePatternService(), tree = TREE, to = 6) {
   const host = document.createElement("div");
   const root = document.createElement("div");
   document.body.append(host, root);
   const canvas = createCanvas(host, {
     definitions: [...CORE_BLOCKS, PATTERN_REF_DEFINITION],
-    tree: TREE,
+    tree,
     patterns,
   });
   const store = createStore(canvas, null);
@@ -45,7 +45,7 @@ async function setup(patterns: PatternService = fakePatternService()) {
     // 模拟父布局抢焦点，名称框须在布局完成后获得焦点。
     useLayoutEffect(() => canvas.view.focus(), []);
     return (
-      <CreatePatternDialog store={store} from={0} to={6} onClose={onClose} announce={announce} />
+      <CreatePatternDialog store={store} from={0} to={to} onClose={onClose} announce={announce} />
     );
   }
   await act(() => render(<Parent />, root));
@@ -202,6 +202,22 @@ describe("添加样板", () => {
     ]);
     expect(canvas.view.state.doc).toBe(opened);
     expect(announce).toHaveBeenCalledWith("已创建样板「副本」");
+  });
+
+  it("单个禁止移除的区块创建非同步副本，保留区块身份、锁和既有元数据", async () => {
+    const patterns = fakePatternService({ nextId: 12 });
+    const first = { ...TREE.blocks[0]!, attrs: { text: "一", lock: { remove: true }, metadata: { custom: "保留" } } };
+    const { canvas, name, sync, submit } = await setup(patterns, { ...TREE, blocks: [first, ...TREE.blocks.slice(1)] }, 3);
+    expect(sync.disabled).toBe(true);
+    expect(sync.checked).toBe(false);
+    await type(name, "独立副本");
+    await act(async () => submit.click());
+    expect(patterns.created).toEqual([{ title: "独立副本", synced: false, categories: [], blocks: [first] }]);
+    expect(canvas.getTree().blocks[0]).toEqual({
+      ...first,
+      name: "独立副本",
+      attrs: { ...first.attrs, metadata: { custom: "保留", patternName: "user/12", name: "独立副本" } },
+    });
   });
 
   it("分类创建失败保留名称、标记、待输入分类和开关，重试使用相同输入", async () => {

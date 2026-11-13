@@ -21,10 +21,6 @@ type DetachRequest = {
   readonly closeMenu?: (() => void) | undefined;
 } & ({ readonly pattern: string } | { readonly ref: number; readonly pos: number });
 
-export function isPatternBlock(node: Node | null | undefined): boolean {
-  return !!node && (isPatternRef(node) || !!sectionMetadata(node).patternName);
-}
-
 /** 画布和列表共用样板选项；展开样板分离只清除来源。 */
 export function usePatternActions(store: EditorStore, selected: Node | null, announce: (message: string) => void, patternsUrl?: string | null) {
   const { view } = store.canvas;

@@ -8,7 +8,7 @@ import { Button } from "../app/components/Button";
 import { Modal } from "../app/components/Modal";
 import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import type { EditorStore } from "../ui/store";
-import { replaceWithPatternRef, spanBlocks } from "./commands";
+import { markUnsyncedPattern, patternCreationMode, replaceWithPatternRef, spanBlocks } from "./commands";
 import type { PatternCategory } from "./service";
 import "../tokens/wp.css";
 import "../tokens/wp-sidebar.css";
@@ -42,10 +42,12 @@ export function CreatePatternDialog({
   const form = useRef<HTMLFormElement>(null);
   const categoryInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
-  // 打开时的文档：存回来时文档没变才把选中的区块换成引用块。
+  const pending = useRef(false);
+  // 保存成功后，仅在文档未变时更新选区中的来源。
   const opened = useRef(view.state.doc);
+  const mode = useRef(patternCreationMode(codec, view.state, from, to)).current;
   const [name, setName] = useState("");
-  const [synced, setSynced] = useState(true);
+  const [synced, setSynced] = useState(mode === "synced");
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
@@ -75,7 +77,7 @@ export function CreatePatternDialog({
 
   const close = () => {
     onClose();
-    view.focus();
+    if (!view.isDestroyed) view.focus();
   };
 
   const categoryValues = (value: string) =>
@@ -122,7 +124,14 @@ export function CreatePatternDialog({
 
   const save = async () => {
     const title = name.trim();
-    if (title === "" || saving || composing.current) return;
+    if (title === "" || pending.current || composing.current) return;
+    const currentMode = !view.isDestroyed && view.editable && view.state.doc.eq(opened.current)
+      ? patternCreationMode(codec, view.state, from, to) : null;
+    if (!patterns.canCreate || currentMode === null || (synced && currentMode !== "synced")) {
+      setError(__("Service.PatternsCannotBeCreatedHere"));
+      return;
+    }
+    pending.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -132,10 +141,15 @@ export function CreatePatternDialog({
         blocks: spanBlocks(codec, opened.current, from, to),
         categories: [...new Set([...selected, ...categoryValues(query)])],
       });
-      if (!synced || created.id === null)
+      const canUpdate = !view.isDestroyed && view.editable && view.state.doc.eq(opened.current);
+      if (!synced || created.id === null) {
+        if (canUpdate && !synced) {
+          const change = markUnsyncedPattern(view.state, from, to, created);
+          if (change) view.dispatch(change);
+        }
         announce(sprintf(__("CreatePatternDialog.PatternCreated"), title));
-      else if (
-        view.state.doc.eq(opened.current) &&
+      } else if (
+        canUpdate && patternCreationMode(codec, view.state, from, to) === "synced" &&
         replaceWithPatternRef(codec, from, to, created.id)(view.state, view.dispatch)
       )
         announce(sprintf(__("CreatePatternDialog.SyncedPatternCreated"), title));
@@ -145,6 +159,7 @@ export function CreatePatternDialog({
         );
       close();
     } catch (failure) {
+      pending.current = false;
       setSaving(false);
       setError(errorText(failure));
     }
@@ -271,10 +286,10 @@ export function CreatePatternDialog({
         </div>
         <ToggleControl
           label={__("PatternsPanel.Synced")}
-          help={__("CreatePatternDialog.SyncThisPatternAcrossMultipleLocations")}
+          help={mode === "unsynced" ? __("Row.ThisBlockIsLocked") : __("CreatePatternDialog.SyncThisPatternAcrossMultipleLocations")}
           checked={synced}
           onChange={setSynced}
-          disabled={saving}
+          disabled={saving || mode !== "synced"}
         />
         {error !== null && (
           <p class="npe-pdlg__error" role="alert">

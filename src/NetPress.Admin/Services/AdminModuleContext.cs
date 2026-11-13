@@ -49,6 +49,9 @@ public sealed class AdminModuleUser
 
     /// <summary>拥有的能力（已排序）。</summary>
     public IReadOnlyList<string> Capabilities { get; set; } = [];
+
+    /// <summary>当前用户是否能新建用户样板，含站点内容授权规则。</summary>
+    public bool CanCreatePatterns { get; set; }
 }
 
 /// <summary>这一页的地址、标题与登记它的插件。</summary>

@@ -52,7 +52,8 @@ import { currentViewport, isBlockHidden, visibilityTargets } from "../canvas/vis
 import { styleTargets } from "../canvas/styles";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
-import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
+import { usePatternActions } from "../patterns/ResolvedPatternActions";
+import { patternCreationSpan } from "../patterns/commands";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
@@ -351,9 +352,9 @@ export function BlockTools(props: BlockToolsProps) {
       ? () => props.onEditBlockHtml?.(blockId)
       : undefined;
   const openCreate =
-    store.canvas.patterns.available && props.onCreatePattern && !isPatternBlock(target?.node)
+    view.editable && store.canvas.patterns.canCreate && props.onCreatePattern && patternCreationSpan(codec, state)
       ? () => {
-          const span = blockSpan(view.state);
+          const span = patternCreationSpan(codec, view.state);
           if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
         }
       : undefined;

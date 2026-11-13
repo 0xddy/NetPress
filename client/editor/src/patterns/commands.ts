@@ -1,4 +1,3 @@
-import { blockEditingMode, type EditingContext } from "../canvas/editing-mode";
 /**
  * 样板的文档操作（纯 ProseMirror 命令）：插样板、把选中的区块换成同步样板、脱离同步。
  * 都是一个事务（撤销一步回去）；界面在 inserter/ 与 toolbar/ 里。
@@ -7,15 +6,27 @@ import type { Block, BlockTree } from "@netpress/editor-sdk";
 import { Fragment, type Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection, Selection, type Command, type EditorState, type Transaction } from "prosemirror-state";
-import { globalInsertionPoint, insertionPoint, setBlockMarkup } from "../canvas/blocks";
-import { allowsBlockNodes } from "../canvas/allowed-blocks";
+import { blockSpan, definitionOf, globalInsertionPoint, insertionPoint, setBlockMarkup } from "../canvas/blocks";
+import { allowsBlockNodes, allowsBlockTypes } from "../canvas/allowed-blocks";
+import { blockEditingMode, sectionMetadata, type EditingContext } from "../canvas/editing-mode";
 import { canChangeBlocks, canInsertChildren, lockAt, TEMPLATE_DESIGN_META } from "../canvas/locks";
-import { nodeName } from "../schema/schema";
+import { EXTRA_ATTRS, NAME_ATTR, nodeName } from "../schema/schema";
 import { blockOf, blocksToNodes, treeToDoc, type Codec } from "../serialize/json";
 import { findById, newId } from "../serialize/ids";
 import { PATTERN_REF, type PatternInfo } from "./service";
 import { projectPattern } from "./overrides";
 import { projectQueryDesign, queryDesignContext } from "./query-design";
+
+// WordPress 核心区块元数据中明确声明 supports.reusable 为 false 的类型。
+const NON_REUSABLE_CORE_BLOCKS = new Set([
+  "core/button", "core/column", "core/comment-template", "core/comments-pagination",
+  "core/comments-pagination-next", "core/comments-pagination-numbers", "core/comments-pagination-previous",
+  "core/footnotes", "core/freeform", "core/home-link", "core/legacy-widget", "core/missing",
+  "core/navigation-link", "core/navigation-submenu", "core/page-list", "core/page-list-item",
+  "core/playlist-track", "core/post-navigation-link", "core/post-template", "core/query-no-results",
+  "core/query-pagination", "core/query-pagination-next", "core/query-pagination-numbers",
+  "core/query-pagination-previous", "core/social-link", "core/template-part", "core/term-template", "core/widget-group",
+]);
 
 /** 区块的深拷贝，为每层分配新 ID；未知区块的原始子树也有独立身份。 */
 export function copyBlocks(blocks: readonly Block[]): Block[] {
@@ -70,6 +81,47 @@ export function spanBlocks(codec: Codec, doc: Node, from: number, to: number): B
   const blocks: Block[] = [];
   doc.slice(from, to).content.forEach((node) => blocks.push(blockOf(codec, node)));
   return blocks;
+}
+
+/** 画布、列表和提交共用创建条件；锁住移除的区块仍可保存为非同步副本。 */
+export function patternCreationMode(codec: Codec, state: EditorState, from: number, to: number): "synced" | "unsynced" | null {
+  if (from < 0 || from >= to || to > state.doc.content.size) return null;
+  const $from = state.doc.resolve(from);
+  const $to = state.doc.resolve(to);
+  const parent = $from.parent;
+  const start = $from.index();
+  const end = $to.index();
+  const ref = codec.schema.nodes[nodeName(PATTERN_REF)];
+  if ($to.parent !== parent || $from.textOffset || $to.textOffset || !ref ||
+      !canInsertChildren(state, $from.depth ? $from.before() : null, [ref]) ||
+      !allowsBlockTypes(parent, [ref]) || !parent.canReplaceWith(start, end, ref)) return null;
+  const first = $from.nodeAfter;
+  if (end === start + 1 && first && (isPatternRef(first) || sectionMetadata(first).patternName)) return null;
+  for (let index = start, pos = from; index < end; index++) {
+    const node = parent.child(index);
+    const definition = definitionOf(codec, node.type);
+    if (!definition || definition.parent?.length || NON_REUSABLE_CORE_BLOCKS.has(definition.name) ||
+        blockEditingMode(state, pos) !== "default") return null;
+    pos += node.nodeSize;
+  }
+  return canChangeBlocks(state, from, to, "remove") ? "synced" : "unsynced";
+}
+
+/** 当前区块或同父级多选中，可以从工具栏或列表创建样板的完整范围。 */
+export function patternCreationSpan(codec: Codec, state: EditorState) {
+  const span = blockSpan(state);
+  return span && patternCreationMode(codec, state, span.from, span.to) ? span : null;
+}
+
+/** 非同步样板的单块来源保留原区块，并记录可供列表显示、再次分离的名称。 */
+export function markUnsyncedPattern(state: EditorState, from: number, to: number, pattern: PatternInfo): Transaction | null {
+  const node = state.doc.nodeAt(from);
+  if (!node || from + node.nodeSize !== to) return null;
+  const metadata = { ...sectionMetadata(node), patternName: pattern.name, name: pattern.title };
+  const attrs: Record<string, unknown> = { ...node.attrs, [NAME_ATTR]: pattern.title };
+  if ("metadata" in node.attrs) attrs.metadata = metadata;
+  else attrs[EXTRA_ATTRS] = { ...node.attrs[EXTRA_ATTRS], metadata };
+  return setBlockMarkup(closeHistory(state.tr), from, attrs);
 }
 
 /** 把 [from, to)（同一父节点里的完整区块，或一个位置）换成这些节点，选中换进来的第一块。放不下给 false。 */
@@ -186,8 +238,9 @@ export function replaceWithPatternRef(
 ): Command {
   return (state, dispatch) => {
     const node = patternRefNode(codec, ref);
-    const tr = state.tr;
+    const tr = closeHistory(state.tr);
     if (!node || !replaceRange(state, tr, from, to, [node])) return false;
+    tr.setSelection(NodeSelection.create(tr.doc, from));
     dispatch?.(tr);
     return true;
   };
@@ -215,8 +268,13 @@ export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Co
     const $pos = state.doc.resolve(pos);
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
     if (nodes.length === 0 && !$pos.parent.canReplace($pos.index(), $pos.index() + 1) && paragraph) nodes = [paragraph.create()];
-    const tr = state.tr;
+    const tr = closeHistory(state.tr);
     if (!replaceRange(state, tr, pos, pos + node.nodeSize, nodes, true)) return false;
+    const last = nodes.at(-1);
+    if (last && NodeSelection.isSelectable(last)) {
+      const end = tr.mapping.map(pos + node.nodeSize, 1);
+      tr.setSelection(NodeSelection.create(tr.doc, end - last.nodeSize));
+    }
     dispatch?.(tr);
     return true;
   };

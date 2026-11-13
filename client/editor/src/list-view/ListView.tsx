@@ -31,7 +31,8 @@ import { htmlDraft } from "../canvas/inline-html";
 import { editableHtmlTag } from "../canvas/block-html";
 import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
-import { isPatternBlock, usePatternActions } from "../patterns/ResolvedPatternActions";
+import { usePatternActions } from "../patterns/ResolvedPatternActions";
+import { patternCreationSpan } from "../patterns/commands";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
@@ -931,6 +932,7 @@ export function ListView(props: ListViewProps) {
     const lock = lockAt(state, row.pos);
     const definition = definitionOf(store.canvas.codec, row.node.type);
     const canInsert = canInsertChildren(state, row.parentPos);
+    const createPatternSpan = () => rowPosition(row) === null ? null : patternCreationSpan(store.canvas.codec, stateAt(row));
     const replacePart = !scoped && app?.store === store && (selection?.rows.length ?? 0) <= 1
       ? templatePartReplaceOption(app, row.node, row.pos) : null;
     const groups: readonly MenuGroup[] = [
@@ -1091,16 +1093,16 @@ export function ListView(props: ListViewProps) {
                 },
               ]
             : []),
-          ...(props.onCreatePattern && store.canvas.patterns.available && !isPatternBlock(row.node)
+          ...(props.onCreatePattern && view.editable && store.canvas.patterns.canCreate && createPatternSpan()
             ? [
                 {
                   id: "create-pattern",
                   label: __("ListView.CreatePattern"),
                   onSelect: () => {
-                    if (scoped && rowPosition(row) === null) return;
+                    const span = createPatternSpan();
+                    if (!span) return;
                     if (!scoped) selectForAction(row);
-                    const span = blockSpan(scoped ? stateAt(row) : view.state);
-                    if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
+                    props.onCreatePattern?.({ from: span.from, to: span.to });
                   },
                 },
               ]
