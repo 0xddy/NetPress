@@ -162,7 +162,7 @@
       }
     </div>
     <div class="pg-template-workspace__results" data-np-template-results="@_view" data-density="@_density" data-np-live-count="@_total"
-         style="@(InSiteEditor ? FormattableString.Invariant($"--np-template-preview-width:{_previewWidth}px") : null)">
+         style="@ResultStyle">
       @if (_entries.Count == 0)
       {
         <p class="pg-template-workspace__empty">@T["TemplateWorkspace.NoTemplates"].Value</p>
@@ -316,13 +316,14 @@
     private IReadOnlyList<WorkspaceTemplate>? _entries;
     private IReadOnlyList<WorkspaceTemplate> _pageItems = [];
     private static readonly int[] PageSizes = [10, 20, 50, 100];
-    private static readonly int[] PreviewWidths = [120, 170, 200, 290, 350, 430];
-    private const int DefaultPreviewWidth = 200;
+    private const int DefaultPreviewWidth = 230;
+    private static readonly int[] PreviewWidths = [120, 170, DefaultPreviewWidth, 290, 350, 430];
     private int _total;
     private int _page;
     private int _pageCount;
     private int _pageSize;
     private int _previewWidth;
+    private bool _explicitPreviewWidth;
     private bool _showPreview;
     private bool _showAuthor;
     private bool _showDescription;
@@ -333,6 +334,7 @@
     private WorkspaceTemplate? _listSelection;
     private string? _listPreviewUrl;
     private string? _listEditUrl;
+    private string? _previewColors;
     private (PathString Path, QueryString Query, Content? Content)? _sample;
     private string _themeName = "";
     private string _query = "";
@@ -369,7 +371,10 @@
     private string PagePath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
     private bool HasListCanvas => InSiteEditor && _view == "list" && _selected is null;
     private string? SelectedListPath => ListSelection is { Length: > 0 and <= 512 } ? ListSelection : null;
+    private string? ResultStyle => InSiteEditor
+        ? FormattableString.Invariant($"--np-template-preview-width:{_previewWidth}px;{_previewColors}") : null;
     private RenderFragment ListCanvas => @<SiteEditorDirectoryCanvas PreviewUrl="@_listPreviewUrl" EditUrl="@_listEditUrl"
+        CanvasStyle="@_previewColors"
         EmptyMessage="@(_listSelection is { } selected && _emptyTemplates.Contains(selected.File.Path) ? T["TemplateWorkspace.EmptyTemplate"].Value : null)" />;
 
     protected override async Task OnParametersSetAsync()
@@ -385,6 +390,7 @@
         _listSelection = null;
         _listPreviewUrl = null;
         _listEditUrl = null;
+        _previewColors = null;
         _sample = null;
         _canCreateTemplate = false;
         _canEditCanvas = false;
@@ -406,12 +412,19 @@
 
         _themeName = Catalog.Find(theme)?.Name ?? theme;
         _active = string.Equals(theme, activeTheme, StringComparison.Ordinal);
+        if (InSiteEditor && _active && Services.GetService(typeof(IThemePalette)) is IThemePalette palette)
+        {
+            var (background, text) = palette.GlobalColors;
+            if (background is not null || text is not null)
+                _previewColors = $"--np-template-preview-background:{background ?? "white"};--np-template-preview-text:{text ?? "#626262"}";
+        }
         var visuals = _active ? Services.GetService(typeof(IVisualTemplateStore)) as IVisualTemplateStore : null;
         _canCreateTemplate = visuals is not null;
         var uri = new Uri(Navigation.Uri);
+        var requested = ListQuery.Parse(uri.PathAndQuery);
         var settings = InSiteEditor
             ? (await ViewPreferences.ResolveAsync(DirectoryViewPreferences.Templates, uri, ct)).Query
-            : ListQuery.Parse(uri.PathAndQuery);
+            : requested;
         _query = Search?.Trim() ?? "";
         _view = settings.Text("view") is "table" or "list" ? settings.Text("view")! : "grid";
         _source = Source is "theme" or "parent" or "core" or "custom" || InSiteEditor && IsAuthorSource(Source) ? Source! : "";
@@ -421,7 +434,8 @@
         _pageSize = InSiteEditor && settings.Number("pageSize") is { } size && PageSizes.Contains(size) ? size : 20;
         _page = InSiteEditor && int.TryParse(PageNumber, out var number) ? Math.Max(1, number) : 1;
         _previewWidth = InSiteEditor && settings.Number("previewWidth") is { } width && PreviewWidths.Contains(width) ? width : DefaultPreviewWidth;
-        _showPreview = !InSiteEditor || settings.Text("hidePreview") != "1" && (_view == "grid" || settings.Text("showPreview") == "1");
+        _explicitPreviewWidth = InSiteEditor && requested.Number("previewWidth") is { } explicitWidth && (explicitWidth == 200 || PreviewWidths.Contains(explicitWidth));
+        _showPreview = !InSiteEditor || (_view == "grid" ? settings.Text("hidePreview") != "1" : settings.Text("showPreview") == "1");
         _showAuthor = !InSiteEditor || settings.Text("hideAuthor") != "1";
         _showDescription = InSiteEditor && settings.Text("hideDescription") != "1";
         _selected = entries.FirstOrDefault(entry => string.Equals(entry.File.Path, SelectedPath, StringComparison.Ordinal));
@@ -505,13 +519,14 @@
         if (!resetView)
         {
             query = query.Add("view", view ?? _view).Add("sort", _sort).Add("dir", _direction);
-            if (InSiteEditor && _density != "balanced")
+            var keepLayout = view is null || view == _view;
+            if (InSiteEditor && keepLayout && _density != "balanced")
                 query = query.Add("density", _density);
             if (_pageSize != 20)
                 query = query.Add("pageSize", _pageSize.ToString(CultureInfo.InvariantCulture));
-            if (_previewWidth != DefaultPreviewWidth)
+            if (keepLayout && (_previewWidth != DefaultPreviewWidth || _explicitPreviewWidth))
                 query = query.Add("previewWidth", _previewWidth.ToString(CultureInfo.InvariantCulture));
-            if (InSiteEditor && (view is null || view == _view) && _showPreview != (_view == "grid"))
+            if (InSiteEditor && keepLayout && _showPreview != (_view == "grid"))
                 query = query.Add(_view == "grid" ? "hidePreview" : "showPreview", "1");
             if (!_showAuthor)
                 query = query.Add("hideAuthor", "1");
@@ -574,7 +589,8 @@
       }
     </text>;
 
-    private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail">
+    private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail"
+        data-template-preview-empty="@(_emptyTemplates.Contains(entry.File.Path) ? "" : null)">
       @if (InSiteEditor && _emptyTemplates.Contains(entry.File.Path))
       {
         <span>@T["TemplateWorkspace.EmptyTemplate"].Value</span>

@@ -172,7 +172,7 @@
 .pg-site-editor__preview iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
 .pg-site-editor__edit-preview { position: absolute; inset: 0; }
 .pg-site-editor__page-preview { display: none; }
-.pg-site-editor__canvas-empty { margin: 0; padding: 24px; color: #626262; }
+.pg-site-editor__canvas-empty { margin: 0; padding: 24px; color: var(--np-template-preview-text, #626262); }
 .pg-site-editor__row[data-site-page-selected] { background: var(--npa-accent-soft, #f0f3ff); }
 
 @media (min-width: 783px) {
@@ -199,7 +199,7 @@
     height: var(--np-page-preview-height, 100%);
     max-height: 100%;
     border-radius: 10px;
-    background: #fff;
+    background-color: var(--np-template-preview-background, #fff);
   }
   .pg-site-editor__page-canvas iframe {
     display: block;

@@ -148,6 +148,8 @@ function mountDirectoryView(root, signal, remember) {
     return;
   }
   const form = dialog.querySelector('[data-directory-view]');
+  const slider = form.querySelector('[data-directory-preview-widths]');
+  const sizeFor = slider ? mountTemplatePreviewSize(root, form, slider, signal) : null;
   const returned = directoryAppearanceReturn;
   directoryAppearanceReturn = undefined;
   if (returned?.url === location.pathname + location.search) {
@@ -179,8 +181,7 @@ function mountDirectoryView(root, signal, remember) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const fields = new FormData(form);
-    const slider = form.querySelector('[data-directory-preview-widths]');
-    if (slider) fields.set('previewWidth', slider.dataset.directoryPreviewWidths.split(',')[Number(slider.value)]);
+    if (changedControl === slider && sizeFor) fields.set('previewWidth', sizeFor());
     for (const field of form.querySelectorAll('[data-directory-visible-field]')) {
       if (field.checked === field.hasAttribute('data-directory-visible-when-checked'))
         fields.set(field.dataset.directoryVisibleField, '1');
@@ -197,6 +198,35 @@ function mountDirectoryView(root, signal, remember) {
     event.preventDefault();
     updateView(new URL(reset.href), reset, [], true);
   }, { signal });
+}
+
+function mountTemplatePreviewSize(root, form, slider, signal) {
+  const results = root.querySelector('[data-np-template-results="grid"]');
+  const directory = results.closest('.pg-site-editor__directory');
+  let selected = Number(form.elements.namedItem('previewWidth').value);
+  const sizes = slider.dataset.directoryPreviewWidths.split(',').map(Number);
+  const breakpoints = [1, 1, 1, 1112, 1636, 588];
+  let available = sizes;
+  const sizeFor = () => available[Number(slider.value)];
+  const sync = () => {
+    available = sizes.filter((_, index) => directory.clientWidth >= breakpoints[index]);
+    if (!available.length) return;
+    slider.max = String(available.length - 1);
+    slider.value = String(Math.max(0, available.findLastIndex(value => value <= selected)));
+    slider.setAttribute('aria-valuetext', `${sizeFor()} px`);
+  };
+  sync();
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(sync);
+    observer.observe(directory);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
+  slider.addEventListener('input', () => {
+    selected = sizeFor();
+    slider.setAttribute('aria-valuetext', `${selected} px`);
+    results.style.setProperty('--np-template-preview-width', `${selected}px`);
+  }, { signal });
+  return sizeFor;
 }
 
 function directoryFocusKey(input) {
@@ -256,7 +286,11 @@ export default function mount(root) {
     const url = new URL(choice.href);
     if (!url.searchParams.has('view')) url.searchParams.set('view', 'grid');
     event.preventDefault();
-    remember(['view'], url.searchParams, () => visit(url.href));
+    const fields = ['view'];
+    if (root.querySelector('[data-np-template-workspace]') && choice.getAttribute('aria-checked') !== 'true') {
+      fields.push('density', 'previewWidth', 'hidePreview', 'showPreview');
+    }
+    remember(fields, url.searchParams, () => visit(url.href));
   }, { signal });
   root.addEventListener('change', event => {
     if (!event.target.matches('[data-directory-page]')) return;

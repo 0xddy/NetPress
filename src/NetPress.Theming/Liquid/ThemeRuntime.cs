@@ -154,6 +154,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     /// <summary>合并后的 <c>styles</c>。</summary>
     public JsonElement? Styles => CurrentStyles.Styles;
 
+    internal (JsonElement? Styles, JsonElement? Settings) GlobalStyleValues()
+    {
+        var snapshot = CurrentStyles;
+        return (snapshot.Styles, snapshot.Settings);
+    }
+
     internal IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones => CurrentStyles.BlockDuotones;
 
     internal IReadOnlyList<ThemePreset> EditorFontSizes => CurrentStyles.EditorFontSizes;

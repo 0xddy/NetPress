@@ -169,6 +169,33 @@ public sealed partial class ThemePalette : IThemePalette
         return [.. slots.Values];
     }
 
+    /// <inheritdoc />
+    public (string? Background, string? Text) GlobalColors
+    {
+        get
+        {
+            var (styles, settings) = _runtime.GlobalStyleValues();
+            var colors = ReadColorsForStyles(settings);
+            return (Resolve("color.background"), Resolve("color.text"));
+
+            string? Resolve(string path)
+            {
+                if (StyleMerge.Get(styles, path) is not { ValueKind: JsonValueKind.String } raw || raw.GetString() is not { } value)
+                    return null;
+
+                var css = TokenCss.Sanitize(value).Trim();
+                var normalized = NetPress.Blocks.BlockElements.StoredColor(css);
+                const string prefix = "var:preset|color|";
+                if (normalized?.StartsWith(prefix, StringComparison.Ordinal) == true)
+                    css = colors.FirstOrDefault(color => color.Slug == normalized[prefix.Length..])?.Value ?? "";
+                else if (colors.FirstOrDefault(color => color.Slug == css) is { } preset)
+                    css = preset.Value;
+
+                return css.Length > 0 ? TokenCss.Sanitize(css) : null;
+            }
+        }
+    }
+
     // WordPress 隐藏默认渐变时仍输出这些 CSS 变量，已有文章中的预设类可以继续使用。
     private static readonly ThemePreset[] DefaultGradients =
     [

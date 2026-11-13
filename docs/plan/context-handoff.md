@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W194 基准 `2b0fa2f0`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5488。核读模板预览颜色、DataViews 网格断点、布局切换、偏好保存、表格和列表样式。集中修复默认／Midnight 卡片颜色、网格 230px 默认、移动可选尺寸、布局切换状态和紧凑缩略图。两宽 26 对目录状态、22 对预览、12 对滑块、两对访客，本站 5 个额外尺寸样本、两个拖动与编辑往返和 6 个近邻回归。台账 `#template-directory-style-and-size`，G 盘 `w194-freeze.json`、`w194-verification.json`。手机网格仍沿用本站目录边距。接续集中核对模板目录工具栏及表格列的切换、可用属性、排序、选择与移动布局，再核对与筛选和编辑返回的组合。参考安装版 `edit-site.js:34016–34219,58227–58355` 与本站 `TemplateWorkspacePage.razor`。
+
 - TT5-W193 基准 `79d32bba`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5487。核读模板目录、BlockPreview、说明与作者字段、复位动作。集中对齐空模板、按说明搜索、1200px 缩略图及复位提示，保留列表选中和回焦。两宽 6 对预览、6 对作者、2 对说明搜索，一对复位、本站 6 项边界和 2 次样板回归。G 盘 `w193-freeze.json`、`w193-verification.json`，台账 `#template-directory-empty-and-reset`。原版空预览背景随主题全局颜色，本站空模板卡片是白色。接续集中核对模板目录的全局样式投影与默认／显式预览尺寸，涵盖网格、表格、列表及暗色变体，同时复验预览与编辑相互切换。源码入口 `block-editor.js:48479–48539`、`edit-site.js:57918–57938` 和本站 `EditorStylesPipeline.cs`、`TemplateWorkspacePreviewPipeline.cs`。
 
 - TT5-W192 基准 `9c39376c`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5486。核读原版选择器、REST、Query Loop、归档标题与模板层级。补齐公开自定义分类法通用与指定术语创建、即时搜索、样例目录及 ID 层级。两宽 6 对画布、6 对匿名请求、6 次目录预览、两站 6 次创建、3 次即时搜索和 6 项边界。原版连字符分类法的画布标题为通用示例，本站保留实际术语名。证据 `w192-freeze.json`、`w192-verification.json`，台账 `#custom-taxonomy-template-archives`。接续核对模板目录的预览、说明、来源及复位，覆盖空模板、自建模板和修改后的主题模板。读安装版 `edit-site.js:57917–58025` 的预览及字段、`editor.js:27828–28009` 的复位行为，再对照本站 `TemplateWorkspacePage.razor` 与 `TemplateWorkspacePreviewPipeline.cs`。

@@ -1,7 +1,7 @@
 @inject IStringLocalizer T
 
 <section class="pg-site-editor__page-preview" data-site-page-preview aria-label="@T["ThemeDesign.SitePreview"].Value">
-  <div class="pg-site-editor__page-canvas" data-site-page-canvas>
+  <div class="pg-site-editor__page-canvas" data-site-page-canvas style="@CanvasStyle">
     <template data-site-page-preview-template="@(PreviewUrl ?? "")">
       <iframe title="@T["ThemeDesign.SitePreview"].Value" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
     </template>
@@ -23,4 +23,5 @@
     [Parameter] public string? EditUrl { get; set; }
     [Parameter] public string? EditLabel { get; set; }
     [Parameter] public string? EmptyMessage { get; set; }
+    [Parameter] public string? CanvasStyle { get; set; }
 }

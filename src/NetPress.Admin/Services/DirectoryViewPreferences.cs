@@ -30,12 +30,16 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
         var query = QueryHelpers.ParseQuery(uri.Query);
         var legacyOrder = directory == Pages && query.ContainsKey("order");
         var preferences = QueryHelpers.ParseQuery(saved);
-        var view = query.TryGetValue("view", out var requested) ? requested : preferences.GetValueOrDefault("view");
-        var hiddenPreviewField = view is { Count: > 0 } && view[^1] is "list" or "table" ? "hidePreview" : "showPreview";
+        var savedView = TemplateView(preferences.GetValueOrDefault("view"));
+        var view = query.TryGetValue("view", out var requested) ? TemplateView(requested) : savedView;
+        var unusedPreviewField = view == "grid" ? "showPreview" : "hidePreview";
         foreach (var (key, values) in preferences)
         {
-            if (legacyOrder && key is "sortBy" or "direction" || directory == Templates && key == hiddenPreviewField)
+            if (legacyOrder && key is "sortBy" or "direction" ||
+                directory == Templates && (key == unusedPreviewField || view != savedView && IsTemplateLayoutField(key)))
+            {
                 continue;
+            }
             query.TryAdd(key, values);
         }
         if (directory == Pages && !legacyOrder && query.ContainsKey("direction"))
@@ -88,6 +92,10 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
 
     private static string Key(string directory, long userId) => directory + "-" + userId.ToString(CultureInfo.InvariantCulture);
 
+    private static string TemplateView(StringValues value) => value.Count > 0 && value[^1] is "table" or "list" ? value[^1]! : "grid";
+
+    private static bool IsTemplateLayoutField(string field) => field is "density" or "previewWidth" or "hidePreview" or "showPreview";
+
     private static bool Allows(string directory, string field) => field is "view" or "density" || directory switch
     {
         Pages => field is "pageSize" or "sortBy" or "direction" or "property" or "author" or "authorOperator" or "pageStatus" or "dateFrom" or "dateTo",
@@ -121,7 +129,7 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
         "sort" => value is "title" or "source",
         "sortBy" => value is "author" or "published" or "updated" or "slug" or "parent" or "discussion" or "title",
         "dir" or "direction" => value is "asc" or "desc",
-        "previewWidth" => value is "120" or "170" or "200" or "290" or "350" or "430",
+        "previewWidth" => value is "120" or "170" or "200" or "290" or "350" or "430" || directory == Templates && value == "230",
         "hidePreview" or "showPreview" or "hideAuthor" or "hideDescription" => value == "1",
         "preview" or "titleField" or "statusField" => value == "hide",
         "sync" => value is "all" or "synced" or "unsynced",
@@ -140,7 +148,7 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
         "pageSize" or "size" => "20",
         "sort" or "sortBy" => "title",
         "dir" or "direction" => "asc",
-        "previewWidth" => "200",
+        "previewWidth" => directory == Templates ? "230" : "200",
         "sync" => "all",
         "authorOperator" => "include",
         _ => null,

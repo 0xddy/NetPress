@@ -44,6 +44,9 @@ public interface IThemePalette
     /// <summary>调色板。</summary>
     IReadOnlyList<ThemePreset> Colors { get; }
 
+    /// <summary>模板预览使用的全局背景色和文字色，值已经从主题预设解析为 CSS。</summary>
+    (string? Background, string? Text) GlobalColors => (null, null);
+
     /// <summary>主题声明的渐变，旧主题默认没有渐变预设。</summary>
     IReadOnlyList<ThemePreset> Gradients => [];
 
