@@ -28263,6 +28263,30 @@ msgid "TemplateWorkspace.DeselectAll"
 msgstr "Deselect all"
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.AuthorIs"
+msgstr "Author is: {0}"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.AuthorIsNot"
+msgstr "Author is not: {0}"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterCondition"
+msgstr "Conditions"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterIs"
+msgstr "Is"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterIsNot"
+msgstr "Is not"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.NoAuthorsFound"
+msgstr "No authors found."
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
 msgid "TemplateWorkspace.ResetConfirm"
 msgstr "Reset to default and clear all customizations?"
 

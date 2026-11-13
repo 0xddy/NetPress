@@ -2,6 +2,7 @@ import { initSitePageDirectory, mountDirectoryCanvas, retainDirectorySearch } fr
 import { mountTemplateActions } from './site-template-actions.js';
 import { mountPatternSelection } from './site-pattern-selection.js';
 import { mountPatternCategoryPickers } from './pattern-category-picker.js';
+import { mountTemplateAuthorFilter } from './site-template-author-filter.js';
 
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
@@ -284,6 +285,7 @@ export default function mount(root) {
   mountDirectoryCanvas(root, signal);
   mountDirectoryView(root, signal, remember);
   mountTemplateActions(root, signal, visit);
+  mountTemplateAuthorFilter(root, signal, remember, visit);
   if (templateColumnReturn) {
     const { url, key } = templateColumnReturn;
     templateColumnReturn = undefined;
@@ -373,7 +375,7 @@ export default function mount(root) {
     }
     root.addEventListener('click', event => {
       if (root.querySelector('[data-np-template-workspace]')) {
-        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit], [data-template-column-change], [data-template-filter-link]');
+        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit], [data-template-column-change], [data-template-filter-link], [data-site-directory-categories]');
         const change = event.target.closest('[data-template-column-change]');
         if (change && isPlainClick(event)) {
           event.preventDefault();
@@ -383,14 +385,6 @@ export default function mount(root) {
             templateColumnReturn = { url: url.href, key: change.dataset.templateColumnFocus };
             visit(url.href, true);
           });
-          return;
-        }
-        const author = event.target.closest('[data-template-open-author]');
-        if (author) {
-          author.closest('[popover]')?.hidePopover();
-          const menu = root.querySelector('.pg-site-editor__directory-filter');
-          menu.open = true;
-          menu.querySelector('[role=menuitemradio][aria-checked=true]')?.focus();
           return;
         }
       }
@@ -448,7 +442,7 @@ export default function mount(root) {
       event.target.action = url.href;
     }, { signal });
     document.addEventListener('click', event => {
-      const current = event.target.closest('[data-site-menu]') ?? (event.target.closest('[data-template-open-author]') && root.querySelector('.pg-site-editor__directory-filter'));
+      const current = event.target.closest('[data-site-menu]');
       for (const menu of root.querySelectorAll('[data-site-menu][open]')) {
         if (menu !== current) menu.open = false;
       }

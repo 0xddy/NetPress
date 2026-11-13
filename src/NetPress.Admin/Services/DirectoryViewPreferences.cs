@@ -33,10 +33,12 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
         var savedView = TemplateView(preferences.GetValueOrDefault("view"));
         var view = query.TryGetValue("view", out var requested) ? TemplateView(requested) : savedView;
         var unusedPreviewField = view == "grid" ? "showPreview" : "hidePreview";
+        var explicitTemplateFilter = directory == Templates && query.Keys.Any(IsTemplateAuthorField);
         foreach (var (key, values) in preferences)
         {
             if (legacyOrder && key is "sortBy" or "direction" ||
-                directory == Templates && (key == unusedPreviewField || view != savedView && IsTemplateLayoutField(key)))
+                directory == Templates && (key == unusedPreviewField || view != savedView && IsTemplateLayoutField(key) ||
+                    explicitTemplateFilter && IsTemplateAuthorField(key)))
             {
                 continue;
             }
@@ -96,10 +98,12 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
 
     private static bool IsTemplateLayoutField(string field) => field is "density" or "previewWidth" or "hidePreview" or "showPreview";
 
+    private static bool IsTemplateAuthorField(string field) => field is "authorFilter" or "author" or "authorOperator";
+
     private static bool Allows(string directory, string field) => field is "view" or "density" || directory switch
     {
         Pages => field is "pageSize" or "sortBy" or "direction" or "property" or "author" or "authorOperator" or "pageStatus" or "dateFrom" or "dateTo",
-        Templates => field is "pageSize" or "sort" or "dir" or "previewWidth" or "hidePreview" or "showPreview" or "hideAuthor" or "hideDescription",
+        Templates => field is "pageSize" or "sort" or "dir" or "previewWidth" or "hidePreview" or "showPreview" or "hideAuthor" or "hideDescription" || IsTemplateAuthorField(field),
         Patterns => field is "size" or "dir" or "previewWidth" or "preview" or "titleField" or "statusField" or "sync",
         Parts => field is "size" or "dir" or "previewWidth" or "preview",
         _ => false,
@@ -108,7 +112,7 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
     private static bool TryNormalize(string directory, string field, StringValues submitted, out StringValues values)
     {
         values = StringValues.Empty;
-        var multiple = field is "property" or "author" or "pageStatus";
+        var multiple = field is "property" or "pageStatus" || field == "author" && directory == Pages;
         if (submitted.Count > (multiple ? 100 : 1))
             return false;
         var candidates = submitted.OfType<string>().Where(static value => value.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
@@ -134,7 +138,8 @@ internal sealed class DirectoryViewPreferences(AdminContext admin, IDocumentStor
         "preview" or "titleField" or "statusField" => value == "hide",
         "sync" => value is "all" or "synced" or "unsynced",
         "property" => value is "custom" or "image" or "author" or "status" or "date" or "slug" or "parent" or "discussion" or "template" or "notes",
-        "author" => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0,
+        "authorFilter" => value == "1",
+        "author" => directory == Templates ? TemplateWorkspaceService.IsAuthorKey(value) : long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0,
         "authorOperator" => value is "include" or "exclude",
         "dateFrom" or "dateTo" => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
         "pageStatus" => value.Length <= 80 && value.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-'),

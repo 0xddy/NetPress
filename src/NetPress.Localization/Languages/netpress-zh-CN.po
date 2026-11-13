@@ -28263,6 +28263,30 @@ msgid "TemplateWorkspace.DeselectAll"
 msgstr "取消全选"
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.AuthorIs"
+msgstr "作者是 {0}"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.AuthorIsNot"
+msgstr "作者不是 {0}"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterCondition"
+msgstr "条件"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterIs"
+msgstr "是"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.FilterIsNot"
+msgstr "不是"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
+msgid "TemplateWorkspace.NoAuthorsFound"
+msgstr "未找到作者。"
+
+#: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor
 msgid "TemplateWorkspace.ResetConfirm"
 msgstr "恢复默认模板并清除所有自定义修改？"
 

@@ -47,7 +47,12 @@ internal sealed class TemplateWorkspaceService(
 {
     private const string Prefix = "templates/";
     internal static readonly IReadOnlyList<string> DirectoryQueryKeys =
-        ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "showPreview", "hideAuthor", "hideDescription", "selected"];
+        ["view", "source", "sort", "dir", "density", "q", "page", "pageSize", "previewWidth", "hidePreview", "showPreview", "hideAuthor", "hideDescription", "selected", "authorFilter", "author", "authorOperator"];
+
+    internal static bool IsAuthorKey(string? value) => value is "theme" or "parent" or "core" or "custom" || IsUserAuthorKey(value);
+
+    internal static bool IsUserAuthorKey(string? value) => value?.StartsWith("author-", StringComparison.Ordinal) == true &&
+        long.TryParse(value.AsSpan("author-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
 
     internal static string PreviewUrl(string path) => Endpoints.TemplateWorkspacePreviewPipeline.Path + QueryString.Create("path", path);
 

@@ -24,6 +24,8 @@
 
 <SiteEditorDirectoryFrame Embedded="InSiteEditor" Title="@T["Rows.Templates"].Value"
                           Description="@T["TemplateWorkspace.ManageTemplates"].Value" Filters="@SourceNavigation"
+                          MobileNavigation="@_mobileSources" MobileCategories="@(InSiteEditor ? WorkspaceUrl(mobileSources: true) : null)"
+                          MobileNavigationLabel="@T["SiteEditor.Author"].Value" MobileReturn="@(_mobileSources ? WorkspaceUrl() : null)"
                           Canvas="@(HasListCanvas ? ListCanvas : null)">
 <ChildContent>
 <div class="pg-template-workspace" data-np-template-workspace data-directory-preferences="@(InSiteEditor ? DirectoryViewPreferences.Templates : null)">
@@ -108,7 +110,7 @@
         <label class="np-sr" for="np-template-search">@T["TemplateWorkspace.SearchTemplates"].Value</label>
         <input class="np-input" id="np-template-search" type="search" name="q" value="@_query" placeholder="@T["TemplateWorkspace.SearchTemplates"].Value"
                data-np-live-search data-np-live-min="0"
-               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-directory-source-menu]|[data-template-filter-chip]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
+               data-np-live-target=".pg-template-workspace__missing|.pg-template-workspace__reset|#np-template-filter-query|.pg-template-workspace__views|.pg-template-workspace__results|[data-np-template-add]|[data-template-source-links]|[data-template-author-reset]|[data-directory-layout]|[data-directory-reset]|[data-site-page-canvas-edit]"
                data-np-live-found="@T["TemplateWorkspace.TemplatesFoundD"].Value" data-np-live-none="@T["TemplateWorkspace.NoMatches"].Value" />
         @if (InSiteEditor)
         {
@@ -163,10 +165,7 @@
     </div>
     @if (InSiteEditor)
     {
-      <div class="pg-template-workspace__filter-chip" data-template-filter-chip hidden="@(_source.Length == 0)">
-        <a href="@WorkspaceUrl(source: "")" data-template-filter-link
-           aria-label="@T["PatternWorkspace.RemoveFilter", AuthorLabel(_source)].Value">@T["SiteEditor.Author"].Value: @AuthorLabel(_source)<NpIcon Name="close" Size="14" /></a>
-      </div>
+      @AuthorFilter()
     }
     <div class="pg-template-workspace__results" data-np-template-results="@_view" data-density="@_density" data-np-live-count="@_total"
          style="@ResultStyle">
@@ -350,6 +349,11 @@
     private string _query = "";
     private string _view = "grid";
     private string _source = "";
+    private string? _authorFilterValue;
+    private bool _authorFilterActive;
+    private bool _authorFilterExplicit;
+    private bool _excludeAuthor;
+    private bool _mobileSources;
     private string _sort = "title";
     private string _direction = "asc";
     private string _density = "comfortable";
@@ -436,8 +440,13 @@
             ? (await ViewPreferences.ResolveAsync(DirectoryViewPreferences.Templates, uri, ct)).Query
             : requested;
         _query = Search?.Trim() ?? "";
+        _mobileSources = InSiteEditor && requested.Text("sources") == "1";
         _view = settings.Text("view") is "table" or "list" ? settings.Text("view")! : "grid";
-        _source = Source is "theme" or "parent" or "core" or "custom" || InSiteEditor && IsAuthorSource(Source) ? Source! : "";
+        _source = Source is "theme" or "parent" or "core" or "custom" || InSiteEditor && TemplateWorkspaceService.IsUserAuthorKey(Source) ? Source! : "";
+        _authorFilterExplicit = InSiteEditor && requested.Text("authorFilter") == "0";
+        _authorFilterValue = InSiteEditor && !_authorFilterExplicit && settings.Text("author") is { } author && TemplateWorkspaceService.IsAuthorKey(author) ? author : null;
+        _authorFilterActive = InSiteEditor && !_authorFilterExplicit && (settings.Text("authorFilter") == "1" || _authorFilterValue is not null);
+        _excludeAuthor = _authorFilterActive && settings.Text("authorOperator") == "exclude";
         _sort = settings.Text("sort") == "source" ? "source" : "title";
         _direction = settings.Text("dir") == "desc" ? "desc" : "asc";
         _density = InSiteEditor ? settings.Text("density") is "compact" or "comfortable" ? settings.Text("density")! : "balanced" : "comfortable";
@@ -453,7 +462,7 @@
         {
             var matching = entries.GroupBy(static entry => entry.Name, StringComparer.Ordinal)
                 .Select(static group => group.FirstOrDefault(entry => entry.File.Overridden && entry.File.Path.EndsWith(".json", StringComparison.Ordinal)) ?? group.First())
-                .Where(entry => (_source.Length == 0 || SourceKey(entry) == _source) && MatchesQuery(entry));
+                .Where(entry => MatchesAuthor(entry) && MatchesQuery(entry));
             var titles = StringComparer.CurrentCultureIgnoreCase;
             Func<WorkspaceTemplate, string> sortKey = _sort == "source"
                 ? entry => InSiteEditor ? AuthorLabel(SourceKey(entry)) : DirectorySourceLabel(entry.File)
@@ -523,8 +532,15 @@
         (InSiteEditor && entry.Description?.Contains(_query, StringComparison.CurrentCultureIgnoreCase) == true) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
+    private bool MatchesAuthor(WorkspaceTemplate entry)
+    {
+        if (_source.Length > 0)
+            return SourceKey(entry) == _source;
+        return _authorFilterValue is null || (SourceKey(entry) == _authorFilterValue) != _excludeAuthor;
+    }
+
     private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null,
-        string? selection = null, string? sort = null, string? direction = null, bool hideAuthor = false)
+        string? selection = null, string? sort = null, string? direction = null, bool hideAuthor = false, bool clearAuthor = false, bool addAuthor = false, bool mobileSources = false)
     {
         var query = path is null ? QueryString.Empty : QueryString.Create("path", path);
         if (!resetView)
@@ -543,9 +559,19 @@
                 query = query.Add("hideAuthor", "1");
             if (InSiteEditor && !_showDescription)
                 query = query.Add("hideDescription", "1");
+            if (InSiteEditor && addAuthor)
+                query = query.Add("authorFilter", "1");
+            else if (InSiteEditor && (clearAuthor || _authorFilterExplicit))
+                query = query.Add("authorFilter", "0");
+            else if (_authorFilterActive)
+            {
+                query = query.Add("authorFilter", "1").Add("authorOperator", _excludeAuthor ? "exclude" : "include");
+                if (_authorFilterValue is { } author)
+                    query = query.Add("author", author);
+            }
             if (InSiteEditor && (selection ?? SelectedListPath) is { Length: > 0 } selected)
                 query = query.Add("selected", selected);
-            var currentPage = page ?? (clearSearch || source is not null ? 1 : _page);
+            var currentPage = page ?? (clearSearch || source is not null || clearAuthor ? 1 : _page);
             if (currentPage > 1)
                 query = query.Add("page", currentPage.ToString(CultureInfo.InvariantCulture));
         }
@@ -553,12 +579,14 @@
             query = query.Add("source", filter);
         if (!clearSearch && _query.Length > 0)
             query = query.Add("q", _query);
+        if (mobileSources)
+            query = query.Add("sources", "1");
         return PagePath + query;
     }
 
     private string PageUrl(int page) => WorkspaceUrl(page: page);
 
-    private RenderFragment ViewInputs() => @<text>
+    private RenderFragment ViewInputs(bool includeAuthor = true) => @<text>
       <input type="hidden" name="density" value="@_density" />
       <input type="hidden" name="pageSize" value="@_pageSize" />
       <input type="hidden" name="previewWidth" value="@_previewWidth" />
@@ -574,9 +602,28 @@
       {
         <input type="hidden" name="hideDescription" value="1" />
       }
+      @if (includeAuthor)
+      {
+        @AuthorFilterInputs()
+      }
       @if (SelectedListPath is { } selected)
       {
         <input type="hidden" name="selected" value="@selected" />
+      }
+    </text>;
+
+    private RenderFragment AuthorFilterInputs() => @<text>
+      @if (_authorFilterExplicit || _authorFilterActive)
+      {
+        <input type="hidden" name="authorFilter" value="@(_authorFilterActive ? "1" : "0")" />
+      }
+      @if (_authorFilterActive)
+      {
+        <input type="hidden" name="authorOperator" value="@(_excludeAuthor ? "exclude" : "include")" />
+        @if (_authorFilterValue is { } author)
+        {
+          <input type="hidden" name="author" value="@author" />
+        }
       }
     </text>;
 
@@ -650,7 +697,10 @@
         }
         @if (key == "source")
         {
-          <NpDropdownItem data-template-open-author>@T["SiteEditor.AddFilter"].Value</NpDropdownItem>
+          @if (_source.Length == 0 && !_authorFilterActive)
+          {
+            <NpDropdownItem Href="@WorkspaceUrl(addAuthor: true, page: 1)" data-template-add-author>@T["SiteEditor.AddFilter"].Value</NpDropdownItem>
+          }
           <NpDropdownItem Href="@WorkspaceUrl(hideAuthor: true)" data-template-column-change="hideAuthor" data-template-column-focus="title">
             @T["TemplateWorkspace.HideColumn"].Value
           </NpDropdownItem>
@@ -660,9 +710,6 @@
 
     private RenderFragment SelectAll() => @<input type="checkbox" data-template-select-all aria-label="@T["SiteEditor.SelectAll"].Value"
         data-select-label="@T["SiteEditor.SelectAll"].Value" data-deselect-label="@T["TemplateWorkspace.DeselectAll"].Value" />;
-
-    private static bool IsAuthorSource(string? source) => source?.StartsWith("author-", StringComparison.Ordinal) == true
-        && long.TryParse(source.AsSpan("author-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
 
     private static string LayerSource(ThemeFileLayer layer) => layer switch
     {
@@ -694,7 +741,7 @@
     private RenderFragment SourceLink(WorkspaceTemplate entry) => @<a class="pg-template-workspace__source" href="@SourceUrl(entry.File.Path)">@T["TemplateWorkspace.EditSource"].Value<span class="np-sr">: @entry.Title</span></a>;
 
     private IEnumerable<string> AvailableSources => (_entries ?? []).Select(SourceKey).Distinct(StringComparer.Ordinal)
-        .OrderBy(IsAuthorSource).ThenBy(AuthorLabel, StringComparer.CurrentCultureIgnoreCase);
+        .OrderBy(TemplateWorkspaceService.IsUserAuthorKey).ThenBy(AuthorLabel, StringComparer.CurrentCultureIgnoreCase);
 
     private string AuthorLabel(string source) => source switch
     {
@@ -716,18 +763,75 @@
     private static readonly (string View, string Label)[] DirectoryViews =
         [("grid", "LatestPosts.Grid"), ("table", "Common.Table"), ("list", "LatestPosts.List")];
 
+    private RenderFragment AuthorFilter() => @<div class="pg-template-workspace__filter-chip" data-template-author-bar
+        hidden="@(_source.Length == 0 && !_authorFilterActive)">
+      @if (_source.Length > 0)
+      {
+        <span data-template-author-locked>@T["TemplateWorkspace.AuthorIs", AuthorLabel(_source)].Value</span>
+      }
+      else if (_authorFilterActive)
+      {
+        var label = _authorFilterValue is { } author
+            ? _excludeAuthor ? T["TemplateWorkspace.AuthorIsNot", AuthorLabel(author)].Value : T["TemplateWorkspace.AuthorIs", AuthorLabel(author)].Value
+            : T["SiteEditor.Author"].Value;
+        <span class="pg-template-workspace__author-chip">
+          <button type="button" data-template-edit-author popovertarget="np-template-author-filter" aria-haspopup="dialog">@label</button>
+          <a href="@WorkspaceUrl(clearAuthor: true)" data-template-author-clear
+             aria-label="@T["PatternWorkspace.RemoveFilter", T["SiteEditor.Author"].Value].Value"><NpIcon Name="close" Size="14" /></a>
+        </span>
+      }
+      <a href="@WorkspaceUrl(clearSearch: true, clearAuthor: true)" data-template-author-reset
+         aria-disabled="@(_source.Length > 0 && _query.Length == 0 ? "true" : null)">@T["Common.Reset"].Value</a>
+    </div>;
+
     private RenderFragment DirectoryOptions() => @<text>
-      <details data-site-menu class="pg-site-editor__directory-filter">
-        <summary aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
-        <div class="pg-site-editor__menu" data-directory-source-menu role="menu" aria-label="@T["SiteEditor.Author"].Value">
-          <strong>@T["SiteEditor.Author"].Value</strong>
-          @foreach (var source in AvailableSources.Prepend(""))
-          {
-            <a href="@WorkspaceUrl(source: source)" role="menuitemradio" aria-checked="@(_source == source ? "true" : "false")"
-               aria-current="@(_source == source ? "page" : null)" data-template-filter-link>@AuthorLabel(source)</a>
-          }
+      @if (_source.Length > 0 || _authorFilterActive)
+      {
+        <button class="np-icon-btn np-icon-btn--sm pg-template-workspace__filter-toggle" type="button" data-template-author-toggle
+                aria-label="@T["ContentList.FilterByAuthor"].Value" aria-expanded="true" disabled="@(_source.Length > 0)"><NpIcon Name="filter" /></button>
+      }
+      else
+      {
+        <details data-site-menu class="pg-site-editor__directory-filter">
+          <summary data-template-author-trigger aria-label="@T["SiteEditor.AddFilter"].Value" title="@T["SiteEditor.AddFilter"].Value"><NpIcon Name="filter" /></summary>
+          <div class="pg-site-editor__menu" role="menu" aria-label="@T["SiteEditor.AddFilter"].Value">
+            <NpDropdownItem Href="@WorkspaceUrl(addAuthor: true, page: 1)" data-template-add-author>@T["SiteEditor.Author"].Value</NpDropdownItem>
+          </div>
+        </details>
+      }
+      @if (_source.Length == 0 && _authorFilterActive)
+      {
+        <div id="np-template-author-filter" class="np-popover pg-template-workspace__author-filter" popover role="dialog"
+             aria-label="@T["SiteEditor.Author"].Value" data-np-anchor="" data-template-author-panel>
+          <form method="get" action="@PagePath" data-template-author-form>
+            <input type="hidden" name="view" value="@_view" />
+            <input type="hidden" name="sort" value="@_sort" />
+            <input type="hidden" name="dir" value="@_direction" />
+            <input type="hidden" name="q" value="@_query" />
+            <input type="hidden" name="authorFilter" value="1" />
+            @ViewInputs(includeAuthor: false)
+            <label>@T["TemplateWorkspace.FilterCondition"].Value
+              <select class="np-select" name="authorOperator">
+                <option value="include" selected="@(!_excludeAuthor)">@T["TemplateWorkspace.FilterIs"].Value</option>
+                <option value="exclude" selected="@_excludeAuthor">@T["TemplateWorkspace.FilterIsNot"].Value</option>
+              </select>
+            </label>
+            <label>@T["ContentList.FilterByAuthor"].Value
+              <input class="np-input" type="search" data-template-author-search autocomplete="off" />
+            </label>
+            <fieldset aria-label="@T["SiteEditor.Author"].Value">
+              @foreach (var author in AvailableSources.Concat(_authorFilterValue is { } value ? [value] : []).Distinct(StringComparer.Ordinal))
+              {
+                <label class="pg-site-editor__check" data-template-author-option>
+                  <input type="radio" name="author" value="@author" checked="@(_authorFilterValue == author)" /> @AuthorLabel(author)
+                </label>
+              }
+              <p data-template-author-no-matches hidden>@T["TemplateWorkspace.NoAuthorsFound"].Value</p>
+            </fieldset>
+            <button class="np-btn" type="submit" data-template-author-apply>@T["Linktoolbar.Apply"].Value</button>
+          </form>
         </div>
-      </details>
+      }
       <div class="pg-site-editor__directory-options">
       <details data-site-menu>
         <summary aria-label="@T["LayoutPanel.Layout"].Value" title="@T["LayoutPanel.Layout"].Value"><NpIcon Name="@_view" /></summary>
@@ -743,6 +847,7 @@
           <input type="hidden" name="view" value="@_view" />
           <input type="hidden" name="source" value="@_source" />
           <input type="hidden" name="previewWidth" value="@_previewWidth" />
+          @AuthorFilterInputs()
           @if (SelectedListPath is { } selected)
           {
             <input type="hidden" name="selected" value="@selected" />
