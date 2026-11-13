@@ -27482,6 +27482,10 @@ msgstr "Edit sample content"
 msgid "TemplateWorkspace.EditSource"
 msgstr "Edit source"
 
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs
+msgid "TemplateWorkspace.FormatArchive"
+msgstr "Post Format: {0}"
+
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:98
 msgid "TemplateWorkspace.Index"
 msgstr "Index"
@@ -28237,6 +28241,10 @@ msgstr "Review 1 change…"
 #. @source: All templates
 msgid "TemplateWorkspace.AllTemplates"
 msgstr "All templates"
+
+#: src/NetPress.Admin/Services/TemplateWorkspaceService.cs
+msgid "TemplateWorkspace.TypeArchive"
+msgstr "Archive: {0}"
 
 #. @source: Create new templates, or reset any customizations made to the templates supplied by your theme.
 msgid "TemplateWorkspace.ManageTemplates"

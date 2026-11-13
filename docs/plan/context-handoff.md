@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W190 基准 `147de358`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5484。核读安装版创建菜单、Query/PostTemplate、Query Title、REST 文章形式和模板层级。先冻结活动、图库、音频三个归档的创建、画布、目录和访客差异，再集中修复。两宽 6 对画布、6 对匿名访问、6 次目录预览、4 次朴素链接检查和 4 次创建后重开。兼容文章形式的原版下划线模板名，原版该分类法未公开 REST 新建菜单。临时插件、文章、模板已回收。G 盘 `w190-freeze.json`、`w190-verification.json`，台账 `#typed-and-format-template-archives`。接续可从原版 `edit-site.js:56803–56933` 和本站 `TemplateDraftService.cs` 核对单篇模板按内容类型及单个实体创建，复用 W41、W173 的单篇画布上下文，先对照真实创建、保存、匿名模板回退及目录。
+
 - TT5-W189 基准 `c2ecbc6d`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5483。核读安装版 QueryContent、PostTemplateEdit 和 REST 分类过滤。修复默认查询的阅读条数、指定分类和标签画布的直接术语匹配，访客继续走主查询。首页、搜索、作者、日期、指定分类与标签两宽共 12 对画布、12 对匿名请求，分类／标签两站 16 次切换保存 200 并重开，夹具已回收。原版查询总数画布是固定示例，本站显示实际计数。G 盘 `w189-freeze.json`、`w189-verification.json`，台账 `#inherited-query-template-canvas`。相邻入口可核对自定义内容类型归档和文章形式归档的编辑器上下文、模板选取与主查询。读 `block-library.js:60727–60747`、`TemplateWorkspaceService.cs` 和 `QueryBlocks.cs` 后先采集真实对照。
 
 - TT5-W188 基准 `04a6a941`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5482。核读安装版的动态标题、摘要、文章元字段与普通保存，真实输入证明普通查询标题与摘要只读。原版查询绑定段落会暂存他文元数据，普通宿主草稿保存不提交该数据。本站保留只读投影。批量修复空「阅读更多」可直接编辑、预览回包保留焦点与查询切换快约 300ms。390／1440px 两端四次保存 200，重开、撤销、匿名读回与夹具回收通过。证据 `w188-freeze.json`、`w188-verification.json`，台账 `#query-excerpt-field-ownership-and-inline-link`。接续以站点模板为入口，集中核对继承查询、不同请求实体的画布和前台对应。复用 W60、W62、W89、W90、W121 的证据，特别是 W121 已验的五套搜索设计、搜索词开关、角色和分页。普通文章编辑器的他文元数据暂存不外推至站点编辑器多实体保存。

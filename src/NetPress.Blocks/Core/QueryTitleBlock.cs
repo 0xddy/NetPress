@@ -70,7 +70,8 @@ public sealed class QueryTitleBlock : BlockRenderer
             if (slug.Length > "author-".Length && context.Services.GetService<IUserDirectory>() is { } users)
                 name = (await users.FindBySlugAsync(slug["author-".Length..], context.CancellationToken).ConfigureAwait(false))?.DisplayName;
         }
-        else if (slug is not null && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
+        else if (slug is not null && QueryBlock.PostFormatTemplateTerm(slug) is null &&
+            context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
         {
             const string taxonomyPrefix = "taxonomy-";
             var key = slug.StartsWith(taxonomyPrefix, StringComparison.Ordinal) ? slug[taxonomyPrefix.Length..] : slug;
@@ -93,6 +94,8 @@ public sealed class QueryTitleBlock : BlockRenderer
 
     private static string? ResolveType(BlockRenderContext context, IRequestContext? request)
     {
+        if (context.Context.GetValueOrDefault(QueryBlock.AuthoredTypeKey) is string authored)
+            return authored;
         if (context.Context.GetValueOrDefault(BlockContextKeys.Query) is ContentQuery query && query.Types.Count > 0)
             return query.Types[0];
         return context.Context.GetValueOrDefault(BlockContextKeys.ContentType) as string ?? request?.Content?.Type ?? (request?.Contents.Items is { Count: > 0 } items ? items[0].Type : null);

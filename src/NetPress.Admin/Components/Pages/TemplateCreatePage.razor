@@ -28,9 +28,9 @@
         case "kind":
           <p>@T["TemplateWorkbench.ChooseScope"].Value</p>
           <ul class="pg-template-create__choices" role="list">
-            @foreach (var option in TemplateDraftService.Kinds)
+            @foreach (var option in _kinds)
             {
-              <li><NpButton Href="@WizardUrl(option.Key)" data-np-template-step data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
+              <li><NpButton Href="@WizardUrl(option.Key)" data-np-template-step data-np-template-kind="@option.Key">@KindTitle(option)</NpButton></li>
             }
           </ul>
           break;
@@ -88,15 +88,15 @@
     {
       <h2>@T["TemplateWorkbench.ChooseScope"].Value</h2>
       <ul class="pg-template-create__choices" role="list">
-        @foreach (var option in TemplateDraftService.Kinds)
+        @foreach (var option in _kinds)
         {
-          <li><NpButton Href="@(CreatePath + DirectoryQuery.Add("draftKind", option.Key))" data-np-template-kind="@option.Key">@T[option.LabelKey].Value</NpButton></li>
+          <li><NpButton Href="@(CreatePath + DirectoryQuery.Add("draftKind", option.Key))" data-np-template-kind="@option.Key">@KindTitle(option)</NpButton></li>
         }
       </ul>
     }
     else
     {
-      <h2>@T[_kind.LabelKey].Value</h2>
+      <h2>@KindTitle(_kind)</h2>
       @if (_invalid)
       {
         <NpBanner Tone="NpTone.Warning">@T["TemplateWorkbench.ScopeUnavailable"].Value</NpBanner>
@@ -148,6 +148,7 @@
     private string _stage = "kind";
     private IReadOnlyList<KeyValuePair<string, string?>> _directory = [];
     private string _search = "";
+    private IReadOnlyList<TemplateDraftKind> _kinds = [];
     private TemplateDraftKind? _kind;
     private TemplateDraftRequest? _request;
     private IReadOnlyList<TemplateDraftTarget> _targets = [];
@@ -161,8 +162,9 @@
     {
         "kind" => T["TemplateWorkbench.AddTemplate"].Value,
         "starter" => T[_hasDesigns ? "TemplateWorkbench.StartingContent" : "QueryStarter.ChooseAPattern"].Value,
-        _ => T[_kind!.LabelKey].Value,
+        _ => KindTitle(_kind!),
     };
+    private string KindTitle(TemplateDraftKind kind) => kind.Title ?? T[kind.LabelKey].Value;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -180,7 +182,8 @@
             .Where(pair => pair.Value is { Length: > 0 and <= 240 })];
         _wizard = query["wizard"] == "1";
         _request = TemplateDraftRequest.Read(query);
-        _kind = TemplateDraftService.Kinds.FirstOrDefault(kind => kind.Key == _request?.Kind);
+        _kinds = await Drafts.KindsAsync(theme, http.RequestAborted);
+        _kind = _kinds.FirstOrDefault(kind => kind.Key == _request?.Kind);
         _search = query["targetSearch"].ToString().Trim();
         _invalid = false;
         _hasDesigns = false;

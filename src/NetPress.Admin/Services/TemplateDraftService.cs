@@ -27,13 +27,14 @@ internal sealed record TemplateDraftRequest(string Kind, string? Title, long? Ta
         .Add("draftStarter", Starter ? "1" : "0");
 }
 
-internal sealed record TemplateDraftKind(string Key, string Name, string LabelKey, string Starter, string? Taxonomy = null);
+internal sealed record TemplateDraftKind(string Key, string Name, string LabelKey, string Starter, string? Taxonomy = null, string? Title = null);
 internal sealed record TemplateDraftTarget(long Id, string Label);
 
-internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore terms, IUserDirectory users, IStringLocalizer translator, IVisualTemplateStore? visuals = null)
+internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore terms, IUserDirectory users, IStringLocalizer translator,
+    IContentTypeRegistry types, IStringLocalizerFactory localizers, IVisualTemplateStore? visuals = null)
 {
     internal const int MaximumCustomTitleLength = 120;
-    internal static IReadOnlyList<TemplateDraftKind> Kinds { get; } =
+    private static IReadOnlyList<TemplateDraftKind> StandardKinds { get; } =
     [
         new("front", "front-page", I18n.Mark("TemplateWorkbench.FrontPage"), "home"),
         new("author", "author", I18n.Mark("TemplateWorkbench.AuthorArchives"), "archive"),
@@ -44,6 +45,36 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
     ];
 
     internal bool Available => visuals is not null;
+
+    internal async Task<IReadOnlyList<TemplateDraftKind>> KindsAsync(string theme, CancellationToken ct)
+    {
+        var existing = (await files.ListAsync(theme, ct)).Where(static file => file.Path.StartsWith("templates/", StringComparison.Ordinal))
+            .Select(static file => Path.ChangeExtension(file.Path, null)).ToHashSet(StringComparer.Ordinal);
+        var archives = types.All.Where(CanCreateArchive)
+            .Select(ArchiveKind)
+            .Where(kind => !existing.Contains("templates/" + kind.Name))
+            .OrderBy(static kind => kind.Title, StringComparer.CurrentCultureIgnoreCase);
+        return [.. StandardKinds, .. archives];
+    }
+
+    private static bool CanCreateArchive(ContentTypeDefinition type) => type.IsPublic && type.Archive is not null && type.Name != "attachment";
+
+    private TemplateDraftKind ArchiveKind(ContentTypeDefinition type)
+    {
+        var name = "archive-" + type.Name;
+        return new(name, name, "", "archive", Title: ArchiveTitle(type, translator, localizers));
+    }
+
+    private TemplateDraftKind? FindKind(string key) =>
+        key.StartsWith("archive-", StringComparison.Ordinal) && types.Find(key["archive-".Length..]) is { } type && CanCreateArchive(type)
+            ? ArchiveKind(type)
+            : StandardKinds.FirstOrDefault(kind => kind.Key == key);
+
+    internal static string ArchiveTitle(ContentTypeDefinition type, IStringLocalizer translator, IStringLocalizerFactory localizers)
+    {
+        var label = localizers.Create(type.PluginId, string.Empty)[string.IsNullOrEmpty(type.ItemLabel) ? type.Label : type.ItemLabel].Value;
+        return translator["TemplateWorkspace.TypeArchive", label].Value;
+    }
 
     internal async Task<IReadOnlyList<TemplateDraftTarget>> TargetsAsync(TemplateDraftKind kind, string? search, CancellationToken ct)
     {
@@ -60,10 +91,10 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
 
     internal async Task<VisualTemplateSnapshot?> SeedAsync(string theme, TemplateDraftRequest request, CancellationToken ct)
     {
-        if (visuals is null || Kinds.FirstOrDefault(kind => kind.Key == request.Kind) is not { } kind)
+        if (visuals is null || FindKind(request.Kind) is not { } kind)
             return null;
         var name = kind.Name;
-        var title = translator[kind.LabelKey].Value;
+        var title = kind.Title ?? translator[kind.LabelKey].Value;
         if (kind.Key == "custom")
         {
             if (request.Title?.Trim() is not { Length: > 0 and <= MaximumCustomTitleLength } custom || !Slug(custom, out var slug))

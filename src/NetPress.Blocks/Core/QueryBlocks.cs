@@ -86,6 +86,7 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 {
     /// <summary>本循环已执行的查询结果，文章模板、分页和无结果区块共用。</summary>
     internal const string InheritedKey = "netpress.queryResult";
+    internal const string AuthoredTypeKey = "netpress.queryAuthoredType";
 
     private static readonly string[] Tags = ["div", "section", "main", "aside"];
 
@@ -94,7 +95,10 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
-        var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var extra = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [AuthoredTypeKey] = string.IsNullOrWhiteSpace(attrs.PostType) ? "post" : attrs.PostType.Trim(),
+        };
         QueryPaginationState pagination;
         var inheritedQuery = false;
         var instance = QueryPaginationState.InstanceKey(context.Inner);
@@ -188,6 +192,18 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var perPage = context.Services.GetService<ISiteOptions>() is { } options
             ? (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage
             : ContentQuery.DefaultPageSize;
+        attrs = attrs with { PerPage = perPage, Taxonomy = null, Terms = null, TermFilters = [] };
+        const string archivePrefix = "archive-";
+        if (template.StartsWith(archivePrefix, StringComparison.Ordinal) &&
+            context.Services.GetService<IContentTypeRegistry>()?.Find(template[archivePrefix.Length..]) is { } type)
+        {
+            return attrs with { PostType = type.Name };
+        }
+        if (PostFormatTemplateTerm(template) is { } format)
+        {
+            return attrs with { Formats = [PostFormats.FromSlug(format)] };
+        }
+
         var name = template.StartsWith("taxonomy-", StringComparison.Ordinal) ? template["taxonomy-".Length..] : template;
         var separator = name.IndexOf('-');
         IReadOnlyList<QueryTermFilter> filters = [];
@@ -198,7 +214,16 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             // 编辑器的示例查询只匹配指定术语，访客的主查询仍包含子分类。
             filters = [new QueryTermFilter { Taxonomy = term.Taxonomy, Ids = [term.Id], IncludeChildren = false }];
         }
-        return attrs with { PerPage = perPage, Taxonomy = null, Terms = null, TermFilters = filters };
+        return attrs with { TermFilters = filters };
+    }
+
+    internal static string? PostFormatTemplateTerm(string template)
+    {
+        const string sitePrefix = "taxonomy-post-format-";
+        const string wordpressPrefix = "taxonomy-post_format-";
+        var slug = template.StartsWith(sitePrefix, StringComparison.Ordinal) ? template[sitePrefix.Length..]
+            : template.StartsWith(wordpressPrefix, StringComparison.Ordinal) ? template[wordpressPrefix.Length..] : null;
+        return PostFormats.FromSlug(slug) != PostFormats.Standard ? slug : null;
     }
 
     /// <summary>属性 → 查询。</summary>

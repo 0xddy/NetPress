@@ -46,6 +46,8 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Archive when request.Route.PostsPage => PostsPageCandidates,
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],
+            RouteKind.TermArchive when request.Term is { Taxonomy: PostFormats.Taxonomy } format =>
+                [$"taxonomy-{PostFormats.Taxonomy}-{format.Slug}", $"taxonomy-post_format-{format.Slug}", $"taxonomy-{PostFormats.Taxonomy}", "taxonomy-post_format", "taxonomy", "archive", "index"],
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],
             RouteKind.AuthorArchive when request.Author is { } author => [$"author-{author.Slug}", "author", "archive", "index"],
             RouteKind.DateArchive => ["date", "archive", "index"],

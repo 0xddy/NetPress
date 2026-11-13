@@ -17,7 +17,7 @@ internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Tit
     internal string? AuthorName { get; init; }
     internal bool StockDirectoryExamples { get; init; }
     internal bool DirectoryUsesExamples => RequiresAssignment || StockDirectoryExamples;
-    internal bool RequiresAssignment => SampleKind is not (null or "index" or "home" or "archive" or "404" or "category" or "tag" or "date" or "author" or "search") &&
+    internal bool RequiresAssignment => SampleKind is not (null or "index" or "home" or "archive" or "type-archive" or "post-format" or "404" or "category" or "tag" or "date" or "author" or "search") &&
         Name is not ("single" or "single-post" or "single-page" or "page");
 }
 
@@ -27,6 +27,8 @@ internal sealed class TemplateWorkspaceService(
     IContentStore content,
     IPermalinkRouter router,
     IStringLocalizer translator,
+    IContentTypeRegistry types,
+    IStringLocalizerFactory localizers,
     ISiteOptions? options = null,
     IVisualTemplateSource? visuals = null,
     AdminContext? admin = null,
@@ -110,6 +112,22 @@ internal sealed class TemplateWorkspaceService(
         }
         if (kind == "archive" && router.ArchiveFor("post") is { } archivePath)
             return (PathString.FromUriComponent(archivePath), QueryString.Empty, null);
+        if (kind == "type-archive")
+        {
+            return router.ArchiveFor(template.Name["archive-".Length..]) is { } typeArchive
+                ? (PathString.FromUriComponent(typeArchive), QueryString.Empty, null) : null;
+        }
+        if (kind == "post-format" && PostFormatTerm(template.Name) is { } format)
+        {
+            if (terms is null || await terms.FindAsync(PostFormats.Taxonomy, format, ct) is null ||
+                router.TermArchiveFor(PostFormats.Taxonomy, format) is not { } url)
+            {
+                return null;
+            }
+            var separator = url.IndexOf('?', StringComparison.Ordinal);
+            return separator < 0 ? (PathString.FromUriComponent(url), QueryString.Empty, null)
+                : (PathString.FromUriComponent(url[..separator]), QueryString.FromUriComponent(url[separator..]), null);
+        }
         if (kind == "404")
             return ("/.np-template-preview-missing", QueryString.Empty, null);
 
@@ -180,6 +198,9 @@ internal sealed class TemplateWorkspaceService(
     {
         var name = Path.GetFileNameWithoutExtension(file.Path);
         var declared = manifest.Templates?.Custom.FirstOrDefault(template => template.Name == name);
+        var typeArchive = name.StartsWith("archive-", StringComparison.Ordinal)
+            && types.Find(name["archive-".Length..]) is { IsPublic: true, Archive: not null } type && type.Name != "post" ? type : null;
+        var format = PostFormatTerm(name);
         var (label, kind) = name switch
         {
             "home" => (I18n.Mark("TemplateWorkspace.BlogHome"), "home"),
@@ -198,10 +219,14 @@ internal sealed class TemplateWorkspaceService(
             _ when name.StartsWith("author-", StringComparison.Ordinal) => (null, "author"),
             _ when name.StartsWith("taxonomy-category-", StringComparison.Ordinal) => (null, "category"),
             _ when name.StartsWith("taxonomy-tag-", StringComparison.Ordinal) => (null, "tag"),
+            _ when typeArchive is not null => (null, "type-archive"),
+            _ when format is not null => (null, "post-format"),
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
         var title = declared?.Title is { Length: > 0 } custom
             ? themeTranslations?.Find(manifest.Id, custom) ?? translator[custom].Value
+            : typeArchive is not null ? TemplateDraftService.ArchiveTitle(typeArchive, translator, localizers)
+            : format is not null ? translator["TemplateWorkspace.FormatArchive", PostFormats.Label(PostFormats.FromSlug(format), translator)].Value
             : label is null ? name : translator[label].Value;
         var description = name switch
         {
@@ -224,5 +249,14 @@ internal sealed class TemplateWorkspaceService(
             StockDirectoryExamples = manifest.Id == "twentytwentyfive" &&
                 name is "archive" or "search" or "page" or "single" or "home" or "404" or "index" or "page-no-title",
         };
+    }
+
+    private static string? PostFormatTerm(string name)
+    {
+        const string sitePrefix = "taxonomy-post-format-";
+        const string wordpressPrefix = "taxonomy-post_format-";
+        var slug = name.StartsWith(sitePrefix, StringComparison.Ordinal) ? name[sitePrefix.Length..]
+            : name.StartsWith(wordpressPrefix, StringComparison.Ordinal) ? name[wordpressPrefix.Length..] : null;
+        return PostFormats.FromSlug(slug) != PostFormats.Standard ? slug : null;
     }
 }
