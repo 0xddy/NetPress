@@ -109,7 +109,11 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         }
         else
         {
-            if (attrs.PerPage is null && attrs.Query is { ValueKind: JsonValueKind.Object } native &&
+            if (attrs.Inherit == true && context.Options.Preview && context.Context.GetValueOrDefault("templateSlug") is string template)
+            {
+                attrs = await TemplatePreviewAttrsAsync(context.Inner, attrs, template).ConfigureAwait(false);
+            }
+            else if (attrs.PerPage is null && attrs.Query is { ValueKind: JsonValueKind.Object } native &&
                 native.TryGetProperty("perPage", out var perPage) && perPage.ValueKind == JsonValueKind.Null &&
                 context.Services.GetService<ISiteOptions>() is { } options)
             {
@@ -177,6 +181,24 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             }
         }
         return new Html($"<{tag}{context.Wrapper("np-query")}{navigation}>\n{inner.Value}</{tag}>\n");
+    }
+
+    private static async ValueTask<QueryAttrs> TemplatePreviewAttrsAsync(BlockRenderContext context, QueryAttrs attrs, string template)
+    {
+        var perPage = context.Services.GetService<ISiteOptions>() is { } options
+            ? (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage
+            : ContentQuery.DefaultPageSize;
+        var name = template.StartsWith("taxonomy-", StringComparison.Ordinal) ? template["taxonomy-".Length..] : template;
+        var separator = name.IndexOf('-');
+        IReadOnlyList<QueryTermFilter> filters = [];
+        if (separator > 0 && name[..separator] is "category" or "tag" &&
+            context.Services.GetService<ITermStore>() is { } terms &&
+            await terms.FindAsync(name[..separator], name[(separator + 1)..], context.CancellationToken).ConfigureAwait(false) is { } term)
+        {
+            // 编辑器的示例查询只匹配指定术语，访客的主查询仍包含子分类。
+            filters = [new QueryTermFilter { Taxonomy = term.Taxonomy, Ids = [term.Id], IncludeChildren = false }];
+        }
+        return attrs with { PerPage = perPage, Taxonomy = null, Terms = null, TermFilters = filters };
     }
 
     /// <summary>属性 → 查询。</summary>

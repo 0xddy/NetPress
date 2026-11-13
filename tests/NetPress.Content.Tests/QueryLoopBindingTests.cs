@@ -201,6 +201,27 @@ public sealed class QueryLoopBindingTests
         // REST 渲染会补 schema 默认值：未填方向按标题倒序，未填 sticky 仍优先置顶。
         Assert.Equal([beta, gamma, alpha], await RenderQueryTitlesAsync(new { search = querySearch, orderBy = "title" }));
         Assert.Equal([beta], await RenderQueryTitlesAsync(new { search = querySearch, orderBy = "title", order = "desc", perPage = 1 }));
+        // 画布的默认查询读站点条数与指定术语。切回自定义立即用原有条数与筛选。
+        await using (var scope = site.CreateScope())
+        {
+            var options = scope.ServiceProvider.GetRequiredService<ISiteOptions>();
+            var reading = await options.ReadingAsync(Ct);
+            await options.SaveReadingAsync(reading with { PostsPerPage = 2 }, Ct);
+            try
+            {
+                var savedFilters = new[] { new { taxonomy = "category", ids = new[] { queryChild.Id } } };
+                var inherited = new { inherit = true, search = querySearch, perPage = 1, sticky = "ignore", termFilters = savedFilters };
+                var custom = new { inherit = false, search = querySearch, perPage = 1, sticky = "ignore", termFilters = savedFilters };
+                Assert.Equal([alpha], await RenderQueryTitlesAsync(inherited, templateSlug: "taxonomy-category-" + queryRoot.Slug));
+                Assert.Equal([gamma, beta], await RenderQueryTitlesAsync(inherited, templateSlug: "taxonomy-tag-" + queryTag.Slug));
+                Assert.Equal([alpha, gamma], await RenderQueryTitlesAsync(inherited, templateSlug: "home"));
+                Assert.Equal([beta], await RenderQueryTitlesAsync(custom, templateSlug: "taxonomy-category-" + queryRoot.Slug));
+            }
+            finally
+            {
+                await options.SaveReadingAsync(reading, Ct);
+            }
+        }
         // 先排除当前置顶文章，再跳过 Gamma，最后取一篇 Alpha。
         Assert.Equal([alpha], await RenderQueryTitlesAsync(new
         {
@@ -362,7 +383,7 @@ public sealed class QueryLoopBindingTests
 
         Assert.Equal(["重复"], WeatherBindingPlugin.Refused);
 
-        await VerifyNativeQueryExecutionAsync(site, users, RenderQueryTitlesAsync);
+        await VerifyNativeQueryExecutionAsync(site, users, (attrs, current) => RenderQueryTitlesAsync(attrs, current));
         await VerifyDatesAsync(site, users.Admin, factory.Fixture.Clock, postId);
         await VerifyPostLeavesAsync(site, users, postId);
         await VerifyPaginationAsync(site, users.Admin);
@@ -371,7 +392,7 @@ public sealed class QueryLoopBindingTests
         await VerifyPostContentAsync(site, users, postId);
         await VerifyB1MediaAsync(site, users);
 
-        async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null)
+        async Task<string[]> RenderQueryTitlesAsync(object attrs, long? currentId = null, string? templateSlug = null)
         {
             var response = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render", new
             {
@@ -384,7 +405,7 @@ public sealed class QueryLoopBindingTests
                         new { type = "core/post-template", children = new[] { new { type = "core/post-title" } } },
                     },
                 },
-                context = new { contentId = currentId, contentType = "post" },
+                context = new { contentId = currentId, contentType = "post", templateSlug },
             }, users.Admin, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             var html = ApiClient.Json(response).GetProperty("html").GetString()!;
