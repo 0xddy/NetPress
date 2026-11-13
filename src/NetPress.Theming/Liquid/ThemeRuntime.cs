@@ -132,6 +132,9 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Resolver = new TemplateResolver(Files)
         {
             PreferThemeFallback = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
+            AssignedPageTemplates = chain.SelectMany(static item => item.Manifest.Templates.Custom)
+                .Select(static template => template.Name).Where(static name => name.StartsWith("page-", StringComparison.Ordinal))
+                .ToHashSet(StringComparer.Ordinal),
         };
         Translations = TranslationsFor(templateOptions.CultureInfo);
         Variations = LoadVariations(chain);

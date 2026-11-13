@@ -365,6 +365,15 @@
 }
 
 .pg-template-create__choices li > a { inline-size: 100%; }
+.pg-template-create__choices a[data-np-template-target]:has(small) {
+  align-items: start;
+  flex-direction: column;
+  gap: .125rem;
+  text-align: start;
+}
+.pg-template-create__choices a[data-np-template-target] small {
+  overflow-wrap: anywhere;
+}
 
 .pg-template-create__form { display: grid; gap: .75rem; }
 

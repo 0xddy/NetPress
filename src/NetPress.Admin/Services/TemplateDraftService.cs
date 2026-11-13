@@ -6,6 +6,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Localization;
+using NetPress.Routing;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -27,11 +28,17 @@ internal sealed record TemplateDraftRequest(string Kind, string? Title, long? Ta
         .Add("draftStarter", Starter ? "1" : "0");
 }
 
-internal sealed record TemplateDraftKind(string Key, string Name, string LabelKey, string Starter, string? Taxonomy = null, string? Title = null);
-internal sealed record TemplateDraftTarget(long Id, string Label);
+internal sealed record TemplateDraftKind(string Key, string Name, string LabelKey, string Starter, string? Taxonomy = null, string? Title = null)
+{
+    internal string? ContentType { get; init; }
+    internal bool GeneralAvailable { get; init; } = true;
+    internal bool HasTargets { get; init; } = true;
+    internal bool Scoped => (Key == "author" || Taxonomy is not null || ContentType is not null) && HasTargets;
+}
+internal sealed record TemplateDraftTarget(long Id, string Label, string? Permalink = null);
 
 internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore terms, IUserDirectory users, IStringLocalizer translator,
-    IContentTypeRegistry types, IStringLocalizerFactory localizers, IVisualTemplateStore? visuals = null)
+    IContentTypeRegistry types, IStringLocalizerFactory localizers, IContentStore content, IPermalinkRouter router, IVisualTemplateStore? visuals = null)
 {
     internal const int MaximumCustomTitleLength = 120;
     private static IReadOnlyList<TemplateDraftKind> StandardKinds { get; } =
@@ -48,14 +55,24 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
 
     internal async Task<IReadOnlyList<TemplateDraftKind>> KindsAsync(string theme, CancellationToken ct)
     {
-        var existing = (await files.ListAsync(theme, ct)).Where(static file => file.Path.StartsWith("templates/", StringComparison.Ordinal))
-            .Select(static file => Path.ChangeExtension(file.Path, null)).ToHashSet(StringComparer.Ordinal);
+        var existing = await ExistingAsync(theme, ct);
         var archives = types.All.Where(CanCreateArchive)
             .Select(ArchiveKind)
-            .Where(kind => !existing.Contains("templates/" + kind.Name))
+            .Where(kind => !existing.Contains(kind.Name))
             .OrderBy(static kind => kind.Title, StringComparer.CurrentCultureIgnoreCase);
-        return [.. StandardKinds, .. archives];
+        var singles = new List<TemplateDraftKind>();
+        foreach (var type in types.All.Where(CanCreateSingle))
+        {
+            var kind = SingleKind(type);
+            var available = GeneralAvailable(kind, existing);
+            var hasTargets = (await ContentTargetsAsync(kind, null, existing, 1, ct)).Count > 0;
+            if (available || hasTargets)
+                singles.Add(kind with { GeneralAvailable = available, HasTargets = hasTargets });
+        }
+        return [.. StandardKinds.Take(StandardKinds.Count - 1), .. archives, .. singles, StandardKinds[^1]];
     }
+
+    private static bool CanCreateSingle(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.Name != "attachment";
 
     private static bool CanCreateArchive(ContentTypeDefinition type) => type.IsPublic && type.Archive is not null && type.Name != "attachment";
 
@@ -65,19 +82,38 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         return new(name, name, "", "archive", Title: ArchiveTitle(type, translator, localizers));
     }
 
-    private TemplateDraftKind? FindKind(string key) =>
-        key.StartsWith("archive-", StringComparison.Ordinal) && types.Find(key["archive-".Length..]) is { } type && CanCreateArchive(type)
-            ? ArchiveKind(type)
-            : StandardKinds.FirstOrDefault(kind => kind.Key == key);
-
-    internal static string ArchiveTitle(ContentTypeDefinition type, IStringLocalizer translator, IStringLocalizerFactory localizers)
+    private TemplateDraftKind SingleKind(ContentTypeDefinition type)
     {
-        var label = localizers.Create(type.PluginId, string.Empty)[string.IsNullOrEmpty(type.ItemLabel) ? type.Label : type.ItemLabel].Value;
-        return translator["TemplateWorkspace.TypeArchive", label].Value;
+        var key = "single-" + type.Name;
+        var name = type.Name == "page" ? "page" : key;
+        var title = type.Name == "page" ? translator["Linkoptions.Pages"].Value : SingleTitle(type, translator, localizers);
+        return new(key, name, "", type.Name == "page" ? "single-page" : "single", Title: title) { ContentType = type.Name };
     }
 
-    internal async Task<IReadOnlyList<TemplateDraftTarget>> TargetsAsync(TemplateDraftKind kind, string? search, CancellationToken ct)
+    private TemplateDraftKind? FindKind(string key)
     {
+        if (key.StartsWith("archive-", StringComparison.Ordinal) && types.Find(key["archive-".Length..]) is { } archive && CanCreateArchive(archive))
+            return ArchiveKind(archive);
+        if (key.StartsWith("single-", StringComparison.Ordinal) && types.Find(key["single-".Length..]) is { } single && CanCreateSingle(single))
+            return SingleKind(single);
+        return StandardKinds.FirstOrDefault(kind => kind.Key == key);
+    }
+
+    internal static string ArchiveTitle(ContentTypeDefinition type, IStringLocalizer translator, IStringLocalizerFactory localizers)
+        => translator["TemplateWorkspace.TypeArchive", ItemLabel(type, localizers)].Value;
+
+    internal static string SingleTitle(ContentTypeDefinition type, IStringLocalizer translator, IStringLocalizerFactory localizers)
+        => translator["TemplateWorkspace.SingleItem", ItemLabel(type, localizers)].Value;
+
+    private static string ItemLabel(ContentTypeDefinition type, IStringLocalizerFactory localizers)
+    {
+        return localizers.Create(type.PluginId, string.Empty)[string.IsNullOrEmpty(type.ItemLabel) ? type.Label : type.ItemLabel].Value;
+    }
+
+    internal async Task<IReadOnlyList<TemplateDraftTarget>> TargetsAsync(string theme, TemplateDraftKind kind, string? search, CancellationToken ct)
+    {
+        if (kind.ContentType is not null)
+            return await ContentTargetsAsync(kind, search, await ExistingAsync(theme, ct), string.IsNullOrEmpty(search) ? 10 : 20, ct);
         if (kind.Key == "author")
         {
             var result = await users.QueryAsync(new UserQuery { PublicNameSearch = search, PageSize = 200 }, ct);
@@ -89,10 +125,55 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         return [.. found.Items.Select(static term => new TemplateDraftTarget(term.Id, term.Name))];
     }
 
+    private async Task<HashSet<string>> ExistingAsync(string theme, CancellationToken ct) =>
+        (await files.ListAsync(theme, ct)).Where(static file => file.Path.StartsWith("templates/", StringComparison.Ordinal) &&
+            !file.Path.AsSpan("templates/".Length).Contains('/') && Path.GetExtension(file.Path) is ".liquid" or ".json")
+            .Select(static file => Path.GetFileNameWithoutExtension(file.Path)).ToHashSet(StringComparer.Ordinal);
+
+    private static bool GeneralAvailable(TemplateDraftKind kind, HashSet<string> existing) =>
+        !existing.Contains(kind.Name) && (kind.ContentType != "page" || !existing.Contains("single-page"));
+
+    private static bool CanTarget(TemplateDraftKind kind, Content item, HashSet<string> existing) =>
+        item.Type == kind.ContentType && item.IsPublished && Slugs.IsValid(item.Slug) && !item.Slug.Contains("..", StringComparison.Ordinal) &&
+        kind.Name.Length + item.Slug.Length + "templates/-.json".Length <= 240 &&
+        !existing.Contains(kind.Name + "-" + item.Slug) &&
+        (item.Type != "page" || !existing.Contains("single-page-" + item.Slug) &&
+            !existing.Contains("page-" + item.Id.ToString(CultureInfo.InvariantCulture)));
+
+    private async Task<IReadOnlyList<TemplateDraftTarget>> ContentTargetsAsync(TemplateDraftKind kind, string? search,
+        HashSet<string> existing, int limit, CancellationToken ct)
+    {
+        var query = ContentQuery.For(kind.ContentType!) with
+        {
+            Statuses = [ContentStatus.Published],
+            Search = search,
+            Order = string.IsNullOrEmpty(search) ? ContentOrder.UpdatedAscending : ContentOrder.TitleAscending,
+            PageSize = 20,
+        };
+        var targets = new List<TemplateDraftTarget>();
+        while (true)
+        {
+            var page = await content.QueryAsync(query, ct);
+            foreach (var item in page.Items)
+            {
+                if (CanTarget(kind, item, existing) && router.PermalinkFor(item) is { } url)
+                {
+                    targets.Add(new(item.Id, item.Title, url));
+                    if (targets.Count == limit)
+                        return targets;
+                }
+            }
+            if (!page.HasNext || page.Items.Count == 0)
+                return targets;
+            query = query with { Page = query.Page + 1 };
+        }
+    }
+
     internal async Task<VisualTemplateSnapshot?> SeedAsync(string theme, TemplateDraftRequest request, CancellationToken ct)
     {
         if (visuals is null || FindKind(request.Kind) is not { } kind)
             return null;
+        var existing = await ExistingAsync(theme, ct);
         var name = kind.Name;
         var title = kind.Title ?? translator[kind.LabelKey].Value;
         if (kind.Key == "custom")
@@ -101,6 +182,20 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
                 return null;
             name += "-" + slug;
             title = custom;
+        }
+        else if (kind.ContentType is not null)
+        {
+            if (request.Target is { } contentId)
+            {
+                if (await content.GetAsync(contentId, ct) is not { } item || !CanTarget(kind, item, existing))
+                    return null;
+                name += "-" + item.Slug;
+                title = translator["TemplateWorkspace.SingleItem", item.Title].Value;
+            }
+            else if (!GeneralAvailable(kind, existing))
+            {
+                return null;
+            }
         }
         else if (request.Target is { } id)
         {
@@ -112,9 +207,9 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
             title += " — " + target.Label;
         }
 
-        var prefix = "templates/" + name;
-        if ((await files.ListAsync(theme, ct)).Any(file => file.Path == prefix + ".json" || file.Path == prefix + ".liquid"))
+        if (existing.Contains(name))
             return null;
+        var prefix = "templates/" + name;
 
         var starter = request.Starter ? await visuals.OpenAsync("templates/" + kind.Starter + ".liquid", ct) : null;
         var document = (starter?.Document ?? new VisualTemplateDocument(new BlockTree()) { Frame = theme == "twentytwentyfive" ? theme : null }) with

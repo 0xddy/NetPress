@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
@@ -15,9 +16,12 @@ internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Tit
     internal ThemeFile? Origin { get; init; }
     internal long? AuthorId { get; init; }
     internal string? AuthorName { get; init; }
+    internal string? SingleType { get; init; }
+    internal string? SingleTarget { get; init; }
+    internal bool UseSingleCanvasExamples => SingleType is not null;
     internal bool StockDirectoryExamples { get; init; }
     internal bool DirectoryUsesExamples => RequiresAssignment || StockDirectoryExamples;
-    internal bool RequiresAssignment => SampleKind is not (null or "index" or "home" or "archive" or "type-archive" or "post-format" or "404" or "category" or "tag" or "date" or "author" or "search") &&
+    internal bool RequiresAssignment => SingleType is null && SampleKind is not (null or "index" or "home" or "archive" or "type-archive" or "post-format" or "404" or "category" or "tag" or "date" or "author" or "search") &&
         Name is not ("single" or "single-post" or "single-page" or "page");
 }
 
@@ -124,9 +128,7 @@ internal sealed class TemplateWorkspaceService(
             {
                 return null;
             }
-            var separator = url.IndexOf('?', StringComparison.Ordinal);
-            return separator < 0 ? (PathString.FromUriComponent(url), QueryString.Empty, null)
-                : (PathString.FromUriComponent(url[..separator]), QueryString.FromUriComponent(url[separator..]), null);
+            return SampleRoute(url);
         }
         if (kind == "404")
             return ("/.np-template-preview-missing", QueryString.Empty, null);
@@ -138,6 +140,18 @@ internal sealed class TemplateWorkspaceService(
                 (await terms.QueryAsync(new TermQuery { Taxonomy = kind, PageSize = 1 }, ct)).Items is [var first, ..] ? first.Slug : null;
             return slug is not null && router.TermArchiveFor(kind, slug) is { } url
                 ? (PathString.FromUriComponent(url), QueryString.Empty, null) : null;
+        }
+
+        if (template.SingleType is { } type && template.SingleTarget is { } target)
+        {
+            var sample = await content.FindAsync(type, target, ct);
+            if (sample is null && type == "page" && template.Name.StartsWith("page-", StringComparison.Ordinal) &&
+                long.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                sample = await content.GetAsync(id, ct);
+            }
+            return sample is { IsPublished: true, IsProtected: false } && sample.Type == type &&
+                router.PermalinkFor(sample) is { } url ? SampleRoute(url, sample) : null;
         }
 
         var examples = await content.QueryAsync(new ContentQuery
@@ -168,7 +182,7 @@ internal sealed class TemplateWorkspaceService(
         foreach (var sample in candidates)
         {
             if (router.PermalinkFor(sample) is { } url)
-                return (PathString.FromUriComponent(url), QueryString.Empty, sample);
+                return SampleRoute(url, sample);
         }
         return null;
     }
@@ -182,12 +196,19 @@ internal sealed class TemplateWorkspaceService(
             foreach (var sample in page.Items)
             {
                 if (!sample.IsProtected && router.PermalinkFor(sample) is { } url)
-                    return (PathString.FromUriComponent(url), QueryString.Empty, sample);
+                    return SampleRoute(url, sample);
             }
             if ((long)query.Page * query.PageSize >= page.Total || page.Items.Count == 0)
                 return null;
             query = query with { Page = query.Page + 1 };
         }
+    }
+
+    private static (PathString Path, QueryString Query, Content? Content) SampleRoute(string url, Content? sample = null)
+    {
+        var separator = url.IndexOf('?', StringComparison.Ordinal);
+        return separator < 0 ? (PathString.FromUriComponent(url), QueryString.Empty, sample)
+            : (PathString.FromUriComponent(url[..separator]), QueryString.FromUriComponent(url[separator..]), sample);
     }
 
     private static bool IsPageTemplate(ThemeFile file) =>
@@ -200,6 +221,7 @@ internal sealed class TemplateWorkspaceService(
         var declared = manifest.Templates?.Custom.FirstOrDefault(template => template.Name == name);
         var typeArchive = name.StartsWith("archive-", StringComparison.Ordinal)
             && types.Find(name["archive-".Length..]) is { IsPublic: true, Archive: not null } type && type.Name != "post" ? type : null;
+        var (singleType, target) = declared is null ? SingleScope(name) : (null, null);
         var format = PostFormatTerm(name);
         var (label, kind) = name switch
         {
@@ -221,12 +243,14 @@ internal sealed class TemplateWorkspaceService(
             _ when name.StartsWith("taxonomy-tag-", StringComparison.Ordinal) => (null, "tag"),
             _ when typeArchive is not null => (null, "type-archive"),
             _ when format is not null => (null, "post-format"),
+            _ when singleType is not null => (null, singleType.Name),
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
         var title = declared?.Title is { Length: > 0 } custom
             ? themeTranslations?.Find(manifest.Id, custom) ?? translator[custom].Value
             : typeArchive is not null ? TemplateDraftService.ArchiveTitle(typeArchive, translator, localizers)
             : format is not null ? translator["TemplateWorkspace.FormatArchive", PostFormats.Label(PostFormats.FromSlug(format), translator)].Value
+            : label is null && target is null && singleType is not null ? TemplateDraftService.SingleTitle(singleType, translator, localizers)
             : label is null ? name : translator[label].Value;
         var description = name switch
         {
@@ -246,9 +270,24 @@ internal sealed class TemplateWorkspaceService(
         };
         return new WorkspaceTemplate(file, name, title, kind, description is null ? null : translator[description].Value)
         {
+            SingleType = singleType?.Name,
+            SingleTarget = target,
             StockDirectoryExamples = manifest.Id == "twentytwentyfive" &&
                 name is "archive" or "search" or "page" or "single" or "home" or "404" or "index" or "page-no-title",
         };
+    }
+
+    private (ContentTypeDefinition? Type, string? Target) SingleScope(string name)
+    {
+        if (name.StartsWith("page-", StringComparison.Ordinal) && types.Find("page") is { IsPublic: true } page)
+            return (page, name["page-".Length..]);
+        const string prefix = "single-";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal) || name == "single-page")
+            return (null, null);
+        var key = name[prefix.Length..];
+        var type = types.All.Where(item => item.IsPublic &&
+            (key == item.Name || key.StartsWith(item.Name + "-", StringComparison.Ordinal))).MaxBy(static item => item.Name.Length);
+        return type is null ? (null, null) : (type, key.Length > type.Name.Length ? key[(type.Name.Length + 1)..] : null);
     }
 
     private static string? PostFormatTerm(string name)

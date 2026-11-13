@@ -44,7 +44,8 @@
           break;
         case "targets":
           <p>@T["TemplateWorkbench.TargetDescription"].Value</p>
-          <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step>
+          <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step
+                data-np-template-live-search="@(_kind?.ContentType is null ? null : "")">
             @WizardFields(_kind!.Key, "targets")
             <NpInput Id="np-template-draft-search" Name="targetSearch" Label="@T["Common.Search"].Value" Value="@_search" />
             <NpButton Type="submit">@T["Common.Search"].Value</NpButton>
@@ -58,11 +59,19 @@
             <ul class="pg-template-create__choices" role="list">
               @foreach (var item in _targets)
               {
-                <li><NpButton Href="@WizardUrl(_kind!.Key, "starter", target: item.Id, search: _search)" data-np-template-step data-np-template-target="@item.Id">@item.Label</NpButton></li>
+                  <li>
+                    <NpButton Href="@WizardUrl(_kind!.Key, "starter", target: item.Id, search: _search)" data-np-template-step data-np-template-target="@item.Id">
+                      <span>@item.Label</span>
+                      @if (item.Permalink is { } permalink)
+                      {
+                        <small>@permalink</small>
+                      }
+                    </NpButton>
+                  </li>
               }
             </ul>
           }
-          @WizardBack(WizardUrl(_kind!.Key, "scope"))
+          @WizardBack(_kind!.GeneralAvailable ? WizardUrl(_kind.Key, "scope") : WizardUrl())
           break;
         case "name":
           <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step>
@@ -108,11 +117,14 @@
         {
           <NpInput Id="np-template-draft-title" Name="draftTitle" Label="@T["TemplateWorkbench.TemplateTitle"].Value" Value="@(_request?.Title ?? "")" MaxLength="120" Required AutoFocus />
         }
-        @if (_kind.Key == "author" || _kind.Taxonomy is not null)
+        @if (_kind.Scoped)
         {
           <NpField For="np-template-draft-target" Label="@T["TemplateWorkbench.ApplyTo"].Value">
             <select class="np-select" id="np-template-draft-target" name="draftTarget">
-              <option value="">@T["TemplateWorkbench.AllItems"].Value</option>
+              @if (_kind.GeneralAvailable)
+              {
+                <option value="">@T["TemplateWorkbench.AllItems"].Value</option>
+              }
               @foreach (var target in _targets)
               {
                 <option value="@target.Id" selected="@(_request?.Target == target.Id)">@target.Label</option>
@@ -157,7 +169,7 @@
     private string DirectoryUrl => DirectoryPath + DirectoryQuery;
     private string CreatePath => DirectoryPath + "/new";
     private string NewUrl => CreatePath + DirectoryQuery;
-    private bool Scoped => _kind is { } kind && (kind.Key == "author" || kind.Taxonomy is not null);
+    private bool Scoped => _kind?.Scoped == true;
     private string WizardTitle => _stage switch
     {
         "kind" => T["TemplateWorkbench.AddTemplate"].Value,
@@ -207,6 +219,7 @@
                 null => "kind",
                 { Key: "custom" } when stage != "starter" || _invalid => "name",
                 { Key: "custom" } => "starter",
+                { GeneralAvailable: false } when stage != "starter" || _request?.Target is null => "targets",
                 _ when Scoped && stage == "targets" => "targets",
                 _ when Scoped && stage != "starter" => "scope",
                 _ => "starter",
@@ -223,7 +236,7 @@
             }
         }
         _targets = _kind is not null && (!_wizard || _stage == "targets")
-            ? await Drafts.TargetsAsync(_kind, _search, http.RequestAborted) : [];
+            ? await Drafts.TargetsAsync(theme, _kind, _search, http.RequestAborted) : [];
         _ready = true;
     }
 

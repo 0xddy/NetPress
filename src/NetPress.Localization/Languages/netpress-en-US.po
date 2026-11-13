@@ -28242,6 +28242,10 @@ msgstr "Review 1 change…"
 msgid "TemplateWorkspace.AllTemplates"
 msgstr "All templates"
 
+#: src/NetPress.Admin/Services/TemplateDraftService.cs
+msgid "TemplateWorkspace.SingleItem"
+msgstr "Single item: {0}"
+
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs
 msgid "TemplateWorkspace.TypeArchive"
 msgstr "Archive: {0}"

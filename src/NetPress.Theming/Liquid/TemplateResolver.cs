@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
 using NetPress.Hooks;
@@ -17,6 +18,7 @@ public sealed class TemplateResolver(IFileProvider files)
     private ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
 
     internal bool PreferThemeFallback { get; init; }
+    internal IReadOnlySet<string> AssignedPageTemplates { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     internal static IReadOnlyList<string> FrontPageCandidates { get; } =
         Array.AsReadOnly<string>(["front-page", "home", "index"]);
@@ -29,7 +31,7 @@ public sealed class TemplateResolver(IFileProvider files)
     /// <returns>候选名，优先的在前。</returns>
     public static IReadOnlyList<string> Candidates(IRequestContext request) => Candidates(request, false);
 
-    private static IReadOnlyList<string> Candidates(IRequestContext request, bool privacyPolicy)
+    private static IReadOnlyList<string> Candidates(IRequestContext request, bool privacyPolicy, IReadOnlySet<string>? assignedPageTemplates = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Is404)
@@ -38,7 +40,7 @@ public sealed class TemplateResolver(IFileProvider files)
         }
 
         if (request.Content is { } content)
-            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null, privacyPolicy);
+            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null, privacyPolicy, assignedPageTemplates);
 
         return request.Route.Kind switch
         {
@@ -57,7 +59,8 @@ public sealed class TemplateResolver(IFileProvider files)
         };
     }
 
-    internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null, bool privacyPolicy = false)
+    internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null, bool privacyPolicy = false,
+        IReadOnlySet<string>? assignedPageTemplates = null)
     {
         var candidates = new List<string>(9);
         if (staticFrontPage)
@@ -77,8 +80,20 @@ public sealed class TemplateResolver(IFileProvider files)
             candidates.Add("attachment");
         }
         candidates.Add($"single-{content.Type}-{content.Slug}");
+        if (content.Type == "page")
+        {
+            var bySlug = $"page-{content.Slug}";
+            var byId = "page-" + content.Id.ToString(CultureInfo.InvariantCulture);
+            if (assignedPageTemplates?.Contains(bySlug) != true)
+                candidates.Add(bySlug);
+            if (byId != bySlug && assignedPageTemplates?.Contains(byId) != true)
+                candidates.Add(byId);
+        }
         candidates.Add($"single-{content.Type}");
+        if (content.Type == "page")
+            candidates.Add("page");
         candidates.Add("single");
+        candidates.Add("singular");
         candidates.Add("index");
         return candidates;
     }
@@ -93,7 +108,7 @@ public sealed class TemplateResolver(IFileProvider files)
     internal string Resolve(IRequestContext request, IHooks hooks, bool privacyPolicy)
     {
         ArgumentNullException.ThrowIfNull(hooks);
-        var candidates = hooks.Apply(TemplateHooks.Candidates, Candidates(request, privacyPolicy), request);
+        var candidates = hooks.Apply(TemplateHooks.Candidates, Candidates(request, privacyPolicy, AssignedPageTemplates), request);
         var selected = Resolve(candidates) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
         return hooks.Apply(TemplateHooks.Selected, selected, new TemplateSelectedArgs(request, candidates));
     }

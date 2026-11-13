@@ -18,6 +18,7 @@ interface Wizard {
   retry: HTMLButtonElement;
   path: string;
   request: AbortController | null;
+  searchTimer: number | undefined;
 }
 
 let installed = false;
@@ -29,12 +30,30 @@ export function init(): void {
     installed = true;
     document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit, true);
+    document.addEventListener("input", onSearchInput);
     document.addEventListener("close", onClose, true);
   }
 
   if (active !== null && !active.dialog.isConnected) {
     reset(active);
   }
+}
+
+function onSearchInput(event: Event): void {
+  const input = event.target;
+  const wizard = active;
+  if (!wizard || !(input instanceof HTMLInputElement) || input.name !== "targetSearch" ||
+      !input.form?.matches("[data-np-template-live-search]") || !wizard.body.contains(input)) {
+    return;
+  }
+
+  wizard.request?.abort();
+  window.clearTimeout(wizard.searchTimer);
+  wizard.searchTimer = window.setTimeout(() => {
+    if (active === wizard && input.isConnected) {
+      input.form?.requestSubmit();
+    }
+  }, 250);
 }
 
 function onClick(event: MouseEvent): void {
@@ -111,7 +130,7 @@ function open(opener: HTMLAnchorElement, url: URL): boolean {
   retry.hidden = true;
   const wizard: Wizard = {
     dialog, opener, title, initialTitle: title.textContent, body, status, fallback, retry,
-    path: url.pathname, request: null,
+    path: url.pathname, request: null, searchTimer: undefined,
   };
   try {
     dialog.showModal();
@@ -144,6 +163,7 @@ function onClose(event: Event): void {
 function reset(wizard: Wizard): void {
   active = null;
   wizard.request?.abort();
+  window.clearTimeout(wizard.searchTimer);
   wizard.retry.remove();
   wizard.fallback.hidden = true;
   wizard.status.textContent = "";
@@ -154,6 +174,7 @@ function reset(wizard: Wizard): void {
 }
 
 async function load(wizard: Wizard, url: URL, final: boolean): Promise<void> {
+  window.clearTimeout(wizard.searchTimer);
   wizard.request?.abort();
   const request = new AbortController();
   wizard.request = request;
@@ -214,6 +235,10 @@ async function load(wizard: Wizard, url: URL, final: boolean): Promise<void> {
     title.textContent = stageTitle.textContent;
     stageTitle.remove();
     dialog.dataset["npTemplateStage"] = stage;
+    const search = body.querySelector<HTMLInputElement>("[data-np-template-live-search] input[name=targetSearch]");
+    const keepSearch = stage === "targets" && document.activeElement === search;
+    const searchState = keepSearch && search
+      ? { value: search.value, start: search.selectionStart, end: search.selectionEnd } : null;
     body.replaceChildren(document.importNode(section, true));
     status.textContent = "";
     const scroller = body.closest(".np-dialog__body");
@@ -221,7 +246,12 @@ async function load(wizard: Wizard, url: URL, final: boolean): Promise<void> {
       scroller.scrollTop = 0;
     }
 
-    (body.querySelector<HTMLElement>("[data-np-template-focus]") ?? title).focus({ preventScroll: true });
+    const nextSearch = keepSearch ? body.querySelector<HTMLInputElement>("[data-np-template-live-search] input[name=targetSearch]") : null;
+    (nextSearch ?? body.querySelector<HTMLElement>("[data-np-template-focus]") ?? title).focus({ preventScroll: true });
+    if (nextSearch && searchState) {
+      nextSearch.value = searchState.value;
+      nextSearch.setSelectionRange(searchState.start, searchState.end);
+    }
   } catch {
     if (isCurrent()) {
       status.textContent = status.dataset["error"] ?? "";

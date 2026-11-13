@@ -168,7 +168,11 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, (await RunAsync("job", "enqueue", "acme.nope")).ExitCode);
         var run = await RunAsync("job", "run");
         Assert.Equal(0, run.ExitCode);
-        Assert.Contains("入队了 1 个周期任务，执行了 2 个任务", run.Output, StringComparison.Ordinal);
+        // UTC 03:00 后的回看窗口还会补跑每日回收站清理。
+        Assert.Matches(@"入队了 (?:1 个周期任务，执行了 2 个任务|2 个周期任务，执行了 3 个任务)", run.Output);
+        var scheduled = await RunAsync("job", "list", "--type", "content.publish-scheduled");
+        Assert.Equal(0, scheduled.ExitCode);
+        Assert.Contains("content.publish-scheduled succeeded", scheduled.Output, StringComparison.Ordinal);
         var reindexed = await RunAsync("job", "list", "--type", "content.reindex-fields");
         Assert.Contains("#1 content.reindex-fields succeeded 尝试 1/3", reindexed.Output, StringComparison.Ordinal);
         Assert.Contains("任务 #1（content.reindex-fields）状态：pending", (await RunAsync("job", "retry", "1")).Output, StringComparison.Ordinal);

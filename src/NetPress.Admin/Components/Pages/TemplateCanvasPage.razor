@@ -141,7 +141,7 @@
             ["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(part.Slug),
             ["previewUrl"] = TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug),
         })]);
-        if (entry is not null && await Workspace.SampleAsync(entry, ct) is { Content: { } sample })
+        if (entry is { UseSingleCanvasExamples: false } && await Workspace.SampleAsync(entry, ct) is { Content: { } sample })
             region["sampleContentId"] = sample.Id;
         _editorData = data.ToJsonString();
     }

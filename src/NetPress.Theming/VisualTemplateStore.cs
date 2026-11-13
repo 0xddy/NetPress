@@ -24,7 +24,8 @@ internal sealed class VisualTemplateStore(
     {
         var privacyPolicy = content.Type == "page" && services.GetService<ISiteOptions>() is { } options &&
             (await options.PrivacyAsync(cancellationToken)).PolicyPageId == content.Id;
-        return runtime.Resolver.Resolve(TemplateResolver.ContentCandidates(content, staticFrontPage, privacyPolicy: privacyPolicy)) is { } path
+        return runtime.Resolver.Resolve(TemplateResolver.ContentCandidates(content, staticFrontPage, privacyPolicy: privacyPolicy,
+            assignedPageTemplates: runtime.Resolver.AssignedPageTemplates)) is { } path
             ? await OpenAsync(path, cancellationToken) : null;
     }
 

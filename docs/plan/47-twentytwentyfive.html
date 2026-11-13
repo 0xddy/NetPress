@@ -2203,4 +2203,9 @@
 <p>基准 <code>147de358</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，NetPress 隔离站在 5484。核读安装版 <code>edit-site.js:56712–56800,57844–57882</code>、<code>block-library.js:60643–60747,66568–66709</code>、<code>class-wp-rest-posts-controller.php:358–399</code>、<code>blocks/query-title.php:21–74</code> 和 <code>template.php:150–161</code>。两端先采集活动、图库、音频的完整基线，再集中修复。原版为有公开归档且尚无专用模板的活动提供创建入口。原版文章形式没有独立的新建选项，已有模板可编辑。</p>
 <p>新增公开内容类型的归档模板入口，并在保存后从创建菜单移除该选项。默认查询画布按模板选取内容类型或文章形式，类型标题仍取作者设置的查询类型。目录预览使用访客归档路径，兼容朴素固定链接和原版文章形式模板名。实际 390／1440px 共 6 对画布、6 对匿名页面、6 次目录预览及 4 次朴素链接检查。两站共 4 次实际创建并重开。测试文章、模板与 WordPress 临时注册插件已回收，G 盘留有 <code>w190-freeze.json</code> 与 <code>w190-verification.json</code>。</p>
 <p>Debug／Release 构建零警告，两配置各 856 项通过、59 项按条件跳过。改动文件格式检查、翻译目录编译、CLI 与两站宿主冒烟通过。</p>
+<h2 id="single-template-creation-and-routing">TT5-W191 单篇模板创建与访客路由</h2>
+<p>基准 <code>af7a3c36</code>。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，NetPress 隔离站在 5485。核读安装版 <code>edit-site.js:58543–58676,58877–58980,59048–59280</code>、<code>template.php:471–504,553–575</code> 和 <code>block-template-utils.php:697–725,1599–1681</code>。实测原版使用排除已有模板的选择器。文章和活动可选全部或单篇。二〇二五已有通用页面模板，所以页面直接进入选择。密码保护的已发布内容仍有标题与链接，草稿不进入候选。</p>
+<p>集中补齐站点编辑器的三类创建入口、即时搜索与重复项过滤，保存后可从目录重开。模板编辑画布沿用原版的标题与正文示例，目录按模板范围取样。访客识别原版 <code>page-{slug}</code>、<code>page-{id}</code> 与 <code>singular</code>，已分配模板及主题声明的手选页面模板维持原有语义。NetPress 在画布首次保存时建立模板。原版从选择器提交即创建，随后打开画布。</p>
+<p>390／1440px 共 12 对画布、24 对访客请求、12 次目录预览和两站共 12 次真实创建。本站 4 次即时搜索、3 次请求乱序及 7 项边界检查通过，涵盖朴素链接、密码保护、跨类型、页面 ID、显式分配优先及主题手选模板名。临时插件、内容及模板已回收。G 盘证据为 <code>w191-freeze.json</code>、<code>w191-verification.json</code> 和 <code>w191-accepted-edges-np.json</code>。</p>
+<p>Debug／Release 构建零警告，两配置全量各 856 通过、59 项按条件跳过。Release 首轮有一项 CLI 测试在 UTC 03:00 后遇到预期的每日清理补跑。校正计划任务数量的断言并检查发布任务成功，Release 全量重跑及两配置 CLI 各 14 项复验通过。NP/UI 252 项通过，改动文件格式、翻译目录、CLI 与两站宿主冒烟通过。</p>
 </article></main></body></html>

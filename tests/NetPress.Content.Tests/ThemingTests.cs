@@ -463,7 +463,12 @@ public sealed class ThemingTests
 
         var content = new Content { Id = 1, Uid = Guid.Empty, Type = "post", Status = ContentStatus.Published, Slug = "hello", Title = "Hello", Locale = "zh-CN", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 0, Template = "full-width" };
         context.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/hello", Types = ["post"], Slug = "hello" }, new ContentPage([content], 1, 1, 1));
-        Assert.Equal(["full-width", "single-post-hello", "single-post", "single", "index"], TemplateResolver.Candidates(context));
+        Assert.Equal(["full-width", "single-post-hello", "single-post", "single", "singular", "index"], TemplateResolver.Candidates(context));
+
+        var page = content with { Type = "page", Slug = "photo-blog", Template = null };
+        context.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/photo-blog", Types = ["page"], Slug = page.Slug }, new ContentPage([page], 1, 1, 1));
+        Assert.Equal(["single-page-photo-blog", "page-photo-blog", "page-1", "single-page", "page", "single", "singular", "index"],
+            TemplateResolver.Candidates(context));
 
         // —— 步骤：令牌编译成 CSS 自定义属性，子主题覆盖父主题 ——
         using var parent = JsonDocument.Parse("""{ "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ] }, "layout": { "contentSize": "720px" }, "spacing": { "scale": [ "4px", "8px" ] } }""");

@@ -4947,6 +4947,7 @@ internal static class SourceMessages
         ["TemplateWorkspace.PreviewInactive"] = ["\u542F\u7528\u6B64\u4E3B\u9898\u540E\u5373\u53EF\u9884\u89C8\u5176\u6A21\u677F\u3002"],
         ["TemplateWorkspace.SearchResults"] = ["\u641C\u7D22\u7ED3\u679C"],
         ["TemplateWorkspace.SearchTemplates"] = ["\u641C\u7D22\u6A21\u677F"],
+        ["TemplateWorkspace.SingleItem"] = ["\u5355\u7BC7\u5185\u5BB9\uFF1A{0}"],
         ["TemplateWorkspace.SinglePosts"] = ["\u5355\u7BC7\u6587\u7AE0"],
         ["TemplateWorkspace.SortBy"] = ["\u6392\u5E8F\u4F9D\u636E"],
         ["TemplateWorkspace.TemplateName"] = ["\u6A21\u677F\u540D\u79F0"],

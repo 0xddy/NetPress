@@ -28242,6 +28242,10 @@ msgstr "复核 1 项更改…"
 msgid "TemplateWorkspace.AllTemplates"
 msgstr "所有模板"
 
+#: src/NetPress.Admin/Services/TemplateDraftService.cs
+msgid "TemplateWorkspace.SingleItem"
+msgstr "单篇内容：{0}"
+
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs
 msgid "TemplateWorkspace.TypeArchive"
 msgstr "归档：{0}"
