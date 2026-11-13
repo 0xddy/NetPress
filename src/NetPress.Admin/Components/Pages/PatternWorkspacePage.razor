@@ -287,6 +287,8 @@
   <dialog class="pg-site-editor__dialog" data-pattern-delete-dialog aria-labelledby="np-pattern-delete-title"
           data-part-action-url="@(_parts ? TemplateWorkbenchEndpoints.PartActionPath : null)"
           data-delete-title="@T["Mediapicker.DeletePermanently"].Value" data-delete-label="@T["Common.Delete"].Value"
+          data-delete-one="@T["PatternWorkspace.ConfirmDeleteOne", "{0}"].Value" data-delete-many="@T["PatternWorkspace.ConfirmDeleteMany", "{0}"].Value"
+          data-deleted-one="@T["PatternWorkspace.DeletedOne", "{0}"].Value" data-deleted-many="@T["PatternWorkspace.DeletedMany"].Value"
           data-reset-title="@T["ThemeSettingsPage.ResetToDefault"].Value" data-reset-label="@T["Common.Reset"].Value"
           data-conflict="@T["PatternTools.Conflict"].Value" data-error="@T["PatternTools.SaveFailed"].Value">
     <form>
@@ -317,7 +319,7 @@
         {
           <PatternCategoryPicker Id="np-create-pattern-categories" Choices="@_categoryChoices" Selected="[]" AllowNew="_canManageCategories" />
         }
-        <NpCheckbox Id="np-site-pattern-sync" Name="sync" SubmitValue="@PatternContent.Synced" Value="true"
+        <NpSwitch Id="np-site-pattern-sync" Name="sync" SubmitValue="@PatternContent.Synced" Value="true"
                     Text="@T["PatternsPanel.Synced"].Value" Help="@T["CreatePatternDialog.SyncThisPatternAcrossMultipleLocations"].Value" />
       </ChildContent>
       <Footer>
@@ -375,7 +377,7 @@
                 {
                   <PatternCategoryPicker Id="np-duplicate-pattern-categories" Choices="@_categoryChoices" Selected="@CategoryLabels(pattern)" AllowNew="_canManageCategories" />
                 }
-                <NpCheckbox Id="np-pattern-duplicate-sync" Name="sync" SubmitValue="@PatternContent.Synced" Value="@pattern.Synced"
+                <NpSwitch Id="np-pattern-duplicate-sync" Name="sync" SubmitValue="@PatternContent.Synced" Value="@pattern.Synced"
                             Text="@T["PatternsPanel.Synced"].Value" Help="@T["CreatePatternDialog.SyncThisPatternAcrossMultipleLocations"].Value" />
               }
             }

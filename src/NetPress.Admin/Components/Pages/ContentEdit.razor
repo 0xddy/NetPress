@@ -790,7 +790,8 @@
         </noscript>
       </div>
       <script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
-      @if (_definition.Fields.Count > 0)
+      @{ var fields = BlockEditorPage.MetaBoxFields(_definition, _existing is not null); }
+      @if (fields.Count > 0)
       {
         <form id="@BlockEditorPage.MetaBoxesId" class="pg-meta-boxes" method="post" action="@Endpoints.ContentEditEndpoints.FieldsPath" hidden data-enhance="false">
           <AntiforgeryToken />
@@ -799,7 +800,7 @@
           {
             <input type="hidden" name="id" value="@_existing.Id" />
           }
-          <FieldPanel PluginId="@_definition.PluginId" Fields="_definition.Fields" Values="m.Input.Fields" Errors="m.FieldErrors" />
+          <FieldPanel PluginId="@_definition.PluginId" Fields="fields" Values="m.Input.Fields" Errors="m.FieldErrors" />
         </form>
       }
       </text>

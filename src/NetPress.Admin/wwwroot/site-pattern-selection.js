@@ -4,6 +4,13 @@ const checkbox = '[data-pattern-select]';
 const selectAll = '[data-pattern-select-all]';
 const action = operation => `[data-pattern-action="${operation}"]`;
 
+function notifyPatternDeleted(id) {
+  if (typeof BroadcastChannel !== 'function') return;
+  const channel = new BroadcastChannel('netpress:patterns:/api/v1');
+  channel.postMessage(Number(id));
+  channel.close();
+}
+
 function readRow(control) {
   const { patternId, patternName, patternVersion, partSlug, partOperation } = control.dataset;
   return { id: patternId ?? control.value, name: patternName, version: patternVersion, part: partSlug, operation: partOperation };
@@ -82,6 +89,7 @@ export function mountPatternSelection(root, signal, visit) {
       for (const input of choices()) input.checked = returnFocus.selected.has(input.value);
     }
     focusRow(returnFocus.id);
+    if (returnFocus.message) window.npui?.toast({ tone: 'success', text: returnFocus.message });
     returnFocus = undefined;
   }
 
@@ -126,6 +134,16 @@ export function mountPatternSelection(root, signal, visit) {
     }));
   }
 
+  function showConfirmation(rows, resetting) {
+    const patternDelete = !dialog.dataset.partActionUrl && !resetting;
+    heading.textContent = resetting ? dialog.dataset.resetTitle : patternDelete
+      ? rows.length === 1 ? dialog.dataset.deleteOne.replace('{0}', () => rows[0].name)
+        : dialog.dataset.deleteMany.replace('{0}', new Intl.NumberFormat(document.documentElement.lang).format(rows.length))
+      : dialog.dataset.deleteTitle;
+    items.hidden = patternDelete && rows.length === 1;
+    showItems(rows);
+  }
+
   workspace.addEventListener('click', event => {
     const trigger = event.target.closest(`${action('delete')},${action('reset')}`);
     if (!trigger || busy || dialog.open) return;
@@ -138,13 +156,12 @@ export function mountPatternSelection(root, signal, visit) {
     const menu = trigger.closest('[popover]');
     const focus = menu ? workspace.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`) : trigger;
     if (menu?.matches(':popover-open')) menu.hidePopover();
-    operation = { type, rows, focus, attempted: false, applied: new Set() };
+    operation = { type, rows, focus, attempted: false, applied: new Map() };
     const resetting = type === 'reset';
-    heading.textContent = resetting ? dialog.dataset.resetTitle : dialog.dataset.deleteTitle;
     confirm.textContent = resetting ? dialog.dataset.resetLabel : dialog.dataset.deleteLabel;
     confirm.classList.toggle('is-danger', !resetting);
     if (resetMessage) resetMessage.hidden = !resetting;
-    showItems(rows);
+    showConfirmation(rows, resetting);
     error.hidden = true;
     dialog.showModal();
     cancel.focus();
@@ -168,10 +185,13 @@ export function mountPatternSelection(root, signal, visit) {
       url.searchParams.delete('name');
     }
     const remaining = choices().filter(input => !finished.applied.has(input.value));
-    const selected = dialog.dataset.partActionUrl ? new Set(remaining.filter(input => input.checked).map(input => input.value)) : undefined;
+    const selected = new Set(remaining.filter(input => input.checked).map(input => input.value));
     const first = finished.rows[0];
-    const id = first?.part ?? first?.id ?? selected?.values().next().value ?? remaining[0]?.value;
-    returnFocus = { address: url.pathname + url.search, id, selected };
+    const id = first?.part ?? first?.id ?? selected.values().next().value ?? remaining[0]?.value;
+    const [removed] = finished.applied.values();
+    const message = !removed || dialog.dataset.partActionUrl ? null : finished.applied.size === 1
+      ? dialog.dataset.deletedOne.replace('{0}', () => removed.name) : dialog.dataset.deletedMany;
+    returnFocus = { address: url.pathname + url.search, id, selected, message };
     visit(url.href, true);
   }, { signal });
 
@@ -194,7 +214,8 @@ export function mountPatternSelection(root, signal, visit) {
       for (const row of current.rows) {
         try {
           await submitAction(dialog, row, current.type, csrf, signal);
-          current.applied.add(row.part ?? row.id);
+          current.applied.set(row.part ?? row.id, row);
+          if (!row.part) notifyPatternDeleted(row.id);
         } catch (failure) {
           failed.push({ row, message: failure.message });
         }
@@ -206,7 +227,7 @@ export function mountPatternSelection(root, signal, visit) {
         return;
       }
 
-      showItems(current.rows);
+      showConfirmation(current.rows, current.type === 'reset');
       error.textContent = failed.map(({ row, message }) => `${row.name} — ${message}`).join('\n');
       error.hidden = false;
     } finally {

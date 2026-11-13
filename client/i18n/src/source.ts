@@ -1876,6 +1876,7 @@ export const sourceMessages: Record<string, string> = {
   "PatternOverrides.LinkedImageHelp": "\u8986\u76D6\u76EE\u524D\u4E0D\u652F\u6301\u56FE\u7247\u94FE\u63A5\u3002\u8BF7\u5148\u79FB\u9664\u94FE\u63A5\uFF0C\u518D\u542F\u7528\u8986\u76D6\u3002",
   "PatternOverrides.NameHelp": "\u4F8B\u5982\uFF0C\u521B\u5EFA\u98DF\u8C31\u6837\u677F\u65F6\uFF0C\u53EF\u4EE5\u4F7F\u7528\u300C\u98DF\u8C31\u6807\u9898\u300D\u300C\u98DF\u8C31\u63CF\u8FF0\u300D\u7B49\u540D\u79F0\u3002",
   "PatternTools.Name": "\u540D\u79F0",
+  "PatternWorkspace.SyncStatus": "\u540C\u6B65\u72B6\u6001",
   "PatternWorkspace.Uncategorized": "\u672A\u5206\u7C7B",
   "Patterns.SyncedName": "\u540C\u6B65\u6837\u677F \u00B7 {0}",
   "PatternsPanel.All": "\u5168\u90E8",

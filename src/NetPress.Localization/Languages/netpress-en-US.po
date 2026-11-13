@@ -28329,6 +28329,22 @@ msgstr "Remove the {0} filter"
 msgid "PatternWorkspace.NoResults"
 msgstr "No results"
 
+msgid "PatternWorkspace.ConfirmDeleteOne"
+msgstr "Delete \"{0}\"?"
+
+msgid "PatternWorkspace.ConfirmDeleteMany"
+msgstr "Delete {0} items?"
+
+msgid "PatternWorkspace.DeletedOne"
+msgstr "\"{0}\" deleted."
+
+msgid "PatternWorkspace.DeletedMany"
+msgstr "Items deleted."
+
+msgid "PatternWorkspace.DuplicatedOne"
+msgstr "\"{0}\" duplicated."
+
+#: client/editor/src/app/sidebar/post/rows.tsx
 msgid "PatternWorkspace.SyncStatus"
 msgstr "Sync status"
 

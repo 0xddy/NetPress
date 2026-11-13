@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
@@ -23,6 +24,11 @@ public static class BlockEditorPage
 
     /// <summary>元框表单的 id。</summary>
     public const string MetaBoxesId = "np-meta-boxes";
+
+    internal static IReadOnlyList<FieldDefinition> MetaBoxFields(ContentTypeDefinition type, bool existing) =>
+        existing && type.Name == PatternContent.Type
+            ? [.. type.Fields.Where(static field => field.Name != PatternContent.SyncStatusField)]
+            : type.Fields;
 
     /// <summary>页面数据的输入。</summary>
     /// <param name="Model">编辑页数据。</param>
@@ -236,7 +242,7 @@ public static class BlockEditorPage
                     ["url"] = AdminPaths.ContentRevisions(type.Name, autosaveOf) + "?revision=" + revisionId.ToString(CultureInfo.InvariantCulture),
                 }
                 : null,
-            ["metaBoxes"] = type.Fields.Count > 0
+            ["metaBoxes"] = MetaBoxFields(type, id is not null).Count > 0
                 ? new JsonObject
                 {
                     ["title"] = translator["AuditWriter.Field"].Value,

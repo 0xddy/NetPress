@@ -28326,6 +28326,22 @@ msgstr "预览尺寸"
 msgid "PatternWorkspace.NoResults"
 msgstr "无结果"
 
+msgid "PatternWorkspace.ConfirmDeleteOne"
+msgstr "删除“{0}”？"
+
+msgid "PatternWorkspace.ConfirmDeleteMany"
+msgstr "删除 {0} 项？"
+
+msgid "PatternWorkspace.DeletedOne"
+msgstr "已删除“{0}”。"
+
+msgid "PatternWorkspace.DeletedMany"
+msgstr "已删除所选项目。"
+
+msgid "PatternWorkspace.DuplicatedOne"
+msgstr "已复制“{0}”。"
+
+#: client/editor/src/app/sidebar/post/rows.tsx
 msgid "PatternWorkspace.SyncStatus"
 msgstr "同步状态"
 

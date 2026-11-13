@@ -155,7 +155,10 @@ internal static partial class PatternWorkspaceEndpoints
             var result = await contents.SaveAsync(draft, ct);
             if (result.Content is not { } saved || result.Vetoed)
                 return Error(http, translator["PatternTools.SaveFailed"].Value, name);
-            AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
+            var message = InSiteEditor(http) && operation == "duplicate"
+                ? translator["PatternWorkspace.DuplicatedOne", saved.Title].Value
+                : translator["Mediapicker.Saved"].Value;
+            AdminFlash.Success(http.Response, message);
             if (operation == "trash")
                 return Results.Redirect(WorkspaceUrl(http, null));
             if (!saved.IsPublished)

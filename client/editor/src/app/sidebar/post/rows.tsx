@@ -627,6 +627,7 @@ function RevisionsRow() {
 /** 这个类型支持的那几行（按 WP 的顺序）。 */
 export function PostRows({ app }: { readonly app: AppServices }) {
   const { inactivePanels } = useUi(app.ui);
+  const { record } = usePost(app.post);
   const supports = app.data.type.supports;
   return (
     <div class="npe-post-rows">
@@ -638,6 +639,12 @@ export function PostRows({ app }: { readonly app: AppServices }) {
       {supports.includes("comments") && !inactivePanels.includes("discussion-panel") && <DiscussionRow />}
       <RevisionsRow />
       <PostFormatRow />
+      {app.data.type.name === "pattern" && record.id !== null && (
+        <div class="npe-post-row">
+          <span class="npe-post-row__label">{__("PatternWorkspace.SyncStatus")}</span>
+          <span class="npe-post-row__control">{record.fields.sync_status === "unsynced" ? __("PatternsPanel.NotSynced") : __("PatternsPanel.Synced")}</span>
+        </div>
+      )}
       {supports.includes("hierarchy") && (app.data.parents?.length ?? 0) > 0 && <ParentRow />}
       {supports.includes("ordering") && <OrderRow />}
     </div>

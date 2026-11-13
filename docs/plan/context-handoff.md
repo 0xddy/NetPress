@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W199 基准 `a6d635eb`。真实原版 8096，本站最终 5492。核读复制、同步状态、删除和引用解析。两宽验收复制、改名、删除反馈、只读状态、打开画布实时更新及访客回读。原版打开的画布需重开才更新。G 盘 `w199-freeze.json`、`w199-sidebar-wp.json`、`w199-accepted-np.json`，台账 `#user-pattern-lifecycle`。接续优先用 W16、W31 的样板实例与权限证据核对 E-008 的剩余边界和 W161 的目录动作，再沿真实区块画布及匿名页验证。
+
 - TT5-W198 基准 `e28e00cb`。真实原版 8096，本站 5491。核读主筛选标签和同步状态字段，改用常驻即时筛选，补齐重置、空态、分类切换首词与块编辑往返。两宽 8 对检查，本站另有来源与导出选择两宽、分类首词三种时序、翻页与既有目录四宽。Debug／Release 各 856 项通过、59 项按条件跳过。G 盘 `w198-freeze.json`、`w198-accepted-{wp,np}.json`、`w198-category-race-accepted.json`，台账 `#pattern-directory-filters`。接续复用 W161 分类操作、W48 详情、W16 覆盖和 W31 权限的证据，集中对照自建样板同步、复制、删除及其在页面画布与访客端的效果。
 
 - TT5-W197 基准 `6fa6cebf`。真实原版 8096，本站 5491。核读安装版样板分类、字段、视图与编辑路由。合批处理 230px 网格和预览拖动、标题及同步状态表头、窄屏表格和偏好复位。G 盘 `w197-freeze.json`、`w197-verified-{wp,np}.json`、`w197-neighbor.json`，台账 `#pattern-directory-view-controls`。接续核对原版主筛选标签的操作、同步状态和来源的组合、空态及用户样板相关操作，复用 W161 的真实分类与批量夹具。旧临时产物迁移记录为 `c-temp-recovery-w197/move-report.json`。
