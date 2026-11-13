@@ -290,7 +290,7 @@
 .pg-template-workspace__primary-content > div:last-child { min-inline-size: 0; }
 .pg-template-workspace__primary-content > div > a { display: inline-block; color: inherit; }
 .pg-template-workspace__primary-content .pg-template-workspace__item-description { font-weight: normal; }
-.pg-template-workspace__sort {
+.pg-site-editor__column-trigger {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -306,7 +306,7 @@
   text-transform: uppercase;
   cursor: pointer;
 }
-.pg-template-workspace__sort:hover { background: var(--npa-gray-75); }
+.pg-site-editor__column-trigger:hover { background: var(--npa-gray-75); }
 .pg-template-workspace__table tbody tr > * { border-block-start: 1px solid var(--npa-border); }
 .pg-template-workspace__table .pg-template-workspace__path { margin-block-start: 4px; }
 

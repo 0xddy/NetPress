@@ -28323,12 +28323,6 @@ msgstr "This pattern cannot be edited."
 msgid "PatternWorkspace.PreviewSize"
 msgstr "Preview size"
 
-msgid "PatternWorkspace.HideTitle"
-msgstr "Hide title"
-
-msgid "PatternWorkspace.HideSyncStatus"
-msgstr "Hide sync status"
-
 msgid "PatternWorkspace.RemoveFilter"
 msgstr "Remove the {0} filter"
 

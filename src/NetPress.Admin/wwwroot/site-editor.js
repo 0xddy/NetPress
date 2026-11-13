@@ -7,7 +7,7 @@ import { mountTemplateAuthorFilter } from './site-template-author-filter.js';
 const bulkFields = ['status', 'publishedAt', 'authorId', 'commentsOpen'];
 let patternAppearanceReturn;
 let directoryAppearanceReturn;
-let templateColumnReturn;
+let directoryColumnReturn;
 
 function visit(url, replaceHistoryEntry = false) {
   if (window.Blazor?.navigateTo) window.Blazor.navigateTo(url, { forceLoad: false, replaceHistoryEntry });
@@ -61,7 +61,7 @@ function handleMenuKey(event, menu) {
     return;
   }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-  const items = [...menu.querySelectorAll('[role^=menuitem]')];
+  const items = [...menu.querySelectorAll('[role^=menuitem]:not(:disabled):not([aria-disabled=true])')];
   if (!items.length) return;
   const at = items.indexOf(document.activeElement);
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
@@ -258,9 +258,11 @@ function mountPatternAppearance(root, appearance, dialog, signal, remember) {
   const sync = width => {
     available = sizes.filter((_, index) => width >= breakpoints[index]);
     if (!available.length) return;
-    const selected = Number(widthField.value);
+    const stored = Number(widthField.value);
+    const selected = stored === 200 ? sizes[2] : stored;
     slider.max = String(available.length - 1);
-    slider.value = String(available.findLastIndex(value => value <= selected));
+    slider.value = String(Math.max(0, available.findLastIndex(value => value <= selected)));
+    slider.setAttribute('aria-valuetext', `${available[Number(slider.value)]} px`);
   };
   const workspace = root.querySelector('[data-np-pattern-workspace]');
   sync(workspace.clientWidth + 48);
@@ -269,6 +271,11 @@ function mountPatternAppearance(root, appearance, dialog, signal, remember) {
     observer.observe(workspace);
     signal.addEventListener('abort', () => observer.disconnect(), { once: true });
   }
+  slider.addEventListener('input', () => {
+    const width = available[Number(slider.value)];
+    slider.setAttribute('aria-valuetext', `${width} px`);
+    workspace.querySelector('.pg-pattern-workspace__results')?.style.setProperty('--np-pattern-card-width', `${width}px`);
+  }, { signal });
   slider.addEventListener('change', () => {
     const width = available[Number(slider.value)];
     if (!width) return;
@@ -286,18 +293,21 @@ export default function mount(root) {
   mountDirectoryView(root, signal, remember);
   mountTemplateActions(root, signal, visit);
   mountTemplateAuthorFilter(root, signal, remember, visit);
-  if (templateColumnReturn) {
-    const { url, key } = templateColumnReturn;
-    templateColumnReturn = undefined;
-    if (url === location.href) root.querySelector(`[data-template-column="${key}"]`)?.focus({ preventScroll: true });
+  if (directoryColumnReturn) {
+    const { url, attribute, key } = directoryColumnReturn;
+    directoryColumnReturn = undefined;
+    if (url === location.href) {
+      const control = root.querySelector(`[${attribute}="${key}"]`) ?? root.querySelector('[role=search] input[name=q]');
+      control?.focus({ preventScroll: true });
+    }
   }
   root.addEventListener('keydown', event => {
-    const menu = event.target.closest('[data-template-column-menu]:popover-open');
+    const menu = event.target.closest(':is([data-template-column-menu], [data-pattern-column-menu]):popover-open');
     if (menu) {
       handleMenuKey(event, menu);
       return;
     }
-    const trigger = event.target.closest('[data-template-column]');
+    const trigger = event.target.closest('[data-template-column], [data-pattern-column]');
     if (!trigger || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
     const panel = document.getElementById(trigger.getAttribute('popovertarget'));
     if (!panel) return;
@@ -311,13 +321,15 @@ export default function mount(root) {
     const choice = event.target.closest('[data-directory-layout] a, [data-pattern-layout-options] a');
     if (!choice || !isPlainClick(event)) return;
     const isTemplate = root.querySelector('[data-np-template-workspace]');
-    if (isTemplate) retainDirectorySearch(root, choice, '[data-directory-layout] a');
+    const isPattern = root.querySelector('[data-directory-preferences="patterns"]');
+    if (isTemplate || isPattern) retainDirectorySearch(root, choice, '[data-directory-layout] a, [data-pattern-layout-options] a');
     const url = new URL(choice.href);
     if (!url.searchParams.has('view')) url.searchParams.set('view', 'grid');
     event.preventDefault();
     const fields = ['view'];
-    if (isTemplate && choice.getAttribute('aria-checked') !== 'true') {
-      fields.push('density', 'previewWidth', 'hidePreview', 'showPreview');
+    if (choice.getAttribute('aria-checked') !== 'true') {
+      if (isTemplate || isPattern) fields.push('density', 'previewWidth');
+      if (isTemplate) fields.push('hidePreview', 'showPreview');
     }
     remember(fields, url.searchParams, () => visit(url.href));
   }, { signal });
@@ -340,14 +352,14 @@ export default function mount(root) {
         if (url) visit(url);
         return;
       }
-      if (!input.matches('[data-pattern-live-option]')) return;
-      if (input.matches('[data-pattern-property]')) {
-        const properties = input.closest('fieldset').querySelectorAll('[data-pattern-property]');
-        if (properties.length > 1 && [...properties].every(item => item.checked)) {
-          input.checked = false;
-          return;
-        }
+      const visibility = input.dataset.patternVisibleField;
+      if (visibility) {
+        const form = root.querySelector('#np-pattern-search-form');
+        form.elements.namedItem(visibility).disabled = input.checked;
+        remember([visibility], new FormData(form), () => form.requestSubmit());
+        return;
       }
+      if (!input.matches('[data-pattern-live-option]')) return;
       const form = input.form;
       if (!form) return;
       if (input.name === 'source') form.requestSubmit();
@@ -375,18 +387,24 @@ export default function mount(root) {
     }
     root.addEventListener('click', event => {
       if (root.querySelector('[data-np-template-workspace]')) {
-        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit], [data-template-column-change], [data-template-filter-link], [data-site-directory-categories]');
-        const change = event.target.closest('[data-template-column-change]');
-        if (change && isPlainClick(event)) {
-          event.preventDefault();
-          change.closest('[popover]')?.hidePopover();
-          const url = new URL(change.href);
-          remember(change.dataset.templateColumnChange.split(' '), url.searchParams, () => {
-            templateColumnReturn = { url: url.href, key: change.dataset.templateColumnFocus };
-            visit(url.href, true);
-          });
-          return;
-        }
+        retainDirectorySearch(root, event.target, '[data-np-template-item], [data-site-template-edit], [data-site-page-canvas-edit], [data-template-filter-link], [data-site-directory-categories]');
+      }
+      if (root.querySelector('[data-directory-preferences="patterns"]')) {
+        retainDirectorySearch(root, event.target, '[data-np-pattern-item]');
+      }
+      const change = event.target.closest('[data-template-column-change], [data-pattern-column-change]');
+      if (change && isPlainClick(event)) {
+        retainDirectorySearch(root, change, '[data-template-column-change], [data-pattern-column-change]');
+        event.preventDefault();
+        change.closest('[popover]')?.hidePopover();
+        const url = new URL(change.href);
+        const { templateColumnChange, patternColumnChange, templateColumnFocus, patternColumnFocus } = change.dataset;
+        remember((templateColumnChange ?? patternColumnChange).split(' '), url.searchParams, () => {
+          directoryColumnReturn = { url: url.href, attribute: templateColumnChange ? 'data-template-column' : 'data-pattern-column',
+            key: templateColumnFocus ?? patternColumnFocus };
+          visit(url.href, true);
+        });
+        return;
       }
       const reset = event.target.closest('[data-pattern-reset-view]');
       if (reset?.getAttribute('aria-disabled') === 'true') {
@@ -414,6 +432,9 @@ export default function mount(root) {
       if (clear && isPlainClick(event)) {
         event.preventDefault();
         const form = root.querySelector('#np-pattern-search-form');
+        if (clear.dataset.patternClear === 'all' && root.querySelector('[data-directory-preferences="patterns"]')) {
+          form.elements.namedItem('q').value = '';
+        }
         for (const name of ['sync', 'source']) {
           const field = form.elements.namedItem(name);
           if (field && (clear.dataset.patternClear === name || clear.dataset.patternClear === 'all')) field.value = 'all';

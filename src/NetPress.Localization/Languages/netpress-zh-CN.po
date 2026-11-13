@@ -28323,12 +28323,6 @@ msgstr "此样板无法编辑。"
 msgid "PatternWorkspace.PreviewSize"
 msgstr "预览尺寸"
 
-msgid "PatternWorkspace.HideTitle"
-msgstr "隐藏标题"
-
-msgid "PatternWorkspace.HideSyncStatus"
-msgstr "隐藏同步状态"
-
 msgid "PatternWorkspace.RemoveFilter"
 msgstr "移除筛选条件「{0}」"
 

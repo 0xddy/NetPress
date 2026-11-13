@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W197 基准 `6fa6cebf`。真实原版 8096，本站 5491。核读安装版样板分类、字段、视图与编辑路由。合批处理 230px 网格和预览拖动、标题及同步状态表头、窄屏表格和偏好复位。G 盘 `w197-freeze.json`、`w197-verified-{wp,np}.json`、`w197-neighbor.json`，台账 `#pattern-directory-view-controls`。接续核对原版主筛选标签的操作、同步状态和来源的组合、空态及用户样板相关操作，复用 W161 的真实分类与批量夹具。旧临时产物迁移记录为 `c-temp-recovery-w197/move-report.json`。
+
 - TT5-W196 基准 `e067e897`。真实原版 8096，本站 5490。核读 legacy DataViews 作者字段、无类型操作符、筛选状态、锁定侧栏、偏好和重置。两宽 24 个 WordPress 状态确认当前模板作者单选「是／不是」。补齐两入口、候选搜索、持久化、清除、锁定覆盖、移动侧栏及编辑返回。本站重开时展示筛选标签，原版初始折叠。G 盘 `w196-freeze.json`、`w196-wp.json`、`w196-verification.json`，台账 `#template-author-filter`。下一批以模板目录全流程回查及可见入口为基准，转到样板目录的作者、分类和视图属性与实际内页对照，参见既有 W06、W47–W52 的实现与证据。
 
 - TT5-W195 基准 `975b8906`。真实参考站 8096，NetPress 5489。核读实际 legacy 模板目录、DataViews 列、排序、属性与选择。集中修复表头菜单、作者筛选及隐藏、合并主列、选择回显和窄屏网格／表格；390px 网格 332px，横向滚动时操作列固定。两宽验收编辑返回及持久化。台账 `#template-table-controls`，G 盘 `w195-freeze.json`、`w195-verification.json`、`w195-regression-accepted-np.json`。接续核对模板目录的作者筛选操作符、多选和标签清理、原版列菜单边界，与侧栏导航及搜索历史组合。参考 `edit-site.js:22761–23012,32800–32900,59709–59855` 与 `editor.js:27128–27153`。

@@ -3227,8 +3227,6 @@ internal static class SourceMessages
         ["PatternWorkspace.HeaderPartDescription"] = ["\u9875\u7709\u901A\u5E38\u5305\u542B\u7AD9\u70B9\u6807\u9898\u3001\u6807\u5FD7\u548C\u4E3B\u5BFC\u822A\u3002"],
         ["PatternWorkspace.HeaderParts"] = ["\u9875\u7709"],
         ["PatternWorkspace.HidePreview"] = ["\u9690\u85CF\u9884\u89C8"],
-        ["PatternWorkspace.HideSyncStatus"] = ["\u9690\u85CF\u540C\u6B65\u72B6\u6001"],
-        ["PatternWorkspace.HideTitle"] = ["\u9690\u85CF\u6807\u9898"],
         ["PatternWorkspace.ManageDescription"] = ["\u7BA1\u7406\u7F16\u8F91\u7AD9\u70B9\u65F6\u53EF\u7528\u7684\u6837\u677F\u3002"],
         ["PatternWorkspace.ManageUserPatterns"] = ["\u7BA1\u7406\u7528\u6237\u6837\u677F"],
         ["PatternWorkspace.MissingPattern"] = ["\u627E\u4E0D\u5230\u6B64\u6837\u677F\u3002"],

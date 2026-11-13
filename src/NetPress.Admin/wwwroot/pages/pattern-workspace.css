@@ -92,6 +92,7 @@
 }
 .pg-pattern-workspace__results[data-pattern-card-width="120"] { --np-pattern-card-width: 120px; }
 .pg-pattern-workspace__results[data-pattern-card-width="170"] { --np-pattern-card-width: 170px; }
+.pg-pattern-workspace__results[data-pattern-card-width="230"] { --np-pattern-card-width: 230px; }
 .pg-pattern-workspace__results[data-pattern-card-width="290"] { --np-pattern-card-width: 290px; }
 .pg-pattern-workspace__results[data-pattern-card-width="350"] { --np-pattern-card-width: 350px; }
 .pg-pattern-workspace__results[data-pattern-card-width="430"] { --np-pattern-card-width: 430px; }
@@ -270,6 +271,24 @@
 .pg-pattern-workspace__table th:is(:first-child:not(.pg-pattern-workspace__selection), .pg-pattern-workspace__title-column) { width: 53%; }
 .pg-pattern-workspace__table th:last-child { width: 22%; }
 .pg-pattern-workspace__table .pg-pattern-workspace__selection { width: 36px; padding-inline: 4px; text-align: center; }
+.pg-pattern-workspace__table-scroll { overflow-x: auto; }
+.pg-pattern-workspace__patterns-table .pg-pattern-workspace__title-column { width: auto; }
+.pg-pattern-workspace__patterns-table .pg-pattern-workspace__status-column { width: 160px; }
+.pg-pattern-workspace__patterns-table .pg-pattern-workspace__actions-column {
+  position: sticky;
+  inset-inline-end: 0;
+  width: 86px;
+  background: var(--npa-surface);
+  text-align: end;
+}
+.pg-pattern-workspace__patterns-table tr:has([data-pattern-select]:checked) > * {
+  background: color-mix(in srgb, var(--npa-accent) 12%, var(--npa-surface));
+}
+@media (max-width: 782px) {
+  .is-directory [data-directory-preferences="patterns"] .pg-pattern-workspace__grid { margin-inline: 5px; }
+  .pg-pattern-workspace__table-scroll { margin-inline: -19px; }
+  .pg-pattern-workspace__patterns-table { min-inline-size: 660px; }
+}
 .pg-pattern-workspace__table-title > div { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
 .pg-pattern-workspace__table-title a { color: inherit; overflow-wrap: anywhere; }
 .pg-pattern-workspace__thumbnail.pg-pattern-workspace__thumbnail--table { flex: 0 0 60px; block-size: 32px; }
