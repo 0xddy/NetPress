@@ -41,6 +41,7 @@ async function setup(
   alt: string | null = "sample/write",
   attributes: Record<string, unknown> = {},
   initialFields: Readonly<Record<string, string>> = {},
+  caption: string | null = null,
 ) {
   const form = document.createElement("form");
   form.innerHTML =
@@ -76,6 +77,7 @@ async function setup(
   const bindings: Record<string, BlockBinding> = {};
   if (src) bindings.src = { source: src, args: { key: "binding_url" } };
   if (alt) bindings.alt = { source: alt, args: { key: "binding_alt" } };
+  if (caption) bindings.caption = { source: caption, args: { key: "binding_alt" } };
   const media = fakeMediaService();
   const preview = createPreviewClient({
     apiBase: "/api/v1",
@@ -163,6 +165,30 @@ async function setup(
   await flush();
   return { canvas, ui, form, field, media, store };
 }
+
+it("retains the bound image caption and its focus across a preview refresh", async () => {
+  const { canvas, field } = await setup("sample/write", null, {}, {}, "sample/write");
+  const caption = canvas.view.dom.querySelector("figcaption")!;
+  const input = caption.querySelector<HTMLElement>("[data-np-bound-field]")!;
+  expect(caption.textContent).toBe("来源替代文本");
+  expect(input.getAttribute("aria-label")).toBe(__("ImageDialog.Caption"));
+  input.focus();
+  expect(document.activeElement).toBe(input);
+
+  field("binding_url").value = "/new-source.png";
+  field("binding_url").dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.waitFor(() => {
+    expect(canvas.view.dom.querySelector("img")?.getAttribute("src")).toBe("/new-source.png");
+  });
+
+  expect(canvas.view.dom.querySelector("figcaption")).toBe(caption);
+  expect(document.activeElement).toBe(input);
+  // 触摸结束时若选块改变命中位置，浏览器会将 click 发送给共同外层。
+  caption.closest("figure")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(document.activeElement).toBe(input);
+  expect(caption.textContent).toBe("来源替代文本");
+  expect(canvas.getTree().blocks[0]?.attrs?.caption).toBe("作者说明");
+});
 
 function click(root: ParentNode, text: string) {
   const button = [...root.querySelectorAll("button")].find(

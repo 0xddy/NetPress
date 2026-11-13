@@ -30,7 +30,7 @@
   content: none;
 }
 
-.npe-bound-block :is(p, h1, h2, h3, h4, h5, h6) > [data-np-bound-field] {
+.npe-bound-block :is(p, h1, h2, h3, h4, h5, h6, figcaption) > [data-np-bound-field] {
   display: block;
   min-block-size: 1lh;
 }
@@ -40,6 +40,15 @@
   opacity: 0.62;
   pointer-events: none;
   user-select: none;
+}
+
+.npe-bound-block[data-block="core/image"] > figcaption:has(> [data-np-field-empty][aria-readonly="true"]),
+.npe-bound-block[data-block="core/image"]:not(.npe-selected, .ProseMirror-selectednode) > figcaption:not(:focus-within):has(> [data-np-field-empty]) {
+  display: none;
+}
+
+.npe-bound-block[data-block="core/image"] > figcaption > [data-np-bound-field][data-np-field-empty]::after {
+  content: attr(data-placeholder);
 }
 
 .npe-bound-list-children {

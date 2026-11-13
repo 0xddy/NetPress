@@ -11228,6 +11228,7 @@ msgstr ""
 msgid "ImageDialog.Cancel"
 msgstr ""
 
+#: client/editor/src/canvas/views/bindings.ts:577
 #: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr ""
@@ -11575,7 +11576,7 @@ msgstr ""
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:464
+#: client/editor/src/canvas/views/bindings.ts:492
 #: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/image.ts:436
 #: client/editor/src/canvas/views/post-leaf.tsx:347
@@ -19374,7 +19375,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:597
+#: client/editor/src/canvas/views/bindings.ts:628
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:322
@@ -19394,7 +19395,7 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:598
+#: client/editor/src/canvas/views/bindings.ts:629
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:325
@@ -27605,6 +27606,7 @@ msgstr ""
 #: client/editor/src/canvas/table-caption.ts:82
 #: client/editor/src/canvas/views/audio.ts:75
 #: client/editor/src/canvas/views/bindings.ts:120
+#: client/editor/src/canvas/views/bindings.ts:577
 #: client/editor/src/canvas/views/embed.ts:142
 #: client/editor/src/canvas/views/image.ts:76
 #: client/editor/src/canvas/views/video.ts:67

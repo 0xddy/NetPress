@@ -183,8 +183,17 @@ class BoundBlockView implements NodeView {
     });
     this.dom.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+      const field = this.field?.dom;
+      if (definition.name === "core/image" && field && event.target instanceof globalThis.Node &&
+          field.contains(event.target) && field.isContentEditable && field.ownerDocument.activeElement !== field) {
+        // 手机点空图注的占位时，浏览器可能没有给可编辑行设置光标。
+        field.focus();
+        field.ownerDocument.getSelection()?.collapse(field, field.childNodes.length);
+        return;
+      }
       // 触屏点击图片时浏览器可直接发出 click，补齐与鼠标相同的区块选区。
       if (definition.name === "core/image" && event.target instanceof Element &&
+          this.field?.dom !== this.dom.ownerDocument.activeElement &&
           !event.target.closest("button,input,textarea,select,form,figcaption,.npe-image-resize")) selectBlock();
     });
     // 服务端预览里的表单同样只供查看，不能从绑定视图提交或离开编辑器。
@@ -369,16 +378,16 @@ class BoundBlockView implements NodeView {
       this.pendingPaint = { fragment, styles };
       return;
     }
-    if (this.field && this.field.dom === this.dom.ownerDocument.activeElement) {
+    if (!image && this.field && this.field.dom === this.dom.ownerDocument.activeElement) {
       // 挂载到新外壳会使浏览器丢失输入焦点与 IME；离开后再换最新预览。
       this.pendingPaint = { fragment, styles };
       this.field.dom.onblur = this.afterComposition;
       return;
     }
     if (image) this.prepareImage(fragment);
+    let caption: HTMLElement | undefined;
     if (this.field) {
       const field = this.field.dom;
-      field.hidden = image && this.dom.dataset.bindingImageEmpty === "true";
       let slot =
         this.definition.name === "core/image"
           ? fragment.querySelector("figcaption")
@@ -389,7 +398,15 @@ class BoundBlockView implements NodeView {
               : fragment.firstElementChild;
       if (!slot && this.definition.name === "core/image" && fragment.querySelector("figure"))
         slot = fragment.querySelector("figure")!.appendChild(document.createElement("figcaption"));
-      (slot ?? fragment).replaceChildren(field);
+      if (image && slot instanceof HTMLElement) {
+        caption = field.parentElement ?? slot;
+        caption.className = slot.className;
+        caption.style.cssText = slot.style.cssText;
+        caption.hidden = this.dom.dataset.bindingImageEmpty === "true" || this.node.attrs.isDecorative === true;
+        if (caption === slot) caption.replaceChildren(field);
+      } else {
+        (slot ?? fragment).replaceChildren(field);
+      }
     }
     const selection = this.dom.ownerDocument.getSelection();
     const saved =
@@ -422,7 +439,18 @@ class BoundBlockView implements NodeView {
     this.stopImageResize?.();
     this.stopImageResize = undefined;
     const output = image ? Array.from(fragment.querySelector("figure")!.childNodes) : [fragment];
-    this.dom.replaceChildren(...(styles.length ? [this.styles, ...output] : output));
+    const children = styles.length ? [this.styles, ...output] : output;
+    const slot = caption ? children.findIndex((child) => child instanceof HTMLElement && child.localName === "figcaption") : -1;
+    if (caption?.parentElement === this.dom && slot >= 0) {
+      // 图注有自己的浏览器选区；预览刷新只换外壳中的其他节点。
+      for (const child of Array.from(this.dom.childNodes)) {
+        if (child !== caption) child.remove();
+      }
+      caption.before(...children.slice(0, slot));
+      caption.after(...children.slice(slot + 1));
+    } else {
+      this.dom.replaceChildren(...children);
+    }
     if (image) {
       const img = this.dom.querySelector<HTMLImageElement>("img");
       if (img) this.stopImageResize = attachImageResize(this.view, this.node, this.dom, img);
@@ -545,6 +573,9 @@ class BoundBlockView implements NodeView {
       key,
       () => !this.destroyed && this.view.editable,
       source,
+      this.definition.name === "core/image"
+        ? { label: __("ImageDialog.Caption"), placeholder: __("VideoControls.AddCaption") }
+        : undefined,
     );
     if (binding!.source !== "core/field") this.field.dom.dataset.npBoundSource = binding!.source;
     this.paintFallback();

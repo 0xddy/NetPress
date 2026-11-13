@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W183 基准 `ecc0b2b7`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5473／5474。核读安装版图注、来源读写与布局，修复绑定图注焦点、可恢复空态、只读投影与 2em 浮动侧距。两宽八对视图、72 对图片、32 对浮动测量。两端八次保存 200，明确空值和恢复后均重开及匿名验收，作者回退保留。双配置各 856 过、59 条件跳过，编辑器 1119 项，最终定向 47 项。G 盘 `w183-freeze.json`、`w183-verification.json`，台账 `#bound-image-caption-and-float-spacing`。两站临时内容与原版 mu 插件已回收。后续先从 `client/editor/src/bindings/control.ts`、`client/editor/src/canvas/quote-inline.ts` 和 `src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:188` 核对可明确提供富文本的来源、格式工具栏、权限及安全输出。原版实测粗体写入 `core/post-meta`，本站本批的示例来源是纯文本。原版重开后空图注未因选中重新挂载，本站可重新就地输入。
+
 - TT5-W182 基准 `e5544303`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5471／5472。核读安装版图片绑定字段、来源权限、链接和前台计算后冻结并修复 W182-A～C。两宽六对状态、36 对图片，手机实际点击、两端四次替代文本／图注／插 URL 保存重开和匿名读回。浮动外框 180px，两个空态 230×120、138×90px。明确空串抑制访客旧图，缺少来源保留回退。本站 24px 默认浮动右留白及已绑定说明的可写条件仍需核对。双配置各 856 过、59 条件跳过，编辑器 1118 过及最终 54 项。G 盘 `w182-freeze.json`、`w182-verification.json`，台账 `#bound-image-canvas-and-visitor`。后续以 `client/editor/src/canvas/views/bindings.ts`、`client/editor/src/bindings/control.ts` 和原版 `block-library.js:36983–37048` 为入口，优先核对可写图片说明及其他可写来源的现场输入、空串、撤销和访客。本站验收隔离 5472 装有 Events 现成夹具，WordPress 临时 mu 插件已回收，源文件留在 `artifacts/w182-t`，只在需复现时短时启用。
 
 - TT5-W181 基准 `5348fdde`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站隔离 5469／5470。核读原版图片编辑、样式、链接、保存及访客灯箱。集中修复 W181-A～D 的作者外框、设备间距、对齐、禁用链接预览及访客全幅部件。18 对状态／144 对图片宽高一致，两站拖动 210→230px 及历史、六次保存重开、九个原生 WXR 有效。99 对匿名路由最大差 0.13px。普通灯箱 400ms，两端分别 3／2 个动画实例，减少动态均为零。双配置各 856 过、59 条件跳过，编辑器 1118 过及图片图库 27 项最终复验。G 盘 `w181-freeze.json`、`w181-verification.json`，台账 `#image-author-wrapper-and-layout`。接续核对 `client/editor/src/canvas/views/bindings.ts` 的绑定图片占位、服务端预览 figure 及动态样式，从原版支持的图片绑定字段、绑定来源和锁定交互一起查，复用本站既有绑定场景与本批 WXR、尺寸、访客证据。

@@ -24,12 +24,14 @@ export class BoundFieldText {
     readonly key: string,
     private readonly canEdit: () => boolean,
     private readonly source?: BoundTextSource,
+    private readonly caption?: { label: string; placeholder: string },
   ) {
     const input = textField(form, key);
     this.dom.contentEditable = "plaintext-only";
     this.dom.dataset.npBoundField = key;
     this.dom.setAttribute("role", "textbox");
-    this.dom.setAttribute("aria-label", input?.labels?.[0]?.textContent?.trim() || key);
+    this.dom.setAttribute("aria-label", caption?.label ?? (input?.labels?.[0]?.textContent?.trim() || key));
+    if (caption) this.dom.dataset.placeholder = caption.placeholder;
     this.dom.setAttribute(
       "aria-multiline",
       String(!!source || input instanceof HTMLTextAreaElement),
@@ -88,6 +90,7 @@ export class BoundFieldText {
     const value = this.source ? this.source.read() : input?.value;
     const editable = this.editable();
     this.dom.contentEditable = editable ? "plaintext-only" : "false";
+    if (this.caption) this.dom.tabIndex = editable ? 0 : -1;
     this.dom.setAttribute("aria-readonly", String(!editable));
     if (value !== undefined && !this.composing && this.value !== value)
       this.dom.textContent = value;

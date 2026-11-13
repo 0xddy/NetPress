@@ -66,6 +66,8 @@ body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var
 :is(.is-layout-grid,.is-layout-flex,.np-gallery)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
 :where(.np-template-part>.np-region)>.np-image:where(:not(.alignleft,.alignright,[class*="has-margin-bottom-"])){margin-block-end:1em}
 :where(.np-template-part>.np-region)>.np-image:is(.alignleft,.alignright){float:none}
+:where(.is-layout-flow,.is-layout-constrained)>.np-image.alignleft:where(:not([class*="has-margin-right-"])){margin-right:2em}
+:where(.is-layout-flow,.is-layout-constrained)>.np-image.alignright:where(:not([class*="has-margin-left-"])){margin-left:2em}
 .np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
 @media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
 .np-group.is-layout-flex>.alignwide{margin-inline:0}
