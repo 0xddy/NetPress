@@ -8,7 +8,7 @@ import { wrapperAttrs } from "../../schema/supports";
 import { canvasTypographyStyle } from "../../schema/typography";
 import { blockOf, type Codec } from "../../serialize/json";
 import { safeAddress } from "../figure-html";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import type { ViewContext } from "./types";
 import "./post-content.css";
 
@@ -108,8 +108,7 @@ export class PostContentView implements NodeView {
     const ctx = client?.getContext?.() ?? this.context.plugins?.host;
     const raw = blockOf(this.codec, this.node);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indices: number[] = [];
-    for (let current = query; current; current = current.parent) indices.push(current.index);
+    const indices = querySelectionPath(query);
     const recursive = !query && !!this.context.postText?.get();
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
     const key = JSON.stringify([previewKey(block), indices, ctx?.contentId, ctx?.contentType,
@@ -124,8 +123,7 @@ export class PostContentView implements NodeView {
     const valid = () => !controller.signal.aborted && !!this.live() && this.key === key;
     const run = () => { void client.render(block, controller.signal).then(result => {
       if (!valid()) return;
-      const items = queryContextItems(result.html, query);
-      const item = items[Math.min(query.index, items.length - 1)];
+      const item = queryContextItem(result.html, query);
       const root = item?.querySelector<HTMLElement>(".np-post-content");
       if (!root) { this.placeholder(); return; }
       sanitize(root);

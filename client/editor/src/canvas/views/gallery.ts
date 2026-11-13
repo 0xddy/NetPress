@@ -9,7 +9,7 @@ import { findById, newId } from "../../serialize/ids";
 import { galleryImageLinkAttrs } from "../../toolbar/gallery-links";
 import { attachedGallery, gallerySourceCommand, galleryImageSettingsAttrs } from "../../inspector/gallery-settings";
 import { blockOf, type Codec } from "../../serialize/json";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { safeAddress } from "../figure-html";
 import "./gallery.css";
 import { parseInline } from "../../serialize/inline";
@@ -238,8 +238,7 @@ export class GalleryView implements NodeView {
     const ctx = client?.getContext?.() ?? this.context.plugins?.host;
     const query = queryContext(this.view.state, this.getPos());
     const raw = blockOf(this.codec, this.node), block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indices: number[] = []; for (let item = query; item; item = item.parent) indices.push(item.index);
-    const key = JSON.stringify([previewKey(block), indices, ctx]);
+    const key = JSON.stringify([previewKey(block), querySelectionPath(query), ctx]);
     if (key === this.previewKey) return;
     this.previewKey = key; this.previewController?.abort();
     this.preview.replaceChildren(); delete this.dom.dataset.npPostId;
@@ -249,7 +248,7 @@ export class GalleryView implements NodeView {
     void client.render(block, controller.signal).then(result => {
       if (!valid()) return;
       let html = result.html;
-      if (query) { const items = queryContextItems(html, query); html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? ""; }
+      if (query) html = queryContextItem(html, query)?.innerHTML ?? "";
       const template = document.createElement("template"); template.innerHTML = html;
       const gallery = template.content.querySelector<HTMLElement>(".np-gallery");
       if (!gallery) return;

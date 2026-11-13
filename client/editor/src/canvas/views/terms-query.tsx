@@ -20,7 +20,7 @@ import { canvasTypographyStyle } from "../../schema/typography";
 import { blockOf, treeToDoc, type Codec } from "../../serialize/json";
 import { findById } from "../../serialize/ids";
 import { canChangeBlocks, canInsertChildren } from "../locks";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import type { ViewContext } from "./types";
 import "./query-starter.css";
 import "./terms-query.css";
@@ -229,8 +229,7 @@ export class TermLeafView implements NodeView {
     const query = queryContext(this.view.state, this.getPos());
     const raw = blockOf(this.codec, this.node);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indices: number[] = [];
-    for (let current = query; current; current = current.parent) indices.push(current.index);
+    const indices = querySelectionPath(query);
     const key = `${previewKey(block)}:${indices.join(",")}`;
     if (key === this.key) return;
     const first = !this.key;
@@ -277,10 +276,9 @@ export class TermLeafView implements NodeView {
       void client.render(block, controller.signal).then(
         (result) => {
           if (controller.signal.aborted) return;
-          const items = queryContextItems(result.html, query);
           const template = document.createElement("template");
           template.innerHTML =
-            items[Math.min(query.index, items.length - 1)]?.innerHTML.trim() ?? "";
+            queryContextItem(result.html, query)?.innerHTML.trim() ?? "";
           const style = document.createElement("style");
           style.textContent = result.styles?.join("\n") ?? "";
           this.dom.replaceChildren(style, template.content);

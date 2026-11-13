@@ -7,7 +7,7 @@ import { blockOf, type Codec } from "../../serialize/json";
 import { wrapperAttrs } from "../../schema/supports";
 import { effectiveLayout } from "../../schema/layout";
 import { nodeName } from "../../schema/schema";
-import { queryContext, queryContextItems, queryPreviewBlock, queryPreviewKey } from "../query";
+import { queryContext, queryContextItems, queryItemId, queryItemIndex, queryPreviewBlock, queryPreviewKey } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import "./query.css";
@@ -155,12 +155,12 @@ export class PostTemplateView implements NodeView {
     const query = queryContext(this.view.state, this.getPos());
     if (!query) return;
     const items = queryContextItems(this.html, query);
-    const selected = Math.min(query.index, Math.max(0, items.length - 1));
+    const selected = queryItemIndex(items, query);
     this.notice.hidden = items.length !== 0;
     this.notice.textContent = items.length === 0
       ? this.templateName === "core/term-template" ? __("TermsQuery.NoTerms") : __("CommandPalette.NoResultsFound")
       : "";
-    this.contentDOM.hidden = items.length === 0;
+    this.contentDOM.hidden = selected < 0;
     // 保留 ProseMirror 正在管理的 DOM，只替换不可编辑的文章预览。
     for (const item of Array.from(this.list.children)) {
       if (item !== this.contentDOM) item.remove();
@@ -178,7 +178,7 @@ export class PostTemplateView implements NodeView {
       const select = () => {
         const pos = this.getPos();
         if (pos === undefined) return;
-        const tr = this.view.state.tr.setMeta(queryPreviewKey, { pos: query.pos, index });
+        const tr = this.view.state.tr.setMeta(queryPreviewKey, { pos: query.pos, index, id: queryItemId(source, query.template) });
         tr.setSelection(NodeSelection.create(tr.doc, pos));
         this.view.dispatch(tr);
         this.view.focus();

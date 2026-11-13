@@ -9,7 +9,7 @@ import { POST_DISCUSSION_CHANGED } from "../../post-discussion";
 import type { BlockDefinition } from "../../schema/definitions";
 import { wrapperAttrs } from "../../schema/supports";
 import { blockOf, type Codec } from "../../serialize/json";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { el, notice, selectOnMouseDown } from "./chrome";
 import type { ViewContext } from "./types";
 import "./post-comments-form.css";
@@ -227,10 +227,7 @@ export class PostCommentsFormView implements NodeView {
       return;
     }
     const block = queryPreviewBlock(this.codec, query, blockOf(this.codec, this.node));
-    const indexes: number[] = [];
-    for (let current: typeof query | null = query; current; current = current.parent)
-      indexes.push(current.index);
-    const key = `${previewKey(block)}:${indexes.join(",")}`;
+    const key = JSON.stringify([previewKey(block), querySelectionPath(query)]);
     if (key === this.queryKey) {
       this.paint();
       return;
@@ -244,8 +241,7 @@ export class PostCommentsFormView implements NodeView {
     void preview.render(block, controller.signal).then(
       (result) => {
         if (controller.signal.aborted) return;
-        const items = queryContextItems(result.html, query);
-        const item = items[Math.min(query.index, items.length - 1)];
+        const item = queryContextItem(result.html, query);
         const owner = item?.querySelector<HTMLElement>("[data-np-comment-owner]");
         if (
           !owner ||

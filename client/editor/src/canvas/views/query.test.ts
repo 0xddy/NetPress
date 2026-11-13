@@ -63,12 +63,14 @@ describe("循环查询画布", () => {
       const names =
         block.attrs?.search === "none"
           ? []
+          : block.attrs?.search === "alpha"
+            ? ["Alpha"]
           : parentName
             ? [`${parentName} child`]
             : block.attrs?.order === "desc"
               ? ["Beta", "Alpha"]
               : ["Alpha", "Beta"];
-      return `<div class="np-query"><ul class="np-post-template">${names.map((name) => `<li class="np-post-template__item">${(block.children?.[0]?.children ?? []).map((child) => markup(child, name)).join("")}</li>`).join("")}</ul></div>`;
+      return `<div class="np-query"><ul class="np-post-template">${names.map((name) => `<li class="np-post-template__item post-${name.startsWith("Alpha") ? 1 : 2}">${(block.children?.[0]?.children ?? []).map((child) => markup(child, name)).join("")}</li>`).join("")}</ul></div>`;
     };
     const render = (block: Block): Promise<PreviewResult> => {
       requests.push(block);
@@ -177,10 +179,19 @@ describe("循环查询画布", () => {
         expect(host.querySelector(".npe-query-template__preview")?.textContent).toBe("Alpha"),
       );
       await vi.waitFor(() => expect(activeTitle()).toBe("Beta"));
-      expect(queryContext(view.state, 2)?.index).toBe(0);
+      expect(queryContext(view.state, 2)?.selectedId).toBe("post-2");
       await vi.waitFor(() => expect(styles()?.textContent).toBe("ul{order:2}"));
       expect(undo(view.state, view.dispatch)).toBe(true);
-      await vi.waitFor(() => expect(activeTitle()).toBe("Alpha"));
+      await vi.waitFor(() => expect(activeTitle()).toBe("Beta"));
+
+      change({ search: "alpha" });
+      await vi.waitFor(() => expect(host.querySelector(".npe-query-template__preview")?.textContent).toBe("Alpha"));
+      expect(host.querySelector(".npe-query-template__active")?.hasAttribute("hidden")).toBe(true);
+      change({ search: "" });
+      await vi.waitFor(() => {
+        expect(host.querySelector(".npe-query-template__active")?.hasAttribute("hidden")).toBe(false);
+        expect(activeTitle()).toBe("Beta");
+      });
 
       change({ search: "slow" });
       expect(host.querySelector(".npe-query-template__preview")).toBeNull();

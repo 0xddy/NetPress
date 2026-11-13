@@ -14,7 +14,7 @@ import { blockOf, type Codec } from "../../serialize/json";
 import { termsListData } from "../../terms-list";
 import { canInsertAt } from "../blocks";
 import { safeAddress } from "../figure-html";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { QuoteInlineEditor } from "../quote-inline";
 import type { ViewContext } from "./types";
 import "./post-terms.css";
@@ -190,8 +190,7 @@ export class PostTermsView implements NodeView {
       ...(hasBindings ? { bindings } : {}),
     };
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indices: number[] = [];
-    for (let current = query; current; current = current.parent) indices.push(current.index);
+    const indices = querySelectionPath(query);
     const version = ctx && "contentVersion" in ctx ? ctx.contentVersion : undefined;
     const key = JSON.stringify([
       ctx?.contentId,
@@ -226,8 +225,7 @@ export class PostTermsView implements NodeView {
               const chain = [];
               for (let current = query; current; current = current.parent) chain.unshift(current);
               for (const current of chain) {
-                const items = queryContextItems(result.html, current);
-                const item = items[Math.min(current.index, items.length - 1)];
+                const item = queryContextItem(result.html, current);
                 const post = item?.className.match(/(?:^|\s)post-(\d+)(?:\s|$)/);
                 const term = item?.className.match(/(?:^|\s)term-(\d+)(?:\s|$)/);
                 if (post) contentId = Number(post[1]);
@@ -243,8 +241,7 @@ export class PostTermsView implements NodeView {
                   )?.values ?? {})
                 : {};
               if (query) {
-                const items = queryContextItems(html, query);
-                html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? "";
+                html = queryContextItem(html, query)?.innerHTML ?? "";
               }
               const template = document.createElement("template");
               template.innerHTML = html;

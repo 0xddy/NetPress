@@ -18,7 +18,7 @@ import { insertParagraph } from "../blocks";
 import { chooseFeaturedMedia, editableFeaturedBlock } from "../featured-media";
 import { closePostTextHistory, editPostText } from "../post-text";
 import { safeAddress } from "../figure-html";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { QuoteInlineEditor } from "../quote-inline";
 import { duotonePaletteChanged, imageDuotone, safePreviewDuotone } from "./image-duotone";
 import type { ViewContext } from "./types";
@@ -197,8 +197,7 @@ export class PostLeafView implements NodeView {
     const query = queryContext(this.view.state, this.getPos());
     const raw = blockOf(this.codec, this.node);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indices: number[] = [];
-    for (let current = query; current; current = current.parent) indices.push(current.index);
+    const indices = querySelectionPath(query);
     const stableRaw = { ...raw, attrs: { ...raw.attrs, ...(this.attribute ? { [this.attribute]: "" } : {}) } };
     const stableBlock = query ? queryPreviewBlock(this.codec, query, stableRaw) : stableRaw;
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
@@ -232,8 +231,7 @@ export class PostLeafView implements NodeView {
           : this.slot.contains(document.activeElement) ? this.editor?.view : undefined;
         let html = result.html;
         if (query) {
-          const items = queryContextItems(html, query);
-          html = items[Math.min(query.index, items.length - 1)]?.innerHTML ?? "";
+          html = queryContextItem(html, query)?.innerHTML ?? "";
         }
         const template = document.createElement("template"); template.innerHTML = html;
         const root = template.content.querySelector<HTMLElement>(`.np-${this.definition.name.slice(5)}`);

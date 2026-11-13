@@ -5,7 +5,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view"
 import type { BlockDefinition } from "../../schema/definitions";
 import { nodeName } from "../../schema/schema";
 import { blockOf, type Codec } from "../../serialize/json";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { el } from "./chrome";
 import { QueryView } from "./query-pagination";
 import type { ViewContext } from "./types";
@@ -72,9 +72,7 @@ export class QueryTotalView extends QueryView implements NodeView {
     const current = { ...blockOf(this.codec, query.node), children: [blockOf(this.codec, this.node)] };
     const outer = query.parent;
     const block = outer ? queryPreviewBlock(this.codec, outer, current) : current;
-    const indexes: number[] = [];
-    for (let parent = outer; parent; parent = parent.parent) indexes.push(parent.index);
-    const key = JSON.stringify([previewKey(block), indexes]);
+    const key = JSON.stringify([previewKey(block), querySelectionPath(outer)]);
     if (key === this.key) return;
     const first = this.key === "";
     this.key = key;
@@ -90,8 +88,7 @@ export class QueryTotalView extends QueryView implements NodeView {
           if (controller.signal.aborted) return;
           const fragment = document.createElement("template");
           fragment.innerHTML = html;
-          const parents = outer ? queryContextItems(html, outer) : [];
-          const scope = outer ? parents[Math.min(outer.index, parents.length - 1)] : fragment.content;
+          const scope = outer ? queryContextItem(html, outer) : fragment.content;
           this.dom.removeAttribute("aria-busy");
           this.dom.textContent = scope?.querySelector(".np-block-query-total, .wp-block-query-total")?.textContent ?? __("QueryTotal.Title");
         },

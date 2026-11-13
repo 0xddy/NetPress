@@ -5,7 +5,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import { blockOf, type Codec } from "../../serialize/json";
 import { wrapperAttrs } from "../../schema/supports";
-import { queryContext, queryContextItems, queryPreviewBlock, queryPreviewKey } from "../query";
+import { queryContext, queryContextItems, queryItemId, queryItemIndex, queryPreviewBlock, queryPreviewKey } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import "./query.css";
@@ -142,10 +142,10 @@ export class CommentTemplateView implements NodeView {
     const query = queryContext(this.view.state, this.getPos());
     if (!query) return;
     const items = queryContextItems(this.html, query, true);
-    const selected = Math.min(query.index, Math.max(0, items.length - 1));
+    const selected = queryItemIndex(items, query);
     this.notice.hidden = items.length !== 0;
     this.notice.textContent = items.length === 0 ? __("CommandPalette.NoResultsFound") : "";
-    this.contentDOM.hidden = items.length === 0;
+    this.contentDOM.hidden = selected < 0;
     // 克隆整棵 SSR 树一次；活动行仅替换自身正文，后代回复仍保留原层级。
     this.contentDOM.remove();
     this.list.replaceChildren();
@@ -179,7 +179,7 @@ export class CommentTemplateView implements NodeView {
       const select = () => {
         const pos = this.getPos();
         if (pos === undefined) return;
-        const tr = this.view.state.tr.setMeta(queryPreviewKey, { pos: query.pos, index });
+        const tr = this.view.state.tr.setMeta(queryPreviewKey, { pos: query.pos, index, id: queryItemId(item, query.template) });
         tr.setSelection(NodeSelection.create(tr.doc, pos));
         this.view.dispatch(tr);
         this.view.focus();
@@ -199,5 +199,6 @@ export class CommentTemplateView implements NodeView {
       };
     });
     this.list.append(...Array.from(mirror.childNodes));
+    if (selected < 0) this.list.append(this.contentDOM);
   }
 }

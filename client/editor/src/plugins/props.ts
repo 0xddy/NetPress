@@ -23,7 +23,7 @@ import type { PluginSupport, TemplatePartPreviews } from "../canvas/views/types"
 import { nodeName } from "../schema/schema";
 import {
   queryContext,
-  queryContextItems,
+  queryContextItem,
   queryPreviewBlock,
   type QueryContext,
 } from "../canvas/query";
@@ -60,12 +60,10 @@ function PreviewOf(props: {
     [partPreviews, partSlug]);
   const part = partSlug ? partPreviews?.get(partSlug) : undefined;
   const state = useServerPreview(props.client, props.block, undefined, part);
-  const items =
-    props.query && state.html !== null ? queryContextItems(state.html, props.query) : null;
-  const preview = items
+  const preview = props.query && state.html !== null
     ? {
         ...state,
-        html: items[Math.min(props.query?.index ?? 0, items.length - 1)]?.innerHTML ?? "",
+        html: queryContextItem(state.html, props.query)?.innerHTML ?? "",
       }
     : state;
   const shown = preview.html === null && preview.error === null && props.initialHtml !== undefined
@@ -118,7 +116,7 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
     // 查询标题读取循环本身的类型，空结果时也需要预览。
     if (attrs.type !== "post-type") query = null;
     while (query && query.node.type.name !== nodeName("core/query")) query = query.parent;
-    if (query) query = { ...query, template: null, parent: null, index: 0 };
+    if (query) query = { node: query.node, pos: query.pos, template: null, parent: null, index: 0 };
   }
   return {
     id: block.id,

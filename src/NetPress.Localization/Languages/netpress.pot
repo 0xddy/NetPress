@@ -4720,7 +4720,7 @@ msgid "Common.ASingleColumnWithinAColumnsBlock"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:102
-#: client/editor/src/canvas/views/gallery.ts:276
+#: client/editor/src/canvas/views/gallery.ts:275
 #: client/editor/src/patterns/CreatePatternDialog.tsx:294
 #: client/editor/src/toolbar/segments.tsx:384
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:684
@@ -5563,7 +5563,7 @@ msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: client/editor/src/canvas/views/post-leaf.tsx:342
+#: client/editor/src/canvas/views/post-leaf.tsx:340
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
 #: client/npui/src/behaviors/media-library.ts:792
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
@@ -8746,7 +8746,7 @@ msgstr ""
 #: client/editor/src/canvas/views/comment-template.ts:106
 #: client/editor/src/canvas/views/embed.ts:370
 #: client/editor/src/canvas/views/post-comments-form.ts:146
-#: client/editor/src/canvas/views/query-total.ts:85
+#: client/editor/src/canvas/views/query-total.ts:83
 msgid "Embed.LoadingPreview"
 msgstr ""
 
@@ -9321,8 +9321,8 @@ msgstr ""
 #: client/editor/src/canvas/files.ts:97
 #: client/editor/src/canvas/files.ts:217
 #: client/editor/src/canvas/views/cover.ts:490
-#: client/editor/src/canvas/views/gallery.ts:310
-#: client/editor/src/canvas/views/gallery.ts:367
+#: client/editor/src/canvas/views/gallery.ts:309
+#: client/editor/src/canvas/views/gallery.ts:366
 #: client/editor/src/canvas/views/media-text.ts:324
 #: client/editor/src/canvas/views/playlist.ts:229
 #: client/editor/src/canvas/views/playlist.ts:254
@@ -9343,7 +9343,7 @@ msgstr ""
 
 #: client/editor/src/canvas/files.ts:95
 #: client/editor/src/canvas/files.ts:205
-#: client/editor/src/canvas/views/gallery.ts:360
+#: client/editor/src/canvas/views/gallery.ts:359
 msgid "Files.Uploaded"
 msgstr ""
 
@@ -9361,7 +9361,7 @@ msgstr ""
 
 #: client/editor/src/canvas/files.ts:234
 #: client/editor/src/canvas/files.ts:257
-#: client/editor/src/canvas/views/gallery.ts:340
+#: client/editor/src/canvas/views/gallery.ts:339
 #: client/editor/src/list-view/ListView.tsx:495
 #: client/editor/src/media/service.ts:358
 msgid "Files.YouDoNotHavePermissionToUploadMedia"
@@ -9864,12 +9864,12 @@ msgstr ""
 msgid "Gallery.AddImagesInTheInspectorOnTheRight"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:306
+#: client/editor/src/canvas/views/gallery.ts:305
 #: client/editor/src/inspector/GalleryImagesPanel.tsx:30
 msgid "Gallery.AddedImages"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:266
+#: client/editor/src/canvas/views/gallery.ts:265
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:124
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:135
 msgid "Gallery.AttachedImagesFailed"
@@ -9902,26 +9902,26 @@ msgstr ""
 msgid "Gallery.Gallery"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:305
+#: client/editor/src/canvas/views/gallery.ts:304
 msgid "Gallery.ImageAdded"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:390
+#: client/editor/src/canvas/views/gallery.ts:389
 #: client/editor/src/toolbar/BlockTools.tsx:558
 msgid "Gallery.MoveLeft"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:391
+#: client/editor/src/canvas/views/gallery.ts:390
 #: client/editor/src/toolbar/BlockTools.tsx:571
 msgid "Gallery.MoveRight"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:490
+#: client/editor/src/canvas/views/gallery.ts:489
 #: client/editor/src/toolbar/BlockTools.tsx:566
 msgid "Gallery.MovedLeft"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:490
+#: client/editor/src/canvas/views/gallery.ts:489
 #: client/editor/src/toolbar/BlockTools.tsx:579
 msgid "Gallery.MovedRight"
 msgstr ""
@@ -9934,7 +9934,7 @@ msgstr ""
 msgid "Gallery.PreviousImage"
 msgstr ""
 
-#: client/editor/src/canvas/views/gallery.ts:500
+#: client/editor/src/canvas/views/gallery.ts:499
 msgid "Gallery.Removed"
 msgstr ""
 
@@ -9942,7 +9942,7 @@ msgstr ""
 #: client/editor/src/canvas/views/cover.ts:391
 #: client/editor/src/canvas/views/file.ts:212
 #: client/editor/src/canvas/views/gallery.ts:212
-#: client/editor/src/canvas/views/gallery.ts:279
+#: client/editor/src/canvas/views/gallery.ts:278
 #: client/editor/src/canvas/views/media-text.ts:200
 #: client/editor/src/canvas/views/playlist.ts:172
 #: client/editor/src/canvas/views/playlist.ts:374
@@ -11582,7 +11582,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:502
 #: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/image.ts:436
-#: client/editor/src/canvas/views/post-leaf.tsx:347
+#: client/editor/src/canvas/views/post-leaf.tsx:345
 #: client/editor/src/canvas/views/site-logo.ts:45
 #: client/editor/src/canvas/views/site-logo.ts:78
 #: client/editor/src/canvas/views/site-logo.ts:105
@@ -13731,7 +13731,7 @@ msgstr ""
 
 #: client/editor-sdk/src/controls/MediaControl.tsx:114
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:159
-#: client/editor/src/canvas/views/gallery.ts:392
+#: client/editor/src/canvas/views/gallery.ts:391
 #: client/editor/src/canvas/views/playlist.ts:425
 #: client/editor/src/inspector/PlaylistPanel.tsx:291
 #: client/editor/src/inspector/PosterImageControl.tsx:163
@@ -18726,13 +18726,13 @@ msgid "PostLeafSettings.NewLine"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:74
-#: client/editor/src/canvas/views/post-leaf.tsx:284
+#: client/editor/src/canvas/views/post-leaf.tsx:282
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:473
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:72
-#: client/editor/src/canvas/views/post-leaf.tsx:264
+#: client/editor/src/canvas/views/post-leaf.tsx:262
 msgid "PostLeafSettings.NoTitle"
 msgstr ""
 
@@ -18997,16 +18997,16 @@ msgstr ""
 msgid "PostTerms.DisplayTaxonomy"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-terms.tsx:326
+#: client/editor/src/canvas/views/post-terms.tsx:323
 msgid "PostTerms.Loading"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-terms.tsx:337
+#: client/editor/src/canvas/views/post-terms.tsx:334
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs:54
 msgid "PostTerms.NoCategories"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-terms.tsx:337
+#: client/editor/src/canvas/views/post-terms.tsx:334
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs:55
 msgid "PostTerms.NoTags"
 msgstr ""
@@ -19378,11 +19378,11 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:643
+#: client/editor/src/canvas/views/bindings.ts:638
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
-#: client/editor/src/canvas/views/post-comments-form.ts:322
-#: client/editor/src/canvas/views/query-total.ts:101
+#: client/editor/src/canvas/views/post-comments-form.ts:318
+#: client/editor/src/canvas/views/query-total.ts:98
 #: client/editor/src/canvas/views/query.ts:134
 msgid "Preview.PreviewFailed"
 msgstr ""
@@ -19398,13 +19398,13 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:644
+#: client/editor/src/canvas/views/bindings.ts:639
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
-#: client/editor/src/canvas/views/post-comments-form.ts:325
-#: client/editor/src/canvas/views/post-terms.tsx:301
+#: client/editor/src/canvas/views/post-comments-form.ts:321
+#: client/editor/src/canvas/views/post-terms.tsx:298
 #: client/editor/src/canvas/views/query.ts:135
-#: client/editor/src/canvas/views/terms-query.tsx:294
+#: client/editor/src/canvas/views/terms-query.tsx:292
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
 #: client/editor/src/inserter/PatternsPanel.tsx:195
@@ -20394,7 +20394,7 @@ msgid "QueryTotal.ResultRange"
 msgstr ""
 
 #: client/editor/src/canvas/views/query-total.ts:67
-#: client/editor/src/canvas/views/query-total.ts:96
+#: client/editor/src/canvas/views/query-total.ts:93
 #: client/editor/src/schema/definitions.ts:1563
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:705
 msgid "QueryTotal.Title"
@@ -24508,7 +24508,7 @@ msgstr ""
 
 #: client/editor/src/app/navigation-overlays.ts:198
 #: client/editor/src/app/region.ts:207
-#: client/editor/src/plugins/props.ts:73
+#: client/editor/src/plugins/props.ts:71
 msgid "TemplateWorkbench.PartUnavailable"
 msgstr ""
 
@@ -24982,7 +24982,7 @@ msgstr ""
 msgid "TermsQuery.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/terms-query.tsx:269
+#: client/editor/src/canvas/views/terms-query.tsx:268
 msgid "TermsQuery.DescriptionPlaceholder"
 msgstr ""
 
@@ -25026,7 +25026,7 @@ msgstr ""
 msgid "TermsQuery.NameDescending"
 msgstr ""
 
-#: client/editor/src/canvas/views/terms-query.tsx:266
+#: client/editor/src/canvas/views/terms-query.tsx:265
 msgid "TermsQuery.NamePlaceholder"
 msgstr ""
 

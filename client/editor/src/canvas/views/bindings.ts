@@ -15,7 +15,7 @@ import { consumedAttribute } from "../../schema/canvas";
 import { imageSource } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
-import { queryContext, queryContextItems, queryPreviewBlock } from "../query";
+import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
@@ -607,9 +607,7 @@ class BoundBlockView implements NodeView {
         : this.node;
     const raw = blockOf(this.codec, previewNode);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const indexes: number[] = [];
-    for (let current = query; current; current = current.parent) indexes.push(current.index);
-    const key = `${previewKey(block)}:${indexes.join(",")}`;
+    const key = JSON.stringify([previewKey(block), querySelectionPath(query)]);
     if (this.key === key) return;
     const first = this.key === "";
     this.key = key;
@@ -625,10 +623,7 @@ class BoundBlockView implements NodeView {
         (result) => {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
-          const items = query ? queryContextItems(result.html, query) : null;
-          const html = items
-            ? (items[Math.min(query!.index, items.length - 1)]?.innerHTML ?? "")
-            : result.html;
+          const html = query ? queryContextItem(result.html, query)?.innerHTML ?? "" : result.html;
           const template = document.createElement("template");
           // 服务端行尾换行属于 HTML 排版；画布继承 pre-wrap，不能让它多占一行。
           template.innerHTML = html.trim();

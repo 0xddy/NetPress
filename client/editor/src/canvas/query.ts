@@ -6,8 +6,13 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { nodeName } from "../schema/schema";
 import { blockOf, type Codec } from "../serialize/json";
 
+interface QuerySelection {
+  readonly index: number;
+  readonly id?: string;
+}
+
 interface QueryPreviewState {
-  readonly selected: ReadonlyMap<number, number>;
+  readonly selected: ReadonlyMap<number, QuerySelection>;
   readonly decorations: DecorationSet;
 }
 
@@ -17,6 +22,7 @@ export interface QueryContext {
   readonly node: Node;
   readonly pos: number;
   readonly index: number;
+  readonly selectedId?: string;
   readonly template: string | null;
   readonly parent: QueryContext | null;
 }
@@ -37,15 +43,42 @@ export function queryContext(state: EditorState, pos: number | undefined): Query
     const template = node.type.name === nodeName("core/comments")
       ? child?.type.name === nodeName("core/comment-template") ? "core/comment-template" : null
       : node.type.name === nodeName("core/terms-query") ? "core/term-template" : "core/post-template";
+    const choice = template ? queryPreviewKey.getState(state)?.selected.get(queryPos) : undefined;
     context = {
       node,
       pos: queryPos,
-      index: template ? queryPreviewKey.getState(state)?.selected.get(queryPos) ?? 0 : 0,
+      index: choice?.index ?? 0,
+      ...(choice?.id && { selectedId: choice.id }),
       template,
       parent: context,
     };
   }
   return context;
+}
+
+/** 各级选择用于动态子块的预览键，避免同一位置的两篇文章复用旧显示。 */
+export function querySelectionPath(context: QueryContext | null): (string | number)[] {
+  const path = [];
+  for (let current = context; current; current = current.parent) path.push(current.selectedId ?? current.index);
+  return path;
+}
+
+/** 服务器列表已有实体标识，可跨筛选和排序定位编辑的项目。 */
+export function queryItemId(item: HTMLElement, kind: string | null): string | undefined {
+  if (kind === "core/comment-template") return item.dataset.npCommentId;
+  const prefix = kind === "core/term-template" ? "term-" : "post-";
+  return Array.from(item.classList).find(name => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)));
+}
+
+export function queryItemIndex(items: readonly HTMLElement[], context: QueryContext): number {
+  return context.selectedId
+    ? items.findIndex(item => queryItemId(item, context.template) === context.selectedId)
+    : Math.min(context.index, items.length - 1);
+}
+
+export function queryContextItem(html: string, context: QueryContext): HTMLElement | undefined {
+  const items = queryContextItems(html, context);
+  return items[queryItemIndex(items, context)];
 }
 
 /** 让服务器沿用完整查询条件为模板或其中一个动态区块提供文章上下文。 */
@@ -81,9 +114,9 @@ export function queryItems(html: string, kind: string | null = "core/post-templa
 /** 嵌套循环先进入外层当前项。单块预览只取评论自身，评论模板视图可保留完整回复树。 */
 export function queryContextItems(html: string, context: QueryContext, includeCommentReplies = false): HTMLElement[] {
   if (context.parent) {
-    const parents = queryContextItems(html, context.parent);
-    const parent = parents[Math.min(context.parent.index, parents.length - 1)];
-    html = parent?.innerHTML ?? "";
+    const parent = queryContextItem(html, context.parent);
+    if (!parent) return [];
+    html = parent.innerHTML;
   }
   const kind = context.template;
   const items = kind === null && context.node.type.name === nodeName("core/query")
@@ -94,7 +127,7 @@ export function queryContextItems(html: string, context: QueryContext, includeCo
   return items;
 }
 
-function decorations(doc: Node, selected: ReadonlyMap<number, number>): DecorationSet {
+function decorations(doc: Node, selected: ReadonlyMap<number, QuerySelection>): DecorationSet {
   const result: Decoration[] = [];
   const visit = (parent: Node, start: number, context: string | null) => {
     parent.forEach((node, offset) => {
@@ -120,21 +153,32 @@ export function queryPreviewPlugin(): Plugin<QueryPreviewState> {
     state: {
       init: (_, state) => ({ selected: new Map(), decorations: decorations(state.doc, new Map()) }),
       apply(tr, previous, oldState) {
-        const choice = tr.getMeta(queryPreviewKey) as { pos: number; index: number } | undefined;
+        const choice = tr.getMeta(queryPreviewKey) as (QuerySelection & { pos: number }) | undefined;
         if (!tr.docChanged && !choice) return previous;
-        const selected = new Map<number, number>();
-        for (const [pos, index] of previous.selected) {
+        const selected = new Map<number, QuerySelection>();
+        for (const [pos, selection] of previous.selected) {
           const mapped = tr.mapping.mapResult(pos, 1);
           const node = tr.doc.nodeAt(mapped.pos);
+          const oldNode = oldState.doc.nodeAt(pos);
           if (
-            !mapped.deleted &&
             node && isQuery(node) &&
-            JSON.stringify(node.attrs) === JSON.stringify(oldState.doc.nodeAt(pos)?.attrs)
+            node.type === oldNode?.type &&
+            (node.attrs.id ? node.attrs.id === oldNode.attrs.id : !mapped.deleted && node === oldNode)
           ) {
-            selected.set(mapped.pos, index);
+            if (selection.id || JSON.stringify(node.attrs) === JSON.stringify(oldNode.attrs))
+              selected.set(mapped.pos, selection);
           }
         }
-        if (choice) selected.set(choice.pos, choice.index);
+        if (choice) {
+          const current = selected.get(choice.pos);
+          const node = tr.doc.nodeAt(choice.pos);
+          if (node && isQuery(node) && (current?.id ?? current?.index) !== (choice.id ?? choice.index)) {
+            for (const pos of selected.keys())
+              if (pos > choice.pos && pos < choice.pos + node.nodeSize) selected.delete(pos);
+          }
+          const { pos, ...selection } = choice;
+          selected.set(pos, selection);
+        }
         return { selected, decorations: decorations(tr.doc, selected) };
       },
     },
