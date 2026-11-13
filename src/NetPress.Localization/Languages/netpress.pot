@@ -29,7 +29,7 @@ msgstr ""
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:273
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:89
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:267
 #: src/NetPress.Theming/core/templates/account-denied.liquid:3
@@ -2501,13 +2501,13 @@ msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:218
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:346
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:442
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:455
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:474
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:507
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:530
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:558
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:349
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:445
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:458
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:477
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:510
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:533
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:561
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
@@ -2515,13 +2515,13 @@ msgstr ""
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:42
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:105
 #: src/NetPress.Api/Endpoints/ContentEndpoints.cs:212
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:290
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:340
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:436
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:468
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:501
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:524
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:552
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:293
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:343
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:439
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:471
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:504
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:527
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:555
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -4806,7 +4806,7 @@ msgstr ""
 #: client/editor/src/inspector/PageListPanel.tsx:103
 #: client/editor/src/media/HtmlCodeDialog.tsx:109
 #: client/editor/src/patterns/CreatePatternDialog.tsx:286
-#: client/editor/src/patterns/DetachPatternDialog.tsx:77
+#: client/editor/src/patterns/DetachPatternDialog.tsx:95
 #: client/editor/src/patterns/PatternOverrideAuthoring.tsx:133
 #: client/editor/src/patterns/ResolvedPatternActions.tsx:46
 #: client/editor/src/toolbar/BlockLockDialog.tsx:146
@@ -5161,7 +5161,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:57
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
-#: client/editor/src/toolbar/segments.tsx:916
+#: client/editor/src/toolbar/segments.tsx:920
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:555
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
@@ -5306,7 +5306,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:392
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:146
 #: client/editor/src/toolbar/FileControls.tsx:31
-#: client/editor/src/toolbar/segments.tsx:891
+#: client/editor/src/toolbar/segments.tsx:892
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:292
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1011
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1020
@@ -5535,7 +5535,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:541
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:544
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -6643,7 +6643,7 @@ msgstr ""
 #: client/editor/src/inspector/MediaTextPanel.tsx:208
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:87
 #: client/editor/src/inspector/NavigationQueryTitlePanel.tsx:90
-#: client/editor/src/inspector/PatternRefPanel.tsx:39
+#: client/editor/src/inspector/PatternRefPanel.tsx:48
 #: client/editor/src/inspector/PlaylistPanel.tsx:118
 #: client/editor/src/inspector/PlaylistPanel.tsx:127
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:31
@@ -8515,7 +8515,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:238
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:239
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -16330,12 +16330,16 @@ msgstr ""
 msgid "Passwordfield.Weak"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:78
+#: client/editor/src/patterns/DetachPatternDialog.tsx:96
 #: client/editor/src/patterns/ResolvedPatternActions.tsx:47
 msgid "Pattern.DetachConfirm"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:74
+#: client/editor/src/patterns/DetachPatternDialog.tsx:82
+msgid "Pattern.DetachEmpty"
+msgstr ""
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx:92
 msgid "Pattern.DetachHelp"
 msgstr ""
 
@@ -16343,7 +16347,7 @@ msgstr ""
 msgid "Pattern.DetachResolvedHelp"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:73
+#: client/editor/src/patterns/DetachPatternDialog.tsx:91
 #: client/editor/src/patterns/ResolvedPatternActions.tsx:43
 msgid "Pattern.DetachTitle"
 msgstr ""
@@ -16784,7 +16788,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/rows.tsx:645
 #: client/editor/src/inserter/PatternsPanel.tsx:412
-#: client/editor/src/inspector/PatternRefPanel.tsx:40
+#: client/editor/src/inspector/PatternRefPanel.tsx:49
 #: client/editor/src/patterns/CreatePatternDialog.tsx:273
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:156
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:323
@@ -18920,7 +18924,7 @@ msgstr ""
 msgid "PostPassword.Enter"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:272
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:273
 #: src/NetPress.Routing/ContentPasswordGate.cs:96
 msgid "PostPassword.Invalid"
 msgstr ""
@@ -21840,15 +21844,18 @@ msgstr ""
 msgid "Segments.ConvertedToAnUnorderedList"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:64
+#: client/editor/src/patterns/DetachPatternDialog.tsx:65
+#: client/editor/src/patterns/DetachPatternDialog.tsx:78
+#: client/editor/src/patterns/DetachPatternDialog.tsx:81
 msgid "Segments.CouldNotDetachFromSync"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:68
+#: client/editor/src/patterns/DetachPatternDialog.tsx:86
 msgid "Segments.CouldNotDetachThePattern"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:68
+#: client/editor/src/patterns/DetachPatternDialog.tsx:86
+#: client/editor/src/patterns/service.ts:318
 msgid "Segments.CouldNotRetrieveTheOriginalPattern"
 msgstr ""
 
@@ -21860,18 +21867,19 @@ msgstr ""
 msgid "Segments.DeleteRow"
 msgstr ""
 
-#: client/editor/src/inspector/PatternRefPanel.tsx:42
+#: client/editor/src/inspector/PatternRefPanel.tsx:51
+#: client/editor/src/inspector/PatternRefPanel.tsx:54
 #: client/editor/src/patterns/ResolvedPatternActions.tsx:26
-#: client/editor/src/toolbar/segments.tsx:893
+#: client/editor/src/toolbar/segments.tsx:894
 msgid "Segments.Detach"
 msgstr ""
 
-#: client/editor/src/patterns/DetachPatternDialog.tsx:65
+#: client/editor/src/patterns/DetachPatternDialog.tsx:83
 msgid "Segments.DetachedFromSyncAndReplacedWithBlocks"
 msgstr ""
 
-#: client/editor/src/inspector/PatternRefPanel.tsx:41
-#: client/editor/src/toolbar/segments.tsx:890
+#: client/editor/src/inspector/PatternRefPanel.tsx:50
+#: client/editor/src/toolbar/segments.tsx:891
 msgid "Segments.EditOriginalPattern"
 msgstr ""
 
@@ -21916,12 +21924,12 @@ msgstr ""
 msgid "Segments.InsertRowBelow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:913
-#: client/editor/src/toolbar/segments.tsx:921
+#: client/editor/src/toolbar/segments.tsx:917
+#: client/editor/src/toolbar/segments.tsx:925
 msgid "Segments.Language"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:913
+#: client/editor/src/toolbar/segments.tsx:917
 msgid "Segments.LanguageCleared"
 msgstr ""
 
@@ -22138,7 +22146,7 @@ msgstr ""
 msgid "SeparatorGlobal.SaveFailed"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:338
+#: client/editor/src/patterns/service.ts:366
 msgid "Service.CouldNotCreateThePatternTheServerDidNotReturn"
 msgstr ""
 
@@ -22148,21 +22156,23 @@ msgstr ""
 msgid "Service.CouldNotResolveThisURL"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:197
+#: client/editor/src/patterns/service.ts:205
 #: client/npui/src/api.ts:55
 #: client/npui/src/behaviors/media-picker.ts:2001
 msgid "Service.NetworkUnavailablePleaseTryAgainLater"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:109
+#: client/editor/src/patterns/service.ts:116
 msgid "Service.PatternsCannotBeCreatedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:108
+#: client/editor/src/patterns/service.ts:113
+#: client/editor/src/patterns/service.ts:114
+#: client/editor/src/patterns/service.ts:115
 msgid "Service.PatternsCannotBeLoadedHere"
 msgstr ""
 
-#: client/editor/src/patterns/service.ts:107
+#: client/editor/src/patterns/service.ts:112
 msgid "Service.PreviewIsNotAvailableHere"
 msgstr ""
 
@@ -22802,7 +22812,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:394
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:397
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -22823,7 +22833,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:378
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:381
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -22914,7 +22924,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:108
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:112
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:373
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:376
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 

@@ -321,6 +321,7 @@
 </table></div>
 <h2 id="pattern-gap">同步样板的侧栏与分离确认（E-008）</h2>
 <p><strong>已确认 UI／交互差异，待集中修复／P2。</strong>同一真实同步样板引用，本站侧栏显示可输入的数字引用 ID；原生显示样板名称与“编辑原文”。本站浮动工具栏已有“编辑原样板”新窗口链接和“脱离同步”，不能登记为功能缺失；真实聚焦后直接分离成段落，撤销恢复原引用。原生“分离”在选项菜单中，先出现“拆分区块样板？”确认框，确认后才分离；取消仍保留引用。证据：<code>netpress-005/019</code>、<code>netpress-006/blocks-summary-netpress.json</code>、<code>wordpress-010/011</code>、<code>wordpress-012/blocks-summary-wordpress.json</code>；两站均已实际分离并撤销恢复。后续核对编辑原文跨实体保存、重开与权限，再统一修正侧栏、入口位置和确认行为；验收取消、确认、撤销／重做、保存重开及手机交互。010 的菜单点击只打开确认框，其旧摘要中树相等不能证明分离／撤销已执行，已由 012 补齐。</p>
+<p>TT5-W200 复核分离确认、焦点、对象权限、实例覆盖、历史及保存重开。修复范围和保留的入口差异见 <a href="#tt5-w200-synced-pattern-detach">本轮验收</a>。</p>
 <h2 id="buttons-layout-gap">按钮组方向与换行设置入口（E-015）</h2>
 <p><strong>已确认设置入口差异，待集中修复／P2。</strong>原生022在按钮组“样式”页签实际切换水平/垂直方向，通过“布局 选项→显示 换行”打开并切换换行开关，撤销/重做恢复。本站014/015对应侧栏无这两项；<code>schema/definitions.ts:876–901</code>登记layout属性却未启用supports.layout，<code>inspector/supports.tsx:318</code>因此不显示LayoutPanel；<code>BlockPanel.tsx:361</code>也排除layout通用回退。已有<code>ButtonGroupLayout.tsx:100</code>只提供宽幅、水平/垂直对齐，不提供方向或换行。证据为两站<code>layout-actions-summary-*.json</code>的buttons-layout，原生022完整历史与代表保存另有证据。此项只确认作者设置缺口，不宣称已有layout数据不能渲染；居中、按钮宽度、链接及保存功能已成立。修复后验收方向、换行、子按钮选区、撤销/重做、保存重开与窄屏，保持已有布局属性和绑定约束。</p>
 <h2 id="ungroup-gap">分组缺少解除组合入口（E-016）</h2>
@@ -791,4 +792,6 @@
 <p>核读安装版同步状态字段、主筛选标签、重置、账号视图及分类路由。合批补齐即时单选、清除与回焦、筛选空态，以及分类切换期间的输入保留。详见 <a href="47-twentytwentyfive.html#pattern-directory-filters">样板目录筛选台账</a>。</p>
 <h2 id="tt5-w199-user-pattern-lifecycle">TT5-W199 自建样板生命周期</h2>
 <p>核读安装版复制、同步状态、永久删除与引用解析。合批对齐样板侧栏、复制开关及确认反馈，并在目录删除后刷新本站打开的画布。详见 <a href="47-twentytwentyfive.html#user-pattern-lifecycle">自建样板台账</a>。</p>
+<h2 id="tt5-w200-synced-pattern-detach">TT5-W200 同步样板实例的分离与权限</h2>
+<p>核读实际安装版的原件权限、块锁和实例物化逻辑。合批修复分离确认、焦点、空样板、异步保护和权限。实测桌面与窄屏，覆盖撤销、重做、保存重开和匿名访问。详见 <a href="47-twentytwentyfive.html#synced-pattern-detach">同步样板实例台账</a>。</p>
 </article></main></body></html>

@@ -49,6 +49,9 @@ export interface PatternList {
   readonly categories: readonly PatternCategory[];
 }
 
+/** 既有引用可能指向插入器列表之外的原件。 */
+export type PatternReferenceInfo = Pick<PatternInfo, "title" | "canEdit">;
+
 /** 要创建的样板。 */
 export interface NewPattern {
   readonly title: string;
@@ -74,6 +77,8 @@ export interface PatternService {
   preview(tree: BlockTree, patternThumbnail?: boolean): Promise<string>;
   /** 读原样板的区块树。引用内编辑要求原件已公开，与服务端预览一致。 */
   read(id: number, publishedOnly?: boolean): Promise<BlockTree>;
+  reference(id: number): Promise<PatternReferenceInfo>;
+  readForDetach(id: number): Promise<BlockTree>;
   /** 创建样板，新的一项进内存里的列表；失败抛 Error，message 能给用户看。 */
   create(pattern: NewPattern): Promise<PatternInfo>;
 }
@@ -106,6 +111,8 @@ export const nullPatternService: PatternService = {
   refresh: () => {},
   preview: () => Promise.reject(new Error(__("Service.PreviewIsNotAvailableHere"))),
   read: () => Promise.reject(new Error(__("Service.PatternsCannotBeLoadedHere"))),
+  reference: () => Promise.reject(new Error(__("Service.PatternsCannotBeLoadedHere"))),
+  readForDetach: () => Promise.reject(new Error(__("Service.PatternsCannotBeLoadedHere"))),
   create: () => Promise.reject(new Error(__("Service.PatternsCannotBeCreatedHere"))),
 };
 
@@ -178,6 +185,7 @@ export function createPatternService(
 ): PatternService {
   const listeners = new Set<(changedId?: number) => void>();
   const previews = new Map<string, Promise<string>>();
+  const references = new Map<number, Promise<PatternReferenceInfo>>();
   let current: PatternList | null = null;
   let pending: Promise<PatternList> | null = null;
   let directory: Promise<PatternList> | null = null;
@@ -253,6 +261,7 @@ export function createPatternService(
       current = null;
       pending = null;
       previews.clear();
+      references.delete(id);
       notify(id);
       if (usedList) void list().catch(() => {});
     },
@@ -288,6 +297,25 @@ export function createPatternService(
     async read(id, publishedOnly) {
       const body = await request<{ body?: unknown; status?: string; protected?: boolean }>(`/content/pattern/${id}`);
       if (publishedOnly && (body.status !== "published" || body.protected === true)) return EMPTY_TREE;
+      return readTree(body.body);
+    },
+    reference(id) {
+      let info = references.get(id);
+      if (!info) {
+        info = request<PatternReferenceInfo & { status?: string }>(`/content/pattern/${id}?context=edit`).then(source => ({
+          title: source.title,
+          canEdit: source.canEdit === true && source.status !== "trashed",
+        })).catch(error => {
+          if (references.get(id) === info) references.delete(id);
+          throw error;
+        });
+        references.set(id, info);
+      }
+      return info;
+    },
+    async readForDetach(id) {
+      const body = await request<{ body?: unknown; status?: string; canEdit?: boolean }>(`/content/pattern/${id}?context=edit`);
+      if (body.canEdit !== true || body.status === "trashed") throw new Error(__("Segments.CouldNotRetrieveTheOriginalPattern"));
       return readTree(body.body);
     },
     async create(pattern) {

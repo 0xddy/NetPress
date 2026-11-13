@@ -219,7 +219,8 @@ public static class ContentEndpoints
         }
 
         var quickEdit = SitePageQuickEdit(http, type);
-        if ((quickEdit || type == NavigationContent.Type && http.Request.Query["context"] == "edit") &&
+        var editContext = http.Request.Query["context"] == "edit";
+        if ((quickEdit || editContext && type is NavigationContent.Type or PatternContent.Type) &&
             !await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
         {
             return Denied(http, authorizer, ContentOperation.Edit, content, translator);
@@ -258,7 +259,7 @@ public static class ContentEndpoints
         }
 
         // 密码、修订权限和历史保留策略均可能改变同一内容版本的响应正文。
-        if (content.IsProtected || quickEdit || http.Request.Query["revisionCount"] == "1")
+        if (content.IsProtected || quickEdit || type == PatternContent.Type && editContext || http.Request.Query["revisionCount"] == "1")
         {
             http.Response.Headers.CacheControl = "private, no-store";
         }
@@ -274,6 +275,8 @@ public static class ContentEndpoints
         // 保留写入时 If-Match 所需的版本标签。
         Etags.Write(http, content.Version);
         var response = await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken);
+        if (type == PatternContent.Type && editContext)
+            response["canEdit"] = true;
         if (quickEdit)
         {
             response.Remove("password");

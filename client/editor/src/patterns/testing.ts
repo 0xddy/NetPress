@@ -103,6 +103,13 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
       const body = options.bodies?.[id];
       return body ? Promise.resolve(body) : Promise.reject(new Error("找不到这个样板"));
     },
+    reference(id) {
+      const pattern = current?.items.find(item => item.id === id);
+      return pattern ? Promise.resolve(pattern) : Promise.reject(new Error("找不到这个样板"));
+    },
+    readForDetach(id) {
+      return this.read(id);
+    },
     create(pattern) {
       calls.push(`create:${pattern.title}`);
       created.push(pattern);
@@ -115,6 +122,7 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
         categories: pattern.categories,
         keywords: [],
         source: "user",
+        canEdit: true,
         synced: pattern.synced,
         id,
         content: { v: 1, blocks: pattern.blocks },

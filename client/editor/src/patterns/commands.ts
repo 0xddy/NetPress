@@ -73,8 +73,8 @@ export function spanBlocks(codec: Codec, doc: Node, from: number, to: number): B
 }
 
 /** 把 [from, to)（同一父节点里的完整区块，或一个位置）换成这些节点，选中换进来的第一块。放不下给 false。 */
-function replaceRange(context: EditingContext, tr: Transaction, from: number, to: number, nodes: readonly Node[]): boolean {
-  if (nodes.length === 0) return false;
+function replaceRange(context: EditingContext, tr: Transaction, from: number, to: number, nodes: readonly Node[], allowEmpty = false): boolean {
+  if (nodes.length === 0 && (!allowEmpty || from === to)) return false;
   const $from = tr.doc.resolve(from);
   const $to = tr.doc.resolve(to);
   if ($from.parent !== $to.parent) return false;
@@ -193,16 +193,30 @@ export function replaceWithPatternRef(
   };
 }
 
-/** 脱离同步：把 pos 上的引用块换成原样板区块的副本；原样板是空的就换成一个空段落。 */
+/** 脱离同步：按实例值展开独立区块，空样板移除引用。 */
 export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Command {
   return (state, dispatch) => {
     const node = state.doc.nodeAt(pos);
     if (!node || !isPatternRef(node)) return false;
-    let nodes = blocksToNodes(codec, copyBlocks(projectPattern(tree, node.attrs.content).blocks));
+    const independent = (block: Block): Block => {
+      const { bindings: _bindings, ...rest } = block;
+      const attrs = { ...rest.attrs };
+      delete attrs.wpBindingDeclarations;
+      if (attrs.metadata && typeof attrs.metadata === "object" && !Array.isArray(attrs.metadata)) {
+        const metadata = { ...attrs.metadata } as Record<string, unknown>;
+        delete metadata.id;
+        delete metadata.bindings;
+        if (Object.keys(metadata).length) attrs.metadata = metadata;
+        else delete attrs.metadata;
+      }
+      return { ...rest, attrs, ...(block.children && { children: block.children.map(independent) }) };
+    };
+    let nodes = blocksToNodes(codec, copyBlocks(projectPattern(tree, node.attrs.content).blocks.map(independent)));
+    const $pos = state.doc.resolve(pos);
     const paragraph = codec.schema.nodes[nodeName("core/paragraph")];
-    if (nodes.length === 0 && paragraph) nodes = [paragraph.create()];
+    if (nodes.length === 0 && !$pos.parent.canReplace($pos.index(), $pos.index() + 1) && paragraph) nodes = [paragraph.create()];
     const tr = state.tr;
-    if (!replaceRange(state, tr, pos, pos + node.nodeSize, nodes)) return false;
+    if (!replaceRange(state, tr, pos, pos + node.nodeSize, nodes, true)) return false;
     dispatch?.(tr);
     return true;
   };

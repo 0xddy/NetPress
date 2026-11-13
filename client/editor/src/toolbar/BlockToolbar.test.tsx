@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setBlockLock } from "../canvas/locks";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { PatternService } from "../patterns/service";
-import { PATTERN_REF_DEFINITION, fakePatternService } from "../patterns/testing";
+import { PATTERN_REF_DEFINITION, fakePatternService, patternInfo } from "../patterns/testing";
 import { CORE_BLOCKS, type BlockDefinition } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
@@ -336,10 +336,19 @@ describe("区块工具栏", () => {
   });
 
   it("创建同步样板：选中的区块换成引用块；脱离同步：换回原样板区块的副本", async () => {
+    const original = THREE.blocks[0]!;
     const patterns = fakePatternService({
       categories: [{ name: "contact", label: "联系", termId: 5 }],
       nextId: 12,
-      bodies: { 12: { v: 1, blocks: THREE.blocks.slice(0, 2) } },
+      bodies: { 12: { v: 1, blocks: [{
+        ...original,
+        attrs: {
+          ...original.attrs,
+          metadata: { id: "original", bindings: { content: { source: "core/post-meta" } }, categories: ["contact"] },
+          wpBindingDeclarations: { content: { source: "core/post-meta" } },
+        },
+        bindings: { text: { source: "core/post-meta", args: { key: "caption" } } },
+      }, THREE.blocks[1]!] } },
     });
     const { ui, canvas, said, store } = await setup(
       (c) =>
@@ -397,12 +406,13 @@ describe("区块工具栏", () => {
     panel(); await flush();
     expect(sidebar.textContent).toContain("页脚");
     expect(sidebar.querySelector('input[type="number"]')).toBeNull();
-    expect(sidebar.querySelector("a")).toBeNull();
-    const loaded = patterns.loaded()!;
-    const permitted = { ...loaded, items: loaded.items.map(item => ({ ...item, canEdit: true })) };
-    const allowedStore = { ...store, canvas: { ...canvas, patterns: { ...patterns, loaded: () => permitted, list: () => Promise.resolve(permitted) } } };
-    panel(allowedStore); await flush();
     expect(sidebar.querySelector("a")?.getAttribute("href")).toBe("/admin/content/pattern/12");
+    const loaded = patterns.loaded()!;
+    const denied = { ...loaded, items: loaded.items.map(item => ({ ...item, canEdit: false })) };
+    const deniedStore = { ...store, canvas: { ...canvas, patterns: { ...patterns, loaded: () => denied } } };
+    panel(deniedStore); await flush();
+    expect(sidebar.querySelector("a")).toBeNull();
+    expect(sidebar.querySelector(`button[aria-label="${__("Segments.Detach")}"]`)).toBeNull();
     panel(); await flush();
     click(sidebar, __("Segments.Detach")); await flush();
     expect(patterns.calls).not.toContain("read:12");
@@ -413,7 +423,7 @@ describe("区块工具栏", () => {
     // 选中的是引用块：编辑原样板（新标签页）、脱离同步
     expect(ui.querySelector('[role="toolbar"]')!.getAttribute("aria-label")).toBe("同步样板");
     // 离线宿主没有对象级授权，不能从服务可用推断编辑原文权限。
-    expect([...ui.querySelectorAll("a")].some(a => a.textContent === "编辑原样板")).toBe(false);
+    expect([...ui.querySelectorAll("a")].some(a => a.textContent === "编辑原样板")).toBe(true);
     const detach = [...ui.querySelectorAll<HTMLButtonElement>("button")].find(
       (b) => b.textContent === "脱离同步",
     )!;
@@ -433,12 +443,22 @@ describe("区块工具栏", () => {
     expect(detachDialog().querySelector('[role="alert"]')?.textContent).toContain("临时失败");
     expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
     const confirm = [...detachDialog().querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === __("Pattern.DetachConfirm"))!;
+    let finishChangedSource!: (tree: BlockTree) => void;
+    read.mockImplementationOnce(() => new Promise(resolve => { finishChangedSource = resolve; }));
+    confirm.click(); await flush();
+    patterns.refresh(12);
+    finishChangedSource({ v: 1, blocks: THREE.blocks.slice(0, 2) }); await flush();
+    expect(detachDialog().querySelector('[role="alert"]')).not.toBeNull();
+    expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
     confirm.click(); confirm.click(); await flush();
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(3);
     expect(patterns.calls).toContain("read:12");
     const blocks = docToTree(canvas.codec, canvas.view.state.doc).blocks;
     expect(blocks.map((b) => b.type)).toEqual(["core/paragraph", "core/heading", "core/paragraph"]);
     expect(blocks.map((b) => b.attrs?.text)).toEqual(["一", "二", "三"]);
+    expect(blocks[0]!.bindings).toBeUndefined();
+    expect(blocks[0]!.attrs?.metadata).toEqual({ categories: ["contact"] });
+    expect(blocks[0]!.attrs?.wpBindingDeclarations).toBeUndefined();
     expect(said).toContain("已脱离同步，换成了 2 个区块");
     expect(undo(canvas.view.state, canvas.view.dispatch)).toBe(true);
     expect(types()).toEqual(["core/pattern-ref", "core/paragraph"]);
@@ -446,7 +466,8 @@ describe("区块工具栏", () => {
     expect(docToTree(canvas.codec, canvas.view.state.doc).blocks).toEqual(blocks);
     // 读回原文时换了引用，旧请求不能拆分新目标。
     let resolveLate!: (tree: BlockTree) => void;
-    const lateService = fakePatternService();
+    const lateService = fakePatternService({ items: [patternInfo({ name: "user/12", title: "页脚", id: 12, source: "user", canEdit: true })] });
+    await lateService.list();
     const lateRead = vi.spyOn(lateService, "read").mockImplementation(() => new Promise(resolve => { resolveLate = resolve; }));
     const late = await setup(c => c.view.dispatch(c.view.state.tr.setSelection(NodeSelection.create(c.view.state.doc, 0))), lateService,
       { tree: { v: 1, blocks: [{ id: "late-pattern", type: "core/pattern-ref", attrs: { ref: 12 } }] } });

@@ -16,7 +16,7 @@ import { bindingControl, stageBindingValue } from "../bindings/control";
 import { BEFORE_BODY_HISTORY } from "../bindings/field-edits";
 import { NodeSelection, type Command } from "prosemirror-state";
 import { closeHistory } from "prosemirror-history";
-import { useContext, useLayoutEffect, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MenuEntry, MenuGroup } from "../app/components/DropdownMenu";
 import { blockTarget, setBlockAttrs, type BlockTarget } from "../canvas/blocks";
 import { isPatternInstance } from "../canvas/editing-mode";
@@ -880,6 +880,7 @@ function ButtonsSegment(props: SegmentProps) {
 function PatternRefSegment(props: SegmentProps) {
   const { store, target, announce } = props;
   const [confirming, setConfirming] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
   const ref = target.node.attrs.ref;
   useLayoutEffect(() => { setConfirming(false); }, [store, target.node.attrs.id, ref]);
   // 原文入口仅信任真实列表条目的服务端对象级授权。
@@ -890,10 +891,13 @@ function PatternRefSegment(props: SegmentProps) {
     {pattern?.canEdit === true && <ToolbarButton label={__("Segments.EditOriginalPattern")} href={patternEditUrl(ref)} target="_blank">{__("Segments.EditOriginalPattern")}</ToolbarButton>}
     {hasPatternContent(target.node.attrs.content) && <TextButton label={__("Common.Reset")}
       onClick={() => props.run(setPatternInstanceContent(target.pos, {}, true))} />}
-    <TextButton label={__("Segments.Detach")} disabled={!canDetachPattern(store, target.pos)}
-      onClick={() => setConfirming(true)} />
+    {pattern?.canEdit === true && <TextButton label={__("Segments.Detach")} disabled={!canDetachPattern(store, target.pos)}
+      haspopup="dialog" onClick={event => {
+        opener.current = event.currentTarget;
+        setConfirming(true);
+      }} />}
     {confirming && <DetachPatternDialog key={`${String(target.node.attrs.id)}:${ref}`} store={store}
-      id={target.node.attrs.id} ref={ref} pos={target.pos} announce={announce} onClose={() => setConfirming(false)} />}
+      id={target.node.attrs.id} ref={ref} pos={target.pos} announce={announce} opener={opener.current} onClose={() => setConfirming(false)} />}
   </>;
 }
 

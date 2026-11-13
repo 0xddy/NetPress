@@ -29,7 +29,7 @@ export function TextButton(props: {
   readonly label: string;
   readonly disabled?: boolean | undefined;
   readonly haspopup?: "dialog" | "menu" | undefined;
-  readonly onClick: () => void;
+  readonly onClick: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => void;
 }) {
   return (
     <ToolbarButton

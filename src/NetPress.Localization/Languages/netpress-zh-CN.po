@@ -25920,7 +25920,11 @@ msgstr "拆分区块样板？"
 
 #: client/editor/src/patterns/DetachPatternDialog.tsx
 msgid "Pattern.DetachHelp"
-msgstr "拆分后，这些区块将不再与原始区块样板同步。"
+msgstr "拆分后，这些区块可独立编辑。对原样板的后续修改将不再应用到这里。"
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachEmpty"
+msgstr "已拆分空样板。"
 
 #: client/editor/src/patterns/DetachPatternDialog.tsx
 msgid "Pattern.DetachConfirm"

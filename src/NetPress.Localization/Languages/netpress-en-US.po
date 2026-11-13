@@ -25920,7 +25920,11 @@ msgstr "Detach pattern?"
 
 #: client/editor/src/patterns/DetachPatternDialog.tsx
 msgid "Pattern.DetachHelp"
-msgstr "These blocks will no longer be synced with the original pattern."
+msgstr "The blocks will be separated from the original pattern and will be fully editable. Future changes to the pattern will not apply here."
+
+#: client/editor/src/patterns/DetachPatternDialog.tsx
+msgid "Pattern.DetachEmpty"
+msgstr "Detached the empty pattern."
 
 #: client/editor/src/patterns/DetachPatternDialog.tsx
 msgid "Pattern.DetachConfirm"
