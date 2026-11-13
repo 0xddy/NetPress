@@ -169,6 +169,12 @@
   background: transparent;
 }
 .is-directory [data-np-template-results="grid"] .pg-template-workspace__thumbnail { aspect-ratio: 1; }
+.is-directory .pg-template-workspace__thumbnail { padding: 0; background: #fff; }
+.is-directory .pg-template-workspace__thumbnail > span { padding: 8px; }
+.is-directory .pg-template-workspace__thumbnail > iframe {
+  inline-size: 1200px;
+  block-size: 1200px;
+}
 .is-directory .pg-template-workspace__item-main > h2 { font-size: 14px; overflow-wrap: anywhere; }
 .is-directory .pg-template-workspace__item-main > h2 a { color: inherit; text-decoration: none; }
 .is-directory .pg-template-workspace__item-main > h2 a:hover { text-decoration: underline; }

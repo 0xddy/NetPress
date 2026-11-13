@@ -47,9 +47,10 @@ export function mountTemplateActions(root, signal, visit) {
   }
 
   if (returnFocus) {
-    const path = returnFocus.path;
+    const { path, message } = returnFocus;
     returnFocus = undefined;
     focusRow(path);
+    if (message) window.npui?.toast({ tone: 'success', text: message });
   }
 
   workspace.addEventListener('change', ({ target }) => {
@@ -73,7 +74,7 @@ export function mountTemplateActions(root, signal, visit) {
     const controls = trigger.dataset.templatePath ? [trigger] : selected().filter(row => row.dataset.templateSelect === kind);
     if (!controls.length) return;
     const rows = controls.map(({ dataset }) => ({
-      path: dataset.templatePath, name: dataset.templateName,
+      path: dataset.templatePath, name: dataset.templateName, origin: dataset.templateOrigin,
       entityVersion: { id: Number(dataset.templateId), version: Number(dataset.templateVersion) },
     }));
     const menu = trigger.closest('[popover]');
@@ -109,8 +110,14 @@ export function mountTemplateActions(root, signal, visit) {
     }
     const url = new URL(location.href);
     const path = url.searchParams.get('selected');
-    if (finished.kind !== 'rename' && finished.saved.includes(path)) url.searchParams.delete('selected');
-    returnFocus = { path: finished.kind === 'rename' ? finished.saved[0] : null };
+    const selected = finished.saved.find(row => row.path === path);
+    if (finished.kind === 'reset' && selected?.origin) url.searchParams.set('selected', selected.origin);
+    else if (finished.kind === 'delete' && selected) url.searchParams.delete('selected');
+    const first = finished.saved[0];
+    const message = finished.kind === 'reset' ? (finished.saved.length === 1
+      ? dialog.dataset.resetOne.replace('{0}', () => first.name)
+      : dialog.dataset.resetMany.replace('{0}', new Intl.NumberFormat(document.documentElement.lang).format(finished.saved.length))) : null;
+    returnFocus = { path: finished.kind === 'reset' ? first.origin : finished.kind === 'rename' ? first.path : null, message };
     visit(url.href, true);
   }, { signal });
 
@@ -131,9 +138,9 @@ export function mountTemplateActions(root, signal, visit) {
           body: JSON.stringify({ entityVersion, ...(rename && { title: title.value }) }),
         });
         if (!response.ok) throw Error(response.status === 409 ? dialog.dataset.conflict : dialog.dataset.error);
-        saved.push(path);
       }));
       if (signal.aborted) return;
+      saved.push(...rows.filter((_, index) => results[index].status === 'fulfilled'));
       const failures = rows.flatMap((row, index) => results[index].status === 'rejected' ? [{ row, result: results[index] }] : []);
       if (!failures.length) {
         dialog.close();

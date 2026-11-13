@@ -288,10 +288,11 @@
     @if (InSiteEditor)
     {
       <dialog class="pg-site-editor__dialog" data-template-action-dialog aria-labelledby="site-template-action-title"
-              data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value" data-error="@T["Actions.SavingFailed"].Value">
+              data-conflict="@T["ConflictDialog.ThisContentWasChangedAfterYouOpenedIt"].Value" data-error="@T["Actions.SavingFailed"].Value"
+              data-reset-one="@T["TemplateWorkspace.ResetOne", "{0}"].Value" data-reset-many="@T["TemplateWorkspace.ResetMany", "{0}"].Value">
         <form>
           <h2 id="site-template-action-title" data-template-action-heading></h2>
-          <p data-template-reset-message hidden>@T["TemplateWorkbench.ConfirmReset"].Value</p>
+          <p data-template-reset-message hidden>@T["TemplateWorkspace.ResetConfirm"].Value</p>
           <p data-template-delete-message hidden>@T["ContentRowView.PermanentlyDeletedItemsCannotBeRestored"].Value</p>
           <ul data-template-action-items hidden></ul>
           <label data-template-title-field hidden>
@@ -326,6 +327,7 @@
     private bool _showAuthor;
     private bool _showDescription;
     private readonly HashSet<string> _editable = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _emptyTemplates = new(StringComparer.Ordinal);
     private readonly Dictionary<string, VisualEntityVersion> _versions = new(StringComparer.Ordinal);
     private WorkspaceTemplate? _selected;
     private WorkspaceTemplate? _listSelection;
@@ -367,7 +369,8 @@
     private string PagePath => Id is { } id ? AdminPaths.ThemeTemplateWorkspace(id) : AdminPaths.SiteEditorTemplates;
     private bool HasListCanvas => InSiteEditor && _view == "list" && _selected is null;
     private string? SelectedListPath => ListSelection is { Length: > 0 and <= 512 } ? ListSelection : null;
-    private RenderFragment ListCanvas => @<SiteEditorDirectoryCanvas PreviewUrl="@_listPreviewUrl" EditUrl="@_listEditUrl" />;
+    private RenderFragment ListCanvas => @<SiteEditorDirectoryCanvas PreviewUrl="@_listPreviewUrl" EditUrl="@_listEditUrl"
+        EmptyMessage="@(_listSelection is { } selected && _emptyTemplates.Contains(selected.File.Path) ? T["TemplateWorkspace.EmptyTemplate"].Value : null)" />;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -376,6 +379,7 @@
         _total = 0;
         _pageCount = 1;
         _editable.Clear();
+        _emptyTemplates.Clear();
         _versions.Clear();
         _selected = null;
         _listSelection = null;
@@ -450,6 +454,8 @@
                     if (await visuals.OpenAsync(entry.File.Path, ct) is { } snapshot)
                     {
                         _editable.Add(entry.File.Path);
+                        if (snapshot.Document.Body.IsEmpty)
+                            _emptyTemplates.Add(entry.File.Path);
                         if (snapshot.Version is { } version && snapshot.Path == entry.File.Path)
                             _versions[entry.File.Path] = version;
                     }
@@ -461,9 +467,15 @@
                 if (_listSelection is { } selection)
                 {
                     var path = selection.File.Path;
-                    if (_active)
+                    if (!_editable.Contains(path) && visuals is not null && await visuals.OpenAsync(path, ct) is { } snapshot)
+                    {
+                        _editable.Add(path);
+                        if (snapshot.Document.Body.IsEmpty)
+                            _emptyTemplates.Add(path);
+                    }
+                    if (_active && !_emptyTemplates.Contains(path))
                         _listPreviewUrl = TemplateWorkspaceService.DirectoryPreviewUrl(selection);
-                    if (_editable.Contains(path) || visuals is not null && await visuals.OpenAsync(path, ct) is not null)
+                    if (_editable.Contains(path))
                         _listEditUrl = CanvasUrl(path);
                 }
                 else
@@ -484,6 +496,7 @@
 
     private bool MatchesQuery(WorkspaceTemplate entry) =>
         entry.Title.Contains(_query, StringComparison.CurrentCultureIgnoreCase) ||
+        (InSiteEditor && entry.Description?.Contains(_query, StringComparison.CurrentCultureIgnoreCase) == true) ||
         entry.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase);
 
     private string WorkspaceUrl(string? path = null, string? view = null, bool clearSearch = false, string? source = null, bool resetView = false, int? page = null, string? selection = null)
@@ -562,7 +575,11 @@
     </text>;
 
     private RenderFragment Thumbnail(WorkspaceTemplate entry) => @<div class="pg-template-workspace__thumbnail">
-      @if (_active)
+      @if (InSiteEditor && _emptyTemplates.Contains(entry.File.Path))
+      {
+        <span>@T["TemplateWorkspace.EmptyTemplate"].Value</span>
+      }
+      else if (_active)
       {
         <iframe title="@entry.Title" src="@(InSiteEditor ? TemplateWorkspaceService.DirectoryPreviewUrl(entry) : TemplateWorkspaceService.PreviewUrl(entry.File.Path))" loading="lazy" tabindex="-1"
                 sandbox="allow-same-origin" inert aria-hidden="true" data-np-template-thumbnail="@entry.File.Path"></iframe>
@@ -723,7 +740,7 @@
       @if (_versions.TryGetValue(entry.File.Path, out var version))
       {
         <input type="checkbox" class="pg-template-workspace__selection" data-template-select="@LifecycleAction(entry)"
-               data-template-path="@entry.File.Path" data-template-name="@entry.Title"
+               data-template-path="@entry.File.Path" data-template-name="@entry.Title" data-template-origin="@entry.Origin?.Path"
                data-template-id="@version.Id" data-template-version="@version.Version" aria-label="@T["SiteEditor.SelectPage", entry.Title].Value" />
       }
     </text>;
@@ -750,7 +767,8 @@
                             data-template-id="@version.Id" data-template-version="@version.Version">@T["ListView.Rename"].Value</NpDropdownItem>
           }
           <NpDropdownItem Danger="@(entry.Origin is null)" data-template-action="@LifecycleAction(entry)" data-template-path="@path"
-                          data-template-name="@entry.Title" data-template-id="@version.Id" data-template-version="@version.Version">
+                          data-template-name="@entry.Title" data-template-origin="@entry.Origin?.Path"
+                          data-template-id="@version.Id" data-template-version="@version.Version">
             @T[entry.Origin is null ? "Common.Delete" : "Common.Reset"].Value
           </NpDropdownItem>
         }

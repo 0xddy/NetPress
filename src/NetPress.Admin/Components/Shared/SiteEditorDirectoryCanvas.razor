@@ -7,7 +7,7 @@
     </template>
     @if (PreviewUrl is null)
     {
-      <p class="pg-site-editor__canvas-empty">@T["TemplateWorkspace.NoSample"].Value</p>
+      <p class="pg-site-editor__canvas-empty">@(EmptyMessage ?? T["TemplateWorkspace.NoSample"].Value)</p>
     }
     @if (EditUrl is { } edit)
     {
@@ -22,4 +22,5 @@
     [Parameter] public string? PreviewUrl { get; set; }
     [Parameter] public string? EditUrl { get; set; }
     [Parameter] public string? EditLabel { get; set; }
+    [Parameter] public string? EmptyMessage { get; set; }
 }

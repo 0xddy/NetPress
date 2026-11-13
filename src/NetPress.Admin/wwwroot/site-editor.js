@@ -63,40 +63,41 @@ function handleMenuKey(event, menu) {
   items[next].focus();
 }
 
-function mountPatternThumbnails(root, signal) {
-  const workspace = root.querySelector('[data-np-pattern-workspace]');
+function mountScaledThumbnails(root, signal, workspaceSelector, thumbnailSelector, frameSelector, viewportFor, fitHeight = false) {
+  const workspace = root.querySelector(workspaceSelector);
   if (!workspace || !window.ResizeObserver) return;
-  const observed = new Set();
+  const observed = new Map();
   const resize = new ResizeObserver(entries => {
     for (const { target, contentRect } of entries) {
-      const frame = target.querySelector('iframe[data-pattern-viewport]');
-      if (!frame || !contentRect.width) continue;
-      const viewport = Number(frame.dataset.patternViewport);
-      frame.style.width = `${viewport}px`;
-      frame.style.height = `${viewport}px`;
-      frame.style.transform = `scale(${contentRect.width / viewport})`;
+      const frame = observed.get(target);
+      if (frame && contentRect.width > 0) {
+        const viewport = viewportFor(frame);
+        frame.style.width = `${viewport}px`;
+        frame.style.height = `${fitHeight ? Math.ceil(contentRect.height * viewport / contentRect.width) : viewport}px`;
+        frame.style.transform = `scale(${contentRect.width / viewport})`;
+      }
     }
   });
-  function observeThumbnails() {
-    const thumbnails = new Set(workspace.querySelectorAll('[data-pattern-thumbnail]'));
-    for (const previous of observed) {
-      if (!thumbnails.has(previous)) {
-        resize.unobserve(previous);
-        observed.delete(previous);
-      }
+  function observe() {
+    const current = new Set(workspace.querySelectorAll(thumbnailSelector));
+    for (const element of observed.keys()) {
+      if (current.has(element)) continue;
+      resize.unobserve(element);
+      observed.delete(element);
     }
-    for (const thumbnail of thumbnails) {
-      if (!observed.has(thumbnail)) {
-        resize.observe(thumbnail);
-        observed.add(thumbnail);
-      }
+    for (const element of current) {
+      const frame = element.querySelector(frameSelector);
+      if (!frame || observed.get(element) === frame) continue;
+      if (observed.has(element)) resize.unobserve(element);
+      observed.set(element, frame);
+      resize.observe(element);
     }
   }
-  const changed = new MutationObserver(observeThumbnails);
-  changed.observe(workspace, { childList: true, subtree: true });
-  observeThumbnails();
+  const mutations = new MutationObserver(observe);
+  mutations.observe(workspace, { childList: true, subtree: true });
+  observe();
   signal.addEventListener('abort', () => {
-    changed.disconnect();
+    mutations.disconnect();
     resize.disconnect();
   }, { once: true });
 }
@@ -247,6 +248,8 @@ export default function mount(root) {
   mountDirectoryCanvas(root, signal);
   mountDirectoryView(root, signal, remember);
   mountTemplateActions(root, signal, visit);
+  mountScaledThumbnails(root, signal, '[data-np-template-workspace]', '.pg-template-workspace__thumbnail:has(iframe[data-np-template-thumbnail])',
+    'iframe[data-np-template-thumbnail]', () => 1200, true);
   root.addEventListener('click', event => {
     const choice = event.target.closest('[data-directory-layout] a, [data-pattern-layout-options] a');
     if (!choice || !isPlainClick(event)) return;
@@ -262,7 +265,8 @@ export default function mount(root) {
   }, { signal });
   if (root.matches('[data-site-directory]')) {
     if (root.querySelector('[data-np-pattern-workspace]')) {
-      mountPatternThumbnails(root, signal);
+      mountScaledThumbnails(root, signal, '[data-np-pattern-workspace]', '[data-pattern-thumbnail]',
+        'iframe[data-pattern-viewport]', frame => Number(frame.dataset.patternViewport));
       mountPatternSelection(root, signal, visit);
       mountPatternCategoryPickers(root, signal);
     }
