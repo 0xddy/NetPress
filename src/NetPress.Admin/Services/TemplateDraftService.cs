@@ -31,14 +31,17 @@ internal sealed record TemplateDraftRequest(string Kind, string? Title, long? Ta
 internal sealed record TemplateDraftKind(string Key, string Name, string LabelKey, string Starter, string? Taxonomy = null, string? Title = null)
 {
     internal string? ContentType { get; init; }
+    internal bool CustomTaxonomy { get; init; }
     internal bool GeneralAvailable { get; init; } = true;
     internal bool HasTargets { get; init; } = true;
     internal bool Scoped => (Key == "author" || Taxonomy is not null || ContentType is not null) && HasTargets;
+    internal bool LiveSearch => ContentType is not null || CustomTaxonomy;
 }
 internal sealed record TemplateDraftTarget(long Id, string Label, string? Permalink = null);
 
 internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore terms, IUserDirectory users, IStringLocalizer translator,
-    IContentTypeRegistry types, IStringLocalizerFactory localizers, IContentStore content, IPermalinkRouter router, IVisualTemplateStore? visuals = null)
+    IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IStringLocalizerFactory localizers, IContentStore content, IPermalinkRouter router,
+    IVisualTemplateStore? visuals = null)
 {
     internal const int MaximumCustomTitleLength = 120;
     private static IReadOnlyList<TemplateDraftKind> StandardKinds { get; } =
@@ -69,8 +72,21 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
             if (available || hasTargets)
                 singles.Add(kind with { GeneralAvailable = available, HasTargets = hasTargets });
         }
-        return [.. StandardKinds.Take(StandardKinds.Count - 1), .. archives, .. singles, StandardKinds[^1]];
+        var termArchives = new List<TemplateDraftKind>();
+        foreach (var taxonomy in taxonomies.All.Where(CanCreateTaxonomy))
+        {
+            var kind = TaxonomyKind(taxonomy);
+            var available = GeneralAvailable(kind, existing);
+            var hasTargets = (await TaxonomyTargetsAsync(kind, null, existing, 1, ct)).Count > 0;
+            if (available || hasTargets)
+                termArchives.Add(kind with { GeneralAvailable = available, HasTargets = hasTargets });
+        }
+        return [.. StandardKinds.Take(StandardKinds.Count - 1), .. archives, .. singles,
+            .. termArchives.OrderBy(static kind => kind.Title, StringComparer.CurrentCultureIgnoreCase), StandardKinds[^1]];
     }
+
+    private static bool CanCreateTaxonomy(TaxonomyDefinition taxonomy) =>
+        taxonomy.IsPublic && taxonomy.Archive is not null && taxonomy.Name is not ("category" or "tag" or PostFormats.Taxonomy);
 
     private static bool CanCreateSingle(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.Name != "attachment";
 
@@ -90,12 +106,20 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         return new(key, name, "", type.Name == "page" ? "single-page" : "single", Title: title) { ContentType = type.Name };
     }
 
+    private TemplateDraftKind TaxonomyKind(TaxonomyDefinition taxonomy)
+    {
+        var name = "taxonomy-" + taxonomy.Name;
+        return new(name, name, "", "archive", taxonomy.Name, TaxonomyTitle(taxonomy, localizers)) { CustomTaxonomy = true };
+    }
+
     private TemplateDraftKind? FindKind(string key)
     {
         if (key.StartsWith("archive-", StringComparison.Ordinal) && types.Find(key["archive-".Length..]) is { } archive && CanCreateArchive(archive))
             return ArchiveKind(archive);
         if (key.StartsWith("single-", StringComparison.Ordinal) && types.Find(key["single-".Length..]) is { } single && CanCreateSingle(single))
             return SingleKind(single);
+        if (key.StartsWith("taxonomy-", StringComparison.Ordinal) && taxonomies.Find(key["taxonomy-".Length..]) is { } taxonomy && CanCreateTaxonomy(taxonomy))
+            return TaxonomyKind(taxonomy);
         return StandardKinds.FirstOrDefault(kind => kind.Key == key);
     }
 
@@ -104,6 +128,9 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
 
     internal static string SingleTitle(ContentTypeDefinition type, IStringLocalizer translator, IStringLocalizerFactory localizers)
         => translator["TemplateWorkspace.SingleItem", ItemLabel(type, localizers)].Value;
+
+    internal static string TaxonomyTitle(TaxonomyDefinition taxonomy, IStringLocalizerFactory localizers) =>
+        localizers.Create(taxonomy.PluginId, string.Empty)[string.IsNullOrEmpty(taxonomy.ItemLabel) ? taxonomy.Label : taxonomy.ItemLabel].Value;
 
     private static string ItemLabel(ContentTypeDefinition type, IStringLocalizerFactory localizers)
     {
@@ -114,6 +141,8 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
     {
         if (kind.ContentType is not null)
             return await ContentTargetsAsync(kind, search, await ExistingAsync(theme, ct), string.IsNullOrEmpty(search) ? 10 : 20, ct);
+        if (kind.CustomTaxonomy)
+            return await TaxonomyTargetsAsync(kind, search, await ExistingAsync(theme, ct), string.IsNullOrEmpty(search) ? 10 : 20, ct);
         if (kind.Key == "author")
         {
             var result = await users.QueryAsync(new UserQuery { PublicNameSearch = search, PageSize = 200 }, ct);
@@ -134,11 +163,47 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         !existing.Contains(kind.Name) && (kind.ContentType != "page" || !existing.Contains("single-page"));
 
     private static bool CanTarget(TemplateDraftKind kind, Content item, HashSet<string> existing) =>
-        item.Type == kind.ContentType && item.IsPublished && Slugs.IsValid(item.Slug) && !item.Slug.Contains("..", StringComparison.Ordinal) &&
-        kind.Name.Length + item.Slug.Length + "templates/-.json".Length <= 240 &&
-        !existing.Contains(kind.Name + "-" + item.Slug) &&
+        item.Type == kind.ContentType && item.IsPublished && TargetPathAvailable(kind, item.Slug, existing) &&
         (item.Type != "page" || !existing.Contains("single-page-" + item.Slug) &&
             !existing.Contains("page-" + item.Id.ToString(CultureInfo.InvariantCulture)));
+
+    private static bool TargetPathAvailable(TemplateDraftKind kind, string slug, HashSet<string> existing) =>
+        Slugs.IsValid(slug) && !slug.Contains("..", StringComparison.Ordinal) &&
+        kind.Name.Length + slug.Length + "templates/-.json".Length <= 240 &&
+        !existing.Contains(kind.Name + "-" + slug);
+
+    private static bool CanTarget(TemplateDraftKind kind, Term term, HashSet<string> existing) =>
+        term.Taxonomy == kind.Taxonomy && TargetPathAvailable(kind, term.Slug, existing) &&
+        !existing.Contains(kind.Name + "-" + term.Id.ToString(CultureInfo.InvariantCulture));
+
+    private async Task<IReadOnlyList<TemplateDraftTarget>> TaxonomyTargetsAsync(TemplateDraftKind kind, string? search,
+        HashSet<string> existing, int limit, CancellationToken ct)
+    {
+        var query = new TermQuery
+        {
+            Taxonomy = kind.Taxonomy,
+            Search = search,
+            Order = string.IsNullOrEmpty(search) ? TermOrder.Count : TermOrder.Name,
+            PageSize = 20,
+        };
+        var targets = new List<TemplateDraftTarget>();
+        while (true)
+        {
+            var page = await terms.QueryAsync(query, ct);
+            foreach (var term in page.Items)
+            {
+                if (CanTarget(kind, term, existing) && router.TermArchiveFor(term.Taxonomy, term.Slug) is { } url)
+                {
+                    targets.Add(new(term.Id, term.Name, url));
+                    if (targets.Count == limit)
+                        return targets;
+                }
+            }
+            if (page.Page >= page.TotalPages || page.Items.Count == 0)
+                return targets;
+            query = query with { Page = query.Page + 1 };
+        }
+    }
 
     private async Task<IReadOnlyList<TemplateDraftTarget>> ContentTargetsAsync(TemplateDraftKind kind, string? search,
         HashSet<string> existing, int limit, CancellationToken ct)
@@ -200,8 +265,9 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
         else if (request.Target is { } id)
         {
             var target = kind.Key == "author" && await users.GetAsync(id, ct) is { } author ? (Slug: author.Slug, Label: author.DisplayName) :
-                kind.Taxonomy is { } taxonomy && await terms.GetAsync(id, ct) is { } term && term.Taxonomy == taxonomy ? (Slug: term.Slug, Label: term.Name) : default;
-            if (target.Slug is not { Length: > 0 and <= 190 } key || key.Contains("..", StringComparison.Ordinal) || !Slugs.IsValid(key))
+                kind.Taxonomy is { } taxonomy && await terms.GetAsync(id, ct) is { } term && taxonomy == term.Taxonomy && (!kind.CustomTaxonomy || CanTarget(kind, term, existing))
+                    ? (Slug: term.Slug, Label: term.Name) : default;
+            if (target.Slug is not { Length: > 0 } key || !TargetPathAvailable(kind, key, existing))
                 return null;
             name += "-" + key;
             title += " — " + target.Label;
@@ -211,7 +277,7 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
             return null;
         var prefix = "templates/" + name;
 
-        var starter = request.Starter ? await visuals.OpenAsync("templates/" + kind.Starter + ".liquid", ct) : null;
+        var starter = request.Starter ? await StarterAsync(kind, request.Target, ct) : null;
         var document = (starter?.Document ?? new VisualTemplateDocument(new BlockTree()) { Frame = theme == "twentytwentyfive" ? theme : null }) with
         {
             Title = title.Length > 200 ? title[..200] : title,
@@ -220,6 +286,18 @@ internal sealed class TemplateDraftService(IThemeFileCatalog files, ITermStore t
             ContentTypes = kind.Key == "custom" ? ["post", "page"] : [],
         };
         return new(prefix + ".json", document, null);
+    }
+
+    private async Task<VisualTemplateSnapshot?> StarterAsync(TemplateDraftKind kind, long? target, CancellationToken ct)
+    {
+        if (kind.CustomTaxonomy)
+        {
+            if (target is not null && await visuals!.OpenAsync("templates/" + kind.Name + ".liquid", ct) is { } general)
+                return general;
+            if (await visuals!.OpenAsync("templates/taxonomy.liquid", ct) is { } taxonomy)
+                return taxonomy;
+        }
+        return await visuals!.OpenAsync("templates/" + kind.Starter + ".liquid", ct);
     }
 
     /// <summary>从内容编辑器立即发布一个可复用模板，内容分配留给当前草稿保存。</summary>

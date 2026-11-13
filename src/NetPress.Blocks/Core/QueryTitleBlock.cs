@@ -83,7 +83,17 @@ public sealed class QueryTitleBlock : BlockRenderer
             {
                 label = Translate(context, taxonomy.PluginId, string.IsNullOrEmpty(taxonomy.ItemLabel) ? taxonomy.Label : taxonomy.ItemLabel);
                 if (key.Length > taxonomy.Name.Length + 1 && context.Services.GetService<ITermStore>() is { } terms)
-                    name = (await terms.FindAsync(taxonomy.Name, key[(taxonomy.Name.Length + 1)..], context.CancellationToken).ConfigureAwait(false))?.Name;
+                {
+                    var target = key[(taxonomy.Name.Length + 1)..];
+                    var term = await terms.FindAsync(taxonomy.Name, target, context.CancellationToken).ConfigureAwait(false);
+                    if (term is null && taxonomy.Name is not ("category" or "tag" or PostFormats.Taxonomy) &&
+                        long.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
+                        await terms.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is { } byId && byId.Taxonomy == taxonomy.Name)
+                    {
+                        term = byId;
+                    }
+                    name = term?.Name;
+                }
             }
         }
         if (string.IsNullOrEmpty(label))

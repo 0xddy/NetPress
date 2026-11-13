@@ -45,7 +45,7 @@
         case "targets":
           <p>@T["TemplateWorkbench.TargetDescription"].Value</p>
           <form method="get" action="@CreatePath" class="pg-template-create__form" data-np-template-step
-                data-np-template-live-search="@(_kind?.ContentType is null ? null : "")">
+                data-np-template-live-search="@(_kind?.LiveSearch == true ? "" : null)">
             @WizardFields(_kind!.Key, "targets")
             <NpInput Id="np-template-draft-search" Name="targetSearch" Label="@T["Common.Search"].Value" Value="@_search" />
             <NpButton Type="submit">@T["Common.Search"].Value</NpButton>

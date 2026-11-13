@@ -18,10 +18,14 @@ internal sealed record WorkspaceTemplate(ThemeFile File, string Name, string Tit
     internal string? AuthorName { get; init; }
     internal string? SingleType { get; init; }
     internal string? SingleTarget { get; init; }
+    internal string? CustomTaxonomy { get; init; }
+    internal string? TermTarget { get; init; }
+    internal IReadOnlySet<string>? TaxonomyTemplates { get; init; }
     internal bool UseSingleCanvasExamples => SingleType is not null;
     internal bool StockDirectoryExamples { get; init; }
     internal bool DirectoryUsesExamples => RequiresAssignment || StockDirectoryExamples;
-    internal bool RequiresAssignment => SingleType is null && SampleKind is not (null or "index" or "home" or "archive" or "type-archive" or "post-format" or "404" or "category" or "tag" or "date" or "author" or "search") &&
+    internal bool RequiresAssignment => SingleType is null && CustomTaxonomy is null &&
+        SampleKind is not (null or "index" or "home" or "archive" or "type-archive" or "post-format" or "404" or "category" or "tag" or "date" or "author" or "search") &&
         Name is not ("single" or "single-post" or "single-page" or "page");
 }
 
@@ -32,6 +36,7 @@ internal sealed class TemplateWorkspaceService(
     IPermalinkRouter router,
     IStringLocalizer translator,
     IContentTypeRegistry types,
+    ITaxonomyRegistry taxonomies,
     IStringLocalizerFactory localizers,
     ISiteOptions? options = null,
     IVisualTemplateSource? visuals = null,
@@ -55,12 +60,15 @@ internal sealed class TemplateWorkspaceService(
             return null;
 
         var available = (await files.ListAsync(theme, ct)).Where(IsPageTemplate).ToDictionary(file => file.Path, StringComparer.Ordinal);
+        var names = available.Keys.Select(static path => Path.GetFileNameWithoutExtension(path)).ToHashSet(StringComparer.Ordinal);
         var entries = new List<WorkspaceTemplate>();
         var authors = new Dictionary<long, User?>();
         foreach (var file in available.Values)
         {
             var origin = await FindOriginAsync(theme, file, available, ct);
             var entry = Describe(file, manifest) with { Origin = origin };
+            if (entry.CustomTaxonomy is not null && entry.TermTarget is null)
+                entry = entry with { TaxonomyTemplates = names };
             if (file.Path.EndsWith(".json", StringComparison.Ordinal) && visuals is not null && admin?.Descriptor.Theme == theme &&
                 await visuals.ReadAsync(file.Path, ct) is { } document)
             {
@@ -129,6 +137,11 @@ internal sealed class TemplateWorkspaceService(
                 return null;
             }
             return SampleRoute(url);
+        }
+        if (template.CustomTaxonomy is { } taxonomy && terms is not null)
+        {
+            var term = await TaxonomySampleAsync(template, taxonomy, terms, ct);
+            return term is not null && router.TermArchiveFor(taxonomy, term.Slug) is { } url ? SampleRoute(url) : null;
         }
         if (kind == "404")
             return ("/.np-template-preview-missing", QueryString.Empty, null);
@@ -211,6 +224,38 @@ internal sealed class TemplateWorkspaceService(
             : (PathString.FromUriComponent(url[..separator]), QueryString.FromUriComponent(url[separator..]), sample);
     }
 
+    private static async Task<Term?> TaxonomySampleAsync(WorkspaceTemplate template, string taxonomy, ITermStore terms, CancellationToken ct)
+    {
+        if (template.TermTarget is { } target)
+        {
+            var term = await terms.FindAsync(taxonomy, target, ct);
+            if (term is not null)
+                return term;
+            return long.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
+                await terms.GetAsync(id, ct) is { } byId && byId.Taxonomy == taxonomy ? byId : null;
+        }
+
+        var query = new TermQuery { Taxonomy = taxonomy, Order = TermOrder.CountDescending, PageSize = 20 };
+        Term? fallback = null;
+        while (true)
+        {
+            var page = await terms.QueryAsync(query, ct);
+            fallback ??= page.Items is [var first, ..] ? first : null;
+            foreach (var term in page.Items)
+            {
+                if (template.TaxonomyTemplates is not { } names ||
+                    !names.Contains(template.Name + "-" + term.Slug) &&
+                    !names.Contains(template.Name + "-" + term.Id.ToString(CultureInfo.InvariantCulture)))
+                {
+                    return term;
+                }
+            }
+            if (page.Page >= page.TotalPages || page.Items.Count == 0)
+                return fallback;
+            query = query with { Page = query.Page + 1 };
+        }
+    }
+
     private static bool IsPageTemplate(ThemeFile file) =>
         file.Path.StartsWith(Prefix, StringComparison.Ordinal) && !file.Path.AsSpan(Prefix.Length).Contains('/') &&
         (file.Path.EndsWith(".liquid", StringComparison.Ordinal) || file.Path.EndsWith(".json", StringComparison.Ordinal));
@@ -222,6 +267,7 @@ internal sealed class TemplateWorkspaceService(
         var typeArchive = name.StartsWith("archive-", StringComparison.Ordinal)
             && types.Find(name["archive-".Length..]) is { IsPublic: true, Archive: not null } type && type.Name != "post" ? type : null;
         var (singleType, target) = declared is null ? SingleScope(name) : (null, null);
+        var (taxonomy, termTarget) = declared is null ? TaxonomyScope(name) : (null, null);
         var format = PostFormatTerm(name);
         var (label, kind) = name switch
         {
@@ -243,6 +289,7 @@ internal sealed class TemplateWorkspaceService(
             _ when name.StartsWith("taxonomy-tag-", StringComparison.Ordinal) => (null, "tag"),
             _ when typeArchive is not null => (null, "type-archive"),
             _ when format is not null => (null, "post-format"),
+            _ when taxonomy is not null => (null, "custom-taxonomy"),
             _ when singleType is not null => (null, singleType.Name),
             _ => (null, declared is null ? null : declared.For.FirstOrDefault(static type => type == "page") ?? (declared.For.Count > 0 ? declared.For[0] : "page")),
         };
@@ -250,6 +297,7 @@ internal sealed class TemplateWorkspaceService(
             ? themeTranslations?.Find(manifest.Id, custom) ?? translator[custom].Value
             : typeArchive is not null ? TemplateDraftService.ArchiveTitle(typeArchive, translator, localizers)
             : format is not null ? translator["TemplateWorkspace.FormatArchive", PostFormats.Label(PostFormats.FromSlug(format), translator)].Value
+            : taxonomy is not null && termTarget is null ? TemplateDraftService.TaxonomyTitle(taxonomy, localizers)
             : label is null && target is null && singleType is not null ? TemplateDraftService.SingleTitle(singleType, translator, localizers)
             : label is null ? name : translator[label].Value;
         var description = name switch
@@ -272,9 +320,23 @@ internal sealed class TemplateWorkspaceService(
         {
             SingleType = singleType?.Name,
             SingleTarget = target,
+            CustomTaxonomy = taxonomy?.Name,
+            TermTarget = termTarget,
             StockDirectoryExamples = manifest.Id == "twentytwentyfive" &&
                 name is "archive" or "search" or "page" or "single" or "home" or "404" or "index" or "page-no-title",
         };
+    }
+
+    private (TaxonomyDefinition? Taxonomy, string? Term) TaxonomyScope(string name)
+    {
+        const string prefix = "taxonomy-";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+            return (null, null);
+        var key = name[prefix.Length..];
+        var taxonomy = taxonomies.All.Where(item => item.IsPublic && item.Archive is not null &&
+            item.Name is not ("category" or "tag" or PostFormats.Taxonomy) &&
+            (key == item.Name || key.StartsWith(item.Name + "-", StringComparison.Ordinal))).MaxBy(static item => item.Name.Length);
+        return taxonomy is null ? (null, null) : (taxonomy, key.Length > taxonomy.Name.Length ? key[(taxonomy.Name.Length + 1)..] : null);
     }
 
     private (ContentTypeDefinition? Type, string? Target) SingleScope(string name)

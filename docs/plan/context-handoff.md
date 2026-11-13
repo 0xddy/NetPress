@@ -2,6 +2,8 @@
 
 ## 当前入口
 
+- TT5-W192 基准 `9c39376c`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5486。核读原版选择器、REST、Query Loop、归档标题与模板层级。补齐公开自定义分类法通用与指定术语创建、即时搜索、样例目录及 ID 层级。两宽 6 对画布、6 对匿名请求、6 次目录预览、两站 6 次创建、3 次即时搜索和 6 项边界。原版连字符分类法的画布标题为通用示例，本站保留实际术语名。证据 `w192-freeze.json`、`w192-verification.json`，台账 `#custom-taxonomy-template-archives`。接续核对模板目录的预览、说明、来源及复位，覆盖空模板、自建模板和修改后的主题模板。读安装版 `edit-site.js:57917–58025` 的预览及字段、`editor.js:27828–28009` 的复位行为，再对照本站 `TemplateWorkspacePage.razor` 与 `TemplateWorkspacePreviewPipeline.cs`。
+
 - TT5-W191 基准 `af7a3c36`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5485。核读原版新旧创建菜单、实际排除已用目标的旧版选择器与单篇层级。先冻结文章、页面、活动的缺口，再补齐作用范围、即时查找、模板画布和访客选取。两宽 12 对画布、24 对匿名访问、12 次目录预览、两站 12 次真实创建、本站 4 次即时搜索与 7 项边界。NetPress 在画布保存时创建，原版在选择器提交时创建。临时插件、内容、模板已回收。证据 `w191-freeze.json`、`w191-verification.json`，台账 `#single-template-creation-and-routing`。接续可从安装版 `edit-site.js:56935–57060,58677–58798`、`template.php` 的 taxonomy 层级及本站 `TemplateDraftService.cs` 核对公开自定义分类法的通用／具体术语模板，复用 Events 与活动分类法。先取真实选择、编辑、访客和无目标回退基线。
 
 - TT5-W190 基准 `147de358`。Docker WordPress 7.1.3／二〇二五 1.5 在 8096，本站 5484。核读安装版创建菜单、Query/PostTemplate、Query Title、REST 文章形式和模板层级。先冻结活动、图库、音频三个归档的创建、画布、目录和访客差异，再集中修复。两宽 6 对画布、6 对匿名访问、6 次目录预览、4 次朴素链接检查和 4 次创建后重开。兼容文章形式的原版下划线模板名，原版该分类法未公开 REST 新建菜单。临时插件、文章、模板已回收。G 盘 `w190-freeze.json`、`w190-verification.json`，台账 `#typed-and-format-template-archives`。接续可从原版 `edit-site.js:56803–56933` 和本站 `TemplateDraftService.cs` 核对单篇模板按内容类型及单个实体创建，复用 W41、W173 的单篇画布上下文，先对照真实创建、保存、匿名模板回退及目录。

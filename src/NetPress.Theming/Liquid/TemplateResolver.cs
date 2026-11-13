@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Extensions.FileProviders;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Media;
 using NetPress.Rendering;
@@ -50,6 +51,8 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Archive => ["archive", "index"],
             RouteKind.TermArchive when request.Term is { Taxonomy: PostFormats.Taxonomy } format =>
                 [$"taxonomy-{PostFormats.Taxonomy}-{format.Slug}", $"taxonomy-post_format-{format.Slug}", $"taxonomy-{PostFormats.Taxonomy}", "taxonomy-post_format", "taxonomy", "archive", "index"],
+            RouteKind.TermArchive when request.Term is { Taxonomy: not ("category" or "tag") } custom =>
+                TaxonomyCandidates(custom),
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],
             RouteKind.AuthorArchive when request.Author is { } author => [$"author-{author.Slug}", "author", "archive", "index"],
             RouteKind.DateArchive => ["date", "archive", "index"],
@@ -57,6 +60,14 @@ public sealed class TemplateResolver(IFileProvider files)
             RouteKind.Custom when request.Route.Template is { } template => [template, "page", "index"],
             _ => ["index"],
         };
+    }
+
+    private static IReadOnlyList<string> TaxonomyCandidates(Term term)
+    {
+        var prefix = "taxonomy-" + term.Taxonomy;
+        var id = term.Id.ToString(CultureInfo.InvariantCulture);
+        return term.Slug == id ? [prefix + "-" + term.Slug, prefix, "taxonomy", "archive", "index"]
+            : [prefix + "-" + term.Slug, prefix + "-" + id, prefix, "taxonomy", "archive", "index"];
     }
 
     internal static IReadOnlyList<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment = null, bool privacyPolicy = false,
