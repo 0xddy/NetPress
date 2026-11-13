@@ -3806,7 +3806,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/TemplateAssignmentDialog.tsx:49
 #: client/editor/src/canvas/views/QueryDesignChoices.tsx:58
 #: client/editor/src/canvas/views/comment-template.ts:147
-#: client/editor/src/canvas/views/query.ts:145
+#: client/editor/src/canvas/views/query.ts:161
 #: client/editor/src/inserter/InserterLibrary.tsx:466
 #: client/editor/src/inserter/OpenversePanel.tsx:172
 #: client/npui/src/behaviors/menus.ts:916
@@ -7347,7 +7347,7 @@ msgid "Datepicker.YYYYMMDDHHMm"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:36
-#: client/editor/src/canvas/views/bound-rich-text.ts:34
+#: client/editor/src/canvas/views/bound-rich-text.ts:36
 #: client/editor/src/canvas/views/button.ts:31
 msgid "Decorations.ButtonText"
 msgstr ""
@@ -7398,7 +7398,7 @@ msgid "Decorations.Title"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:59
-#: client/editor/src/canvas/views/bound-rich-text.ts:39
+#: client/editor/src/canvas/views/bound-rich-text.ts:41
 #: client/editor/src/toolbar/DefaultAppender.tsx:197
 msgid "Decorations.TypeToChooseABlock"
 msgstr ""
@@ -11231,7 +11231,7 @@ msgid "ImageDialog.Cancel"
 msgstr ""
 
 #: client/editor/src/canvas/views/bindings.ts:591
-#: client/editor/src/canvas/views/bound-rich-text.ts:34
+#: client/editor/src/canvas/views/bound-rich-text.ts:36
 #: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr ""
@@ -19378,12 +19378,12 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:642
+#: client/editor/src/canvas/views/bindings.ts:643
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:322
 #: client/editor/src/canvas/views/query-total.ts:101
-#: client/editor/src/canvas/views/query.ts:118
+#: client/editor/src/canvas/views/query.ts:134
 msgid "Preview.PreviewFailed"
 msgstr ""
 
@@ -19398,12 +19398,12 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:643
+#: client/editor/src/canvas/views/bindings.ts:644
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:325
 #: client/editor/src/canvas/views/post-terms.tsx:301
-#: client/editor/src/canvas/views/query.ts:119
+#: client/editor/src/canvas/views/query.ts:135
 #: client/editor/src/canvas/views/terms-query.tsx:294
 #: client/editor/src/inserter/MediaPanel.tsx:392
 #: client/editor/src/inserter/OpenversePanel.tsx:161
@@ -25039,7 +25039,7 @@ msgstr ""
 msgid "TermsQuery.NoBrackets"
 msgstr ""
 
-#: client/editor/src/canvas/views/query.ts:145
+#: client/editor/src/canvas/views/query.ts:161
 #: src/NetPress.Blocks/Core/PostTermsBlock.cs:56
 msgid "TermsQuery.NoTerms"
 msgstr ""
@@ -27610,7 +27610,7 @@ msgstr ""
 #: client/editor/src/canvas/views/audio.ts:75
 #: client/editor/src/canvas/views/bindings.ts:121
 #: client/editor/src/canvas/views/bindings.ts:591
-#: client/editor/src/canvas/views/bound-rich-text.ts:38
+#: client/editor/src/canvas/views/bound-rich-text.ts:40
 #: client/editor/src/canvas/views/embed.ts:142
 #: client/editor/src/canvas/views/image.ts:76
 #: client/editor/src/canvas/views/video.ts:67

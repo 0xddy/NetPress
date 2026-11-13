@@ -183,6 +183,8 @@ describe("循环查询画布", () => {
       await vi.waitFor(() => expect(activeTitle()).toBe("Alpha"));
 
       change({ search: "slow" });
+      expect(host.querySelector(".npe-query-template__preview")).toBeNull();
+      expect(host.querySelector(".npe-query-template__active")?.hasAttribute("hidden")).toBe(true);
       await vi.waitFor(() => expect(delayed.length).toBeGreaterThan(0));
       expect(styles()?.textContent).toBe("ul{order:1}");
       change({ search: "none" });

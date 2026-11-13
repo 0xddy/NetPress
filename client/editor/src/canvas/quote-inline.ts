@@ -45,6 +45,8 @@ export class QuoteInlineEditor {
       readonly readText?: () => string;
       /** 绑定图注的标记来自当前文章字段，格式和写权限由字段决定。 */
       readonly readMarkup?: () => string;
+      readonly handleEnter?: (soft: boolean) => boolean;
+      readonly restoreHistoryFocus?: () => void;
       readonly editable?: () => boolean;
       readonly withoutInteractiveFormatting?: boolean;
       readonly allowedMarks?: readonly string[];
@@ -83,8 +85,12 @@ export class QuoteInlineEditor {
     });
     const parentHistory =
       (command: Command): Command =>
-      () =>
-        command(owner.state, owner.dispatch, owner);
+      () => {
+        const hadFocus = dom.ownerDocument.activeElement === dom;
+        const changed = command(owner.state, owner.dispatch, owner);
+        if (changed && hadFocus && !dom.isConnected) options?.restoreHistoryFocus?.();
+        return changed;
+      };
     const toggle = (name: string): Command => schema.marks[name] ? toggleMark(schema.marks[name]) : () => true;
     const link: Command = () => {
       if (!this.options?.withoutInteractiveFormatting) this.notify("link");
@@ -133,6 +139,7 @@ export class QuoteInlineEditor {
                 "Shift-End": fieldEdge(true, true),
               } : {}),
               Enter: (state, dispatch) => {
+                if (options?.handleEnter?.(false)) return true;
                 if (
                   this.onSplitAtEnd &&
                   state.selection.empty &&
@@ -144,6 +151,7 @@ export class QuoteInlineEditor {
                 return true;
               },
               "Shift-Enter": (state, dispatch) => {
+                if (options?.handleEnter?.(true)) return true;
                 if (plain && options?.singleLine) return true;
                 dispatch?.(state.tr.replaceSelectionWith(schema.nodes.hard_break!.create()));
                 return true;

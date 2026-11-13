@@ -20,6 +20,7 @@ export class PostTemplateView implements NodeView {
   private readonly styles = document.createElement("style");
   private node: Node;
   private key = "";
+  private queryKey = "";
   private html: string | null = null;
   private controller: AbortController | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -94,6 +95,21 @@ export class PostTemplateView implements NodeView {
     }
     const first = this.key === "";
     this.key = key;
+    const queryAttrs = [];
+    for (let current: typeof query | null = query; current; current = current.parent) {
+      queryAttrs.push(current.node.attrs);
+    }
+    const queryKey = JSON.stringify(queryAttrs);
+    if (this.queryKey !== queryKey) {
+      this.queryKey = queryKey;
+      this.html = null;
+      this.contentDOM.hidden = true;
+      for (const item of Array.from(this.list.children)) {
+        if (item !== this.contentDOM) item.remove();
+      }
+      this.notice.hidden = true;
+      this.dom.setAttribute("aria-busy", "true");
+    }
     this.controller?.abort();
     if (this.timer !== null) clearTimeout(this.timer);
     const controller = new AbortController();

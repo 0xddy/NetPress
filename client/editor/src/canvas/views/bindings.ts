@@ -613,6 +613,7 @@ class BoundBlockView implements NodeView {
     if (this.key === key) return;
     const first = this.key === "";
     this.key = key;
+    this.pendingPaint = null;
     this.controller?.abort();
     if (this.timer !== null) clearTimeout(this.timer);
     const controller = new AbortController();

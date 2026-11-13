@@ -5,8 +5,10 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { stageBindingValue, type AttributeBindingControl } from "../../bindings/control";
 import { serializeInline } from "../../serialize/inline";
+import { findById } from "../../serialize/ids";
 import { QuoteInlineEditor } from "../quote-inline";
 import { canInsertAt } from "../blocks";
+import { exitEmptyBoundListItem } from "../lists";
 import { nodeName } from "../../schema/schema";
 
 /** 就地编辑来源字段，区块正文保留解除绑定时的回退内容。 */
@@ -42,11 +44,13 @@ export class BoundRichText {
       if (pos !== undefined && owner.state.doc.nodeAt(pos) === this.node)
         owner.dispatch(owner.state.tr.setSelection(NodeSelection.create(owner.state.doc, pos)));
       this.lastInput = 0;
-    }, (previous) => this.write(previous), isCaption ? undefined : () => this.insertNext(), {
+    }, (previous) => this.write(previous), undefined, {
       attribute,
       label,
       readMarkup: () => source.read() ?? serializeInline(this.node.type.schema,
         this.node.type.name === "core_list_item" ? this.node.firstChild?.content ?? Fragment.empty : this.node.content),
+      ...(!isCaption && { handleEnter: (soft: boolean) => this.enter(soft) }),
+      restoreHistoryFocus: () => this.focusAfterMove(),
       editable: () => source.editable(),
       withoutInteractiveFormatting: isButton,
       allowMath: false,
@@ -72,22 +76,36 @@ export class BoundRichText {
     this.editor.destroy();
   }
 
-  private insertNext(): boolean {
+  private enter(soft: boolean): boolean {
     const { state } = this.owner;
     const pos = this.getPos();
     if (pos === undefined || !this.source.editable() || state.doc.nodeAt(pos) !== this.node) return true;
     const list = this.node.type.name === "core_list_item";
+    if (list && !this.node.firstChild?.content.size && this.editor.view.state.doc.content.size === 0) {
+      if (exitEmptyBoundListItem(pos)(state, this.owner.dispatch, this.owner) && this.owner.state.doc !== state.doc)
+        this.focusAfterMove();
+      return true;
+    }
+    if (soft) return false;
     const sibling = list || this.node.type.name === "core_button";
     const type = sibling ? this.node.type : state.schema.nodes[nodeName("core/paragraph")]!;
     const at = pos + this.node.nodeSize;
-    if (!canInsertAt(state, at, type)) return true;
+    if (!canInsertAt(state, at, type)) return false;
     const next = type.createAndFill();
-    if (!next) return true;
+    if (!next) return false;
     const tr = closeHistory(state.tr.insert(at, next));
     tr.setSelection(TextSelection.near(tr.doc.resolve(at + (list ? 2 : 1)), 1));
     this.owner.dispatch(tr.scrollIntoView());
     this.owner.focus();
     return true;
+  }
+
+  private focusAfterMove(): void {
+    const found = findById(this.owner.state.doc, this.node.attrs.id);
+    const moved = found ? this.owner.nodeDOM(found.pos) : null;
+    const bound = moved instanceof Element ? moved.querySelector<HTMLElement>("[data-np-bound-field]") : null;
+    if (bound?.isContentEditable) bound.focus();
+    else this.owner.focus();
   }
 
   private write(previous: Node): void {
