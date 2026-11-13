@@ -76,6 +76,7 @@ class BoundBlockView implements NodeView {
   private readonly listText?: HTMLElement;
   private node: Node;
   private key = "";
+  private querySelectionKey = "";
   private controller: AbortController | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly styles = document.createElement("style");
@@ -607,7 +608,10 @@ class BoundBlockView implements NodeView {
         : this.node;
     const raw = blockOf(this.codec, previewNode);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
-    const key = JSON.stringify([previewKey(block), querySelectionPath(query)]);
+    const selectionKey = JSON.stringify(querySelectionPath(query));
+    const switched = !!query && this.querySelectionKey !== selectionKey;
+    this.querySelectionKey = selectionKey;
+    const key = JSON.stringify([previewKey(block), selectionKey]);
     if (this.key === key) return;
     const first = this.key === "";
     this.key = key;
@@ -648,7 +652,7 @@ class BoundBlockView implements NodeView {
         },
       );
     };
-    if (first) run();
+    if (first || switched) run();
     else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
   }
 }

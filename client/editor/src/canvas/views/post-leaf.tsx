@@ -15,6 +15,7 @@ import { spacingAttrs } from "../../schema/spacing";
 import { serializeInline } from "../../serialize/inline";
 import { blockOf, type Codec } from "../../serialize/json";
 import { insertParagraph } from "../blocks";
+import { blockEditingMode } from "../editing-mode";
 import { chooseFeaturedMedia, editableFeaturedBlock } from "../featured-media";
 import { closePostTextHistory, editPostText } from "../post-text";
 import { safeAddress } from "../figure-html";
@@ -44,6 +45,7 @@ export class PostLeafView implements NodeView {
   private featuredPlaceholder: HTMLElement | undefined;
   private featuredMediaTools?: HTMLElement;
   private key = "";
+  private querySelectionKey = "";
   private controller?: AbortController;
   private timer?: ReturnType<typeof setTimeout>;
   private unsubscribe: (() => void) | undefined;
@@ -65,7 +67,8 @@ export class PostLeafView implements NodeView {
       this.slot.setAttribute("aria-label", label);
       this.editor = new QuoteInlineEditor(this.slot, view, node, () => this.focus(), () => this.write(), undefined,
         { attribute: this.attribute, label, withoutInteractiveFormatting: this.attribute === "moreText",
-          allowedMarks: ["strong", "em", "strike", "mark", ...(this.attribute === "byline" ? ["link"] : [])], allowMath: false, allowFootnotes: false });
+          allowedMarks: ["strong", "em", "strike", "mark", ...(this.attribute === "byline" ? ["link"] : [])],
+          editable: () => this.canEditSlot(), allowMath: false, allowFootnotes: false });
     }
     this.field = definition.name === "core/post-title" ? "title" : definition.name === "core/post-excerpt" ? "excerpt" : null;
     if (this.field) {
@@ -85,7 +88,10 @@ export class PostLeafView implements NodeView {
       this.unsubscribeText = context.postText?.subscribe(this.paint);
     }
     this.dom.addEventListener("click", event => {
-      if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+      if (!(event.target instanceof Element) || !event.target.closest("a")) return;
+      event.preventDefault();
+      if (this.attribute === "moreText" && this.slot.contains(event.target) && this.canEditSlot() &&
+          this.slot.ownerDocument.activeElement !== this.slot) this.editor?.view.focus();
     });
     this.body.addEventListener("mousedown", event => {
       if (event.button !== 0 || (this.slot.contains(event.target as globalThis.Node) || this.entitySlot.contains(event.target as globalThis.Node))) return;
@@ -108,9 +114,14 @@ export class PostLeafView implements NodeView {
     const live = this.live();
     if (live) this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, live.pos)).setMeta("addToHistory", false));
   }
+  private canEditSlot(): boolean {
+    const live = this.live();
+    return !!(live && this.attribute && this.view.editable && !bindingsOf(live.node)[this.attribute] &&
+      blockEditingMode(this.view.state, live.pos) !== "disabled");
+  }
   private write() {
     const live = this.live(), attribute = this.attribute;
-    if (!live || !attribute || !this.editor || !this.view.editable || bindingsOf(live.node)[attribute]) return;
+    if (!live || !attribute || !this.editor || !this.canEditSlot()) return;
     const value = serializeInline(this.editor.view.state.schema, this.editor.view.state.doc.content);
     if (value === live.node.attrs[attribute]) return;
     const tr = this.view.state.tr.setNodeAttribute(live.pos, attribute, value);
@@ -189,8 +200,8 @@ export class PostLeafView implements NodeView {
     this.dom.style.textAlign = this.node.attrs.textAlign ?? "";
     this.editor?.update(this.node);
     this.paintPrefix();
-    this.slot.hidden = !selected && !this.node.attrs[this.attribute ?? ""];
-    this.slot.setAttribute("aria-readonly", String(!this.view.editable || !!bindingsOf(this.node)[this.attribute ?? ""]));
+    if (this.attribute !== "moreText") this.slot.hidden = !selected && !this.node.attrs[this.attribute ?? ""];
+    this.slot.setAttribute("aria-readonly", String(!this.canEditSlot()));
     if (this.attribute === "moreText") this.paintExcerptSlot();
     const client = this.context.plugins?.preview;
     const ctx = client?.getContext?.() ?? this.context.plugins?.host;
@@ -198,6 +209,9 @@ export class PostLeafView implements NodeView {
     const raw = blockOf(this.codec, this.node);
     const block = query ? queryPreviewBlock(this.codec, query, raw) : raw;
     const indices = querySelectionPath(query);
+    const selectionKey = JSON.stringify(indices);
+    const switched = !!query && this.querySelectionKey !== selectionKey;
+    this.querySelectionKey = selectionKey;
     const stableRaw = { ...raw, attrs: { ...raw.attrs, ...(this.attribute ? { [this.attribute]: "" } : {}) } };
     const stableBlock = query ? queryPreviewBlock(this.codec, query, stableRaw) : stableRaw;
     const draft = ctx && "draft" in ctx ? ctx.draft : undefined;
@@ -253,7 +267,12 @@ export class PostLeafView implements NodeView {
         }
         this.styles.textContent = result.styles?.join("\n") ?? "";
         this.placeFeaturedMediaTools(this.dom);
-        this.body.replaceChildren(); this.entityTarget = undefined;
+        if (this.field === "excerpt") {
+          // 保留「阅读更多」的输入 DOM，摘要预览更新时焦点仍留在原处。
+          for (const child of Array.from(this.body.childNodes))
+            if (child !== this.slot && child !== this.excerptLine && child !== this.excerptGap) child.remove();
+        } else this.body.replaceChildren();
+        this.entityTarget = undefined;
         if (this.definition.name === "core/post-title") {
           const level = Number(this.node.attrs.level);
           const heading = document.createElement(level >= 1 && level <= 6 ? `h${level}` : "p");
@@ -271,28 +290,25 @@ export class PostLeafView implements NodeView {
           if (this.dom.classList.contains("has-text-color")) heading.style.color = "inherit";
           this.body.append(heading);
         } else {
-          this.body.append(...Array.from(root.childNodes));
           if (this.field === "excerpt") {
-            const excerpt = this.body.querySelector<HTMLElement>(".np-post-excerpt__excerpt");
+            const excerpt = root.querySelector<HTMLElement>(".np-post-excerpt__excerpt");
             if (excerpt) {
               // 摘要编辑器只接收文章文字；链接和空白由单独的画布槽接管。
-              this.body.querySelector(".np-post-excerpt__more-link")?.remove();
-              this.body.querySelector(".np-post-excerpt__more")?.remove();
-              this.body.querySelector(".np-post-excerpt__more-text")?.remove();
+              excerpt.querySelector(".np-post-excerpt__more-link")?.remove();
               const value = excerpt.textContent?.trimEnd() || __("PostLeafSettings.NoExcerpt");
-              this.body.replaceChildren(excerpt);
               this.entityTarget = document.createElement("span");
               this.entityTarget.textContent = value;
               excerpt.replaceChildren(this.entityTarget);
+              this.body.prepend(excerpt);
             }
-          }
+          } else this.body.append(...Array.from(root.childNodes));
         }
         this.attachEntity(); this.attachSlot(); this.paintPrefix(); this.paintFilter();
         if (activeEditor?.editable && activeEditor.dom.isConnected) activeEditor.focus();
       };
       apply();
     }, () => { if (!controller.signal.aborted && !this.destroyed && this.live() && key === this.key) this.placeholder(); }); };
-    if (first) run(); else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
+    if (first || switched) run(); else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
   };
   private placeholder() {
     this.identity = null; this.entityTarget = undefined; this.entitySlot.remove();
@@ -372,6 +388,9 @@ export class PostLeafView implements NodeView {
   private paintExcerptSlot() {
     const excerpt = this.body.querySelector(".np-post-excerpt__excerpt");
     const inline = this.node.attrs.showMoreOnNewLine === false;
+    const selection = this.view.state.selection;
+    const selected = selection instanceof NodeSelection && selection.node.attrs.id === this.node.attrs.id;
+    this.slot.hidden = !this.node.attrs.moreText && !(this.canEditSlot() && (excerpt || selected));
     excerpt?.classList.toggle("is-inline", inline);
     this.excerptLine.hidden = this.slot.hidden;
     if (inline) {

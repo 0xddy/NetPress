@@ -5563,7 +5563,7 @@ msgid "Content.RevisionsLabel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:141
-#: client/editor/src/canvas/views/post-leaf.tsx:340
+#: client/editor/src/canvas/views/post-leaf.tsx:356
 #: client/editor/src/toolbar/PostFeaturedImageControls.tsx:39
 #: client/npui/src/behaviors/media-library.ts:792
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
@@ -11230,7 +11230,7 @@ msgstr ""
 msgid "ImageDialog.Cancel"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:591
+#: client/editor/src/canvas/views/bindings.ts:592
 #: client/editor/src/canvas/views/bound-rich-text.ts:36
 #: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
@@ -11579,10 +11579,10 @@ msgstr ""
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:502
+#: client/editor/src/canvas/views/bindings.ts:503
 #: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/image.ts:436
-#: client/editor/src/canvas/views/post-leaf.tsx:345
+#: client/editor/src/canvas/views/post-leaf.tsx:361
 #: client/editor/src/canvas/views/site-logo.ts:45
 #: client/editor/src/canvas/views/site-logo.ts:78
 #: client/editor/src/canvas/views/site-logo.ts:105
@@ -18618,7 +18618,7 @@ msgstr ""
 msgid "PostDateSettings.Transform"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:72
+#: client/editor/src/canvas/views/post-leaf.tsx:75
 msgid "PostExcerpt.ExcerptText"
 msgstr ""
 
@@ -18689,7 +18689,7 @@ msgstr ""
 msgid "PostLeafSettings.AuthorDeprecatedDescription"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:62
+#: client/editor/src/canvas/views/post-leaf.tsx:64
 msgid "PostLeafSettings.Byline"
 msgstr ""
 
@@ -18716,7 +18716,7 @@ msgstr ""
 msgid "PostLeafSettings.MaxWords"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:64
+#: client/editor/src/canvas/views/post-leaf.tsx:66
 msgid "PostLeafSettings.MoreText"
 msgstr ""
 
@@ -18725,14 +18725,14 @@ msgstr ""
 msgid "PostLeafSettings.NewLine"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:74
-#: client/editor/src/canvas/views/post-leaf.tsx:282
+#: client/editor/src/canvas/views/post-leaf.tsx:77
+#: client/editor/src/canvas/views/post-leaf.tsx:298
 #: src/NetPress.Blocks/Core/QueryBlocks.cs:473
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:72
-#: client/editor/src/canvas/views/post-leaf.tsx:262
+#: client/editor/src/canvas/views/post-leaf.tsx:75
+#: client/editor/src/canvas/views/post-leaf.tsx:281
 msgid "PostLeafSettings.NoTitle"
 msgstr ""
 
@@ -19378,7 +19378,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:638
+#: client/editor/src/canvas/views/bindings.ts:642
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:318
@@ -19398,7 +19398,7 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:639
+#: client/editor/src/canvas/views/bindings.ts:643
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:321
@@ -20517,7 +20517,7 @@ msgstr ""
 msgid "ReadMore.Description"
 msgstr ""
 
-#: client/editor/src/canvas/views/post-leaf.tsx:62
+#: client/editor/src/canvas/views/post-leaf.tsx:64
 #: client/editor/src/schema/definitions.ts:1608
 #: client/editor/src/schema/schema.ts:404
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:794
@@ -27608,8 +27608,8 @@ msgstr ""
 #: client/editor/src/canvas/decorations.ts:62
 #: client/editor/src/canvas/table-caption.ts:82
 #: client/editor/src/canvas/views/audio.ts:75
-#: client/editor/src/canvas/views/bindings.ts:121
-#: client/editor/src/canvas/views/bindings.ts:591
+#: client/editor/src/canvas/views/bindings.ts:122
+#: client/editor/src/canvas/views/bindings.ts:592
 #: client/editor/src/canvas/views/bound-rich-text.ts:40
 #: client/editor/src/canvas/views/embed.ts:142
 #: client/editor/src/canvas/views/image.ts:76

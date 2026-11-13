@@ -365,6 +365,7 @@ it("文章术语整场景：动态变体、稳定富文本、只读关联、版�
     // 外部实体身份、原生查询及只读宿主都不能写拥有的草稿，属性槽保持独立。
     const beforeReadonly = postWrites.mock.calls.length;
     expect(root("loop-title").querySelector(".npe-post-leaf__entity")).toBeNull();
+    expect(root("loop-excerpt").querySelector<HTMLElement>(".npe-post-leaf__inline")?.hidden).toBe(false);
     select("loop-excerpt");
     const loopMore = quoteInlineView(root("loop-excerpt").querySelector(".npe-post-leaf__inline")!)!;
     loopMore.dispatch(loopMore.state.tr.insertText("循环更多"));
