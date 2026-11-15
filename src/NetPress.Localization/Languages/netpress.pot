@@ -418,7 +418,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:32
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:139
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:155
-#: src/NetPress.Theming/core/templates/account-reset-password.liquid:9
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:14
 msgid "AccountPage.NewPassword"
 msgstr ""
 
@@ -574,42 +574,42 @@ msgstr ""
 msgid "AccountPage.YouCannotCreateATokenWhileSignedInWithA"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:51
+#: src/NetPress.Api/Endpoints/AccountPages.cs:55
 msgid "AccountPages.PleaseEnterAUsername"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:53
+#: src/NetPress.Api/Endpoints/AccountPages.cs:57
 msgid "AccountPages.PleaseEnterAValidEmailAddress"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:475
+#: src/NetPress.Api/Endpoints/AccountPages.cs:548
 msgid "AccountPages.RegistrationFailedPleaseTryAgainLater"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:54
+#: src/NetPress.Api/Endpoints/AccountPages.cs:58
 msgid "AccountPages.ThatEmailAddressIsAlreadyRegisteredPleaseChooseAnother"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:52
+#: src/NetPress.Api/Endpoints/AccountPages.cs:56
 msgid "AccountPages.ThatUsernameIsAlreadyRegistered"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:46
-#: src/NetPress.Api/Endpoints/AccountPages.cs:152
+#: src/NetPress.Api/Endpoints/AccountPages.cs:50
+#: src/NetPress.Api/Endpoints/AccountPages.cs:156
 #: src/NetPress.Identity/OAuthEndpoints.cs:109
 msgid "AccountPages.TheFormHasExpiredPleaseTryAgain"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:48
+#: src/NetPress.Api/Endpoints/AccountPages.cs:52
 msgid "AccountPages.ThePasswordsYouEnteredDoNotMatch"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:116
+#: src/NetPress.Api/Endpoints/AccountPages.cs:120
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:299
 msgid "AccountPages.TheUsernameOrPasswordIsWrongOrTheAccountIs"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AccountPages.cs:55
+#: src/NetPress.Api/Endpoints/AccountPages.cs:59
 msgid "AccountPages.TooManyRequestsPleaseTryAgainInAMoment"
 msgstr ""
 
@@ -13163,7 +13163,7 @@ msgid "Login.LostYourPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Login.razor:27
-#: src/NetPress.Api/Endpoints/AccountPages.cs:86
+#: src/NetPress.Api/Endpoints/AccountPages.cs:90
 msgid "Login.PasswordResetPleaseLogIn"
 msgstr ""
 
@@ -13243,7 +13243,7 @@ msgid "LostPassword.GetNewPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/LostPassword.razor:21
-#: src/NetPress.Api/Endpoints/AccountPages.cs:29
+#: src/NetPress.Api/Endpoints/AccountPages.cs:31
 msgid "LostPassword.IfThatAccountExistsAResetLinkHasBeenSent"
 msgstr ""
 
@@ -13641,7 +13641,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/PluginInstallService.cs:295
 #: src/NetPress.Admin/Services/ShellChangeFlash.cs:22
 #: src/NetPress.Admin/Services/SiteHealthService.cs:200
-#: src/NetPress.Api/Endpoints/AccountPages.cs:475
+#: src/NetPress.Api/Endpoints/AccountPages.cs:548
 msgid "MediaAction.Label"
 msgstr ""
 
@@ -16283,6 +16283,7 @@ msgid "PasswordField.CancelPasswordChange"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/PasswordField.razor:39
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:23
 msgid "PasswordField.GeneratePassword"
 msgstr ""
 
@@ -16297,6 +16298,7 @@ msgstr ""
 #: client/npui/src/behaviors/password.ts:247
 #: client/npui/src/behaviors/reveal.ts:28
 #: src/NetPress.Admin/Components/Shared/PasswordField.razor:14
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:17
 #: src/NetPress.UI/NpText.cs:44
 msgid "Passwordfield.HidePassword"
 msgstr ""
@@ -16307,6 +16309,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Login.razor:43
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:37
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:158
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:17
 #: src/NetPress.UI/NpText.cs:43
 msgid "Passwordfield.ShowPassword"
 msgstr ""
@@ -16314,6 +16317,7 @@ msgstr ""
 #: client/npui/src/behaviors/password-field.ts:39
 #: client/npui/src/behaviors/password.ts:27
 #: src/NetPress.Admin/Services/AccountService.cs:503
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Passwordfield.Strong"
 msgstr ""
 
@@ -16325,6 +16329,7 @@ msgstr ""
 #: client/npui/src/behaviors/password-field.ts:33
 #: client/npui/src/behaviors/password.ts:21
 #: src/NetPress.Admin/Services/AccountService.cs:503
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Passwordfield.Weak"
 msgstr ""
 
@@ -20754,7 +20759,7 @@ msgid "Register.Email"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Register.razor:27
-#: src/NetPress.Api/Endpoints/AccountPages.cs:35
+#: src/NetPress.Api/Endpoints/AccountPages.cs:37
 msgid "Register.RegistrationCompleteCheckYourEmailToSetAPassword"
 msgstr ""
 
@@ -20797,22 +20802,22 @@ msgid "RelatedDiscussions.Untitled"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:43
-#: src/NetPress.Theming/core/templates/account-reset-password.liquid:10
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:21
 msgid "ResetPassword.ConfirmNewPassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:59
-#: src/NetPress.Theming/core/templates/account-reset-password.liquid:13
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:27
 msgid "ResetPassword.RequestAgain"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:47
-#: src/NetPress.Theming/core/templates/account-reset-password.liquid:11
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:24
 msgid "ResetPassword.SavePassword"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ResetPassword.razor:82
-#: src/NetPress.Api/Endpoints/AccountPages.cs:32
+#: src/NetPress.Api/Endpoints/AccountPages.cs:34
 msgid "ResetPassword.ThisLinkIsNoLongerValidRequestANewOne"
 msgstr ""
 
@@ -23617,6 +23622,7 @@ msgstr ""
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:123
+#: src/NetPress.Theming/core/templates/account-reset-password.liquid:19
 msgid "Sizes.Medium"
 msgstr ""
 

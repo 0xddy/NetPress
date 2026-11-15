@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NetPress.Api.Endpoints;
 using NetPress.Jobs;
 using NetPress.Modules.Posts;
@@ -45,8 +47,8 @@ public sealed partial class LostPasswordTests
         Assert.Contains("name=\"userName\"", page.Body, StringComparison.Ordinal);
 
         var sent = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
-        Assert.Equal(StatusCodes.Status200OK, sent.StatusCode);
-        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, sent.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, sent.StatusCode);
+        Assert.Equal("/account/lost-password?sent=1", sent.Headers.Location.ToString());
 
         // 发件走任务队列：跑一次任务才落到投递目录
         Assert.Equal(1, await site.Shell.Services.GetRequiredService<IJobRunner>().RunPendingAsync(cancellationToken: Ct));
@@ -54,13 +56,20 @@ public sealed partial class LostPasswordTests
         Assert.Contains("reset-password?uid=", link, StringComparison.Ordinal);
         var (uid, resetToken) = Parse(link);
 
-        var form = await ApiClient.GetAsync(site, $"{ResetPath}?uid={uid}&token={Uri.EscapeDataString(resetToken)}", cancellationToken: Ct);
+        var exchange = await ApiClient.GetAsync(site, $"{ResetPath}?uid={uid}&token={Uri.EscapeDataString(resetToken)}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, exchange.StatusCode);
+        Assert.Equal(ResetPath, exchange.Headers.Location.ToString());
+        var grant = ApiClient.Cookie(exchange, "np_password_reset");
+        var form = await ApiClient.GetAsync(site, ResetPath, headers: ApiClient.Headers(("Cookie", grant)), cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, form.StatusCode);
-        Assert.Contains($"name=\"uid\" value=\"{uid}\"", form.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"password2\"", form.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(resetToken, form.Body, StringComparison.Ordinal);
+        var resetId = ResetIdPattern().Match(form.Body).Groups[1].Value;
+        Assert.NotEmpty(resetId);
+        var formToken = TokenPattern().Match(form.Body).Groups[1].Value;
+        var formCookie = ApiClient.Cookie(form, "np_csrf") + "; " + grant;
 
         const string NewPassword = "New-Pass-2026";
-        var saved = await PostAsync(site, ResetPath, token, cookie, ("uid", uid), ("token", resetToken), ("password", NewPassword), ("password2", NewPassword));
+        var saved = await PostAsync(site, ResetPath, formToken, formCookie, ("resetId", resetId), ("password", NewPassword), ("password2", NewPassword));
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
         Assert.Equal("/account/login?reset=1", saved.Headers.Location.ToString());
 
@@ -71,6 +80,9 @@ public sealed partial class LostPasswordTests
         var old = await PostAsync(site, "/account/login", token, cookie, ("userName", "editor"), ("password", TestUsers.Password));
         Assert.Equal(StatusCodes.Status200OK, old.StatusCode);
         Assert.Contains("登录名或密码不对", old.Body, StringComparison.Ordinal);
+
+        var replay = await ApiClient.GetAsync(site, $"{ResetPath}?uid={uid}&token={Uri.EscapeDataString(resetToken)}", cancellationToken: Ct);
+        Assert.Equal("/account/lost-password?invalid=1", replay.Headers.Location.ToString());
 
         // 同一个令牌再用一次被拒
         var again = await PostAsync(site, ResetPath, token, cookie, ("uid", uid), ("token", resetToken), ("password", "Other-Pass-2026"), ("password2", "Other-Pass-2026"));
@@ -88,11 +100,13 @@ public sealed partial class LostPasswordTests
 
         // —— 步骤：坏令牌与两次不一致都带错误回来 ——
         var id = users.Editor.GetUserId()!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var (resetFormToken, resetCookie) = await FormTokenAsync(site, $"{ResetPath}?uid={id}&token=x");
+        var (resetFormToken, resetCookie) = await FormTokenAsync(site, LostPath);
+        var invalid = await ApiClient.GetAsync(site, $"{ResetPath}?uid={id}&token=x", cancellationToken: Ct);
+        Assert.Equal("/account/lost-password?invalid=1", invalid.Headers.Location.ToString());
 
         var bad = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("uid", id), ("token", "不是令牌"), ("password", "New-Pass-2026"), ("password2", "New-Pass-2026"));
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
-        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.LinkExpired].Value, bad.Body, StringComparison.Ordinal);
+        Assert.Contains("这个链接已失效。", bad.Body, StringComparison.Ordinal);
 
         var mismatch = await PostAsync(site, ResetPath, resetFormToken, resetCookie, ("uid", id), ("token", "x"), ("password", "New-Pass-2026"), ("password2", "New-Pass-2027"));
         Assert.Contains("两次输入的密码不一样。", mismatch.Body, StringComparison.Ordinal);
@@ -119,15 +133,15 @@ public sealed partial class LostPasswordTests
 
         // —— 步骤：账号不存在也回同一句但不发信 ——
         var response = await PostAsync(site, LostPath, token, cookie, ("userName", "nobody@example.com"));
-        Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
-        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, response.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+        Assert.Equal("/account/lost-password?sent=1", response.Headers.Location.ToString());
         Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
         Assert.Empty(Mails(site));
 
         // —— 步骤：同一账号两分钟内只发一封 ——
         _ = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
         var second = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
-        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, second.Body, StringComparison.Ordinal);
+        Assert.Equal("/account/lost-password?sent=1", second.Headers.Location.ToString());
         _ = await runner.RunPendingAsync(cancellationToken: Ct);
         Assert.Single(Mails(site));
 
@@ -147,13 +161,30 @@ public sealed partial class LostPasswordTests
         }
 
         var blocked = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
-        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.ResetRequested].Value, blocked.Body, StringComparison.Ordinal);
+        Assert.Equal("/account/lost-password?sent=1", blocked.Headers.Location.ToString());
         Assert.Equal(0, await runner.RunPendingAsync(cancellationToken: Ct));
 
         // 过了窗口额度回来
         factory.Fixture.Clock.Advance(TimeSpan.FromMinutes(10));
         _ = await PostAsync(site, LostPath, token, cookie, ("userName", "editor"));
         Assert.Equal(1, await runner.RunPendingAsync(cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task 过期和被新申请替代的链接跳回找回密码页()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var id = users.Editor.GetUserId()!.Value;
+        var old = (await site.Users.CreatePasswordResetTokenAsync(id, Ct))!;
+        var current = (await site.Users.CreatePasswordResetTokenAsync(id, Ct))!;
+        var stale = await ApiClient.GetAsync(site, $"{ResetPath}?uid={id}&token={Uri.EscapeDataString(old)}", cancellationToken: Ct);
+        Assert.Equal("/account/lost-password?invalid=1", stale.Headers.Location.ToString());
+        await using var scope = site.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IOptions<DataProtectionTokenProviderOptions>>().Value.TokenLifespan = TimeSpan.FromTicks(-1);
+        var expired = await ApiClient.GetAsync(site, $"{ResetPath}?uid={id}&token={Uri.EscapeDataString(current)}", cancellationToken: Ct);
+        Assert.Equal("/account/lost-password?invalid=1", expired.Headers.Location.ToString());
     }
 
     private static async Task<(string Token, string Cookie)> FormTokenAsync(TestSite site, string path)
@@ -199,6 +230,9 @@ public sealed partial class LostPasswordTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"resetId\" value=\"([^\"]+)\"")]
+    private static partial Regex ResetIdPattern();
 
     [GeneratedRegex(@"https?://\S*reset-password\?\S+")]
     private static partial Regex LinkPattern();

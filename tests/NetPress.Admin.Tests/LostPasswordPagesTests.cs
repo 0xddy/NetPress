@@ -13,13 +13,33 @@ public sealed class LostPasswordPagesTests
     {
         var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", Ct);
-        foreach (var action in new[] { "login", "lost-password", "reset-password" })
+        foreach (var action in new[] { "login", "lost-password" })
         {
             var response = await site.GetAsync("/account/" + action, cancellationToken: Ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             Assert.Contains($"class=\"account account-{action}\"", response.Body, StringComparison.Ordinal);
             Assert.Contains($"action=\"/account/{action}\"", response.Body, StringComparison.Ordinal);
         }
+
+        const string resetPath = "/account/reset-password";
+        var missing = await site.GetAsync(resetPath, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, missing.StatusCode);
+        Assert.Equal("/account/lost-password?invalid=1", missing.Headers.Location);
+
+        var subscriber = (await site.Site.Users.FindByNameAsync("subscriber", Ct))!;
+        var token = await site.Site.Users.CreatePasswordResetTokenAsync(subscriber.Id, Ct);
+        Assert.NotNull(token);
+        var landing = await site.GetAsync($"{resetPath}?uid={subscriber.Id}&token={Uri.EscapeDataString(token)}", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status302Found, landing.StatusCode);
+        Assert.Equal(resetPath, landing.Headers.Location);
+        var grant = Assert.Single(landing.Headers.SetCookie, cookie => cookie!.StartsWith("np_password_reset=", StringComparison.Ordinal))!;
+        var reset = await site.GetAsync(resetPath, null, new Dictionary<string, string> { ["Cookie"] = grant.Split(';')[0] }, Ct);
+        Assert.Equal(StatusCodes.Status200OK, reset.StatusCode);
+        Assert.Contains("class=\"account account-reset-password\"", reset.Body, StringComparison.Ordinal);
+        Assert.Contains($"action=\"{resetPath}\"", reset.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"resetId\"", reset.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"token\"", reset.Body, StringComparison.Ordinal);
+
         var denied = await site.GetAsync("/account/denied", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
         Assert.Contains("class=\"account account-denied\"", denied.Body, StringComparison.Ordinal);

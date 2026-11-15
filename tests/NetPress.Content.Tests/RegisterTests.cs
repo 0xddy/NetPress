@@ -102,7 +102,15 @@ public sealed partial class RegisterTests
 
         // 照链接设密码之后就能登录
         const string Password = "Lin-Pass-2026";
-        var saved = await PostAsync(site, ResetPath, token, cookie, ("uid", uid), ("token", resetToken), ("password", Password), ("password2", Password));
+        var exchange = await ApiClient.GetAsync(site, $"{ResetPath}?uid={uid}&token={Uri.EscapeDataString(resetToken)}", cancellationToken: Ct);
+        Assert.Equal(ResetPath, exchange.Headers.Location.ToString());
+        var grant = ApiClient.Cookie(exchange, "np_password_reset");
+        var resetForm = await ApiClient.GetAsync(site, ResetPath, headers: ApiClient.Headers(("Cookie", grant)), cancellationToken: Ct);
+        var resetId = ResetIdPattern().Match(resetForm.Body).Groups[1].Value;
+        Assert.NotEmpty(resetId);
+        var resetCsrf = TokenPattern().Match(resetForm.Body).Groups[1].Value;
+        var resetCookie = ApiClient.Cookie(resetForm, "np_csrf") + "; " + grant;
+        var saved = await PostAsync(site, ResetPath, resetCsrf, resetCookie, ("resetId", resetId), ("password", Password), ("password2", Password));
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
         var login = await PostAsync(site, "/account/login", token, cookie, ("userName", "lin"), ("password", Password));
         Assert.Equal(StatusCodes.Status302Found, login.StatusCode);
@@ -156,6 +164,9 @@ public sealed partial class RegisterTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"resetId\" value=\"([^\"]+)\"")]
+    private static partial Regex ResetIdPattern();
 
     [GeneratedRegex(@"https?://\S*reset-password\?\S+")]
     private static partial Regex LinkPattern();

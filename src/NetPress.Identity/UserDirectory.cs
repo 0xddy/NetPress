@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,8 @@ namespace NetPress.Identity;
 public sealed class UserDirectory : IUserDirectory
 {
     private const string FallbackSlug = "user";
+    private const string RecoveryProvider = "NetPress.Recovery";
+    private const string RecoveryTokenName = "PasswordReset";
 
     private readonly NetPressDbContext _db;
     private readonly UserManager<UserRecord> _users;
@@ -416,8 +420,27 @@ public sealed class UserDirectory : IUserDirectory
     /// <inheritdoc />
     public async Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
-        return account is null ? null : await _users.GeneratePasswordResetTokenAsync(account);
+        if (account is null)
+            return null;
+
+        var token = await _users.GeneratePasswordResetTokenAsync(account);
+        // 新的找回请求替代旧链接，不改变已登录会话的安全戳。
+        var saved = await _users.SetAuthenticationTokenAsync(account, RecoveryProvider, RecoveryTokenName, ResetDigest(token));
+        return saved.Succeeded ? token : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> VerifyPasswordResetTokenAsync(long id, string token, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (id <= 0 || string.IsNullOrWhiteSpace(token))
+            return false;
+
+        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
+        return account is not null && await MatchesCurrentResetAsync(account, token)
+            && await _users.VerifyUserTokenAsync(account, _users.Options.Tokens.PasswordResetTokenProvider, UserManager<UserRecord>.ResetPasswordTokenPurpose, token);
     }
 
     /// <inheritdoc />
@@ -426,7 +449,7 @@ public sealed class UserDirectory : IUserDirectory
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         ArgumentNullException.ThrowIfNull(password);
         var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
-        if (account is null)
+        if (account is null || !await MatchesCurrentResetAsync(account, token))
         {
             return UserSaveResult.Rejected(["这个链接已失效。"]);
         }
@@ -443,6 +466,15 @@ public sealed class UserDirectory : IUserDirectory
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
         return UserSaveResult.Saved(user);
     }
+
+    private async Task<bool> MatchesCurrentResetAsync(UserRecord account, string token)
+    {
+        // 升级前签发的链接仍由 Identity 验证，直到过期或同一账户申请新链接。
+        var digest = await _users.GetAuthenticationTokenAsync(account, RecoveryProvider, RecoveryTokenName);
+        return digest is null || string.Equals(digest, ResetDigest(token), StringComparison.Ordinal);
+    }
+
+    private static string ResetDigest(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     /// <inheritdoc />
     public async Task<User?> CheckPasswordAsync(string userNameOrEmail, string password, CancellationToken cancellationToken = default)

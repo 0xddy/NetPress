@@ -372,6 +372,13 @@ public interface IUserDirectory
     /// <returns>令牌；用户不存在为 <see langword="null"/>。</returns>
     Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default);
 
+    /// <summary>不消费令牌地确认当前用户的重置入口仍有效。实际改密码时会再次验证。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="token">密码重置令牌。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>令牌可用于重置时为 <see langword="true"/>。</returns>
+    Task<bool> VerifyPasswordResetTokenAsync(long id, string token, CancellationToken cancellationToken = default);
+
     /// <summary>用「找回密码」的令牌改密码：令牌不对或过期算拒绝（信息里说明），改成后安全戳更新、所有会话失效。</summary>
     /// <param name="id">用户 ID。</param>
     /// <param name="token">令牌。</param>

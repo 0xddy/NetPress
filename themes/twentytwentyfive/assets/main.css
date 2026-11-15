@@ -254,3 +254,15 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 	.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
 }
 @keyframes tt5-navigation-fade-in{from{opacity:0}to{opacity:1}}
+
+/* 账户页面遵循主题字体与色板，桌面表单限宽，手机字段占满可用行。 */
+.account-lost-password,.account-reset-password{inline-size:min(100%,20rem);margin-inline:auto}
+:is(.account-lost-password,.account-reset-password)>*+*{margin-block-start:1rem}
+.account-recovery-form{box-sizing:border-box;display:grid;gap:1rem;padding-inline:1.5rem}
+.account-recovery-form input:not([type=hidden]){box-sizing:border-box;inline-size:100%;min-block-size:2.75rem;padding:.5em .65em;border:1px solid currentColor;border-radius:.25rem;background:transparent;color:inherit;font:inherit}
+.account-recovery-form button:not([hidden]){max-inline-size:100%;min-block-size:2.75rem;padding:.35em .65em;border:1px solid currentColor;border-radius:.25rem;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.account-recovery-form input:focus-visible,.account-recovery-form button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.account-password-controls{display:grid;justify-items:start;gap:.5rem}
+.account-password-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:start}
+.account-password-controls+[data-np-account-strength]:not(:empty){margin-block-start:.5rem}
+:is(.account-lost-password,.account-reset-password) :where(.form-error,.form-message){padding:.5em .65em;border-inline-start:.25rem solid currentColor;font-size:var(--wp--preset--font-size--small,1rem)}

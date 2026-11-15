@@ -1451,6 +1451,7 @@ NetPress.Mail.MailSent.Message.init -> void
 NetPress.Mail.MailSent.Transport.get -> string!
 NetPress.Mail.MailSent.Transport.init -> void
 NetPress.Users.IUserDirectory.CreatePasswordResetTokenAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+NetPress.Users.IUserDirectory.VerifyPasswordResetTokenAsync(long id, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 NetPress.Users.IUserDirectory.ResetPasswordAsync(long id, string! token, string! password, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Users.UserSaveResult!>!
 NetPress.Users.UserPasswordChanged
 NetPress.Users.UserPasswordChanged.<Clone>$() -> NetPress.Users.UserPasswordChanged!
