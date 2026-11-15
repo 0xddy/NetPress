@@ -16,6 +16,7 @@ import type { EditorPageData } from "../data";
 import { Header } from "../header/Header";
 import { createPostStore, emptyPost, loadPost, readPost, type PostRecord } from "../post";
 import { createRegionStore } from "../region";
+import { RelatedEditorContext } from "../related-editor";
 import { AppContext, createAutosaveHub, useApp, type AppServices } from "../services";
 import { createUiStore, useUi } from "../ui";
 import { PublishPanel } from "./PublishPanel";
@@ -112,7 +113,8 @@ function CodeMode() {
   return ui.mode === "code" ? <CodeEditor /> : null;
 }
 
-async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData = data) {
+async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData = data,
+  openRelatedEditor: ((url: string, trigger: HTMLElement) => void) | null = null) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
   document.body.append(host, ui);
@@ -147,11 +149,13 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
   await act(() => {
     render(
       <AppContext.Provider value={app}>
-        <Header />
-        <ReviewNotice />
-        <CodeMode />
-        <Sidebar />
-        <Actions />
+        <RelatedEditorContext.Provider value={openRelatedEditor}>
+          <Header />
+          <ReviewNotice />
+          <CodeMode />
+          <Sidebar />
+          <Actions />
+        </RelatedEditorContext.Provider>
       </AppContext.Provider>,
       ui,
     );
@@ -890,6 +894,22 @@ describe("设置栏的「文章」标签", () => {
     });
     expect(texts(reopened.ui, ".npe-post-row__control")).toContain("小明");
     expect(reopened.ui.querySelector('[aria-label^="更改作者"]')).toBeNull();
+  });
+
+  it("编辑已有模板关闭菜单并把返回焦点交给模板选项按钮", async () => {
+    const openRelatedEditor = vi.fn();
+    const { app, ui } = await setup({}, data, openRelatedEditor);
+    const editUrl = "/admin/site-editor/templates/edit?path=templates%2Fsingle.json";
+    await act(() => app.ui.set({ contentTemplate: {
+      body: { v: 1, blocks: [] }, title: "单篇", editUrl, canAssign: true, canChange: true,
+    } }));
+    const trigger = ui.querySelector<HTMLButtonElement>('button[aria-label="模板选项：单篇"]')!;
+    await act(() => trigger.click());
+    const command = document.querySelector<HTMLButtonElement>(".npe-c-menu button[role=menuitem]")!;
+    await act(() => command.click());
+    expect(openRelatedEditor).toHaveBeenCalledWith(editUrl, trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("卡片、特色图片、摘要与各行按类型支持的来，状态弹出层能改状态与密码", async () => {

@@ -9,7 +9,9 @@ type OpenRelatedEditor = (url: string, trigger: HTMLElement) => void;
 export const RelatedEditorContext = createContext<OpenRelatedEditor | null>(null);
 
 const frameParameter = "np-related-editor";
-const allowedEditor = /^\/admin\/(?:content\/[a-z][a-z0-9_-]*\/[1-9][0-9]*|(?:site-editor|themes\/[a-z0-9_-]+\/design)\/templates\/edit)\/?$/;
+const contentEditorPath = /^\/admin\/content\/[a-z][a-z0-9_-]*\/[1-9][0-9]*\/?$/;
+const templateEditorPath = /^\/admin\/(?:site-editor|themes\/[a-z0-9_-]+\/design)\/templates\/edit\/?$/;
+const toolbarSelector = ".npe-header__back.is-workspace-back > button";
 
 export function relatedEditorUrl(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -17,7 +19,7 @@ export function relatedEditorUrl(value: string | null | undefined): string | nul
     const current = new URL(window.location.href);
     const target = new URL(value, current);
     if (target.origin !== current.origin || target.username || target.password ||
-      !allowedEditor.test(target.pathname)) return null;
+      (!contentEditorPath.test(target.pathname) && !templateEditorPath.test(target.pathname))) return null;
     const pattern = relatedPatternPath(target);
     if (pattern && isRelatedPatternOpen(pattern)) return null;
     for (let frame: Window = window; ; frame = frame.parent) {
@@ -35,6 +37,26 @@ export function relatedEditorUrl(value: string | null | undefined): string | nul
 export function isRelatedEditorFrame(): boolean {
   return window.frameElement?.parentElement?.hasAttribute("data-np-related-editor") === true &&
     new URLSearchParams(window.location.search).get(frameParameter) === "1";
+}
+
+function setRelatedFrameReady(host: Element | null, ready: boolean): void {
+  const header = host?.querySelector<HTMLElement>(":scope > .npe-related-editor__header");
+  if (header) header.hidden = ready;
+  host?.classList.toggle("has-editor-back", ready);
+}
+
+/** 模板加载后用画布顶栏返回，加载时保留外层返回入口。 */
+export function useRelatedTemplateBack(): (() => void) | undefined {
+  const host = templateEditorPath.test(window.location.pathname) && isRelatedEditorFrame()
+    ? window.frameElement?.parentElement ?? null : null;
+  const back = host?.querySelector<HTMLButtonElement>(":scope > .npe-related-editor__header button");
+  useLayoutEffect(() => {
+    if (!back) return;
+    setRelatedFrameReady(host, true);
+    document.querySelector<HTMLElement>(toolbarSelector)?.focus({ preventScroll: true });
+    return () => setRelatedFrameReady(host, false);
+  }, [host, back]);
+  return back ? () => back.click() : undefined;
 }
 
 /** 目的地完整使用已授权的编辑页。来源编辑器保持挂载，保留选区、草稿与撤销记录。 */
@@ -88,7 +110,8 @@ export function RelatedEditorFrame({
     toolbar.current?.querySelector("button")?.focus();
   }, []);
   if (!editor.url) return null;
-  const title = editor.url.startsWith("/admin/site-editor/templates/edit") ? __("TemplateEditorPage.EditTemplate") : __("Navigation.EditDestination");
+  const isTemplate = templateEditorPath.test(new URL(editor.url, window.location.href).pathname);
+  const title = isTemplate ? __("TemplateEditorPage.EditTemplate") : __("Navigation.EditDestination");
   return (
     <section class="npe-related-editor" aria-label={title} data-np-related-editor>
       <header ref={toolbar} class="npe-related-editor__header">
@@ -96,7 +119,10 @@ export function RelatedEditorFrame({
           {__("Navigation.Back")}
         </Button>
       </header>
-      <iframe ref={editor.frame} src={editor.url} title={title} />
+      <iframe ref={editor.frame} src={editor.url} title={title} onLoad={(event) => {
+        const frame = event.currentTarget;
+        if (isTemplate && !frame.contentDocument?.querySelector(toolbarSelector)) setRelatedFrameReady(frame.parentElement, false);
+      }} />
     </section>
   );
 }

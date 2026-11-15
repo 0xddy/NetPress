@@ -11,7 +11,7 @@ import { Button } from "../../components/Button";
 import { MenuContent } from "../../components/DropdownMenu";
 import { Popover } from "../../components/Popover";
 import { setContentTemplateDisplay } from "../../content-templates";
-import { RelatedEditorContext } from "../../related-editor";
+import { RelatedEditorContext, relatedEditorUrl } from "../../related-editor";
 import { useApp, usePost, type AppServices } from "../../services";
 import { postFormats } from "../../post-formats";
 import {
@@ -59,7 +59,7 @@ export interface PostRowProps {
   readonly actions?: ((close: () => void) => ComponentChildren) | undefined;
   readonly width?: number | undefined;
   readonly disabled?: boolean | undefined;
-  readonly children: (close: () => void) => ComponentChildren;
+  readonly children: (close: () => void, trigger: HTMLButtonElement | null) => ComponentChildren;
 }
 
 /** 一行：标签 + 值按钮 + 弹出层。 */
@@ -76,9 +76,10 @@ export function PostRow({
 }: PostRowProps) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const trigger = () => host.current?.querySelector<HTMLButtonElement>(".npe-post-row__control > button") ?? null;
   const close = () => {
     setOpen(false);
-    host.current?.querySelector("button")?.focus();
+    trigger()?.focus();
   };
   return (
     <div class="npe-post-row" ref={host}>
@@ -108,7 +109,7 @@ export function PostRow({
           >
             <div class="npe-sb-popover-body">
               <PopoverHeader title={title} onClose={close} actions={actions?.(close)} />
-              {children(close)}
+              {children(close, trigger())}
             </div>
           </Popover>
         )}
@@ -400,6 +401,7 @@ export function TemplateRow() {
   const value = post.template ?? "default";
   const current = templates.find((template) => template.value === value);
   const snapshot = ui.contentTemplate;
+  const editUrl = openEditor && relatedEditorUrl(snapshot?.editUrl);
   const label = snapshot?.title ?? current?.label ?? (value === "default" ? __("ContentList.DefaultTemplate") : value);
   const select = (next: string) => {
     if (next !== value) app.post.edit({ template: next === "default" ? null : next });
@@ -411,9 +413,13 @@ export function TemplateRow() {
       accessibleLabel={sprintf(__("Rows.TemplateOptions"), label)}
       title={__("Rows.Templates")}
     >
-      {(close) => snapshot ? <>
+      {(close, trigger) => snapshot ? <>
         <MenuContent onClose={close} groups={[{ items: [
-          { id: "edit-template", label: __("TemplateEditorPage.EditTemplate"), href: snapshot.editUrl, target: "_blank" },
+          {
+            id: "edit-template", label: __("TemplateEditorPage.EditTemplate"),
+            ...(editUrl && trigger ? { onSelect: () => openEditor?.(editUrl, trigger) }
+              : { href: snapshot.editUrl, target: "_blank" }),
+          },
           {
             id: "change-template", label: __("Rows.ChangeTemplate"),
             disabled: !snapshot.canChange,
@@ -425,7 +431,7 @@ export function TemplateRow() {
           }] : []),
           ...(snapshot.canAssign && openEditor ? [{
             id: "create-template", label: __("Rows.CreateNewTemplate"), onSelect: () => {
-              createTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              createTrigger.current = trigger;
               setCreating(true);
             },
           }] : []),

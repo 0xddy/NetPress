@@ -48,7 +48,7 @@ import { TemplatePartPicker } from "./TemplatePartPicker";
 import { TemplateDesignStarter } from "./TemplateDesigns";
 import { useContentTemplate } from "./content-templates";
 import { NavigationWorkspacePanel } from "./NavigationWorkspacePanel";
-import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor } from "./related-editor";
+import { isRelatedEditorFrame, RelatedEditorContext, RelatedEditorFrame, useRelatedEditor, useRelatedTemplateBack } from "./related-editor";
 import { useRelatedPatternBack, useRelatedPatternOpen } from "./related-patterns";
 
 export interface AppProps {
@@ -70,6 +70,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
   const patternOpen = useRelatedPatternOpen();
   const relatedOpen = related.url !== null || patternOpen;
   const embeddedDestination = isRelatedEditorFrame();
+  const relatedTemplateBack = useRelatedTemplateBack();
   const patternBack = useRelatedPatternBack();
   const menus = useNavigationMenus(services);
   const rootUi = useUi(services.ui);
@@ -221,7 +222,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
       <OpenVisualRevisions.Provider value={openHistory}>
         {navigationBrowsing && navigationPanel && createPortal(<NavigationWorkspacePanel target={navigationPanel} edit={editNavigation} />, navigationPanel)}
         <div class={classes} style={browsing || focusedOverlay || relatedOpen ? { display: "none" } : undefined} inert={browsing || !!focusedOverlay || relatedOpen}>
-          {!navigationBrowsing && <Header covered={coverAll} onBack={patternBack ?? (navigationPanel ? returnToNavigation : undefined)} />}
+          {!navigationBrowsing && <Header covered={coverAll} onBack={patternBack ?? relatedTemplateBack ?? (navigationPanel ? returnToNavigation : undefined)} />}
           <div class="npe-app__body">
             {!navigationBrowsing && <SecondarySidebar covered={coverAll || (compact && (ui.sidebarOpen || ui.notesArea !== null))} />}
             <div

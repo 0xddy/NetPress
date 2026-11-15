@@ -1213,7 +1213,8 @@ html:has(.npe-app) {
   border-bottom: 1px solid var(--npa-wp-border);
 }
 
-.npe-related-editor[hidden] {
+.npe-related-editor[hidden],
+.npe-related-editor__header[hidden] {
   display: none;
 }
 
