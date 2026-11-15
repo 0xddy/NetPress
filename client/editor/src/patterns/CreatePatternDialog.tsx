@@ -15,12 +15,19 @@ import "../tokens/wp-sidebar.css";
 import "../app/components/components.css";
 import "./patterns.css";
 
-export interface CreatePatternDialogProps {
-  readonly store: EditorStore;
+export interface CreatePatternRequest {
   /** 要做成样板的那一段（打开时的多选范围或当前区块）。 */
   readonly from: number;
   readonly to: number;
+  readonly opener?: HTMLElement | undefined;
+  readonly closeMenu?: (() => void) | undefined;
+}
+
+export interface CreatePatternDialogProps extends CreatePatternRequest {
+  readonly store: EditorStore;
   readonly onClose: () => void;
+  /** 从窄屏概览返回时先收起遮挡画布的面板。 */
+  readonly onFocusCanvas?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
 
@@ -35,7 +42,10 @@ export function CreatePatternDialog({
   store,
   from,
   to,
+  opener,
+  closeMenu,
   onClose,
+  onFocusCanvas,
   announce,
 }: CreatePatternDialogProps) {
   const { view, codec, patterns } = store.canvas;
@@ -75,9 +85,21 @@ export function CreatePatternDialog({
     };
   }, [patterns]);
 
-  const close = () => {
+  const focusCanvas = () => {
+    if (onFocusCanvas) onFocusCanvas();
+    else if (!view.isDestroyed) view.focus();
+  };
+
+  const cancel = () => {
+    if (pending.current) return;
     onClose();
-    if (!view.isDestroyed) view.focus();
+    queueMicrotask(() => {
+      if (opener?.isConnected && !opener.closest("[inert], [hidden]")) {
+        opener.focus({ preventScroll: true });
+        if (opener.ownerDocument.activeElement === opener) return;
+      }
+      focusCanvas();
+    });
   };
 
   const categoryValues = (value: string) =>
@@ -157,7 +179,9 @@ export function CreatePatternDialog({
         announce(
           sprintf(__("CreatePatternDialog.SyncedPatternCreatedTheOriginalBlocksWereKept"), title),
         );
-      close();
+      closeMenu?.();
+      onClose();
+      queueMicrotask(focusCanvas);
     } catch (failure) {
       pending.current = false;
       setSaving(false);
@@ -170,7 +194,8 @@ export function CreatePatternDialog({
       title={__("CreatePatternDialog.AddPattern")}
       size="small"
       class="npe-pdlg"
-      onClose={close}
+      onClose={cancel}
+      busy={saving}
     >
       <form
         ref={form}
@@ -297,7 +322,7 @@ export function CreatePatternDialog({
           </p>
         )}
         <div class="npe-pdlg__actions">
-          <Button variant="tertiary" onClick={close}>
+          <Button variant="tertiary" onClick={cancel} disabled={saving}>
             {__("Common.Cancel")}
           </Button>
           <Button

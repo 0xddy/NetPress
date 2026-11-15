@@ -11,7 +11,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useState } from "preact/hoo
 import { closeHistory } from "prosemirror-history";
 import { GapInserter } from "../../inserter/GapInserter";
 import { SlashMenu } from "../../inserter/SlashMenu";
-import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternRequest } from "../../patterns/CreatePatternDialog";
 import { BlockTools } from "../../toolbar/BlockTools";
 import { QuoteFormatToolbar } from "../../toolbar/QuoteFormatToolbar";
 import { GroupAppender } from "../../inserter/GroupAppender";
@@ -102,9 +102,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const [toolbarFocusFrom, setToolbarFocusFrom] = useState<HTMLElement | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [linkRequested, setLinkRequested] = useState<boolean | "pointer">(false);
-  const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
-    null,
-  );
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
   const hasTitle = app.data.type.supports.includes("title");
   const [phoneToolbar, setPhoneToolbar] = useState<HTMLDivElement | null>(null);
   const toolbarHost = useMemo(() => {
@@ -437,8 +435,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
         {creating && (
           <CreatePatternDialog
             store={store}
-            from={creating.from}
-            to={creating.to}
+            {...creating}
             onClose={() => setCreating(null)}
             announce={announce}
           />

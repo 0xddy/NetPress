@@ -54,6 +54,7 @@ import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
 import { usePatternActions } from "../patterns/ResolvedPatternActions";
 import { patternCreationSpan } from "../patterns/commands";
+import type { CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
 import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
@@ -163,8 +164,7 @@ export interface BlockToolsProps {
   readonly onFocusHandled?: (() => void) | undefined;
   readonly announce: (text: string) => void;
   /** 打开「创建样板」（工具栏会随焦点进出卸掉，对话框挂在外壳里）。 */
-  readonly onCreatePattern?:
-    ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  readonly onCreatePattern?: ((request: CreatePatternRequest) => void) | undefined;
   /** 按稳定 ID 交给外壳打开锁定弹窗。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
   readonly onRenameBlock?: ((id: string) => void) | undefined;
@@ -353,9 +353,9 @@ export function BlockTools(props: BlockToolsProps) {
       : undefined;
   const openCreate =
     view.editable && store.canvas.patterns.canCreate && props.onCreatePattern && patternCreationSpan(codec, state)
-      ? () => {
+      ? (opener?: HTMLElement, closeMenu?: () => void) => {
           const span = patternCreationSpan(codec, view.state);
-          if (span) props.onCreatePattern?.({ from: span.from, to: span.to });
+          if (span) props.onCreatePattern?.({ from: span.from, to: span.to, opener, closeMenu });
         }
       : undefined;
   const copy = async () => {
@@ -504,7 +504,7 @@ export function BlockTools(props: BlockToolsProps) {
             ]
           : []),
         ...(openCreate
-          ? [{ id: "pattern", label: __("ListView.CreatePattern"), onSelect: openCreate }]
+          ? [{ id: "pattern", label: __("ListView.CreatePattern"), hasPopup: "dialog" as const, closeOnSelect: false, onSelect: openCreate }]
           : []),
         ...(store.context
           ? [{ id: "html", label: __("BlockToolbar.CopyAsHTML"), onSelect: () => void copyHtml() }]

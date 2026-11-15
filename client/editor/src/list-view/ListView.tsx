@@ -33,6 +33,7 @@ import { AppContext } from "../app/services";
 import { templatePartReplaceOption } from "../app/template-part-actions";
 import { usePatternActions } from "../patterns/ResolvedPatternActions";
 import { patternCreationSpan } from "../patterns/commands";
+import type { CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import type { StyleTarget } from "../canvas/styles";
 import { pasteStyles, styleMenu } from "../toolbar/styles";
 import { canChangeVisibility, currentViewport, isBlockHidden } from "../canvas/visibility";
@@ -96,7 +97,7 @@ export interface ListViewProps {
   /** 说一句给读屏软件（选中、移动、删除之后）。 */
   readonly announce?: ((text: string) => void) | undefined;
   /** 创建样板的范围交给外壳，对话框独立于列表选区。 */
-  readonly onCreatePattern?: ((span: { from: number; to: number }) => void) | undefined;
+  readonly onCreatePattern?: ((request: CreatePatternRequest) => void) | undefined;
   /** 追加器的「浏览全部」：保留末尾插入点，打开完整插入器。 */
   readonly onBrowseAll?: ((at: number) => void) | undefined;
   /** 锁定与解锁设置交给外壳，按稳定 ID 打开。 */
@@ -1098,11 +1099,13 @@ export function ListView(props: ListViewProps) {
                 {
                   id: "create-pattern",
                   label: __("ListView.CreatePattern"),
-                  onSelect: () => {
+                  hasPopup: "dialog" as const,
+                  closeOnSelect: false,
+                  onSelect: (opener?: HTMLElement, closeMenu?: () => void) => {
                     const span = createPatternSpan();
                     if (!span) return;
                     if (!scoped) selectForAction(row);
-                    props.onCreatePattern?.({ from: span.from, to: span.to });
+                    props.onCreatePattern?.({ from: span.from, to: span.to, opener, closeMenu });
                   },
                 },
               ]

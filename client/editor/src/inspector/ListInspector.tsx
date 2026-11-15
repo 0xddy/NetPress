@@ -7,7 +7,7 @@ import { AppContext } from "../app/services";
 import { toggleBlockHtml } from "../canvas/inline-html";
 import { bindingsOf } from "../bindings/service";
 import { ListView } from "../list-view/ListView";
-import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import type { BlockDefinition } from "../schema/definitions";
 import type { EditorStore } from "../ui/store";
 import { NumberControl, SelectControl, ToggleControl } from "./controls";
@@ -33,7 +33,7 @@ export function ListInspector({
 }) {
   const app = useContext(AppContext);
   const [tab, setTab] = useState("list");
-  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
   const tabs = [
     { id: "list", label: __("ListInspector.ListView"), icon: "list-view" },
     { id: "settings", label: __("ListInspector.Settings"), icon: "cog" },
@@ -171,8 +171,7 @@ export function ListInspector({
       {creating && (
         <CreatePatternDialog
           store={store}
-          from={creating.from}
-          to={creating.to}
+          {...creating}
           announce={announce}
           onClose={() => setCreating(null)}
         />

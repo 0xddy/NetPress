@@ -10,7 +10,7 @@ import type { ListDocuments } from "../../list-view/documents";
 import { rowKey } from "../../list-view/tree";
 import { findById } from "../../serialize/ids";
 import { DocumentOutline } from "../../list-view/DocumentOutline";
-import { CreatePatternDialog } from "../../patterns/CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternRequest } from "../../patterns/CreatePatternDialog";
 import { Button } from "../components/Button";
 import { TabPanel, Tabs } from "../components/Tabs";
 import { useViewportMatch } from "../components/useViewportMatch";
@@ -63,7 +63,7 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
       transfer: (sourceStore, source, destination) => overlays.transferPart(sourceStore, source, destination),
     } : undefined;
   const [tab, setTab] = useState("list");
-  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
   return (
     <div class="npe-list-view-panel">
       <div class="npe-secondary__head">
@@ -99,9 +99,9 @@ export function ListViewPanel({ onClose }: { readonly onClose: () => void }) {
       {creating && (
         <CreatePatternDialog
           store={app.store}
-          from={creating.from}
-          to={creating.to}
+          {...creating}
           onClose={() => setCreating(null)}
+          onFocusCanvas={() => focusCanvas(app.store)}
           announce={app.announce}
         />
       )}

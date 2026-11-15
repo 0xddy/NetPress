@@ -22,7 +22,7 @@ import {
   type BlockTarget,
 } from "../canvas/blocks";
 import { canChangeBlocks, lockAt } from "../canvas/locks";
-import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import { usePatternActions } from "../patterns/ResolvedPatternActions";
 import { patternCreationSpan } from "../patterns/commands";
 import type { AttributeSchema } from "../schema/definitions";
@@ -77,8 +77,7 @@ export interface BlockToolbarProps {
    * 打开「创建新样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
    * 不给就在工具栏自己里面画（单测）。
    */
-  readonly onCreatePattern?:
-    ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  readonly onCreatePattern?: ((request: CreatePatternRequest) => void) | undefined;
   /** 外壳接管锁定弹窗；未提供时在本地显示，供独立使用与测试。 */
   readonly onLockBlock?: ((id: string) => void) | undefined;
 }
@@ -105,7 +104,7 @@ export function BlockToolbar({
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
   // 「创建样板」对话框：打开时的范围（多选或当前区块）
-  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
   const [locking, setLocking] = useState<string | null>(null);
 
   useLayoutEffect(() => {
@@ -150,9 +149,9 @@ export function BlockToolbar({
   if (!placement) return null;
 
   const openCreate = view.editable && store.canvas.patterns.canCreate && patternCreationSpan(codec, state)
-    ? () => {
+    ? (opener?: HTMLElement, closeMenu?: () => void) => {
         const span = patternCreationSpan(codec, view.state);
-        if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to });
+        if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to, opener, closeMenu });
       }
     : undefined;
   const dialog = (
@@ -160,8 +159,7 @@ export function BlockToolbar({
       {creating && (
         <CreatePatternDialog
           store={store}
-          from={creating.from}
-          to={creating.to}
+          {...creating}
           onClose={() => setCreating(null)}
           announce={announce}
         />
@@ -253,7 +251,7 @@ export function BlockToolbar({
               label={__("ListView.CreatePattern")}
               icon="layout"
               haspopup="dialog"
-              onClick={openCreate}
+              onClick={() => openCreate()}
             />
           )}
           {!removeLocked && (
@@ -302,7 +300,7 @@ interface SingleProps {
   readonly copy: () => void;
   readonly copyHtml: () => void;
   /** 打开「创建新样板」；没有宿主时不给（「选项」里不列）。 */
-  readonly createPattern?: (() => void) | undefined;
+  readonly createPattern?: MenuItem["onSelect"];
   readonly patternItems: readonly MenuItem[];
   readonly lockBlock: (id: string) => void;
   readonly announce: (text: string) => void;
@@ -408,6 +406,8 @@ function SingleToolbar({
       id: "pattern",
       label: __("ListView.CreatePattern"),
       icon: "layout",
+      hasPopup: "dialog",
+      closeOnSelect: false,
       onSelect: createPattern,
     });
   if (canLock)

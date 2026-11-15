@@ -6,7 +6,7 @@ import { createCanvas } from "../canvas/create";
 import { CORE_BLOCKS } from "../schema/definitions";
 import { docToTree } from "../serialize/json";
 import { createStore } from "../ui/store";
-import { CreatePatternDialog } from "./CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternDialogProps } from "./CreatePatternDialog";
 import type { PatternService } from "./service";
 import { fakePatternService, PATTERN_REF_DEFINITION } from "./testing";
 
@@ -29,7 +29,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(patterns: PatternService = fakePatternService(), tree = TREE, to = 6) {
+async function setup(
+  patterns: PatternService = fakePatternService(), tree = TREE, to = 6,
+  focus: Pick<CreatePatternDialogProps, "opener" | "closeMenu" | "onFocusCanvas"> = {},
+) {
   const host = document.createElement("div");
   const root = document.createElement("div");
   document.body.append(host, root);
@@ -45,7 +48,7 @@ async function setup(patterns: PatternService = fakePatternService(), tree = TRE
     // 模拟父布局抢焦点，名称框须在布局完成后获得焦点。
     useLayoutEffect(() => canvas.view.focus(), []);
     return (
-      <CreatePatternDialog store={store} from={0} to={to} onClose={onClose} announce={announce} />
+      <CreatePatternDialog store={store} from={0} to={to} onClose={onClose} announce={announce} {...focus} />
     );
   }
   await act(() => render(<Parent />, root));
@@ -166,6 +169,29 @@ describe("添加样板", () => {
     expect(tokens(dialog)).toEqual(["页脚", "新分类", "活动"]);
   });
 
+  it("取消回到菜单项；重新打开并创建后关闭菜单，交给列表的画布回焦", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    cleanups.push(() => opener.remove());
+    const closeMenu = vi.fn(() => opener.remove());
+    const onFocusCanvas = vi.fn();
+    const focus = { opener, closeMenu, onFocusCanvas };
+    const patterns = fakePatternService();
+    const { dialog } = await setup(patterns, TREE, 6, focus);
+    const cancel = [...dialog.querySelectorAll("button")].find(button => button.textContent === "取消")!;
+    await act(() => cancel.click());
+    expect(document.activeElement).toBe(opener);
+    expect(closeMenu).not.toHaveBeenCalled();
+    expect(onFocusCanvas).not.toHaveBeenCalled();
+
+    const { name, submit } = await setup(patterns, TREE, 6, focus);
+    await type(name, "同步样板");
+    await act(async () => submit.click());
+    expect(closeMenu).toHaveBeenCalledOnce();
+    expect(onFocusCanvas).toHaveBeenCalledOnce();
+    expect(opener.isConnected).toBe(false);
+  });
+
   it("同步提交既有 slug 与新名称，仅替换打开时所选范围", async () => {
     const patterns = fakePatternService({ categories: CATEGORIES, nextId: 12 });
     const { canvas, name, category, submit, onClose, announce } = await setup(patterns);
@@ -256,10 +282,14 @@ describe("添加样板", () => {
       await pending;
       return originalCreate(pattern);
     });
-    const { canvas, dialog, name, submit, announce } = await setup(patterns);
+    const { canvas, dialog, name, submit, announce, onClose } = await setup(patterns);
     await type(name, "保存中");
     await act(async () => submit.click());
     expect(submit.disabled).toBe(true);
+    const cancel = [...dialog.querySelectorAll("button")].find(button => button.textContent === "取消")!;
+    expect(cancel.disabled).toBe(true);
+    await key(name, "Escape");
+    expect(onClose).not.toHaveBeenCalled();
     await act(
       () =>
         void dialog.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true })),

@@ -9,7 +9,7 @@ import { GapInserter } from "../inserter/GapInserter";
 import { Inserter } from "../inserter/Inserter";
 import { SlashMenu } from "../inserter/SlashMenu";
 import { ListView } from "../list-view/ListView";
-import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
+import { CreatePatternDialog, type CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import { BlockToolbar } from "../toolbar/BlockToolbar";
 import { InlineToolbar } from "../toolbar/InlineToolbar";
 import { Bar } from "./Bar";
@@ -64,10 +64,8 @@ export function EditorShell({
   const [active, setActive] = useState(false);
   const [typing, setTyping] = useState(false);
   const [linkRequest, setLinkRequest] = useState(0);
-  // 「创建样板」对话框挂在外壳上：区块工具栏随焦点进出会卸掉（点对话框里的按钮那一下焦点短暂离开编辑器），挂在它里面会被一起卸掉
-  const [creating, setCreating] = useState<{ readonly from: number; readonly to: number } | null>(
-    null,
-  );
+  // 对话框独立挂载，保留来源工具栏直到它将焦点交还。
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
   const { view } = store.canvas;
 
   // 画布 DOM 挂进 body
@@ -169,7 +167,7 @@ export function EditorShell({
         announce={announce}
       />
       <div class="npe-body" ref={body}>
-        {active && !typing && (
+        {(active || creating) && !typing && (
           <BlockToolbar
             store={store}
             container={bodyEl}
@@ -180,8 +178,7 @@ export function EditorShell({
         {creating && (
           <CreatePatternDialog
             store={store}
-            from={creating.from}
-            to={creating.to}
+            {...creating}
             onClose={() => setCreating(null)}
             announce={announce}
           />
