@@ -5,7 +5,6 @@ import { act } from "preact/test-utils";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { editedSectionId } from "../canvas/editing-mode";
 import { redo, undo } from "prosemirror-history";
-import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, setCanvasPreferences } from "../canvas/preferences";
 import { SiblingSelection } from "../canvas/block-selection";
 import { findById } from "../serialize/ids";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -630,7 +629,7 @@ describe("区块工具栏（WordPress 式）", () => {
   });
 
   it("选项菜单按 WP 的分组列出，带快捷键", async () => {
-    const { ui, canvas } = await setup((c) =>
+    const { ui } = await setup((c) =>
       c.view.dispatch(c.view.state.tr.setSelection(TextSelection.create(c.view.state.doc, 1))),
     );
     click(ui, "选项");
@@ -651,31 +650,6 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(shortcuts).toContain("Shift+Alt+Z");
     menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await flush();
-    const before = canvas.view.state.selection;
-    const request = () => canvas.events.dispatchEvent(new CustomEvent(BLOCK_CONTEXT_MENU_EVENT, { detail: { left: 123, top: 234, returnFocus: canvas.view.dom } }));
-    await act(async () => { request(); await flush(); });
-    const contextual = document.body.querySelector<HTMLElement>('.npe-c-popover[role="menu"]')!;
-    expect(contextual.style.left).toBe("123px");
-    expect(contextual.style.top).toBe("234px");
-    expect(contextual.textContent).toContain("创建副本");
-    expect(canvas.view.state.selection.eq(before)).toBe(true);
-    contextual.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await flush();
-    expect(document.activeElement).toBe(canvas.view.dom);
-    await act(async () => { request(); await flush(); });
-    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    await flush();
-    expect(document.body.querySelector('.npe-c-popover[role="menu"]')).toBeNull();
-    expect(document.activeElement).toBe(canvas.view.dom);
-    expect(canvas.view.state.selection.eq(before)).toBe(true);
-    setCanvasPreferences(canvas.view, { ...canvasPreferences(canvas.view.state), allowRightClickOverrides: false });
-    await act(async () => { request(); await flush(); });
-    expect(document.body.querySelector('.npe-c-popover[role="menu"]')).toBeNull();
-    setCanvasPreferences(canvas.view, { ...canvasPreferences(canvas.view.state), allowRightClickOverrides: true });
-    canvas.view.setProps({ editable: () => false });
-    await act(async () => { request(); await flush(); });
-    expect(document.body.querySelector('.npe-c-popover[role="menu"]')).toBeNull();
-
   });
 
   it("嵌套区块：左边挂父级选择器，点它选中父区块", async () => {

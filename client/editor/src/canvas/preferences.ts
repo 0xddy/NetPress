@@ -12,7 +12,6 @@ export interface CanvasPreferences {
 
 const DEFAULTS: CanvasPreferences = { keepCaretInsideBlock: false, allowRightClickOverrides: true, hiddenBlockTypes: [], mostUsedBlocks: false, scope: "" };
 const key = new PluginKey<CanvasPreferences>("npe-author-preferences");
-export const BLOCK_CONTEXT_MENU_EVENT = "npe:block-context-menu";
 export interface BlockContextMenuRequest { readonly left: number; readonly top: number; readonly returnFocus: HTMLElement; }
 const DIRECTIONS: Readonly<Record<string, "left" | "right" | "up" | "down">> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 

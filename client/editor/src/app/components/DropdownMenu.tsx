@@ -192,9 +192,6 @@ export function ContextMenu({ request, groups, label, onClose }: {
 }
 
 export interface DropdownMenuProps {
-  /** 外部右键请求只复用当前菜单项，不改变键盘打开行为。 */
-  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
-  readonly onContextClose?: (() => void) | undefined;
   /** 开关按钮的图标与名字。 */
   readonly icon: string;
   readonly label: string;
@@ -212,8 +209,6 @@ export function DropdownMenu({
   icon,
   label,
   groups,
-  contextRequest,
-  onContextClose,
   placement = "bottom-end",
   popoverProps,
   toggleProps,
@@ -230,14 +225,13 @@ export function DropdownMenu({
         icon={icon}
         label={label}
         aria-haspopup="true"
-        aria-expanded={open || !!contextRequest}
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         {...toggleProps}
       >
         {text}
       </Button>
-      {contextRequest && <ContextMenu request={contextRequest} groups={typeof groups === "function" ? groups() : groups} label={label} onClose={() => onContextClose?.()} />}
-      {open && !contextRequest && (
+      {open && (
         <Popover
           {...popoverProps}
           anchor={toggle.current?.querySelector("button") ?? null}

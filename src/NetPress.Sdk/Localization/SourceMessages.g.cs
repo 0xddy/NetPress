@@ -5747,5 +5747,6 @@ internal static class SourceMessages
         ["\u89D2\u8272\u0004CoreRoleLabels.Contributor"] = ["\u6295\u7A3F\u8005"],
         ["\u89D2\u8272\u0004CoreRoleLabels.Editor"] = ["\u7F16\u8F91"],
         ["\u89D2\u8272\u0004CoreRoleLabels.Subscriber"] = ["\u8BA2\u9605\u8005"],
+        ["\u9501\u5B9A\u0004ListView.Lock"] = ["\u9501\u5B9A"],
     };
 }

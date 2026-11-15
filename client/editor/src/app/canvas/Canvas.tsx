@@ -18,8 +18,7 @@ import { GroupAppender } from "../../inserter/GroupAppender";
 import { DefaultAppender } from "../../toolbar/DefaultAppender";
 import { toggleBlockHtml } from "../../canvas/inline-html";
 import { isTypingTransaction } from "../../ui/typing";
-import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../../canvas/preferences";
-import { blockSpan, selectBlockAt, blockTarget, definitionOf } from "../../canvas/blocks";
+import { blockSpan, blockTarget, definitionOf } from "../../canvas/blocks";
 import { bindingsOf } from "../../bindings/service";
 import { bindingControl } from "../../bindings/control";
 import { findById } from "../../serialize/ids";
@@ -74,7 +73,6 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   const { view } = store.canvas;
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
-  const [contextRequest, setContextRequest] = useState<BlockContextMenuRequest | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const phone = useViewportMatch("(max-width: 781px)");
   const regionStage = Boolean(app.data.region && (!app.data.region.historyPath || app.data.region.partHistory) && !app.overlayRoot && ui.mode === "visual" && !ui.zoomedOut);
@@ -322,51 +320,9 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
     };
   }, [app, body, view, store, inactive, titleHost, linkRequested]);
 
-  // 只对可操作的作者区块覆盖浏览器菜单；动态预览内部没有独立区块入口。
-  useLayoutEffect(() => {
-    if (inactive) return;
-    const onContextMenu = (event: MouseEvent) => {
-      if (!view.editable || !view.dom.ownerDocument.hasFocus() || !canvasPreferences(view.state).allowRightClickOverrides || app.ui.get().mode !== "visual" || !(event.target instanceof Node) || !view.dom.contains(event.target)) return;
-      let pos: number;
-      try { pos = view.posAtDOM(event.target, 0); } catch { return; }
-      const resolved = view.state.doc.resolve(pos);
-      let blockPos: number | null = null;
-      const at = view.state.doc.nodeAt(pos);
-      const atDom = at ? view.nodeDOM(pos) : null;
-      if (at && atDom?.contains(event.target) && definitionOf(store.canvas.codec, at.type)) blockPos = pos;
-      else for (let depth = resolved.depth; depth > 0; depth--) {
-        if (definitionOf(store.canvas.codec, resolved.node(depth).type)) { blockPos = resolved.before(depth); break; }
-      }
-      if (blockPos === null) return;
-      const span = blockSpan(view.state);
-      const alreadySelected = span && (span.count > 1 ? blockPos >= span.from && blockPos < span.to : blockPos === span.from);
-      if (!alreadySelected) {
-        if (!selectBlockAt(blockPos)(view.state, view.dispatch, view)) return;
-      }
-      if (!blockSpan(view.state)) return;
-      const request = { left: event.clientX, top: event.clientY, returnFocus: view.dom };
-      setTyping(false); setActive(true); setTitleFocused(false); setContextRequest(request);
-      store.canvas.events.dispatchEvent(new CustomEvent<BlockContextMenuRequest>(BLOCK_CONTEXT_MENU_EVENT, { detail: request }));
-      event.preventDefault();
-    };
-    // 阻止浏览器在右键按下时先折叠多块选区；真正的菜单仍由 contextmenu 打开。
-    const keepSelection = (event: MouseEvent) => {
-      if (event.button !== 2 || !view.editable || !view.dom.ownerDocument.hasFocus() || !canvasPreferences(view.state).allowRightClickOverrides || app.ui.get().mode !== "visual" || !(event.target instanceof Node) || !view.dom.contains(event.target)) return;
-      try {
-        const pos = view.posAtDOM(event.target, 0), resolved = view.state.doc.resolve(pos);
-        if (definitionOf(store.canvas.codec, view.state.doc.nodeAt(pos)?.type ?? view.state.doc.type) || Array.from({ length: resolved.depth }, (_, index) => resolved.node(index + 1)).some(node => definitionOf(store.canvas.codec, node.type))) event.preventDefault();
-      } catch { /* 动态视图没有作者位置时保留浏览器行为。 */ }
-    };
-    view.dom.addEventListener("mousedown", keepSelection, true);
-    view.dom.addEventListener("contextmenu", onContextMenu);
-    return () => { view.dom.removeEventListener("mousedown", keepSelection, true); view.dom.removeEventListener("contextmenu", onContextMenu); };
-  }, [view, store, app, inactive]);
-
   const tools = (
     <BlockTools
       store={store}
-      contextRequest={contextRequest}
-      onContextClose={() => setContextRequest(null)}
       focusFrom={toolbarFocusFrom}
       onFocusHandled={() => setToolbarFocusFrom(null)}
       container={body}
@@ -385,7 +341,7 @@ export function Canvas({ canvasHost, inactive = false, inlinePart = false }: Can
   // 手机与顶部固定栏保持可用；桌面浮动栏对所有正文文字使用同一输入态。
   const fixedTools = !phone && ui.fixedToolbar && !titleFocused;
   const showTools = !inactive && (
-    contextRequest !== null || linkRequested ||
+    linkRequested ||
     ((active || fixedTools) && (!typing || phone || ui.fixedToolbar) && !ui.distractionFree));
   const canvas = (
     <div

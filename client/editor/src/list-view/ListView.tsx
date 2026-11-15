@@ -9,9 +9,10 @@ import { NodeSelection, type Command, type EditorState, type Selection, type Tra
 import { SiblingSelection } from "../canvas/block-selection";
 import { blockEditingMode, isTemplatePartContentOnly } from "../canvas/editing-mode";
 import { preparePastedFiles } from "../canvas/files";
+import { canCreateNote, requestNote } from "../canvas/editor-notes";
 import { finiteBlocked, finiteStructure } from "../canvas/finite";
 import { closeHistory, redo, undo } from "prosemirror-history";
-import { sprintf, __, WpIcon, type Block } from "@netpress/editor-sdk";
+import { sprintf, __, _x, WpIcon, type Block } from "@netpress/editor-sdk";
 import {
   blockSpan,
   blockRange,
@@ -41,7 +42,6 @@ import {
   canChangeBlocks,
   canInsertChildren,
   canMoveBlock,
-  canRemoveBlock,
   lockAt,
   templateLockFor,
 } from "../canvas/locks";
@@ -146,7 +146,7 @@ export function ListView(props: ListViewProps) {
   const [plainCursor, setPlainCursor] = useState(0);
   const [cursorKey, setCursorKey] = useState<string | null>(null);
   const listRangeSelection = useRef<Selection | null>(null);
-  const clipboardFocus = useRef<{ store: EditorStore; reference: string | null; pos: number; id: string | null } | null>(null);
+  const listFocus = useRef<{ store: EditorStore; reference: string | null; pos: number; id: string | null } | null>(null);
   const clipboardRequest = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => clipboardRequest.current?.abort(), []);
   const [grabbed, setGrabbed] = useState(false);
@@ -351,10 +351,10 @@ export function ListView(props: ListViewProps) {
   }, [cursor, cursorKey, props.rootId]);
 
   useLayoutEffect(() => {
-    const next = clipboardFocus.current;
+    const next = listFocus.current;
     const host = scroller.current;
     if (!next || !host) return;
-    clipboardFocus.current = null;
+    listFocus.current = null;
     const active = host.ownerDocument.activeElement;
     if (active !== host.ownerDocument.body && !host.contains(active)) return;
     const inDocument = (entry: ListEntry) => entry.store === next.store && (entry.reference?.key ?? null) === next.reference;
@@ -366,11 +366,11 @@ export function ListView(props: ListViewProps) {
       host.querySelector<HTMLElement>(".npe-lv__tree"))?.focus();
   });
 
-  const restoreClipboardFocus = (pos: number, entry?: ListEntry): void => {
+  const restoreListFocus = (pos: number, entry?: ListEntry): void => {
     const owner = entry?.store ?? store;
     const reference = entry ? entry.reference?.key ?? null : instance;
     const doc = owner.canvas.view.state.doc;
-    clipboardFocus.current = { store: owner, reference, pos, id: doc.nodeAt(pos)?.attrs.id ?? null };
+    listFocus.current = { store: owner, reference, pos, id: doc.nodeAt(pos)?.attrs.id ?? null };
     const keys = ancestorKeys(doc, pos);
     setExpansions(previous => new Map(previous).set(reference, new Set([...(previous.get(reference) ?? []), ...keys])));
   };
@@ -437,6 +437,35 @@ export function ListView(props: ListViewProps) {
   const can = (row: TreeRow, command: Command): boolean =>
     rowPosition(row) !== null && command(stateAt(row), undefined);
 
+  const changeListBlocks = (row: TreeRow, action: "duplicate" | "remove" | "group"): void => {
+    if (rowPosition(row) === null) return;
+    const before = view.state;
+    const current = stateAt(row);
+    const span = blockSpan(current);
+    if (!span) return;
+    const selection = blockSpan(before);
+    const affectsSelection = selection && selection.from < span.to && span.from < selection.to;
+    const start = current.doc.resolve(span.from);
+    const previous = start.nodeBefore;
+    const follow = action === "duplicate" ? span.to : action === "remove"
+      ? previous ? span.from - previous.nodeSize : start.depth > 0 ? start.before() : 0
+      : null;
+    const command = action === "duplicate" ? duplicateBlocks : action === "remove"
+      ? removeBlocks : wrapBlocks(store.canvas.codec, "core/group");
+    if (!command(current, tr => {
+      if (scoped) scopedDispatch(tr);
+      else {
+        if (action === "duplicate" || !affectsSelection)
+          tr.setSelection(before.selection.map(tr.doc, tr.mapping));
+        view.dispatch(tr);
+      }
+    }) || view.state.doc === before.doc) return;
+    if (follow !== null) restoreListFocus(follow);
+    const message = action === "duplicate" ? __("ListView.Duplicated") : action === "remove"
+      ? sprintf(__("ListView.Deleted"), row.title) : __("BlockTools.Grouped");
+    props.announce?.(message);
+  };
+
   const clipboardDispatch = (entry?: ListEntry) => entry && entry.store !== store ? entry.store.canvas.view.dispatch : scopedDispatch;
 
   const cutToClipboard = (current: EditorState, span: NonNullable<ReturnType<typeof blockSpan>>, entry?: ListEntry): void => {
@@ -447,7 +476,7 @@ export function ListView(props: ListViewProps) {
     const pos = previous ? span.from - previous.nodeSize : $from.depth > 0 ? $from.before() : 0;
     removeBlocks(current, tr => clipboardDispatch(entry)(closeHistory(tr)));
     if (owner.state.doc === before) return;
-    restoreClipboardFocus(pos, entry);
+    restoreListFocus(pos, entry);
     props.announce?.(__("BlockTools.CutToClipboard"));
   };
 
@@ -484,7 +513,7 @@ export function ListView(props: ListViewProps) {
           if (!paste) return false;
           clipboardDispatch(entry)(paste.tr);
           if (target.state.doc === current.doc) return false;
-          restoreClipboardFocus(paste.first, entry);
+          restoreListFocus(paste.first, entry);
           if (announce) props.announce?.(sprintf(__("Common.PastedBlocks"), paste.count));
           return true;
         };
@@ -784,7 +813,7 @@ export function ListView(props: ListViewProps) {
         event.preventDefault();
         event.stopPropagation();
         if (historyView.state !== before) {
-          restoreClipboardFocus(blockSpan(historyView.state)?.from ?? 0, focusedEntry);
+          restoreListFocus(blockSpan(historyView.state)?.from ?? 0, focusedEntry);
           props.announce?.(forward ? __("Header.Redone") : __("Header.Undone"));
         }
       }
@@ -934,7 +963,8 @@ export function ListView(props: ListViewProps) {
     const definition = definitionOf(store.canvas.codec, row.node.type);
     const canInsert = canInsertChildren(state, row.parentPos);
     const createPatternSpan = () => rowPosition(row) === null ? null : patternCreationSpan(store.canvas.codec, stateAt(row));
-    const replacePart = !scoped && app?.store === store && (selection?.rows.length ?? 0) <= 1
+    const single = !inRange(row);
+    const replacePart = !scoped && app?.store === store && single
       ? templatePartReplaceOption(app, row.node, row.pos) : null;
     const groups: readonly MenuGroup[] = [
       {
@@ -980,7 +1010,8 @@ export function ListView(props: ListViewProps) {
             id: "duplicate",
             label: __("ListView.Duplicate"),
             disabled: !canInsert || !can(row, duplicateBlocks),
-            onSelect: () => act(row, duplicateBlocks, __("ListView.Duplicated")),
+            shortcut: "Ctrl+Shift+D",
+            onSelect: () => changeListBlocks(row, "duplicate"),
           },
         ],
       },
@@ -989,12 +1020,14 @@ export function ListView(props: ListViewProps) {
           {
             id: "before",
             label: __("ListView.AddBefore"),
+            shortcut: "Ctrl+Alt+T",
             disabled: !canInsert || !can(row, insertBeside(row, "before")),
             onSelect: () => act(row, insertBeside(row, "before"), insertionNotice, !scoped),
           },
           {
             id: "after",
             label: __("ListView.AddAfter"),
+            shortcut: "Ctrl+Alt+Y",
             disabled: !canInsert || !can(row, insertBeside(row, "after")),
             onSelect: () => act(row, insertBeside(row, "after"), insertionNotice, !scoped),
           },
@@ -1016,6 +1049,18 @@ export function ListView(props: ListViewProps) {
             : []),
         ],
       },
+      ...(app && app.store === store && !scoped && single && canCreateNote(app, stateAt(row))
+        ? [{ items: [{
+            id: "add-note",
+            label: __("Notes.Add"),
+            shortcut: "Ctrl+Alt+M",
+            onSelect: () => {
+              if (rowPosition(row) === null) return;
+              selectForAction(row);
+              requestNote(app);
+            },
+          }] }]
+        : []),
       styleMenu(store, styleRows(row), notifyStyle),
       {
         items: [
@@ -1026,6 +1071,14 @@ export function ListView(props: ListViewProps) {
               replacePart.onSelect?.();
             },
           }] : []),
+          ...(can(row, wrapBlocks(store.canvas.codec, "core/group"))
+            ? [{
+                id: "group",
+                label: __("BlockToolbar.Group"),
+                shortcut: definition?.name === "core/group" || !single ? "Ctrl+G" : undefined,
+                onSelect: () => changeListBlocks(row, "group"),
+              }]
+            : []),
           ...(definition?.name === "core/group" && can(row, ungroupBlocks)
             ? [
                 {
@@ -1039,11 +1092,11 @@ export function ListView(props: ListViewProps) {
           row.id &&
           definition &&
           definition.supports?.lock !== false &&
-          (selection?.rows.length ?? 0) <= 1
+          single
             ? [
                 {
                   id: "lock",
-                  label: lock.move || lock.remove ? __("ListView.Unlock") : __("ListView.Locked"),
+                  label: lock.move || lock.remove ? __("ListView.Unlock") : _x("锁定", "ListView.Lock"),
                   icon: lock.move || lock.remove ? "unlock" : "lock-outline",
                   onSelect: () => props.onLockBlock?.(row.id!),
                 },
@@ -1052,7 +1105,7 @@ export function ListView(props: ListViewProps) {
           ...(props.onRenameBlock &&
           row.id &&
           canRenameBlock(store.canvas.codec, row.node) &&
-          (selection?.rows.length ?? 0) <= 1
+          single
             ? [
                 {
                   id: "rename",
@@ -1067,7 +1120,7 @@ export function ListView(props: ListViewProps) {
           row.id &&
           (htmlDraft(store.state, row.id) ||
             editableHtmlTag(store.canvas.codec, row.node) !== null) &&
-          (selection?.rows.length ?? 0) <= 1
+          single
             ? [
                 {
                   id: "edit-html",
@@ -1104,7 +1157,6 @@ export function ListView(props: ListViewProps) {
                   onSelect: (opener?: HTMLElement, closeMenu?: () => void) => {
                     const span = createPatternSpan();
                     if (!span) return;
-                    if (!scoped) selectForAction(row);
                     props.onCreatePattern?.({ from: span.from, to: span.to, opener, closeMenu });
                   },
                 },
@@ -1112,18 +1164,17 @@ export function ListView(props: ListViewProps) {
             : []),
         ],
       },
-      { items: (selection?.rows.length ?? 0) <= 1 ? patternActions.items(row.node, row.pos) : [] },
-      ...(canRemoveBlock(state, row.pos)
+      { items: single ? patternActions.items(row.node, row.pos) : [] },
+      ...(view.editable && can(row, removeBlocks)
         ? [
             {
               items: [
                 {
                   id: "remove",
-                  disabled: !can(row, removeBlocks),
                   label: __("Common.Delete"),
+                  shortcut: "Shift+Alt+Z",
                   destructive: true,
-                  onSelect: () =>
-                    act(row, removeBlocks, sprintf(__("ListView.Deleted"), row.title), true),
+                  onSelect: () => changeListBlocks(row, "remove"),
                 },
               ],
             },
@@ -1132,7 +1183,7 @@ export function ListView(props: ListViewProps) {
     ];
     if (blockEditingMode(state, row.pos) === "default") return groups;
     const contentCommands = isTemplatePartContentOnly(state)
-      ? ["copy", "cut", "duplicate", "before", "after", "up", "down", "remove"] : ["copy", "html"];
+      ? ["copy", "cut", "duplicate", "before", "after", "up", "down", "remove"] : ["copy", "html", "add-note"];
     return groups.map(group => ({
       ...group, items: group.items.filter(item => contentCommands.includes(item.id ?? "") && !item.disabled),
     })).filter(group => group.items.length > 0);
@@ -1299,18 +1350,25 @@ export function ListView(props: ListViewProps) {
     <div
       class="npe-lv"
       ref={scroller}
+      onMouseDown={event => {
+        if (event.button === 2 && event.target instanceof Element &&
+            event.target.closest(".npe-lv__button") && canvasPreferences(view.state).allowRightClickOverrides) {
+          event.preventDefault();
+        }
+      }}
       onContextMenu={event => {
         if (!view.editable || !view.dom.ownerDocument.hasFocus() || !canvasPreferences(view.state).allowRightClickOverrides || !(event.target instanceof Element)) return;
-        const element = event.target.closest<HTMLElement>(".npe-lv__leaf[data-row]");
+        const target = event.target.closest<HTMLElement>(".npe-lv__button");
+        const element = target?.closest<HTMLElement>(".npe-lv__leaf[data-row]");
         const entry = element ? entries[Number(element.dataset.row)] : null;
-        if (!element || !entry || entry.row.dynamicPage || !definitionOf(entry.store.canvas.codec, entry.row.node.type)) return;
+        if (!target || !entry || entry.row.dynamicPage || !definitionOf(entry.store.canvas.codec, entry.row.node.type)) return;
         if (isActive(entry)) {
           const row = rows[entry.local]!;
           if (rowPosition(row) === null || !menu(row).some(group => group.items.some(item => !item.disabled && (item.onSelect || item.href)))) return;
-          if (!scoped) selectForAction(row);
         } else if (!selectEntry(entry)) return;
-        setCursor(Number(element.dataset.row));
-        const returnFocus = element.querySelector<HTMLElement>(".npe-lv__button") ?? element;
+        const active = target.ownerDocument.activeElement;
+        const returnFocus = active instanceof HTMLElement && active !== target.ownerDocument.body &&
+          !active.closest(".npe-c-popover, [inert], [hidden]") ? active : target;
         setContext({ request: { left: event.clientX, top: event.clientY, returnFocus }, key: entry.row.key });
         event.preventDefault();
       }}
@@ -1349,7 +1407,7 @@ export function ListView(props: ListViewProps) {
                 <Row
                   key={row.key}
                   row={row}
-                  selectOnMenuOpen={!scoped}
+                  activateOnMenuOpen={!scoped && !current}
                   index={index}
                   flags={{
                     editingDisabled: blockEditingMode(ownerState, row.pos) === "disabled",

@@ -57,7 +57,6 @@ import { patternCreationSpan } from "../patterns/commands";
 import type { CreatePatternRequest } from "../patterns/CreatePatternDialog";
 import { styleMenu } from "./styles";
 import { isBlockMoving, moveBlocksAnimated } from "../canvas/move";
-import { BLOCK_CONTEXT_MENU_EVENT, canvasPreferences, type BlockContextMenuRequest } from "../canvas/preferences";
 import type { MenuGroup } from "../app/components/DropdownMenu";
 import type { AttributeSchema } from "../schema/definitions";
 import { px, relativeRect } from "../ui/position";
@@ -150,8 +149,6 @@ const TEXT_ALIGNS: typeof ALIGNS = {
 };
 
 export interface BlockToolsProps {
-  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
-  readonly onContextClose?: (() => void) | undefined;
   readonly store: EditorStore;
   /** 定位用的容器（position: relative 的那一层）。 */
   readonly container: HTMLElement | null;
@@ -201,17 +198,6 @@ export function BlockTools(props: BlockToolsProps) {
   const root = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const roving = useToolbarRoving(root);
-  const [requestedContext, setRequestedContext] = useState<BlockContextMenuRequest | null>(null);
-  const contextRequest = props.contextRequest ?? requestedContext;
-  const closeContext = () => { setRequestedContext(null); props.onContextClose?.(); };
-  useLayoutEffect(() => {
-    const open = (event: Event) => {
-      if (!view.editable || !canvasPreferences(view.state).allowRightClickOverrides || !blockSpan(view.state)) return;
-      setRequestedContext((event as CustomEvent<BlockContextMenuRequest>).detail);
-    };
-    store.canvas.events.addEventListener(BLOCK_CONTEXT_MENU_EVENT, open);
-    return () => store.canvas.events.removeEventListener(BLOCK_CONTEXT_MENU_EVENT, open);
-  }, [store, view]);
 
   // 滚动时重新测量位置，以便跟随具有 sticky 定位的区块本体。
   const scroller = useMemo(
@@ -658,8 +644,6 @@ export function BlockTools(props: BlockToolsProps) {
               )}
               <ToolbarGroup>
                 <ToolbarMenu
-                  contextRequest={contextRequest}
-                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -681,8 +665,6 @@ export function BlockTools(props: BlockToolsProps) {
               </ToolbarGroup>
               <ToolbarGroup>
                 <ToolbarMenu
-                  contextRequest={contextRequest}
-                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -738,8 +720,6 @@ export function BlockTools(props: BlockToolsProps) {
               )}
               <ToolbarGroup>
                 <ToolbarMenu
-                  contextRequest={contextRequest}
-                  onContextClose={closeContext}
                   label={__("MoreMenu.Options")}
                   icon="more-vertical"
                   placement="bottom-end"
@@ -761,8 +741,6 @@ export function BlockTools(props: BlockToolsProps) {
                 can={can}
                 announce={announce}
                 optionGroups={optionGroups}
-                contextRequest={contextRequest}
-                onContextClose={closeContext}
                 linkRequested={props.linkRequested}
                 onLinkClose={props.onLinkClose}
               />
@@ -806,8 +784,6 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly announce: (text: string) => void;
   readonly optionGroups: (title: string) => readonly MenuGroup[];
-  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
-  readonly onContextClose?: (() => void) | undefined;
   readonly linkRequested?: boolean | "pointer" | undefined;
   readonly onLinkClose?: (() => void) | undefined;
 }
@@ -1324,8 +1300,6 @@ function SingleBlockTools(props: SingleProps) {
       <span data-npe-note-indicator />
       <ToolbarGroup>
         <ToolbarMenu
-          contextRequest={props.contextRequest}
-          onContextClose={props.onContextClose}
           label={__("MoreMenu.Options")}
           icon="more-vertical"
           placement="bottom-end"

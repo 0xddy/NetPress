@@ -29,15 +29,15 @@ export function noteBlocks(store: EditorStore, id: number): { node: Node; pos: n
   return found;
 }
 /** contentOnly 只限制结构；批注按内容编辑锁判断。统一 disabled/editingMode 由宿主公共接口接入。 */
-export function canCreateNote(app: AppServices): boolean {
+export function canCreateNote(app: AppServices, state = app.store.state): boolean {
   const ui = app.ui.get();
   const { view, codec } = app.store.canvas;
-  const target = blockRange(view.state) ? null : blockTarget(view.state);
+  const target = blockRange(state) ? null : blockTarget(state);
   const definition = target && definitionOf(codec, target.node.type);
   return !!(app.data.type.supports.includes("editorNotes") && !app.data.region && !app.overlayRoot &&
     Number.isSafeInteger(app.post.current().id) && (app.post.current().id ?? 0) > 0 &&
     ui.mode === "visual" && !ui.distractionFree && !ui.modal && !ui.lockBlockId && !ui.renameBlockId && !ui.visibilityBlockIds &&
-    !view.isDestroyed && view.editable && target && typeof target.node.attrs.id === "string" && !!target.node.attrs.id && definition && definition.name !== "core/freeform" && !finiteBlocked(view.state, target.pos));
+    !view.isDestroyed && view.editable && target && typeof target.node.attrs.id === "string" && !!target.node.attrs.id && definition && definition.name !== "core/freeform" && !finiteBlocked(state, target.pos));
 }
 export function requestNote(app: AppServices): void {
   if (!canCreateNote(app)) return;

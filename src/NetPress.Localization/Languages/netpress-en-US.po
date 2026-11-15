@@ -9551,6 +9551,11 @@ msgstr "Hide"
 msgid "ListView.Locked"
 msgstr "Locked"
 
+#: client/editor/src/list-view/ListView.tsx:1099
+msgctxt "锁定"
+msgid "ListView.Lock"
+msgstr "Lock"
+
 #. 下移
 #: client/editor/src/list-view/ListView.tsx:412
 #: client/editor/src/toolbar/BlockToolbar.tsx:215

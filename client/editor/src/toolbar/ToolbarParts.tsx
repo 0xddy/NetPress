@@ -7,8 +7,7 @@ import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { WpIcon } from "@netpress/editor-sdk";
 import { Button, type ButtonProps } from "../app/components/Button";
-import type { BlockContextMenuRequest } from "../canvas/preferences";
-import { ContextMenu, MenuContent, type MenuGroup } from "../app/components/DropdownMenu";
+import { MenuContent, type MenuGroup } from "../app/components/DropdownMenu";
 import { Popover, type Placement } from "../app/components/Popover";
 
 /** 一组按钮。 */
@@ -47,8 +46,6 @@ export function ToolbarButton(props: ToolbarButtonProps) {
 }
 
 export interface ToolbarMenuProps {
-  readonly contextRequest?: BlockContextMenuRequest | null | undefined;
-  readonly onContextClose?: (() => void) | undefined;
   readonly popoverClass?: string | undefined;
   readonly label: string;
   readonly icon?: string | undefined;
@@ -87,7 +84,7 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
         tabIndex={props.tabIndex}
         pressed={props.pressed}
         aria-haspopup="menu"
-        aria-expanded={open || !!props.contextRequest}
+        aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
         {props.text && (
@@ -97,8 +94,7 @@ export function ToolbarMenu(props: ToolbarMenuProps) {
           </>
         )}
       </ToolbarButton>
-      {props.contextRequest && <ContextMenu request={props.contextRequest} groups={typeof props.groups === "function" ? props.groups() : props.groups} label={props.label} onClose={() => props.onContextClose?.()} />}
-      {open && !props.contextRequest && (
+      {open && (
         <Popover
           class={props.popoverClass}
           anchor={host.current?.querySelector("button") ?? null}

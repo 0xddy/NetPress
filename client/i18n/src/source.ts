@@ -3029,6 +3029,7 @@ export const sourceMessages: Record<string, string> = {
   "Zoom.ShuffleStyles": "\u968F\u673A\u6392\u5217\u6837\u5F0F",
   "\u5355\u4E2A\u533A\u5757\u0004Sidebar.Block": "\u533A\u5757",
   "\u6807\u7B7E\u5206\u9694\u7B26\u0004Tagsuggest.Label": "\u3001",
+  "\u9501\u5B9A\u0004ListView.Lock": "\u9501\u5B9A",
 };
 
 export const sourcePlurals: Record<string, {forms: string[], rule: string}> = {

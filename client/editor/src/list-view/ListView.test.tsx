@@ -140,7 +140,7 @@ function press(element: Element, key: string, init: KeyboardEventInit = {}): voi
   element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
 }
 
-it("重命名快捷键使用列表光标所在行，行菜单选择另一行时同步画布选区", () => {
+it("重命名快捷键使用列表光标所在行，另一行的菜单保留画布选区", () => {
   const h = mount();
   const requested: string[] = [];
   render(<ListView store={h.store} onRenameBlock={(id) => requested.push(id)} />, h.panel);
@@ -162,7 +162,7 @@ it("重命名快捷键使用列表光标所在行，行菜单选择另一行时�
   const otherMenu = rows(h)[2]!.querySelector<HTMLElement>('[aria-label="选项"]')!;
   otherMenu.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
   click(otherMenu);
-  expect(selectedText(h)).toBe("第二段");
+  expect(selectedText(h)).toBe("第一段");
   const rename = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
     (item) => item.textContent?.startsWith("重命名"),
   )!;
@@ -744,12 +744,12 @@ describe("列表视图", () => {
     const ui = createUiStore({ secondary: "listView" });
     const app = {
       store: h.store,
-      data: {},
+      data: { type: { supports: [] } },
       ui,
       announce: (text: string) => {
         h.said.push(text);
       },
-    } as AppServices;
+    } as unknown as AppServices;
     render(
       <AppContext.Provider value={app}>
         <ListViewPanel onClose={() => h.closed.push("close")} />
@@ -837,17 +837,20 @@ describe("列表视图", () => {
     expect(selectedText(h)).toBe("第二段");
     expect(selectedRow(h)).toBe("2");
     expect(h.said.at(-1)).toBe("已选中 段落");
+    const original = button(rows(h)[2]!);
+    original.focus();
     const documentFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const context = (index: number) => {
       const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 125, clientY: 225 });
       button(rows(h)[index]!).dispatchEvent(event); return event;
     };
     expect(context(0).defaultPrevented).toBe(true);
-    expect(selectedText(h)).toBe("题目");
+    expect(selectedText(h)).toBe("第二段");
     const popup = document.body.querySelector<HTMLElement>('.npe-c-popover[role="menu"]')!;
     expect(popup.style.left).toBe("125px"); expect(popup.style.top).toBe("225px");
     press(popup, "Escape");
-    expect(document.activeElement).toBe(button(rows(h)[0]!));
+    expect(document.activeElement).toBe(original);
+    click(button(rows(h)[0]!));
     click(button(rows(h)[1]!), { shiftKey: true });
     const before = h.canvas.view.state.selection;
     expect(context(0).defaultPrevented).toBe(true);
@@ -989,7 +992,7 @@ describe("列表视图", () => {
   it("行菜单删除与解除组保留目标行、子块选区和历史，并遵守容器限制", () => {
     const h = mount();
     click(rows(h)[1]!.querySelector('[aria-label="选项"]')!);
-    const labels = [...document.querySelectorAll('[role="menuitem"]')].map(
+    const labels = [...document.querySelectorAll('[role="menuitem"] .npe-c-menu__text > span')].map(
       (item) => item.textContent,
     );
     expect(labels).toContain("创建副本");
@@ -1010,7 +1013,7 @@ describe("列表视图", () => {
     const before = h.canvas.getTree();
     // 菜单打开时画布仍选着另一行，执行必须作用于概览中的组。
     const groupMenu = menuItems(rows(h)[3]!);
-    expect(selectedText(h)).toBe("第一段");
+    expect(selectedText(h)).toBe("题目");
     click(groupMenu.get("解除组合")!);
     const after = h.canvas.getTree();
     expect(after.blocks).toEqual([...before.blocks.slice(0, 3), ...before.blocks[3]!.children!]);

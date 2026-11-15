@@ -54,8 +54,8 @@ export interface RowProps {
   readonly index: number;
   readonly flags: RowFlags;
   readonly actions: RowActions;
-  /** 父列表内嵌视图的行菜单不能提前切换检查器目标。 */
-  readonly selectOnMenuOpen?: boolean;
+  /** 联合视图先激活另一份文档，当前文档的菜单不改变选区。 */
+  readonly activateOnMenuOpen?: boolean;
 }
 
 /** 别让按钮把焦点从树上抢走。 */
@@ -64,7 +64,7 @@ function keepFocus(event: MouseEvent): void {
 }
 
 /** 列表视图的一行。 */
-export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: RowProps) {
+export function Row({ row, index, flags, actions, activateOnMenuOpen = false }: RowProps) {
   const descriptionId = useId();
   const classes = [
     "npe-lv__leaf",
@@ -180,7 +180,7 @@ export function Row({ row, index, flags, actions, selectOnMenuOpen = true }: Row
               tabIndex: flags.focused ? 0 : -1,
               onMouseDown: (event) => {
                 keepFocus(event);
-                if (selectOnMenuOpen && !flags.selected) actions.select(index, event);
+                if (activateOnMenuOpen && event.button === 0) actions.select(index, event);
               },
             }}
           />
