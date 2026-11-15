@@ -566,7 +566,7 @@ export function ListView(props: ListViewProps) {
     };
   });
   const accordion = root?.node.type.name === "core_accordion";
-  const adjacent = (where: "before" | "after") => insertAdjacentBlock(store.canvas.codec, where, title =>
+  const adjacent = (where: "before" | "after", owner = store) => insertAdjacentBlock(owner.canvas.codec, where, title =>
     props.announce?.(sprintf(__("InserterLibrary.Inserted"), title)));
   const focusEditor = (owner: EditorStore): void => {
     if (documents) documents.focusCanvas(owner);
@@ -574,17 +574,24 @@ export function ListView(props: ListViewProps) {
     else owner.canvas.view.focus();
   };
 
-  const addAdjacent = (row: TreeRow, where: "before" | "after", fromKeyboard = false): boolean => {
-    if (!view.editable || rowPosition(row) === null) return false;
-    const current = stateAt(row);
+  const addAdjacent = (row: TreeRow, where: "before" | "after", keyboardTarget?: ListEntry): boolean => {
+    const owner = keyboardTarget?.store ?? store;
+    const target = owner.canvas.view;
+    const active = !keyboardTarget || isActive(keyboardTarget);
+    if (target.isDestroyed || !target.editable) return false;
+    const pos = active ? rowPosition(row) : positionIn(target.state.doc, row);
+    if (pos === null) return false;
+    const current = active ? stateAt(row) : withRow(target.state, pos);
     const span = blockSpan(current);
     if (!span) return false;
-    if (!adjacent(where)(current, scoped ? scopedDispatch : view.dispatch, view))
+    if (!adjacent(where, owner)(current, scoped ? scopedDispatch : target.dispatch, target))
       return false;
-    if (view.state.doc === current.doc || scoped) return true;
+    if (target.state.doc === current.doc || scoped) return true;
     // 列表快捷键留在树里，菜单则让作者直接开始输入。
-    if (fromKeyboard) restoreListFocus(where === "before" ? span.from : span.to);
-    else focusEditor(store);
+    if (keyboardTarget) {
+      if (!active) documents?.activate(keyboardTarget.reference);
+      restoreListFocus(where === "before" ? span.from : span.to, keyboardTarget);
+    } else focusEditor(owner);
     return true;
   };
   const appendItem: Command = (current, dispatch) => {
@@ -816,18 +823,21 @@ export function ListView(props: ListViewProps) {
     const index = focusedEntry ? entries.indexOf(focusedEntry) : cursor;
     const entry = entries[index];
     const mode = entry ? blockEditingMode(entry.store.state, entry.row.pos) : "default";
-    const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
-    const partNavigation = mode === "contentOnly" && isTemplatePartContentOnly(state) && (navigationKey || event.key === " ");
-    if (mode !== "default" && !partNavigation && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
+    const partContent = mode === "contentOnly" && !!entry && isTemplatePartContentOnly(entry.store.state);
     if ((event.ctrlKey || event.metaKey) && event.altKey && !event.shiftKey &&
         (event.code === "KeyT" || event.code === "KeyY")) {
-      if (isActive(entry) && entry && !entry.row.dynamicPage &&
-          addAdjacent(rows[entry.local]!, event.code === "KeyT" ? "before" : "after", true)) {
-        event.preventDefault();
-        event.stopPropagation();
+      if (entry && !entry.row.dynamicPage && (mode === "default" || partContent)) {
+        const row = isActive(entry) ? rows[entry.local]! : entry.row;
+        if (addAdjacent(row, event.code === "KeyT" ? "before" : "after", entry)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
       }
       return;
     }
+    const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
+    const partNavigation = mode === "contentOnly" && isTemplatePartContentOnly(state) && (navigationKey || event.key === " ");
+    if (mode !== "default" && !partNavigation && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyG") {
       const range = blockRange(view.state);
       if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2) return;

@@ -2277,7 +2277,7 @@ msgid "BlockHtml.Discard"
 msgstr ""
 
 #: client/editor/src/canvas/inline-html.ts:117
-#: client/editor/src/list-view/ListView.tsx:1134
+#: client/editor/src/list-view/ListView.tsx:1144
 #: client/editor/src/toolbar/BlockTools.tsx:477
 msgid "BlockHtml.Edit"
 msgstr ""
@@ -2286,7 +2286,7 @@ msgstr ""
 msgid "BlockHtml.SourceInvalid"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1133
+#: client/editor/src/list-view/ListView.tsx:1143
 #: client/editor/src/toolbar/BlockTools.tsx:477
 #: client/editor/src/toolbar/BlockTools.tsx:661
 #: client/editor/src/toolbar/BlockTools.tsx:664
@@ -2679,7 +2679,7 @@ msgstr ""
 msgid "BlockToolbar.DeletedBlocks"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1082
+#: client/editor/src/list-view/ListView.tsx:1092
 #: client/editor/src/toolbar/BlockTools.tsx:438
 msgid "BlockToolbar.Group"
 msgstr ""
@@ -2700,7 +2700,7 @@ msgstr ""
 msgid "BlockToolbar.TransformTo"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1091
+#: client/editor/src/list-view/ListView.tsx:1101
 #: client/editor/src/toolbar/BlockTools.tsx:447
 msgid "BlockToolbar.Ungroup"
 msgstr ""
@@ -2758,7 +2758,7 @@ msgstr ""
 msgid "BlockTools.CouldNotCopyPleaseUseCtrlX"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:991
+#: client/editor/src/list-view/ListView.tsx:1001
 #: client/editor/src/toolbar/BlockTools.tsx:402
 msgid "BlockTools.Cut"
 msgstr ""
@@ -2814,7 +2814,7 @@ msgstr ""
 msgid "BlockTools.TransformedTo"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1092
+#: client/editor/src/list-view/ListView.tsx:1102
 #: client/editor/src/toolbar/BlockTools.tsx:448
 msgid "BlockTools.Ungrouped"
 msgstr ""
@@ -4982,7 +4982,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:29
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:67
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:142
-#: client/editor/src/list-view/ListView.tsx:1179
+#: client/editor/src/list-view/ListView.tsx:1189
 #: client/editor/src/toolbar/BlockToolbar.tsx:259
 #: client/editor/src/toolbar/BlockToolbar.tsx:424
 #: client/editor/src/toolbar/BlockTools.tsx:507
@@ -6733,8 +6733,8 @@ msgid "Create.Content"
 msgstr ""
 
 #: client/editor/src/canvas/create.ts:248
-#: client/editor/src/list-view/ListView.tsx:776
-#: client/editor/src/list-view/ListView.tsx:935
+#: client/editor/src/list-view/ListView.tsx:783
+#: client/editor/src/list-view/ListView.tsx:945
 msgid "Create.Dropped"
 msgstr ""
 
@@ -6750,9 +6750,9 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:328
 #: client/editor/src/canvas/create.ts:330
-#: client/editor/src/list-view/ListView.tsx:759
-#: client/editor/src/list-view/ListView.tsx:768
-#: client/editor/src/list-view/ListView.tsx:1051
+#: client/editor/src/list-view/ListView.tsx:766
+#: client/editor/src/list-view/ListView.tsx:775
+#: client/editor/src/list-view/ListView.tsx:1061
 #: client/editor/src/toolbar/BlockToolbar.tsx:227
 #: client/editor/src/toolbar/BlockToolbar.tsx:480
 #: client/editor/src/toolbar/BlockTools.tsx:567
@@ -6761,9 +6761,9 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:327
 #: client/editor/src/canvas/create.ts:329
-#: client/editor/src/list-view/ListView.tsx:759
-#: client/editor/src/list-view/ListView.tsx:768
-#: client/editor/src/list-view/ListView.tsx:1045
+#: client/editor/src/list-view/ListView.tsx:766
+#: client/editor/src/list-view/ListView.tsx:775
+#: client/editor/src/list-view/ListView.tsx:1055
 #: client/editor/src/toolbar/BlockToolbar.tsx:221
 #: client/editor/src/toolbar/BlockToolbar.tsx:474
 #: client/editor/src/toolbar/BlockTools.tsx:554
@@ -9379,7 +9379,7 @@ msgstr ""
 msgid "Finite.AccordionHeadingDescription"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1464
+#: client/editor/src/list-view/ListView.tsx:1474
 #: client/editor/src/schema/finite-definitions.ts:23
 #: src/NetPress.Blocks/Core/CoreBlocks.Finite.cs:32
 msgid "Finite.AccordionItem"
@@ -9428,7 +9428,7 @@ msgstr ""
 msgid "Finite.IconPosition"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1459
+#: client/editor/src/list-view/ListView.tsx:1469
 #: client/editor/src/toolbar/FiniteControls.tsx:36
 msgid "Finite.ItemAdd"
 msgstr ""
@@ -10494,7 +10494,7 @@ msgstr ""
 #: client/editor/src/app/header/Header.tsx:131
 #: client/editor/src/canvas/create.ts:283
 #: client/editor/src/canvas/create.ts:284
-#: client/editor/src/list-view/ListView.tsx:811
+#: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
@@ -10515,7 +10515,7 @@ msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:120
 #: client/editor/src/canvas/create.ts:282
-#: client/editor/src/list-view/ListView.tsx:811
+#: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
 msgstr ""
@@ -11948,8 +11948,8 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:395
 #: client/editor/src/inserter/QuickInserter.tsx:137
 #: client/editor/src/inspector/Inspector.tsx:36
-#: client/editor/src/list-view/ListView.tsx:1300
-#: client/editor/src/list-view/ListView.tsx:1323
+#: client/editor/src/list-view/ListView.tsx:1310
+#: client/editor/src/list-view/ListView.tsx:1333
 #: client/editor/src/toolbar/BlockToolbar.tsx:324
 #: client/editor/src/toolbar/BlockTools.tsx:808
 #: client/editor/src/toolbar/BlockTools.tsx:1378
@@ -11986,7 +11986,7 @@ msgstr ""
 #: client/editor/src/inserter/QuickInserter.tsx:99
 #: client/editor/src/inserter/SlashMenu.tsx:38
 #: client/editor/src/list-view/ListView.tsx:570
-#: client/editor/src/list-view/ListView.tsx:1464
+#: client/editor/src/list-view/ListView.tsx:1474
 #: client/editor/src/toolbar/BlockTools.tsx:277
 msgid "InserterLibrary.Inserted"
 msgstr ""
@@ -12939,13 +12939,13 @@ msgstr ""
 msgid "ListScreenOptions.ViewMode"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1034
+#: client/editor/src/list-view/ListView.tsx:1044
 #: client/editor/src/toolbar/BlockToolbar.tsx:380
 #: client/editor/src/toolbar/BlockTools.tsx:423
 msgid "ListView.AddAfter"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1027
+#: client/editor/src/list-view/ListView.tsx:1037
 #: client/editor/src/toolbar/BlockToolbar.tsx:372
 #: client/editor/src/toolbar/BlockTools.tsx:417
 msgid "ListView.AddBefore"
@@ -12954,21 +12954,21 @@ msgstr ""
 #: client/editor/src/app/NavigationBlockInserter.tsx:37
 #: client/editor/src/app/NavigationBlockInserter.tsx:41
 #: client/editor/src/canvas/group-appender.ts:135
-#: client/editor/src/list-view/ListView.tsx:1477
+#: client/editor/src/list-view/ListView.tsx:1487
 #: client/editor/src/toolbar/DefaultAppender.tsx:145
 #: client/editor/src/toolbar/WpLinkPopover.tsx:397
 msgid "ListView.AddBlock"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1459
+#: client/editor/src/list-view/ListView.tsx:1469
 msgid "ListView.AddListItem"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1393
+#: client/editor/src/list-view/ListView.tsx:1403
 msgid "ListView.BlockNavigationStructure"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1159
+#: client/editor/src/list-view/ListView.tsx:1169
 #: client/editor/src/toolbar/BlockToolbar.tsx:251
 #: client/editor/src/toolbar/BlockToolbar.tsx:407
 #: client/editor/src/toolbar/BlockTools.tsx:494
@@ -12981,7 +12981,7 @@ msgstr ""
 msgid "ListView.Deleted"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1016
+#: client/editor/src/list-view/ListView.tsx:1026
 #: client/editor/src/toolbar/BlockToolbar.tsx:390
 #: client/editor/src/toolbar/BlockTools.tsx:410
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:106
@@ -12997,7 +12997,7 @@ msgstr ""
 msgid "ListView.Duplicated"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1147
+#: client/editor/src/list-view/ListView.tsx:1157
 #: client/editor/src/toolbar/BlockTools.tsx:486
 #: client/editor/src/toolbar/BlockTools.tsx:693
 #: client/editor/src/toolbar/BlockTools.tsx:1110
@@ -13008,7 +13008,7 @@ msgstr ""
 msgid "ListView.Hide"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1104
+#: client/editor/src/list-view/ListView.tsx:1114
 msgctxt "锁定"
 msgid "ListView.Lock"
 msgstr ""
@@ -13020,7 +13020,7 @@ msgstr ""
 msgid "ListView.Locked"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1049
+#: client/editor/src/list-view/ListView.tsx:1059
 #: client/editor/src/toolbar/BlockToolbar.tsx:224
 #: client/editor/src/toolbar/BlockToolbar.tsx:477
 #: client/editor/src/toolbar/BlockTools.tsx:559
@@ -13029,7 +13029,7 @@ msgstr ""
 msgid "ListView.MoveDown"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1043
+#: client/editor/src/list-view/ListView.tsx:1053
 #: client/editor/src/toolbar/BlockToolbar.tsx:218
 #: client/editor/src/toolbar/BlockToolbar.tsx:471
 #: client/editor/src/toolbar/BlockTools.tsx:546
@@ -13038,16 +13038,16 @@ msgstr ""
 msgid "ListView.MoveUp"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1300
-#: client/editor/src/list-view/ListView.tsx:1323
+#: client/editor/src/list-view/ListView.tsx:1310
+#: client/editor/src/list-view/ListView.tsx:1333
 msgid "ListView.Moved"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1524
+#: client/editor/src/list-view/ListView.tsx:1534
 msgid "ListView.NoBlocksYet"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:782
+#: client/editor/src/list-view/ListView.tsx:789
 msgid "ListView.PickUp"
 msgstr ""
 
@@ -13055,7 +13055,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:141
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:29
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:66
-#: client/editor/src/list-view/ListView.tsx:1117
+#: client/editor/src/list-view/ListView.tsx:1127
 #: client/editor/src/toolbar/BlockRenameDialog.tsx:82
 #: client/editor/src/toolbar/BlockTools.tsx:466
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:81
@@ -13070,17 +13070,17 @@ msgstr ""
 msgid "ListView.Rename"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:679
-#: client/editor/src/list-view/ListView.tsx:695
-#: client/editor/src/list-view/ListView.tsx:704
+#: client/editor/src/list-view/ListView.tsx:686
+#: client/editor/src/list-view/ListView.tsx:702
+#: client/editor/src/list-view/ListView.tsx:711
 msgid "ListView.Selected"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:680
+#: client/editor/src/list-view/ListView.tsx:687
 msgid "ListView.SelectedBlocks"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1104
+#: client/editor/src/list-view/ListView.tsx:1114
 #: client/editor/src/toolbar/BlockToolbar.tsx:416
 #: client/editor/src/toolbar/BlockToolbar.tsx:462
 #: client/editor/src/toolbar/BlockTools.tsx:456
@@ -13395,7 +13395,7 @@ msgid "Main.ItalicCtrlI"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:500
-#: client/editor/src/list-view/ListView.tsx:1464
+#: client/editor/src/list-view/ListView.tsx:1474
 #: client/editor/src/schema/definitions.ts:399
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:186
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:150
@@ -15149,7 +15149,7 @@ msgstr ""
 #: client/editor/src/app/header/MoreMenu.tsx:138
 #: client/editor/src/inserter/MediaPanel.tsx:453
 #: client/editor/src/inserter/OpenversePanel.tsx:205
-#: client/editor/src/list-view/ListView.tsx:1387
+#: client/editor/src/list-view/ListView.tsx:1397
 #: client/editor/src/list-view/Row.tsx:175
 #: client/editor/src/toolbar/BlockToolbar.tsx:526
 #: client/editor/src/toolbar/BlockTools.tsx:648
@@ -15651,7 +15651,7 @@ msgstr ""
 
 #: client/editor/src/app/header/KeyboardShortcuts.tsx:150
 #: client/editor/src/app/notes/Notes.tsx:233
-#: client/editor/src/list-view/ListView.tsx:1060
+#: client/editor/src/list-view/ListView.tsx:1070
 #: client/editor/src/toolbar/BlockTools.tsx:429
 msgid "Notes.Add"
 msgstr ""
@@ -19648,7 +19648,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:122
 #: client/editor/src/inspector/colors/ColorPicker.tsx:286
-#: client/editor/src/list-view/ListView.tsx:979
+#: client/editor/src/list-view/ListView.tsx:989
 #: client/editor/src/toolbar/BlockToolbar.tsx:387
 #: client/editor/src/toolbar/BlockTools.tsx:394
 #: client/npui/src/behaviors/account.ts:234
@@ -20090,7 +20090,7 @@ msgstr ""
 msgid "QueryPanel.SeparateMultipleClassesWithSpaces"
 msgstr ""
 
-#: client/editor/src/list-view/ListView.tsx:1146
+#: client/editor/src/list-view/ListView.tsx:1156
 #: client/editor/src/toolbar/BlockTools.tsx:486
 #: client/npui/src/behaviors/password-field.ts:294
 #: client/npui/src/behaviors/password.ts:251

@@ -361,6 +361,40 @@ describe("列表视图", () => {
     }
   });
 
+  it("插入快捷键在焦点所属页眉内执行，切换可编辑画布并保留模板正文", () => {
+    const h = mountTemplateList();
+    try {
+      click(h.item("body"));
+      const rootDoc = h.canvas.view.state.doc;
+      const selected = h.canvas.view.state.selection;
+      const original = h.part.view.state.doc;
+      const insert = () => {
+        const item = h.item("intro");
+        item.focus();
+        press(item, "y", { code: "KeyY", ctrlKey: true, altKey: true, cancelable: true });
+      };
+      h.part.view.setProps({ editable: () => false });
+      insert();
+      expect(h.activate).not.toHaveBeenCalled();
+      expect(h.part.view.state.doc).toBe(original);
+
+      h.part.view.setProps({ editable: () => true });
+      insert();
+      const [intro, added, links] = h.part.getTree().blocks;
+      expect([intro?.id, added?.type, links?.id]).toEqual(["intro", "core/paragraph", "links"]);
+      expect(h.activate).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(h.item(added!.id));
+      expect(h.picked()).toEqual([added!.id]);
+      expect(h.canvas.view.state.doc).toBe(rootDoc);
+      expect(h.canvas.view.state.selection.eq(selected)).toBe(true);
+      press(h.item(added!.id), "z", { code: "KeyZ", ctrlKey: true, cancelable: true });
+      expect(h.part.view.state.doc.eq(original)).toBe(true);
+      expect(h.canvas.view.state.doc).toBe(rootDoc);
+    } finally {
+      h.close();
+    }
+  });
+
   it("原生粘贴将 WordPress 注释转换到焦点所属部件，忽略焦点或部件正文变化后的响应", async () => {
     const h = mountTemplateList();
     const pending: ((response: Response) => void)[] = [];
