@@ -27382,6 +27382,18 @@ msgstr "主题设置已有更新。请重新打开工作区，再应用这份改
 msgid "ThemeDesign.StyleBook"
 msgstr "样式手册"
 
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookComments"
+msgstr "评论"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookHtmlExample"
+msgstr "欢迎来到精彩的区块世界……"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookSiteIdentity"
+msgstr "站点标识"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
 msgid "ThemeDesign.RevisionCount"
 msgstr "{0} 个修订版本"

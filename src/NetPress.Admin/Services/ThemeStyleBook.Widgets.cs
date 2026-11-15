@@ -22,8 +22,8 @@ internal static partial class ThemeStyleBook
         {
             ["postsToShow"] = 3,
             ["displayPostDate"] = true,
-        }), ".np-block-latest-posts");
-        yield return new("core/page-list", Node("core/page-list"), ".np-page-list");
+        }), ".np-block-latest-posts", EmptyLabel: translator["LatestPosts.NoPosts"].Value);
+        yield return new("core/page-list", Node("core/page-list"), ".np-page-list", EmptyLabel: translator["PageList.Empty"].Value);
         // 未配置订阅地址时，渲染器输出自己的错误态，订阅读取器在访问网络前拒绝空地址。
         yield return new("core/rss", Node("core/rss"), ".np-block-rss");
         yield return new("core/tag-cloud", Node("core/tag-cloud", new JsonObject { ["numberOfTags"] = 12 }), ".np-block-tag-cloud");

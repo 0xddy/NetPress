@@ -27382,6 +27382,18 @@ msgstr "The theme settings have changed. Reopen the workspace before applying th
 msgid "ThemeDesign.StyleBook"
 msgstr "Style Book"
 
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookComments"
+msgstr "Comments"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookHtmlExample"
+msgstr "Welcome to the wonderful world of blocks…"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs
+msgid "ThemeDesign.StyleBookSiteIdentity"
+msgstr "Site Identity"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
 msgid "ThemeDesign.RevisionCount"
 msgstr "{0} Revisions"

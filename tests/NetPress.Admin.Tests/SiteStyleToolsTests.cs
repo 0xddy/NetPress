@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Modules.Posts;
@@ -102,8 +103,21 @@ public sealed partial class SiteStyleToolsTests
         AssertStyleCss(preview.Body);
         var book = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "book")]), site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, book.StatusCode);
-        Assert.Contains("data-np-style-book-sample=\"core/paragraph\"", book.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-style-book-sample=\"core/button\"", book.Body, StringComparison.Ordinal);
+        using (var bookDocument = new HtmlParser().ParseDocument(book.Body))
+        {
+            const string categoryAttribute = "data-np-style-book-category";
+            var categories = bookDocument.QuerySelectorAll($"[data-np-style-book-group='blocks'] > [{categoryAttribute}]")
+                .Select(category => category.GetAttribute(categoryAttribute));
+            Assert.Equal(["site-identity", "design", "posts", "comments", "media", "widgets"], categories.Take(6));
+            Assert.NotNull(bookDocument.QuerySelector("[data-np-style-book-sample='core/paragraph']"));
+            Assert.NotNull(bookDocument.QuerySelector("[data-np-style-book-sample='core/button']"));
+            Assert.NotNull(bookDocument.QuerySelector("[data-np-style-book-sample='core/more'] .np-style-book__boundary"));
+            Assert.NotNull(bookDocument.QuerySelector("[data-np-style-book-sample='core/nextpage'] .np-style-book__boundary"));
+            Assert.NotNull(bookDocument.QuerySelector("[data-np-style-book-category='widgets'] [data-np-style-book-sample='core/html'] .np-style-book__example p"));
+            const string samplePath = "/_themes/twentytwentyfive/current/samples/style-book";
+            Assert.NotNull(bookDocument.QuerySelector($"[data-np-style-book-sample='core/audio'] audio[controls][src='{samplePath}.mp3']"));
+            Assert.NotNull(bookDocument.QuerySelector($"[data-np-style-book-sample='core/video'] video[controls][src='{samplePath}.mp4']"));
+        }
         Assert.Contains($"--np-color-{Preset}:{Color};", book.Body, StringComparison.Ordinal);
         Assert.Equal("no-store", book.Headers.CacheControl.ToString());
         var afterPreview = await TimelineAsync();

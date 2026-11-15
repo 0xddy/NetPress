@@ -11,8 +11,15 @@ internal static partial class ThemeStyleBook
     private static IEnumerable<BookSample> ContentSamples(IStringLocalizer translator)
     {
         yield return new("core/site-logo", Node("core/site-logo"), ".np-site-logo");
+        yield return new("core/site-title", Node("core/site-title"), ".np-site-title");
+        yield return new("core/site-tagline", Node("core/site-tagline"), ".np-site-tagline");
         yield return Post("core/avatar", ".np-block-avatar", new JsonObject { ["size"] = 48 });
         yield return Post("core/post-content", ".np-post-content");
+        yield return Post("core/post-title", ".np-post-title", new JsonObject { ["level"] = 2, ["isLink"] = true });
+        yield return Post("core/post-date", ".np-post-date");
+        yield return Post("core/post-excerpt", ".np-post-excerpt");
+        yield return Post("core/post-featured-image", ".np-post-featured-image", new JsonObject { ["size"] = "medium" });
+        yield return Post("core/read-more", ".np-block-read-more");
         yield return Post("core/post-author", ".np-post-author", new JsonObject { ["showAvatar"] = true, ["showBio"] = true });
         yield return Post("core/post-author-name", ".np-post-author-name", new JsonObject { ["isLink"] = true });
         yield return Post("core/post-author-biography", ".np-post-author-biography");
@@ -51,7 +58,8 @@ internal static partial class ThemeStyleBook
                 ["orderBy"] = "description",
                 ["order"] = "desc",
             },
-        }, Node("core/term-template", null, Node("core/term-description"))), ".np-term-description");
+        }, Node("core/term-template", null, Node("core/term-description"))), ".np-term-description",
+            EmptyLabel: translator["TermsQuery.DescriptionPlaceholder"].Value);
 
         yield return new("core/loginout", Node("core/loginout"), ".np-block-loginout");
         yield return Post("core/breadcrumbs", ".np-block-breadcrumbs");

@@ -16,7 +16,7 @@ namespace NetPress.Admin.Services;
 /// <summary>为样式手册生成可由当前主题渲染的核心区块样例。</summary>
 internal static partial class ThemeStyleBook
 {
-    private sealed record BookSample(string Type, Block? Root, string Target, bool WithPost = false, int PreviewPage = 1);
+    private sealed record BookSample(string Type, Block? Root, string Target, bool WithPost = false, int PreviewPage = 1, string? EmptyLabel = null);
 
     private static readonly string[] TypographySampleTypes =
     [
@@ -39,8 +39,8 @@ internal static partial class ThemeStyleBook
         ThemeSettingsModel model,
         IReadOnlyList<string> images,
         long? audio,
-        long? video,
-        string? audioUrl)
+        string? audioUrl,
+        (string? Url, string? Poster) video)
     {
         var samples = new List<(string Type, string Category, Dictionary<string, object?> Sample)>();
         var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
@@ -75,6 +75,13 @@ internal static partial class ThemeStyleBook
                 Row("640 px", "360 px")),
         }));
         Add("core/separator", Node("core/separator"));
+        Add("core/more", null, boundary: translator["ContentBoundary.ReadMore"].Value);
+        Add("core/nextpage", null, boundary: translator["ContentBoundary.PageBreak"].Value);
+        var htmlExample = WebUtility.HtmlEncode(translator["ThemeDesign.StyleBookHtmlExample"].Value);
+        Add("core/html", Node("core/html", new JsonObject
+        {
+            ["html"] = $"""<p class="np-style-book__html-example"><span>{htmlExample}</span></p>""",
+        }));
         Add("core/search", Node("core/search"));
         Add("core/details", Node("core/details", new JsonObject { ["summary"] = Text("Examples.SectionHeading"), ["showContent"] = true },
             Paragraph("Examples.WriteYourFirstParagraphHereParagraphsAreTheBasicBuilding")));
@@ -94,8 +101,8 @@ internal static partial class ThemeStyleBook
             ["dimRatio"] = image is null ? 100 : 50,
             ["customOverlayColor"] = "#333333",
         }, Paragraph("Examples.SectionHeading")));
-        Add("core/audio", Media("core/audio", audio));
-        Add("core/video", Media("core/video", video));
+        Add("core/audio", Media("core/audio", audioUrl));
+        Add("core/video", Media("core/video", video.Url, video.Poster));
 
         Add("core/group", Node("core/group", new JsonObject { ["layout"] = new JsonObject { ["type"] = "constrained" } },
             Node("core/heading", new JsonObject { ["text"] = Text("ThemeDesign.Layout"), ["level"] = 3 }),
@@ -106,8 +113,6 @@ internal static partial class ThemeStyleBook
         Add("core/columns", columns);
         Add("core/column", columns, target: ".np-column");
 
-        Add("core/site-title", Node("core/site-title", new JsonObject { ["level"] = 3 }), contextual: true);
-        Add("core/site-tagline", Node("core/site-tagline"), contextual: true);
         var navigation = Node("core/navigation", new JsonObject { ["overlayMenu"] = "never" },
             Link("ThemeDesign.Home", "/"), Link("Common.Search", "/search"));
         Add("core/navigation", navigation);
@@ -116,11 +121,6 @@ internal static partial class ThemeStyleBook
             Node("core/social-link", new JsonObject { ["service"] = "chain", ["url"] = "/" }),
             Node("core/social-link", new JsonObject { ["service"] = "wordpress", ["url"] = "/" })));
 
-        AddPost("core/post-title", ".np-post-title", new JsonObject { ["level"] = 3, ["isLink"] = true });
-        AddPost("core/post-date", ".np-post-date");
-        AddPost("core/post-excerpt", ".np-post-excerpt");
-        AddPost("core/post-featured-image", ".np-post-featured-image", new JsonObject { ["size"] = "medium" });
-        AddPost("core/read-more", ".np-block-read-more");
         Add("core/query-pagination", Query(Node("core/query-pagination", null,
             Node("core/query-pagination-numbers"), Node("core/query-pagination-next"))), target: ".np-query-pagination", contextual: true);
 
@@ -131,8 +131,9 @@ internal static partial class ThemeStyleBook
         var post = posts.Items.FirstOrDefault(item => !item.IsProtected);
         var postUrl = post is null ? null : services.GetRequiredService<IPermalinkRouter>().PermalinkFor(post);
         var options = new BlockRenderOptions { Preview = true, ProcessShortcodes = false };
-        var postOptions = post is null ? options : options with
+        var postOptions = post is null ? options with { UseTemplateExamples = true } : options with
         {
+            UseTemplateExamples = true,
             Context = new Dictionary<string, object?>
             {
                 [BlockContextKeys.ContentId] = post.Id,
@@ -156,6 +157,13 @@ internal static partial class ThemeStyleBook
             {
                 var tree = sanitizer.Sanitize(new BlockTree { Blocks = [root] }, new SanitizeContext(false));
                 var sampleOptions = sample.WithPost ? postOptions : options;
+                if (sample.Type is "core/site-logo" or "core/site-tagline")
+                {
+                    sampleOptions = sampleOptions with
+                    {
+                        Context = new Dictionary<string, object?> { [BlockContextKeys.TemplatePartPreview] = true },
+                    };
+                }
                 if (sample.PreviewPage > 1)
                 {
                     sampleOptions = sampleOptions with
@@ -174,15 +182,24 @@ internal static partial class ThemeStyleBook
                     foreach (var style in rendered.Styles)
                         assets?.AddInlineStyle(style);
                 }
+                else if (sample.Type is "core/term-description" or "core/post-terms")
+                {
+                    var exampleTree = sample.Type == "core/term-description" ? new BlockTree { Blocks = [Node(sample.Type)] } : tree;
+                    var example = await renderer.RenderDocumentAsync(exampleTree,
+                        options with { UseTemplateExamples = true }, cancellationToken);
+                    markup = example.Html.Value;
+                    foreach (var style in example.Styles)
+                        assets?.AddInlineStyle(style);
+                }
             }
-            samples.Add((sample.Type, definition.Category, new Dictionary<string, object?>
+            samples.Add((sample.Type, SampleCategory(sample.Type, definition.Category), new Dictionary<string, object?>
             {
                 ["type"] = sample.Type,
                 ["label"] = translator[definition.Title].Value,
                 ["editable"] = true,
                 ["markup"] = markup,
                 ["target"] = sample.Target,
-                ["placeholder"] = markup is null ? unavailable : null,
+                ["placeholder"] = markup is null ? sample.EmptyLabel ?? unavailable : null,
             }));
         }
 
@@ -239,7 +256,6 @@ internal static partial class ThemeStyleBook
                 new Dictionary<string, object?>
                 {
                     ["kind"] = "blocks",
-                    ["label"] = blocksLabel,
                     ["categories"] = blockCategories,
                 },
             },
@@ -256,13 +272,13 @@ internal static partial class ThemeStyleBook
             ["typographySpecimen"] = typographySpecimen.ToJson(),
         };
 
-        void Add(string type, Block? block, string? target = null, bool contextual = false)
+        void Add(string type, Block? block, string? target = null, bool contextual = false, string? boundary = null)
         {
             var tree = block is null ? BlockTree.Empty : new BlockTree { Blocks = [block] };
             if (registry.Find(type) is not { } definition || tree.Flatten().Any(node => registry.Find(node.Type) is null))
                 return;
 
-            samples.Add((type, definition.Category, new Dictionary<string, object?>
+            samples.Add((type, SampleCategory(type, definition.Category), new Dictionary<string, object?>
             {
                 ["type"] = type,
                 ["label"] = translator[definition.Title].Value,
@@ -270,7 +286,8 @@ internal static partial class ThemeStyleBook
                 ["tree"] = tree.ToJson(),
                 ["target"] = target,
                 ["contextual"] = contextual,
-                ["placeholder"] = block is null || contextual ? unavailable : null,
+                ["boundary"] = boundary,
+                ["placeholder"] = (block is null && boundary is null) || contextual ? unavailable : null,
             }));
         }
 
@@ -291,11 +308,11 @@ internal static partial class ThemeStyleBook
             BlockCategories.Widgets => translator["Catalog.Widgets"].Value,
             BlockCategories.Theme => translator["Catalog.Themes"].Value,
             BlockCategories.Embed => translator["Embed.Embed"].Value,
+            "site-identity" => translator["ThemeDesign.StyleBookSiteIdentity"].Value,
+            "posts" => translator["Linkoptions.Posts"].Value,
+            "comments" => translator["ThemeDesign.StyleBookComments"].Value,
             _ => category,
         };
-
-        void AddPost(string type, string target, JsonObject? attrs = null) =>
-            Add(type, Query(Node("core/post-template", null, Node(type, attrs))), target, contextual: true);
 
         string Text(string key) => WebUtility.HtmlEncode(translator[key].Value);
         Block Paragraph(string key) => BlockTree.Paragraph(Text(key));
@@ -303,16 +320,35 @@ internal static partial class ThemeStyleBook
         Block Link(string key, string url) => Node("core/navigation-link", new JsonObject { ["label"] = Text(key), ["url"] = url });
     }
 
-    // 与编辑器插入器保持一致；其他分类按名称排在核心分类后面。
+    private static string SampleCategory(string type, string category) => type switch
+    {
+        "core/site-logo" or "core/site-title" or "core/site-tagline" => "site-identity",
+        "core/navigation" or "core/avatar" or "core/post-time-to-read" => BlockCategories.Design,
+        "core/post-title" or "core/post-excerpt" or "core/post-author" or "core/post-author-name" or "core/post-author-biography" or
+        "core/post-date" or "core/post-terms" or "core/term-description" or "core/query-title" or "core/query-no-results" or
+        "core/query-pagination" or "core/query-total" => "posts",
+        "core/comments" or "core/comments-title" or "core/comments-pagination" or "core/comments-pagination-numbers" or
+        "core/comments-pagination-next" or "core/comments-pagination-previous" or "core/comment-author-name" or "core/comment-content" or
+        "core/comment-date" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comment-template" or
+        "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" => "comments",
+        "core/post-featured-image" => BlockCategories.Media,
+        "core/html" => BlockCategories.Widgets,
+        _ => category,
+    };
+
+    // 与原版手册顺序一致，仍可从目录进入本站已有的其余样例。
     private static int CategoryOrder(string category) => category switch
     {
-        BlockCategories.Text => 0,
-        BlockCategories.Media => 1,
-        BlockCategories.Design => 2,
-        BlockCategories.Widgets => 3,
-        BlockCategories.Theme => 4,
-        BlockCategories.Embed => 5,
-        _ => 6,
+        "site-identity" => 0,
+        BlockCategories.Design => 1,
+        "posts" => 2,
+        "comments" => 3,
+        BlockCategories.Media => 4,
+        BlockCategories.Widgets => 5,
+        BlockCategories.Embed => 6,
+        BlockCategories.Text => 7,
+        BlockCategories.Theme => 8,
+        _ => 9,
     };
 
     private static void CollectColors(JsonElement? settings, HashSet<string> slugs)
@@ -339,8 +375,15 @@ internal static partial class ThemeStyleBook
 
     private static Block Image(string source) => Node("core/image", new JsonObject { ["src"] = source, ["isDecorative"] = true });
 
-    private static Block? Media(string type, long? media) => media is { } id
-        ? Node(type, new JsonObject { ["media"] = id, ["preload"] = "none" }) : null;
+    private static Block? Media(string type, string? url, string? poster = null)
+    {
+        if (string.IsNullOrEmpty(url))
+            return null;
+        var attrs = new JsonObject { ["src"] = url, ["preload"] = "none" };
+        if (poster is not null)
+            attrs["poster"] = poster;
+        return Node(type, attrs);
+    }
 
     private static Block ListItem(string text) => Node("core/list-item", new JsonObject { ["text"] = WebUtility.HtmlEncode(text) });
 

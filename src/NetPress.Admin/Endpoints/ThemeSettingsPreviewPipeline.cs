@@ -108,13 +108,19 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             var editable = services.GetRequiredService<IBlockGlobalStyleDrafts>().Properties;
             var palette = services.GetRequiredService<IThemePalette>();
             var media = services.GetService<IMediaLibrary>();
-            IReadOnlyList<string> images = theme == "twentytwentyfive"
-                ? ["/_themes/twentytwentyfive/current/images/botany-flowers.webp", "/_themes/twentytwentyfive/current/images/botany-flowers-closeup.webp"]
+            const string twentyTwentyFive = "/_themes/twentytwentyfive/current/";
+            var hasThemeSamples = theme == "twentytwentyfive";
+            string[] images = hasThemeSamples
+                ? [twentyTwentyFive + "images/botany-flowers.webp", twentyTwentyFive + "images/botany-flowers-closeup.webp"]
                 : media is null ? [] : (await media.QueryAsync(new MediaQuery { MimePrefix = "image/", PageSize = 2 }, ct))
                     .Items.Select(item => media.UrlFor(item, "medium")).ToArray();
             var audio = await SampleMediaAsync(media, "audio/", ct);
             var video = await SampleMediaAsync(media, "video/", ct);
-            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, model, images, audio?.Id, video?.Id, audio?.Url);
+            var audioUrl = audio?.Url ?? (hasThemeSamples ? twentyTwentyFive + "samples/style-book.mp3" : null);
+            var videoSample = (
+                Url: video?.Url ?? (hasThemeSamples ? twentyTwentyFive + "samples/style-book.mp4" : null),
+                Poster: video is null && hasThemeSamples ? images[0] : null);
+            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, model, images, audio?.Id, audioUrl, videoSample);
             await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
             return;
         }
