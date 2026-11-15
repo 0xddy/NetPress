@@ -49,7 +49,7 @@ import {
   blockRange,
   duplicateBlocks,
   extendBlockSelection,
-  insertParagraph,
+  insertAdjacentBlock,
   removeBlocks,
   wrapBlocks,
 } from "./blocks";
@@ -329,8 +329,9 @@ function buildKeymap(schema: Schema, announce: (text: string) => void, codec: Co
   bindings["Shift-Ctrl-Alt-t"] = said(moveBlocksAnimated(-1), () => __("Create.MovedUp"));
   bindings["Shift-Ctrl-Alt-y"] = said(moveBlocksAnimated(1), () => __("Create.MovedDown"));
   bindings["Shift-Mod-d"] = said(duplicateBlocks, () => __("Create.Duplicated"));
-  bindings["Ctrl-Alt-t"] = said(insertParagraph("before"), () => __("Create.ParagraphInserted"));
-  bindings["Ctrl-Alt-y"] = said(insertParagraph("after"), () => __("Create.ParagraphInserted"));
+  const announceInsertion = (title: string) => announce(sprintf(__("InserterLibrary.Inserted"), title));
+  bindings["Ctrl-Alt-t"] = insertAdjacentBlock(codec, "before", announceInsertion);
+  bindings["Ctrl-Alt-y"] = insertAdjacentBlock(codec, "after", announceInsertion);
   bindings["Shift-Alt-z"] = said(removeBlocks, () => __("Create.BlockDeleted"));
   bindings["Shift-ArrowUp"] = extendBlockSelection(-1);
   bindings["Shift-ArrowDown"] = extendBlockSelection(1);

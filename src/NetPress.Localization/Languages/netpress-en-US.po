@@ -2707,16 +2707,6 @@ msgstr "Full width"
 msgid "BlockTools.Grouped"
 msgstr "Grouped"
 
-#. 已在后面插入段落
-#: client/editor/src/toolbar/BlockTools.tsx:343
-msgid "BlockTools.ParagraphInsertedAfter"
-msgstr "Paragraph inserted after"
-
-#. 已在前面插入段落
-#: client/editor/src/toolbar/BlockTools.tsx:336
-msgid "BlockTools.ParagraphInsertedBefore"
-msgstr "Paragraph inserted before"
-
 #. 父区块
 #: client/editor/src/toolbar/BlockTools.tsx:561
 msgid "BlockTools.ParentBlock"
@@ -5768,14 +5758,6 @@ msgstr "Moved down"
 #: client/editor/src/toolbar/BlockTools.tsx:437
 msgid "Create.MovedUp"
 msgstr "Moved up"
-
-#. 已插入段落
-#: client/editor/src/canvas/create.ts:221
-#: client/editor/src/canvas/create.ts:222
-#: client/editor/src/list-view/ListView.tsx:393
-#: client/editor/src/list-view/ListView.tsx:400
-msgid "Create.ParagraphInserted"
-msgstr "Paragraph inserted"
 
 #. 添加样板
 #: client/editor/src/patterns/CreatePatternDialog.tsx:155

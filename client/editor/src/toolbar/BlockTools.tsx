@@ -29,7 +29,7 @@ import {
   containerTransformOptions,
   definitionOf,
   duplicateBlocks,
-  insertParagraph,
+  insertAdjacentBlock,
   removeBlocks,
   selectBlockAt,
   ungroupBlocks,
@@ -274,6 +274,9 @@ export function BlockTools(props: BlockToolsProps) {
   };
   const can = (command: Command) => command(view.state);
   const focus = () => view.focus();
+  const announceInsertion = (title: string) => announce(sprintf(__("InserterLibrary.Inserted"), title));
+  const insertBefore = insertAdjacentBlock(codec, "before", announceInsertion);
+  const insertAfter = insertAdjacentBlock(codec, "after", announceInsertion);
   const span = blockSpan(state);
   const moveLocked = span !== null && !canChangeBlocks(state, span.from, span.to, "move");
   const removable =
@@ -409,20 +412,18 @@ export function BlockTools(props: BlockToolsProps) {
           disabled: !can(duplicateBlocks),
           onSelect: () => run(duplicateBlocks, __("Create.Duplicated")),
         },
-        {
+        ...(can(insertBefore) ? [{
           id: "before",
           label: __("ListView.AddBefore"),
           shortcut: "Ctrl+Alt+T",
-          disabled: !can(insertParagraph("before")),
-          onSelect: () => run(insertParagraph("before"), __("BlockTools.ParagraphInsertedBefore")),
-        },
-        {
+          onSelect: () => run(insertBefore),
+        }] : []),
+        ...(can(insertAfter) ? [{
           id: "after",
           label: __("ListView.AddAfter"),
           shortcut: "Ctrl+Alt+Y",
-          disabled: !can(insertParagraph("after")),
-          onSelect: () => run(insertParagraph("after"), __("BlockTools.ParagraphInsertedAfter")),
-        },
+          onSelect: () => run(insertAfter),
+        }] : []),
       ],
     },
     ...(app && canCreateNote(app) ? [{ items: [{ id: "add-note", label: __("Notes.Add"), shortcut: "Ctrl+Alt+M", onSelect: () => requestNote(app) }] }] : []),

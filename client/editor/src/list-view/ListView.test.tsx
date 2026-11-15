@@ -270,6 +270,29 @@ function mountTemplateList() {
 }
 
 describe("列表视图", () => {
+  it("在文档概览对列表项使用前后插入快捷键，新项接收列表焦点并能撤销", () => {
+    const h = mount({ v: 1, blocks: [
+      SAMPLE.blocks[1],
+      { id: "sequence", type: "core/list", children: [
+        { id: "item-one", type: "core/list-item", attrs: { text: "第一项" } },
+        { id: "item-two", type: "core/list-item", attrs: { text: "第二项" } },
+      ] },
+    ] });
+    click(button(rows(h)[0]!));
+    click(rows(h)[1]!.querySelector(".npe-lv__expander")!);
+    const item = button(rows(h)[3]!);
+    item.focus();
+    press(item, "t", { code: "KeyT", ctrlKey: true, altKey: true, cancelable: true });
+    const list = h.canvas.getTree().blocks[1]!;
+    expect(list.children?.map(b => [b.type, b.attrs?.text ?? ""])).toEqual([
+      ["core/list-item", "第一项"], ["core/list-item", ""], ["core/list-item", "第二项"],
+    ]);
+    expect(document.activeElement?.closest("[data-block-id]")?.getAttribute("data-block-id"))
+      .toBe(list.children?.[1]?.id);
+    expect(undo(h.canvas.view.state, h.canvas.view.dispatch)).toBe(true);
+    expect(h.canvas.getTree().blocks[1]?.children).toHaveLength(2);
+  });
+
   it("从模板正文 Shift 移到页眉子行时，焦点随按键移动，选区提升到根模板", () => {
     const h = mountTemplateList();
     try {
@@ -1181,8 +1204,8 @@ describe("列表视图", () => {
     expect(inherited.has("上移")).toBe(false);
     expect(inherited.get("复制")?.disabled).toBe(false);
     expect(inherited.get("创建副本")?.disabled).toBe(true);
-    expect(inherited.get("在之前添加")?.disabled).toBe(true);
-    expect(inherited.get("在之后添加")?.disabled).toBe(true);
+    expect(inherited.has("在之前添加")).toBe(false);
+    expect(inherited.has("在之后添加")).toBe(false);
     expect(inherited.has("解锁")).toBe(true);
     toggleMenu(rows(h)[1]!);
     const movable = menuItems(rows(h)[2]!);

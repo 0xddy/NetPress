@@ -19,7 +19,7 @@ import {
   definitionOf,
   duplicateBlocks,
   insertBlock,
-  insertParagraph,
+  insertAdjacentBlock,
   moveBlocks,
   removeBlocks,
   selectBlockAt,
@@ -411,7 +411,7 @@ export function ListView(props: ListViewProps) {
   };
 
   /** 先把那一行选成当前区块，再执行区块命令。 */
-  const act = (row: TreeRow, command: Command, said: string, focusCanvas = false): void => {
+  const act = (row: TreeRow, command: Command, said: string): void => {
     if (scoped) {
       if (rowPosition(row) === null) return;
       if (command(stateAt(row), scopedDispatch)) props.announce?.(said);
@@ -419,7 +419,6 @@ export function ListView(props: ListViewProps) {
       selectForAction(row);
       if (run(command)) props.announce?.(said);
     }
-    if (focusCanvas) view.focus();
   };
 
   const withRow = (current: EditorState, pos: number): EditorState => {
@@ -567,24 +566,26 @@ export function ListView(props: ListViewProps) {
     };
   });
   const accordion = root?.node.type.name === "core_accordion";
-  const insertBeside = (row: TreeRow, where: "before" | "after"): Command => {
-    if (accordion && row.node.type.name !== "core_accordion_item") return () => false;
-    const itemName = accordion ? "core/accordion-item" : root?.node.type.name === "core_navigation" ? "core/navigation-link" : "core/list-item";
-    const item = store.canvas.codec.definitions.get(itemName);
-    return scoped && item
-      ? (current, dispatch) => {
-          const span = blockSpan(current);
-          return (
-            !!span &&
-            rowPosition(row) !== null &&
-            insertBlock(
-              store.canvas.codec,
-              item,
-              where === "before" ? span.from : span.to,
-            )(current, dispatch)
-          );
-        }
-      : insertParagraph(where);
+  const adjacent = (where: "before" | "after") => insertAdjacentBlock(store.canvas.codec, where, title =>
+    props.announce?.(sprintf(__("InserterLibrary.Inserted"), title)));
+  const focusEditor = (owner: EditorStore): void => {
+    if (documents) documents.focusCanvas(owner);
+    else if (props.onFocusCanvas) props.onFocusCanvas(owner);
+    else owner.canvas.view.focus();
+  };
+
+  const addAdjacent = (row: TreeRow, where: "before" | "after", fromKeyboard = false): boolean => {
+    if (!view.editable || rowPosition(row) === null) return false;
+    const current = stateAt(row);
+    const span = blockSpan(current);
+    if (!span) return false;
+    if (!adjacent(where)(current, scoped ? scopedDispatch : view.dispatch, view))
+      return false;
+    if (view.state.doc === current.doc || scoped) return true;
+    // 列表快捷键留在树里，菜单则让作者直接开始输入。
+    if (fromKeyboard) restoreListFocus(where === "before" ? span.from : span.to);
+    else focusEditor(store);
+    return true;
   };
   const appendItem: Command = (current, dispatch) => {
     if (accordion && props.rootId) return finiteStructure(props.rootId, "add")(current, dispatch, view);
@@ -602,9 +603,6 @@ export function ListView(props: ListViewProps) {
       target.pos + target.node.nodeSize - 1,
     )(current, dispatch);
   };
-  const insertionNotice = scoped
-    ? sprintf(__("InserterLibrary.Inserted"), accordion ? __("Finite.AccordionItem") : root?.node.type.name === "core_navigation" ? __("Navigation.AddLink") : __("Main.ListItem"))
-    : __("Create.ParagraphInserted");
 
   const editDynamicPage = (row: TreeRow): void => {
     if (
@@ -643,11 +641,7 @@ export function ListView(props: ListViewProps) {
     const { view: owner } = entry.store.canvas;
     const pos = entry.row.id ? findById(owner.state.doc, entry.row.id)?.pos : entry.row.pos;
     if (pos === undefined || !selectBlockAt(pos)(owner.state, owner.dispatch)) return false;
-    if (focusCanvas) {
-      if (documents) documents.focusCanvas(entry.store);
-      else if (props.onFocusCanvas) props.onFocusCanvas(entry.store);
-      else owner.focus();
-    }
+    if (focusCanvas) focusEditor(entry.store);
     return true;
   };
 
@@ -825,6 +819,15 @@ export function ListView(props: ListViewProps) {
     const navigationKey = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Escape", "Tab", "Enter"].includes(event.key);
     const partNavigation = mode === "contentOnly" && isTemplatePartContentOnly(state) && (navigationKey || event.key === " ");
     if (mode !== "default" && !partNavigation && (!navigationKey || event.shiftKey || grabbed) && !((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyC")) return;
+    if ((event.ctrlKey || event.metaKey) && event.altKey && !event.shiftKey &&
+        (event.code === "KeyT" || event.code === "KeyY")) {
+      if (isActive(entry) && entry && !entry.row.dynamicPage &&
+          addAdjacent(rows[entry.local]!, event.code === "KeyT" ? "before" : "after", true)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyG") {
       const range = blockRange(view.state);
       if (!isActive(entry) || !view.editable || scoped || !range || range.count < 2) return;
@@ -962,6 +965,8 @@ export function ListView(props: ListViewProps) {
     const lock = lockAt(state, row.pos);
     const definition = definitionOf(store.canvas.codec, row.node.type);
     const canInsert = canInsertChildren(state, row.parentPos);
+    const canInsertBefore = view.editable && can(row, adjacent("before"));
+    const canInsertAfter = view.editable && can(row, adjacent("after"));
     const createPatternSpan = () => rowPosition(row) === null ? null : patternCreationSpan(store.canvas.codec, stateAt(row));
     const single = !inRange(row);
     const replacePart = !scoped && app?.store === store && single
@@ -1017,20 +1022,20 @@ export function ListView(props: ListViewProps) {
       },
       {
         items: [
-          {
+          ...(scoped || canInsertBefore ? [{
             id: "before",
             label: __("ListView.AddBefore"),
             shortcut: "Ctrl+Alt+T",
-            disabled: !canInsert || !can(row, insertBeside(row, "before")),
-            onSelect: () => act(row, insertBeside(row, "before"), insertionNotice, !scoped),
-          },
-          {
+            disabled: !canInsertBefore,
+            onSelect: () => { addAdjacent(row, "before"); },
+          }] : []),
+          ...(scoped || canInsertAfter ? [{
             id: "after",
             label: __("ListView.AddAfter"),
             shortcut: "Ctrl+Alt+Y",
-            disabled: !canInsert || !can(row, insertBeside(row, "after")),
-            onSelect: () => act(row, insertBeside(row, "after"), insertionNotice, !scoped),
-          },
+            disabled: !canInsertAfter,
+            onSelect: () => { addAdjacent(row, "after"); },
+          }] : []),
           ...(canMoveBlock(state, row.pos)
             ? [
                 {
@@ -1455,7 +1460,8 @@ export function ListView(props: ListViewProps) {
                   disabled={!appendItem(state)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
-                    if (appendItem(view.state, scopedDispatch)) props.announce?.(insertionNotice);
+                    if (appendItem(view.state, scopedDispatch))
+                      props.announce?.(sprintf(__("InserterLibrary.Inserted"), accordion ? __("Finite.AccordionItem") : __("Main.ListItem")));
                   }}
                 >
                   <WpIcon name="plus" size={24} />

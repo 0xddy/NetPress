@@ -246,7 +246,7 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(canvas.view.state.doc.firstChild!.attrs.ordered).toBe(true);
   });
 
-  it("继承模板锁控制显隐，复制保留，副本和插入由核心 can 禁用", async () => {
+  it("继承模板锁时保留复制、禁用副本并隐藏插入", async () => {
     const copy = vi.spyOn(clipboard, "copyBlocks").mockResolvedValue(true);
     const { canvas, ui, onLockBlock } = await setup((canvas) => select(canvas, "b"), {
       tree: {
@@ -263,14 +263,11 @@ describe("新外壳区块工具栏的锁定入口", () => {
     expect(menuLabels()).toEqual([
       "复制",
       "创建副本",
-      "在之前添加",
-      "在之后添加",
       "复制样式",
       "粘贴样式",
       "解锁",
     ]);
-    for (const label of ["创建副本", "在之前添加", "在之后添加"])
-      expect(menuItem(label).disabled).toBe(true);
+    expect(menuItem("创建副本").disabled).toBe(true);
     await click(menuItem("复制"));
     expect(copy).toHaveBeenCalledOnce();
     await act(() => {

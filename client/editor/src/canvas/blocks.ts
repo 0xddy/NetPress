@@ -350,6 +350,45 @@ export function insertParagraph(where: "before" | "after"): Command {
   };
 }
 
+/** 原生容器在同级插入时使用自己的默认子块，其余位置使用段落。 */
+const adjacentTypes: Readonly<Record<string, string>> = {
+  "core/accordion": "core/accordion-item",
+  "core/columns": "core/column",
+  "core/gallery": "core/image",
+  "core/list": "core/list-item",
+  "core/navigation": "core/navigation-link",
+  "core/navigation-submenu": "core/navigation-link",
+};
+
+/** 在选区边界插入，不把无法放入父容器的区块退回上一层。 */
+export function insertAdjacentBlock(
+  codec: Codec, where: "before" | "after", inserted?: (title: string) => void,
+): Command {
+  return (state, dispatch, view) => {
+    if (view?.editable === false) return false;
+    const span = blockSpan(state);
+    if (!span) return false;
+    const parent = definitionOf(codec, span.parent.type)?.name ?? "";
+    const definition = codec.definitions.get(adjacentTypes[parent] ?? "core/paragraph");
+    const type = definition && codec.schema.nodes[nodeName(definition.name)];
+    const pos = where === "before" ? span.from : span.to;
+    if (!definition || !type || !canInsertAt(state, pos, type)) return false;
+    if (!dispatch) return true;
+
+    const attrs = definition.name === "core/navigation-link"
+      ? { kind: "post-type", entityType: "page" } : undefined;
+    const node = createBlockNode(codec, definition, attrs, true);
+    if (!node) return false;
+    const tr = closeHistory(state.tr.insert(pos, node));
+    if (!node.isTextblock && node.childCount === 0 && NodeSelection.isSelectable(node))
+      tr.setSelection(NodeSelection.create(tr.doc, pos));
+    else selectInserted(tr, node, pos);
+    dispatch(tr.scrollIntoView());
+    if (!view || view.state.doc !== state.doc) inserted?.(definition.title);
+    return true;
+  };
+}
+
 const CONTAINER_TRANSFORMS = ["core/columns", "core/details"] as const;
 
 function canReplaceContainer(state: EditorState, span: BlockSpan, type: NodeType, checkContentRole = true): boolean {
