@@ -2294,4 +2294,9 @@
 <p>基准 <code>3ab2395e</code>。核对 Docker WordPress 7.1.3／二〇二五 1.5 实际安装的八个模板、两个新闻样板的 <code>Template Types</code> 头及 <code>editor.js:77176–77266</code> 的起始样板逻辑。新闻精选网格和新闻侧栏同时登记给 <code>front-page</code>、<code>home</code> 与 <code>index</code>。本站的登记来自移植样板，<code>TemplateDesignService.ListAsync</code> 在新建时按模板类型前缀选出起始样板，在已有模板中按类型精确匹配。文章列表沿用 W170，补验新建首页和索引。</p>
 <p>1440／390px 共八对场景。索引侧栏可选两个样板，应用后查询区块顺序、篇数和偏移量一致，撤销恢复各站原始画布。原版会把继承查询的篇数属性同步到阅读设置，验收站为 10。本站保留主题源中的 3，按 W189 的规则在渲染继承查询时使用阅读设置。首页起始选择均为七项，普通动效 200ms，启用减少动效时为 0ms。两站各用 12 篇验收文章实测两种首页，保存成功并在重开的画布读回区块配置。匿名首页的查询分组、文章次序一致，首篇链接可打开文章内页并返回。两端均有一个主地标，横向溢出为 0；共清理 32 项临时文章与模板。</p>
 <p>本批验收记录在 G 盘 <code>artifacts/w208-t/verification.json</code>。另从源码标记待验收的回退条件。原版的 <code>get_home_template()</code> 依次考虑 <code>home</code>、<code>index</code>，本站为指定文章页在两者之间还考虑 <code>archive-post</code> 和 <code>archive</code>。需在缺少 <code>home</code> 的隔离主题中比较访客请求和内容编辑器实际选择的模板。</p>
+<h2 id="reading-and-content-template-fallbacks">TT5-W209 缺少专用模板时的阅读路由与内容编辑器</h2>
+<p>基准 <code>f197557f</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>template-loader.php:67–105</code>、<code>template.php:399–517</code>、<code>core-data.js:17093–17146</code> 和模板 REST 查找逻辑。在原版使用请求级模板过滤，在本站用 G 盘主题副本。保留索引、文章单篇及归档，让普通页面、静态首页和指定文章列表页各自缺少专用模板。两宽的访客和内容编辑器均复现三处差异，原版选择索引，本站分别选了文章单篇和归档。</p>
+<p>二〇二五的指定文章列表页现在依次查找 <code>home</code>、<code>index</code>。静态首页和普通页面缺少页面设计时依次查找 <code>singular</code>、<code>index</code>。访客路由和内容编辑器共用候选顺序。回归测试覆盖有 <code>singular</code> 的二〇二五、文章单篇，以及使用原候选顺序的其他主题；现有页面模板分配和独立归档经真实宿主复验。</p>
+<p>1440／390px 在两站完成 40 次访客访问及 20 次内容编辑器模板解析。最新文章首页、静态首页、指定文章列表页、普通页、已分配无标题模板的页面、文章、分类、标签、搜索和 404 的模板选择一致，404 保留原状态码。两端共 14 项临时内容及术语均已清理，原版请求过滤也已移除。G 盘证据见 <code>artifacts/w209-t/accepted.json</code> 和 <code>artifacts/w209-t/native-source-sha256.txt</code>。</p>
+<p>Release 构建零警告，全量 858 项通过、59 项按条件跳过。Debug 全量首轮 857 项通过、59 项按条件跳过，主题包上传的一项返回 422，该类移至独立临时目录串行复验 3 项全部通过。格式、CLI 主题列表、常规宿主健康检查及两站匿名首页通过。</p>
 </article></main></body></html>

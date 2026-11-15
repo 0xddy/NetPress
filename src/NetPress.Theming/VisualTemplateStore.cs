@@ -17,15 +17,14 @@ internal sealed class VisualTemplateStore(
             ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
 
     public Task<VisualTemplateSnapshot?> OpenPostsPageAsync(CancellationToken cancellationToken = default) =>
-        runtime.Resolver.Resolve(TemplateResolver.PostsPageCandidates) is { } path
+        runtime.Resolver.ResolvePostsPage() is { } path
             ? OpenAsync(path, cancellationToken) : Task.FromResult<VisualTemplateSnapshot?>(null);
 
     public async Task<VisualTemplateSnapshot?> OpenForContentAsync(Content content, bool staticFrontPage, CancellationToken cancellationToken = default)
     {
         var privacyPolicy = content.Type == "page" && services.GetService<ISiteOptions>() is { } options &&
             (await options.PrivacyAsync(cancellationToken)).PolicyPageId == content.Id;
-        return runtime.Resolver.Resolve(TemplateResolver.ContentCandidates(content, staticFrontPage, privacyPolicy: privacyPolicy,
-            assignedPageTemplates: runtime.Resolver.AssignedPageTemplates)) is { } path
+        return runtime.Resolver.ResolveContent(content, staticFrontPage, privacyPolicy) is { } path
             ? await OpenAsync(path, cancellationToken) : null;
     }
 

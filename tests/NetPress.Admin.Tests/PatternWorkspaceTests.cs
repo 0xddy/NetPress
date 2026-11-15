@@ -396,6 +396,79 @@ public sealed partial class PatternWorkspaceTests
         }
     }
 
+    [Theory]
+    [InlineData("twentytwentyfive", "singular", "index")]
+    [InlineData("fallback-fixture", "single", "archive-post")]
+    public async Task 缺少指定模板时访客与内容编辑器共用主题的候选顺序(string theme, string pageTemplate, string postsTemplate)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"template-fallback-{Guid.NewGuid():N}");
+        try
+        {
+            var directory = Path.Combine(root, theme);
+            var templates = Directory.CreateDirectory(Path.Combine(directory, "templates"));
+            await File.WriteAllTextAsync(Path.Combine(directory, "theme.json"),
+                JsonSerializer.Serialize(new { id = theme, name = "Fallback fixture", version = "1.0.0" }), ct);
+            foreach (var template in new[] { "archive-post", "archive", "single", "singular", "index" })
+            {
+                await File.WriteAllTextAsync(Path.Combine(templates.FullName, template + ".json"),
+                    BlockTree.FromText("Selected layout " + template + ".").ToJson(), ct);
+            }
+
+            await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], root, theme, ct);
+            var front = await SaveAsync("page", "fallback-front");
+            var blog = await SaveAsync("page", "fallback-blog");
+            var plain = await SaveAsync("page", "fallback-plain");
+            var post = await SaveAsync("post", "fallback-post");
+            await using (var scope = site.Site.CreateScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<ISiteOptions>().SaveReadingAsync(new ReadingSettings
+                {
+                    FrontPage = FrontPageMode.Page,
+                    FrontPageId = front.Id,
+                    PostsPageId = blog.Id,
+                }, ct);
+            }
+
+            await CheckAsync(front, "/", pageTemplate);
+            await CheckAsync(blog, "/fallback-blog", postsTemplate);
+            await CheckAsync(plain, "/fallback-plain", pageTemplate);
+            await CheckAsync(post, "/fallback-post", "single");
+
+            async Task<Content> SaveAsync(string type, string slug)
+            {
+                await using var scope = site.Site.CreateScope();
+                var content = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft(type)
+                {
+                    Title = slug,
+                    Slug = slug,
+                    Status = ContentStatus.Published,
+                    AuthorId = site.Admin.GetUserId(),
+                }, ct);
+                return Assert.IsType<Content>(content.Content);
+            }
+
+            async Task CheckAsync(Content item, string url, string template)
+            {
+                var expected = "Selected layout " + template + ".";
+                var visitor = await site.GetAsync(url, cancellationToken: ct);
+                Assert.Equal(StatusCodes.Status200OK, visitor.StatusCode);
+                Assert.Contains(expected, visitor.Body, StringComparison.Ordinal);
+
+                var path = "/api/v1/admin/template-workbench/content/" + item.Type + "/" + item.Id.ToString(CultureInfo.InvariantCulture);
+                var editor = await site.GetAsync(path, site.Admin, ct);
+                Assert.Equal(StatusCodes.Status200OK, editor.StatusCode);
+                using var json = JsonDocument.Parse(editor.Body);
+                Assert.Contains(expected, json.RootElement.GetProperty("body").GetRawText(), StringComparison.Ordinal);
+                Assert.EndsWith("%2F" + template + ".json", json.RootElement.GetProperty("editUrl").GetString(), StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     /// <summary>核对站点内容模板的解析、创建、分配和显示偏好，以及独立部件的原子保存和草稿预览。</summary>
     [Fact]
     public async Task 两个模板部件可独立原子保存且不更改模板()

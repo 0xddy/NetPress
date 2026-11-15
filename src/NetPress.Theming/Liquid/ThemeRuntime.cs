@@ -131,7 +131,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Renderer = new FluidViewRenderer(Options);
         Resolver = new TemplateResolver(Files)
         {
-            PreferThemeFallback = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
+            UseTwentyTwentyFiveHierarchy = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
             AssignedPageTemplates = chain.SelectMany(static item => item.Manifest.Templates.Custom)
                 .Select(static template => template.Name).Where(static name => name.StartsWith("page-", StringComparison.Ordinal))
                 .ToHashSet(StringComparer.Ordinal),
