@@ -327,6 +327,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
   const [hovering, setHovering] = useState(false);
   const [scrubbing, setScrubbing] = useState<{ handle: "from" | "to"; x: number } | null>(null);
   const [pinned, setPinned] = useState(false);
+  const drag = useRef<{ handle: "from" | "to"; pointerId: number } | null>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -474,7 +475,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
     }
   };
 
-  // ───── 滑块：鼠标 ─────
+  // ───── 滑块：指针 ─────
 
   const indexAt = (clientX: number): number => {
     const slider = sliderRef.current;
@@ -496,33 +497,44 @@ export function RevisionsApp(props: RevisionsAppProps) {
     hoverTimer.current = window.setTimeout(() => setHovering(false), 800);
   };
 
-  const startDrag = (event: MouseEvent, handle: "from" | "to") => {
-    if (event.button !== 0) return;
-    event.preventDefault();
+  const placeDrag = (handle: "from" | "to", clientX: number) => {
+    const rect = sliderRef.current?.getBoundingClientRect();
+    if (!rect || max <= 0) return;
+    const step = rect.width / max;
+    const left = compareTwo && handle === "to" ? (from + 1) * step : 0;
+    const right = compareTwo && handle === "from" ? (to - 1) * step : rect.width;
+    const x = Math.max(left, Math.min(right, clientX - rect.left));
+    setScrubbing({ handle, x });
+    const index = indexAt(rect.left + x);
+    setHovered(index);
+    moveHandle(handle, index);
+  };
+
+  const startDrag = (event: PointerEvent, handle: "from" | "to") => {
     const slider = sliderRef.current;
-    if (slider === null) return;
-    (event.currentTarget as HTMLElement | null)?.focus?.();
-    const rect = slider.getBoundingClientRect();
-    const place = (clientX: number) => {
-      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      setScrubbing({ handle, x });
-      const index = indexAt(clientX);
-      setHovered(index);
-      moveHandle(handle, index);
-    };
-    place(event.clientX);
-    const onMove = (e: MouseEvent) => place(e.clientX);
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      setScrubbing(null); // 松手回到刻度上
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    if (event.button !== 0 || drag.current !== null || slider === null) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    drag.current = { handle, pointerId: event.pointerId };
+    slider.setPointerCapture(event.pointerId);
+    slider.querySelector<HTMLElement>(handle === "from" ? ".npe-revs__handle.is-from" : ".npe-revs__handle:not(.is-from)")?.focus({ preventScroll: true });
+    placeDrag(handle, event.clientX);
+  };
+
+  const moveDrag = (event: PointerEvent) => {
+    const active = drag.current;
+    if (active?.pointerId === event.pointerId) placeDrag(active.handle, event.clientX);
+  };
+
+  const stopDrag = (event: PointerEvent) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const slider = sliderRef.current;
+    if (slider?.hasPointerCapture(event.pointerId)) slider.releasePointerCapture(event.pointerId);
+    setScrubbing(null); // 松手回到刻度上。
   };
 
   // 点轨道：离得近的那个把手跳过去并开始拖（jQuery UI 的 _mouseCapture）
-  const onTrackDown = (event: MouseEvent) => {
+  const onTrackDown = (event: PointerEvent) => {
     if ((event.target as Element | null)?.closest?.(".npe-revs__handle")) return;
     const index = indexAt(event.clientX);
     const handle = compareTwo && Math.abs(index - from) < Math.abs(index - to) ? "from" : "to";
@@ -739,7 +751,11 @@ export function RevisionsApp(props: RevisionsAppProps) {
             class="npe-revs__slider"
             ref={sliderRef}
             style={{ width }}
-            onMouseDown={onTrackDown}
+            onPointerDown={onTrackDown}
+            onPointerMove={moveDrag}
+            onPointerUp={stopDrag}
+            onPointerCancel={stopDrag}
+            onLostPointerCapture={stopDrag}
             onMouseMove={onSliderMove}
             onMouseEnter={onSliderEnter}
             onMouseLeave={onSliderLeave}
@@ -752,7 +768,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                 aria-labelledby="npe-revs-from npe-revs-from-author"
                 aria-describedby="npe-revs-help"
                 style={{ left: handleLeft("from") }}
-                onMouseDown={(event) => startDrag(event, "from")}
+                onPointerDown={(event) => startDrag(event, "from")}
                 onKeyDown={(event) => onHandleKey(event, "from")}
               />
             )}
@@ -763,7 +779,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
               aria-labelledby="npe-revs-to npe-revs-to-author"
               aria-describedby="npe-revs-help"
               style={{ left: handleLeft("to") }}
-              onMouseDown={(event) => startDrag(event, "to")}
+              onPointerDown={(event) => startDrag(event, "to")}
               onKeyDown={(event) => onHandleKey(event, "to")}
             />
           </div>

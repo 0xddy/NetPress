@@ -3736,7 +3736,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:150
 #: client/editor/src/inspector/BlockPanel.tsx:374
 #: client/editor/src/inspector/BlockPanel.tsx:742
-#: client/editor/src/revisions/RevisionsApp.tsx:844
+#: client/editor/src/revisions/RevisionsApp.tsx:860
 #: client/npui/src/behaviors/cmdk.ts:228
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:120
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:332
@@ -7360,7 +7360,7 @@ msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:58
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:157
-#: client/editor/src/revisions/RevisionsApp.tsx:828
+#: client/editor/src/revisions/RevisionsApp.tsx:844
 #: client/editor/src/schema/definitions.ts:323
 #: client/editor/src/schema/post-definitions.ts:25
 #: client/npui/src/behaviors/media-library.ts:1001
@@ -18958,7 +18958,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:186
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:191
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:193
-#: client/editor/src/revisions/RevisionsApp.tsx:850
+#: client/editor/src/revisions/RevisionsApp.tsx:866
 #: client/editor/src/schema/post-definitions.ts:27
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:551
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:438
@@ -20837,7 +20837,7 @@ msgstr ""
 msgid "RevisionsApp.Added"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:806
+#: client/editor/src/revisions/RevisionsApp.tsx:822
 msgid "RevisionsApp.AnErrorOccurredWhileLoadingTheComparisonPleaseReloadThe"
 msgstr ""
 
@@ -20845,15 +20845,15 @@ msgstr ""
 msgid "RevisionsApp.AutosaveBy"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:687
+#: client/editor/src/revisions/RevisionsApp.tsx:699
 msgid "RevisionsApp.CompareAnyTwoRevisions"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:436
+#: client/editor/src/revisions/RevisionsApp.tsx:437
 msgid "RevisionsApp.ComparisonLoaded"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:435
+#: client/editor/src/revisions/RevisionsApp.tsx:436
 msgid "RevisionsApp.ComparisonOfTheTwoRevisionsLoaded"
 msgstr ""
 
@@ -20867,38 +20867,38 @@ msgstr ""
 msgid "RevisionsApp.Deleted"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:774
+#: client/editor/src/revisions/RevisionsApp.tsx:790
 msgid "RevisionsApp.From"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:710
+#: client/editor/src/revisions/RevisionsApp.tsx:722
 msgid "RevisionsApp.Next"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:700
+#: client/editor/src/revisions/RevisionsApp.tsx:712
 msgid "RevisionsApp.Previous"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:823
+#: client/editor/src/revisions/RevisionsApp.tsx:839
 msgid "RevisionsApp.ReloadComparison"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:790
+#: client/editor/src/revisions/RevisionsApp.tsx:806
 msgid "RevisionsApp.RestoreThisAutosave"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:791
+#: client/editor/src/revisions/RevisionsApp.tsx:807
 msgid "RevisionsApp.RestoreThisRevision"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:343
 #: client/editor/src/app/App.tsx:352
-#: client/editor/src/revisions/RevisionsApp.tsx:626
+#: client/editor/src/revisions/RevisionsApp.tsx:638
 #: client/editor/src/revisions/VisualRevisionView.tsx:109
 msgid "RevisionsApp.Restored"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:629
+#: client/editor/src/revisions/RevisionsApp.tsx:641
 #: src/NetPress.Admin/Services/ContentEditService.cs:661
 msgid "RevisionsApp.RestoredToThatVersion"
 msgstr ""
@@ -20907,11 +20907,11 @@ msgstr ""
 msgid "RevisionsApp.RevisionBy"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:733
+#: client/editor/src/revisions/RevisionsApp.tsx:745
 msgid "RevisionsApp.SelectARevision"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:781
+#: client/editor/src/revisions/RevisionsApp.tsx:797
 msgid "RevisionsApp.To"
 msgstr ""
 
@@ -20920,11 +20920,11 @@ msgstr ""
 msgid "RevisionsApp.Unchanged"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:735
+#: client/editor/src/revisions/RevisionsApp.tsx:747
 msgid "RevisionsApp.UseTheLeftAndRightArrowKeysToChangeRevisions"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:815
+#: client/editor/src/revisions/RevisionsApp.tsx:831
 msgid "RevisionsApp.ViewAvailableRevisions"
 msgstr ""
 
@@ -28056,7 +28056,7 @@ msgid "VisualRevision.Loading"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:156
-#: client/editor/src/revisions/RevisionsApp.tsx:810
+#: client/editor/src/revisions/RevisionsApp.tsx:826
 #: client/editor/src/revisions/TemplateRevisionView.tsx:113
 #: client/editor/src/revisions/VisualRevisionView.tsx:62
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:36
@@ -28094,7 +28094,7 @@ msgstr ""
 msgid "VisualRevision.ReadingTime"
 msgstr ""
 
-#: client/editor/src/revisions/RevisionsApp.tsx:819
+#: client/editor/src/revisions/RevisionsApp.tsx:835
 #: client/editor/src/revisions/VisualRevisionView.tsx:114
 msgid "VisualRevision.RefreshBeforeRestore"
 msgstr ""

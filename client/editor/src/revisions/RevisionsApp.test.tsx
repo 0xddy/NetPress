@@ -318,6 +318,42 @@ describe("对比页", () => {
     expect(fromHandle.getAttribute("style")).toContain(`left: ${(2 / 3) * 100}%`);
   });
 
+  it("触摸拖动两个版本的把手，取消后释放活动指针并保留各自刻度", async () => {
+    const { host } = mount({ search: "?from=10&to=11" });
+    await settle();
+    const slider = host.querySelector<HTMLElement>(".npe-revs__slider")!;
+    const from = slider.querySelector<HTMLElement>(".is-from")!;
+    const to = slider.querySelector<HTMLElement>(".is-to")!;
+    slider.setPointerCapture = vi.fn();
+    slider.hasPointerCapture = vi.fn(() => true);
+    slider.releasePointerCapture = vi.fn();
+    slider.getBoundingClientRect = () => new DOMRect(100, 0, 300, 10);
+
+    const send = (target: HTMLElement, type: string, clientX: number, pointerId = 9) => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId, clientX }));
+    };
+    send(to, "pointerdown", 300);
+    send(slider, "pointermove", 400);
+    await settle();
+    expect(slider.setPointerCapture).toHaveBeenCalledWith(9);
+    expect(document.activeElement).toBe(to);
+    expect(to.style.left).toBe("300px");
+    send(slider, "pointercancel", 400);
+    send(slider, "pointermove", 200);
+    await settle();
+    expect(slider.releasePointerCapture).toHaveBeenCalledWith(9);
+    expect(to.style.left).toBe("100%");
+
+    send(from, "pointerdown", 200, 10);
+    send(slider, "pointermove", 420, 10);
+    await settle();
+    expect(from.style.left).toBe("200px");
+    expect(to.style.left).toBe("100%");
+    send(slider, "pointerup", 420, 10);
+    await settle();
+    expect(from.style.left).toBe(`${(2 / 3) * 100}%`);
+  });
+
   it("恢复：POST …/revisions/{id}/restore 后回编辑页", async () => {
     const { host, calls, navigate } = mount({ search: "?revision=10" });
     await settle();
