@@ -1122,7 +1122,7 @@
 <tr><td>W76-B 画布操作与返回</td><td>实际页面和首页画布均可打开真实编辑器。页面编辑器返回保留搜索和所选页面，焦点回到目录导航入口。搜索请求延迟时，键盘选页及浏览器前进、后退均恢复正确的目录与画布。两站桌面均实测拖动、方向键和 Shift＋方向键调宽。本站键盘按 20／100px 调整，普通模式缩放过渡 500ms，减少动效时为零。</td></tr>
 <tr><td>W76-C 授权预览</td><td>桌面选中已发布、草稿、私密和密码页面后渲染已保存正文。逐页编辑授权保护站点画布。匿名请求 401，无编辑权限 403，回收站 404，响应禁止缓存和索引。普通密码访问继续要求口令。</td></tr>
 </tbody></table>
-<p>两站共十组通过，另有本站搜索时序及浏览器历史回归。无页面脚本异常，临时页面已清理。G 盘证据包括 <code>w76-freeze.json</code>、<code>w76-native-page-source.json</code>、<code>w76-native-shell-source.json</code>、<code>w76-native-resize-source.json</code>、<code>w76-final-browser.json</code> 和 <code>w76-history.json</code>。本站预览宽度限制在可用右栏内，原版拖宽时可以覆盖目录并切进全屏编辑。模板说明和用户视图偏好继续按 W75 差异跟进。</p>
+<p>两站共十组通过，另有本站搜索时序及浏览器历史回归。无页面脚本异常，临时页面已清理。G 盘证据包括 <code>w76-freeze.json</code>、<code>w76-native-page-source.json</code>、<code>w76-native-shell-source.json</code>、<code>w76-native-resize-source.json</code>、<code>w76-final-browser.json</code> 和 <code>w76-history.json</code>。本批当时的预览限制由 <a href="#site-editor-template-examples-and-canvas-snap">W80 拖宽进入编辑器</a> 补齐。模板说明和用户视图偏好继续按 W75 差异跟进。</p>
 <p>Debug 与 Release 各通过 793 项并按条件跳过 58 项。新增单页密码画布授权回归。两配置构建零警告，NP/UI 250 项、类型、资源构建、CLI 和宿主冒烟通过。格式检查退出 0，加载工作区时报告警告。</p>
 <h2 id="site-template-directory-description-and-preview">TT5-W77 模板说明、列表画布与返回</h2>
 <p>基准 <code>8f539b68</code>。核读 Docker WordPress 7.1.3 的 <code>PageTemplates2</code>、模板目录路由、<code>PreviewField2</code> 和 <code>get_default_block_template_types</code>，对照二〇二五 1.5 的三种布局、模板字段、实际作者来源及打开编辑器的路径。</p>
@@ -2324,4 +2324,9 @@
 <p>W214-A 将手机经典单版比较的保存作者与恢复按钮纵向对齐，间距 16px。双版恢复按钮的顶距为 16px，手机控制按钮 40px，比较复选框 25px。W214-B 用同一套指针事件处理触摸和鼠标拖动。结束或取消时释放指针，两个把手维持各自范围，键盘和地址选择仍可往返。</p>
 <p>两站在 1440／390px 用文章、页面完成八组可视和经典比较及恢复，八次匿名读取均取得旧正文。本站可视比较的浏览器前进恢复相同修订，后退与退出把焦点交回入口。经典比较另在 320、600、601、782、783px 完成十组检查，无横向溢出。桌面两站均可拖动。Chromium 手机模拟中，原版用键盘切换经典时间线，本站可用触摸拖动、再点按复选框或使用键盘。快速送入模拟触点的诊断曾漏发后续点击；按 45ms 间隔重采时触摸点击、版本切换与恢复均通过。普通模式两站比较区淡入淡出均为 500ms，本站减少动效模式停用该过渡。</p>
 <p>Release 构建零警告，Debug／Release 全量各 860 项通过、59 项按条件跳过，编辑器 1126 项通过。类型检查、资源构建、定向 ESLint／Stylelint、格式、5740 条原文、CLI、宿主健康和两站匿名首页通过。两站夹具已清理。G 盘证据见 <code>artifacts/w214-t/verification.json</code> 及截图。</p>
+<h2 id="site-canvas-resize-cancellation">TT5-W215 站点预览拖动取消与断点切换</h2>
+<p>基准 <code>e0cf6588</code>。复用 W76、W80、W81，核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>edit-site.js:13404,13454–13505,16652–16721</code>。原版在桌面拖宽越过常规尺寸且剩余宽度不超过 200px 时，松手进入站点编辑器。两站当前的常规拖动和键盘调宽均对应该行为。新实测在 1920px 拖到阈值后将窗口缩至 782px，原版收起预览，本站松手还会打开页面编辑器。</p>
+<p>W215-A 在可用宽度变化、收起预览或失去指针时取消当前拖动，也在松手时验证预览仍可用。W215-B 在拖动时按 Esc 立即取消，并恢复拖动前的宽度。本站提供 Esc 取消，原版在测试路径仍由松手决定是否进入编辑器。</p>
+<p>1440／1920px 的首页、页面目录及模板目录共十个两站状态核对了微调、回弹、松手进入和浏览器返回。本站四个中断场景覆盖首页和模板的 Esc、页面 1920→782→783px 和模板 1920→1440px。取消后可重新拖动进入同一编辑器，返回地址保留目录选择和查询。普通模式首页捕获 400ms 画布过渡，页面减少动效模式未启动视图过渡。两站临时夹具已清理。G 盘证据见 <code>artifacts/w215-t/verification.json</code>。</p>
+<p>Release 构建零警告，Debug／Release 全量各 860 项通过、59 项按条件跳过。JavaScript 语法、格式、CLI、宿主健康和两站匿名首页通过。</p>
 </article></main></body></html>

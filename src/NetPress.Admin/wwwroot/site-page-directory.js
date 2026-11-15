@@ -18,8 +18,18 @@ export function mountDirectoryCanvas(root, signal) {
   const direction = getComputedStyle(preview).direction === 'rtl' ? -1 : 1;
   let drag;
 
+  function clearDrag() {
+    const active = drag;
+    if (!active) return;
+    drag = undefined;
+    delete canvas.dataset.sitePageResizing;
+    if (handle.hasPointerCapture(active.id)) handle.releasePointerCapture(active.id);
+    return active;
+  }
+
   function updateSize() {
     const maximum = preview.clientWidth;
+    if (drag && drag.maximum !== maximum) clearDrag();
     if (!maximum) return;
     const minimum = Math.min(minimumPreviewWidth, maximum);
     const width = drag?.current ?? Math.min(maximum, Math.max(minimum, previewWidth ?? maximum));
@@ -56,20 +66,30 @@ export function mountDirectoryCanvas(root, signal) {
       }
       updateSize();
     } else {
+      clearDrag();
       current?.remove();
     }
   }
 
   handle.addEventListener('keydown', event => {
+    if (drag) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        clearDrag();
+        updateSize();
+      }
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const delta = (event.shiftKey ? 100 : 20) * (event.key === 'ArrowLeft' ? direction : -direction);
     setWidth(Number(handle.getAttribute('aria-valuenow')) + delta);
   }, { signal });
   handle.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary) return;
+    const maximum = preview.clientWidth;
+    if (drag || !desktop.matches || maximum <= minimumPreviewWidth || event.button !== 0 || !event.isPrimary) return;
     const width = Number(handle.getAttribute('aria-valuenow'));
-    drag = { id: event.pointerId, x: event.clientX, width, current: width };
+    drag = { id: event.pointerId, x: event.clientX, width, current: width, maximum };
     canvas.dataset.sitePageResizing = '';
     handle.setPointerCapture(drag.id);
   }, { signal });
@@ -79,6 +99,10 @@ export function mountDirectoryCanvas(root, signal) {
   handle.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.id) return;
     const maximum = preview.clientWidth;
+    if (maximum !== drag.maximum) {
+      updateSize();
+      return;
+    }
     const bounds = preview.getBoundingClientRect();
     const viewport = document.documentElement.clientWidth;
     const edge = direction === 1 ? bounds.right : viewport - bounds.left;
@@ -91,20 +115,24 @@ export function mountDirectoryCanvas(root, signal) {
   }, { signal });
   function endDrag(event, released) {
     if (event.pointerId !== drag?.id) return;
-    const { current, width } = drag;
-    drag = undefined;
-    delete canvas.dataset.sitePageResizing;
+    const { current, maximum: startMaximum } = clearDrag();
     const maximum = preview.clientWidth;
+    if (!released || !desktop.matches || !maximum || maximum !== startMaximum) {
+      updateSize();
+      return;
+    }
     const edit = canvas.querySelector('[data-site-page-canvas-edit]');
-    if (released && current > maximum && edit && document.documentElement.clientWidth - current <= editSnapRemainder) {
+    if (current > maximum && edit && document.documentElement.clientWidth - current <= editSnapRemainder) {
       edit.click();
       return;
     }
-    setWidth(released ? current : width);
+    setWidth(current);
   }
   handle.addEventListener('pointerup', event => endDrag(event, true), { signal });
+  handle.addEventListener('pointercancel', event => endDrag(event, false), { signal });
   handle.addEventListener('lostpointercapture', event => endDrag(event, false), { signal });
   desktop.addEventListener('change', updateViewport, { signal });
+  signal.addEventListener('abort', clearDrag, { once: true });
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(updateSize);
     observer.observe(preview);
