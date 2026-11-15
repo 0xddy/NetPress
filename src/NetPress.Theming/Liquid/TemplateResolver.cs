@@ -16,7 +16,7 @@ namespace NetPress.Theming.Liquid;
 /// </summary>
 public sealed class TemplateResolver(IFileProvider files)
 {
-    private ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<(string Candidates, bool PreferTheme), string?> _cache = new();
 
     internal bool UseTwentyTwentyFiveHierarchy { get; init; }
     internal IReadOnlySet<string> AssignedPageTemplates { get; init; } = new HashSet<string>(StringComparer.Ordinal);
@@ -139,18 +139,22 @@ public sealed class TemplateResolver(IFileProvider files)
         ArgumentNullException.ThrowIfNull(hooks);
         var candidates = hooks.Apply(TemplateHooks.Candidates,
             Candidates(request, privacyPolicy, UseTwentyTwentyFiveHierarchy, AssignedPageTemplates), request);
-        var selected = Resolve(candidates) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
+        // 具名端点先匹配自己的模板（含核心实现），然后才回退到主题的通用设计。
+        var preferTheme = UseTwentyTwentyFiveHierarchy && request.Route.Kind != RouteKind.Custom;
+        var selected = Resolve(candidates, preferTheme) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
         return hooks.Apply(TemplateHooks.Selected, selected, new TemplateSelectedArgs(request, candidates));
     }
 
     /// <summary>在候选列表里找第一个存在的模板。</summary>
     /// <param name="candidates">候选名。</param>
     /// <returns>模板路径；都不存在为 <see langword="null"/>。</returns>
-    public string? Resolve(IReadOnlyList<string> candidates)
+    public string? Resolve(IReadOnlyList<string> candidates) => Resolve(candidates, UseTwentyTwentyFiveHierarchy);
+
+    private string? Resolve(IReadOnlyList<string> candidates, bool preferTheme)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var key = string.Join('|', candidates);
-        return Volatile.Read(ref _cache).GetOrAdd(key, static (_, state) =>
+        var key = (string.Join('|', candidates), preferTheme);
+        return Volatile.Read(ref _cache).GetOrAdd(key, static (lookup, state) =>
         {
             string? coreFallback = null;
             foreach (var name in state.candidates)
@@ -167,7 +171,7 @@ public sealed class TemplateResolver(IFileProvider files)
                     if (layer < 0)
                         continue;
                     var path = useBlocks ? blocks : liquid;
-                    if (!state.preferThemeFallback || layer < layered.LayerCount - 1)
+                    if (!lookup.PreferTheme || layer < layered.LayerCount - 1)
                         return path;
                     coreFallback ??= path;
                 }
@@ -181,9 +185,9 @@ public sealed class TemplateResolver(IFileProvider files)
             }
 
             return coreFallback;
-        }, (candidates, files, preferThemeFallback: UseTwentyTwentyFiveHierarchy));
+        }, (candidates, files));
     }
 
     /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>
-    public void Invalidate() => Volatile.Write(ref _cache, new(StringComparer.Ordinal));
+    public void Invalidate() => Volatile.Write(ref _cache, new());
 }

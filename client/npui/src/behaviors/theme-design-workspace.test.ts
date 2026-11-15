@@ -28,6 +28,42 @@ function edit(css: string): void {
   field("css").dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+it("旧预览的资源加载完成后仍等待最新响应", async () => {
+  const replies: Array<(response: Response) => void> = [];
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => replies.push(resolve))));
+  history.replaceState(null, "", route);
+  document.body.innerHTML = form(7).replace("twentytwentyfive", "preview-race-test").replace("</form>", `
+    <button type="button" data-np-theme-target="post">Post</button>
+    <p data-np-theme-status data-loading="Loading" data-error="Error"></p>
+    <iframe data-np-theme-frame></iframe>
+  </form>`);
+  const frame = document.querySelector<HTMLIFrameElement>("iframe")!;
+  const preview = frame.contentDocument!;
+  const status = document.querySelector("[data-np-theme-status]")!;
+  const address = vi.spyOn(preview, "URL", "get").mockReturnValue(location.href);
+  const close = vi.spyOn(preview, "close").mockImplementation(() => {});
+  try {
+    init();
+    replies[0]!(new Response('<html><head><style id="np-styles"></style></head><body>First</body></html>'));
+    await vi.waitFor(() => expect(preview.body?.textContent).toBe("First"));
+    document.querySelector<HTMLButtonElement>('[data-np-theme-target="post"]')!.click();
+    frame.dispatchEvent(new Event("load"));
+    expect(status.textContent).toBe("Loading");
+
+    replies[1]!(new Response('<html><head><style id="np-styles"></style></head><body>Latest</body></html>'));
+    await vi.waitFor(() => expect(preview.body?.textContent).toBe("Latest"));
+    frame.dispatchEvent(new Event("load"));
+    expect(status.textContent).toBe("");
+  } finally {
+    close.mockRestore();
+    address.mockRestore();
+    document.body.replaceChildren();
+    init();
+    history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+  }
+});
+
 it("跨分区保留样式草稿及原版本，冲突后可放弃并从最新版本保存", async () => {
   const requests: URLSearchParams[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: URL, request: RequestInit) => {

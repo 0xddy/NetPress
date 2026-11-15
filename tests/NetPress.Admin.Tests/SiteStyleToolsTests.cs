@@ -100,6 +100,12 @@ public sealed partial class SiteStyleToolsTests
         Assert.Contains($"--np-color-{Preset}:{Color};", preview.Body, StringComparison.Ordinal);
         Assert.Contains($"--np-font-size-{FontSizePreset}:{FluidSize};", preview.Body, StringComparison.Ordinal);
         AssertStyleCss(preview.Body);
+        var book = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "book")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, book.StatusCode);
+        Assert.Contains("data-np-style-book-sample=\"core/paragraph\"", book.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-style-book-sample=\"core/button\"", book.Body, StringComparison.Ordinal);
+        Assert.Contains($"--np-color-{Preset}:{Color};", book.Body, StringComparison.Ordinal);
+        Assert.Equal("no-store", book.Headers.CacheControl.ToString());
         var afterPreview = await TimelineAsync();
         Assert.Equal(fontVersion, afterPreview.Version);
         Assert.True(JsonElement.DeepEquals(activatedStyles, afterPreview.Settings.Styles!.Value));

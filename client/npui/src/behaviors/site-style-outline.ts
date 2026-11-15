@@ -36,7 +36,12 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const sectionOpeners = new Map<string, HTMLAnchorElement>();
 
   const address = () => new URL(location.href);
-  const entry = () => ({ ...history.state, npStyleOutline: documentKey });
+  const entry = () => ({
+    ...history.state, npStyleOutline: documentKey, npStylePreviewPane: form.classList.contains("is-style-preview"),
+  });
+  const rememberPane = () => {
+    if (location.pathname === route) history.replaceState(entry(), "", location.href);
+  };
   const push = () => {
     const url = address();
     if (url.pathname !== route) return;
@@ -135,6 +140,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
       if (book && isMobile()) controlsButton?.focus();
     } else if (event.target.closest("[data-site-style-preview]")) {
       form.classList.add("is-style-preview");
+      rememberPane();
       controlsButton?.focus();
       if (book && previewFocus) {
         const opener = previewFocus.isConnected && previewFocus.getClientRects().length ? previewFocus :
@@ -145,6 +151,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
       }
     } else if (event.target.closest("[data-site-style-controls]")) {
       form.classList.remove("is-style-preview");
+      rememberPane();
       previewButton?.focus();
     } else if (more?.open && !more.contains(event.target)) {
       more.open = false;
@@ -169,17 +176,20 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     const previousDetail = detail;
     const changed = section !== previous || requestedDetail !== previousDetail;
     const bookChanged = active !== book;
+    const savedPane: unknown = history.state?.npStylePreviewPane;
+    const showPreview = traversal && isMobile() && typeof savedPane === "boolean" ? savedPane : active;
+    const paneChanged = showPreview !== form.classList.contains("is-style-preview");
     const update = () => {
       syncBook(active);
-      form.classList.toggle("is-style-preview", active);
+      form.classList.toggle("is-style-preview", showPreview);
       show(section, false, false, requestedDetail);
       if (requestedDetail !== rawDetail) {
         if (requestedDetail) url.searchParams.set("detail", requestedDetail);
         else url.searchParams.delete("detail");
         history.replaceState(entry(), "", url);
       }
-      if (!traversal || (!changed && !bookChanged)) return;
-      if (active && isMobile()) controlsButton?.focus({ preventScroll: true });
+      if (!traversal || (!changed && !bookChanged && !paneChanged)) return;
+      if (showPreview && isMobile()) controlsButton?.focus({ preventScroll: true });
       else if (!changed && bookChanged) bookButton?.focus({ preventScroll: true });
       else if (field.value === "overview") focusOverview(previous);
       else {
@@ -197,7 +207,8 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
         const back = [...form.querySelectorAll<HTMLElement>(
           "[data-fonts-leaf-back], [data-font-size-back], [data-elements-back], [data-np-block-back]",
         )].find((item) => item.getClientRects().length);
-        (returnTarget?.getClientRects().length ? returnTarget : back ?? subheader.querySelector("a") ?? heading).focus();
+        const blockHeading = section === "blocks" && requestedDetail ? form.querySelector<HTMLElement>("[data-np-block-title]") : null;
+        (returnTarget?.getClientRects().length ? returnTarget : blockHeading ?? back ?? subheader.querySelector("a") ?? heading).focus();
       }
     };
     if (traversal) {
@@ -214,9 +225,9 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     event.stopImmediatePropagation();
     restoreAddress(true);
   };
-  history.replaceState(entry(), "", location.href);
   window.addEventListener("popstate", onHistory, true);
   restoreAddress();
+  rememberPane();
   resizePanel(form);
 
   return {

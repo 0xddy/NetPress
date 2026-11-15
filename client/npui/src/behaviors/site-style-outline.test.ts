@@ -55,6 +55,8 @@ it("样式手册内打开区块后可选择变体，并在返回时保留草稿�
     <form data-site-style-shell="${route}">
       <input name="styleSection" value="overview" />
       <input name="styleDetail" /><input name="stylePreview" />
+      <button type="button" data-site-style-preview>Site preview</button>
+      <button type="button" data-site-style-controls>Styles</button>
       <div><div data-site-style-screen>
         <div data-site-style-subheader><h3 data-site-style-title tabindex="-1"></h3></div>
         <div data-site-style-panel="overview">
@@ -150,6 +152,30 @@ it("样式手册内打开区块后可选择变体，并在返回时保留草稿�
     outline.open("blocks", "core/button");
     expect(navigator).toHaveBeenLastCalledWith("blocks", true);
     expect(animation).toHaveBeenCalledTimes(animations);
+
+    mobile = true;
+    const mobileBlock = { url: location.href, state: history.state };
+    variant.click();
+    const mobileVariant = { url: location.href, state: history.state };
+    const traverse = (frame: { url: string; state: unknown }) => {
+      history.replaceState(frame.state, "", frame.url);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: frame.state }));
+    };
+    traverse(mobileBlock);
+    expect(form.classList.contains("is-style-preview")).toBe(false);
+    expect(document.activeElement).toBe(variant);
+    traverse(mobileVariant);
+    expect(form.classList.contains("is-style-preview")).toBe(false);
+    expect(document.activeElement).toBe(blockTitle);
+
+    form.querySelector<HTMLButtonElement>("[data-site-style-preview]")!.click();
+    const mobilePreview = { url: location.href, state: history.state };
+    traverse(mobileBlock);
+    expect(form.classList.contains("is-style-preview")).toBe(false);
+    traverse(mobilePreview);
+    expect(form.classList.contains("is-style-preview")).toBe(true);
+    expect(document.activeElement).toBe(form.querySelector("[data-site-style-controls]"));
+    expect(field.value).toBe(draft);
   } finally {
     outline.destroy();
     form.remove();

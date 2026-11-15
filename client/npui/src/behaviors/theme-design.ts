@@ -144,6 +144,8 @@ class Workspace {
   private revisionPage = 0;
   private timer: number | undefined;
   private previewRequest: AbortController | undefined;
+  private previewVersion = 0;
+  private writtenPreviewVersion = 0;
   private blockScope: BlockScope | undefined;
   private bookView: BookView = "overview";
   private bookVariant: { element: Element; classes: string[] } | undefined;
@@ -675,6 +677,7 @@ class Workspace {
   }
 
   private preview(debounce = false): void {
+    this.previewVersion++;
     window.clearTimeout(this.timer);
     this.previewRequest?.abort();
     if (debounce) {
@@ -708,21 +711,24 @@ class Workspace {
     }
 
     const request = new AbortController();
+    const version = this.previewVersion;
     this.previewRequest = request;
     this.previewStatus("loading");
     try {
       const response = await fetch(endpoint, { method: "POST", body, signal: request.signal, redirect: "error" });
+      if (request.signal.aborted || version !== this.previewVersion) return;
       if (!response.ok) {
         this.previewStatus("error");
         return;
       }
       const html = await response.text();
       const preview = this.frame.contentDocument;
-      if (request.signal.aborted || !preview || !this.form.isConnected) return;
+      if (request.signal.aborted || version !== this.previewVersion || !preview || !this.form.isConnected) return;
       const base = document.createElement("base");
       base.href = endpoint.href;
       // 只替换沙箱文档，避免 iframe 的 POST 导航挤进分面的浏览器历史。
       preview.open();
+      this.writtenPreviewVersion = version;
       preview.write(html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + base.outerHTML));
       preview.close();
     } catch {
@@ -733,6 +739,8 @@ class Workspace {
   }
 
   private frameLoaded(): void {
+    // 较早的文档可在新请求等待时才完成资源加载。
+    if (this.writtenPreviewVersion !== this.previewVersion || !this.form.isConnected) return;
     const preview = this.frame?.contentDocument;
     if (preview?.URL === "about:blank") return;
     if (!preview?.head?.querySelector("#np-styles")) {

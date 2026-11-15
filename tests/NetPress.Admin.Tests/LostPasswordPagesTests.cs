@@ -9,6 +9,23 @@ public sealed class LostPasswordPagesTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 二〇二五公开账户端点使用具名模板()
+    {
+        var themes = Path.GetFullPath(Path.Combine(AdminSite.ThemesPath, "..", "..", "..", "themes"));
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, "twentytwentyfive", Ct);
+        foreach (var action in new[] { "login", "lost-password", "reset-password" })
+        {
+            var response = await site.GetAsync("/account/" + action, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            Assert.Contains($"class=\"account account-{action}\"", response.Body, StringComparison.Ordinal);
+            Assert.Contains($"action=\"/account/{action}\"", response.Body, StringComparison.Ordinal);
+        }
+        var denied = await site.GetAsync("/account/denied", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.Contains("class=\"account account-denied\"", denied.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 找回密码与设置新密码的两页()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
