@@ -30,6 +30,7 @@ import {
   addNavigationSubmenu,
   setNavigationLink,
 } from "../canvas/navigation-menu";
+import type { SearchHit } from "../content-search";
 import { COLUMNS_PRESETS, applyColumnsPreset, currentPreset, setColumnsVerticalAlignment } from "../canvas/columns";
 import { indentListItem, outdentListItem, setListOrdered } from "../canvas/lists";
 import {
@@ -93,6 +94,7 @@ export interface LinkEdit {
   readonly nofollowDisabled?: boolean | undefined;
   readonly advancedOptions?: boolean | undefined;
   readonly onApply: (href: string, newTab: boolean, nofollow?: boolean) => boolean | void;
+  readonly onApplySuggestion?: (href: string, newTab: boolean, hit: SearchHit) => boolean | void;
   readonly onRemove: () => boolean | void;
 }
 
@@ -659,12 +661,15 @@ export function navigationLinkEdit(
 ): LinkEdit {
   const attrs = target.node.attrs;
   const instance = isPatternInstance(store.state);
+  const apply = (url: string, newTab: boolean, hit?: SearchHit) =>
+    run(setNavigationLink(String(attrs.id), url, instance ? attrs.opensInNewTab === true : newTab, hit));
   return {
     label: __("Common.Link"),
     value: typeof attrs.url === "string" ? attrs.url : "",
     newTab: attrs.opensInNewTab === true,
     ...(instance && { newTabDisabled: true }),
-    onApply: (url, newTab) => run(setNavigationLink(String(attrs.id), url, instance ? attrs.opensInNewTab === true : newTab)),
+    onApply: (url, newTab) => apply(url, newTab),
+    onApplySuggestion: apply,
     onRemove: () => run(setNavigationLink(String(attrs.id), "", instance && attrs.opensInNewTab === true)),
   };
 }

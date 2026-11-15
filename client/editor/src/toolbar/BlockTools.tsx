@@ -1263,6 +1263,7 @@ function SingleBlockTools(props: SingleProps) {
                 nofollowDisabled={linkEdit.nofollowDisabled}
                 advancedOptions={linkEdit.advancedOptions}
                 onApply={linkEdit.onApply}
+                onApplySuggestion={linkEdit.onApplySuggestion}
                 onRemove={linkEdit.onRemove}
                 announce={announce}
                 onClose={() => {

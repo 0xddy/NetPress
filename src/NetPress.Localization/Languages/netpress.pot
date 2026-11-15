@@ -2644,7 +2644,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockToolbar.tsx:213
 #: client/editor/src/toolbar/BlockTools.tsx:681
 #: client/editor/src/toolbar/BlockTools.tsx:727
-#: client/editor/src/toolbar/BlockTools.tsx:1377
+#: client/editor/src/toolbar/BlockTools.tsx:1378
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:191
 msgid "BlockToolbar.Blocks"
 msgstr ""
@@ -2715,7 +2715,7 @@ msgstr ""
 
 #: client/editor/src/toolbar/BlockTools.tsx:102
 #: client/editor/src/toolbar/MediaTextControls.tsx:121
-#: client/editor/src/toolbar/segments.tsx:592
+#: client/editor/src/toolbar/segments.tsx:594
 msgid "BlockTools.AlignCenter"
 msgstr ""
 
@@ -2768,8 +2768,8 @@ msgstr ""
 msgid "BlockTools.CutToClipboard"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1347
 #: client/editor/src/toolbar/BlockTools.tsx:1348
+#: client/editor/src/toolbar/BlockTools.tsx:1349
 msgid "BlockTools.Drag"
 msgstr ""
 
@@ -2801,7 +2801,7 @@ msgstr ""
 msgid "BlockTools.Selected"
 msgstr ""
 
-#: client/editor/src/toolbar/BlockTools.tsx:1383
+#: client/editor/src/toolbar/BlockTools.tsx:1384
 msgid "BlockTools.StartDragging"
 msgstr ""
 
@@ -3105,7 +3105,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/group-layout.ts:98
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:124
 #: client/editor/src/toolbar/MediaTextControls.tsx:122
-#: client/editor/src/toolbar/segments.tsx:593
+#: client/editor/src/toolbar/segments.tsx:595
 msgid "ButtonGroupLayout.Bottom"
 msgstr ""
 
@@ -3116,7 +3116,7 @@ msgstr ""
 
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:167
 #: client/editor/src/toolbar/LayoutToolbar.tsx:42
-#: client/editor/src/toolbar/segments.tsx:603
+#: client/editor/src/toolbar/segments.tsx:605
 msgid "ButtonGroupLayout.ChangeVertical"
 msgstr ""
 
@@ -3149,7 +3149,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/group-layout.ts:96
 #: client/editor/src/toolbar/ButtonGroupLayout.tsx:122
 #: client/editor/src/toolbar/MediaTextControls.tsx:120
-#: client/editor/src/toolbar/segments.tsx:591
+#: client/editor/src/toolbar/segments.tsx:593
 msgid "ButtonGroupLayout.Top"
 msgstr ""
 
@@ -3425,7 +3425,7 @@ msgstr ""
 msgid "Classic.TagRemoved"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:157
+#: client/editor/src/toolbar/segments.tsx:159
 msgid "ClassicBlock.Convert"
 msgstr ""
 
@@ -3540,7 +3540,7 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:702
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:726
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:146
-#: client/editor/src/toolbar/segments.tsx:115
+#: client/editor/src/toolbar/segments.tsx:117
 #: client/npui/src/behaviors/comment-edit.ts:167
 #: client/npui/src/behaviors/media-picker.ts:266
 #: client/npui/src/behaviors/media-picker.ts:276
@@ -3652,7 +3652,7 @@ msgstr ""
 msgid "Colorcontrol.TextColor"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:572
+#: client/editor/src/toolbar/segments.tsx:574
 msgid "Columns.ColumnCount"
 msgstr ""
 
@@ -3867,7 +3867,7 @@ msgstr ""
 #: client/editor/src/classic/commands.ts:19
 #: client/editor/src/classic/tools-dialog.ts:396
 #: client/editor/src/schema/definitions.ts:284
-#: client/editor/src/toolbar/segments.tsx:273
+#: client/editor/src/toolbar/segments.tsx:275
 #: src/NetPress.Admin/Services/ThemeSettingsService.cs:182
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:108
 msgid "Commands.Paragraph"
@@ -4716,7 +4716,7 @@ msgstr ""
 #: client/editor/src/app/header/Header.tsx:102
 #: client/editor/src/canvas/views/gallery.ts:275
 #: client/editor/src/patterns/CreatePatternDialog.tsx:334
-#: client/editor/src/toolbar/segments.tsx:384
+#: client/editor/src/toolbar/segments.tsx:386
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:684
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:327
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1184
@@ -4808,7 +4808,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockVisibilityDialog.tsx:204
 #: client/editor/src/toolbar/LinkPopover.tsx:162
 #: client/editor/src/toolbar/MediaTextControls.tsx:235
-#: client/editor/src/toolbar/WpLinkPopover.tsx:450
+#: client/editor/src/toolbar/WpLinkPopover.tsx:453
 #: client/npui/src/behaviors/media-library.ts:411
 #: client/npui/src/behaviors/site-workspace.ts:256
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:142
@@ -4894,8 +4894,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryAppearance.razor:9
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:99
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:16
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:303
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:315
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:307
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:319
 #: src/NetPress.UI/NpText.cs:15
 msgid "Common.Close"
 msgstr ""
@@ -5060,18 +5060,18 @@ msgid "Common.DisplayMultipleImagesInARichGallery"
 msgstr ""
 
 #: client/editor/src/app/App.tsx:262
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:100
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:99
 #: client/editor/src/canvas/views/pattern-instance.tsx:289
 #: client/editor/src/classic/link-toolbar.ts:89
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:265
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:260
 #: client/editor/src/inspector/PageListPanel.tsx:58
 #: client/editor/src/inspector/PageListPanel.tsx:62
 #: client/editor/src/inspector/PageListPanel.tsx:68
 #: client/editor/src/inspector/PageListPanel.tsx:114
 #: client/editor/src/toolbar/ImageLinkControl.tsx:341
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:271
-#: client/editor/src/toolbar/WpLinkPopover.tsx:254
-#: client/editor/src/toolbar/segments.tsx:162
+#: client/editor/src/toolbar/WpLinkPopover.tsx:257
+#: client/editor/src/toolbar/segments.tsx:164
 #: client/npui/src/behaviors/media-library.ts:1253
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:124
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:167
@@ -5155,7 +5155,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:57
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
-#: client/editor/src/toolbar/segments.tsx:914
+#: client/editor/src/toolbar/segments.tsx:919
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:555
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
@@ -5181,10 +5181,10 @@ msgstr ""
 #: client/editor/src/toolbar/LinkPopover.tsx:86
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:126
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:239
-#: client/editor/src/toolbar/WpLinkPopover.tsx:266
-#: client/editor/src/toolbar/segments.tsx:663
-#: client/editor/src/toolbar/segments.tsx:684
-#: client/editor/src/toolbar/segments.tsx:736
+#: client/editor/src/toolbar/WpLinkPopover.tsx:269
+#: client/editor/src/toolbar/segments.tsx:667
+#: client/editor/src/toolbar/segments.tsx:689
+#: client/editor/src/toolbar/segments.tsx:741
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:162
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:176
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:279
@@ -5300,7 +5300,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:392
 #: client/editor/src/inspector/query/QueryPaginationPanel.tsx:146
 #: client/editor/src/toolbar/FileControls.tsx:31
-#: client/editor/src/toolbar/segments.tsx:893
+#: client/editor/src/toolbar/segments.tsx:898
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:292
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1011
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1020
@@ -6504,7 +6504,7 @@ msgstr ""
 msgid "Cover.AddMedia"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:331
+#: client/editor/src/toolbar/segments.tsx:333
 msgid "Cover.AddText"
 msgstr ""
 
@@ -8582,7 +8582,7 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:203
 #: client/editor/src/inspector/ElementsPanel.tsx:205
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:30
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:116
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:111
 #: client/editor/src/schema/definitions.ts:1754
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:166
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:175
@@ -8640,7 +8640,7 @@ msgstr ""
 msgid "Embed.CaptionText"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:418
+#: client/editor/src/toolbar/segments.tsx:420
 msgid "Embed.ChangeURL"
 msgstr ""
 
@@ -10435,7 +10435,7 @@ msgstr ""
 
 #: client/editor/src/inspector/ColumnsSettingsPanel.tsx:110
 #: client/editor/src/inspector/layout/group-layout.ts:89
-#: client/editor/src/toolbar/segments.tsx:594
+#: client/editor/src/toolbar/segments.tsx:596
 msgid "GroupLayout.StretchItems"
 msgstr ""
 
@@ -11472,13 +11472,13 @@ msgid "ImageLink.LinkClass"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:780
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:255
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:250
 #: client/editor/src/inspector/PostFeaturedImagePanel.tsx:44
 #: client/editor/src/inspector/SiteLogoSettingsPanel.tsx:65
 #: client/editor/src/schema/definitions.ts:1796
 #: client/editor/src/toolbar/ImageLinkControl.tsx:384
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:306
-#: client/editor/src/toolbar/WpLinkPopover.tsx:422
+#: client/editor/src/toolbar/WpLinkPopover.tsx:425
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:896
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1242
 msgid "ImageLink.OpenInNewWindow"
@@ -11865,23 +11865,23 @@ msgstr ""
 msgid "ImportWordPressPage.UploadFileAndImport"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:440
+#: client/editor/src/toolbar/WpLinkPopover.tsx:443
 msgid "InlineLink.AdditionalCssClasses"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:380
+#: client/editor/src/toolbar/WpLinkPopover.tsx:383
 msgid "InlineLink.CreatePage"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:380
+#: client/editor/src/toolbar/WpLinkPopover.tsx:383
 msgid "InlineLink.CreatingPage"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:443
+#: client/editor/src/toolbar/WpLinkPopover.tsx:446
 msgid "InlineLink.CssClasses"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:277
+#: client/editor/src/toolbar/WpLinkPopover.tsx:280
 msgid "InlineLink.Text"
 msgstr ""
 
@@ -11952,14 +11952,14 @@ msgstr ""
 #: client/editor/src/list-view/ListView.tsx:1333
 #: client/editor/src/toolbar/BlockToolbar.tsx:324
 #: client/editor/src/toolbar/BlockTools.tsx:808
-#: client/editor/src/toolbar/BlockTools.tsx:1378
+#: client/editor/src/toolbar/BlockTools.tsx:1379
 #: client/editor/src/toolbar/styles.ts:68
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:190
 msgid "InserterLibrary.Blocks"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:87
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:86
 #: client/editor/src/app/TemplateDesigns.tsx:54
 #: client/editor/src/app/TemplatePartPicker.tsx:68
 #: client/editor/src/app/header/StarterPatterns.tsx:52
@@ -11978,7 +11978,7 @@ msgstr ""
 msgid "InserterLibrary.ExploreAllPatterns"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:90
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:89
 #: client/editor/src/canvas/create.ts:332
 #: client/editor/src/inserter/InserterLibrary.tsx:210
 #: client/editor/src/inserter/InserterLibrary.tsx:222
@@ -12647,8 +12647,8 @@ msgid "Leave.YouHaveUnsavedChangesAreYouSureYouWantTo"
 msgstr ""
 
 #: client/editor/src/toolbar/LinkPopover.tsx:147
-#: client/editor/src/toolbar/WpLinkPopover.tsx:431
-#: client/editor/src/toolbar/WpLinkPopover.tsx:482
+#: client/editor/src/toolbar/WpLinkPopover.tsx:434
+#: client/editor/src/toolbar/WpLinkPopover.tsx:485
 msgid "Link.MarkAsNofollow"
 msgstr ""
 
@@ -12669,9 +12669,9 @@ msgstr ""
 msgid "LinkPopover.InvalidURL"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:107
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:106
 #: client/editor/src/toolbar/LinkPopover.tsx:71
-#: client/editor/src/toolbar/WpLinkPopover.tsx:186
+#: client/editor/src/toolbar/WpLinkPopover.tsx:189
 msgid "LinkPopover.LinkAdded"
 msgstr ""
 
@@ -12773,10 +12773,10 @@ msgid "Linkoptions.SearchOrUseTheUpAndDownArrowKeysTo"
 msgstr ""
 
 #: client/editor/src/classic/link-options.ts:93
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:171
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:166
 #: client/editor/src/toolbar/ImageLinkControl.tsx:203
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:160
-#: client/editor/src/toolbar/WpLinkPopover.tsx:292
+#: client/editor/src/toolbar/WpLinkPopover.tsx:295
 #: client/npui/src/behaviors/media-picker.ts:621
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:78
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:200
@@ -12804,7 +12804,7 @@ msgstr ""
 #: client/editor/src/canvas/views/AudioUrlButton.tsx:63
 #: client/editor/src/canvas/views/VideoUrlButton.tsx:63
 #: client/editor/src/classic/link-toolbar.ts:147
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:238
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:233
 #: client/editor/src/toolbar/AudioControls.tsx:249
 #: client/editor/src/toolbar/BlockLockDialog.tsx:149
 #: client/editor/src/toolbar/BlockVisibilityDialog.tsx:207
@@ -12815,8 +12815,8 @@ msgstr ""
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:195
 #: client/editor/src/toolbar/VideoControls.tsx:221
 #: client/editor/src/toolbar/VideoTracks.tsx:297
-#: client/editor/src/toolbar/WpLinkPopover.tsx:327
-#: client/editor/src/toolbar/WpLinkPopover.tsx:457
+#: client/editor/src/toolbar/WpLinkPopover.tsx:330
+#: client/editor/src/toolbar/WpLinkPopover.tsx:460
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:8
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:9
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:108
@@ -12859,7 +12859,7 @@ msgstr ""
 #: client/editor/src/classic/main.ts:329
 #: client/editor/src/toolbar/ImageLinkControl.tsx:350
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:283
-#: client/editor/src/toolbar/segments.tsx:729
+#: client/editor/src/toolbar/segments.tsx:734
 msgid "Linktoolbar.RemoveLink"
 msgstr ""
 
@@ -12889,7 +12889,7 @@ msgstr ""
 msgid "ListInspector.LowerRoman"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:638
+#: client/editor/src/toolbar/segments.tsx:640
 msgid "ListInspector.Outdent"
 msgstr ""
 
@@ -12956,7 +12956,7 @@ msgstr ""
 #: client/editor/src/canvas/group-appender.ts:135
 #: client/editor/src/list-view/ListView.tsx:1487
 #: client/editor/src/toolbar/DefaultAppender.tsx:145
-#: client/editor/src/toolbar/WpLinkPopover.tsx:397
+#: client/editor/src/toolbar/WpLinkPopover.tsx:400
 msgid "ListView.AddBlock"
 msgstr ""
 
@@ -14736,8 +14736,8 @@ msgstr ""
 msgid "MenuEditor.DeleteMenu"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:278
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:284
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:273
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:279
 #: client/editor/src/schema/definitions.ts:1772
 #: client/editor/src/schema/definitions.ts:1795
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:396
@@ -14930,7 +14930,7 @@ msgid "MenuItemRows.MoveUpOne"
 msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:155
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:107
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:102
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:55
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:542
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:870
@@ -15155,7 +15155,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:648
 #: client/editor/src/toolbar/BlockTools.tsx:669
 #: client/editor/src/toolbar/BlockTools.tsx:724
-#: client/editor/src/toolbar/BlockTools.tsx:1304
+#: client/editor/src/toolbar/BlockTools.tsx:1305
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:102
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1143
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1145
@@ -15201,15 +15201,15 @@ msgid "Mount.CouldNotOpenTheEditor"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:72
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:99
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:112
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:98
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:111
 #: client/editor/src/canvas/views/navigation-menu.ts:127
-#: client/editor/src/toolbar/segments.tsx:709
+#: client/editor/src/toolbar/segments.tsx:714
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:37
 msgid "Navigation.AddLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:702
+#: client/editor/src/toolbar/segments.tsx:707
 msgid "Navigation.AddSubmenu"
 msgstr ""
 
@@ -15218,7 +15218,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/Header.tsx:209
 #: client/editor/src/app/header/PreferencesModal.tsx:146
-#: client/editor/src/app/related-editor.tsx:119
+#: client/editor/src/app/related-editor.tsx:124
 #: client/editor/src/app/related-patterns.ts:118
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:20
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:53
@@ -15252,7 +15252,7 @@ msgstr ""
 msgid "Navigation.ConfirmDelete"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:693
+#: client/editor/src/toolbar/segments.tsx:698
 msgid "Navigation.ConvertToLink"
 msgstr ""
 
@@ -15275,7 +15275,7 @@ msgstr ""
 #: client/editor/src/app/NavigationPageCreator.tsx:49
 #: client/editor/src/app/NavigationPageCreator.tsx:53
 #: client/editor/src/app/NavigationPageCreator.tsx:72
-#: client/editor/src/toolbar/WpLinkPopover.tsx:391
+#: client/editor/src/toolbar/WpLinkPopover.tsx:394
 msgid "Navigation.CreatePage"
 msgstr ""
 
@@ -15300,11 +15300,11 @@ msgstr ""
 msgid "Navigation.Deleted"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:287
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:282
 msgid "Navigation.DescriptionHelp"
 msgstr ""
 
-#: client/editor/src/app/related-editor.tsx:97
+#: client/editor/src/app/related-editor.tsx:102
 msgid "Navigation.DiscardDestinationChanges"
 msgstr ""
 
@@ -15335,7 +15335,7 @@ msgstr ""
 msgid "Navigation.Duplicated"
 msgstr ""
 
-#: client/editor/src/app/related-editor.tsx:114
+#: client/editor/src/app/related-editor.tsx:119
 msgid "Navigation.EditDestination"
 msgstr ""
 
@@ -15347,7 +15347,7 @@ msgstr ""
 msgid "Navigation.EditOverlayTitle"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:147
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:142
 msgid "Navigation.ExternalLink"
 msgstr ""
 
@@ -15372,8 +15372,8 @@ msgstr ""
 msgid "Navigation.LinkPlaceholder"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:123
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:161
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:118
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:156
 msgid "Navigation.LinkTo"
 msgstr ""
 
@@ -15428,12 +15428,12 @@ msgstr ""
 msgid "Navigation.NoDesigns"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:313
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:308
 msgid "Navigation.Overlay"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationDisplayPanel.tsx:85
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:323
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:318
 msgid "Navigation.OverlayAlways"
 msgstr ""
 
@@ -15463,7 +15463,7 @@ msgstr ""
 msgid "Navigation.OverlayCopyTitle"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:330
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:325
 msgid "Navigation.OverlayHelp"
 msgstr ""
 
@@ -15472,11 +15472,11 @@ msgstr ""
 msgid "Navigation.OverlayMenuControls"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:322
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:317
 msgid "Navigation.OverlayMobile"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:321
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:316
 msgid "Navigation.OverlayNever"
 msgstr ""
 
@@ -15500,7 +15500,7 @@ msgstr ""
 msgid "Navigation.OverlayTemplateTitle"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:316
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:311
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:875
 msgid "Navigation.OverlayVisibility"
 msgstr ""
@@ -15510,12 +15510,12 @@ msgid "Navigation.OverlayWarning"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:41
-#: client/editor/src/toolbar/WpLinkPopover.tsx:205
+#: client/editor/src/toolbar/WpLinkPopover.tsx:208
 msgid "Navigation.PageCreatedLinkFailed"
 msgstr ""
 
 #: client/editor/src/app/NavigationPageCreator.tsx:43
-#: client/editor/src/toolbar/WpLinkPopover.tsx:207
+#: client/editor/src/toolbar/WpLinkPopover.tsx:210
 msgid "Navigation.PageCreationFailed"
 msgstr ""
 
@@ -15523,11 +15523,11 @@ msgstr ""
 msgid "Navigation.PageLink"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:293
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:288
 msgid "Navigation.Relation"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:295
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:290
 msgid "Navigation.RelationHelp"
 msgstr ""
 
@@ -15549,7 +15549,7 @@ msgstr ""
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:79
 #: client/editor/src/inspector/ImageResolutionPanel.tsx:88
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:21
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:103
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:98
 #: client/editor/src/inspector/PageListPanel.tsx:166
 #: client/editor/src/inspector/PageListPanel.tsx:168
 #: client/editor/src/inspector/SpacerSettings.tsx:18
@@ -15628,11 +15628,11 @@ msgid "Navigation.TemplatePart"
 msgstr ""
 
 #: client/editor/src/canvas/views/region-submenu.ts:6
-#: src/NetPress.Blocks/Core/NavigationBlock.cs:280
+#: src/NetPress.Blocks/Core/NavigationBlock.cs:284
 msgid "Navigation.ToggleSubmenu"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:270
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:265
 msgid "Navigation.View"
 msgstr ""
 
@@ -19891,7 +19891,7 @@ msgstr ""
 
 #: client/editor/src/inspector/query/QueryPanel.tsx:728
 #: client/editor/src/inspector/supports.tsx:583
-#: client/editor/src/toolbar/WpLinkPopover.tsx:412
+#: client/editor/src/toolbar/WpLinkPopover.tsx:415
 msgid "QueryPanel.Advanced"
 msgstr ""
 
@@ -20537,7 +20537,7 @@ msgstr ""
 msgid "Quicktags.InsertedText"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:232
+#: client/editor/src/toolbar/segments.tsx:234
 msgid "Quote.AddCitation"
 msgstr ""
 
@@ -20551,7 +20551,7 @@ msgstr ""
 msgid "Quote.Plain"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:231
+#: client/editor/src/toolbar/segments.tsx:233
 msgid "Quote.RemoveCitation"
 msgstr ""
 
@@ -21624,7 +21624,7 @@ msgstr ""
 msgid "SavedState.SaveDraft"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:121
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:120
 #: client/editor/src/app/header/SavedState.tsx:50
 #: client/editor/src/app/header/SavedState.tsx:54
 #: client/editor/src/app/site-identity-workspace.ts:38
@@ -21775,7 +21775,7 @@ msgstr ""
 msgid "SearchBlock.ThemeDefault"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:78
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:77
 #: client/editor/src/canvas/views/search.ts:146
 #: client/editor/src/schema/definitions.ts:1936
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:1150
@@ -21805,21 +21805,21 @@ msgstr ""
 msgid "SecondarySidebar.BlockLibrary"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:744
-#: client/editor/src/toolbar/segments.tsx:872
+#: client/editor/src/toolbar/segments.tsx:749
+#: client/editor/src/toolbar/segments.tsx:877
 msgid "Segments.AddAButton"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:369
+#: client/editor/src/toolbar/segments.tsx:371
 msgid "Segments.AddedImages"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:746
-#: client/editor/src/toolbar/segments.tsx:873
+#: client/editor/src/toolbar/segments.tsx:751
+#: client/editor/src/toolbar/segments.tsx:878
 msgid "Segments.ButtonAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:847
+#: client/editor/src/toolbar/segments.tsx:852
 msgid "Segments.ButtonLink"
 msgstr ""
 
@@ -21828,16 +21828,16 @@ msgstr ""
 msgid "Segments.ChangedTo"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:492
-#: client/editor/src/toolbar/segments.tsx:498
+#: client/editor/src/toolbar/segments.tsx:494
+#: client/editor/src/toolbar/segments.tsx:500
 msgid "Segments.ColumnAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:504
+#: client/editor/src/toolbar/segments.tsx:506
 msgid "Segments.ColumnDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:623
+#: client/editor/src/toolbar/segments.tsx:625
 msgid "Segments.ConvertedToAnUnorderedList"
 msgstr ""
 
@@ -21856,11 +21856,11 @@ msgstr ""
 msgid "Segments.CouldNotRetrieveTheOriginalPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:502
+#: client/editor/src/toolbar/segments.tsx:504
 msgid "Segments.DeleteColumn"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:480
+#: client/editor/src/toolbar/segments.tsx:482
 msgid "Segments.DeleteRow"
 msgstr ""
 
@@ -21874,16 +21874,16 @@ msgstr ""
 
 #: client/editor/src/app/related-patterns.ts:107
 #: client/editor/src/inspector/PatternRefPanel.tsx:22
-#: client/editor/src/toolbar/segments.tsx:891
-#: client/editor/src/toolbar/segments.tsx:892
+#: client/editor/src/toolbar/segments.tsx:896
+#: client/editor/src/toolbar/segments.tsx:897
 msgid "Segments.EditOriginalPattern"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:454
+#: client/editor/src/toolbar/segments.tsx:456
 msgid "Segments.HeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:459
+#: client/editor/src/toolbar/segments.tsx:461
 msgid "Segments.HeaderRowRemoved"
 msgstr ""
 
@@ -21892,74 +21892,74 @@ msgstr ""
 msgid "Segments.ImageLink"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:645
+#: client/editor/src/toolbar/segments.tsx:647
 msgid "Segments.Indent"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:641
+#: client/editor/src/toolbar/segments.tsx:643
 msgid "Segments.IndentDecreased"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:648
+#: client/editor/src/toolbar/segments.tsx:650
 msgid "Segments.Indented"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:496
+#: client/editor/src/toolbar/segments.tsx:498
 msgid "Segments.InsertColumnAfter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:490
+#: client/editor/src/toolbar/segments.tsx:492
 msgid "Segments.InsertColumnBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:468
+#: client/editor/src/toolbar/segments.tsx:470
 msgid "Segments.InsertRowBefore"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:474
+#: client/editor/src/toolbar/segments.tsx:476
 msgid "Segments.InsertRowBelow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:911
-#: client/editor/src/toolbar/segments.tsx:919
+#: client/editor/src/toolbar/segments.tsx:916
+#: client/editor/src/toolbar/segments.tsx:924
 msgid "Segments.Language"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:911
+#: client/editor/src/toolbar/segments.tsx:916
 msgid "Segments.LanguageCleared"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:570
-#: client/editor/src/toolbar/segments.tsx:578
+#: client/editor/src/toolbar/segments.tsx:572
+#: client/editor/src/toolbar/segments.tsx:580
 msgid "Segments.Layout"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:736
+#: client/editor/src/toolbar/segments.tsx:741
 msgid "Segments.LinkSet"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:627
+#: client/editor/src/toolbar/segments.tsx:629
 msgid "Segments.OrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:470
-#: client/editor/src/toolbar/segments.tsx:476
+#: client/editor/src/toolbar/segments.tsx:472
+#: client/editor/src/toolbar/segments.tsx:478
 msgid "Segments.RowAdded"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:482
+#: client/editor/src/toolbar/segments.tsx:484
 msgid "Segments.RowDeleted"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:459
+#: client/editor/src/toolbar/segments.tsx:461
 msgid "Segments.SetAsHeaderRow"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:631
+#: client/editor/src/toolbar/segments.tsx:633
 msgid "Segments.TransformedToAnOrderedList"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:619
+#: client/editor/src/toolbar/segments.tsx:621
 msgid "Segments.UnorderedList"
 msgstr ""
 
@@ -23281,7 +23281,7 @@ msgid "SiteIdentity.AffectsSite"
 msgstr ""
 
 #: client/editor/src/toolbar/FiniteControls.tsx:17
-#: client/editor/src/toolbar/segments.tsx:269
+#: client/editor/src/toolbar/segments.tsx:271
 msgid "SiteIdentity.ChangeLevel"
 msgstr ""
 
@@ -24081,15 +24081,15 @@ msgstr ""
 msgid "Supports.Spacing"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:446
+#: client/editor/src/toolbar/segments.tsx:448
 msgid "Table.AlignColumnCenter"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:445
+#: client/editor/src/toolbar/segments.tsx:447
 msgid "Table.AlignColumnLeft"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:447
+#: client/editor/src/toolbar/segments.tsx:449
 msgid "Table.AlignColumnRight"
 msgstr ""
 
@@ -24098,21 +24098,21 @@ msgstr ""
 msgid "Table.CaptionText"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:529
+#: client/editor/src/toolbar/segments.tsx:531
 msgid "Table.ChangeColumnAlignment"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:373
-#: client/editor/src/toolbar/segments.tsx:376
-#: client/editor/src/toolbar/segments.tsx:391
+#: client/editor/src/toolbar/segments.tsx:375
+#: client/editor/src/toolbar/segments.tsx:378
+#: client/editor/src/toolbar/segments.tsx:393
 msgid "Table.ColumnCount"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:390
+#: client/editor/src/toolbar/segments.tsx:392
 msgid "Table.ColumnsAnnouncement"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:552
+#: client/editor/src/toolbar/segments.tsx:554
 msgid "Table.EditTable"
 msgstr ""
 
@@ -24136,11 +24136,11 @@ msgstr ""
 msgid "Table.HeaderSection"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:512
+#: client/editor/src/toolbar/segments.tsx:514
 msgid "Table.MergeCells"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:518
+#: client/editor/src/toolbar/segments.tsx:520
 msgid "Table.SplitCell"
 msgstr ""
 
@@ -24342,7 +24342,7 @@ msgstr ""
 msgid "TemplateEditorPage.DidYouKnow"
 msgstr ""
 
-#: client/editor/src/app/related-editor.tsx:114
+#: client/editor/src/app/related-editor.tsx:119
 #: client/editor/src/app/sidebar/post/rows.tsx:419
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:17
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:20
@@ -24450,7 +24450,7 @@ msgstr ""
 msgid "TemplateEditorPage.ValidationResult"
 msgstr ""
 
-#: client/editor/src/toolbar/segments.tsx:256
+#: client/editor/src/toolbar/segments.tsx:258
 msgid "TemplatePart.EditOriginal"
 msgstr ""
 
@@ -25554,7 +25554,7 @@ msgid "ThemeDesign.HistoryDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:123
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:118
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:113
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:143
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:280
 msgid "ThemeDesign.Home"
@@ -25619,7 +25619,7 @@ msgstr ""
 msgid "ThemeDesign.ResetToken"
 msgstr ""
 
-#: client/editor/src/app/NavigationWorkspacePanel.tsx:121
+#: client/editor/src/app/NavigationWorkspacePanel.tsx:120
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:29
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:175
 msgid "ThemeDesign.ReviewChanges"
@@ -28219,39 +28219,39 @@ msgstr ""
 msgid "Welcome.Start"
 msgstr ""
 
-#: client/editor/src/toolbar/WpLinkPopover.tsx:250
+#: client/editor/src/toolbar/WpLinkPopover.tsx:253
 msgid "WpLinkPopover.LinkRemoved"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:779
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:86
-#: client/editor/src/toolbar/WpLinkPopover.tsx:471
+#: client/editor/src/toolbar/WpLinkPopover.tsx:474
 msgid "WpLinkPopover.OpenInNewTab"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:140
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:177
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:135
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:172
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:163
-#: client/editor/src/toolbar/WpLinkPopover.tsx:291
+#: client/editor/src/toolbar/WpLinkPopover.tsx:294
 msgid "WpLinkPopover.SearchOrTypeURL"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:216
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:211
 #: client/editor/src/toolbar/ImageLinkControl.tsx:253
 #: client/editor/src/toolbar/MediaTextLinkControl.tsx:214
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:141
 #: client/editor/src/toolbar/PostLinkAutocomplete.tsx:143
-#: client/editor/src/toolbar/WpLinkPopover.tsx:346
+#: client/editor/src/toolbar/WpLinkPopover.tsx:349
 msgid "WpLinkPopover.SiteContent"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:209
-#: client/editor/src/toolbar/WpLinkPopover.tsx:336
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:204
+#: client/editor/src/toolbar/WpLinkPopover.tsx:339
 msgid "WpLinkPopover.ThisIsNotAValidURL"
 msgstr ""
 
-#: client/editor/src/inspector/NavigationSettingsPanel.tsx:247
-#: client/editor/src/toolbar/WpLinkPopover.tsx:255
+#: client/editor/src/inspector/NavigationSettingsPanel.tsx:242
+#: client/editor/src/toolbar/WpLinkPopover.tsx:258
 msgid "WpLinkPopover.Unlink"
 msgstr ""
 

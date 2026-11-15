@@ -1,7 +1,7 @@
 /** 导航菜单的结构操作；标签仍由 ProseMirror 的富文本节点编辑。 */
 import { closeHistory } from "prosemirror-history";
 import { NodeSelection, TextSelection, type Command } from "prosemirror-state";
-import { nodeName } from "../schema/schema";
+import { EXTRA_ATTRS, nodeName } from "../schema/schema";
 import { newId, findById } from "../serialize/ids";
 import { blockTarget, type BlockSpan } from "./blocks";
 import { canInsertChildren, canRemoveBlock } from "./locks";
@@ -9,6 +9,8 @@ import { bindingsOf } from "../bindings/service";
 import { Fragment, type Node } from "prosemirror-model";
 import { editingDocument, type EditingContext } from "./editing-mode";
 import { canAddNavigationSubmenuAt } from "./navigation-depth";
+import type { SearchHit } from "../content-search";
+import { normalizeHref } from "./marks";
 
 /** ref 包括 0 在内均代表共享菜单，不能把本地影子内容当成真实菜单编辑。 */
 export function isSharedNavigation(node: Node): boolean {
@@ -98,8 +100,33 @@ export function addNavigationLink(id?: string): Command {
   };
 }
 
-/** 工具栏属性链接按稳定身份更新，普通/新窗口只改变对应字段。 */
-export function setNavigationLink(id: string, url: string, newTab: boolean): Command {
+export function navigationTarget(hit?: SearchHit) {
+  const id = hit?.id;
+  return hit?.type && typeof id === "number" && Number.isSafeInteger(id) && id > 0
+    ? { kind: "post-type", targetId: id, entityType: hit.type }
+    : { kind: "custom", targetId: null, entityType: null };
+}
+
+/** 更改或移除目的地时同时清除旧目标，保留其它导入声明。 */
+export function navigationLinkPatch(node: Node, url: string, hit?: SearchHit) {
+  const target = navigationTarget(hit);
+  const extras = node.attrs[EXTRA_ATTRS];
+  const declarations = extras?.wpBindingDeclarations;
+  const binding = declarations?.url;
+  if (target.kind === "custom" && binding?.args?.field === "link" &&
+    (binding.source === "core/post-data" || binding.source === "core/term-data")) {
+    const remaining = { ...declarations };
+    delete remaining.url;
+    const attrs = { ...extras };
+    if (Object.keys(remaining).length) attrs.wpBindingDeclarations = remaining;
+    else delete attrs.wpBindingDeclarations;
+    return { ...target, url, [EXTRA_ATTRS]: attrs };
+  }
+  return { ...target, url };
+}
+
+/** 工具栏属性链接按稳定区块身份更新。 */
+export function setNavigationLink(id: string, url: string, newTab: boolean, hit?: SearchHit): Command {
   return (state, dispatch) => {
     const found = findById(state.doc, id);
     if (
@@ -111,13 +138,14 @@ export function setNavigationLink(id: string, url: string, newTab: boolean): Com
       bindingsOf(found.node).url
     )
       return false;
-    dispatch?.(
-      closeHistory(state.tr).setNodeMarkup(found.pos, undefined, {
-        ...found.node.attrs,
-        url,
-        opensInNewTab: newTab,
-      }),
-    );
+    if (dispatch) {
+      const current = found.node.attrs.url;
+      const preserveTarget = !hit && url !== "" && typeof current === "string" && normalizeHref(current) === url;
+      const patch = preserveTarget ? { url } : navigationLinkPatch(found.node, url, hit);
+      dispatch(closeHistory(state.tr).setNodeMarkup(found.pos, undefined, {
+        ...found.node.attrs, ...patch, opensInNewTab: newTab,
+      }));
+    }
     return true;
   };
 }

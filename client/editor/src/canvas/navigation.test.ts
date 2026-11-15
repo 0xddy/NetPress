@@ -7,6 +7,7 @@ import { undo, redo } from "prosemirror-history";
 import { findById } from "../serialize/ids";
 import { blockOf } from "../serialize/json";
 import { removeBlocks } from "./blocks";
+import { setNavigationLink } from "./navigation-menu";
 
 const TREE = {
   v: 1 as const,
@@ -41,6 +42,35 @@ function key(canvas: Canvas, init: KeyboardEventInit): void {
 }
 
 describe("导航模式", () => {
+  it("更换导入的内容链接时更新目标，撤销恢复原目标和声明", () => {
+    const canvas = setup();
+    const { view } = canvas;
+    const previous = {
+      url: "/original", kind: "post-type", entityType: "page", targetId: 41,
+      wpBindingDeclarations: {
+        url: { source: "core/post-data", args: { field: "link" } },
+        label: { source: "example/label" },
+      },
+    };
+    canvas.setTree({ v: 1, blocks: [{
+      id: "nav", type: "core/navigation", children: [{
+        id: "link", type: "core/navigation-link", attrs: { label: "原页面", ...previous },
+      }],
+    }] });
+    const attrs = () => blockOf(canvas.codec, findById(view.state.doc, "link")!.node).attrs;
+
+    expect(setNavigationLink("link", "/original", true)(view.state, view.dispatch)).toBe(true);
+    expect(attrs()).toMatchObject({ ...previous, opensInNewTab: true });
+    expect(setNavigationLink("link", "https://example.com/", true)(view.state, view.dispatch)).toBe(true);
+    expect(findById(view.state.doc, "link")!.node.attrs).toMatchObject({ kind: "custom", targetId: null, entityType: null });
+    expect(attrs()?.wpBindingDeclarations).toEqual({ label: { source: "example/label" } });
+
+    undo(view.state, view.dispatch);
+    expect(attrs()).toMatchObject(previous);
+    expect(setNavigationLink("link", "/new", true, { id: 82, type: "post", url: "/new", title: "新文章" })(view.state, view.dispatch)).toBe(true);
+    expect(attrs()).toMatchObject({ url: "/new", kind: "post-type", targetId: 82, entityType: "post" });
+  });
+
   it("Esc 整块选中并进导航模式，回车回到编辑", () => {
     const canvas = setup();
     const { view } = canvas;

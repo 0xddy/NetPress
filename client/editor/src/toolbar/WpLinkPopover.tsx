@@ -51,6 +51,7 @@ export interface WpLinkPopoverProps {
   readonly label?: string | undefined;
   readonly onApply?:
     ((href: string, newTab: boolean, nofollow?: boolean) => boolean | void) | undefined;
+  readonly onApplySuggestion?: ((href: string, newTab: boolean, hit: SearchHit) => boolean | void) | undefined;
   /** 插入新实体时保留被选中的站内搜索结果。 */
   readonly onInsert?: ((href: string, newTab: boolean, hit?: SearchHit) => boolean | void) | undefined;
   readonly initialQuery?: string | undefined;
@@ -172,9 +173,11 @@ export function WpLinkPopover(props: WpLinkPopoverProps) {
     if (props.onInsert) {
       if (props.onInsert(value, newTab, hit) === false) return false;
     } else if (props.onApply) {
-      const applied = props.nofollow === undefined
-        ? props.onApply(value, newTab)
-        : props.onApply(value, newTab, nofollow);
+      const applied = hit && props.onApplySuggestion
+        ? props.onApplySuggestion(value, newTab, hit)
+        : props.nofollow === undefined
+          ? props.onApply(value, newTab)
+          : props.onApply(value, newTab, nofollow);
       if (applied === false) return false;
     } else if (!view.editable || !setLink(value, newTab, props.insertAtCaret, {
       text: inlineEdit ? text : hit?.title,

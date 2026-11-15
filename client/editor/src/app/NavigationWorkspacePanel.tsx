@@ -4,6 +4,7 @@ import { Fragment, type Node } from "prosemirror-model";
 import { NodeSelection } from "prosemirror-state";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { canInsert, createBlockNode, insertionPoint } from "../canvas/blocks";
+import { navigationTarget } from "../canvas/navigation-menu";
 import type { SearchHit } from "../content-search";
 import type { CatalogItem } from "../inserter/catalog";
 import { ListView } from "../list-view/ListView";
@@ -57,10 +58,8 @@ export function NavigationWorkspacePanel({ target, edit }: {
     const { schema } = app.store.canvas.view.state;
     const type = schema.nodes[nodeName("core/navigation-link")];
     if (!type) return false;
-    const targetId = hit?.id && Number.isSafeInteger(hit.id) && hit.id > 0 ? hit.id : null;
     return insert(type.create({
-      id: newId(), url: href, opensInNewTab: newTab, kind: targetId ? "post-type" : "custom",
-      targetId, entityType: targetId ? hit?.type : null,
+      id: newId(), url: href, opensInNewTab: newTab, ...navigationTarget(hit),
     }, schema.text(hit?.title || href)), true);
   };
   const close = () => {

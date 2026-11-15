@@ -9,11 +9,12 @@ interface NavigationDestination {
 
 /** 空查询解析站点首页；undefined 表示当前没有可解析的目标。 */
 export function useNavigationDestination(context: MountContext | null, query: string | undefined) {
+  const [revision, setRevision] = useState(0);
   const request = useMemo(() => {
     if (!context || query === undefined) return null;
     const url = `${context.apiBase.replace(/\/+$/, "")}/admin/editor/navigation-destination${query}`;
-    return { context, url };
-  }, [context, query]);
+    return { context, url, revision };
+  }, [context, query, revision]);
   const [result, setResult] = useState<{ request: NonNullable<typeof request>; destination: NavigationDestination }>();
 
   useEffect(() => {
@@ -30,5 +31,7 @@ export function useNavigationDestination(context: MountContext | null, query: st
     return () => controller.abort();
   }, [request]);
 
-  return result?.request === request ? result.destination : undefined;
+  const destination = request && result?.request.context === request.context && result.request.url === request.url
+    ? result.destination : undefined;
+  return [destination, () => setRevision((value) => value + 1)] as const;
 }

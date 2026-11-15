@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "./components/Button";
 import { isRelatedPatternOpen, openRelatedPattern, relatedPatternPath } from "./related-patterns";
 
-type OpenRelatedEditor = (url: string, trigger: HTMLElement) => void;
+type OpenRelatedEditor = (url: string, trigger: HTMLElement, onReturn?: () => void) => void;
 
 export const RelatedEditorContext = createContext<OpenRelatedEditor | null>(null);
 
@@ -64,11 +64,15 @@ export function useRelatedEditor() {
   const [url, setUrl] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const returnAction = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
     if (url || !trigger.current) return;
     const opener = trigger.current;
     trigger.current = null;
     if (opener.isConnected) opener.focus({ preventScroll: true });
+    const onReturn = returnAction.current;
+    returnAction.current = undefined;
+    onReturn?.();
   }, [url]);
 
   const hasUnsavedChanges = () => {
@@ -83,13 +87,14 @@ export function useRelatedEditor() {
     url,
     frame,
     hasUnsavedChanges,
-    open(value: string, opener: HTMLElement) {
+    open(value: string, opener: HTMLElement, onReturn?: () => void) {
       const target = relatedEditorUrl(value);
       if (!target || url) return;
       const frameUrl = new URL(target, window.location.href);
       const pattern = relatedPatternPath(frameUrl);
       if (pattern) { openRelatedPattern(pattern, opener); return; }
       trigger.current = opener;
+      returnAction.current = onReturn;
       frameUrl.searchParams.set(frameParameter, "1");
       setUrl(frameUrl.pathname + frameUrl.search);
     },

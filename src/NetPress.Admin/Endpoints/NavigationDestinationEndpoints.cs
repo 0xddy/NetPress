@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Themes;
@@ -21,7 +22,7 @@ internal static class NavigationDestinationEndpoints
     private static async Task<IResult> ReadAsync(
         HttpContext http, ISiteInfo site, ISiteOptions options, IContentStore contents,
         IContentTypeRegistry types, IContentAuthorizer authorizer, ICapabilityChecker capabilities,
-        ShellBuildContext shell, string? type, long? id, CancellationToken ct)
+        IPermalinkRouter router, ShellBuildContext shell, string? type, long? id, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (http.User.Identity?.IsAuthenticated != true)
@@ -31,7 +32,10 @@ internal static class NavigationDestinationEndpoints
         {
             if (type is null || id is not > 0)
                 return Results.BadRequest();
-            return Response(editUrl: await ContentEditorAsync(type, id.Value));
+            if (await FindContentAsync(type, id.Value) is not { } content)
+                return Response();
+            var viewUrl = content.IsPublished ? router.PermalinkFor(content) : null;
+            return Response(viewUrl, await ContentEditorAsync(content));
         }
 
         var homeUrl = site.Current.Absolute("/");
@@ -39,7 +43,9 @@ internal static class NavigationDestinationEndpoints
         if (reading.FrontPage == FrontPageMode.Page && reading.FrontPageId is { } frontPageId)
         {
             var canReadSettings = await capabilities.HasAsync(http.User, Capabilities.SiteSettings, ct);
-            return Response(homeUrl, canReadSettings ? await ContentEditorAsync("page", frontPageId, publishedOnly: true) : null);
+            var editUrl = canReadSettings && await FindContentAsync("page", frontPageId) is { IsPublished: true } frontPage
+                ? await ContentEditorAsync(frontPage) : null;
+            return Response(homeUrl, editUrl);
         }
 
         if (shell.Descriptor.Theme is not { } theme ||
@@ -53,17 +59,13 @@ internal static class NavigationDestinationEndpoints
         var editTemplate = AdminPaths.ThemeTemplateWorkspace(theme) + "/edit" + QueryString.Create("path", template.Path);
         return Response(homeUrl, editTemplate);
 
-        async Task<string?> ContentEditorAsync(string targetType, long targetId, bool publishedOnly = false)
-        {
-            if (types.Find(targetType) is not { } definition || !definition.Has(ContentFeature.Body) ||
-                await contents.GetAsync(targetId, ct) is not { } target || target.Type != targetType ||
-                target.Status == ContentStatus.Trashed || publishedOnly && !target.IsPublished ||
-                !await authorizer.CanAsync(http.User, ContentOperation.Edit, target, ct))
-            {
-                return null;
-            }
-            return AdminPaths.ContentEdit(targetType, targetId) + QueryString.Create("editor", "block");
-        }
+        async Task<Content?> FindContentAsync(string targetType, long targetId) =>
+            types.Find(targetType) is { } definition && definition.Has(ContentFeature.Body) &&
+            await contents.GetAsync(targetId, ct) is { } target && target.Type == targetType && target.Status != ContentStatus.Trashed ? target : null;
+
+        async Task<string?> ContentEditorAsync(Content target) =>
+            await authorizer.CanAsync(http.User, ContentOperation.Edit, target, ct)
+                ? AdminPaths.ContentEdit(target.Type, target.Id) + QueryString.Create("editor", "block") : null;
     }
 
     private static IResult Response(string? viewUrl = null, string? editUrl = null) =>

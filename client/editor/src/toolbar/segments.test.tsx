@@ -3540,7 +3540,7 @@ it("导航工具栏编辑属性链接并转换子菜单，标签富文本、邻�
           {
             id: "navitem",
             type: "core/navigation-link",
-            attrs: { label: "<strong>栏目</strong>", url: "/first", rel: "external", targetId: 42 },
+            attrs: { label: "<strong>栏目</strong>", url: "/first", rel: "external", kind: "post-type", entityType: "page", targetId: 42 },
           },
           { id: "next", type: "core/navigation-link", attrs: { label: "邻项", url: "/next" } },
         ],
@@ -3562,8 +3562,10 @@ it("导航工具栏编辑属性链接并转换子菜单，标签富文本、邻�
     opensInNewTab: true,
     label: "<strong>栏目</strong>",
     rel: "external",
-    targetId: 42,
+    kind: "custom",
   });
+  expect(item().attrs?.targetId).toBeUndefined();
+  expect(item().attrs?.entityType).toBeUndefined();
   await press(ui, __("Navigation.AddSubmenu"));
   expect(item().type).toBe("core/navigation-submenu");
   expect(item().id).toBe("navitem");

@@ -284,7 +284,7 @@
 <tr><td>TT5-N01c 编辑往返</td><td>原版切入目的地仍保留来源画布。正文编辑器返回后恢复首页链接选中及未保存标题；站点编辑器的返回地址含所选区块。本站尚无对应往返。</td><td>目的地进入块画布并可保存，来源草稿和选区保留。验证返回回焦、目标未保存保护、隔离权限、窄屏及减少动效。</td></tr>
 </tbody></table>
 <p>NetPress 5140 接入首页与绑定内容的目的地动作，保留 WordPress 导入的子菜单首页链接及原版插入位置规则。目的地用已授权的同源编辑器显示，原画布保持挂载。桌面和 390px 减少动效下验证模板、静态页、草稿、回焦、选区、保存目标后返回、访客新标签页、失效链接、目标自链接和低权作者。使用同一克隆站点验证自定义 <code>front-page</code> 优先与缺省 <code>home</code> 回退。验收证据 <code>home-navigation-acceptance.json</code> 和 <code>home-navigation-custom-template-evidence.json</code>。</p>
-<p>普通导航绑定的原版 Edit 条件来自实际安装的 WordPress 源码，另有实体权限及绑定探查 <code>home-navigation-linked-discovery.json</code>，尚未取到原版普通链接点按 Edit 的画面。NetPress 已走真实绑定内容的编辑和返回链路。原版 Home Link 的点按、静态页和最新文章首页返回均已实测。环境保留原版站点设置及 NetPress 审计站阅读和站点地址设置。</p>
+<p>普通导航绑定的原版 Edit 条件来自实际安装的 WordPress 源码，另有实体权限及绑定探查 <code>home-navigation-linked-discovery.json</code>。W216 在原版文章编辑器和站点编辑器实际点按 Edit 与 Back，均恢复来源区块，并验收两站目标地址随内容别名更新。原版 Home Link 的点按、静态页和最新文章首页返回均已实测。</p>
 <h2 id="specialized-block-authoring">TT5-B02 专用区块设置与条件控件</h2>
 <p>从 45 台账的 E-005、E-019、E-045 收拢 6、27、8 类专用块。真实 Docker WordPress 7.1.3、Twenty Twenty-Five 1.5 与 NetPress 5140 的桌面各 41 类，390px 各 16 类。两端真实操作同组 15 个代表开关，并检查文章保存重开及页面、样板库、模板、页眉入口。挂载证据、控件出现和逐值操作分别记录。冻结清单为 <code>specialized-blocks-freeze.json</code>，原始矩阵和后续按键证据为 <code>specialized-blocks-matrix.json</code>、<code>specialized-blocks-actions.json</code>、<code>specialized-blocks-actions-followup.json</code>。</p>
 <table><thead><tr><th>冻结子项</th><th>证实差异</th><th>验收范围</th></tr></thead><tbody>
@@ -2329,4 +2329,9 @@
 <p>W215-A 在可用宽度变化、收起预览或失去指针时取消当前拖动，也在松手时验证预览仍可用。W215-B 在拖动时按 Esc 立即取消，并恢复拖动前的宽度。本站提供 Esc 取消，原版在测试路径仍由松手决定是否进入编辑器。</p>
 <p>1440／1920px 的首页、页面目录及模板目录共十个两站状态核对了微调、回弹、松手进入和浏览器返回。本站四个中断场景覆盖首页和模板的 Esc、页面 1920→782→783px 和模板 1920→1440px。取消后可重新拖动进入同一编辑器，返回地址保留目录选择和查询。普通模式首页捕获 400ms 画布过渡，页面减少动效模式未启动视图过渡。两站临时夹具已清理。G 盘证据见 <code>artifacts/w215-t/verification.json</code>。</p>
 <p>Release 构建零警告，Debug／Release 全量各 860 项通过、59 项按条件跳过。JavaScript 语法、格式、CLI、宿主健康和两站匿名首页通过。</p>
+<h2 id="navigation-content-link-permalinks">TT5-W216 导航内容链接的地址、换目标与编辑返回</h2>
+<p>基准 <code>b3ca0159</code>。核读 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>block-library.js:45990–46060,46966–47026,47816–47947</code>、<code>block-bindings/post-data.php:31–77</code>、<code>blocks/navigation-link.php:233–234</code> 及文章与页面模板。选择站内内容会记录类型、ID 和链接绑定，原版按记录读取固定链接。真实站点编辑器和正文编辑器的 Edit、Back 均恢复来源区块。修改目标别名后，原版侧栏与匿名访客导航立即使用新地址。本站过去仍显示旧地址，从工具栏改用外部链接还会保留旧目标 ID 和编辑动作。</p>
+<p>W216-A 让明确绑定到内容的导航链接和子菜单采用目标的当前固定链接，侧栏查看也从同一个内容 ID 解析地址。兼容旧的类型和 ID 写法，支持保存时带 WordPress 原生声明的树，已有字段绑定继续按自身的数据源解析。W216-B 使工具栏选择站内建议时保留新目标，改填外部地址或移除链接时清除旧目标及对应的原生链接声明。W216-C 在相关编辑器返回时刷新对应目标，保留来源选区和动作焦点。</p>
+<p>浏览器两站共 21 组操作，覆盖原版桌面文章和站点编辑器、本站 1440px 文章与 390px 页面。验证导入格式、旧记录、子菜单、自定义地址和字段绑定。在本站从真实块编辑器保存目标别名，来源侧栏更新地址并保持焦点。另验证两次取消退出、两次放弃目标草稿、工具栏更换外部地址后重新选择站内内容，以及两站匿名访客打开新地址并读到目标标题。夹具已清理，原版临时固定链接设置已恢复。G 盘证据见 <code>artifacts/w216-t/accepted.json</code>、<code>artifacts/w216-t/discovery-toolbar.json</code> 与 <code>artifacts/w216-t/native-source-sha256.txt</code>。</p>
+<p>编辑器 1127 项通过，类型检查、定向 ESLint、资源构建、格式、5740 条原文、CLI、宿主健康和两站匿名首页通过。Release 构建零警告，全量 860 项通过、59 项按条件跳过。Debug 全量 859 项通过、59 项按条件跳过，另有一项大主题包上传返回 422。该测试类在独立临时目录复验，三项通过。</p>
 </article></main></body></html>

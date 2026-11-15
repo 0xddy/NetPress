@@ -199,17 +199,22 @@ public sealed class NavigationItemBlock : BlockRenderer
         if (!context.Options.Preview && label is "" or "0")
             return Html.Empty;
         var kind = block.GetString("kind");
-        var postLink = kind == "post-type" || block.GetString("entityType") is "post" or "page";
+        var entityType = block.GetString("entityType");
+        var postLink = kind == "post-type" || entityType is "post" or "page";
+        var rawUrl = home ? context.Services.GetService<ISiteInfo>()?.Current.Absolute("/") ?? "/" : block.GetString("url");
         var request = context.Services.GetService<IRequestContext>();
         var current = home && !context.Options.Preview && request?.IsFrontPage == true;
         if (postLink && context.Attrs.TryGetProperty("targetId", out var target) && target.ValueKind == JsonValueKind.Number && target.TryGetInt64(out var id))
         {
             context.AddCacheTag("content:" + id.ToString(CultureInfo.InvariantCulture));
+            var followPermalink = kind == "post-type" && !string.IsNullOrEmpty(entityType) && block.Bindings?.ContainsKey("url") != true;
             if (!context.Context.TryGetValue(NavigationFallback.PublishedTargets, out var targets) || targets is not HashSet<long> known || !known.Contains(id))
             {
                 var store = context.Services.GetService<IContentStore>();
-                if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published })
+                if (store is null || await store.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { Status: ContentStatus.Published } content)
                     return Html.Empty;
+                if (followPermalink && entityType == content.Type && context.Services.GetService<IPermalinkRouter>()?.PermalinkFor(content) is { } permalink)
+                    rawUrl = permalink;
             }
             var currentId = context.Options.Preview || request is not { IsResolved: true }
                 ? PostData.ContentId(context.Context)
@@ -218,7 +223,6 @@ public sealed class NavigationItemBlock : BlockRenderer
         }
 
         var description = block.GetString("description");
-        var rawUrl = home ? context.Services.GetService<ISiteInfo>()?.Current.Absolute("/") ?? "/" : block.GetString("url");
         var url = rawUrl == "" ? "" : BlockSchema.NavigationUrl(rawUrl);
         var submenu = block.Type == "core/navigation-submenu";
         var visibility = context.Context.GetValueOrDefault(NavigationBlock.SubmenuVisibility) as string;

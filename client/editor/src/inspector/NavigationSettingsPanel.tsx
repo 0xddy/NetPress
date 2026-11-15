@@ -9,6 +9,7 @@ import { RelatedEditorContext, relatedEditorUrl } from "../app/related-editor";
 import { ToggleGroupControl } from "../app/sidebar/controls/controls";
 import { bindingsOf } from "../bindings/service";
 import { normalizeHref } from "../canvas/marks";
+import { navigationLinkPatch } from "../canvas/navigation-menu";
 import { useContentSearch } from "../content-search";
 import type { EditorStore } from "../ui/store";
 import { FieldFrame, RichTextControl, TextControl, ToggleControl } from "./controls";
@@ -61,16 +62,19 @@ export function NavigationSettingsPanel({
   const { kind, targetId, entityType } = node.attrs;
   const type = typeof entityType === "string" ? entityType.trim() : "";
   const isContentLink = node.type.name === "core_navigation_link" || node.type.name === "core_navigation_submenu";
-  const canResolveContent = openRelatedEditor && isContentLink && canEditUrl && safeURL &&
+  const canResolveContent = isContentLink && canEditUrl &&
     kind === "post-type" && type && typeof targetId === "number" && Number.isSafeInteger(targetId) && targetId > 0;
   const destinationQuery = home
     ? ""
     : canResolveContent
       ? `?${new URLSearchParams({ type, id: String(targetId) })}`
       : undefined;
-  const destination = useNavigationDestination(store.context, destinationQuery);
+  const [destination, refreshDestination] = useNavigationDestination(store.context, destinationQuery);
   const editURL = openRelatedEditor && relatedEditorUrl(destination?.editUrl);
-  const viewURL = home ? normalizeHref(destination?.viewUrl ?? "") : canEditUrl && safeURL;
+  const viewURL = home || (canResolveContent && destination)
+    ? normalizeHref(destination?.viewUrl ?? "")
+    : canEditUrl && safeURL;
+  const displayURL = viewURL || url;
   const change = (patch: Readonly<Record<string, unknown>>, label?: string) => {
     const { view } = store.canvas;
     if (view.editable)
@@ -86,17 +90,8 @@ export function NavigationSettingsPanel({
       setBad(true);
       return;
     }
-    // 公共搜索接口包含 id；旧搜索提供者没有 id 时仍可作为自定义链接使用。
-    const id =
-      hit && "id" in hit && typeof hit.id === "number" && Number.isSafeInteger(hit.id) && hit.id > 0
-        ? hit.id
-        : null;
-    change({
-      url: href,
-      kind: id ? "post-type" : "custom",
-      entityType: id ? hit?.type : null,
-      targetId: id,
-    });
+    if (hit || href !== displayURL)
+      change(navigationLinkPatch(node, href, hit));
     close();
   };
   const settings = (
@@ -130,17 +125,17 @@ export function NavigationSettingsPanel({
                 aria-haspopup="dialog"
                 aria-expanded={editing}
                 onClick={() => {
-                  setDraft(url);
+                  setDraft(displayURL);
                   setBad(false);
                   setActive(-1);
                   setEditing(true);
                 }}
               >
                 <span class="npe-navigation-link__content">
-                  <strong>{url || __("WpLinkPopover.SearchOrTypeURL")}</strong>
-                  {url && (
+                  <strong>{displayURL || __("WpLinkPopover.SearchOrTypeURL")}</strong>
+                  {displayURL && (
                     <>
-                      <span>{url}</span>
+                      <span>{displayURL}</span>
                       <small>
                         {node.attrs.kind === "post-type"
                           ? String(node.attrs.entityType ?? "")
@@ -237,10 +232,10 @@ export function NavigationSettingsPanel({
                 <Button variant="primary" onClick={() => apply(hits[active])}>
                   {__("Linktoolbar.Apply")}
                 </Button>
-                {url && (
+                {displayURL && (
                   <Button
                     onClick={() => {
-                      change({ url: "", kind: "custom", targetId: null, entityType: null });
+                      change(navigationLinkPatch(node, ""));
                       close();
                     }}
                   >
@@ -261,7 +256,7 @@ export function NavigationSettingsPanel({
             <div class="npe-navigation-destination-actions">
               {openRelatedEditor && editURL && (
                 <Button variant="secondary" class="npe-navigation-edit"
-                  onClick={(event) => openRelatedEditor(editURL, event.currentTarget)}>
+                  onClick={(event) => openRelatedEditor(editURL, event.currentTarget, refreshDestination)}>
                   {__("Common.Edit")}
                 </Button>
               )}
