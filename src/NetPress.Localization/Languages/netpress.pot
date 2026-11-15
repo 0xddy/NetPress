@@ -2539,77 +2539,77 @@ msgstr ""
 msgid "BlockSchema.CannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:336
+#: src/NetPress.Blocks/BlockSchema.cs:343
 msgid "BlockSchema.CannotBeGreaterThan"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:335
+#: src/NetPress.Blocks/BlockSchema.cs:342
 msgid "BlockSchema.CannotBeLessThan"
 msgstr ""
 
 #: src/NetPress.Blocks/BlockSchema.cs:105
 #: src/NetPress.Blocks/BlockSchema.cs:110
-#: src/NetPress.Blocks/BlockSchema.cs:319
+#: src/NetPress.Blocks/BlockSchema.cs:326
 msgid "BlockSchema.HasTheWrongFormat"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:337
+#: src/NetPress.Blocks/BlockSchema.cs:344
 msgid "BlockSchema.IsOutOfRange"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:314
+#: src/NetPress.Blocks/BlockSchema.cs:321
 msgid "BlockSchema.MayBeAtMostCharacters"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:243
+#: src/NetPress.Blocks/BlockSchema.cs:250
 msgid "BlockSchema.MustBe"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:288
+#: src/NetPress.Blocks/BlockSchema.cs:295
 msgid "BlockSchema.MustBeAColorNameFromThePalette"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:281
+#: src/NetPress.Blocks/BlockSchema.cs:288
 msgid "BlockSchema.MustBeAContentID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:274
+#: src/NetPress.Blocks/BlockSchema.cs:281
 msgid "BlockSchema.MustBeAMediaID"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:227
+#: src/NetPress.Blocks/BlockSchema.cs:234
 msgid "BlockSchema.MustBeANumber"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:295
+#: src/NetPress.Blocks/BlockSchema.cs:302
 msgid "BlockSchema.MustBeAnAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:248
+#: src/NetPress.Blocks/BlockSchema.cs:255
 msgid "BlockSchema.MustBeAnArrayOfValues"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:301
+#: src/NetPress.Blocks/BlockSchema.cs:308
 msgid "BlockSchema.MustBeAnHttpSAddressOrASiteAddress"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:218
+#: src/NetPress.Blocks/BlockSchema.cs:225
 msgid "BlockSchema.MustBeAnInteger"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:269
+#: src/NetPress.Blocks/BlockSchema.cs:276
 msgid "BlockSchema.MustBeAnObject"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:334
+#: src/NetPress.Blocks/BlockSchema.cs:341
 msgid "BlockSchema.MustBeBetweenAnd"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:208
+#: src/NetPress.Blocks/BlockSchema.cs:215
 msgid "BlockSchema.MustBeText"
 msgstr ""
 
-#: src/NetPress.Blocks/BlockSchema.cs:236
+#: src/NetPress.Blocks/BlockSchema.cs:243
 msgid "BlockSchema.MustBeYesOrNo"
 msgstr ""
 

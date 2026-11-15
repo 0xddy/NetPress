@@ -110,6 +110,13 @@ public static partial class BlockSchema
                 errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
                 continue;
             }
+            // WordPress 的原样板可能以字符串存储查询整数，渲染器也接受这一表示。
+            if (definition.Name == "core/query" && attribute is { Type: BlockAttributeType.WholeNumber, Name: "perPage" or "offset" or "pages" } &&
+                actual.ValueKind == JsonValueKind.String && int.TryParse(actual.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var queryInteger))
+            {
+                CheckRange(errors, attribute, attribute.Name, queryInteger, translator);
+                continue;
+            }
             Check(errors, attribute, attribute.Name, attribute.Type, actual, translator);
         }
 

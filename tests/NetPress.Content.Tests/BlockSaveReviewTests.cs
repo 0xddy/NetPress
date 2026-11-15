@@ -38,7 +38,13 @@ public sealed class BlockSaveReviewTests
               {"id":"unknown-clean","type":"disabled/review","attrs":"原样往返"},
               {"id":"future","type":"tests/save-review","v":99,"needsReview":true,"attrs":{"title":false,"future":7}},
               {"id":"future-clean","type":"tests/save-review","v":99,"attrs":{"title":false}},
-              {"id":"bad-migration","type":"tests/save-review","attrs":{"oldTitle":17,"extra":"迁移失败仍保留"}}
+              {"id":"bad-migration","type":"tests/save-review","attrs":{"oldTitle":17,"extra":"迁移失败仍保留"}},
+              {"id":"portfolio-query","type":"core/query","needsReview":true,
+               "attrs":{"offset":"7","perPage":"3","pages":"0","query":{"offset":"7","perPage":3,"pages":0}}},
+              {"id":"query-negative","type":"core/query","attrs":{"offset":"-1"}},
+              {"id":"query-size","type":"core/query","attrs":{"perPage":"101"}},
+              {"id":"query-fraction","type":"core/query","attrs":{"pages":"1.5"}},
+              {"id":"query-overflow","type":"core/query","attrs":{"offset":"2147483648"}}
             ]}
             """);
         var rawJson = raw.ToJson();
@@ -46,7 +52,7 @@ public sealed class BlockSaveReviewTests
         foreach (var block in expected.Flatten())
         {
             block.NeedsReview = block.Id is "invalid-child" or "missing" or "non-object" or "bad-fallback"
-                or "unknown" or "future" or "bad-migration";
+                or "unknown" or "future" or "bad-migration" or "query-negative" or "query-size" or "query-fraction" or "query-overflow";
         }
 
         // SDK 正式保存仅改诊断位；迁移和缺省值只用于检查，不覆盖编辑器原始数据。
