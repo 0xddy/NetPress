@@ -17,6 +17,7 @@ import {
   textField,
 } from "./field-edits";
 import type { BoundTextSource } from "./field-text";
+import type { QueryFieldTarget } from "./query-field-drafts";
 import { blockEditingMode } from "../canvas/editing-mode";
 
 export interface BindingControlHost {
@@ -62,6 +63,7 @@ export function bindingControl(
   getPos: () => number | undefined,
   attribute: string,
   operation: "edit" | "media-reset" = "edit",
+  queryOwner?: Pick<QueryFieldTarget, "id" | "type">,
 ): AttributeBindingControl | undefined {
   const binding = bindingsOf(node)[attribute];
   const form = host.bindingForm;
@@ -76,7 +78,8 @@ export function bindingControl(
       pos === undefined ||
       pos < 0 ||
       pos >= doc.content.size ||
-      queryContext(host.view.state, pos)
+      (queryContext(host.view.state, pos) &&
+        (!queryOwner || queryOwner.id !== plugins.host.contentId || queryOwner.type !== plugins.host.contentType))
     )
       return;
     const live = doc.nodeAt(pos);

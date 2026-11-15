@@ -2193,6 +2193,7 @@
 <p>基准 <code>04a6a941</code>。在 Docker WordPress 7.1.3／二〇二五 1.5（8096）和 NetPress（5482）读安装版 <code>block-library.js:58997–59099,59141–59149,61623–61705</code>、<code>editor.js:101781–101875,78853–78935</code>、<code>blocks/post-excerpt.php:25–63</code>，并对照本站的 <code>post-leaf.tsx</code> 与 <code>bindings.ts</code>。两端的查询标题和摘要正文均为只读。原版查询中的普通绑定段落会将输入暂存到所选文章的元数据，保存当前草稿只提交宿主，重开后元字段恢复已保存值。本站保持只读投影。该结论覆盖普通文章编辑器。</p>
 <p>批量修复空的「阅读更多」输入槽、输入时摘要更新造成的失焦，以及选中另一条结果时的等待。现可直接触摸或点击空链接输入，撤销后仍可编辑。独立行及行内排版继续生效，访客不会看到空占位。切换记录时立即请求标题、摘要和绑定值，作者调整区块属性时仍使用防抖。390／1440px 样本中，本站切换标题耗时从 328／321ms 降至 33／28ms，原版样本均为 33ms。</p>
 <p>两端在两宽各完成一次草稿保存 200，重开保留宿主链接改动。关联文章的标题、摘要和字段在保存前后相同，匿名读回无编辑占位。两端夹具和原版临时元字段声明已回收。G 盘证据为 <code>w188-freeze.json</code> 与 <code>w188-verification.json</code>。</p>
+<p>W217 后续在原版重新复现普通编辑器的选中行输入，并在本站实现该流程。站点编辑器的集中保存经实测采用不同的实体保存范围，见 <a href="#query-field-drafts-in-content-editor">W217</a>。</p>
 <p>Debug／Release 构建零警告，两配置各 856 项通过、59 项按条件跳过。编辑器全量 1120 项及定向 3 项通过。类型、改动文件 lint、格式、CLI 和宿主冒烟通过。</p>
 <h2 id="inherited-query-template-canvas">TT5-W189 站点模板的默认查询</h2>
 <p>基准 <code>c2ecbc6d</code>。在 Docker WordPress 7.1.3／二〇二五 1.5（8096）与 NetPress（5483）核读安装版 <code>block-library.js:60643–60747,64795–64827,67165–67170</code>、<code>class-wp-rest-posts-controller.php:3253–3272</code> 和 <code>blocks/post-template.php:54–72</code>。画布的默认查询按阅读设置决定每页篇数，指定分类和标签模板的画布按实际术语取样。批量修复前，本站画布返回无关文章并沿用自定义条数。现在切回默认可恢复术语筛选和阅读设置，切换到自定义时仍可使用作者保存的独立参数。</p>
@@ -2334,4 +2335,9 @@
 <p>W216-A 让明确绑定到内容的导航链接和子菜单采用目标的当前固定链接，侧栏查看也从同一个内容 ID 解析地址。兼容旧的类型和 ID 写法，支持保存时带 WordPress 原生声明的树，已有字段绑定继续按自身的数据源解析。W216-B 使工具栏选择站内建议时保留新目标，改填外部地址或移除链接时清除旧目标及对应的原生链接声明。W216-C 在相关编辑器返回时刷新对应目标，保留来源选区和动作焦点。</p>
 <p>浏览器两站共 21 组操作，覆盖原版桌面文章和站点编辑器、本站 1440px 文章与 390px 页面。验证导入格式、旧记录、子菜单、自定义地址和字段绑定。在本站从真实块编辑器保存目标别名，来源侧栏更新地址并保持焦点。另验证两次取消退出、两次放弃目标草稿、工具栏更换外部地址后重新选择站内内容，以及两站匿名访客打开新地址并读到目标标题。夹具已清理，原版临时固定链接设置已恢复。G 盘证据见 <code>artifacts/w216-t/accepted.json</code>、<code>artifacts/w216-t/discovery-toolbar.json</code> 与 <code>artifacts/w216-t/native-source-sha256.txt</code>。</p>
 <p>编辑器 1127 项通过，类型检查、定向 ESLint、资源构建、格式、5740 条原文、CLI、宿主健康和两站匿名首页通过。Release 构建零警告，全量 860 项通过、59 项按条件跳过。Debug 全量 859 项通过、59 项按条件跳过，另有一项大主题包上传返回 422。该测试类在独立临时目录复验，三项通过。</p>
+<h2 id="query-field-drafts-in-content-editor">TT5-W217 普通正文编辑器中的查询绑定字段</h2>
+<p>基准 <code>43645fd3</code>。核对 Docker WordPress 7.1.3／二〇二五 1.5 的 <code>block-library.js:60768–60773,60816–60820</code>、<code>editor.js:101818–101875</code>、<code>blocks/paragraph/block.json</code> 和 <code>block-bindings/post-meta.php:65</code>。查询模板为活动行提供文章类型和 ID，普通绑定段落能直接输入。WordPress 在普通正文编辑器调用目标实体的草稿更新。保存宿主文章只向宿主提交写入，重开后目标字段仍显示持久化值。本站修前仅显示查询绑定结果。</p>
+<p>W217-A 让普通编辑器的活动查询结果支持在段落与标题直接修改已登记的纯文本、长文本和富文本字段。服务器按实际结果的编辑权限提供画布输入值，缺权限的结果保留只读显示。W217-B 将关联文章字段的草稿按实体 ID 与字段隔离，复用画布的撤销和重做。切换结果后可以找回同一会话里的草稿，宿主保存仍只写宿主。如果选中的是宿主自己，使用现有宿主元框及其保存管线。</p>
+<p>390／1440px 两站共四组普通正文场景、56 项记录，实际完成画布输入、撤销重做、切到另一行再返回、四次宿主保存、重开和匿名访问。自动化权限场景验证作者能编辑自己结果的字段，别人的结果仍可查看且移除预览编辑数据，访客页面不带这组属性。编辑器 1127 项通过。Debug／Release 各 861 项通过、59 项按条件跳过。Release 构建零警告，类型检查、定向 ESLint、资源构建、格式、5740 条原文、CLI、宿主健康及两站匿名首页通过。</p>
+<p>另核读 <code>editor.js:78259–78298,82300–82340</code>、<code>edit-site.js:16762–16855</code> 和 <code>core-data.js:17389–17425</code>。原版站点编辑器的真实模板已验证集中保存面板将目标文章列为 Posts，确认后独立写入并在重开后保留。本站相应模板现为只读，该页面的多实体保存仍待实现。两站临时内容、模板和原版字段声明已清理。G 盘证据见 <code>artifacts/w217-t/w217-accepted-both.json</code>、<code>artifacts/w217-t/reference-site-editor.json</code>、<code>artifacts/w217-t/netpress-site-editor.json</code> 和 <code>artifacts/w217-t/native-source-sha256.txt</code>。</p>
 </article></main></body></html>

@@ -12,6 +12,7 @@ import type { ModuleRegistry } from "../../plugins/modules";
 import type { PostTextEditor } from "../../post-text";
 import type { PostDiscussionEditor } from "../../post-discussion";
 import type { RelatedDiscussions } from "../../related-discussions";
+import type { QueryFieldDrafts } from "../../bindings/query-field-drafts";
 import type { createBindingModules } from "../../plugins/binding-modules";
 
 export interface TemplatePartPreviews {
@@ -39,6 +40,7 @@ export interface ViewContext {
   readonly relatedDiscussions?: RelatedDiscussions | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
+  readonly queryFieldDrafts?: QueryFieldDrafts | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   readonly media: MediaService;

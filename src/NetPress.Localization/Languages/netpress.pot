@@ -1911,7 +1911,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/avatar.ts:16
 #: src/NetPress.Blocks/Core/AvatarBlock.cs:33
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:877
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:912
 msgid "Avatar.Default"
 msgstr ""
 
@@ -3775,7 +3775,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:474
+#: client/editor/src/app/mount.ts:475
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -5645,7 +5645,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/NetPress.Admin/Services/ContentDates.cs:51
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1023
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1058
 msgid "ContentDates.Week"
 msgid_plural "ContentDates.Week"
 msgstr[0] ""
@@ -6178,7 +6178,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentRevisions.razor:119
 #: src/NetPress.Admin/Components/Pages/VisualEntityRevisions.razor:210
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1033
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1068
 msgid "ContentRevisions.Ago"
 msgstr ""
 
@@ -6713,18 +6713,18 @@ msgstr ""
 msgid "Cover.VideoURLPlaceholder"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:335
+#: client/editor/src/canvas/create.ts:337
 msgid "Create.BlockDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:259
+#: client/editor/src/canvas/create.ts:261
 #: client/editor/src/inspector/BlockPanel.tsx:233
 #: client/editor/src/toolbar/BlockToolbar.tsx:202
 #: client/editor/src/toolbar/BlockTools.tsx:583
 msgid "Create.BlocksSelected"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:592
+#: client/editor/src/canvas/create.ts:595
 #: client/editor/src/classic/main.ts:239
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:393
@@ -6732,24 +6732,24 @@ msgstr ""
 msgid "Create.Content"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:248
+#: client/editor/src/canvas/create.ts:250
 #: client/editor/src/list-view/ListView.tsx:783
 #: client/editor/src/list-view/ListView.tsx:945
 msgid "Create.Dropped"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:331
+#: client/editor/src/canvas/create.ts:333
 #: client/editor/src/toolbar/BlockTools.tsx:413
 msgid "Create.Duplicated"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:248
+#: client/editor/src/canvas/create.ts:250
 #: client/editor/src/canvas/toolbar-drop.ts:142
 msgid "Create.Moved"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:328
 #: client/editor/src/canvas/create.ts:330
+#: client/editor/src/canvas/create.ts:332
 #: client/editor/src/list-view/ListView.tsx:766
 #: client/editor/src/list-view/ListView.tsx:775
 #: client/editor/src/list-view/ListView.tsx:1061
@@ -6759,8 +6759,8 @@ msgstr ""
 msgid "Create.MovedDown"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:327
 #: client/editor/src/canvas/create.ts:329
+#: client/editor/src/canvas/create.ts:331
 #: client/editor/src/list-view/ListView.tsx:766
 #: client/editor/src/list-view/ListView.tsx:775
 #: client/editor/src/list-view/ListView.tsx:1055
@@ -7288,7 +7288,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:568
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:379
 #: src/NetPress.Admin/Services/ContentDates.cs:52
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1024
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1059
 msgid "Datepicker.Month"
 msgid_plural "Datepicker.Month"
 msgstr[0] ""
@@ -7339,7 +7339,7 @@ msgid "Datepicker.YYYYMMDDHHMm"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:36
-#: client/editor/src/canvas/views/bound-rich-text.ts:36
+#: client/editor/src/canvas/views/bound-rich-text.ts:52
 #: client/editor/src/canvas/views/button.ts:31
 msgid "Decorations.ButtonText"
 msgstr ""
@@ -7390,7 +7390,7 @@ msgid "Decorations.Title"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:59
-#: client/editor/src/canvas/views/bound-rich-text.ts:41
+#: client/editor/src/canvas/views/bound-rich-text.ts:57
 #: client/editor/src/toolbar/DefaultAppender.tsx:197
 msgid "Decorations.TypeToChooseABlock"
 msgstr ""
@@ -10492,15 +10492,15 @@ msgid "Header.Redo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:131
-#: client/editor/src/canvas/create.ts:283
-#: client/editor/src/canvas/create.ts:284
+#: client/editor/src/canvas/create.ts:285
+#: client/editor/src/canvas/create.ts:286
 #: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:69
 msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:354
+#: client/editor/src/app/mount.ts:355
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -10514,7 +10514,7 @@ msgid "Header.Undo"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:120
-#: client/editor/src/canvas/create.ts:282
+#: client/editor/src/canvas/create.ts:284
 #: client/editor/src/list-view/ListView.tsx:818
 #: client/editor/src/ui/Bar.tsx:58
 msgid "Header.Undone"
@@ -11224,8 +11224,8 @@ msgstr ""
 msgid "ImageDialog.Cancel"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:592
-#: client/editor/src/canvas/views/bound-rich-text.ts:36
+#: client/editor/src/canvas/views/bindings.ts:600
+#: client/editor/src/canvas/views/bound-rich-text.ts:52
 #: client/editor/src/media/ImageEditorDialog.tsx:476
 msgid "ImageDialog.Caption"
 msgstr ""
@@ -11573,7 +11573,7 @@ msgstr ""
 msgid "ImageReplace.EditURL"
 msgstr ""
 
-#: client/editor/src/canvas/views/bindings.ts:503
+#: client/editor/src/canvas/views/bindings.ts:509
 #: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/image.ts:436
 #: client/editor/src/canvas/views/post-leaf.tsx:361
@@ -11979,7 +11979,7 @@ msgid "InserterLibrary.ExploreAllPatterns"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:89
-#: client/editor/src/canvas/create.ts:332
+#: client/editor/src/canvas/create.ts:334
 #: client/editor/src/inserter/InserterLibrary.tsx:210
 #: client/editor/src/inserter/InserterLibrary.tsx:222
 #: client/editor/src/inserter/InserterLibrary.tsx:298
@@ -12520,7 +12520,7 @@ msgstr ""
 #: src/NetPress.Blocks/Core/BreadcrumbsBlock.cs:52
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:123
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:21
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:486
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:521
 #: src/NetPress.Blocks/Core/RssBlock.cs:83
 msgid "LatestPosts.WordCountType"
 msgstr ""
@@ -15194,7 +15194,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:567
+#: client/editor/src/app/mount.ts:568
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15614,7 +15614,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:467
+#: client/editor/src/app/mount.ts:468
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:320
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -18406,7 +18406,7 @@ msgstr ""
 msgid "Post.SavingFailed"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:862
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:897
 msgid "PostAuthor.TemplatePlaceholder"
 msgstr ""
 
@@ -18583,7 +18583,7 @@ msgstr ""
 msgid "PostContent.Title"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:423
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:458
 msgid "PostDate.TemplatePlaceholder"
 msgstr ""
 
@@ -18619,11 +18619,11 @@ msgstr ""
 msgid "PostDateSettings.FormatHelp"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1033
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1068
 msgid "PostDateSettings.FromNow"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1029
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1064
 msgid "PostDateSettings.Minutes"
 msgid_plural "PostDateSettings.Minutes"
 msgstr[0] ""
@@ -18665,7 +18665,7 @@ msgstr ""
 msgid "PostExcerpt.ExcerptText"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:478
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:513
 msgid "PostExcerpt.TemplatePlaceholder"
 msgstr ""
 
@@ -18770,7 +18770,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/post-leaf.tsx:77
 #: client/editor/src/canvas/views/post-leaf.tsx:298
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:520
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:555
 msgid "PostLeafSettings.NoExcerpt"
 msgstr ""
 
@@ -19146,11 +19146,11 @@ msgid_plural "PostTimeToRead.Words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:908
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:943
 msgid "PostTitle.Private"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:906
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:941
 msgid "PostTitle.Protected"
 msgstr ""
 
@@ -19421,7 +19421,7 @@ msgid "Preview.HasNoContentYetConfigureItInTheSettingsSidebar"
 msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:248
-#: client/editor/src/canvas/views/bindings.ts:642
+#: client/editor/src/canvas/views/bindings.ts:718
 #: client/editor/src/canvas/views/comment-template.ts:121
 #: client/editor/src/canvas/views/navigation-menu.ts:323
 #: client/editor/src/canvas/views/post-comments-form.ts:318
@@ -19441,7 +19441,7 @@ msgstr ""
 
 #: client/editor-sdk/src/preview.tsx:295
 #: client/editor/src/app/content-templates.ts:22
-#: client/editor/src/canvas/views/bindings.ts:643
+#: client/editor/src/canvas/views/bindings.ts:719
 #: client/editor/src/canvas/views/categories.ts:181
 #: client/editor/src/canvas/views/comment-template.ts:122
 #: client/editor/src/canvas/views/post-comments-form.ts:321
@@ -19799,7 +19799,7 @@ msgid "Query.InheritedDescription"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1063
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1098
 msgid "QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"
 msgstr ""
 
@@ -19827,11 +19827,11 @@ msgstr ""
 msgid "QueryDesign.Standard"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:180
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:181
 msgid "QueryNavigation.Loaded"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:179
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:180
 msgid "QueryNavigation.Loading"
 msgstr ""
 
@@ -19911,7 +19911,7 @@ msgstr ""
 msgid "QueryPanel.Categories"
 msgstr ""
 
-#: client/editor/src/canvas/create.ts:611
+#: client/editor/src/canvas/create.ts:614
 #: client/editor/src/inspector/query/QueryPanel.tsx:737
 msgid "QueryPanel.ClientNavigationUnsupported"
 msgstr ""
@@ -21278,7 +21278,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:481
+#: client/editor/src/app/mount.ts:482
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: client/editor/src/app/sidebar/post/rows.tsx:482
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:454
@@ -22124,7 +22124,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:351
+#: client/editor/src/app/mount.ts:352
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22339,7 +22339,7 @@ msgstr ""
 msgid "SetupPage.SiteInfo"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:495
+#: client/editor/src/app/mount.ts:496
 #: client/editor/src/schema/definitions.ts:1816
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:8
@@ -22623,7 +22623,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:488
+#: client/editor/src/app/mount.ts:489
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22647,7 +22647,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:489
+#: client/editor/src/app/mount.ts:490
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -27009,7 +27009,7 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:274
 #: src/NetPress.Admin/Services/ContentDates.cs:50
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1022
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1057
 msgid "Time.DayCount"
 msgid_plural "Time.DayCount"
 msgstr[0] ""
@@ -27018,7 +27018,7 @@ msgstr[1] ""
 #: client/editor/src/app/sidebar/post/format.ts:271
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:506
 #: src/NetPress.Admin/Services/ContentDates.cs:49
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1021
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1056
 msgid "Time.HourCount"
 msgid_plural "Time.HourCount"
 msgstr[0] ""
@@ -27061,7 +27061,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:283
 #: client/npui/src/behaviors/datepicker.ts:496
 #: src/NetPress.Admin/Services/ContentDates.cs:53
-#: src/NetPress.Blocks/Core/QueryBlocks.cs:1025
+#: src/NetPress.Blocks/Core/QueryBlocks.cs:1060
 msgid "Time.YearCount"
 msgid_plural "Time.YearCount"
 msgstr[0] ""
@@ -27732,9 +27732,9 @@ msgstr ""
 #: client/editor/src/canvas/decorations.ts:62
 #: client/editor/src/canvas/table-caption.ts:82
 #: client/editor/src/canvas/views/audio.ts:75
-#: client/editor/src/canvas/views/bindings.ts:122
-#: client/editor/src/canvas/views/bindings.ts:592
-#: client/editor/src/canvas/views/bound-rich-text.ts:40
+#: client/editor/src/canvas/views/bindings.ts:126
+#: client/editor/src/canvas/views/bindings.ts:600
+#: client/editor/src/canvas/views/bound-rich-text.ts:56
 #: client/editor/src/canvas/views/embed.ts:142
 #: client/editor/src/canvas/views/image.ts:76
 #: client/editor/src/canvas/views/video.ts:67

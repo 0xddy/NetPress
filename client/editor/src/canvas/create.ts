@@ -98,6 +98,7 @@ import {
   isFieldEditOnly,
   writeFieldEdits,
 } from "../bindings/field-edits";
+import { QueryFieldDrafts } from "../bindings/query-field-drafts";
 import { createPastePlugin } from "../paste";
 import type { PostTextEditor } from "../post-text";
 import type { PostDiscussionEditor } from "../post-discussion";
@@ -129,6 +130,7 @@ export interface CanvasOptions {
   readonly topLevelBlocks?: readonly string[];
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
+  readonly editQueryFields?: boolean;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
@@ -498,6 +500,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const patterns = options.patterns ?? nullPatternService;
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
+  const queryFieldDrafts = options.editQueryFields ? new QueryFieldDrafts() : undefined;
   const mirrors = new Set<CanvasMirror>();
   const makeNodeViews = (viewEvents: EventTarget) => createNodeViews(
     {
@@ -506,7 +509,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
       siteIdentity: options.siteIdentity, announce, events: viewEvents,
       plugins: options.plugins, patterns, featuredMediaId: options.featuredMediaId,
       setFeaturedMediaId: options.setFeaturedMediaId,
-      bindingForm: options.bindingForm, regionNavigation: options.regionNavigation,
+      bindingForm: options.bindingForm, queryFieldDrafts, regionNavigation: options.regionNavigation,
       insidePatternInstance: !!options.patternInstance,
     }, codec, options.definitions,
   );
@@ -625,6 +628,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
         step.writeSite(options.siteIdentity);
         step.writeDiscussion(options.discussion ?? options.queryDiscussion);
         step.writeRelatedDiscussion(options.relatedDiscussions);
+        step.writeQueryField(queryFieldDrafts);
       }
       options.onTransaction?.(transaction);
       // 初次计算已有公式的派生 MathML 不标脏；后续用户编辑仍序列化这份最新文档。

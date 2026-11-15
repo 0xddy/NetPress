@@ -9,23 +9,26 @@ import type {
   ViewMutationRecord,
 } from "prosemirror-view";
 import { bindingsOf, boundContent, hasBindings } from "../../bindings/service";
-import { BoundFieldText } from "../../bindings/field-text";
+import { BoundFieldText, formFieldText, type FieldTextPort } from "../../bindings/field-text";
+import { FieldEdit } from "../../bindings/field-edits";
+import type { QueryFieldTarget } from "../../bindings/query-field-drafts";
 import { bindingControl, BINDING_CONTROL_READY } from "../../bindings/control";
 import { consumedAttribute } from "../../schema/canvas";
 import { imageSource } from "../../schema/schema";
 import type { BlockDefinition } from "../../schema/definitions";
 import { blockOf, type Codec } from "../../serialize/json";
-import { queryContext, queryContextItem, queryPreviewBlock, querySelectionPath } from "../query";
+import { queryContext, queryContextItem, queryItemId, queryPreviewBlock, querySelectionPath } from "../query";
 import { el } from "./chrome";
 import type { ViewContext } from "./types";
 import { imagePlaceholder, imageEmptyCard } from "./image-placeholder";
 import { attachImageResize } from "./image-resize";
-import { BoundRichText } from "./bound-rich-text";
+import { BoundRichText, formRichField, type RichFieldPort } from "./bound-rich-text";
 import { imageDimension } from "../../schema/dimensions";
 import { imageEffects } from "../../schema/image-effects";
 import { wrapperAttrs } from "../../schema/supports";
 import { replaceImage, type ImageReplacement } from "../image-replace";
 import { findById } from "../../serialize/ids";
+import { blockEditingMode } from "../editing-mode";
 import "./bindings.css";
 
 /** 原生 PM 视图也要能在新增绑定时换成预览；未绑定时保留 schema 的 DOM 和编辑行为。 */
@@ -83,6 +86,7 @@ class BoundBlockView implements NodeView {
   private pendingPaint: { fragment: DocumentFragment; styles: readonly string[] } | null = null;
   private readonly unsubscribe: (() => void) | undefined;
   private field: BoundFieldText | BoundRichText | undefined;
+  private queryField: { key: string; previewKey: string } | undefined;
   private destroyed = false;
   private readonly bindingKey: string;
   private emptyObserver?: ResizeObserver;
@@ -263,7 +267,7 @@ class BoundBlockView implements NodeView {
     if (this.timer !== null) clearTimeout(this.timer);
   }
 
-  private controlFor(attribute: string) {
+  private controlFor(attribute: string, queryOwner?: QueryFieldTarget) {
     return bindingControl(
       {
         view: this.view,
@@ -274,6 +278,8 @@ class BoundBlockView implements NodeView {
       this.node,
       this.getPos,
       attribute,
+      "edit",
+      queryOwner,
     );
   }
 
@@ -538,6 +544,10 @@ class BoundBlockView implements NodeView {
 
   private readonly refreshField = () => {
     if (this.destroyed) return;
+    if (this.queryField) {
+      this.field?.sync(this.node);
+      return;
+    }
     if (this.definition.name === "core/image") {
       const cleared = this.imageEmpty();
       const previous = this.localImageEmpty;
@@ -580,23 +590,86 @@ class BoundBlockView implements NodeView {
         ? binding!.args.key
         : binding!.source;
     this.field = source.richTextKey ? new BoundRichText(
-      this.view, this.node, this.getPos, this.context.bindingForm!, source, key, attribute!, this.definition.title,
+      this.view, this.node, this.getPos, formRichField(this.context.bindingForm!, key, source), attribute!, this.definition.title,
     ) : new BoundFieldText(
       this.view,
       this.getPos,
-      this.context.bindingForm!,
-      key,
+      formFieldText(
+        this.context.bindingForm!, key, source,
+        this.definition.name === "core/image"
+          ? { label: __("ImageDialog.Caption"), placeholder: __("VideoControls.AddCaption") }
+          : undefined,
+      ),
       () => !this.destroyed && this.view.editable,
-      source,
-      this.definition.name === "core/image"
-        ? { label: __("ImageDialog.Caption"), placeholder: __("VideoControls.AddCaption") }
-        : undefined,
     );
     if (binding!.source !== "core/field") this.field.dom.dataset.npBoundSource = binding!.source;
     this.paintFallback();
     this.key = "";
     this.refresh();
   };
+
+  private clearQueryField() {
+    if (!this.queryField) return;
+    this.queryField = undefined;
+    this.field?.destroy();
+    this.field = undefined;
+    this.paintFallback();
+  }
+
+  private attachQueryField(item: HTMLElement | undefined, previewKey: string, fallback: Element | null) {
+    const drafts = this.context.queryFieldDrafts;
+    if (!drafts) return;
+    const binding = bindingsOf(this.node).text;
+    const target = item && queryFieldTarget(item);
+    if (!target || binding?.source !== "core/field" || binding.args?.key !== target.name) {
+      this.clearQueryField();
+      return;
+    }
+    const key = drafts.seed(target);
+    if (this.queryField?.key === key && this.queryField.previewKey === previewKey) return;
+    this.clearQueryField();
+    const host = this.context.plugins?.host;
+    const sameOwner = host?.contentId === target.id && host.contentType === target.type;
+    const form = this.context.bindingForm;
+    const source = sameOwner ? this.controlFor("text", target) : undefined;
+    if (sameOwner && (!form || !source?.editable())) return;
+    this.queryField = { key, previewKey };
+    const canEdit = () => {
+      const pos = this.getPos();
+      return !this.destroyed && this.view.editable && this.queryField?.previewKey === previewKey &&
+        pos !== undefined && this.view.state.doc.nodeAt(pos) === this.node &&
+        blockEditingMode(this.view.state, pos) !== "disabled";
+    };
+    const fallbackValue = (target.richText ? fallback?.innerHTML : fallback?.textContent) ?? "";
+    const draftPort: FieldTextPort = {
+      key: target.name,
+      label: target.label,
+      multiline: target.multiline,
+      read: () => drafts.read(key) ?? fallbackValue,
+      editable: canEdit,
+      steps(value) {
+        const before = drafts.read(key);
+        return before === value ? [] : [new FieldEdit(key, before, value, "queryField")];
+      },
+      subscribe: (update) => drafts.subscribe(key, update),
+    };
+    if (target.richText) {
+      const port: RichFieldPort = form && source ? formRichField(form, target.name, source) : {
+        ...draftPort,
+        stage(tr, value) {
+          if (!canEdit()) return false;
+          for (const step of draftPort.steps(value) ?? []) tr.step(step);
+          return true;
+        },
+      };
+      this.field = new BoundRichText(this.view, this.node, this.getPos, {
+        ...port, editable: () => canEdit() && port.editable(),
+      }, "text", this.definition.title);
+    } else {
+      this.field = new BoundFieldText(this.view, this.getPos, form && source ? formFieldText(form, target.name, source) : draftPort, canEdit);
+    }
+  }
+
   private refresh(): void {
     if (this.destroyed) return;
     this.refreshField();
@@ -613,6 +686,7 @@ class BoundBlockView implements NodeView {
     this.querySelectionKey = selectionKey;
     const key = JSON.stringify([previewKey(block), selectionKey]);
     if (this.key === key) return;
+    if (this.queryField?.previewKey !== key) this.clearQueryField();
     const first = this.key === "";
     this.key = key;
     this.pendingPaint = null;
@@ -627,10 +701,12 @@ class BoundBlockView implements NodeView {
         (result) => {
           if (controller.signal.aborted) return;
           this.dom.removeAttribute("aria-busy");
-          const html = query ? queryContextItem(result.html, query)?.innerHTML ?? "" : result.html;
+          const item = query ? queryContextItem(result.html, query) : undefined;
+          const html = query ? item?.innerHTML ?? "" : result.html;
           const template = document.createElement("template");
           // 服务端行尾换行属于 HTML 排版；画布继承 pre-wrap，不能让它多占一行。
           template.innerHTML = html.trim();
+          this.attachQueryField(item, key, template.content.firstElementChild);
           this.paint(template.content, result.styles);
         },
         () => {
@@ -655,4 +731,19 @@ class BoundBlockView implements NodeView {
     if (first || switched) run();
     else this.timer = setTimeout(run, PREVIEW_DEBOUNCE);
   }
+}
+
+function queryFieldTarget(item: HTMLElement): QueryFieldTarget | undefined {
+  const data = item.dataset;
+  const id = Number(queryItemId(item, "core/post-template")?.slice("post-".length));
+  const version = Number(data.npQueryFieldVersion);
+  if (!data.npQueryField || !data.npQueryFieldType || !Number.isSafeInteger(id) || id < 1 ||
+    !Number.isSafeInteger(version) || version < 0) return;
+  return {
+    id, version, type: data.npQueryFieldType, name: data.npQueryField,
+    label: data.npQueryFieldLabel || data.npQueryField,
+    multiline: data.npQueryFieldMultiline === "true",
+    richText: data.npQueryFieldRichtext === "true",
+    value: data.npQueryFieldValue ?? null,
+  };
 }

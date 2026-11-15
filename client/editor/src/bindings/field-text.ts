@@ -1,7 +1,7 @@
 import { closeHistory, redo, undo } from "prosemirror-history";
 import { NodeSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { fieldChanges, textField } from "./field-edits";
+import { fieldChanges, textField, type FieldEdit } from "./field-edits";
 
 export interface BoundTextSource {
   read(): string | undefined;
@@ -10,9 +10,46 @@ export interface BoundTextSource {
   resetEdits?(): Readonly<Record<string, string | undefined>> | undefined;
 }
 
-/** 同一元框文本控件是所有绑定区块的值源；浏览器负责光标与 IME，正文不接收输入。 */
+export interface FieldTextPort {
+  readonly key: string;
+  readonly label: string;
+  readonly multiline: boolean;
+  readonly placeholder?: string;
+  read(): string | undefined;
+  editable(): boolean;
+  steps(value: string): readonly FieldEdit[] | undefined;
+  subscribe(update: () => void): () => void;
+}
+
+export function formFieldText(
+  form: HTMLFormElement,
+  key: string,
+  source: BoundTextSource,
+  label?: { label: string; placeholder: string },
+): FieldTextPort {
+  return {
+    key,
+    label: label?.label ?? (textField(form, key)?.labels?.[0]?.textContent?.trim() || key),
+    ...(label && { placeholder: label.placeholder }),
+    multiline: true,
+    read: () => source.read(),
+    editable: () => source.editable(),
+    steps: (value) => fieldChanges(form, source.edits(value)),
+    subscribe(update) {
+      form.addEventListener("input", update);
+      form.addEventListener("change", update);
+      return () => {
+        form.removeEventListener("input", update);
+        form.removeEventListener("change", update);
+      };
+    },
+  };
+}
+
+/** 浏览器处理绑定值的光标与 IME，正文只保留作者回退。 */
 export class BoundFieldText {
   readonly dom = document.createElement("span");
+  private readonly unsubscribe: () => void;
   private composing = false;
   private group = 0;
   private lastInput = 0;
@@ -20,22 +57,15 @@ export class BoundFieldText {
   constructor(
     private readonly view: EditorView,
     getPos: () => number | undefined,
-    private readonly form: HTMLFormElement,
-    readonly key: string,
+    private readonly port: FieldTextPort,
     private readonly canEdit: () => boolean,
-    private readonly source?: BoundTextSource,
-    private readonly caption?: { label: string; placeholder: string },
   ) {
-    const input = textField(form, key);
     this.dom.contentEditable = "plaintext-only";
-    this.dom.dataset.npBoundField = key;
+    this.dom.dataset.npBoundField = port.key;
     this.dom.setAttribute("role", "textbox");
-    this.dom.setAttribute("aria-label", caption?.label ?? (input?.labels?.[0]?.textContent?.trim() || key));
-    if (caption) this.dom.dataset.placeholder = caption.placeholder;
-    this.dom.setAttribute(
-      "aria-multiline",
-      String(!!source || input instanceof HTMLTextAreaElement),
-    );
+    this.dom.setAttribute("aria-label", port.label);
+    if (port.placeholder) this.dom.dataset.placeholder = port.placeholder;
+    this.dom.setAttribute("aria-multiline", String(port.multiline));
     this.sync();
     this.dom.onfocus = () => {
       const pos = getPos();
@@ -72,25 +102,22 @@ export class BoundFieldText {
       } else if (event.key === "Escape") {
         event.preventDefault();
         view.focus();
-      } else if (event.key === "Enter" && !source && input instanceof HTMLInputElement) {
+      } else if (event.key === "Enter" && !port.multiline) {
         event.preventDefault();
       }
     };
-    form.addEventListener("input", this.sync);
-    form.addEventListener("change", this.sync);
+    this.unsubscribe = port.subscribe(this.sync);
   }
 
   destroy() {
-    this.form.removeEventListener("input", this.sync);
-    this.form.removeEventListener("change", this.sync);
+    this.unsubscribe();
   }
 
   readonly sync = () => {
-    const input = textField(this.form, this.key);
-    const value = this.source ? this.source.read() : input?.value;
+    const value = this.port.read();
     const editable = this.editable();
     this.dom.contentEditable = editable ? "plaintext-only" : "false";
-    if (this.caption) this.dom.tabIndex = editable ? 0 : -1;
+    if (this.port.placeholder) this.dom.tabIndex = editable ? 0 : -1;
     this.dom.setAttribute("aria-readonly", String(!editable));
     if (value !== undefined && !this.composing && this.value !== value)
       this.dom.textContent = value;
@@ -98,7 +125,7 @@ export class BoundFieldText {
   };
 
   private editable() {
-    return this.canEdit() && (!this.source || this.source.editable());
+    return this.canEdit() && this.port.editable();
   }
 
   private get value() {
@@ -107,17 +134,12 @@ export class BoundFieldText {
   }
 
   private commit() {
-    const input = textField(this.form, this.key);
-    if (!this.editable() || (!this.source && !input)) {
+    if (!this.editable()) {
       this.sync();
       return;
     }
-    const next =
-      !this.source && input instanceof HTMLInputElement
-        ? this.value.replace(/[\r\n]/g, "")
-        : this.value;
-    const edits = this.source ? this.source.edits(next) : { [this.key]: next };
-    const changes = fieldChanges(this.form, edits);
+    const next = this.port.multiline ? this.value : this.value.replace(/[\r\n]/g, "");
+    const changes = this.port.steps(next);
     if (!changes?.length) {
       this.sync();
       return;
@@ -130,6 +152,6 @@ export class BoundFieldText {
     }
     this.lastInput = now;
     for (const change of changes) tr.step(change);
-    this.view.dispatch(tr.setMeta("composition", `npField:${this.key}:${this.group}`));
+    this.view.dispatch(tr.setMeta("composition", `npField:${this.port.key}:${this.group}`));
   }
 }

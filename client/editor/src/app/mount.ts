@@ -169,6 +169,7 @@ export function startApp(
       !data.region && data.metaBoxes
         ? document.querySelector<HTMLFormElement>(data.metaBoxes.selector)
         : null,
+    editQueryFields: !data.region && !workspace && !navigationDocument && data.type.name !== "navigation-overlay",
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     setFeaturedMediaId: !data.region && data.type.supports.includes("featuredImage") ? id => {
       if (!post || canvas.view.isDestroyed || !canvas.view.editable) return;

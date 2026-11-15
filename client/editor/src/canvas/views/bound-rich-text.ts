@@ -1,7 +1,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import { Fragment, type Node } from "prosemirror-model";
-import { NodeSelection, TextSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { stageBindingValue, type AttributeBindingControl } from "../../bindings/control";
 import { serializeInline } from "../../serialize/inline";
@@ -11,10 +11,28 @@ import { canInsertAt } from "../blocks";
 import { exitEmptyBoundListItem } from "../lists";
 import { nodeName } from "../../schema/schema";
 
+export interface RichFieldPort {
+  readonly key: string;
+  read(): string | undefined;
+  editable(): boolean;
+  stage(tr: Transaction, value: string): boolean;
+  subscribe?(update: () => void): () => void;
+}
+
+export function formRichField(form: HTMLFormElement, key: string, source: AttributeBindingControl): RichFieldPort {
+  return {
+    key,
+    read: () => source.read(),
+    editable: () => source.editable(),
+    stage: (tr, value) => stageBindingValue(tr, form, source, value),
+  };
+}
+
 /** 就地编辑来源字段，区块正文保留解除绑定时的回退内容。 */
 export class BoundRichText {
   readonly dom: HTMLElement;
   private readonly editor: QuoteInlineEditor;
+  private readonly unsubscribe: (() => void) | undefined;
   private node: Node;
   private group = 0;
   private lastInput = 0;
@@ -23,9 +41,7 @@ export class BoundRichText {
     private readonly owner: EditorView,
     node: Node,
     private readonly getPos: () => number | undefined,
-    private readonly form: HTMLFormElement,
-    private readonly source: AttributeBindingControl,
-    key: string,
+    private readonly source: RichFieldPort,
     attribute: string,
     title: string,
   ) {
@@ -35,7 +51,7 @@ export class BoundRichText {
     const isButton = node.type.name === "core_button";
     const label = isCaption ? __("ImageDialog.Caption") : isButton ? __("Decorations.ButtonText") : title;
     this.dom.setAttribute("aria-label", label);
-    this.dom.dataset.npBoundField = key;
+    this.dom.dataset.npBoundField = source.key;
     this.dom.dataset.richtextEditable = "";
     this.dom.dataset.placeholder = isCaption ? __("VideoControls.AddCaption") :
       node.type.name === "core_paragraph" ? __("Decorations.TypeToChooseABlock") : label;
@@ -57,6 +73,7 @@ export class BoundRichText {
       allowFootnotes: false,
     });
     this.sync(node);
+    this.unsubscribe = source.subscribe?.(() => this.sync(this.node));
   }
 
   sync(node: Node): void {
@@ -73,6 +90,7 @@ export class BoundRichText {
   }
 
   destroy(): void {
+    this.unsubscribe?.();
     this.editor.destroy();
   }
 
@@ -111,7 +129,7 @@ export class BoundRichText {
   private write(previous: Node): void {
     const { doc, schema } = this.editor.view.state;
     const tr = this.owner.state.tr;
-    if (!stageBindingValue(tr, this.form, this.source, serializeInline(schema, doc.content)) || !tr.steps.length) {
+    if (!this.source.stage(tr, serializeInline(schema, doc.content)) || !tr.steps.length) {
       this.sync(this.node);
       return;
     }

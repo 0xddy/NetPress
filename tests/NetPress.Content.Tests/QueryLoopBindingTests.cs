@@ -46,6 +46,60 @@ public sealed class QueryLoopBindingTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 查询绑定字段的编辑数据仅在有权编辑该行的预览中出现()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(EventsSample)], cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var binding = BlockTree.Parse("""
+            {"v":1,"blocks":[{"type":"core/query","attrs":{"postType":"event","search":"QueryFieldProof"},"children":[
+              {"type":"core/post-template","children":[
+                {"type":"core/paragraph","attrs":{"text":"原文"},"bindings":{"text":{"source":"core/field","args":{"key":"venue"}}}}
+              ]}
+            ]}]}
+            """);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        async Task<Content> CreateAsync(string slug, string venue, long? authorId, BlockTree? body = null)
+        {
+            var saved = await store.SaveAsync(new ContentDraft(EventsSample.EventType)
+            {
+                Title = "QueryFieldProof " + slug,
+                Slug = slug,
+                Status = ContentStatus.Published,
+                AuthorId = authorId,
+                Body = body ?? BlockTree.Empty,
+                Fields = new Dictionary<string, JsonElement>
+                {
+                    ["starts_at"] = JsonSerializer.SerializeToElement("2030-05-01T12:00:00Z"),
+                    ["venue"] = JsonSerializer.SerializeToElement(venue),
+                },
+            }, Ct);
+            return Assert.IsType<Content>(saved.Content);
+        }
+        const string ownerVenue = "Owner <draft> \"text\"";
+        var own = await CreateAsync("owned-field", ownerVenue, users.Author.GetUserId(), binding);
+        var other = await CreateAsync("other-field", "Other venue", users.Admin.GetUserId());
+
+        var preview = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/render",
+            new { block = binding.Blocks[0], context = new { contentId = own.Id, contentType = EventsSample.EventType } },
+            users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        using var document = new HtmlParser().ParseDocument(ApiClient.Json(preview).GetProperty("html").GetString()!);
+        var owned = document.QuerySelector($".np-post-template > .post-{own.Id}")!;
+        var forbidden = document.QuerySelector($".np-post-template > .post-{other.Id}")!;
+        Assert.Equal("venue", owned.GetAttribute("data-np-query-field"));
+        Assert.Equal(ownerVenue, owned.GetAttribute("data-np-query-field-value"));
+        Assert.Null(owned.QuerySelector("draft"));
+        Assert.Contains("Other venue", forbidden.TextContent, StringComparison.Ordinal);
+        Assert.Null(forbidden.GetAttribute("data-np-query-field"));
+
+        var guest = (await site.SendAsync("/events/owned-field", Ct)).Body;
+        Assert.Contains("Other venue", guest, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-query-field", guest, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 首页查询循环列出分类最新三篇且段落绑到活动地点()
     {
         await using var factory = new SiteFactory();

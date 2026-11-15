@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
@@ -336,6 +337,7 @@ public sealed class PostTemplateBlock : BlockRenderer
         var terms = new PostTermsReadScope([.. items.Select(static item => item.Id).Distinct()]);
         var authors = new PostAuthorReadScope([.. items.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct()]);
         var avatars = new AvatarReadScope();
+        var fieldKey = PreviewFieldKey(context);
         foreach (var item in items)
         {
             context.AddCacheTag("content:" + item.Id.ToString(CultureInfo.InvariantCulture));
@@ -345,11 +347,44 @@ public sealed class PostTemplateBlock : BlockRenderer
             itemContext[PostAuthorReadScope.Key] = authors;
             itemContext[AvatarReadScope.Key] = avatars;
             var inner = await context.RenderChildrenAsync(itemContext).ConfigureAwait(false);
-            html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append("\">")
+            html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append('"');
+            if (fieldKey is not null)
+                await AppendPreviewFieldAsync(html, context, item, fieldKey).ConfigureAwait(false);
+            html.Append('>')
                 .Append(inner.Value).Append("</li>\n");
         }
 
         return new Html(html.Append("</ul>\n").ToString());
+    }
+
+    private static string? PreviewFieldKey(BlockRenderContext context) =>
+        context.Options.Preview &&
+        context.Block.Children is [{ Type: "core/paragraph" or "core/heading", Bindings: { } bindings }] &&
+        bindings.GetValueOrDefault("text") is { Source: BlockBindingSources.Field } binding ? binding.Arg("key") : null;
+
+    private static async ValueTask AppendPreviewFieldAsync(StringBuilder html, BlockRenderContext context, Content item, string key)
+    {
+        // 绑定仍按渲染上下文解析；只有可编辑该结果的作者才得到画布输入所需的原文。
+        var services = context.Services;
+        var field = services.GetService<IContentTypeRegistry>()?.Find(item.Type)?.Field(key);
+        if (field?.Type is not (FieldTypes.Text or FieldTypes.Textarea or FieldTypes.RichText) ||
+            services.GetService<ICurrentUser>() is not { IsAuthenticated: true } user ||
+            services.GetService<IContentAuthorizer>() is not { } authorizer ||
+            !await authorizer.CanAsync(user.Principal, ContentOperation.Edit, item, context.CancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        html.Append(" data-np-query-field=\"").Append(Html.Escape(key))
+            .Append("\" data-np-query-field-type=\"").Append(Html.Escape(item.Type))
+            .Append("\" data-np-query-field-version=\"").Append(item.Version.ToString(CultureInfo.InvariantCulture))
+            .Append("\" data-np-query-field-label=\"").Append(Html.Escape(PostData.Translator(services)[field.Label].Value)).Append('"');
+        if (field.Type == FieldTypes.Textarea)
+            html.Append(" data-np-query-field-multiline=\"true\"");
+        if (field.Type == FieldTypes.RichText)
+            html.Append(" data-np-query-field-richtext=\"true\"");
+        if (item.Fields.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String)
+            html.Append(" data-np-query-field-value=\"").Append(Html.Escape(value.GetString())).Append('"');
     }
 }
 
