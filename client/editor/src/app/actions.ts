@@ -9,7 +9,7 @@ import { isTemplatePartContentOnly } from "../canvas/editing-mode";
 import type { AppServices } from "./services";
 import { navigationOverlays } from "./navigation-overlays";
 import { navigationMenus } from "../navigation-menus";
-import { canReviewWorkspace } from "../../../site-workspace";
+import { canReviewWorkspace, openWorkspaceReview } from "../../../site-workspace";
 import { blockGlobals } from "./block-global";
 
 /** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
@@ -75,6 +75,7 @@ export function navigationOverlayNeedsReview(app: AppServices): boolean {
   const root = overlays.root;
   return root.post.isDirty() || overlays.linkedParts.size > 0 || navigationMenus(root.context).pending.length > 0 ||
     !!root.store.canvas.relatedDiscussions?.pending.length ||
+    !!(root.workspace && root.store.canvas.queryFieldDrafts?.pending.length) ||
     !!root.siteIdentity?.pending.length || blockGlobals(root.store).pending ||
     overlays.pending.some((session) => session !== overlays.active);
 }
@@ -111,6 +112,11 @@ export async function saveNavigationOverlay(app: AppServices): Promise<boolean> 
 /** 相关文章的保存必须经过审阅；面板已占用保存协调器时由选项逐个执行。 */
 function reviewRelatedDiscussions(app: AppServices): boolean {
   const root = app.overlayRoot ?? app;
+  if (root.workspace && root.store.canvas.queryFieldDrafts?.pending.length && canReviewWorkspace() &&
+    !navigationOverlays(root).busy) {
+    openWorkspaceReview();
+    return true;
+  }
   const related = root.store.canvas.relatedDiscussions;
   if ((related?.busy || related?.pending.length) && !navigationOverlays(root).busy) {
     app.ui.set({ publishPanel: "save" });

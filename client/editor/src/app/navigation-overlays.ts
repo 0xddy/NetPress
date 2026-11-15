@@ -291,6 +291,7 @@ export class NavigationOverlays {
       const canvas = shared?.canvas ?? createCanvas(host, {
         ...(part ? { isIsolatedEditor: true, regionNavigation: true, partContentOnly: true } : {}),
         relatedDiscussions: this.root.store.canvas.relatedDiscussions,
+        queryFieldDrafts: this.root.workspace ? this.root.store.canvas.queryFieldDrafts : undefined,
         queryDiscussion: this.root.store.canvas.discussion,
         ...(this.root.siteIdentity ? { siteIdentity: this.root.siteIdentity } : {}),
         definitions: [...this.root.store.canvas.codec.definitions.values()],

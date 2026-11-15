@@ -151,7 +151,8 @@ export function startApp(
     post?.edit({ [field]: value });
     autosave.current?.markChanged();
   });
-  const { siteIdentity, relatedDiscussions } = workspace ? workspaceSiteServices(context) : {
+  const workspaceFeed = workspace ? workspaceSiteServices(context) : undefined;
+  const { siteIdentity, relatedDiscussions } = workspaceFeed ?? {
     siteIdentity: new SiteIdentityStore(context), relatedDiscussions: new RelatedDiscussions(context),
   };
   const discussionChanges = new EventTarget();
@@ -170,6 +171,7 @@ export function startApp(
         ? document.querySelector<HTMLFormElement>(data.metaBoxes.selector)
         : null,
     editQueryFields: !data.region && !workspace && !navigationDocument && data.type.name !== "navigation-overlay",
+    queryFieldDrafts: workspaceFeed?.queryFieldDrafts,
     featuredMediaId: () => (post ? post.current().featuredMediaId : record.featuredMediaId),
     setFeaturedMediaId: !data.region && data.type.supports.includes("featuredImage") ? id => {
       if (!post || canvas.view.isDestroyed || !canvas.view.editable) return;
@@ -433,8 +435,10 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   const globals = blockGlobals(store);
   const menus = navigationMenus(context);
   const related = store.canvas.relatedDiscussions;
+  const query = app.services.workspace ? workspaceSiteServices(context) : undefined;
   const subscriptions = [post.subscribe(notifyWorkspace), overlays.subscribe(notifyWorkspace), globals.subscribe(notifyWorkspace),
-    menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace)];
+    menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace),
+    query?.queryFieldDrafts.subscribeAll(notifyWorkspace)];
   const saveContent = async () => {
     const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
     if (!result.ok && result.message) throw new Error(result.message);
@@ -477,13 +481,20 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
       dirty: () => menus.pending.includes(menu),
       async save() { await menus.save(menu); return true; },
     });
-    for (const item of related?.pending ?? []) changes.push({
-      key: entityKey(context, `discussion:${item.key}`),
-      label: __("Rows.Discussion"),
-      title: () => item.owner.title,
-      dirty: () => related!.pending.some((draft) => draft.key === item.key),
-      async save() { await related!.save([item.key]); return true; },
-    });
+    const fieldChanges = query?.queryFields.changes() ?? [];
+    changes.push(...fieldChanges);
+    const combined = new Set(fieldChanges.map((change) => change.key));
+    for (const item of related?.pending ?? []) {
+      const relatedKey = entityKey(context, `discussion:${item.key}`);
+      if (combined.has(relatedKey)) continue;
+      changes.push({
+        key: relatedKey,
+        label: __("Rows.Discussion"),
+        title: () => item.owner.title,
+        dirty: () => related!.pending.some((draft) => draft.key === item.key),
+        async save() { await related!.save([item.key]); return true; },
+      });
+    }
     if (globals.pending) changes.push({
       key: `${key}:global-styles`,
       label: __("SiteChanges.GlobalStyles"),
@@ -504,7 +515,8 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
   const editor = {
     app,
     pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || overlays.linkedParts.size > 0 || globals.pending ||
-      overlays.hasLinkedHistory || menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length,
+      overlays.hasLinkedHistory || menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length ||
+      !!query?.queryFieldDrafts.pending.length,
     destroy() {
       if (destroyed) return;
       destroyed = true;

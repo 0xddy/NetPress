@@ -366,8 +366,9 @@ public sealed class PostTemplateBlock : BlockRenderer
     {
         // 绑定仍按渲染上下文解析；只有可编辑该结果的作者才得到画布输入所需的原文。
         var services = context.Services;
-        var field = services.GetService<IContentTypeRegistry>()?.Find(item.Type)?.Field(key);
-        if (field?.Type is not (FieldTypes.Text or FieldTypes.Textarea or FieldTypes.RichText) ||
+        var definition = services.GetService<IContentTypeRegistry>()?.Find(item.Type);
+        var field = definition?.Field(key);
+        if (definition is null || field?.Type is not (FieldTypes.Text or FieldTypes.Textarea or FieldTypes.RichText) ||
             services.GetService<ICurrentUser>() is not { IsAuthenticated: true } user ||
             services.GetService<IContentAuthorizer>() is not { } authorizer ||
             !await authorizer.CanAsync(user.Principal, ContentOperation.Edit, item, context.CancellationToken).ConfigureAwait(false))
@@ -375,10 +376,13 @@ public sealed class PostTemplateBlock : BlockRenderer
             return;
         }
 
+        var translator = PostData.Translator(services);
         html.Append(" data-np-query-field=\"").Append(Html.Escape(key))
             .Append("\" data-np-query-field-type=\"").Append(Html.Escape(item.Type))
+            .Append("\" data-np-query-field-owner-title=\"").Append(Html.Escape(item.Title))
+            .Append("\" data-np-query-field-type-label=\"").Append(Html.Escape(translator[definition.Label].Value))
             .Append("\" data-np-query-field-version=\"").Append(item.Version.ToString(CultureInfo.InvariantCulture))
-            .Append("\" data-np-query-field-label=\"").Append(Html.Escape(PostData.Translator(services)[field.Label].Value)).Append('"');
+            .Append("\" data-np-query-field-label=\"").Append(Html.Escape(translator[field.Label].Value)).Append('"');
         if (field.Type == FieldTypes.Textarea)
             html.Append(" data-np-query-field-multiline=\"true\"");
         if (field.Type == FieldTypes.RichText)

@@ -122,6 +122,16 @@ export class RelatedDiscussions {
     });
   }
 
+  /** 组合保存字段时，用同一响应推进讨论开关的并发基线。 */
+  acceptWorkspaceSave(key: string, saved: { version: number; commentsOpen: boolean }, submitted?: boolean) {
+    const entry = this.entries.get(key);
+    if (!entry || saved.version < entry.owner.version) return;
+    const retain = entry.open !== (submitted ?? entry.owner.commentsOpen);
+    this.accept(entry, saved);
+    if (!retain) entry.open = saved.commentsOpen;
+    this.notify();
+  }
+
   dispose() {
     this.controller.abort();
     this.listeners.clear();

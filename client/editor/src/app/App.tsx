@@ -181,7 +181,8 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
 
   const hasUnsavedChanges = () => services.post.isDirty() || blockGlobals(services.store).pending ||
     !!overlays.pending.length || !!menus.pending.length || !!services.siteIdentity?.pending.length ||
-    !!services.store.canvas.relatedDiscussions?.pending.length || related.hasUnsavedChanges();
+    !!services.store.canvas.relatedDiscussions?.pending.length ||
+    !!(services.workspace && services.store.canvas.queryFieldDrafts?.pending.length) || related.hasUnsavedChanges();
 
   // 有没存的改动时离开页面先问（同 WP 的 UnsavedChangesWarning）
   useEffect(() => {

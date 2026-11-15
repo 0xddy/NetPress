@@ -741,6 +741,7 @@ function queryFieldTarget(item: HTMLElement): QueryFieldTarget | undefined {
     !Number.isSafeInteger(version) || version < 0) return;
   return {
     id, version, type: data.npQueryFieldType, name: data.npQueryField,
+    title: data.npQueryFieldOwnerTitle ?? "", typeLabel: data.npQueryFieldTypeLabel || data.npQueryFieldType,
     label: data.npQueryFieldLabel || data.npQueryField,
     multiline: data.npQueryFieldMultiline === "true",
     richText: data.npQueryFieldRichtext === "true",

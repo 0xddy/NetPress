@@ -8,6 +8,7 @@ import type { TemplatePartPreviews } from "../canvas/views/types";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
 import { materializeHooks } from "../canvas/hooked";
 import { isFieldEditOnly } from "../bindings/field-edits";
+import { QueryFieldDrafts } from "../bindings/query-field-drafts";
 import type { MountContext } from "../context";
 import { createPluginSupport } from "../main";
 import { createMediaService } from "../media/service";
@@ -20,6 +21,7 @@ import { createAnnouncer } from "../ui/announce";
 import type { RegionInfo, TemplatePartInfo } from "./data";
 import type { NavigationOverlays, TemplatePartRecord } from "./navigation-overlays";
 import type { SaveOutcome } from "./post";
+import { WorkspaceQueryFields } from "./workspace-query-fields";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
 type Workspace = ReturnType<typeof siteWorkspace>;
@@ -27,6 +29,8 @@ const documents = new WeakMap<Workspace, Map<string, WorkspaceTemplatePart>>();
 interface WorkspaceSiteServices {
   readonly siteIdentity: SiteIdentityStore;
   readonly relatedDiscussions: RelatedDiscussions;
+  readonly queryFieldDrafts: QueryFieldDrafts;
+  readonly queryFields: WorkspaceQueryFields;
 }
 const services = new WeakMap<Workspace, Map<string, WorkspaceSiteServices>>();
 const scope = (context: MountContext) => JSON.stringify([context.apiBase, context.user.id]);
@@ -47,7 +51,12 @@ export function workspaceSiteServices(context: MountContext): WorkspaceSiteServi
   const id = scope(context);
   let store = stores.get(id);
   if (!store) {
-    store = { siteIdentity: new SiteIdentityStore(context), relatedDiscussions: new RelatedDiscussions(context) };
+    const relatedDiscussions = new RelatedDiscussions(context);
+    const queryFieldDrafts = new QueryFieldDrafts();
+    store = {
+      siteIdentity: new SiteIdentityStore(context), relatedDiscussions, queryFieldDrafts,
+      queryFields: new WorkspaceQueryFields(context, queryFieldDrafts, relatedDiscussions),
+    };
     stores.set(id, store);
   }
   return store;

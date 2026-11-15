@@ -131,6 +131,7 @@ export interface CanvasOptions {
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly editQueryFields?: boolean;
+  readonly queryFieldDrafts?: QueryFieldDrafts | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
   readonly setFeaturedMediaId?: ((id: number | null) => void) | undefined;
   /** 区块定义（第 2 周起来自 GET /blocks）。 */
@@ -169,6 +170,7 @@ export interface Canvas {
   readonly postText?: PostTextEditor | undefined;
   readonly discussion?: PostDiscussionEditor | undefined;
   readonly relatedDiscussions?: RelatedDiscussions | undefined;
+  readonly queryFieldDrafts?: QueryFieldDrafts | undefined;
   readonly bindingForm?: HTMLFormElement | null | undefined;
   readonly siteIdentity?: SiteIdentityStore | undefined;
   readonly featuredMediaId?: (() => number | null) | undefined;
@@ -500,7 +502,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
   const patterns = options.patterns ?? nullPatternService;
   const announce = options.announce ?? (() => {});
   const events = new EventTarget();
-  const queryFieldDrafts = options.editQueryFields ? new QueryFieldDrafts() : undefined;
+  const queryFieldDrafts = options.queryFieldDrafts ?? (options.editQueryFields ? new QueryFieldDrafts() : undefined);
   const mirrors = new Set<CanvasMirror>();
   const makeNodeViews = (viewEvents: EventTarget) => createNodeViews(
     {
@@ -660,6 +662,7 @@ export function createCanvas(element: HTMLElement, options: CanvasOptions): Canv
     featuredMediaId: options.featuredMediaId,
     setFeaturedMediaId: options.setFeaturedMediaId,
     relatedDiscussions: options.relatedDiscussions,
+    queryFieldDrafts,
     schema,
     codec,
     slash,
