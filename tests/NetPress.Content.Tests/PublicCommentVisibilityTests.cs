@@ -177,6 +177,23 @@ public sealed class PublicCommentVisibilityTests
         CheckPage(await List("?page=2147483647&pageSize=500"), publicComments.Count, []);
         await CheckEditorNotesAsync(site, users, contents, publicComments);
 
+        // 审核列表继续按审核能力读取。访客树必须有文章权限或已经解锁密码。
+        await using (var scope = site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Subscriber, [Capabilities.CommentsModerate], Ct);
+        }
+        var privateTree = $"/api/v1/content/post/{contents[2].Id}/comments";
+        var protectedTree = $"/api/v1/content/post/{contents[5].Id}/comments";
+        await Status(privateTree, StatusCodes.Status404NotFound, users.Subscriber);
+        await Status(protectedTree, StatusCodes.Status404NotFound, users.Subscriber);
+        await Status(protectedTree, StatusCodes.Status200OK, users.Editor);
+        var unlockedTree = await ApiClient.GetAsync(site, protectedTree, users.Subscriber, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, unlockedTree.StatusCode);
+        Assert.Equal("private, no-store", unlockedTree.Headers.CacheControl.ToString());
+        Assert.Contains("protected bodyneedle", unlockedTree.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("pending-protected", unlockedTree.Body, StringComparison.Ordinal);
+        await Status($"/api/v1/comments/{pending[5].Id}", StatusCodes.Status200OK, users.Subscriber);
+
         async Task<JsonElement> List(string query, ClaimsPrincipal? user = null)
         {
             var response = await ApiClient.GetAsync(site, "/api/v1/comments" + query, user, cancellationToken: Ct);

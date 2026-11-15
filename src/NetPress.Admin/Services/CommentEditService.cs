@@ -286,7 +286,7 @@ public sealed partial class CommentEditService(
 
         var content = await contents.GetAsync(comment.ContentId, cancellationToken);
         var type = content is null ? null : types.Find(content.Type);
-        var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
+        var contentUrl = await ViewUrlAsync(content, type, principal, cancellationToken);
         var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
         var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
         var key = comment.Id.ToString(CultureInfo.InvariantCulture);
@@ -523,7 +523,7 @@ public sealed partial class CommentEditService(
         var content = await contents.GetAsync(comment.ContentId, cancellationToken);
         var type = content is null ? null : types.Find(content.Type);
         // 同 get_comment_link()：完整网址
-        var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
+        var contentUrl = await ViewUrlAsync(content, type, principal, cancellationToken);
         var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
         var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
         var depth = await ThreadDepthAsync(cancellationToken);
@@ -545,6 +545,10 @@ public sealed partial class CommentEditService(
             FieldErrors = fieldErrors,
         };
     }
+
+    private async Task<string?> ViewUrlAsync(Content? content, ContentTypeDefinition? type, ClaimsPrincipal principal, CancellationToken cancellationToken) =>
+        content is not null && await CommentContentAccess.CanViewAsync(content, type, principal, authorizer, cancellationToken) &&
+        permalinks.PermalinkFor(content) is { } path ? site.Current.Url.TrimEnd('/') + path : null;
 
     /// <summary>
     /// 「上级评论」的候选（照 edit-form-comment.php）：同一篇内容下按时间取最近 100 条再按先后排，已批准的评论只列已批准的，待审 / 垃圾的另列待审的；

@@ -222,9 +222,12 @@ public static class CommentEndpoints
     {
         var moderator = await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken);
         var content = moderator ? await contents.GetAsync(id, cancellationToken) : null;
-        // 附件和私密内容的公开讨论树仍须通过对应页面的读取授权。
-        if (!moderator || content?.Status == ContentStatus.Private || content?.Type == MediaContentType.Name)
+        // 单篇讨论树的私密、附件和密码限制不因评论审核权限而解除。
+        if (!moderator || content?.Status == ContentStatus.Private || content?.Type == MediaContentType.Name ||
+            content?.IsProtected == true && !await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+        {
             content = await ReadableContentAsync(http, contents, types, authorizer, id, cancellationToken);
+        }
         if (content is null || content.Type != type || content.Status is not (ContentStatus.Published or ContentStatus.Private))
         {
             return ReadNotFound(http, "BlockPreviewContext.ContentDoesNotExist", id);

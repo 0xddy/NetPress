@@ -207,7 +207,7 @@ public sealed record CommentListModel
 /// 组装评论审核页：状态标签页计数（每个状态各取一次总数）、按内容与关键词筛选、作者（登录用户 / 访客）、所属内容标题与前台地址、
 /// 按视图与状态给出 WordPress 那样的行操作与批量操作。动作端点就地完成时也用它算计数、重画一行。请求作用域。
 /// </summary>
-public sealed partial class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks, IStringLocalizer translator)
+public sealed partial class CommentListService(ICommentStore comments, IContentStore contents, IContentTypeRegistry types, IUserDirectory users, IPermalinkRouter permalinks, IStringLocalizer translator, ICurrentUser currentUser, IContentAuthorizer authorizer)
 {
     /// <summary>正文超过这么多字符就折叠成两行。</summary>
     private const int ClampLength = 140;
@@ -570,12 +570,18 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
             }
         }
 
-        var posts = new Dictionary<long, Content>();
+        var posts = new Dictionary<long, (Content? Content, string? Edit, string? View)>();
+        var principal = currentUser.Principal;
         foreach (var post in items.Select(static c => c.ContentId).Distinct())
         {
             if (await contents.GetAsync(post, cancellationToken) is { } content)
             {
-                posts[content.Id] = content;
+                var type = types.Find(content.Type);
+                var edit = type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken)
+                    ? AdminPaths.ContentEdit(content.Type, content.Id) : null;
+                var viewUrl = await CommentContentAccess.CanViewAsync(content, type, principal, authorizer, cancellationToken)
+                    ? permalinks.PermalinkFor(content) : null;
+                posts[content.Id] = (content, edit, viewUrl);
             }
         }
 
@@ -593,11 +599,9 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
         {
             var key = comment.Id.ToString(CultureInfo.InvariantCulture);
             var author = comment.UserId is { } userId && authors.TryGetValue(userId, out var user) ? user : null;
-            var content = posts.GetValueOrDefault(comment.ContentId);
-            var type = content is null ? null : types.Find(content.Type);
+            var (content, contentEditUrl, contentUrl) = posts.GetValueOrDefault(comment.ContentId);
             var clamped = comment.Body.Length > ClampLength && full != comment.Id;
             var tally = tallies.GetValueOrDefault(comment.ContentId);
-            var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true ? null : permalinks.PermalinkFor(content);
             var inline = comment.Status is not CommentStatus.Spam and not CommentStatus.Trashed;
             var website = comment.UserId is null ? comment.AuthorUrl : author?.Website;
             var parent = comment.ParentId is { } parentId ? parents.GetValueOrDefault(parentId) : null;
@@ -620,7 +624,7 @@ public sealed partial class CommentListService(ICommentStore comments, IContentS
                 ReplyToUrl = parent is not null && contentUrl is not null ? contentUrl + "#comment-" + parent.Id.ToString(CultureInfo.InvariantCulture) : null,
                 EditUrl = inline ? AdminPaths.CommentEdit(comment.Id) : null,
                 ContentTitle = content is null ? null : string.IsNullOrEmpty(content.Title) ? translator["CommentEdit.NoTitle"].Value : content.Title,
-                ContentEditUrl = content is null || type is null || !type.ShowInAdmin ? null : AdminPaths.ContentEdit(content.Type, content.Id),
+                ContentEditUrl = contentEditUrl,
                 ContentUrl = contentUrl,
                 ContentFilterUrl = query.With("content", comment.ContentId.ToString(CultureInfo.InvariantCulture)),
                 Clamped = clamped,

@@ -3950,15 +3950,15 @@ msgstr ""
 msgid "CommentAction.YouCannotReplyToACommentOnADraftPost"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:613
+#: src/NetPress.Admin/Services/CommentEditService.cs:617
 msgid "CommentEdit.ACommentCannotBeAReplyToItself"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:631
+#: src/NetPress.Admin/Services/CommentEditService.cs:635
 msgid "CommentEdit.ACommentCannotBeAReplyToOneOfIts"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:686
+#: src/NetPress.Admin/Services/CommentEditService.cs:690
 msgid "CommentEdit.Anonymous"
 msgstr ""
 
@@ -4015,7 +4015,7 @@ msgstr ""
 msgid "CommentEdit.InResponseTo"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentEditService.cs:620
+#: src/NetPress.Admin/Services/CommentEditService.cs:624
 msgid "CommentEdit.InvalidParentComment"
 msgstr ""
 
@@ -4033,7 +4033,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentEditService.cs:316
 #: src/NetPress.Admin/Services/CommentEditService.cs:536
 #: src/NetPress.Admin/Services/CommentListService.cs:369
-#: src/NetPress.Admin/Services/CommentListService.cs:622
+#: src/NetPress.Admin/Services/CommentListService.cs:626
 msgid "CommentEdit.NoTitle"
 msgstr ""
 
@@ -4156,7 +4156,7 @@ msgstr ""
 msgid "CommentList.CommentsRestoredFromTheTrash"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentListService.cs:680
+#: src/NetPress.Admin/Services/CommentListService.cs:684
 msgid "CommentList.DeleteThisCommentPermanently"
 msgstr ""
 
@@ -4190,7 +4190,7 @@ msgid "CommentList.NoNameGiven"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentListService.cs:482
-#: src/NetPress.Admin/Services/CommentListService.cs:671
+#: src/NetPress.Admin/Services/CommentListService.cs:675
 msgid "CommentList.NotSpam"
 msgstr ""
 
@@ -4207,11 +4207,11 @@ msgstr ""
 msgid "CommentList.ReplyToComment"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentListService.cs:671
+#: src/NetPress.Admin/Services/CommentListService.cs:675
 msgid "CommentList.RestoreThisCommentFromTheSpam"
 msgstr ""
 
-#: src/NetPress.Admin/Services/CommentListService.cs:676
+#: src/NetPress.Admin/Services/CommentListService.cs:680
 msgid "CommentList.RestoreThisCommentFromTheTrash"
 msgstr ""
 
@@ -4260,7 +4260,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Services/CommentListService.cs:253
 #: src/NetPress.Admin/Services/CommentListService.cs:486
-#: src/NetPress.Admin/Services/CommentListService.cs:680
+#: src/NetPress.Admin/Services/CommentListService.cs:684
 msgid "CommentList.TheRepliesAreDeletedAlongWithIt"
 msgstr ""
 
@@ -6906,14 +6906,14 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:272
 #: src/NetPress.Admin/Services/CommentListService.cs:468
-#: src/NetPress.Admin/Services/CommentListService.cs:653
-#: src/NetPress.Admin/Services/CommentListService.cs:662
+#: src/NetPress.Admin/Services/CommentListService.cs:657
+#: src/NetPress.Admin/Services/CommentListService.cs:666
 msgid "Dashboard.Approve"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:272
-#: src/NetPress.Admin/Services/CommentListService.cs:653
-#: src/NetPress.Admin/Services/CommentListService.cs:662
+#: src/NetPress.Admin/Services/CommentListService.cs:657
+#: src/NetPress.Admin/Services/CommentListService.cs:666
 msgid "Dashboard.ApproveThisComment"
 msgstr ""
 
@@ -6988,17 +6988,17 @@ msgid "Dashboard.MMMDYyyy"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:276
-#: src/NetPress.Admin/Services/CommentListService.cs:667
+#: src/NetPress.Admin/Services/CommentListService.cs:671
 msgid "Dashboard.MarkAsSpam"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:276
-#: src/NetPress.Admin/Services/CommentListService.cs:667
+#: src/NetPress.Admin/Services/CommentListService.cs:671
 msgid "Dashboard.MarkThisCommentAsSpam"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:277
-#: src/NetPress.Admin/Services/CommentListService.cs:681
+#: src/NetPress.Admin/Services/CommentListService.cs:685
 msgid "Dashboard.MoveThisCommentToTheTrash"
 msgstr ""
 
@@ -7118,14 +7118,14 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:273
 #: src/NetPress.Admin/Services/CommentListService.cs:463
-#: src/NetPress.Admin/Services/CommentListService.cs:654
 #: src/NetPress.Admin/Services/CommentListService.cs:658
+#: src/NetPress.Admin/Services/CommentListService.cs:662
 msgid "Dashboard.Unapprove"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:273
-#: src/NetPress.Admin/Services/CommentListService.cs:654
 #: src/NetPress.Admin/Services/CommentListService.cs:658
+#: src/NetPress.Admin/Services/CommentListService.cs:662
 msgid "Dashboard.UnapproveThisComment"
 msgstr ""
 
@@ -7782,7 +7782,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:311
 #: src/NetPress.Admin/Services/AuditListService.cs:131
 #: src/NetPress.Admin/Services/CommentListService.cs:478
-#: src/NetPress.Admin/Services/CommentListService.cs:676
+#: src/NetPress.Admin/Services/CommentListService.cs:680
 #: src/NetPress.Admin/Services/ContentListService.cs:434
 msgid "DiagnosticsPage.Restore"
 msgstr ""
@@ -14454,7 +14454,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:328
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:70
 #: src/NetPress.Admin/Services/CommentListService.cs:486
-#: src/NetPress.Admin/Services/CommentListService.cs:680
+#: src/NetPress.Admin/Services/CommentListService.cs:684
 #: src/NetPress.Admin/Services/ContentListService.cs:435
 msgid "Mediapicker.DeletePermanently"
 msgstr ""
@@ -18992,7 +18992,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:277
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:338
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:90
-#: src/NetPress.Admin/Services/CommentListService.cs:681
+#: src/NetPress.Admin/Services/CommentListService.cs:685
 #: src/NetPress.Admin/Services/ContentListService.cs:449
 msgid "PostSummary.MoveToTrash"
 msgstr ""
