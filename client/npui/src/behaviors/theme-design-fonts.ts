@@ -1,4 +1,5 @@
 import { changeStyleScreen } from "./site-style-motion";
+import { effectivePresetId } from "./theme-design-presets";
 
 interface Face {
   id: string;
@@ -29,6 +30,13 @@ const endpoint = "/api/v1/admin/theme-fonts";
 const bundled = new Map([
   ["manrope", { stack: '"NP TT5 Manrope", sans-serif', weight: 200, maxWeight: 800 }],
   ["fira-code", { stack: '"NP TT5 Fira Code", monospace', weight: 300, maxWeight: 700 }],
+  ["fira-sans", { stack: '"NP TT5 Fira Sans", sans-serif', weight: 400, maxWeight: 400 }],
+  ["beiruti", { stack: '"NP TT5 Beiruti", sans-serif', weight: 200, maxWeight: 900 }],
+  ["literata", { stack: '"NP TT5 Literata", serif', weight: 400, maxWeight: 400 }],
+  ["platypi", { stack: '"NP TT5 Platypi", serif', weight: 300, maxWeight: 800 }],
+  ["roboto-slab", { stack: '"NP TT5 Roboto Slab", serif', weight: 100, maxWeight: 900 }],
+  ["vollkorn", { stack: '"NP TT5 Vollkorn", serif', weight: 400, maxWeight: 900 }],
+  ["ysabeau-office", { stack: '"NP TT5 Ysabeau Office", sans-serif', weight: 100, maxWeight: 900 }],
 ]);
 const initialised = new WeakSet<HTMLFormElement>();
 
@@ -56,15 +64,14 @@ export function initThemeFonts(form: HTMLFormElement): void {
   const scroll = find("scroll");
   const themeStyles = json(root.dataset["themeStyles"]);
   const parentStyles = json(root.dataset["parentStyles"]);
-  const variationStyles = new Map([...root.querySelectorAll<HTMLElement>("[data-font-variation]")]
-    .map((entry) => [entry.dataset["fontVariation"], json(entry.dataset["styles"])]));
+  const variations = new Map([...root.querySelectorAll<HTMLElement>("[data-font-variation]")].map((entry) => [
+    entry.dataset["fontVariation"], { styles: json(entry.dataset["styles"]), settings: json(entry.dataset["settings"]) },
+  ]));
+  const layeredPresets = Boolean(form.querySelector('input[name="stylePresetPatch"]'));
+  const hasBundledFonts = Boolean(root.querySelector("[data-theme-font][data-bundled]"));
   const themeFamilies: Family[] = [...root.querySelectorAll<HTMLElement>("[data-theme-font]")].map((entry) => {
     const slug = entry.dataset["themeFont"]!;
-    const label = entry.dataset["label"] || slug;
-    const preview = bundled.get(entry.dataset["bundled"] ?? "");
-    const face = { id: slug, slug, family: label, style: "normal", weight: 400, maxWeight: 400, url: "" };
-    return { slug, label, stack: preview?.stack ?? entry.dataset["stack"] ?? "", theme: true,
-      faces: [{ ...face, weight: preview?.weight ?? face.weight, maxWeight: preview?.maxWeight ?? face.maxWeight }] };
+    return themeFamily(slug, entry.dataset["label"] || slug, entry.dataset["stack"] ?? "", Boolean(entry.dataset["bundled"]));
   });
   const installed = new Map<string, Face>();
   const previews = new Map<string, FontFace>();
@@ -107,8 +114,21 @@ export function initThemeFonts(form: HTMLFormElement): void {
     return family.theme ? !state.disabled.has(family.slug) : state.active.has(canonical(face.id));
   }
 
-  function activeFamilies(state: Activation): Family[] {
-    return families().filter((family) => family.faces.some((face) => enabled(family, face, state)));
+  function activeFamilies(state: Activation, settings?: Json): Family[] {
+    const available = families();
+    if (layeredPresets && settings) {
+      const typography = record(settings["typography"]);
+      const slugs = new Set(available.map((family) => family.slug));
+      for (const definition of array(typography["fontFamilies"])) {
+        const { slug, name, fontFamily, value } = record(definition);
+        const stack = fontFamily ?? value;
+        if (typeof slug !== "string" || typeof stack !== "string" || slugs.has(slug)) continue;
+        available.push(themeFamily(slug, typeof name === "string" ? name : slug, stack, hasBundledFonts));
+        slugs.add(slug);
+      }
+      available.sort((a, b) => a.label.localeCompare(b.label));
+    }
+    return available.filter((family) => family.faces.some((face) => enabled(family, face, state)));
   }
 
   function setFace(family: Family, face: Face, value: boolean): void {
@@ -125,30 +145,35 @@ export function initThemeFonts(form: HTMLFormElement): void {
       ? find("heading-levels").querySelector<HTMLInputElement>("input:checked")?.value ?? element : element;
   }
 
-  function defaultFont(target: string): string {
-    const variation = form.querySelector<HTMLInputElement>('input[name="variation"]:checked')?.value;
-    return fontValue(variationStyles.get(variation) ?? {}, target) ||
+  function activeVariation() {
+    return variations.get(effectivePresetId(form, "typography"));
+  }
+
+  function defaultFont(target: string, styles = activeVariation()?.styles): string {
+    return (styles && fontValue(styles, target)) ||
       fontValue(themeStyles, target) || fontValue(parentStyles, target);
   }
 
-  function valueFor(target: string): string {
+  function valueFor(target: string, styles: Json): string {
     const assignment = json(patch.value)[target];
-    return typeof assignment === "string" ? assignment || defaultFont(target) :
-      fontValue(draftStyles, target) || defaultFont(target);
+    return typeof assignment === "string" ? assignment || defaultFont(target, styles) :
+      fontValue(draftStyles, target) || defaultFont(target, styles);
   }
 
   function renderChoice(): void {
-    const active = activeFamilies(draft);
+    const variation = activeVariation();
+    const styles = variation?.styles ?? {};
+    const active = activeFamilies(draft, variation?.settings);
     const target = currentTarget();
     for (const sample of root.querySelectorAll<HTMLElement>("[data-font-sample], [data-fonts-element-sample]")) {
       const name = sample.dataset["fontSample"] ?? target;
-      const value = valueFor(name);
+      const value = valueFor(name, styles);
       const family = active.find((entry) => entry.slug === value);
       sample.style.fontFamily = family?.stack ?? "";
       sample.dataset["target"] = name;
     }
     if (!target) return;
-    const value = valueFor(target);
+    const value = valueFor(target, styles);
     choice.replaceChildren(new Option(choice.dataset["default"] ?? "", ""),
       ...active.map((entry) => new Option(entry.label, entry.slug)));
     if (value && !active.some((entry) => entry.slug === value)) {
@@ -420,7 +445,7 @@ export function initThemeFonts(form: HTMLFormElement): void {
   }
 
   function usedByDraft(state: Activation): boolean {
-    const available = new Set(activeFamilies(state).map((family) => family.slug));
+    const available = new Set(activeFamilies(state, activeVariation()?.settings).map((family) => family.slug));
     return Object.values(json(patch.value)).some((value) =>
       typeof value === "string" && value !== "" && !available.has(value));
   }
@@ -701,6 +726,14 @@ export function initThemeFonts(form: HTMLFormElement): void {
 
   renderSummary();
   void load();
+}
+
+function themeFamily(slug: string, label: string, stack: string, useBundled: boolean): Family {
+  const preview = useBundled ? bundled.get(slug) : undefined;
+  const face = {
+    id: slug, slug, family: label, style: "normal", weight: preview?.weight ?? 400, maxWeight: preview?.maxWeight ?? 400, url: "",
+  };
+  return { slug, label, stack: preview?.stack ?? stack, theme: true, faces: [face] };
 }
 
 function record(value: unknown): Json {

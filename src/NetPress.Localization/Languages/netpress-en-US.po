@@ -27229,6 +27229,18 @@ msgstr "Show the sidebar on posts"
 msgid "ThemeDesignVariations.Default"
 msgstr "Default"
 
+msgid "ThemeDesignVariations.BrowseDescription"
+msgstr "Choose a variation to change the look of the site."
+
+msgid "ThemeDesignVariations.TypographyDescription"
+msgstr "Available fonts, typographic styles, and the application of those styles."
+
+msgid "ThemeDesignVariations.ColorVariations"
+msgstr "Color Variations"
+
+msgid "ThemeDesignVariations.Typesets"
+msgstr "Typesets"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:22
 msgid "ThemeDesign.AddShadow"
 msgstr "Add shadow"

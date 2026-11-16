@@ -576,6 +576,95 @@ public sealed partial class SiteStyleToolsTests
         }
     }
 
+    [Fact]
+    public async Task 整套风格配色和排版可组合发布并单独恢复默认配色()
+    {
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        const string full = "global-01-evening";
+        const string color = "colors-02-noon";
+        const string typography = "typography-typography-preset-2";
+        using var existing = JsonDocument.Parse("""
+            {"settings":{"layout":{"contentSize":"511px"}},
+             "styles":{"spacing":{"blockGap":"37px"},"css":"body{--w231-css:1}",
+                       "blocks":{"core/paragraph":{"css":"--w231-paragraph:1;"}}}}
+            """);
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            Assert.False((await store.SaveAsync(Theme, new ThemeSettings { Styles = existing.RootElement }, Ct)).Vetoed);
+        }
+
+        var editor = await site.GetAsync(DesignPath + "?section=variations", site.Admin, Ct);
+        var (token, headers) = DesignAntiforgery(editor);
+        var version = ReadVersion(editor);
+        var patch = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["full"] = "1",
+            ["color"] = color,
+            ["typography"] = typography,
+        });
+        (string Name, string Value)[] selection = [("variation", full), ("stylePresetPatch", patch), ("styleFontPatch", """{"link":"vollkorn"}""")];
+        var preview = await site.FormAsync(PreviewPath, DesignFields(token, version, [.. selection, ("target", "home")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        AssertCombined(preview.Body, preview.Body);
+        Assert.DoesNotContain("--np-layout-content:511px", preview.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("--np-style-block-gap:37px", preview.Body, StringComparison.Ordinal);
+
+        AssertSaved(await site.FormAsync(DesignPath, DesignFields(token, version, selection), site.Admin, headers, Ct));
+        var published = await VisitorCss();
+        AssertCombined(published.Tokens, published.Css);
+        var updated = await site.GetAsync(DesignPath + "?section=variations", site.Admin, Ct);
+        var updatedVersion = ReadVersion(updated);
+        var book = await site.FormAsync(PreviewPath, DesignFields(token, updatedVersion,
+            [("variation", full), ("stylePresetPatch", """{"color":"colors-08-midnight"}"""), ("target", "book")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, book.StatusCode);
+        using (var bookDocument = new HtmlParser().ParseDocument(book.Body))
+        {
+            var duotone = Assert.Single(bookDocument.QuerySelectorAll("[data-np-style-book-group='color'] > [data-np-style-book-color-card='duotones']"));
+            Assert.Equal(["#4433A6", "#79F3B1"], duotone.QuerySelectorAll("[data-np-style-book-swatch]").Select(swatch => swatch.GetAttribute("data-np-style-book-swatch")));
+        }
+        AssertSaved(await site.FormAsync(DesignPath, DesignFields(token, updatedVersion,
+            [("variation", full), ("stylePresetPatch", """{"color":""}""")]), site.Admin, headers, Ct));
+        var restored = await VisitorCss();
+        Assert.Contains("--np-color-base:#FFFFFF", restored.Tokens, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("font-family:var(--np-font-family-fira-code)", restored.Css, StringComparison.Ordinal);
+        Assert.Contains("body{--w231-css:1}", restored.Css, StringComparison.Ordinal);
+
+        await using var savedScope = site.Site.CreateScope();
+        var saved = await savedScope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(Theme, Ct);
+        Assert.Equal(full, saved.Variation);
+        var choices = saved.Styles!.Value.GetProperty("presetVariations");
+        Assert.Equal("", choices.GetProperty("color").GetString());
+        Assert.Equal(typography, choices.GetProperty("typography").GetString());
+
+        static string ReadVersion(TestResponse response)
+        {
+            using var document = new HtmlParser().ParseDocument(response.Body);
+            return Assert.Single(document.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value")!;
+        }
+
+        async Task<(string Tokens, string Css)> VisitorCss()
+        {
+            var visitor = await site.GetAsync("/", cancellationToken: Ct);
+            using var document = new HtmlParser().ParseDocument(visitor.Body);
+            var tokens = Assert.Single(document.QuerySelectorAll("style#np-tokens")).TextContent;
+            var href = Assert.Single(document.QuerySelectorAll("link#np-styles")).GetAttribute("href")!;
+            var css = await site.GetAsync(href, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+            return (tokens, css.Body);
+        }
+
+        static void AssertCombined(string tokens, string css)
+        {
+            Assert.Contains("--np-color-base:#F8F7F5", tokens, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("font-family:var(--np-font-family-fira-code)", css, StringComparison.Ordinal);
+            Assert.Contains("font-family:var(--np-font-family-vollkorn)", css, StringComparison.Ordinal);
+            Assert.Contains("body{--w231-css:1}", css, StringComparison.Ordinal);
+            Assert.Contains("--w231-paragraph:1;", css, StringComparison.Ordinal);
+        }
+    }
+
     private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
     {
         var token = TokenPattern().Match(page.Body).Groups[1].Value;

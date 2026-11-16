@@ -1,5 +1,6 @@
 // 字号子页只修改设计草稿字段，预览和历史由工作区统一处理。
 import { changeStyleScreen } from "./site-style-motion";
+import { effectivePresetId } from "./theme-design-presets";
 
 type Json = Record<string, unknown>;
 type Measure = "size" | "min" | "max";
@@ -75,7 +76,7 @@ export function initThemeFontSizes(form: HTMLFormElement): void {
   }
 
   function rebuild(): void {
-    const active = form.querySelector<HTMLInputElement>('input[name="variation"]:checked')?.value;
+    const active = effectivePresetId(form, "typography");
     const inherited = new Map<string, Json>();
     for (const layer of [...layers, variations.get(active)]) {
       for (const [slug, item] of declarations(layer)) inherited.set(slug, item);

@@ -1,3 +1,5 @@
+import { effectivePresetId } from "./theme-design-presets";
+
 type Json = Record<string, unknown>;
 export type Face = { weight: number; maxWeight: number; style: string };
 type Size = { slug: string; label: string; short: string; value: string };
@@ -63,8 +65,7 @@ export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal):
   let blankSpacingUnit = "px";
 
   function variation() {
-    const id = form.querySelector<HTMLInputElement>('input[name="variation"]:checked')?.value;
-    return variations.get(id);
+    return variations.get(effectivePresetId(form, "typography"));
   }
 
   function initialValue(property: Property, scope = target): string {

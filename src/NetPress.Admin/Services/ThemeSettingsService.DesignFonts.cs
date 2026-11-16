@@ -110,11 +110,23 @@ public sealed partial class ThemeSettingsService
         return true;
     }
 
-    private static bool ApplyFontChoices(JsonObject root, ThemeSettingsModel model, string json)
+    private bool ApplyFontChoices(JsonObject root, ThemeSettingsModel model, string? variation, string json)
     {
         if (JsonSerializer.Deserialize(json, ThemeDesignDraftJsonContext.Default.BackgroundPatch) is not { Count: <= 11 } assignments)
             return false;
         var families = ThemeFamilySlugs(model);
+        var presetId = root["presetVariations"] is JsonObject presets && presets["typography"] is JsonValue selection &&
+            selection.TryGetValue<string>(out var chosen) ? chosen : variation;
+        if (!string.IsNullOrEmpty(presetId) && settings.Variations(model.Theme.Id).FirstOrDefault(preset => preset.Id == presetId)?.Settings is
+            { ValueKind: JsonValueKind.Object } selected && selected.TryGetProperty("typography", out var type) &&
+            type.ValueKind == JsonValueKind.Object && type.TryGetProperty("fontFamilies", out var available) && available.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var family in available.EnumerateArray())
+            {
+                if (family.ValueKind == JsonValueKind.Object && family.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String)
+                    families.Add(slug.GetString()!);
+            }
+        }
         if (root["settings"] is JsonObject settingsNode && settingsNode["typography"] is JsonObject typography)
         {
             if (typography["fontFamilies"] is JsonArray installed)

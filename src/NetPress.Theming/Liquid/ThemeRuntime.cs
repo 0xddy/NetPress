@@ -183,7 +183,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     public IReadOnlyDictionary<string, object?> OptionValues => CurrentStyles.Options;
 
     /// <summary>选中的风格变体 ID。</summary>
-    public string? ActiveVariation => CurrentStyles.Variation;
+    public string? ActiveVariation => CurrentStyles.Preset?.Id is { Length: > 0 } id ? id : null;
 
     private ThemeStyleSet? PreviewStyles =>
         _http?.HttpContext?.Features.Get<RequestStylePreview>() is { } preview && ReferenceEquals(preview.Runtime, this)
@@ -195,8 +195,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     internal (JsonElement? Theme, JsonElement? User, JsonElement? Effective) PaletteLayers()
     {
         var current = CurrentStyles;
-        var variation = Variations.FirstOrDefault(item => item.Id == current.Variation);
-        return (MergeSettings(variation, null, includeCore: false), current.UserSettings, current.Settings);
+        return (MergeSettings(current.Preset, null, includeCore: false), current.UserSettings, current.Settings);
     }
 
     internal string? PreviewStylesCss => PreviewStyles?.StylesCss;
@@ -315,13 +314,13 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
     internal JsonElement? EffectiveStyles(ThemeSettings stored, bool includeUser = true)
     {
-        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        var variation = SelectedVariation(stored);
         return MergeStyles(variation, includeUser ? StyleMerge.Get(stored.Styles, "styles") : null);
     }
 
     internal JsonElement? EffectiveSettings(ThemeSettings stored, bool includeUser = true)
     {
-        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        var variation = SelectedVariation(stored);
         return MergeSettings(variation, includeUser ? StyleMerge.Get(stored.Styles, "settings") : null);
     }
 
@@ -331,9 +330,31 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     private JsonElement? MergeStyles(StyleVariation? variation, JsonElement? userStyles) =>
         StyleMerge.Merge([ParseConstant(CoreTheme.StylesJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Styles), variation?.Styles, userStyles]);
 
+    private StyleVariation? SelectedVariation(ThemeSettings stored)
+    {
+        var full = Variations.FirstOrDefault(variation => variation.Id == stored.Variation);
+        if (StyleMerge.Get(stored.Styles, "presetVariations") is not { ValueKind: JsonValueKind.Object } choices)
+            return full;
+
+        var settings = full?.Settings;
+        var styles = full?.Styles;
+        foreach (var (group, prefix) in new[] { ("color", "colors-"), ("typography", "typography-") })
+        {
+            if (StyleMerge.Get(choices, group) is not { ValueKind: JsonValueKind.String } selection)
+                continue;
+            var id = selection.GetString()!;
+            var preset = id.StartsWith(prefix, StringComparison.Ordinal) ? Variations.FirstOrDefault(variation => variation.Id == id) : null;
+            if (id.Length > 0 && preset is null)
+                continue;
+            settings = ThemePresetLayers.Replace(settings, preset?.Settings, group, settings: true);
+            styles = ThemePresetLayers.Replace(styles, preset?.Styles, group, settings: false);
+        }
+        return new StyleVariation(full?.Id ?? "", full?.Title ?? "", settings, styles);
+    }
+
     private ThemeStyleSet Compute(ThemeSettings stored)
     {
-        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        var variation = SelectedVariation(stored);
         var userSettings = StyleMerge.Get(stored.Styles, "settings");
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
         var settings = FluidFontSizes.Resolve(MergeSettings(variation, userSettings));
@@ -378,7 +399,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
                 scopes[type] = "np-block-" + type["core/".Length..];
         }
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes, userSettings);
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes, userSettings);
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -397,7 +418,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes, JsonElement? UserSettings);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, StyleVariation? Preset, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes, JsonElement? UserSettings);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }

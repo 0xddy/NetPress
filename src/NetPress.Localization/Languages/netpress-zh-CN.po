@@ -27229,6 +27229,18 @@ msgstr "文章显示侧栏"
 msgid "ThemeDesignVariations.Default"
 msgstr "默认"
 
+msgid "ThemeDesignVariations.BrowseDescription"
+msgstr "选择一个样式变体来更改站点外观。"
+
+msgid "ThemeDesignVariations.TypographyDescription"
+msgstr "查看可用字体、排版样式及其应用。"
+
+msgid "ThemeDesignVariations.ColorVariations"
+msgstr "配色变体"
+
+msgid "ThemeDesignVariations.Typesets"
+msgstr "字体组合"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:22
 msgid "ThemeDesign.AddShadow"
 msgstr "添加阴影"

@@ -32,6 +32,115 @@
   gap: 4px;
 }
 .pg-design__region-link { display: block; border-top: 1px solid var(--npa-border); padding: 12px 16px; }
+.pg-td-gallery { padding: 7px 28px 24px; }
+.pg-td-gallery__description { margin: 0 0 26px; }
+.pg-td-gallery__title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.pg-td-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pg-td-gallery__group[data-variation-kind="typography"] .pg-td-gallery__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pg-td-gallery__card {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  aspect-ratio: 248 / 152;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  outline: 1px solid #0002;
+  outline-offset: -1px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.pg-td-gallery__card:hover { outline-color: #0005; }
+.pg-td-gallery__card:is([aria-pressed="true"], :focus-visible) { outline: 2px solid #1e1e1e; outline-offset: 1px; }
+.pg-td-gallery__card:focus-visible { outline-color: var(--npa-accent, #3858e9); }
+.pg-td-gallery__card[data-np-style-preset-kind="color"] {
+  block-size: 32px;
+  aspect-ratio: auto;
+}
+.pg-td-gallery__palette { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pg-td-gallery__sample {
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  align-items: center;
+  gap: clamp(8px, 16cqi, 32px);
+}
+.pg-td-gallery__letters { font-size: 18px; line-height: 1; white-space: nowrap; }
+.pg-td-gallery__letters > :first-child { font-family: var(--pg-td-heading-font); }
+.pg-td-gallery__letters > :last-child { font-family: var(--pg-td-body-font); }
+.pg-td-gallery__card[data-np-style-preset-kind="full"] {
+  background: var(--pg-td-card-background);
+  color: var(--pg-td-card-text);
+}
+.pg-td-gallery__card[data-np-style-preset-kind="full"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  background: linear-gradient(90deg, var(--pg-td-base) 25%, var(--pg-td-contrast) 25% 50%,
+    var(--pg-td-accent-one) 50% 75%, var(--pg-td-accent-two) 75%);
+  opacity: .15;
+  filter: blur(24px);
+  content: "";
+}
+.pg-td-gallery__card[data-np-style-preset-kind="full"] .pg-td-gallery__letters {
+  font-size: clamp(24px, 26cqi, 54px);
+}
+.pg-td-gallery__dots { display: grid; gap: clamp(4px, 6cqi, 14px); }
+.pg-td-gallery__dots > span {
+  inline-size: clamp(12px, 13cqi, 28px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pg-td-card-text);
+}
+.pg-td-gallery__dots > :last-child { background: var(--pg-td-card-button); }
+.pg-td-gallery__caption {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  opacity: 0;
+  transform: scale(0);
+  font: clamp(13px, 16cqi, 28px)/1.1 var(--pg-td-heading-font);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg-td-gallery__card { transition: outline-color 100ms linear; }
+  .pg-td-gallery__card[data-np-style-preset-kind="full"]::before { transition: opacity 300ms ease; }
+  .pg-td-gallery__card[data-np-style-preset-kind="full"] .pg-td-gallery__sample,
+  .pg-td-gallery__caption { transition: opacity 100ms ease, transform 300ms ease; }
+  .pg-td-gallery__card[data-np-style-preset-kind="full"]:is(:hover, :focus)::before { opacity: .3; }
+  .pg-td-gallery__card[data-np-style-preset-kind="full"]:is(:hover, :focus) .pg-td-gallery__sample {
+    opacity: 0;
+    transform: scale(0);
+  }
+  .pg-td-gallery__card:is(:hover, :focus) .pg-td-gallery__caption {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (forced-colors: active) {
+  .pg-td-gallery__palette { forced-color-adjust: none; }
+  .pg-td-gallery__card:focus-visible { outline-color: Highlight; }
+}
 .pg-design__tokens { display: grid; gap: 8px; }
 .pg-design__group { border: 1px solid var(--npa-border); border-radius: 4px; }
 .pg-design__group > summary { padding: 10px; cursor: pointer; font-weight: 600; }

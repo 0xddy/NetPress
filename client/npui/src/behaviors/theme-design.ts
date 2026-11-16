@@ -8,6 +8,7 @@ import { initThemeElements } from "./theme-design-elements";
 import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
 import { initThemeLayout } from "./theme-design-layout";
+import { initThemePresets, presetDraftStyles } from "./theme-design-presets";
 import { initThemeShadows } from "./theme-design-shadows";
 import { initThemeTypography } from "./theme-design-typography";
 import { initStyleOutline } from "./site-style-outline";
@@ -23,7 +24,7 @@ const REVISION_CHOICE = `${REVISION_OPTION}, button[data-np-theme-revision-draft
 const RESET = "styleReset";
 const PATCH_FIELDS = [
   "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
-  "styleFontPatch", "styleTypographyPatch", "styleFontSizePresets", "styleLayoutPatch", RESET,
+  "styleFontPatch", "styleTypographyPatch", "styleFontSizePresets", "styleLayoutPatch", "stylePresetPatch", RESET,
 ] as const;
 const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "styleDetail", "stylePreview", "target"]);
 const PREVIEW_DELAY = 250;
@@ -236,6 +237,7 @@ class Workspace {
 
   start(): void {
     initThemeCss(this.form);
+    initThemePresets(this.form);
     initThemeBlocks(this.form);
     initThemeBackground(this.form);
     initThemeShadows(this.form);
@@ -254,6 +256,10 @@ class Workspace {
     });
     this.form.addEventListener("np:theme-font-library-saved", (event) => this.fontLibrarySaved(event));
     this.form.addEventListener("change", (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.name === "stylePresetPatch") {
+        this.syncColorInputs();
+        this.syncStyles();
+      }
       if (isField(event.target)) this.edit(event.target, true);
     });
     this.form.addEventListener("click", (event) => this.click(event));
@@ -601,8 +607,9 @@ class Workspace {
   private syncStyles(): void {
     const applied = this.input(REVISION)?.value;
     const revision = [...this.revisions()].find((entry) => entry.dataset["npThemeRevision"] === applied);
-    const styles = this.input(RESET)?.value === "1"
+    const source = this.input(RESET)?.value === "1"
       ? {} : parseRecord(revision?.dataset["styles"] ?? this.form.dataset["npThemeStyles"]);
+    const styles = presetDraftStyles(this.form, source);
     const storedStyles = parseRecord(this.form.dataset["npThemeStyles"]);
     this.form.dispatchEvent(new CustomEvent("np:theme-style-sync", { detail: { styles, storedStyles } }));
   }

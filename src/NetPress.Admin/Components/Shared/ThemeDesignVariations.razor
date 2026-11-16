@@ -2,7 +2,83 @@
 @using NetPress.Themes
 @inject IThemeSettingsStore SettingsStore
 
-<fieldset class="np-fieldset pg-td-choices pg-td-choices--variations">
+@if (InSiteEditor)
+{
+  <div class="pg-td-gallery">
+    <p class="pg-td-gallery__description pg-td-gallery__browse-only">@T["ThemeDesignVariations.BrowseDescription"].Value</p>
+    <p class="pg-td-gallery__description pg-td-gallery__typography-only">@T["ThemeDesignVariations.TypographyDescription"].Value</p>
+    <div hidden>
+      @foreach (var choice in Model.Variations)
+      {
+        <input type="radio" name="@ThemeSettingsService.VariationField" value="@choice.Id" checked="@(choice.Id == Value)" />
+      }
+    </div>
+    @foreach (var (kind, presetKind, label) in GalleryGroups())
+    {
+      var choices = Model.Variations.Where(choice => GroupOf(choice.Id) == kind).ToArray();
+      if (choices.Length == 0)
+      {
+          continue;
+      }
+
+      var groupId = "np-theme-variation-" + kind;
+      <section class="pg-td-gallery__group" data-variation-kind="@kind" aria-labelledby="@groupId">
+        <h4 class="@(presetKind == "full" ? "np-sr" : "pg-td-gallery__title")" id="@groupId">
+          @if (presetKind == "typography")
+          {
+            <span class="pg-td-gallery__browse-only">@label</span>
+            <span class="pg-td-gallery__typography-only">@T["ThemeDesignVariations.Typesets"].Value</span>
+          }
+          else
+          {
+            @label
+          }
+        </h4>
+        <div class="pg-td-gallery__grid">
+          @foreach (var choice in kind == "global" ? choices : Model.Variations.Where(static choice => choice.Id.Length == 0).Concat(choices))
+          {
+            var title = ChoiceTitle(choice);
+            var variation = _variations.GetValueOrDefault(choice.Id);
+            <button type="button" class="pg-td-gallery__card" data-np-style-preset-kind="@presetKind" data-np-style-preset="@choice.Id"
+                    aria-label="@title" aria-pressed="false" title="@(presetKind == "full" ? null : title)"
+                    style="@SampleStyle(variation, presetKind == "full")">
+              @if (presetKind == "color")
+              {
+                <span class="pg-td-gallery__palette" aria-hidden="true">
+                  <span class="pg-td-choices__swatch--base"></span>
+                  <span class="pg-td-choices__swatch--contrast"></span>
+                  <span class="pg-td-choices__swatch--one"></span>
+                  <span class="pg-td-choices__swatch--two"></span>
+                </span>
+              }
+              else
+              {
+                <span class="pg-td-gallery__sample" aria-hidden="true">
+                  <span class="pg-td-gallery__letters"><span>A</span><span>a</span></span>
+                  @if (presetKind == "full")
+                  {
+                    <span class="pg-td-gallery__dots"><span></span><span></span></span>
+                  }
+                </span>
+                @if (presetKind == "full")
+                {
+                  <span class="pg-td-gallery__caption" aria-hidden="true">@title</span>
+                }
+              }
+            </button>
+          }
+        </div>
+      </section>
+    }
+  </div>
+}
+else
+{
+  @ClassicChoices()
+}
+
+@code {
+    private RenderFragment ClassicChoices() => @<fieldset class="np-fieldset pg-td-choices pg-td-choices--variations">
   <legend class="np-sr">@T["ThemeSettingsPage.StyleVariations"].Value</legend>
   @foreach (var (kind, label) in Groups())
   {
@@ -56,9 +132,8 @@
       </div>
     </section>
   }
-</fieldset>
+</fieldset>;
 
-@code {
     private IReadOnlyDictionary<string, StyleVariation> _variations = new Dictionary<string, StyleVariation>(StringComparer.Ordinal);
 
     /// <summary>当前主题及其风格变体选项。</summary>
@@ -68,6 +143,10 @@
     /// <summary>选中的风格变体；空串表示主题默认风格。</summary>
     [Parameter]
     public string Value { get; set; } = "";
+
+    /// <summary>是否在站点编辑器中按类别管理风格预设。</summary>
+    [Parameter]
+    public bool InSiteEditor { get; set; }
 
     protected override void OnParametersSet()
     {
@@ -79,6 +158,13 @@
         ("global", T["ThemeDesignVariations.Global"].Value),
         ("colors", T["ThemeDesignVariations.Colors"].Value),
         ("typography", T["ThemeDesignVariations.Typography"].Value),
+    ];
+
+    private (string Kind, string PresetKind, string Label)[] GalleryGroups() =>
+    [
+        ("global", "full", T["ThemeDesignVariations.Global"].Value),
+        ("colors", "color", T["ThemeDesignVariations.ColorVariations"].Value),
+        ("typography", "typography", T["ThemeDesignVariations.Typography"].Value),
     ];
 
     private static string GroupOf(string id) =>
@@ -95,7 +181,7 @@
         return separator >= 0 ? choice.Title[(separator + 3)..] : choice.Title;
     }
 
-    private string SampleStyle(StyleVariation? variation)
+    private string SampleStyle(StyleVariation? variation, bool includeFullColors = false)
     {
         var palette = Read(Read(variation?.Settings, "color"), "palette");
         var themePalette = Read(Read(Model.Theme.Settings, "color"), "palette");
@@ -106,7 +192,35 @@
         var accentOne = Swatch(palette, "accent-1") ?? Swatch(themePalette, "accent-1") ?? foreground;
         var accentTwo = Swatch(palette, "accent-2") ?? Swatch(themePalette, "accent-2") ?? accentOne;
         var accentThree = Swatch(palette, "accent-3") ?? Swatch(themePalette, "accent-3") ?? accentTwo;
-        return $"--pg-td-base:{background};--pg-td-contrast:{foreground};--pg-td-accent-one:{accentOne};--pg-td-accent-two:{accentTwo};--pg-td-accent-three:{accentThree};--pg-td-heading-font:{heading};--pg-td-body-font:{body}";
+        var sample = $"--pg-td-base:{background};--pg-td-contrast:{foreground};--pg-td-accent-one:{accentOne};--pg-td-accent-two:{accentTwo};--pg-td-accent-three:{accentThree};--pg-td-heading-font:{heading};--pg-td-body-font:{body}";
+        if (!includeFullColors)
+        {
+            return sample;
+        }
+
+        var variationColors = Read(variation?.Styles, "color");
+        var themeColors = Read(Model.Theme.Styles, "color");
+        var text = ResolveColor(ReadString(variationColors, "text") ?? ReadString(themeColors, "text")) ?? foreground;
+        var surface = ResolveColor(ReadString(variationColors, "background") ?? ReadString(themeColors, "background")) ?? background;
+        var button = Read(Read(variation?.Styles, "elements"), "button");
+        var themeButton = Read(Read(Model.Theme.Styles, "elements"), "button");
+        var buttonColor = ResolveColor(ButtonColor(button) ?? ButtonColor(themeButton)) ?? text;
+        return $"{sample};--pg-td-card-background:{surface};--pg-td-card-text:{text};--pg-td-card-button:{buttonColor}";
+
+        string? ResolveColor(string? value)
+        {
+            const string prefix = "var(--np-color-";
+            if (value is null)
+            {
+                return null;
+            }
+            if (value.StartsWith(prefix, StringComparison.Ordinal) && value.EndsWith(')'))
+            {
+                var slug = value[prefix.Length..^1];
+                return Swatch(palette, slug) ?? Swatch(themePalette, slug);
+            }
+            return IsHexColor(value) ? value : null;
+        }
     }
 
     private static JsonElement? Read(JsonElement? node, string name) =>
@@ -119,6 +233,9 @@
 
     private static string? HeadingFont(JsonElement? styles) =>
         ReadString(Read(Read(styles, "elements"), "heading"), "fontFamily");
+
+    private static string? ButtonColor(JsonElement? button) =>
+        ReadString(Read(button, "color"), "background") ?? ReadString(button, "background");
 
     private static string? Swatch(JsonElement? palette, string slug)
     {

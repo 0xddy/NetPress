@@ -30,6 +30,7 @@
     <input type="hidden" name="styleDetail" value="@StyleDetail" />
     <input type="hidden" name="stylePreview" value="@(StyleBook ? "stylebook" : "")" />
     <input type="hidden" name="@ThemeSettingsService.ResetStyleField" value="@Submitted(ThemeSettingsService.ResetStyleField, null)" />
+    <input type="hidden" name="@ThemeSettingsService.StylePresetPatchField" value="@Submitted(ThemeSettingsService.StylePresetPatchField, null)" />
     <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
       <header>
         <a href="@AdminPaths.Root" aria-label="@T["SiteEditor.GoToDashboard"].Value" class="pg-style__dashboard">‹</a>
@@ -92,7 +93,7 @@
           }
         </div>
         <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
-          <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
+          <ThemeDesignVariations InSiteEditor="true" Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
         </div>
         <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
         <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" />
@@ -392,7 +393,8 @@
         };
         foreach (var (section, settings, styles) in groups)
         {
-            if (Changed("settings", settings) || Changed("styles", styles))
+            if (Changed("settings", settings) || Changed("styles", styles) ||
+                (settings is "color" or "typography" && Changed("presetVariations", settings)))
                 yield return StyleTitle(section);
         }
         if (Changed("styles", "elements"))
@@ -469,5 +471,6 @@
             [ThemeSettingsService.FontSizePresetsField] = Submitted(ThemeSettingsService.FontSizePresetsField, null),
             [ThemeSettingsService.LayoutPatchField] = Submitted(ThemeSettingsService.LayoutPatchField, null),
             [ThemeSettingsService.ResetStyleField] = Submitted(ThemeSettingsService.ResetStyleField, null),
+            [ThemeSettingsService.StylePresetPatchField] = Submitted(ThemeSettingsService.StylePresetPatchField, null),
         }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
 }

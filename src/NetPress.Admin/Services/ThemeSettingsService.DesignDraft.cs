@@ -56,15 +56,28 @@ public sealed partial class ThemeSettingsService
         if (!validCss && !previewing)
             return null;
 
-        var draft = model.Stored with
-        {
-            Options = options,
-            Variation = form[VariationField].ToString(),
-            Styles = ParseStyles(model, form, keepExplicitDefaults: true, includeCss: validCss),
-        };
-
         try
         {
+            var variation = form[VariationField].ToString();
+            if (form[StylePresetPatchField].ToString() is { Length: > 0 } selection)
+            {
+                if (JsonSerializer.Deserialize(selection, ThemeDesignDraftJsonContext.Default.BackgroundPatch) is not { } presets ||
+                    ApplyPresetSelection(model, presets, variation) is not { } selected)
+                {
+                    return null;
+                }
+                model = model with { Stored = selected };
+            }
+            else if (!form.ContainsKey(StylePresetPatchField) && !string.Equals(variation, model.Stored.Variation ?? "", StringComparison.Ordinal))
+            {
+                model = model with { Stored = model.Stored with { Styles = ClearPresetSelection(model.Stored.Styles) } };
+            }
+            var draft = model.Stored with
+            {
+                Options = options,
+                Variation = variation,
+                Styles = ParseStyles(model, form, keepExplicitDefaults: true, includeCss: validCss),
+            };
             if (form[BlockPatchField].ToString() is { Length: > 0 } blockJson)
             {
                 var changes = JsonSerializer.Deserialize(blockJson, ThemeDesignDraftJsonContext.Default.BlockPatch);
@@ -106,7 +119,7 @@ public sealed partial class ThemeSettingsService
                 return null;
             if (palette.Length > 0 && !ApplyPalette(root, palette))
                 return null;
-            if (fonts.Length > 0 && !ApplyFontChoices(root, model, fonts))
+            if (fonts.Length > 0 && !ApplyFontChoices(root, model, draft.Variation, fonts))
                 return null;
             if (fontSizes.Length > 0 && !ApplySizePresets(root, model, fontSizes))
                 return null;

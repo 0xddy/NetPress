@@ -3626,3 +3626,5 @@ NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.get -> bool
 NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.init -> void
 NetPress.Contents.ContentQuery.Template.get -> string?
 NetPress.Contents.ContentQuery.Template.init -> void
+NetPress.Themes.ThemePresetLayers
+static NetPress.Themes.ThemePresetLayers.Replace(System.Text.Json.JsonElement? target, System.Text.Json.JsonElement? preset, string! group, bool settings) -> System.Text.Json.JsonElement?

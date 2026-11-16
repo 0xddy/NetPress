@@ -1,4 +1,5 @@
 import { changeStyleScreen } from "./site-style-motion";
+import { effectivePresetId } from "./theme-design-presets";
 import { initGradientAngle } from "./theme-gradient-angle";
 import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
@@ -30,6 +31,7 @@ export function initThemeElements(form: HTMLFormElement): void {
   const elementField = form.querySelector<HTMLInputElement>('input[name="styleElementColorPatch"]')!;
   const paletteField = form.querySelector<HTMLInputElement>('input[name="stylePalettePatch"]')!;
   const backgroundField = form.querySelector<HTMLInputElement>('input[name="styleBackgroundPatch"]')!;
+  const layeredPresets = Boolean(form.querySelector('input[name="stylePresetPatch"]'));
   const rows = all("row");
   const tabs = all<HTMLButtonElement>("channel");
   const kinds = all<HTMLButtonElement>("palette-kind");
@@ -101,7 +103,6 @@ export function initThemeElements(form: HTMLFormElement): void {
   const visibility = new Map<string, boolean>();
 
   const radios = () => [...form.querySelectorAll<HTMLInputElement>('input[name="variation"]')];
-  const variationId = () => radios().find((input) => input.checked)?.value ?? "";
   const layersFor = (id: string) => [...layers, variations.get(id)];
   const tokenField = (slug: string) => {
     const field = form.elements.namedItem(`token.color.${slug}`);
@@ -197,7 +198,7 @@ export function initThemeElements(form: HTMLFormElement): void {
   }
 
   function render(): void {
-    const id = variationId();
+    const id = effectivePresetId(form, "color");
     inherited = {};
     for (const layer of layersFor(id)) {
       for (const row of rows) {
@@ -257,6 +258,16 @@ export function initThemeElements(form: HTMLFormElement): void {
   function renderPalette(): void {
     if (palettePage.hidden) return;
     const kind = paletteKind;
+    const active = effectivePresetId(form, "color");
+    if (layeredPresets && kind === "colors") {
+      for (const { slug, value } of presetsFor(kind, active)) {
+        const field = tokenField(slug);
+        const input = field?.parentElement?.querySelector<HTMLInputElement>('input[type="color"]');
+        if (!field || !input) continue;
+        input.dataset["default"] = HEX.test(value) ? hexInput(value) : "#000000";
+        input.value = field.value || input.dataset["default"];
+      }
+    }
     get("palette-theme").hidden = available[kind].length === 0 && (kind === "gradients" || !themeOptions);
     get("theme-swatches").replaceChildren(...available[kind].map((item) => {
       if (kind === "colors" && tokenField(item.slug)) {
@@ -314,7 +325,7 @@ export function initThemeElements(form: HTMLFormElement): void {
       const sample = ["base", "contrast", "accent-1", "accent-2"]
         .map((slug) => colors.find((item) => item.slug === slug)?.value);
       fill(button, sample.every(Boolean) ? sample as string[] : colors.slice(0, 4).map((item) => item.value));
-      button.setAttribute("aria-pressed", String(id === variationId()));
+      if (!layeredPresets) button.setAttribute("aria-pressed", String(id === active));
     }
   }
 
@@ -741,7 +752,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (data["elementsThemeSlug"]) {
       showThemeFields(true);
       tokenField(data["elementsThemeSlug"])?.parentElement?.querySelector<HTMLInputElement>('input[type="color"]')?.focus();
-    } else if (data["elementsVariationChoice"] !== undefined) {
+    } else if (!layeredPresets && data["elementsVariationChoice"] !== undefined) {
       const radio = radios().find((input) => input.value === data["elementsVariationChoice"]);
       if (radio && !radio.checked) radio.click();
     } else if (button === addButton) add(button);

@@ -1,4 +1,5 @@
 import type { BlockControlSurface } from "./theme-design-block-control";
+import { effectivePresetId } from "./theme-design-presets";
 import {
   availableTypographySizes, json, lengthParts, presetSlug, read, scalar, typographyAppearances, typographySizes, typographyWeights,
   type Face,
@@ -57,7 +58,9 @@ export function initBlockTypography(form: HTMLFormElement, surface: BlockControl
     node.dataset["fontVariation"], json(node.dataset["settings"]),
   ]));
   const initialStyles = json(form.dataset["npThemeStyles"]);
-  const originalSettings = [variations.get(form.dataset["npThemeStoredVariation"]), initialStyles["settings"]];
+  const originalPreset = read(initialStyles, "presetVariations", "typography");
+  const originalId = typeof originalPreset === "string" ? originalPreset : form.dataset["npThemeStoredVariation"];
+  const originalSettings = [variations.get(originalId), initialStyles["settings"]];
   const originalCustomFamilies = layerOnlySlugs("fontFamilies", base, originalSettings);
   const originalCustomSizes = layerOnlySlugs("fontSizes", base, originalSettings);
   const seedFamilies = [...knownFamilies].filter(([slug]) => !originalCustomFamilies.has(slug));
@@ -72,8 +75,7 @@ export function initBlockTypography(form: HTMLFormElement, surface: BlockControl
   let presetLabels = "";
 
   function layers() {
-    const variation = form.querySelector<HTMLInputElement>('input[name="variation"]:checked')?.value;
-    return [...base, variations.get(variation)];
+    return [...base, variations.get(effectivePresetId(form, "typography"))];
   }
 
   function renderFamily(activeLayers: unknown[]): Family | undefined {

@@ -357,7 +357,11 @@ public sealed partial class ThemeSettingsService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var result = await settings.SaveAsync(themeId, current with { Variation = string.IsNullOrWhiteSpace(variation) ? null : variation }, cancellationToken);
+        var result = await settings.SaveAsync(themeId, current with
+        {
+            Variation = string.IsNullOrWhiteSpace(variation) ? null : variation,
+            Styles = ClearPresetSelection(current.Styles),
+        }, cancellationToken);
         return result.Vetoed ? ThemeSettingsOutcome.Failed(result.Messages) : ThemeSettingsOutcome.Ok;
     }
 
