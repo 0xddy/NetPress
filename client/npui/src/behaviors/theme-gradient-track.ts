@@ -65,8 +65,8 @@ function decimal(value: number): string {
   return value.toFixed(6).replace(/\.?0+$/, "");
 }
 
-function clamp(value: number, min = 0, max = 100): number {
-  return Math.min(max, Math.max(min, value));
+function clamp(value: number): number {
+  return Math.min(100, Math.max(0, value));
 }
 
 function channels(color: string): [number, number, number, number] {
@@ -159,6 +159,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
   let tap: Tap | undefined;
   let ignorePointerClick = false;
   const handles: HTMLButtonElement[] = [];
+  const view = rail.ownerDocument.defaultView;
 
   function render(): void {
     host.hidden = !value;
@@ -204,12 +205,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
 
   function setValue(css: string, reset = false): void {
     if (source === css && !reset) return;
-    if (drag) {
-      const { handle, pointer } = drag;
-      ignorePointerClick = drag.moved;
-      drag = undefined;
-      if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
-    }
+    if (drag) endDrag(drag);
     if (tap) {
       tap = undefined;
       ignorePointerClick = true;
@@ -236,11 +232,12 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     return rect.width > 0 ? clamp(Math.round(100 * (clientX - rect.left) / rect.width)) : undefined;
   }
 
-  function move(base: Gradient, index: number, position: number): Gradient {
+  function move(base: Gradient, index: number, position: number): Gradient | undefined {
     const stops = base.stops;
     const previous = stops[index - 1];
     const next = stops[index + 1];
-    const target = clamp(position, previous?.position ?? 0, next?.position ?? 100);
+    const target = clamp(position);
+    if (target < (previous?.position ?? 0) || target > (next?.position ?? 100)) return undefined;
     if (target === stops[index]!.position) return base;
     const offset = previous?.position === target ? offsetText(previous)
       : next?.position === target ? offsetText(next) : offsetText({ position: target, offset: undefined });
@@ -312,15 +309,33 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     drag = { handle, pointer: event.pointerId, index, x: event.clientX,
       offset: event.clientX - rect.left - value.stops[index]!.position / 100 * rect.width, initial: value, moved: false };
     handle.setPointerCapture(event.pointerId);
+    view?.addEventListener("blur", cancelDrag);
     handle.focus({ preventScroll: true });
   });
+
+  function endDrag({ handle, pointer }: Drag, suppressClick = true): void {
+    drag = undefined;
+    ignorePointerClick = suppressClick;
+    view?.removeEventListener("blur", cancelDrag);
+    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+  }
+
+  function cancelDrag(): void {
+    if (!drag) return;
+    const { initial } = drag;
+    endDrag(drag);
+    if (value === initial) return;
+    value = initial;
+    render();
+    callbacks.preview(source);
+  }
 
   function preview(event: PointerEvent, active: Drag): void {
     const position = at(event.clientX - active.offset);
     const moved = Math.abs(event.clientX - active.x) >= 2;
     active.moved ||= moved;
     const next = moved && position !== undefined ? move(active.initial, active.index, position) : active.initial;
-    if (next === value) return;
+    if (!next || next === value) return;
     const css = next === active.initial ? source : formatGradient(next);
     if (!parseGradient(css)) return;
     value = next;
@@ -344,9 +359,8 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     }
     if (drag?.pointer !== event.pointerId) return;
     const active = drag;
-    drag = undefined;
     preview(event, active);
-    ignorePointerClick = active.moved;
+    endDrag(active, active.moved);
     if (value && value !== active.initial) publish(value);
   });
   const cancel = (event: PointerEvent) => {
@@ -354,23 +368,24 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
       tap = undefined;
       ignorePointerClick = true;
     }
-    if (drag?.pointer !== event.pointerId) return;
-    value = drag.initial;
-    ignorePointerClick = drag.moved;
-    drag = undefined;
-    render();
-    callbacks.preview(source);
+    if (drag?.pointer === event.pointerId) cancelDrag();
   };
   rail.addEventListener("pointercancel", cancel);
   rail.addEventListener("lostpointercapture", cancel);
 
   rail.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drag) {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelDrag();
+      return;
+    }
     const index = stopIndex(event);
     if (!value || index < 0 || drag) return;
     const start = value.stops[index]!.position;
     const step = 10;
     const next = { ArrowLeft: start - step, ArrowDown: start - step, ArrowRight: start + step,
-      ArrowUp: start + step, Home: 0, End: 100 }[event.key];
+      ArrowUp: start + step, Home: value.stops[index - 1]?.position ?? 0, End: value.stops[index + 1]?.position ?? 100 }[event.key];
     const deleting = event.key === "Delete" || event.key === "Backspace";
     if (next === undefined && !deleting) return;
     event.preventDefault();
@@ -378,7 +393,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     if (deleting) discard(index);
     else {
       const updated = move(value, index, next!);
-      if (updated !== value) publish(updated);
+      if (updated && updated !== value) publish(updated);
     }
   });
 
