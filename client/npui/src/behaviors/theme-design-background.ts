@@ -1,4 +1,5 @@
 import { pickMedia } from "./media-picker";
+import { initGradientAngle } from "./theme-gradient-angle";
 import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
 type Key = "color" | "gradient" | "media" | "backgroundSize" | "backgroundPosition" | "backgroundRepeat" | "backgroundAttachment";
@@ -30,9 +31,21 @@ export function initThemeBackground(form: HTMLFormElement): void {
     preview: paintGradient,
     commit: commitGradient,
   });
+  const angleInput = panel.querySelector<HTMLInputElement>('[data-np-bg-field="gradientAngle"]');
+  const angleDial = panel.querySelector<HTMLButtonElement>("[data-gradient-angle-dial]");
+  const direction = angleInput && angleDial ? initGradientAngle(angleInput, angleDial, {
+    preview: (angle) => {
+      const css = cssAtAngle(angle);
+      if (css !== undefined) paintGradient(css);
+    },
+    commit: commitAngle,
+    cancel: () => paintGradient(gradientSource ?? ""),
+  }) : undefined;
   let base: Patch = {};
   let baseImage: Image | undefined;
   let gradientPresets = new Map<string, string>();
+  let gradientSource: string | undefined;
+  let lastLinearAngle = 135;
 
   function field(name: string): Control | null {
     return panel.querySelector<Control>(`[data-np-bg-field="${name}"]`);
@@ -75,6 +88,26 @@ export function initThemeBackground(form: HTMLFormElement): void {
     if (sample) sample.style.backgroundImage = css;
   }
 
+  function cssAtAngle(angle: number): string | undefined {
+    const source = gradientSource ?? "";
+    const parts = parseGradient(source);
+    if (parts?.type === "linear") return angle === lastLinearAngle ? source : gradientWithDirection(parts, "linear", angle);
+  }
+
+  function restoreAngleInput(): void {
+    if (direction) direction.setValue(lastLinearAngle);
+    else set("gradientAngle", String(lastLinearAngle));
+  }
+
+  function commitAngle(angle: number): void {
+    const css = cssAtAngle(angle);
+    if (css !== undefined && css !== gradientSource) commitGradient(css);
+    else {
+      restoreAngleInput();
+      paintGradient(gradientSource ?? "");
+    }
+  }
+
   function render(): void {
     const patch = readPatch(hidden.value);
     const values = { ...base, ...patch };
@@ -92,16 +125,19 @@ export function initThemeBackground(form: HTMLFormElement): void {
       select.value = [...select.options].some((option) => option.value === gradient) ? gradient : "custom";
     }
     const parts = parseGradient(gradient);
-    // 预览框重新载入时可能仍在拖动；仅当来源变化时重绘轨道和采样。
-    if (sample?.dataset["gradientSource"] !== gradient) {
+    // 预览框重新载入时可能仍在拖动；仅当来源变化时重绘转盘和采样。
+    if (gradientSource !== gradient) {
+      gradientSource = gradient;
       if (sample) sample.dataset["gradientSource"] = gradient;
       paintGradient(parts ? gradient : "");
+      if (parts?.type === "linear") lastLinearAngle = Number(gradientAngle(parts, true));
+      else if (!parts) lastLinearAngle = 135;
+      restoreAngleInput();
     }
     show("[data-np-bg-gradient-sample]", Boolean(parts));
     show("[data-np-bg-gradient-editor]", Boolean(parts));
     track.setValue(gradient);
     set("gradientType", parts?.type ?? "linear");
-    set("gradientAngle", parts ? gradientAngle(parts, true) : "135");
     show("[data-np-bg-gradient-angle]", parts?.type === "linear");
 
     const thumb = panel.querySelector<HTMLElement>("[data-np-bg-image-thumb]");
@@ -205,21 +241,19 @@ export function initThemeBackground(form: HTMLFormElement): void {
           commitGradient(parseGradient(gradientValue(selected)) ? selected : DEFAULT_GRADIENT);
         } else commitGradient(value);
         break;
-      case "gradientType":
-      case "gradientAngle": {
-        if (!control.validity.valid || !value) {
-          render();
-          return;
-        }
+      case "gradientType": {
         const parts = parseGradient(gradientValue(current().gradient || ""));
         if (!parts) return;
-        const type = name === "gradientType" ? (value === "radial" ? "radial" : "linear") : parts.type;
-        const angle = name === "gradientAngle" ? Number(value) : Number(gradientAngle(parts));
-        const css = gradientWithDirection(parts, type, angle);
+        const type = value === "radial" ? "radial" : "linear";
+        const css = gradientWithDirection(parts, type, lastLinearAngle);
         if (css === undefined) render();
         else commitGradient(css);
         break;
       }
+      case "gradientAngle":
+        if (control.validity.valid && value) commitAngle(Number(value));
+        else restoreAngleInput();
+        break;
       case "backgroundSize":
         if (value === "custom") {
           const size = current().backgroundSize || "";

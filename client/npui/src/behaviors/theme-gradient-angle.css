@@ -1,0 +1,71 @@
+.np-gradient-angle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44px);
+  align-items: end;
+  gap: 6px;
+}
+
+.np-gradient-angle[hidden] { display: none; }
+
+.np-gradient-angle > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.np-gradient-angle > label > input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+[data-gradient-angle-dial] {
+  position: relative;
+  align-self: end;
+  justify-self: center;
+  box-sizing: border-box;
+  width: 44px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--npa-border);
+  border-radius: var(--npa-r-full);
+  color: var(--npa-accent);
+  background: var(--npa-surface);
+  direction: ltr;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+[data-gradient-angle-dial]:active { cursor: grabbing; }
+
+[data-gradient-angle-dial]:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+
+[data-gradient-angle-dial]::before {
+  position: absolute;
+  inset: 6px calc(50% - 1px) 50%;
+  border-radius: var(--npa-r-xs);
+  background: currentColor;
+  transform: rotate(var(--np-gradient-angle, 0deg));
+  transform-origin: center bottom;
+  pointer-events: none;
+  content: "";
+}
+
+[data-gradient-angle-dial]::after {
+  position: absolute;
+  inset: calc(50% - 2px);
+  border-radius: var(--npa-r-full);
+  background: currentColor;
+  pointer-events: none;
+  content: "";
+}
+
+@media (forced-colors: active) {
+  [data-gradient-angle-dial]::before,
+  [data-gradient-angle-dial]::after { border: 1px solid ButtonText; }
+}

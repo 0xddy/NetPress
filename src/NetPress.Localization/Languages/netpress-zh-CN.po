@@ -28518,6 +28518,18 @@ msgstr "未选择渐变"
 msgid "ThemeDesignElements.ColorOptions"
 msgstr "颜色选项"
 
+msgid "ThemeDesignElements.GradientOptions"
+msgstr "渐变选项"
+
+msgid "ThemeDesignElements.ShowDetails"
+msgstr "显示详情"
+
+msgid "ThemeDesignElements.RemoveAllColors"
+msgstr "移除全部颜色"
+
+msgid "ThemeDesignElements.RemoveAllGradients"
+msgstr "移除全部渐变"
+
 msgid "ThemeDesignElements.AddColor"
 msgstr "添加颜色"
 

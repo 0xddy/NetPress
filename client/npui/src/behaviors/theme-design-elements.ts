@@ -1,4 +1,5 @@
 import { changeStyleScreen } from "./site-style-motion";
+import { initGradientAngle } from "./theme-gradient-angle";
 import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
 type Channel = "text" | "hoverText" | "background" | "gradient";
@@ -46,9 +47,16 @@ export function initThemeElements(form: HTMLFormElement): void {
   const channelPanel = get("channel-panel");
   const palettePage = get("palette");
   const addButton = get<HTMLButtonElement>("add");
+  const customOptions = get<HTMLButtonElement>("custom-options");
+  const customMenu = get("custom-menu");
+  const showDetails = get<HTMLButtonElement>("custom-details");
+  const removeAll = get<HTMLButtonElement>("custom-remove-all");
+  const detailsDone = get<HTMLButtonElement>("details-done");
   const themeFields = root.querySelector<HTMLElement>("[data-elements-theme-fields]");
   const themeOptions = root.querySelector<HTMLButtonElement>("[data-elements-theme-options]");
   const editor = get("editor");
+  const advanced = get<HTMLDetailsElement>("advanced");
+  const valueLabel = get("value-label");
   const nameInput = get<HTMLInputElement>("name");
   const valueInput = get<HTMLInputElement>("value");
   const solid = get<HTMLInputElement>("solid");
@@ -61,6 +69,19 @@ export function initThemeElements(form: HTMLFormElement): void {
     preview: setGradientDraft,
     commit: setGradientDraft,
   });
+  const angleDial = initGradientAngle(angle, editor.querySelector<HTMLButtonElement>("[data-gradient-angle-dial]")!, {
+    preview: previewAngle,
+    commit(degrees) {
+      previewAngle(degrees);
+      angleSource = undefined;
+    },
+    cancel() {
+      if (angleSource === undefined) return;
+      setGradientDraft(angleSource);
+      track.setValue(angleSource);
+      angleSource = undefined;
+    },
+  });
 
   let source: unknown;
   let base: Colors = {};
@@ -70,11 +91,13 @@ export function initThemeElements(form: HTMLFormElement): void {
   let custom: Palette = { colors: [], gradients: [] };
   let available: Palette = { colors: [], gradients: [] };
   let paletteKind: Kind = "colors";
+  let paletteDetails = false;
   let anchor: HTMLButtonElement | undefined;
   let element = "";
   let typographyTarget = "text";
   let channel: Channel = "text";
   let editing: Edit | undefined;
+  let angleSource: string | undefined;
   const visibility = new Map<string, boolean>();
 
   const radios = () => [...form.querySelectorAll<HTMLInputElement>('input[name="variation"]')];
@@ -252,10 +275,38 @@ export function initThemeElements(form: HTMLFormElement): void {
     }));
     if (themeOptions) themeOptions.hidden = kind !== "colors";
     if (kind !== "colors") showThemeFields(false);
-    get("custom-swatches").replaceChildren(...custom[kind].map((item) => {
+    customOptions.hidden = custom[kind].length === 0;
+    detailsDone.hidden = customOptions.hidden || !paletteDetails;
+    if (customOptions.hidden) closeCustomMenu();
+    customOptions.setAttribute("aria-label", customOptions.dataset[kind === "colors" ? "colorOptions" : "gradientOptions"] ?? "");
+    removeAll.textContent = removeAll.dataset[kind] ?? "";
+    showDetails.hidden = paletteDetails;
+    const swatches = get("custom-swatches");
+    swatches.toggleAttribute("data-details", paletteDetails);
+    swatches.replaceChildren(...custom[kind].map((item) => {
       const button = swatchButton(item);
       button.dataset["elementsCustomSlug"] = item.slug;
-      return button;
+      button.setAttribute("aria-controls", editor.id);
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-expanded", "false");
+      if (!paletteDetails) return button;
+      const name = document.createElement("input");
+      name.className = "np-input";
+      name.type = "text";
+      name.maxLength = 100;
+      name.value = item.name;
+      name.dataset["elementsCustomName"] = item.slug;
+      name.setAttribute("aria-label", root!.dataset["presetName"] ?? "");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pg-element-colors__icon";
+      remove.dataset["elementsCustomRemove"] = item.slug;
+      labelRemove(remove, item.name);
+      remove.textContent = "×";
+      const row = document.createElement("div");
+      row.className = "pg-element-colors__custom-row";
+      row.append(button, name, remove);
+      return row;
     }));
     addButton.setAttribute("aria-label", addButton.dataset[kind === "colors" ? "addColor" : "addGradient"] ?? "");
     addButton.disabled = custom[kind].length >= MAX;
@@ -386,16 +437,22 @@ export function initThemeElements(form: HTMLFormElement): void {
   }
 
   function positionPicker(): void {
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
+    if (anchor) positionPopup(picker, anchor, false);
+    if (editing && editor.hasAttribute("popover")) positionPopup(editor, editing.trigger, true);
+  }
+
+  function positionPopup(panel: HTMLElement, trigger: HTMLElement, below: boolean): void {
+    const rect = trigger.getBoundingClientRect();
     const frame = root!.closest<HTMLElement>(".pg-design__controls")?.getBoundingClientRect();
     const { clientHeight: height, clientWidth: width } = document.documentElement;
-    const size = picker.offsetWidth;
-    const left = frame && frame.left >= size + 10
-      ? frame.left - size - 6
-      : Math.min(width - size - 6, Math.max(6, rect.right - size));
-    picker.style.left = `${left}px`;
-    picker.style.top = `${Math.max(6, Math.min(rect.top, height - picker.offsetHeight - 6))}px`;
+    const size = panel.offsetWidth;
+    const left = frame ? frame.left - size - 6 : 0;
+    const side = left >= 6;
+    const top = below && !side ? rect.bottom + 6 : rect.top;
+    const maxTop = height - panel.offsetHeight - 6;
+    const above = rect.top - panel.offsetHeight - 6;
+    panel.style.left = `${side ? left : Math.min(width - size - 6, Math.max(6, below ? rect.left : rect.right - size))}px`;
+    panel.style.top = `${top > maxTop && below && !side && above >= 6 ? above : Math.max(6, Math.min(top, maxTop))}px`;
   }
 
   function setChannel(tab: HTMLButtonElement): void {
@@ -414,6 +471,21 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (focus) optionsButton.focus();
   }
 
+  function closeCustomMenu(focus = false): void {
+    customMenu.hidden = true;
+    customOptions.setAttribute("aria-expanded", "false");
+    if (focus) (customOptions.hidden ? addButton : customOptions).focus({ preventScroll: true });
+  }
+
+  function setPaletteDetails(show: boolean): void {
+    closeEditor(false);
+    closeCustomMenu();
+    paletteDetails = show;
+    renderPalette();
+    if (show) focusPreset(custom[paletteKind][0]?.slug);
+    else (customOptions.hidden ? addButton : customOptions).focus({ preventScroll: true });
+  }
+
   function showThemeFields(open: boolean): void {
     if (themeFields) themeFields.hidden = !open;
     themeOptions?.setAttribute("aria-expanded", String(open));
@@ -423,6 +495,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     closePicker(false);
     closeOptions();
     closeEditor(false);
+    closeCustomMenu();
+    paletteDetails = false;
     get("directory").hidden = open;
     palettePage.hidden = !open;
     showThemeFields(false);
@@ -440,35 +514,54 @@ export function initThemeElements(form: HTMLFormElement): void {
   }
 
   function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset, newPreset = false): void {
+    closeEditor(false);
     const inPicker = picker.contains(trigger);
     const initial = preset?.value ?? describe(effective(element, channel), kind).value;
     get(inPicker ? "picker-editor" : "palette-editor").append(editor);
     editor.hidden = false;
-    editValue.setAttribute("aria-expanded", String(inPicker));
+    trigger.setAttribute("aria-expanded", "true");
+    if (!inPicker) {
+      editor.setAttribute("popover", "manual");
+      editor.setAttribute("role", "dialog");
+      editor.setAttribute("aria-label", preset?.name ?? trigger.getAttribute("aria-label") ?? "");
+    }
+    get(kind === "colors" ? "solid-value" : "gradient-value").append(valueLabel);
+    advanced.hidden = inPicker && kind === "colors";
+    advanced.open = false;
     get("name-field").hidden = inPicker;
     nameInput.value = preset?.name ?? "";
     get("remove").hidden = !preset || newPreset;
     get("solid-fields").hidden = kind !== "colors";
     get("gradient-fields").hidden = kind !== "gradients";
+    angle.value = "135";
     get("value-title").textContent = kind === "colors" ? root!.dataset["hexColor"] ?? "" : root!.dataset["gradientName"] ?? "";
     valueInput.value = kind === "gradients" ? (validGradient(initial) ? initial : GRADIENT) : (HEX.test(initial) ? initial : "#3858e9");
     editing = { kind, preset, trigger, initial: valueInput.value, newPreset };
     track.setValue(kind === "gradients" ? valueInput.value : "", true);
     updateEditor();
+    if (!inPicker) editor.showPopover();
     positionPicker();
-    const input = inPicker ? valueInput : nameInput;
-    input.focus();
-    input.select();
+    const control = kind === "colors" ? solid :
+      editor.querySelector<HTMLElement>("[data-gradient-stop]") ?? type;
+    control.focus({ preventScroll: true });
   }
 
   function closeEditor(focus: boolean): void {
     if (!editing) return;
     const previous = editing;
     editing = undefined;
+    angleSource = undefined;
     track.setValue("", true);
     angle.disabled = true;
+    angleDial.setValue(angle.valueAsNumber);
+    if (editor.hasAttribute("popover")) {
+      editor.hidePopover();
+      editor.removeAttribute("popover");
+      editor.removeAttribute("role");
+      editor.removeAttribute("aria-label");
+    }
     editor.hidden = true;
-    editValue.setAttribute("aria-expanded", "false");
+    previous.trigger.setAttribute("aria-expanded", "false");
     positionPicker();
     if (focus) {
       if (previous.trigger.isConnected && !previous.trigger.disabled) previous.trigger.focus({ preventScroll: true });
@@ -498,10 +591,11 @@ export function initThemeElements(form: HTMLFormElement): void {
       if (valid) solid.value = hexInput(css);
     } else {
       type.value = gradient?.type ?? "linear";
-      angle.value = gradient ? gradientAngle(gradient) : "135";
+      if (gradient?.type === "linear") angle.value = gradientAngle(gradient);
       type.disabled = !gradient;
       angle.disabled = gradient?.type !== "linear";
       get("angle-field").hidden = gradient?.type === "radial";
+      angleDial.setValue(angle.valueAsNumber);
       track.setValue(css);
     }
   }
@@ -510,6 +604,17 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (editing?.kind !== "gradients") return;
     valueInput.value = css;
     updateEditor(false);
+  }
+
+  function previewAngle(degrees: number): void {
+    if (editing?.kind !== "gradients") return;
+    angleSource ??= valueInput.value;
+    const gradient = parseGradient(angleSource.trim());
+    if (!gradient || gradient.type !== "linear") return;
+    const css = gradientWithDirection(gradient, "linear", degrees);
+    if (css === undefined) return;
+    setGradientDraft(css);
+    track.setValue(css);
   }
 
   function applyEditor(): void {
@@ -551,17 +656,45 @@ export function initThemeElements(form: HTMLFormElement): void {
   function removePreset(): void {
     const preset = editing?.preset;
     if (!editing || !preset) return;
-    const kind = editing.kind;
-    const index = custom[kind].findIndex((item) => item.slug === preset.slug);
-    custom[kind] = custom[kind].filter((item) => item.slug !== preset.slug);
+    removeCustom(editing.kind, preset.slug);
+  }
+
+  function removeCustom(kind: Kind, slug: string): void {
+    const index = custom[kind].findIndex((item) => item.slug === slug);
+    if (index < 0) return;
+    custom[kind] = custom[kind].filter((item) => item.slug !== slug);
+    if (!custom[kind].length) paletteDetails = false;
     commitPalette();
     closeEditor(false);
     renderPalette();
     focusPreset((custom[kind][index] ?? custom[kind][index - 1])?.slug);
   }
 
+  function labelRemove(button: HTMLButtonElement, name: string): void {
+    button.setAttribute("aria-label", `${root!.dataset["removePreset"] ?? ""} ${name}`);
+  }
+
+  function renameCustom(input: HTMLInputElement): void {
+    const slug = input.dataset["elementsCustomName"];
+    const preset = custom[paletteKind].find((item) => item.slug === slug);
+    if (!preset) return;
+    const name = input.value.trim() || preset.name;
+    input.value = name;
+    if (name === preset.name) return;
+    custom[paletteKind] = custom[paletteKind].map((item) => item === preset ? { ...item, name } : item);
+    const row = input.parentElement;
+    const edit = row?.querySelector<HTMLButtonElement>("[data-elements-custom-slug]");
+    const remove = row?.querySelector<HTMLButtonElement>("[data-elements-custom-remove]");
+    edit?.setAttribute("aria-label", name);
+    if (edit) edit.title = name;
+    if (remove) labelRemove(remove, name);
+    commitPalette();
+  }
+
   function chooseKind(tab: HTMLButtonElement): void {
     closeEditor(false);
+    closeCustomMenu();
+    paletteDetails = false;
     paletteKind = tab.dataset["elementsPaletteKind"] as Kind;
     selectTab(kinds, tab);
     palettePanel.setAttribute("aria-labelledby", tab.id);
@@ -618,9 +751,24 @@ export function initThemeElements(form: HTMLFormElement): void {
       const radio = radios().find((input) => input.value === data["elementsVariationChoice"]);
       if (radio && !radio.checked) radio.click();
     } else if (button === addButton) add(button);
+    else if (button === customOptions) {
+      closeEditor(false);
+      if (customMenu.hidden) {
+        customMenu.hidden = false;
+        customOptions.setAttribute("aria-expanded", "true");
+        (showDetails.hidden ? removeAll : showDetails).focus({ preventScroll: true });
+      } else closeCustomMenu(true);
+    } else if (button === showDetails) setPaletteDetails(true);
+    else if (button === detailsDone) setPaletteDetails(false);
+    else if (button === removeAll) {
+      custom[paletteKind] = [];
+      commitPalette();
+      setPaletteDetails(false);
+    } else if (data["elementsCustomRemove"]) removeCustom(paletteKind, data["elementsCustomRemove"]);
     else if (data["elementsCustomSlug"]) {
       const preset = custom[paletteKind].find((item) => item.slug === data["elementsCustomSlug"]);
-      if (preset) openEditor(button, paletteKind, preset);
+      if (editing?.trigger === button) closeEditor(true);
+      else if (preset) openEditor(button, paletteKind, preset);
     } else if (button === applyButton) applyEditor();
     else if (button.hasAttribute("data-elements-cancel")) closeEditor(true);
     else if (button.hasAttribute("data-elements-remove")) removePreset();
@@ -629,7 +777,11 @@ export function initThemeElements(form: HTMLFormElement): void {
 
   root.addEventListener("change", (event) => {
     const target = event.target;
-    if (target instanceof HTMLInputElement && levels.includes(target)) {
+    if (target instanceof HTMLInputElement && target.hasAttribute("data-elements-custom-name")) {
+      event.stopPropagation();
+      renameCustom(target);
+    }
+    else if (target instanceof HTMLInputElement && levels.includes(target)) {
       visibility.set(target.dataset["elementsLevel"]!, target.checked);
       renderRows();
     }
@@ -640,7 +792,11 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (!(target instanceof Element) || !target.closest("[data-np-theme-ui-only]")) return;
     event.stopPropagation();
     if (!editing) return;
-    if (target === solid) valueInput.value = solid.value;
+    if (target === solid) {
+      const prior = valueInput.value.trim();
+      const alpha = HEX.test(prior) ? (prior.length === 5 ? prior[4]!.repeat(2) : prior.slice(7)) : "";
+      valueInput.value = solid.value + alpha;
+    }
     else if (target === type || target === angle) {
       const gradient = parseGradient(valueInput.value.trim());
       if (!gradient) return;
@@ -658,6 +814,7 @@ export function initThemeElements(form: HTMLFormElement): void {
       }
       valueInput.value = css;
       track.setValue(css);
+      angleDial.setValue(angle.valueAsNumber);
     } else if (target !== valueInput) return;
     updateEditor(target === valueInput);
   });
@@ -671,6 +828,8 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (event.key === "Escape") {
       if (editing && editor.contains(target)) closeEditor(true);
       else if (anchor) closePicker(true);
+      else if (!customMenu.hidden) closeCustomMenu(true);
+      else if (paletteDetails) setPaletteDetails(false);
       else if (!options.hidden) closeOptions(true);
       else if (themeFields && !themeFields.hidden) {
         showThemeFields(false);
@@ -679,6 +838,9 @@ export function initThemeElements(form: HTMLFormElement): void {
       else return;
       event.preventDefault();
       event.stopPropagation();
+    } else if (target instanceof HTMLInputElement && target.hasAttribute("data-elements-custom-name") && event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      renameCustom(target);
     } else if (target instanceof HTMLInputElement && editor.contains(target) && event.key === "Enter" && !event.isComposing &&
       target.type !== "color") {
       event.preventDefault();
@@ -699,6 +861,8 @@ export function initThemeElements(form: HTMLFormElement): void {
   form.addEventListener("click", (event) => {
     const path = event.composedPath();
     if (!options.hidden && !path.includes(options) && !path.includes(optionsButton)) closeOptions();
+    if (!customMenu.hidden && !path.includes(customMenu) && !path.includes(customOptions)) closeCustomMenu();
+    if (editing && editor.hasAttribute("popover") && !path.includes(editor) && !path.includes(editing.trigger)) closeEditor(false);
     if (anchor && !path.includes(picker) && !path.includes(anchor)) closePicker(false);
   });
   form.addEventListener("change", (event) => {
@@ -712,6 +876,7 @@ export function initThemeElements(form: HTMLFormElement): void {
   const size = new ResizeObserver(positionPicker);
   size.observe(root);
   size.observe(picker);
+  size.observe(editor);
   const externalNavigation = new MutationObserver(() => {
     if (anchor?.closest("[hidden]")) closePicker(false);
   });

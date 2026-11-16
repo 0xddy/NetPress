@@ -7,14 +7,14 @@ const gradient = (position: number) =>
 const trackLeft = 20;
 const trackWidth = 400;
 
-function pointer(handle: HTMLButtonElement, type: string, position: number): void {
+function pointer(handle: HTMLElement, type: string, position: number, options: PointerEventInit = {}): void {
   handle.dispatchEvent(new PointerEvent(type, {
     bubbles: true, button: 0, isPrimary: true, pointerType: "mouse", pointerId: 1,
-    clientX: trackLeft + trackWidth * position / 100,
+    clientX: trackLeft + trackWidth * position / 100, ...options,
   }));
 }
 
-function press(handle: HTMLButtonElement, key: string): boolean {
+function press(handle: HTMLElement, key: string): boolean {
   return handle.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
 }
 
@@ -24,6 +24,7 @@ function mountTrack(css: string) {
   const editor = document.createElement("dialog");
   editor.open = true;
   const host = document.createElement("div");
+  host.id = "test-gradient";
   editor.append(host);
   document.body.append(editor);
 
@@ -38,6 +39,10 @@ function mountTrack(css: string) {
   setValue(css);
 
   const rail = host.querySelector<HTMLElement>("[data-gradient-rail]")!;
+  const panel = host.querySelector<HTMLElement>("[data-gradient-stop-panel]")!;
+  // jsdom 有关闭时的 UA 样式，没有控制顶层弹出的 DOM 接口。
+  panel.showPopover = vi.fn(() => { panel.style.display = "block"; });
+  panel.hidePopover = vi.fn(() => { panel.style.display = "none"; });
   rail.getBoundingClientRect = () => new DOMRect(trackLeft, 0, trackWidth, 16);
   const handle = rail.querySelector<HTMLButtonElement>('[data-gradient-stop="1"]')!;
   const neighbor = rail.querySelector<HTMLButtonElement>('[data-gradient-stop="2"]')!;
@@ -46,7 +51,7 @@ function mountTrack(css: string) {
   handle.hasPointerCapture = (id) => captured === id;
   handle.releasePointerCapture = () => { captured = undefined; };
 
-  return { editor, rail, handle, neighbor, setValue, preview, commit };
+  return { editor, rail, handle, neighbor, panel, setValue, preview, commit };
 }
 
 it("鼠标与键盘越过相邻色标时保留最近的合法位置，明确对齐仍可制作硬边", () => {
@@ -114,4 +119,84 @@ it("拖动时按 Escape 恢复渐变并保留焦点，再按一次由编辑器�
 
   expect(press(handle, "Escape")).toBe(true);
   expect(editor.open).toBe(false);
+});
+
+it("色标弹层独立提交 Hex 和透明度，移除后聚焦相邻色标", () => {
+  const { editor, rail, panel, setValue, commit } = mountTrack(gradient(24.25));
+  const last = rail.querySelector<HTMLButtonElement>('[data-gradient-stop="3"]')!;
+  const hex = panel.querySelector<HTMLInputElement>("[data-gradient-color-text]")!;
+  const color = panel.querySelector<HTMLInputElement>("[data-gradient-color]")!;
+  const opacity = panel.querySelector<HTMLInputElement>("[data-gradient-opacity]")!;
+  const remove = panel.querySelector<HTMLButtonElement>("[data-gradient-remove]")!;
+  const editEvent = vi.fn();
+  for (const event of ["input", "change", "keydown"]) editor.addEventListener(event, editEvent);
+  last.focus();
+  last.click();
+  expect(panel.dataset["npAnchor"]).toBe(last.id);
+  expect(panel.showPopover).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(hex);
+
+  hex.value = "#12";
+  hex.dispatchEvent(new Event("input", { bubbles: true }));
+  expect(press(hex, "Enter")).toBe(false);
+  expect(hex.getAttribute("aria-invalid")).toBe("true");
+  expect(commit).not.toHaveBeenCalled();
+  for (const css of ["#123", "#1234", "#112233", "#11223380"]) {
+    hex.value = css;
+    expect(press(hex, "Enter")).toBe(false);
+    expect(commit).toHaveBeenLastCalledWith(gradient(24.25).replace("#fff", css));
+  }
+  expect(color.value).toBe("#112233");
+  expect(opacity.valueAsNumber).toBeCloseTo(128 / 255 * 100);
+
+  color.value = "#abcdef";
+  color.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(hex.value).toBe("#abcdef80");
+  expect(commit).toHaveBeenLastCalledWith(gradient(24.25).replace("#fff", "#abcdef80"));
+  opacity.value = "25";
+  expect(press(opacity, "Enter")).toBe(false);
+  expect(commit).toHaveBeenLastCalledWith(gradient(24.25).replace("#fff", "rgba(171,205,239,0.25)"));
+  expect(editEvent).not.toHaveBeenCalled();
+
+  remove.click();
+  expect(panel.hidePopover).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(rail.querySelector('[data-gradient-stop="2"]'));
+  expect(commit).toHaveBeenLastCalledWith(gradient(24.25).replace(",#fff 100%", ""));
+  setValue("linear-gradient(#000,#fff)");
+  rail.querySelector<HTMLButtonElement>('[data-gradient-stop="0"]')!.click();
+  expect(remove.disabled).toBe(true);
+});
+
+it("色标弹层拦截首个 Escape，拖过与触屏补发 click 均不会误开", () => {
+  const initial = gradient(24.25);
+  const { editor, handle, panel, setValue } = mountTrack(initial);
+  const hex = panel.querySelector<HTMLInputElement>("[data-gradient-color-text]")!;
+  const outside = document.createElement("button");
+  editor.append(outside);
+  const escape = vi.fn();
+  editor.addEventListener("keydown", escape);
+
+  pointer(handle, "pointerdown", 24.25);
+  pointer(handle, "pointerup", 24.25, { clientY: 15 });
+  handle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  expect(panel.showPopover).not.toHaveBeenCalled();
+
+  pointer(handle, "pointerdown", 24.25, { pointerType: "touch" });
+  pointer(handle, "pointerup", 24.25, { pointerType: "touch" });
+  handle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  expect(panel.showPopover).toHaveBeenCalledTimes(1);
+  expect(press(hex, "Escape")).toBe(false);
+  expect(escape).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(handle);
+  expect(press(handle, "Escape")).toBe(true);
+  expect(escape).toHaveBeenCalledTimes(1);
+
+  handle.click();
+  outside.focus();
+  pointer(outside, "pointerdown", 50);
+  expect(panel.hidePopover).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).toBe(outside);
+  handle.click();
+  setValue(initial, true);
+  expect(panel.hidePopover).toHaveBeenCalledTimes(3);
 });

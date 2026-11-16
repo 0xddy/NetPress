@@ -9,7 +9,7 @@
 .pg-element-colors[data-external] > [data-elements-directory] > :not([data-elements-picker]),
 .pg-element-colors[data-external] > [data-elements-palette] { display: none !important; }
 [data-site-style-screen]:has(.pg-element-colors:not([hidden]) [data-elements-palette]:not([hidden])) > [data-site-style-subheader] { display: none; }
-.pg-element-colors button:focus-visible { outline: 2px solid var(--element-focus); outline-offset: 2px; }
+.pg-element-colors button:not([data-gradient-stop]):focus-visible { outline: 2px solid var(--element-focus); outline-offset: 2px; }
 .pg-element-colors__description { margin: 0 0 28px; }
 .pg-element-colors__eyebrow { margin: 0 0 9px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
 .pg-element-colors__row {
@@ -34,6 +34,7 @@
 .pg-element-colors__section-head { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-block-end: 6px; }
 .pg-element-colors__section-head h4 { margin: 0; font-size: 13px; font-weight: 500; }
 .pg-element-colors__section-head .pg-element-colors__eyebrow { font-size: 11px; }
+.pg-element-colors__custom-actions { display: flex; align-items: center; gap: 3px; }
 .pg-element-colors__icon {
   display: inline-grid;
   flex: none;
@@ -103,6 +104,15 @@
   cursor: pointer;
 }
 .pg-element-colors__swatch-button:is(:hover, [aria-pressed="true"]) { box-shadow: 0 0 0 2px white, 0 0 0 3px var(--element-focus); }
+.pg-element-colors__swatches[data-details] { display: grid; gap: 6px; }
+.pg-element-colors__custom-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; padding: 4px; border: 1px solid var(--element-line); border-radius: 3px; }
+.pg-element-colors__custom-row .pg-element-colors__swatch-button {
+  align-items: center;
+  margin-inline: 3px;
+}
+.pg-element-colors__custom-row .np-input { min-width: 0; width: 100%; }
+.pg-element-colors [data-elements-custom-menu] { background: #fff; }
+.pg-element-colors [data-elements-custom-menu] .np-btn { justify-content: flex-start; margin: 0; text-align: start; }
 .pg-element-colors__picker {
   position: fixed;
   inset: auto;
@@ -177,12 +187,26 @@
 .pg-element-colors__variation[aria-pressed="true"] { outline: 2px solid #1e1e1e; outline-offset: 1px; }
 .pg-element-colors__variation .pg-element-colors__swatch { flex: 1; width: auto; aspect-ratio: auto; border: 0; border-radius: 0; }
 .pg-element-colors__editor { display: grid; gap: 10px; min-width: 0; padding: 10px; border: 1px solid var(--element-line); border-radius: 4px; }
-.pg-element-colors__palette .pg-element-colors__editor { margin-block-start: 12px; }
+.pg-element-colors__editor[popover] {
+  position: fixed;
+  inset: auto;
+  width: min(280px, calc(100vw - 12px));
+  max-height: calc(100dvh - 12px);
+  margin: 0;
+  overflow: auto;
+  background: #fff;
+  color: #1e1e1e;
+  box-shadow: 0 4px 12px #0002;
+}
 .pg-element-colors__editor label { display: grid; gap: 3px; }
 .pg-element-colors__editor :is(.np-input, .np-select) { min-width: 0; width: 100%; }
 .pg-element-colors__editor input[type="color"] { min-height: 32px; padding: 2px; cursor: pointer; }
+.pg-element-colors__color-editor { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: end; gap: 8px; }
 .pg-element-colors__gradient-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
-.pg-element-colors__editor-sample { min-height: 32px; border: 1px solid var(--element-line); border-radius: 2px; }
+.pg-element-colors__advanced { min-width: 0; }
+.pg-element-colors__advanced summary { width: fit-content; cursor: pointer; }
+.pg-element-colors__advanced > :not(summary) { margin-block-start: 6px; }
+.pg-element-colors__editor-sample { display: block; min-height: 32px; border: 1px solid var(--element-line); border-radius: 2px; }
 .pg-element-colors__editor-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
 .pg-element-colors__editor-actions [data-elements-apply] { border-color: var(--element-focus); color: #fff; background: var(--element-focus); }
 .pg-element-colors__error { margin: 0; color: #a12622; }

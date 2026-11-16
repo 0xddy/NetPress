@@ -6,6 +6,7 @@
      data-parent-settings="@Model.Parent?.Settings?.GetRawText()" data-parent-styles="@Model.Parent?.Styles?.GetRawText()"
      data-empty="@T["ThemeDesignElements.NoColor"].Value" data-empty-gradient="@T["ThemeDesignElements.NoGradient"].Value"
      data-color-name="@T["ColorRow.Color"].Value" data-gradient-name="@T["GradientRow.Gradient"].Value" data-hex-color="@T["ThemeDesignElements.HexColor"].Value"
+     data-remove-preset="@T["MediaControl.Remove"].Value" data-preset-name="@T["ThemeDesignElements.PresetName"].Value"
      data-invalid-color="@T["ThemeDesignElements.InvalidColor"].Value" data-invalid-gradient="@T["ThemeDesignElements.InvalidGradient"].Value">
   <input type="hidden" name="styleElementColorPatch" value="" />
   <input type="hidden" name="stylePalettePatch" value="" />
@@ -93,9 +94,23 @@
       <div data-np-theme-ui-only>
         <div class="pg-element-colors__section-head">
           <h4 class="pg-element-colors__eyebrow" data-elements-custom-label>@T["ColorRow.Custom"].Value</h4>
-          <button type="button" class="pg-element-colors__icon" data-elements-add
-                  data-add-color="@T["ThemeDesignElements.AddColor"].Value" data-add-gradient="@T["ThemeDesignElements.AddGradient"].Value"
-                  aria-label="@T["ThemeDesignElements.AddColor"].Value"><span aria-hidden="true">+</span></button>
+          <div class="pg-element-colors__custom-actions">
+            <button type="button" class="np-btn np-btn--sm" data-elements-details-done hidden>@T["SiteEditor.Done"].Value</button>
+            <button type="button" class="pg-element-colors__icon" data-elements-add aria-haspopup="dialog" aria-expanded="false"
+                    aria-controls="np-element-colors-editor" data-add-color="@T["ThemeDesignElements.AddColor"].Value"
+                    data-add-gradient="@T["ThemeDesignElements.AddGradient"].Value"
+                    aria-label="@T["ThemeDesignElements.AddColor"].Value"><span aria-hidden="true">+</span></button>
+            <button type="button" class="pg-element-colors__icon" data-elements-custom-options aria-expanded="false"
+                    aria-controls="np-custom-palette-options" data-color-options="@T["ThemeDesignElements.ColorOptions"].Value"
+                    data-gradient-options="@T["ThemeDesignElements.GradientOptions"].Value"
+                    aria-label="@T["ThemeDesignElements.ColorOptions"].Value" hidden><NpIcon Name="more" Size="18" /></button>
+          </div>
+          <div class="pg-element-colors__options" id="np-custom-palette-options" data-elements-custom-menu hidden>
+            <button type="button" class="np-btn np-btn--sm" data-elements-custom-details>@T["ThemeDesignElements.ShowDetails"].Value</button>
+            <button type="button" class="np-btn np-btn--sm" data-elements-custom-remove-all
+                    data-colors="@T["ThemeDesignElements.RemoveAllColors"].Value"
+                    data-gradients="@T["ThemeDesignElements.RemoveAllGradients"].Value">@T["ThemeDesignElements.RemoveAllColors"].Value</button>
+          </div>
         </div>
         <div class="pg-element-colors__swatches" data-elements-custom-swatches></div>
         <div data-elements-palette-editor></div>
@@ -113,11 +128,9 @@
     </div>
   </div>
   <div class="pg-element-colors__editor" id="np-element-colors-editor" data-elements-editor data-np-theme-ui-only hidden>
-    <label data-elements-name-field>@T["ThemeDesignElements.PresetName"].Value
-      <input class="np-input" type="text" maxlength="100" data-elements-name />
-    </label>
     <div class="pg-element-colors__color-editor" data-elements-solid-fields>
       <label>@T["ColorRow.Color"].Value <input class="np-input" type="color" data-elements-solid /></label>
+      <div data-elements-solid-value></div>
     </div>
     <div class="pg-element-colors__gradient-editor" data-elements-gradient-fields>
       <div class="np-gradient-track" id="np-elements-gradient-track" data-np-gradient-track hidden
@@ -129,10 +142,21 @@
         <option value="linear">@T["GradientRow.Linear"].Value</option>
         <option value="radial">@T["GradientRow.Radial"].Value</option>
       </select></label>
-      <label data-elements-angle-field>@T["GradientRow.Angle"].Value <input type="number" class="np-input" min="-360" max="360" step="any" data-elements-gradient-angle /></label>
+      <div class="np-gradient-angle" data-elements-angle-field>
+        <label>@T["GradientRow.Angle"].Value <input type="number" class="np-input" min="-360" max="360" step="any" data-elements-gradient-angle /></label>
+        <button type="button" class="np-gradient-angle__dial" role="slider" data-gradient-angle-dial aria-label="@T["GradientRow.Angle"].Value"></button>
+      </div>
     </div>
-    <label data-elements-value-label><span data-elements-value-title></span><input class="np-input np-mono" type="text" maxlength="4096" spellcheck="false" data-elements-value /></label>
-    <span class="pg-element-colors__editor-sample" data-elements-editor-sample aria-hidden="true"></span>
+    <details class="pg-element-colors__advanced" data-elements-advanced>
+      <summary>@T["Preferences.Advanced"].Value</summary>
+      <label data-elements-name-field>@T["ThemeDesignElements.PresetName"].Value
+        <input class="np-input" type="text" maxlength="100" data-elements-name />
+      </label>
+      <div data-elements-gradient-value>
+        <label data-elements-value-label><span data-elements-value-title></span><input class="np-input np-mono" type="text" maxlength="4096" spellcheck="false" data-elements-value /></label>
+      </div>
+      <span class="pg-element-colors__editor-sample" data-elements-editor-sample aria-hidden="true"></span>
+    </details>
     <p class="pg-element-colors__error" role="alert" data-elements-error hidden></p>
     <div class="pg-element-colors__editor-actions">
       <button type="button" class="np-btn np-btn--sm" data-elements-remove>@T["MediaControl.Remove"].Value</button>

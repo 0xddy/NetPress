@@ -45,9 +45,12 @@
         <option value="linear">@T["GradientRow.Linear"].Value</option>
         <option value="radial">@T["GradientRow.Radial"].Value</option>
       </select>
-      <div class="pg-design__field" data-np-bg-gradient-angle>
-        <label for="np-style-bg-gradient-angle">@T["GradientRow.Angle"].Value</label>
-        <input id="np-style-bg-gradient-angle" type="number" class="np-input" min="0" max="360" step="any" data-np-bg-field="gradientAngle" />
+      <div class="np-gradient-angle" data-np-bg-gradient-angle>
+        <label for="np-style-bg-gradient-angle">
+          @T["GradientRow.Angle"].Value
+          <input id="np-style-bg-gradient-angle" type="number" class="np-input" min="0" max="360" step="any" data-np-bg-field="gradientAngle" />
+        </label>
+        <button type="button" class="np-gradient-angle__dial" role="slider" aria-label="@T["GradientRow.Angle"].Value" data-gradient-angle-dial></button>
       </div>
     </div>
   </div>

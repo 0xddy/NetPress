@@ -2,11 +2,12 @@ import "./theme-gradient-track.css";
 
 type Stop = { color: string; offset: string | undefined; position: number };
 type Gradient = { type: "linear" | "radial"; direction: string; stops: Stop[] };
-type Drag = { handle: HTMLButtonElement; pointer: number; index: number; x: number; offset: number; initial: Gradient; moved: boolean };
+type Drag = { handle: HTMLButtonElement; pointer: number; index: number; x: number; y: number; offset: number; initial: Gradient; moved: boolean };
 type Tap = { pointer: number; x: number; y: number; moved: boolean };
 
 const GRADIENT = /^(?:(linear)-gradient\((?:(-?\d{1,3}(?:\.\d+)?deg), *)?|(radial)-gradient\((?:(circle), *)?)([^\r\n]+)\)$/;
 const STOP = /^(#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})|rgba?\( *\d{1,3} *, *\d{1,3} *, *\d{1,3}(?: *, *(?:0?\.\d+|[01](?:\.0+)?))? *\))(?: +(\d{1,3}(?:\.\d+)?)%)?$/;
+const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 const MIN_STOPS = 2;
 const MAX_STOPS = 32;
 
@@ -84,14 +85,23 @@ function rgba(r: number, g: number, b: number, alpha: number): string {
   return alpha === 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${decimal(alpha)})`;
 }
 
+function hex(...bytes: number[]): string {
+  return "#" + bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexForColor(color: string): string {
+  if (color.startsWith("#")) return color;
+  const [r, g, b, a] = channels(color);
+  return a === 1 ? hex(r, g, b) : hex(r, g, b, Math.round(a * 255));
+}
+
 function recolor(color: string, r: number, g: number, b: number, alpha: number): string {
   // 改色时保留原 RGBA 的 alpha 文本，十六进制颜色也保留原 alpha 字节。
   const alphaText = color.startsWith("rgb") ? color.slice(color.indexOf("(") + 1, -1).split(",")[3]?.trim() : undefined;
   if (alphaText !== undefined) return `rgba(${r},${g},${b},${alphaText})`;
   const digits = color.slice(1);
   if (color.startsWith("#") && (digits.length === 4 || digits.length === 8)) {
-    const hex = [r, g, b, Math.round(alpha * 255)].map((value) => value.toString(16).padStart(2, "0")).join("");
-    return "#" + hex;
+    return hex(r, g, b, Math.round(alpha * 255));
   }
   return rgba(r, g, b, alpha);
 }
@@ -125,18 +135,28 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
   instructions.textContent = host.dataset["gradientInstructions"] ?? "";
   rail.setAttribute("aria-describedby", instructions.id);
 
-  const toolbar = document.createElement("div");
-  toolbar.className = "np-gradient-track__toolbar";
   const add = button(host.dataset["gradientAddLabel"] ?? "", "+");
   add.dataset["gradientAdd"] = "";
-  const settings = document.createElement("div");
-  settings.className = "np-gradient-track__settings";
+  const colorLabel = host.dataset["gradientColorLabel"] ?? "";
+  const panel = document.createElement("div");
+  panel.id = `${host.id}-stop-panel`;
+  panel.dataset["gradientStopPanel"] = "";
+  panel.setAttribute("popover", "manual");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", colorLabel);
   const position = document.createElement("span");
   position.dataset["gradientPosition"] = "";
+  const colorText = document.createElement("input");
+  colorText.type = "text";
+  colorText.autocomplete = "off";
+  colorText.spellcheck = false;
+  colorText.dataset["gradientColorText"] = "";
+  colorText.className = "np-input";
   const color = document.createElement("input");
   color.type = "color";
   color.dataset["gradientColor"] = "";
   color.className = "np-input";
+  color.setAttribute("aria-label", colorLabel);
   const opacity = document.createElement("input");
   opacity.type = "number";
   opacity.min = "0";
@@ -147,24 +167,23 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
   opacity.dataset["gradientOpacity"] = "";
   const remove = button(host.dataset["gradientRemoveLabel"] ?? "", "×");
   remove.dataset["gradientRemove"] = "";
-  settings.append(position, field(color, host.dataset["gradientColorLabel"] ?? ""),
+  panel.append(position, field(colorText, colorLabel), color,
     field(opacity, `${host.dataset["gradientOpacityLabel"] ?? ""} (%)`), remove);
-  toolbar.append(add, settings);
-  host.append(rail, instructions, toolbar);
+  host.append(rail, instructions, add, panel);
 
   let source = "";
   let value: Gradient | undefined;
   let selected: number | undefined;
+  let editingStop: number | undefined;
   let drag: Drag | undefined;
   let tap: Tap | undefined;
   let ignorePointerClick = false;
   const handles: HTMLButtonElement[] = [];
-  const view = rail.ownerDocument.defaultView;
+  const doc = rail.ownerDocument;
+  const view = doc.defaultView;
 
   function render(): void {
     host.hidden = !value;
-    const stop = selected === undefined ? undefined : value?.stops[selected];
-    color.disabled = opacity.disabled = !stop;
     if (!value) return;
     const stops = value.stops;
     rail.style.setProperty("--np-gradient-rail", formatGradient({ type: "linear", direction: "90deg", stops }));
@@ -175,9 +194,12 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
       const stop = stops[index]!;
       const handle = handles[index] ?? button("");
       if (!handles[index]) {
+        handle.id = `${host.id}-stop-${index}`;
         handle.className = "np-gradient-track__stop";
         handle.dataset["gradientStop"] = String(index);
         handle.setAttribute("role", "slider");
+        handle.setAttribute("aria-haspopup", "dialog");
+        handle.setAttribute("aria-controls", panel.id);
         rail.append(handle);
         handles.push(handle);
       }
@@ -193,11 +215,13 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
       handle.title = `${percent}%`;
     }
     add.disabled = stops.length >= MAX_STOPS;
-    settings.hidden = !stop;
+    const stop = editingStop === undefined ? undefined : stops[editingStop];
     if (stop) {
       const [r, g, b, a] = channels(stop.color);
       position.textContent = `${decimal(stop.position)}%`;
-      color.value = "#" + [r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("");
+      colorText.value = hexForColor(stop.color);
+      colorText.removeAttribute("aria-invalid");
+      color.value = hex(r, g, b);
       opacity.value = decimal(a * 100);
       remove.disabled = stops.length <= MIN_STOPS;
     }
@@ -205,6 +229,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
 
   function setValue(css: string, reset = false): void {
     if (source === css && !reset) return;
+    closeStopPanel();
     if (drag) endDrag(drag);
     if (tap) {
       tap = undefined;
@@ -250,6 +275,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
 
   function insert(position: number): void {
     if (!value || value.stops.length >= MAX_STOPS) return;
+    closeStopPanel();
     const stops = value.stops.map(explicit);
     const next = stops.findIndex((stop) => stop.position > position);
     selected = next < 0 ? stops.length : next;
@@ -259,6 +285,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
 
   function discard(index: number): void {
     if (!value || value.stops.length <= MIN_STOPS) return;
+    closeStopPanel();
     const stops = value.stops.filter((_, i) => i !== index).map(explicit);
     selected = Math.min(index, stops.length - 1);
     publish({ ...value, stops }, selected);
@@ -266,6 +293,53 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
 
   function stopIndex(event: Event): number {
     return event.target instanceof HTMLButtonElement ? handles.indexOf(event.target) : -1;
+  }
+
+  function openStopPanel(index: number): void {
+    if (!value || drag) return;
+    selected = index;
+    if (editingStop !== index) {
+      closeStopPanel();
+      editingStop = index;
+      panel.dataset["npAnchor"] = handles[index]!.id;
+      render();
+      panel.showPopover();
+      doc.addEventListener("pointerdown", dismissOnOutsidePointer, true);
+      doc.addEventListener("keydown", dismissOnEscape, true);
+    }
+    colorText.focus({ preventScroll: true });
+    colorText.select();
+  }
+
+  function closeStopPanel(restoreFocus = false): void {
+    if (editingStop === undefined) return;
+    const handle = handles[editingStop];
+    editingStop = undefined;
+    doc.removeEventListener("pointerdown", dismissOnOutsidePointer, true);
+    doc.removeEventListener("keydown", dismissOnEscape, true);
+    // 原生 popover 关闭时可能恢复原焦点，外部操作应保留自己的焦点。
+    if (!restoreFocus) blurPanelControl();
+    if (panel.isConnected) panel.hidePopover();
+    if (restoreFocus) handle?.focus({ preventScroll: true });
+  }
+
+  function blurPanelControl(): void {
+    const focused = doc.activeElement;
+    if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur();
+  }
+
+  function dismissOnOutsidePointer(event: PointerEvent): void {
+    if (event.composedPath().includes(panel)) return;
+    blurPanelControl();
+    closeStopPanel();
+  }
+
+  function dismissOnEscape(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    if (event.isComposing) return;
+    event.preventDefault();
+    closeStopPanel(true);
   }
 
   rail.addEventListener("focusin", (event) => {
@@ -283,11 +357,8 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
       return;
     }
     const index = stopIndex(event);
-    if (index >= 0) {
-      selected = index;
-      render();
-      if (event.detail === 0) color.focus();
-    } else if (event.target === rail && !drag) {
+    if (index >= 0) openStopPanel(index);
+    else if (event.target === rail && !drag) {
       const position = at(event.clientX);
       if (position !== undefined) insert(position);
     }
@@ -306,7 +377,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     }
     const handle = handles[index]!;
     const rect = rail.getBoundingClientRect();
-    drag = { handle, pointer: event.pointerId, index, x: event.clientX,
+    drag = { handle, pointer: event.pointerId, index, x: event.clientX, y: event.clientY,
       offset: event.clientX - rect.left - value.stops[index]!.position / 100 * rect.width, initial: value, moved: false };
     handle.setPointerCapture(event.pointerId);
     view?.addEventListener("blur", cancelDrag);
@@ -333,7 +404,7 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
   function preview(event: PointerEvent, active: Drag): void {
     const position = at(event.clientX - active.offset);
     const moved = Math.abs(event.clientX - active.x) >= 2;
-    active.moved ||= moved;
+    active.moved ||= Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 2;
     const next = moved && position !== undefined ? move(active.initial, active.index, position) : active.initial;
     if (!next || next === value) return;
     const css = next === active.initial ? source : formatGradient(next);
@@ -360,8 +431,10 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     if (drag?.pointer !== event.pointerId) return;
     const active = drag;
     preview(event, active);
-    endDrag(active, active.moved);
+    const touchActivation = event.pointerType === "touch" && !active.moved;
+    endDrag(active, active.moved || touchActivation);
     if (value && value !== active.initial) publish(value);
+    if (touchActivation) openStopPanel(active.index);
   });
   const cancel = (event: PointerEvent) => {
     if (tap?.pointer === event.pointerId) {
@@ -412,33 +485,51 @@ export function initGradientTrack(host: HTMLElement, callbacks: {
     insert(Number(decimal(position)));
   });
   remove.addEventListener("click", () => {
-    if (selected !== undefined && !drag) discard(selected);
+    if (editingStop !== undefined && !drag) discard(editingStop);
   });
-  for (const input of [color, opacity]) {
-    input.addEventListener("input", (event) => event.stopPropagation());
-    input.addEventListener("change", (event) => {
-      event.stopPropagation();
-      const stop = selected === undefined ? undefined : value?.stops[selected];
-      if (!value || !stop || drag) return;
-      if (!input.validity.valid || !input.value) {
-        render();
+
+  panel.addEventListener("input", (event) => {
+    event.stopPropagation();
+    if (event.target === colorText) colorText.removeAttribute("aria-invalid");
+  });
+  panel.addEventListener("change", (event) => {
+    event.stopPropagation();
+    if (event.target instanceof HTMLInputElement) applyStopInput(event.target);
+  });
+  panel.addEventListener("keydown", (event) => {
+    const input = event.target;
+    if (event.key !== "Enter" || event.isComposing || !(input instanceof HTMLInputElement) || input === color) return;
+    event.preventDefault();
+    event.stopPropagation();
+    applyStopInput(input);
+  });
+
+  function applyStopInput(input: HTMLInputElement): void {
+    const stop = editingStop === undefined ? undefined : value?.stops[editingStop];
+    if (!value || !stop || drag) return;
+    let next = stop.color;
+    if (input === colorText) {
+      const css = input.value.trim();
+      if (!HEX_COLOR.test(css)) {
+        input.setAttribute("aria-invalid", "true");
         return;
       }
+      input.removeAttribute("aria-invalid");
+      if (css.toLowerCase() !== hexForColor(stop.color).toLowerCase()) next = css;
+    } else if (!input.validity.valid || !input.value) {
+      render();
+      return;
+    } else {
       const [r, g, b, a] = channels(stop.color);
-      const [red, green, blue] = channels(color.value);
-      const alpha = opacity.valueAsNumber / 100;
-      const next = input === color
-        ? r === red && g === green && b === blue ? stop.color : recolor(stop.color, red, green, blue, a)
-        : Math.abs(a - alpha) < 0.00000001 ? stop.color : rgba(r, g, b, alpha);
-      if (next !== stop.color) publish({ ...value, stops: value.stops.map((item) => item === stop ? { ...item, color: next } : item) });
-    });
-    input.addEventListener("keydown", (event) => {
-      if (input === opacity && event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        event.stopPropagation();
-        input.blur();
+      if (input === color) {
+        const [red, green, blue] = channels(input.value);
+        if (r !== red || g !== green || b !== blue) next = recolor(stop.color, red, green, blue, a);
+      } else {
+        const alpha = input.valueAsNumber / 100;
+        if (Math.abs(a - alpha) >= 0.00000001) next = rgba(r, g, b, alpha);
       }
-    });
+    }
+    if (next !== stop.color) publish({ ...value, stops: value.stops.map((item) => item === stop ? { ...item, color: next } : item) });
   }
   render();
   return { setValue };

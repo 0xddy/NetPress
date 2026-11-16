@@ -69,28 +69,47 @@
 .np-gradient-track__stop[data-gradient-selected="true"]::after,
 .np-gradient-track__stop:focus-visible::after { box-shadow: var(--npa-focus-shadow-check); }
 
-.np-gradient-track__toolbar,
-.np-gradient-track__settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 6px;
+.np-gradient-track [data-gradient-add] { justify-self: start; }
+
+.np-gradient-track [data-gradient-stop-panel] {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 200px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--npa-r-md);
+  color: var(--npa-text);
+  background: var(--npa-surface);
+  box-shadow: var(--npa-shadow-popover);
 }
 
-.np-gradient-track__settings { flex: 1 1 140px; }
-.np-gradient-track__settings [data-gradient-position] {
-  align-self: center;
+.np-gradient-track [data-gradient-stop-panel]:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.np-gradient-track [data-gradient-position] {
+  grid-column: 1 / -1;
+  font-size: var(--npa-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.np-gradient-track__settings label {
+.np-gradient-track [data-gradient-stop-panel] label {
   display: grid;
   gap: 2px;
   font-size: var(--npa-fs-xs);
 }
 
-.np-gradient-track__settings input[data-gradient-color] { width: 38px; padding: 2px; }
-.np-gradient-track__settings input[data-gradient-opacity] { width: 80px; padding-inline: 8px; }
+.np-gradient-track :is([data-gradient-color-text], [data-gradient-opacity]) { width: 100%; min-width: 0; padding-inline: 8px; }
+.np-gradient-track [data-gradient-color] { width: 38px; padding: 2px; }
+.np-gradient-track [data-gradient-remove] { justify-self: end; }
 
 .np-gradient-track :is([data-gradient-add], [data-gradient-remove]) {
   min-width: 32px;

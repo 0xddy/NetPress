@@ -28518,6 +28518,18 @@ msgstr "No gradient selected"
 msgid "ThemeDesignElements.ColorOptions"
 msgstr "Color options"
 
+msgid "ThemeDesignElements.GradientOptions"
+msgstr "Gradient options"
+
+msgid "ThemeDesignElements.ShowDetails"
+msgstr "Show details"
+
+msgid "ThemeDesignElements.RemoveAllColors"
+msgstr "Remove all colors"
+
+msgid "ThemeDesignElements.RemoveAllGradients"
+msgstr "Remove all gradients"
+
 msgid "ThemeDesignElements.AddColor"
 msgstr "Add color"
 
