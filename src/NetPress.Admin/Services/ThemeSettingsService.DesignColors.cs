@@ -29,7 +29,11 @@ public sealed partial class ThemeSettingsService
                 {
                     if (value is null || !SupportsColor(name, field) || !ValidColor(field, value))
                         return false;
-                    SetProperty(styles, "color", field, value.Length == 0 ? null : value);
+                    var color = value.Length == 0 ? null : value;
+                    if (name == "background" && field == "gradient")
+                        SetBackgroundGradient(styles, color);
+                    else
+                        SetProperty(styles, "color", field, color);
                 }
                 continue;
             }
@@ -72,6 +76,12 @@ public sealed partial class ThemeSettingsService
         if (styles.Count == 0)
             root.Remove("styles");
         return true;
+    }
+
+    private static void SetBackgroundGradient(JsonObject styles, string? value)
+    {
+        SetProperty(styles, "color", "gradient", null);
+        SetProperty(styles, "background", "gradient", value);
     }
 
     private static bool SupportsColor(string element, string field) => field switch

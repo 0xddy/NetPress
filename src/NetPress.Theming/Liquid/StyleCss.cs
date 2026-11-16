@@ -142,14 +142,23 @@ public static class StyleCss
 
         // 全局：color 与 typography → body
         var body = new List<string>();
+        var layeredGradient = ReadGradient(StyleMerge.Get(root, "background.gradient"), tokens);
         if (root.TryGetProperty("color", out var color) && color.ValueKind == JsonValueKind.Object)
         {
             AppendDeclarations(body, color, tokens, new Dictionary<string, string>(StringComparer.Ordinal) { ["background"] = "background", ["text"] = "color" });
-            AppendGradient(body, StyleMerge.Get(color, "gradient"), tokens);
+            // 历史 color.gradient 的优先级与旧站点一致，background.gradient 使用原版的独立背景层。
+            if (layeredGradient is null)
+                AppendGradient(body, StyleMerge.Get(color, "gradient"), tokens);
         }
 
         if (BlockBackground.Declarations(root) is { } siteBackground)
             body.Add(siteBackground);
+        if (layeredGradient is not null)
+        {
+            var image = StyleMerge.Get(root, "backgroundImage") is { } description
+                ? BlockBackground.CssValue("backgroundImage", description) : null;
+            body.Add("background-image:" + (image is null ? layeredGradient : layeredGradient + ", " + image));
+        }
 
         if (root.TryGetProperty("typography", out var typography) && typography.ValueKind == JsonValueKind.Object)
         {
@@ -629,14 +638,18 @@ public static class StyleCss
 
     private static void AppendGradient(List<string> declarations, JsonElement? gradient, Dictionary<string, HashSet<string>> tokens)
     {
-        if (gradient is { ValueKind: JsonValueKind.String } declared && declared.GetString() is { } value)
-        {
-            const string preset = "var:preset|gradient|";
-            if (value.StartsWith(preset, StringComparison.Ordinal) && tokens["gradient"].Contains(value[preset.Length..]))
-                declarations.Add("background-image:var(--wp--preset--gradient--" + value[preset.Length..] + ")");
-            else if (BlockGradient.IsValid(value))
-                declarations.Add("background-image:" + value);
-        }
+        if (ReadGradient(gradient, tokens) is { } css)
+            declarations.Add("background-image:" + css);
+    }
+
+    private static string? ReadGradient(JsonElement? gradient, Dictionary<string, HashSet<string>> tokens)
+    {
+        if (gradient is not { ValueKind: JsonValueKind.String } declared || declared.GetString() is not { } value)
+            return null;
+        const string preset = "var:preset|gradient|";
+        if (value.StartsWith(preset, StringComparison.Ordinal) && tokens["gradient"].Contains(value[preset.Length..]))
+            return "var(--wp--preset--gradient--" + value[preset.Length..] + ")";
+        return BlockGradient.IsValid(value) ? value : null;
     }
 
     private static void AppendInstalledFonts(StringBuilder css, JsonElement? settings)

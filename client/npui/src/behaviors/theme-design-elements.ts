@@ -132,11 +132,11 @@ export function initThemeElements(form: HTMLFormElement): void {
     values = {};
     for (const row of rows) {
       const key = row.dataset["elementsRow"]!;
-      const stored = colorNode(read(source, "styles"), key);
+      const stored = read(source, "styles");
       const baseFields: Colors[string] = base[key] = {};
       const fields: Colors[string] = values[key] = {};
       for (const field of channelsFor(key)) {
-        baseFields[field] = readColor(stored, field);
+        baseFields[field] = elementColor(stored, key, field);
         fields[field] = key === "background" ? baseFields[field] : string(read(patch, key, field)) ?? baseFields[field];
       }
     }
@@ -166,7 +166,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     return changed;
   }
 
-  function commitElements(removeBackgroundImage = false): void {
+  function commitElements(): void {
     const patch: Colors = {};
     for (const [key, fields] of Object.entries(values)) {
       if (key === "background") continue;
@@ -181,9 +181,6 @@ export function initThemeElements(form: HTMLFormElement): void {
       const value = values["background"]?.[channel] ?? "";
       if (value === (base["background"]?.[channel] ?? "")) delete backgroundPatch[key];
       else backgroundPatch[key] = value;
-    }
-    if (removeBackgroundImage) {
-      for (const key of ["media", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"]) backgroundPatch[key] = "";
     }
     write([
       [elementField, serialize(patch)],
@@ -207,7 +204,7 @@ export function initThemeElements(form: HTMLFormElement): void {
         const key = row.dataset["elementsRow"]!;
         const fields = inherited[key] ??= {};
         for (const field of channelsFor(key)) {
-          const color = readColor(colorNode(layer?.styles, key), field);
+          const color = elementColor(layer?.styles, key, field);
           if (color) fields[field] = color;
         }
       }
@@ -358,37 +355,29 @@ export function initThemeElements(form: HTMLFormElement): void {
     positionPicker();
   }
 
-  function choose(value: string): void {
+  function choose(value: string, focus?: string): void {
     const fields = values[element] ??= {};
     const current = fields[channel] ?? "";
     const kind = channel === "gradient" ? "gradients" : "colors";
     const slug = presetSlug(value, kind);
     const initial = inherited[element]?.[channel] ?? "";
-    const other = channel === "background" ? "gradient" : channel === "gradient" && element !== "background" ? "background" : undefined;
+    const other = element !== "background" ? (channel === "background" ? "gradient" : channel === "gradient" ? "background" : undefined) : undefined;
     const prior = current || initial;
     const same = prior === value || (slug !== undefined && slug === presetSlug(prior, kind));
     const clearOther = Boolean(value && other && fields[other]);
-    const removeBackgroundImage = Boolean(value && channel === "gradient" && element === "background" && hasBackgroundImage());
-    if (!clearOther && !removeBackgroundImage && (same || !current && !value)) return;
+    if (!clearOther && (same || !current && !value)) return;
     if (clearOther && other) fields[other] = "";
     if (!same) fields[channel] = value;
-    commitElements(removeBackgroundImage);
+    commitElements();
     renderRows();
-    renderPicker(slug);
-  }
-
-  function hasBackgroundImage(): boolean {
-    const media = string(read(json(backgroundField.value), "media"));
-    if (media !== undefined) return Boolean(media);
-    const image = read(source, "styles", "backgroundImage");
-    return Boolean(string(read(typeof image === "string" ? json(image) : image, "url")));
+    renderPicker(focus ?? slug);
   }
 
   function resetElement(key: string): void {
     for (const field of channelsFor(key)) (values[key] ??= {})[field] = "";
   }
 
-  function openPicker(button: HTMLButtonElement, target = button.dataset["elementsOpen"]!): void {
+  function openPicker(button: HTMLButtonElement, target = button.dataset["elementsOpen"]!, singleChannel?: Channel): void {
     if (anchor === button) {
       closePicker(true);
       return;
@@ -409,7 +398,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     button.setAttribute("aria-expanded", "true");
     button.setAttribute("aria-controls", picker.id);
     picker.setAttribute("aria-labelledby", button.id);
-    const fields = channelsFor(element);
+    const fields = singleChannel ? [singleChannel] : channelsFor(element);
     for (const tab of tabs) {
       const id = tab.dataset["elementsChannel"]!;
       tab.hidden = element === "link" && id === "text" || id === "default" && element !== "link" ||
@@ -459,7 +448,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     closeEditor(false);
     channel = tabChannel(tab);
     selectTab(tabs, tab);
-    const single = channelsFor(element).length === 1;
+    const single = tabs.every((candidate) => candidate === tab || candidate.hidden);
     channelPanel.setAttribute("role", single ? "group" : "tabpanel");
     channelPanel.setAttribute("aria-labelledby", single ? anchor!.id : tab.id);
     renderPicker();
@@ -734,7 +723,12 @@ export function initThemeElements(form: HTMLFormElement): void {
       editValue.focus();
     } else if (data["elementsPickSlug"]) {
       closeEditor(false);
-      choose(`var:preset|${channel === "gradient" ? "gradient" : "color"}|${data["elementsPickSlug"]}`);
+      const slug = data["elementsPickSlug"];
+      const kind = channel === "gradient" ? "gradients" : "colors";
+      // 单行背景色板再次选中本地预设时，回到继承值。
+      const reset = anchor?.hasAttribute("data-np-bg-open") &&
+        presetSlug(values[element]?.[channel] ?? "", kind) === slug;
+      choose(reset ? "" : `var:preset|${TYPES[kind]}|${slug}`, slug);
     } else if (button === editValue) {
       if (editing) closeEditor(true);
       else openEditor(button, channel === "gradient" ? "gradients" : "colors");
@@ -904,7 +898,9 @@ export function initThemeElements(form: HTMLFormElement): void {
     const button = read(event.detail, "anchor");
     if (!target || !rows.some((row) => row.dataset["elementsRow"] === target) ||
       !(button instanceof HTMLButtonElement) || !form.contains(button) || button.closest("[hidden]")) return;
-    openPicker(button, target);
+    const requested = read(event.detail, "channel");
+    const channel = target === "background" && (requested === "background" || requested === "gradient") ? requested : undefined;
+    openPicker(button, target, channel);
   });
   form.addEventListener("np:theme-reset-element-color", (event) => {
     const target = event instanceof CustomEvent ? typographyElement(string(read(event.detail, "target"))) : undefined;
@@ -967,8 +963,11 @@ function tabChannel(tab: HTMLButtonElement): Channel {
   return id === "default" ? "text" : id as Channel;
 }
 
-function colorNode(styles: unknown, element: string): unknown {
-  return element === "text" || element === "background" ? styles : read(styles, "elements", element);
+function elementColor(styles: unknown, element: string, channel: Channel): string {
+  if (element === "background" && channel === "gradient") {
+    return string(read(styles, "background", "gradient")) ?? readColor(styles, channel);
+  }
+  return readColor(element === "text" || element === "background" ? styles : read(styles, "elements", element), channel);
 }
 
 function readColor(node: unknown, channel: Channel): string {

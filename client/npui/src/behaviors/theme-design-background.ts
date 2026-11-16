@@ -8,6 +8,7 @@ type Patch = Partial<Record<Key, string>>;
 type Control = HTMLInputElement | HTMLSelectElement;
 type Image = { id: string; url: string; title: string; thumb?: string | undefined };
 type SizeMode = "cover" | "contain" | "tile";
+type BackgroundTool = "color" | "gradient" | "media";
 
 const IMAGE_KEYS = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"] as const;
 const KEYS: readonly Key[] = ["color", "gradient", "media", ...IMAGE_KEYS];
@@ -31,6 +32,9 @@ export function initThemeBackground(form: HTMLFormElement): void {
   const picker = panel.querySelector<HTMLButtonElement>("[data-np-bg-pick]");
   const options = panel.querySelector<HTMLElement>("[data-np-bg-image-options]");
   const optionsToggle = panel.querySelector<HTMLButtonElement>("[data-np-bg-options-toggle]");
+  const toolsToggle = panel.querySelector<HTMLButtonElement>("[data-np-bg-tools]");
+  const toolsMenu = panel.querySelector<HTMLElement>("[data-np-bg-tools-menu]");
+  const tools = [...panel.querySelectorAll<HTMLButtonElement>("[data-np-bg-reset-tool]")];
   const widthUnit = panel.querySelector<HTMLSelectElement>('[data-np-bg-field="backgroundWidthUnit"]');
   const repeat = panel.querySelector<HTMLInputElement>("[data-np-bg-repeat-toggle]");
   const fixed = panel.querySelector<HTMLInputElement>("[data-np-bg-fixed-toggle]");
@@ -44,10 +48,11 @@ export function initThemeBackground(form: HTMLFormElement): void {
   }) : undefined;
   const swatches = [...panel.querySelectorAll<HTMLButtonElement>("[data-np-bg-color]")];
   const sample = panel.querySelector<HTMLElement>("[data-np-bg-gradient-sample]");
-  const track = initGradientTrack(panel.querySelector<HTMLElement>("[data-np-gradient-track]")!, {
+  const trackHost = panel.querySelector<HTMLElement>("[data-np-gradient-track]");
+  const track = trackHost ? initGradientTrack(trackHost, {
     preview: paintGradient,
     commit: commitGradient,
-  });
+  }) : undefined;
   const angleInput = panel.querySelector<HTMLInputElement>('[data-np-bg-field="gradientAngle"]');
   const angleDial = panel.querySelector<HTMLButtonElement>("[data-gradient-angle-dial]");
   const direction = angleInput && angleDial ? initGradientAngle(angleInput, angleDial, {
@@ -121,7 +126,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
   }
 
   function commitGradient(gradient: string): void {
-    commit({ gradient, ...(gradient && hasImage() ? removeImage() : {}) });
+    commit({ gradient });
   }
 
   function paintGradient(css: string): void {
@@ -176,7 +181,12 @@ export function initThemeBackground(form: HTMLFormElement): void {
     }
     show("[data-np-bg-gradient-sample]", Boolean(parts));
     show("[data-np-bg-gradient-editor]", Boolean(parts));
-    track.setValue(gradient);
+    track?.setValue(gradient);
+    const gradientSwatch = panel.querySelector<HTMLElement>("[data-np-bg-sample=gradient]");
+    if (gradientSwatch) {
+      gradientSwatch.style.backgroundImage = parts ? gradient : "";
+      gradientSwatch.toggleAttribute("data-empty", !parts);
+    }
     set("gradientType", parts?.type ?? "linear");
     show("[data-np-bg-gradient-angle]", parts?.type === "linear");
 
@@ -223,6 +233,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
       repeat.checked = values.backgroundRepeat === "repeat" || !values.backgroundRepeat && mode === "tile";
     }
     if (fixed) fixed.checked = values.backgroundAttachment === "fixed";
+    syncTools(Boolean(image), values);
   }
 
   function gradientValue(value: string): string {
@@ -244,6 +255,9 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const computed = preview?.body && preview.defaultView?.getComputedStyle(preview.body);
     const selected = current().color || "";
     let activeColor = selected || computed?.backgroundColor || "";
+    if (/^var\(--np-color-[a-z0-9-]+\)$/.test(selected)) {
+      activeColor = computed?.getPropertyValue(selected.slice(4, -1)).trim() || activeColor;
+    }
     for (const button of swatches) {
       const token = button.dataset["npBgColor"] || "";
       const sample = button.querySelector<HTMLElement>("[data-np-bg-swatch]");
@@ -252,6 +266,11 @@ export function initThemeBackground(form: HTMLFormElement): void {
       if (selected === token) activeColor = color;
     }
     set("color", colorInput(activeColor, "#ffffff"));
+    const sample = panel.querySelector<HTMLElement>("[data-np-bg-sample=color]");
+    if (sample) {
+      sample.style.backgroundColor = activeColor;
+      sample.toggleAttribute("data-empty", !activeColor);
+    }
   }
 
   form.addEventListener("np:theme-style-sync", (event) => {
@@ -260,7 +279,8 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const styles = object(draft["styles"]);
     const color = object(styles["color"]);
     gradientPresets = readGradients(object(object(draft["settings"])["color"])["gradients"]);
-    base = { color: colorToken(text(color["background"])), gradient: text(color["gradient"]) };
+    base = { color: colorToken(text(color["background"])),
+      gradient: text(object(styles["background"])["gradient"]) || text(color["gradient"]) };
     for (const key of IMAGE_KEYS) base[key] = text(styles[key]);
     baseImage = readImage(styles["backgroundImage"]);
     if (baseImage?.id) {
@@ -295,7 +315,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const value = control.value;
     switch (name) {
       case "color":
-        commit({ color: value, ...(current().gradient ? { gradient: "" } : {}) });
+        commit({ color: value });
         break;
       case "gradient":
         if (value === "custom") {
@@ -349,7 +369,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     if (!button) return;
     const color = button.dataset["npBgColor"];
-    if (color) commit({ color, ...(current().gradient ? { gradient: "" } : {}) });
+    if (color) commit({ color });
     const mode = button.dataset["npBgSizeMode"] as SizeMode | undefined;
     if (mode && mode !== sizeMode(current().backgroundSize ?? "")) {
       commit({ backgroundSize: mode === "tile" ? "auto" : mode,
@@ -357,13 +377,84 @@ export function initThemeBackground(form: HTMLFormElement): void {
         backgroundRepeat: mode === "contain" ? "no-repeat" : "" });
     }
     const reset = button.dataset["npBgClear"];
-    if (reset === "color" || reset === "backgroundPosition" || reset === "media") {
+    if (reset === "color" || reset === "gradient" || reset === "backgroundPosition" || reset === "media") {
       commit(reset === "media" ? removeImage() : { [reset]: "" });
       if (reset === "media") picker?.focus();
+      else if (reset !== "backgroundPosition") panel.querySelector<HTMLElement>(`[data-np-bg-open="${reset === "color" ? "background" : reset}"]`)?.focus();
+    }
+    const channel = button.dataset["npBgOpen"];
+    if (channel === "background" || channel === "gradient") {
+      form.dispatchEvent(new CustomEvent("np:theme-open-element-color", { detail: { target: "background", anchor: button, channel } }));
+    }
+    const tool = button.dataset["npBgResetTool"];
+    if (tool && button.getAttribute("aria-disabled") !== "true") {
+      if (tool === "all") commit({ ...removeImage(), color: "", gradient: "" });
+      else if (tool === "media") commit(removeImage());
+      else if (tool === "color" || tool === "gradient") commit({ [tool]: "" });
     }
   });
 
   const doc = panel.ownerDocument;
+
+  function syncTools(hasMedia: boolean, values: Patch): void {
+    const available: Record<BackgroundTool, boolean> = { color: Boolean(values.color), gradient: Boolean(values.gradient), media: hasMedia };
+    for (const button of tools) {
+      const key = button.dataset["npBgResetTool"];
+      if (key === "all") {
+        button.setAttribute("aria-disabled", String(!Object.values(available).some(Boolean)));
+        continue;
+      }
+      if (key !== "media" && key !== "color" && key !== "gradient") continue;
+      const active = available[key];
+      button.setAttribute("role", active ? "menuitem" : "menuitemcheckbox");
+      button.setAttribute("aria-disabled", String(!active));
+      if (active) {
+        button.removeAttribute("aria-checked");
+        button.setAttribute("aria-label", button.dataset["resetLabel"] ?? "");
+      } else {
+        button.setAttribute("aria-checked", "true");
+        button.removeAttribute("aria-label");
+      }
+    }
+    show('[data-np-bg-clear="color"][data-np-bg-row-reset]', available.color);
+    show('[data-np-bg-clear="gradient"][data-np-bg-row-reset]', available.gradient);
+  }
+
+  function outsideTools(event: PointerEvent): void {
+    const path = event.composedPath();
+    if (toolsMenu && !path.includes(toolsMenu) && toolsToggle && !path.includes(toolsToggle)) setTools(false);
+  }
+
+  function setTools(open: boolean, focus = false): void {
+    if (!toolsMenu || !toolsToggle || toolsMenu.matches(":popover-open") === open) return;
+    toolsToggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      toolsMenu.showPopover();
+      doc.addEventListener("pointerdown", outsideTools, true);
+      (tools.find((button) => button.getAttribute("aria-disabled") !== "true") ?? tools[0])?.focus({ preventScroll: true });
+    } else {
+      doc.removeEventListener("pointerdown", outsideTools, true);
+      toolsMenu.hidePopover();
+      if (focus) toolsToggle.focus({ preventScroll: true });
+    }
+  }
+
+  toolsToggle?.addEventListener("click", () => setTools(!toolsMenu?.matches(":popover-open"), true));
+  toolsMenu?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setTools(false, true);
+      return;
+    }
+    const index = tools.findIndex((button) => button === event.target);
+    const next = { ArrowUp: (index + tools.length - 1) % tools.length, ArrowDown: (index + 1) % tools.length,
+      Home: 0, End: tools.length - 1 }[event.key];
+    if (typeof next !== "number") return;
+    event.preventDefault();
+    event.stopPropagation();
+    tools[next]?.focus({ preventScroll: true });
+  });
 
   function outsideOptions(event: PointerEvent): void {
     const path = event.composedPath();
@@ -417,7 +508,10 @@ export function initThemeBackground(form: HTMLFormElement): void {
   const section = panel.closest("details");
   if (section) {
     const visibility = new MutationObserver(() => {
-      if (section.hidden || !section.open || form.classList.contains("is-style-preview")) setImageOptions(false);
+      if (section.hidden || !section.open || form.classList.contains("is-style-preview")) {
+        setImageOptions(false);
+        setTools(false);
+      }
     });
     visibility.observe(section, { attributes: true, attributeFilter: ["open", "hidden"] });
     visibility.observe(form, { attributes: true, attributeFilter: ["class"] });

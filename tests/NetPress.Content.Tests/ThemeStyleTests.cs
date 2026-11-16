@@ -146,6 +146,35 @@ public sealed class ThemeStyleTests
     }
 
     [Fact]
+    public void 站点背景保留旧版图片优先级并叠加新版渐变()
+    {
+        var legacy = Element("""
+            {
+                "color": { "background": "#abcdef", "gradient": "linear-gradient(90deg,#123456,#abcdef)" },
+                "backgroundImage": { "id": 42, "url": "/media/site.png", "source": "file" },
+                "backgroundSize": "cover",
+                "backgroundPosition": "20% 30%",
+                "backgroundRepeat": "no-repeat",
+                "backgroundAttachment": "fixed"
+            }
+            """);
+        var layered = StyleMerge.Merge([
+            legacy,
+            Element("""{ "background": { "gradient": "radial-gradient(#abcdef,#123456)" } }"""),
+        ]);
+
+        const string image = "url(\"/media/site.png\")";
+        const string geometry = "background-size:cover;background-position:20% 30%;background-repeat:no-repeat;background-attachment:fixed";
+        var legacyCss = StyleCss.Compile(legacy, null)!;
+        Assert.Equal($"body{{background-color:#abcdef;background-image:linear-gradient(90deg,#123456,#abcdef);background-image:{image};{geometry}}}\n", legacyCss);
+
+        var layeredCss = StyleCss.Compile(layered, null)!;
+        Assert.StartsWith("body{background-color:#abcdef;", layeredCss, StringComparison.Ordinal);
+        Assert.Contains(geometry, layeredCss, StringComparison.Ordinal);
+        Assert.EndsWith($";background-image:radial-gradient(#abcdef,#123456), {image}}}\n", layeredCss, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 主题选项变体管理端点与设置存储变更钩子()
     {
         await using var factory = new SiteFactory();

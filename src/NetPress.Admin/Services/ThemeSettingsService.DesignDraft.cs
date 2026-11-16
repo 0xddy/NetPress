@@ -126,7 +126,7 @@ public sealed partial class ThemeSettingsService
                     SetProperty(style, "color", "background", value.Length == 0 ? null : value);
                     break;
                 case "gradient" when ValidColor("gradient", value):
-                    SetProperty(style, "color", "gradient", value.Length == 0 ? null : value);
+                    SetBackgroundGradient(style, value.Length == 0 ? null : value);
                     break;
                 case "media" when value == "":
                     style.Remove("backgroundImage");

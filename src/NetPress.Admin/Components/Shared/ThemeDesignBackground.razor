@@ -2,8 +2,28 @@
 @using NetPress.Themes
 @inject IThemePalette Palette
 
-<div class="pg-design__field" data-np-style-background data-np-theme-target-hint="home">
+<div class="pg-design__field" data-np-style-background data-np-bg-site-editor="@(InSiteEditor ? "" : null)" data-np-theme-target-hint="home">
   <input type="hidden" name="styleBackgroundPatch" value="" />
+  @if (InSiteEditor)
+  {
+    <div class="pg-background__heading">
+      <span>@T["ThemeDesign.Background"].Value</span>
+      <button type="button" class="pg-element-colors__icon" id="np-style-bg-tools"
+              data-np-bg-tools aria-haspopup="menu" aria-expanded="false" aria-controls="np-style-bg-tools-menu"
+              aria-label="@T["TypographyPanel.BackgroundOptions"].Value"><NpIcon Name="more" Size="18" /></button>
+      <div class="pg-background__tools" id="np-style-bg-tools-menu" data-np-bg-tools-menu
+           popover="manual" data-np-anchor="np-style-bg-tools" data-np-align="end" role="menu" aria-labelledby="np-style-bg-tools">
+        @foreach (var (key, caption) in Layers())
+        {
+          <button type="button" role="menuitemcheckbox" aria-checked="true" aria-disabled="true" data-np-bg-reset-tool="@key"
+                  data-reset-label="@T["ThemeDesign.ResetToken", caption].Value"><span>@caption</span></button>
+        }
+        <button type="button" role="menuitem" aria-disabled="true" data-np-bg-reset-tool="all">@T["ThemeDesignElements.ResetAll"].Value</button>
+      </div>
+    </div>
+  }
+  else
+  {
   <div class="pg-design__field">
     <label for="np-style-bg-color">@T["Diff.BackgroundColor"].Value</label>
     <div class="pg-design__color">
@@ -54,10 +74,18 @@
       </div>
     </div>
   </div>
+  }
   <section class="pg-design__field" aria-labelledby="np-style-bg-image-label">
-    <span id="np-style-bg-image-label">@T["Background.Image"].Value</span>
+    <span id="np-style-bg-image-label" class="@(InSiteEditor ? "np-sr" : null)">@T["Background.Image"].Value</span>
     <div class="pg-background__image-row">
-      <button type="button" class="np-btn np-btn--sm" data-np-bg-pick data-title="@T["Background.Image"].Value" aria-haspopup="dialog">@T["MediaControl.Select"].Value</button>
+      <button type="button" class="@(InSiteEditor ? "np-btn pg-background__layer-button" : "np-btn np-btn--sm")"
+              data-np-bg-pick data-title="@T["Background.Image"].Value" aria-haspopup="dialog">
+        @if (InSiteEditor)
+        {
+          <span class="pg-background__layer-sample" data-empty aria-hidden="true"></span>
+        }
+        <span>@T[InSiteEditor ? "BackgroundImage.Image" : "MediaControl.Select"].Value</span>
+      </button>
       <button type="button" class="np-btn pg-background__image-toggle" id="np-style-bg-image-toggle"
               data-np-bg-options-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="np-style-bg-image-options" hidden>
         <span class="np-media-field__thumb" data-np-bg-image-thumb></span>
@@ -117,9 +145,37 @@
       </div>
     </div>
   </section>
+  @if (InSiteEditor)
+  {
+    @foreach (var (key, caption) in Layers().Skip(1))
+    {
+      var channel = key == "color" ? "background" : "gradient";
+      <div class="pg-background__layer">
+        <button type="button" class="np-btn pg-background__layer-button" id="@($"np-style-bg-{key}-toggle")"
+                data-np-bg-open="@channel" aria-haspopup="dialog" aria-expanded="false" aria-controls="np-element-colors-picker">
+          <span class="pg-background__layer-sample" data-np-bg-sample="@key" data-empty aria-hidden="true"></span><span>@caption</span>
+        </button>
+        <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-bg-row-reset data-np-bg-clear="@key"
+                aria-label="@T["ThemeDesign.ResetToken", caption].Value" title="@T["ThemeDesign.ResetToken", caption].Value" hidden>
+          <span aria-hidden="true">↺</span>
+        </button>
+      </div>
+    }
+  }
 </div>
 
 @code {
+    /// <summary>站点编辑器使用分行背景工具和共享拾色器。</summary>
+    [Parameter]
+    public bool InSiteEditor { get; set; }
+
+    private (string Key, string Caption)[] Layers() =>
+    [
+        ("media", T["BackgroundImage.Image"].Value),
+        ("color", T["ColorRow.Color"].Value),
+        ("gradient", T["GradientRow.Gradient"].Value),
+    ];
+
     /// <summary>主题未提供渐变时，提供可直接保存的渐变起点。</summary>
     private static readonly ThemePreset[] FallbackGradients =
     [
