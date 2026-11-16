@@ -28448,6 +28448,14 @@ msgstr "浏览样式"
 msgid "SiteEditor.StyleBlocks"
 msgstr "区块"
 
+#. @source: Customize the appearance of specific blocks for the whole site.
+msgid "SiteEditor.StyleBlocksDescription"
+msgstr "自定义特定区块在整个站点中的外观。"
+
+#. @source: Background styles
+msgid "SiteEditor.StyleBackgroundLabel"
+msgstr "背景样式"
+
 #. @source: Colors
 msgid "SiteEditor.StyleColors"
 msgstr "颜色"

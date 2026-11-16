@@ -28448,6 +28448,14 @@ msgstr "Browse styles"
 msgid "SiteEditor.StyleBlocks"
 msgstr "Blocks"
 
+#. @source: Customize the appearance of specific blocks for the whole site.
+msgid "SiteEditor.StyleBlocksDescription"
+msgstr "Customize the appearance of specific blocks for the whole site."
+
+#. @source: Background styles
+msgid "SiteEditor.StyleBackgroundLabel"
+msgstr "Background styles"
+
 #. @source: Colors
 msgid "SiteEditor.StyleColors"
 msgstr "Colors"

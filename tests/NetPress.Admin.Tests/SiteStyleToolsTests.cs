@@ -95,8 +95,12 @@ public sealed partial class SiteStyleToolsTests
             DesignFields(fontVersion, [("styleTypographyPatch", """{"text":{"lineHeight":"1; color:red"}}"""), ("target", "home")]),
             site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status422UnprocessableEntity, rejectedTypography.StatusCode);
-        var preview = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "home")]), site.Admin, headers, Ct);
+        var preview = await site.FormAsync(PreviewPath, DesignFields(fontVersion, [.. changes, ("target", "home"), ("styleSection", "overview")]),
+            site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        var previewPalette = preview.Headers["X-NetPress-Preview-Palette"].ToString().Split(',');
+        Assert.Equal(["base", "contrast", "accent-1", "accent-2"], previewPalette.Take(4));
+        Assert.Contains(Preset, previewPalette);
         Assert.Contains("<style id=\"np-styles\"", preview.Body, StringComparison.Ordinal);
         Assert.Contains($"--np-color-{Preset}:{Color};", preview.Body, StringComparison.Ordinal);
         Assert.Contains($"--np-font-size-{FontSizePreset}:{FluidSize};", preview.Body, StringComparison.Ordinal);

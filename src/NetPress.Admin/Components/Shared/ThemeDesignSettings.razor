@@ -76,11 +76,26 @@
           <NpErrorSummary Errors="Model.Errors" />
         }
         <div class="pg-style__overview" data-site-style-panel="overview" hidden="@Hidden("overview")">
-          @StyleLink("variations", StyleTitle("variations"), sample: true)
-          @foreach (var section in MainSections)
-          {
-            @StyleLink(section, StyleTitle(section))
-          }
+          <div class="pg-style__sample" data-site-style-sample aria-hidden="true">
+            <div class="pg-style__specimen">
+              <span class="pg-style__letters"><span>A</span><span>a</span></span>
+              <span class="pg-style__swatches"><i></i><i></i></span>
+            </div>
+          </div>
+          <ul class="pg-style__overview-group">
+            <li>@StyleLink("variations", StyleTitle("variations"))</li>
+          </ul>
+          <ul class="pg-style__overview-group">
+            @foreach (var (section, iconPath) in MainSections)
+            {
+              <li>@StyleLink(section, StyleTitle(section), iconPath, section == "background" ? T["SiteEditor.StyleBackgroundLabel"].Value : null)</li>
+            }
+          </ul>
+          <hr class="pg-style__overview-divider" aria-hidden="true" />
+          <p class="pg-style__overview-note">@T["SiteEditor.StyleBlocksDescription"].Value</p>
+          <ul class="pg-style__overview-group">
+            <li>@StyleLink("blocks", StyleTitle("blocks"))</li>
+          </ul>
         </div>
         <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
           <ThemeDesignLayout Model="Model" Patch="@Submitted(ThemeSettingsService.LayoutPatchField, null)" />
@@ -203,7 +218,15 @@
     [Parameter] public bool CanSettings { get; set; }
     [Parameter] public bool CanPages { get; set; }
 
-    private static readonly string[] MainSections = ["typography", "colors", "background", "shadows", "layout", "blocks"];
+    // 与编辑器共用的 WordPress 图标路径，来源和许可见 client/npui/icons/wp-icons/README.md。
+    private static readonly (string Section, string IconPath)[] MainSections =
+    [
+        ("typography", "m8.6 7 3.9 10.8h-1.7l-1-2.8H5.7l-1 2.8H3L6.9 7h1.7Zm-2.4 6.6h3L7.7 9.3l-1.5 4.3ZM17.691 8.879c.473 0 .88.055 1.221.165.352.1.643.264.875.495.274.253.456.572.544.957.088.374.132.83.132 1.37v4.554c0 .274.033.472.099.593.077.11.198.166.363.166.11 0 .215-.028.313-.083.11-.055.237-.137.38-.247l.165.28a3.304 3.304 0 0 1-.71.446c-.23.11-.527.165-.89.165-.352 0-.639-.055-.858-.165-.22-.11-.386-.27-.495-.479-.1-.209-.149-.468-.149-.775-.286.462-.627.814-1.023 1.056-.396.242-.858.363-1.386.363-.462 0-.858-.088-1.188-.264a1.752 1.752 0 0 1-.742-.726 2.201 2.201 0 0 1-.248-1.056c0-.484.11-.875.33-1.172.22-.308.5-.556.841-.742.352-.187.721-.341 1.106-.462.396-.132.765-.253 1.106-.363.351-.121.637-.259.857-.413.232-.154.347-.357.347-.61V10.81c0-.396-.066-.71-.198-.941a1.05 1.05 0 0 0-.511-.511 1.763 1.763 0 0 0-.76-.149c-.253 0-.522.039-.808.116a1.165 1.165 0 0 0-.677.412 1.1 1.1 0 0 1 .595.396c.165.187.247.424.247.71 0 .307-.104.55-.313.726-.198.176-.451.263-.76.263-.34 0-.594-.104-.758-.313a1.231 1.231 0 0 1-.248-.759c0-.297.072-.539.214-.726.154-.187.352-.363.595-.528.264-.176.6-.324 1.006-.445.418-.121.88-.182 1.386-.182Zm.99 3.729a1.57 1.57 0 0 1-.528.462c-.231.121-.479.248-.742.38a5.377 5.377 0 0 0-.76.462c-.23.165-.423.38-.577.643-.154.264-.231.6-.231 1.007 0 .429.11.77.33 1.023.22.242.517.363.891.363.308 0 .594-.088.858-.264.275-.176.528-.44.759-.792v-3.284Z"),
+        ("colors", "M17.2 10.9c-.5-1-1.2-2.1-2.1-3.2-.6-.9-1.3-1.7-2.1-2.6L12 4l-1 1.1c-.6.9-1.3 1.7-2 2.6-.8 1.2-1.5 2.3-2 3.2-.6 1.2-1 2.2-1 3 0 3.4 2.7 6.1 6.1 6.1s6.1-2.7 6.1-6.1c0-.8-.3-1.8-1-3zm-5.1 7.6c-2.5 0-4.6-2.1-4.6-4.6 0-.3.1-1 .8-2.3.5-.9 1.1-1.9 2-3.1.7-.9 1.3-1.7 1.8-2.3.7.8 1.3 1.6 1.8 2.3.8 1.1 1.5 2.2 2 3.1.7 1.3.8 2 .8 2.3 0 2.5-2.1 4.6-4.6 4.6z"),
+        ("background", "M11.53 4.47a.75.75 0 1 0-1.06 1.06l8 8a.75.75 0 1 0 1.06-1.06l-8-8Zm5 1a.75.75 0 1 0-1.06 1.06l2 2a.75.75 0 1 0 1.06-1.06l-2-2Zm-11.06 10a.75.75 0 0 1 1.06 0l2 2a.75.75 0 1 1-1.06 1.06l-2-2a.75.75 0 0 1 0-1.06Zm.06-5a.75.75 0 0 0-1.06 1.06l8 8a.75.75 0 1 0 1.06-1.06l-8-8Zm-.06-3a.75.75 0 0 1 1.06 0l10 10a.75.75 0 1 1-1.06 1.06l-10-10a.75.75 0 0 1 0-1.06Zm3.06-2a.75.75 0 0 0-1.06 1.06l10 10a.75.75 0 1 0 1.06-1.06l-10-10Z"),
+        ("shadows", "M12 8c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4zm0 6.5c-1.4 0-2.5-1.1-2.5-2.5s1.1-2.5 2.5-2.5 2.5 1.1 2.5 2.5-1.1 2.5-2.5 2.5zM12.8 3h-1.5v3h1.5V3zm-1.6 18h1.5v-3h-1.5v3zm6.8-9.8v1.5h3v-1.5h-3zm-12 0H3v1.5h3v-1.5zm9.7 5.6 2.1 2.1 1.1-1.1-2.1-2.1-1.1 1.1zM8.3 7.2 6.2 5.1 5.1 6.2l2.1 2.1 1.1-1.1zM5.1 17.8l1.1 1.1 2.1-2.1-1.1-1.1-2.1 2.1zM18.9 6.2l-1.1-1.1-2.1 2.1 1.1 1.1 2.1-2.1z"),
+        ("layout", "M18 5.5H6a.5.5 0 00-.5.5v3h13V6a.5.5 0 00-.5-.5zm.5 5H10v8h8a.5.5 0 00.5-.5v-7.5zm-10 0h-3V18a.5.5 0 00.5.5h2.5v-8zM6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z"),
+    ];
     private const int RevisionsPerPage = 10;
     private bool Hidden(string section) => InSiteEditor && section != StyleSection;
     private bool HiddenSubheader => StyleSection == "overview";
@@ -231,15 +254,17 @@
         _ => I18n.Mark("SiteEditor.Styles"),
     }].Value;
 
-    private RenderFragment StyleLink(string section, string label, bool sample = false) => @<a href="@AdminPaths.StyleWorkspace(section)"
-        data-site-style-link="@section" data-style-label="@label">
-      @if (sample)
+    private RenderFragment StyleLink(string section, string label, string? iconPath = null, string? accessibleLabel = null) => @<a
+        href="@AdminPaths.StyleWorkspace(section)" data-site-style-link="@section" data-style-label="@label" aria-label="@accessibleLabel">
+      @if (iconPath is not null)
       {
-        <span class="pg-style__sample" data-site-style-sample aria-hidden="true">
-          <span>Aa</span><span class="pg-style__swatches"><i></i><i></i></span>
-        </span>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="@iconPath" /></svg>
       }
-      <span>@label</span><span aria-hidden="true">›</span>
+      <span>@label</span>
+      @if (iconPath is null)
+      {
+        <NpIcon Name="chevron-right" Size="24" />
+      }
     </a>;
 
     private RenderFragment CssEditor() => @<div class="@(InSiteEditor ? "pg-style__css" : "pg-design__fields")"

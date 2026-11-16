@@ -9,6 +9,7 @@ import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
 import { initThemeLayout } from "./theme-design-layout";
 import { initThemePresets, presetDraftStyles } from "./theme-design-presets";
+import { refreshOverviewSample } from "./theme-design-overview";
 import { initThemeShadows } from "./theme-design-shadows";
 import { initThemeTypography } from "./theme-design-typography";
 import { initStyleOutline } from "./site-style-outline";
@@ -151,6 +152,7 @@ class Workspace {
   private previewRequest: AbortController | undefined;
   private previewVersion = 0;
   private writtenPreviewVersion = 0;
+  private writtenPreviewPalette = "";
   private blockScope: BlockScope | undefined;
   private bookView: BookView = "overview";
   private bookVariant: { element: Element; classes: string[] } | undefined;
@@ -735,6 +737,7 @@ class Workspace {
       // 只替换沙箱文档，避免 iframe 的 POST 导航挤进分面的浏览器历史。
       preview.open();
       this.writtenPreviewVersion = version;
+      this.writtenPreviewPalette = response.headers.get("X-NetPress-Preview-Palette") ?? "";
       preview.write(html.replace(/<head(?:\s[^>]*)?>/i, (head) => head + base.outerHTML));
       preview.close();
     } catch {
@@ -910,13 +913,7 @@ class Workspace {
   private refreshColors(preview: Document): void {
     const styles = preview.defaultView?.getComputedStyle(preview.body);
     if (!styles) return;
-    const sample = this.form.querySelector<HTMLElement>("[data-site-style-sample]");
-    if (sample) {
-      for (const color of ["base", "contrast", "accent-1", "accent-2"]) {
-        sample.style.setProperty(`--pg-style-${color}`, styles.getPropertyValue(`--np-color-${color}`).trim());
-      }
-      sample.style.fontFamily = styles.fontFamily;
-    }
+    refreshOverviewSample(this.form, preview, styles, this.writtenPreviewPalette);
     for (const color of this.form.querySelectorAll<HTMLInputElement>(COLOR)) {
       const variable = color.dataset["npThemeColor"];
       const override = color.parentElement?.querySelector<HTMLInputElement>(COLOR_VALUE);

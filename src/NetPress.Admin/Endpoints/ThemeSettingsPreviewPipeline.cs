@@ -21,6 +21,7 @@ namespace NetPress.Admin.Endpoints;
 internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
 {
     public const string Path = "/_np/theme-settings-preview";
+    private const string PaletteHeader = "X-NetPress-Preview-Palette";
 
     // 在路由端点和公开缓存之后、前端控制器之前。公开缓存看到的是预览专用 POST。
     public int Order => int.MaxValue - 2;
@@ -109,6 +110,16 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
+        if (form.ContainsKey("styleSection"))
+        {
+            var origins = services.GetRequiredService<IThemePalette>().Origins;
+            var slugs = origins.ThemeColors.Concat(origins.CustomColors).Concat(origins.DefaultColors)
+                .Select(static preset => preset.Slug)
+                .Where(static slug => slug.Length is > 0 and <= 64 && slug.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                .Distinct(StringComparer.Ordinal)
+                .Take(96);
+            http.Response.Headers[PaletteHeader] = string.Join(',', slugs);
+        }
         if (editable is not null)
         {
             var registry = services.GetRequiredService<IBlockRegistry>();
