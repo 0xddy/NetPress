@@ -148,8 +148,60 @@ internal sealed partial class BlockGlobalStyles
             return DuotoneSlug(TextValue(StyleMerge.Get(block, "filter.duotone")));
         if (BackgroundKeys.Contains(key, StringComparer.Ordinal))
             return (StyleMerge.Get(block, key) ?? StyleMerge.Get(block, "background." + key)) is { } value ? BlockBackground.Read(key, value) : null;
-        var direct = StyleMerge.Get(block, key);
-        return TextValue(direct ?? (key is "writingMode" or "textIndent" or "textColumns" ? StyleMerge.Get(block, "typography." + key) : null));
+        var native = NativeFieldPath(key);
+        var direct = StyleMerge.Get(block, key) ?? (native is null ? null : StyleMerge.Get(block, string.Join('.', native)));
+        return NormalizePreset(key, TextValue(direct));
+    }
+
+    private static string[]? NativeFieldPath(string key)
+    {
+        if (key is "fontFamily" or "fontSize" or "fontStyle" or "fontWeight" or "lineHeight" or "letterSpacing" or
+            "textAlign" or "textDecoration" or "textTransform" or "writingMode" or "textIndent" or "textColumns")
+        {
+            return ["typography", key];
+        }
+        if (key is "width" or "minHeight" or "minWidth" or "aspectRatio")
+            return ["dimensions", key];
+        if (key is "rowGap" or "columnGap")
+            return ["spacing", "blockGap", key == "rowGap" ? "top" : "left"];
+        if (key == "blockGap")
+            return ["spacing", "blockGap"];
+        foreach (var side in Sides)
+        {
+            if (key == "padding" + side)
+                return ["spacing", "padding", side.ToLowerInvariant()];
+            if (key == "margin" + side)
+                return ["spacing", "margin", side.ToLowerInvariant()];
+        }
+        if (!BorderCss.TryGetValue(key, out var property))
+            return null;
+        if (key == "borderRadius")
+            return ["border", "radius"];
+        if (key.EndsWith("Radius", StringComparison.Ordinal))
+            return ["border", "radius", char.ToLowerInvariant(key[6]) + key[7..^6]];
+        return property.Split('-');
+    }
+
+    private static string? NormalizePreset(string key, string? value)
+    {
+        var kind = key switch
+        {
+            "fontFamily" => "font-family",
+            "fontSize" => "font-size",
+            _ when key.StartsWith("margin", StringComparison.Ordinal) || key.StartsWith("padding", StringComparison.Ordinal) ||
+                key.EndsWith("Gap", StringComparison.Ordinal) => "spacing",
+            _ when key.StartsWith("border", StringComparison.Ordinal) && key.EndsWith("Color", StringComparison.Ordinal) => "color",
+            _ => null,
+        };
+        if (kind is null || value is null)
+            return value;
+        var term = $"var:preset|{kind}|";
+        var variable = $"var(--wp--preset--{kind}--";
+        if (value.StartsWith(term, StringComparison.Ordinal))
+            return $"var(--np-{kind}-{value[term.Length..]})";
+        if (value.StartsWith(variable, StringComparison.Ordinal) && value.EndsWith(')'))
+            return $"var(--np-{kind}-{value[variable.Length..]}";
+        return value;
     }
 
     private static string? TextValue(JsonElement? value) => value?.ValueKind switch
@@ -173,6 +225,21 @@ internal sealed partial class BlockGlobalStyles
         {
             WriteNested(scope, ["filter", "duotone"], value.Length == 0 ? null : JsonValue.Create(value == "unset" ? value : "var:preset|duotone|" + value));
             return;
+        }
+        if (NativeFieldPath(key) is { } nativePath)
+        {
+            JsonObject? leaf = scope;
+            foreach (var segment in nativePath.AsSpan(0, nativePath.Length - 1))
+            {
+                if (leaf?[segment] is not JsonObject next)
+                {
+                    leaf = null;
+                    break;
+                }
+                leaf = next;
+            }
+            if (leaf?[nativePath[^1]] is JsonValue)
+                WriteNested(scope, nativePath, null);
         }
         if (value.Length == 0)
         {

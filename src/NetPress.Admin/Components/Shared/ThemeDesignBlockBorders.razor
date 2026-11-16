@@ -1,0 +1,142 @@
+@using NetPress.Blocks
+@using NetPress.Themes
+@inject IThemePalette Palette
+
+<div class="pg-block-controls" data-np-block-borders data-mixed="@T["SiteEditor.MixedValues"].Value" hidden>
+  <section data-np-border-section="border" aria-labelledby="np-block-border-title" hidden>
+    <div class="pg-block-controls__head">
+      <span id="np-block-border-title">@T["Border.Title"].Value</span>
+      @Mode("border", "DimensionsPanel.LinkSides", "DimensionsPanel.UnlinkSides")
+    </div>
+    @Edge("", "")
+    @foreach (var (side, label) in Sides)
+    {
+      @Edge(side, label)
+    }
+  </section>
+  <section data-np-border-section="radius" aria-labelledby="np-block-radius-title" hidden>
+    <div class="pg-block-controls__head">
+      <span id="np-block-radius-title">@T["Border.Corners"].Value</span>
+      @Mode("radius", "Border.UnifiedCorners", "Border.IndividualCorners")
+    </div>
+    @Corner("", "")
+    @foreach (var (corner, label) in Corners)
+    {
+      @Corner(corner, label)
+    }
+  </section>
+</div>
+
+@code {
+    private static readonly string[] Units = ["px", "%", "em", "rem", "vw", "vh"];
+    private static readonly (string Name, string Label)[] Sides =
+    [
+        ("Top", "DimensionsPanel.Top"), ("Right", "Labels.Right"),
+        ("Bottom", "DimensionsPanel.Bottom"), ("Left", "Labels.Left"),
+    ];
+    private static readonly (string Name, string Label)[] Corners =
+    [
+        ("TopLeft", "Border.TopLeft"), ("TopRight", "Border.TopRight"),
+        ("BottomLeft", "Border.BottomLeft"), ("BottomRight", "Border.BottomRight"),
+    ];
+    private static readonly (string Value, string Label)[] LineStyles =
+    [
+        ("solid", "Border.solid"), ("dashed", "Border.dashed"),
+        ("dotted", "Border.dotted"), ("none", "ColorControl.None"),
+    ];
+
+    private string Part(string label, string side) => side.Length == 0 ? T[label].Value
+        : T["ThemeDesign.BlockPropertyPart", T[label].Value, T[side].Value].Value;
+
+    private RenderFragment Mode(string type, string link, string unlink) => @<button type="button"
+          class="np-btn pg-block-controls__icon pg-block-controls__link" data-np-border-mode="@type" data-link="@T[link].Value" data-unlink="@T[unlink].Value"
+          aria-pressed="true" aria-label="@T[unlink].Value" title="@T[unlink].Value" hidden>
+      <span data-np-border-linked><NpIcon Name="link" Size="20" /></span>
+      <span data-np-border-split hidden><NpIcon Name="editor-unlink" Size="20" Filled="true" /></span>
+    </button>;
+
+    private RenderFragment Edge(string side, string part) => @<div class="pg-block-controls__row" data-np-border-row="@side" hidden>
+      @if (part.Length > 0)
+      {
+        <span class="pg-block-controls__part">@T[part].Value</span>
+      }
+      <div class="pg-block-controls__pair">
+        @Picker("np-block-border-width" + side, part)
+        @Measure("np-block-border-width" + side, "width", Part("Border.Width", part), 100)
+      </div>
+    </div>;
+
+    private RenderFragment Corner(string corner, string part) => @<div class="pg-block-controls__row" data-np-border-row="@corner" hidden>
+      @if (part.Length > 0)
+      {
+        <span class="pg-block-controls__part">@T[part].Value</span>
+      }
+      @Measure("np-block-border-radius" + corner, "radius", Part("Border.Radius", part), 300)
+    </div>;
+
+    private RenderFragment Measure(string id, string type, string label, int maximum) => @<div data-np-border-measure class="pg-block-controls__pair" hidden>
+      <div class="pg-block-controls__measure">
+        <input id="@id" type="number" min="0" step="any" inputmode="decimal" class="np-input"
+               placeholder="0" aria-label="@label" aria-describedby="@(id + "-error")" data-np-border-number
+               data-np-border-width="@(type == "width" ? "" : null)" data-np-border-radius="@(type == "radius" ? "" : null)" />
+        <select class="np-select" aria-label="@T["UnitInput.SelectUnit"].Value" data-np-border-unit>
+          @foreach (var unit in Units)
+          {
+            <option value="@unit">@unit</option>
+          }
+        </select>
+      </div>
+      <input type="range" min="0" max="@maximum" step="1" value="0" aria-label="@label"
+             class="pg-block-controls__slider" data-np-border-range data-pixel-max="@maximum" />
+      <p id="@(id + "-error")" class="np-field-error" role="status" data-np-border-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+    </div>;
+
+    private RenderFragment Picker(string id, string part) => @<div data-np-border-pick hidden>
+      <button type="button" id="@(id + "-picker")" class="np-btn np-btn--sm" aria-haspopup="dialog" aria-expanded="false"
+              aria-controls="@(id + "-popover")" popovertarget="@(id + "-popover")" data-np-border-picker
+              data-both="@Part("Border.ColorStyle", part)" data-color="@Part("ColorRow.Color", part)" data-style="@Part("Border.Style", part)"
+              aria-label="@Part("Border.ColorStyle", part)">
+        <span class="pg-block-controls__swatch" data-np-border-swatch data-sample-empty="true" aria-hidden="true"></span>
+      </button>
+      <div id="@(id + "-popover")" class="pg-block-controls__popover" data-np-border-popover popover="auto"
+           data-np-anchor="@(id + "-picker")" data-np-side="left" role="dialog" tabindex="-1" aria-label="@Part("Border.ColorStyle", part)">
+        <div data-np-border-color-fields hidden>
+          <div class="pg-block-controls__pair">
+            <input type="color" class="np-input pg-ts__color" aria-label="@T["ColorRow.CustomColorPicker"].Value" data-np-border-native-color />
+            <input type="text" class="np-input np-mono" maxlength="256" placeholder="#336699" autocomplete="off" spellcheck="false"
+                   aria-label="@T["ColorPicker.HexColor"].Value" aria-describedby="@(id + "-color-error")" data-np-border-color />
+          </div>
+          <p id="@(id + "-color-error")" class="np-field-error" role="status" data-np-border-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+          @if (Palette.Colors.Count > 0)
+          {
+            <div class="pg-block-controls__segments" role="group" aria-label="@T["ThemeDesign.StyleBookThemeColors"].Value">
+              @foreach (var preset in Palette.Colors)
+              {
+                var value = BlockBorder.Color($"var(--np-color-{preset.Slug})");
+                if (value is null)
+                  continue;
+                var name = T[preset.Name].Value;
+                <button type="button" class="np-btn np-btn--sm" data-np-border-color-choice="@value" data-sample="@preset.Value"
+                        title="@name" aria-label="@name" aria-pressed="false">
+                  <span class="pg-block-controls__swatch" style="@($"background-color:{preset.Value}")" aria-hidden="true"></span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <div data-np-border-style-fields hidden>
+          <span>@T["Border.Style"].Value</span>
+          <div class="pg-block-controls__segments" role="group" aria-label="@T["Border.Style"].Value">
+            @foreach (var (value, label) in LineStyles)
+            {
+              <button type="button" class="np-btn np-btn--sm" data-np-border-style-choice="@value"
+                      aria-label="@T[label].Value" title="@T[label].Value" aria-pressed="false">
+                <span class="pg-block-controls__line" data-line="@value" aria-hidden="true">@(value == "none" ? "∅" : null)</span>
+              </button>
+            }
+          </div>
+        </div>
+        <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-border-picker-reset disabled>@T["ColorRow.Reset"].Value</button>
+      </div>
+    </div>;
+}

@@ -1,17 +1,24 @@
 // 区块目录与属性编辑共用主题工作区的草稿、预览及撤销栈。
 import { pickMedia } from "./media-picker";
 import { changeStyleScreen } from "./site-style-motion";
+import { initBlockBorders } from "./theme-design-block-borders";
+import type { BlockControlSurface } from "./theme-design-block-control";
+import { initBlockDimensions } from "./theme-design-block-dimensions";
+import { initBlockTypography } from "./theme-design-block-typography";
 
 type RecordValue = Record<string, unknown>;
 type ShadowPreset = { slug: string; name: string; value: string };
 
 const sides = ["Top", "Right", "Bottom", "Left"];
+const corners = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
 const hex = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 const colorPreset = /^var\(--np-color-([a-z0-9][a-z0-9-]*)\)$/;
 const length = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))$/;
 const spacingPreset = /^var\(--np-spacing-[a-z0-9][a-z0-9-]*\)$/;
 const lineStyles = ["none", "solid", "dashed", "dotted"];
 const imageOptions = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
+const enhancedTypography = new Set(["fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight", "letterSpacing"]);
+const enhancedDimensions = new Set(["width", "minHeight", "minWidth", "blockGap", "rowGap", "columnGap"]);
 const elementField = /^(link|heading|button|h[1-6])(BackgroundColor|Color|Gradient)$/;
 
 /** 绑定区块目录与控件，草稿的实际合并仍由服务端校验。 */
@@ -128,6 +135,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     }
     stateField.hidden = !any && !devices;
   };
+  let renderAdvanced = () => {};
   const refresh = () => {
     const url = imageUrl(current("backgroundImage"));
     if (focal) focal.style.backgroundImage = url ? "url(" + JSON.stringify(url) + ")" : "";
@@ -141,6 +149,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     for (const group of [...groups, ...elementGroups]) {
       group.hidden = !group.querySelector("[data-np-block-property]:not([hidden])");
     }
+    renderAdvanced();
   };
 
   const openVisibleGroup = () => {
@@ -200,49 +209,65 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (focus) title.focus();
   };
 
-  const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}, notify = true) => {
+  const commitValues = (values: Record<string, string>) => {
     const type = selected?.dataset["npBlockType"];
-    const key = control.dataset["npBlockProperty"];
-    if (!type || !key || !supports(key)) return;
+    const updates = new Map(Object.entries(values).filter(([key, value]) => supports(key) && (!value || valid(key, value))));
+    if (!type || !updates.size) return;
 
     const patch = parse(field.value);
     const changes = record(patch[type]);
     const block = base();
-    const path = prefix() + key;
-    const before = previous(key);
-    const shorthand = prefix() ? undefined : shorthandFor(key);
-    const remaining = value === "" && shorthand && stored(block[shorthand.name]) && shorthand.keys.every(supports)
-      ? shorthand.keys.map((item) => [item, item === key ? "" : effective(block, changes, item)] as const)
-      : [];
-    // 后端收到完整分组才清除旧简写。重置其中一边时保留其余边的原值。
-    if (remaining.length && remaining.every(([item, storedValue]) => !storedValue || valid(item, storedValue))) {
-      for (const [item, storedValue] of remaining) changes[item] = storedValue;
-    } else if (before === value && (!shorthand || !shorthand.keys.every((item) => Object.hasOwn(changes, item)))) {
-      delete changes[path];
-    } else {
-      changes[path] = value;
+    const address = prefix();
+    const forced = new Set<string>();
+    for (const key of [...updates.keys()]) {
+      const group = shorthandFor(key);
+      if (!group || !shorthandValue(block, group.name) || !group.keys.every(supports)) continue;
+      const remaining = group.keys.map(item => [item, updates.get(item) ?? effective(block, changes, item, address)] as const);
+      if (remaining.some(([item, value]) => value && !valid(item, value))) continue;
+      for (const [item, value] of remaining) {
+        updates.set(item, value);
+        forced.add(item);
+      }
     }
-    for (const [related, next] of Object.entries(extras)) {
-      if (!supports(related)) continue;
-      if (previous(related) === next) delete changes[prefix() + related];
-      else changes[prefix() + related] = next;
+    // 简写按整组替换。单次操作的全部属性共用一个历史点。
+    for (const [key, value] of updates) {
+      if (!forced.has(key) && previous(key) === value) delete changes[address + key];
+      else changes[address + key] = value;
     }
     if (Object.keys(changes).length) patch[type] = changes;
     else delete patch[type];
     const next = Object.keys(patch).length ? JSON.stringify(patch) : "";
     const changed = field.value !== next;
     field.value = next;
-    if (key === "backgroundImage") refresh();
-    else render(control, current(key));
-    if (!changed) return;
-    if (shorthand) {
-      for (const sibling of controls) {
-        const property = sibling.dataset["npBlockProperty"] ?? "";
-        if (!sibling.hidden && sibling !== control && shorthand.keys.includes(property)) render(sibling, effective(block, changes, property));
+    refresh();
+    if (changed) field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}) => {
+    const key = control.dataset["npBlockProperty"];
+    if (key) commitValues({ ...extras, [key]: value });
+  };
+
+  if (siteEditor) {
+    const surface: BlockControlSurface = {
+      read: current,
+      supports,
+      write: commitValues,
+      scope: () => `${selected?.dataset["npBlockType"] ?? ""}/${prefix()}`,
+    };
+    const typography = initBlockTypography(form, surface);
+    const dimensions = initBlockDimensions(form, surface);
+    const borders = initBlockBorders(form, surface);
+    for (const control of controls) {
+      const key = control.dataset["npBlockProperty"] ?? "";
+      if (typography && enhancedTypography.has(key) ||
+          dimensions && (enhancedDimensions.has(key) || /^(margin|padding)(Top|Right|Bottom|Left)$/.test(key)) ||
+          borders && /^border(?:TopLeft|TopRight|BottomRight|BottomLeft|Top|Right|Bottom|Left)?(?:Width|Style|Color|Radius)$/.test(key)) {
+        control.setAttribute("data-np-block-replaced", "");
       }
     }
-    if (notify) field.dispatchEvent(new Event("change", { bubbles: true }));
-  };
+    renderAdvanced = () => { typography?.(); dimensions?.(); borders?.(); };
+  }
 
   const removeImage = (control: HTMLElement) => {
     commit(control, "", Object.fromEntries(imageOptions.map((key) => [key, ""])));
@@ -356,16 +381,32 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const fieldsForMenu = (panel: HTMLElement) => controls.filter(control =>
     !control.hidden && panel.closest("[data-np-block-group]")?.contains(control));
 
+  const toolsKey = (property: string) => {
+    if (!siteEditor) return property;
+    if (property === "fontWeight" || property === "fontStyle") return "appearance";
+    if (/^(padding|margin)(Top|Right|Bottom|Left)$/.test(property)) return property.startsWith("padding") ? "padding" : "margin";
+    if (property.startsWith("border")) return property.endsWith("Radius") ? "radius" : "border";
+    return property;
+  };
+
   const buildToolsMenu = (panel: HTMLElement) => {
-    const options = fieldsForMenu(panel).map(control => {
+    const entries = new Map<string, { label: string; disabled: boolean }>();
+    for (const control of fieldsForMenu(panel)) {
       const property = control.dataset["npBlockProperty"]!;
+      const key = toolsKey(property);
+      const label = root.dataset[key + "Label"] ?? control.dataset["label"] ?? key;
+      const entry = entries.get(key);
+      const disabled = (entry?.disabled ?? true) && !current(property);
+      entries.set(key, { label, disabled });
+    }
+    const options = [...entries].map(([key, entry]) => {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("role", "menuitemcheckbox");
       button.setAttribute("aria-checked", "true");
-      button.dataset["npBlockResetTool"] = property;
-      button.textContent = control.dataset["label"] ?? property;
-      button.disabled = !current(property);
+      button.dataset["npBlockResetTool"] = key;
+      button.textContent = entry.label;
+      button.disabled = entry.disabled;
       return button;
     });
     panel.querySelector("[data-np-block-tool-fields]")!.replaceChildren(...options);
@@ -373,13 +414,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   };
 
   const resetMenu = (panel: HTMLElement, key?: string) => {
-    const original = field.value;
-    const available = fieldsForMenu(panel);
-    for (const control of available) {
-      const property = control.dataset["npBlockProperty"]!;
-      if ((!key || property === key) && current(property)) commit(control, "", {}, false);
-    }
-    if (field.value !== original) field.dispatchEvent(new Event("change", { bubbles: true }));
+    const properties = fieldsForMenu(panel).map(control => control.dataset["npBlockProperty"]!)
+      .filter(property => (!key || toolsKey(property) === key) && current(property));
+    commitValues(Object.fromEntries(properties.map(property => [property, ""])));
     panel.hidePopover();
     document.getElementById(panel.dataset["npAnchor"] ?? "")?.focus();
   };
@@ -654,20 +691,20 @@ function override(block: RecordValue, key: string): string {
   if (key === "duotone") return stored(record(block["filter"])["duotone"])
     .replace(/^var:preset\|duotone\|([a-z0-9-]+)$/, "$1")
     .replace(/^var\(--wp--preset--duotone--([a-z0-9-]+)\)$/, "$1");
-  const value = block[key] ?? (key.startsWith("background") ? record(block["background"])[key]
-    : ["writingMode", "textIndent", "textColumns"].includes(key) ? record(block["typography"])[key] : undefined);
+  const value = block[key] ?? nativeField(block, key);
   if (key === "backgroundImage") return value && typeof value === "object" ? JSON.stringify(value) : stored(value);
   if (key === "shadow") return stored(value).replace(/^var:preset\|shadow\|([a-z0-9-]+)$/, "var(--np-shadow-$1)")
     .replace(/^var\(--wp--preset--shadow--([a-z0-9-]+)\)$/, "var(--np-shadow-$1)");
-  const direct = key === "gradient" ? stored(value).replace(/^var:preset\|gradient\|([a-z0-9-]+)$/, "var(--wp--preset--gradient--$1)") : stored(value);
+  const direct = key === "gradient" ? stored(value).replace(/^var:preset\|gradient\|([a-z0-9-]+)$/, "var(--wp--preset--gradient--$1)") : normalizePreset(stored(value));
   if (direct) return direct;
 
   const group = shorthandFor(key);
-  const parts = group ? stored(block[group.name]).trim().split(/ +/).filter(Boolean) : [];
+  const parts = group ? shorthandValue(block, group.name).trim().split(/ +/).filter(Boolean) : [];
   if (!group || !parts.length) return "";
-  if (group.name === "margin" || group.name === "padding") {
-    if (parts.length > 4 || !parts.every((part) => valid(key, part))) return "";
-    const [top, right = top, bottom = top, left = right] = parts;
+  if (group.name === "margin" || group.name === "padding" || group.name === "borderRadius") {
+    const normalized = parts.map(normalizePreset);
+    if (normalized.length > 4 || !normalized.every((part) => valid(key, part))) return "";
+    const [top, right = top, bottom = top, left = right] = normalized;
     return [top, right, bottom, left][group.keys.indexOf(key)] ?? "";
   }
   const width = parts.find((part) => length.test(part));
@@ -680,9 +717,41 @@ function override(block: RecordValue, key: string): string {
 function shorthandFor(key: string): { name: string; keys: string[] } | undefined {
   const spacing = /^(margin|padding)(Top|Right|Bottom|Left)$/.exec(key)?.[1];
   if (spacing) return { name: spacing, keys: sides.map((side) => spacing + side) };
+  if (corners.some(corner => key === "border" + corner + "Radius"))
+    return { name: "borderRadius", keys: corners.map(corner => "border" + corner + "Radius") };
   const border = /^(border(?:Top|Right|Bottom|Left)?)(Width|Style|Color)$/.exec(key)?.[1];
   if (border) return { name: border, keys: ["Width", "Style", "Color"].map((part) => border + part) };
   return undefined;
+}
+
+function shorthandValue(block: RecordValue, key: string): string {
+  const shaped = key === "margin" || key === "padding" ? record(block["spacing"])[key] :
+    key === "borderRadius" ? record(block["border"])["radius"] : undefined;
+  return stored(block[key] ?? shaped);
+}
+
+function nativeField(block: RecordValue, key: string): unknown {
+  if (key.startsWith("background")) return record(block["background"])[key];
+  if (["fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight", "letterSpacing", "textAlign", "textDecoration",
+    "textTransform", "writingMode", "textIndent", "textColumns"].includes(key)) return record(block["typography"])[key];
+  if (["width", "minWidth", "minHeight", "aspectRatio"].includes(key)) return record(block["dimensions"])[key];
+  const spacing = record(block["spacing"]);
+  if (key === "blockGap") return spacing[key];
+  if (key === "rowGap" || key === "columnGap") return record(spacing["blockGap"])[key === "rowGap" ? "top" : "left"];
+  const edge = /^(padding|margin)(Top|Right|Bottom|Left)$/.exec(key);
+  if (edge) return record(spacing[edge[1]!])[edge[2]!.toLowerCase()];
+  const border = record(block["border"]);
+  if (key === "borderRadius") return border["radius"];
+  const corner = /^border(TopLeft|TopRight|BottomRight|BottomLeft)Radius$/.exec(key)?.[1];
+  if (corner) return record(border["radius"])[corner[0]!.toLowerCase() + corner.slice(1)];
+  const side = /^border(Top|Right|Bottom|Left)?(Width|Style|Color)$/.exec(key);
+  if (side) return (side[1] ? record(border[side[1].toLowerCase()]) : border)[side[2]!.toLowerCase()];
+  return undefined;
+}
+
+function normalizePreset(value: string): string {
+  return value.replace(/^var:preset\|(font-size|font-family|spacing|color)\|([a-z0-9-]+)$/, "var(--np-$1-$2)")
+    .replace(/^var\(--wp--preset--(font-size|font-family|spacing|color)--([a-z0-9-]+)\)$/, "var(--np-$1-$2)");
 }
 
 function valid(key: string, value: string): boolean {
@@ -702,6 +771,7 @@ function valid(key: string, value: string): boolean {
     case "fontFamily": return /^var\(--np-font-family-[a-z0-9][a-z0-9-]*\)$/.test(value);
     case "fontSize": return length.test(value) && !value.endsWith("%") || /^var\(--np-font-size-[a-z0-9][a-z0-9-]*\)$/.test(value);
     case "fontWeight": return /^(?:normal|bold|[1-9]\d{0,2}|1000)$/.test(value);
+    case "fontStyle": return value === "normal" || value === "italic";
     case "lineHeight": return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value);
     case "letterSpacing": return value === "normal" || length.test(value) || value.startsWith("-") && value !== "-0" && length.test(value.slice(1));
     case "minHeight":

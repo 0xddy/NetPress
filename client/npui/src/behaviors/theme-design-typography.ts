@@ -1,5 +1,5 @@
 type Json = Record<string, unknown>;
-type Face = { weight: number; maxWeight: number; style: string };
+export type Face = { weight: number; maxWeight: number; style: string };
 type Size = { slug: string; label: string; short: string; value: string };
 
 const properties = [
@@ -41,14 +41,8 @@ export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal):
   const fields = [...root.querySelectorAll<HTMLElement>("[data-typography-field]")];
   const menuItems = [...menu.querySelectorAll<HTMLElement>("[data-typography-menu-item]")];
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-typography-choice]")];
-  const weights = [...root.querySelectorAll<HTMLElement>("[data-typography-weight]")].map((item) => ({
-    number: Number(item.dataset["typographyWeight"]), label: item.dataset["label"] ?? "",
-  }));
-  const tokenSizes: Size[] = [...root.querySelectorAll<HTMLElement>("[data-typography-size-source]")].map((item) => {
-    const slug = item.dataset["typographySizeSource"]!;
-    const label = item.dataset["label"] || slug;
-    return { slug, label, short: item.dataset["short"] || label, value: item.dataset["size"] ?? "" };
-  });
+  const weights = typographyWeights(root);
+  const tokenSizes = typographySizes(root);
   const defaultLabel = root.dataset["default"] ?? "";
   const fontPatch = form.querySelector<HTMLInputElement>('input[name="styleFontPatch"]');
   const colorPatch = form.querySelector<HTMLInputElement>('input[name="styleElementColorPatch"]');
@@ -119,38 +113,6 @@ export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal):
     else render();
   }
 
-  function availableSizes(): Size[] {
-    const available = new Map(tokenSizes.map((item) => [item.slug, item]));
-    const pending = json(presetPatch?.value);
-    const themePatch = record(pending["theme"]);
-    const custom = pending["custom"];
-    const source = [
-      read(parent.settings, "typography", "fontSizes"),
-      read(theme.settings, "typography", "fontSizes"),
-      read(variation()?.settings, "typography", "fontSizes"),
-      read(stored["settings"], "typography", "fontSizes"),
-    ];
-    if (Array.isArray(custom)) source.push(custom);
-    for (const entries of source) {
-      if (!Array.isArray(entries)) continue;
-      for (const entry of entries) {
-        const slug = scalar(read(entry, "slug"));
-        const size = scalar(read(entry, "size")) || scalar(read(entry, "value"));
-        if (!slug || !size) continue;
-        if (entries === source[3] && (themePatch[slug] === null || Array.isArray(custom) && slug.startsWith("np-size-"))) continue;
-        const old = available.get(slug);
-        const label = old?.label || scalar(read(entry, "name")) || slug;
-        available.set(slug, { slug, value: size, label, short: old?.short || label });
-      }
-    }
-    for (const [slug, entry] of Object.entries(themePatch)) {
-      const previous = available.get(slug);
-      const size = scalar(read(entry, "size"));
-      if (previous && size) available.set(slug, { ...previous, value: size });
-    }
-    return [...available.values()];
-  }
-
   function sizeValue(raw: string): string {
     const slug = presetSlug(raw);
     return slug ? sizes.find((item) => item.slug === slug)?.value ?? "" : raw;
@@ -210,19 +172,7 @@ export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal):
     const selected = weight || fontStyle
       ? `${currentWeight === "normal" ? "400" : currentWeight === "bold" ? "700" : currentWeight}:${currentStyle}`
       : "";
-    const choices = new Map<string, string>();
-    // 跟随已启用字形；没有斜体字形时，浏览器仍可从普通字形合成斜体。
-    const normal = faces.filter((face) => face.style === "normal");
-    const italic = faces.filter((face) => face.style === "italic");
-    const oblique = faces.filter((face) => face.style === "oblique");
-    for (const [style, members] of [["normal", normal], ["italic", italic.length ? italic : normal], ["oblique", oblique]] as const) {
-      for (const { number, label } of weights) {
-        const key = `${number}:${style}`;
-        if (key !== selected && faces.length && !members.some((face) => face.weight <= number && number <= face.maxWeight)) continue;
-        if (style === "oblique" && !members.length && key !== selected) continue;
-        choices.set(key, style === "normal" ? label : (root.dataset[style] ?? "{0}").replace("{0}", label));
-      }
-    }
+    const choices = typographyAppearances(weights, faces, ["normal", "italic", "oblique"], selected, root.dataset);
     if (selected && !choices.has(selected)) choices.set(selected, `${currentWeight} ${currentStyle}`);
     appearance.replaceChildren(new Option(defaultLabel, ""), ...[...choices].map(([key, label]) => new Option(label, key)));
     appearance.value = selected;
@@ -251,7 +201,7 @@ export function initThemeTypography(form: HTMLFormElement, signal: AbortSignal):
     for (const field of fields) field.hidden = !supported(target, field.dataset["typographyField"]!);
     for (const item of menuItems) item.hidden = !supported(target, item.dataset["typographyMenuItem"]!);
     reset.disabled = !hasOverrides();
-    sizes = availableSizes();
+    sizes = availableTypographySizes(tokenSizes, [parent.settings, theme.settings, variation()?.settings], stored["settings"], presetPatch?.value);
     renderSize();
     renderAppearance();
     const line = value("lineHeight");
@@ -454,23 +404,87 @@ function sameValue(property: Property, first: string, second: string): boolean {
   return first === second || Boolean(slug && slug === presetSlug(second));
 }
 
-function presetSlug(value: string): string {
+export function presetSlug(value: string): string {
   return /^(?:var:preset\|font-size\|([\w-]+)|var\(--(?:np-font-size-|wp--preset--font-size--)([\w-]+)\))$/
     .exec(value)?.slice(1).find(Boolean) ?? "";
 }
 
-function lengthParts(value: string, clamp = false): { amount: string; unit: string } | undefined {
+export function lengthParts(value: string, clamp = false): { amount: string; unit: string } | undefined {
   // 主题流式字号使用最大字号作为手动输入的起点。
   const source = clamp && value.startsWith("clamp(") ? value.slice(value.lastIndexOf(",") + 1, -1).trim() : value;
   const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(rem|em|px|vw|vh|%)?$/.exec(source);
   return match ? { amount: match[1]!, unit: match[2] ?? "px" } : undefined;
 }
 
-function json(value: string | undefined): Json {
+/** 读取组件服务端传来的字号预设元数据。 */
+export function typographySizes(root: HTMLElement): Size[] {
+  return [...root.querySelectorAll<HTMLElement>("[data-typography-size-source]")].map((item) => {
+    const slug = item.dataset["typographySizeSource"]!;
+    const label = item.dataset["label"] || slug;
+    return { slug, label, short: item.dataset["short"] || label, value: item.dataset["size"] ?? "" };
+  });
+}
+
+/** 按主题层、已保存样式和当前草稿合并字号。 */
+export function availableTypographySizes(tokenSizes: Size[], layers: unknown[], stored: unknown, patch?: string): Size[] {
+  const available = new Map(tokenSizes.map((item) => [item.slug, item]));
+  const pending = json(patch);
+  const themePatch = record(pending["theme"]);
+  const custom = pending["custom"];
+  const storedSizes = read(stored, "typography", "fontSizes");
+  const source = [...layers.map((layer) => read(layer, "typography", "fontSizes")), storedSizes, custom];
+  for (const entries of source) {
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      const slug = scalar(read(entry, "slug"));
+      const size = scalar(read(entry, "size")) || scalar(read(entry, "value"));
+      if (!slug || !size) continue;
+      if (entries === storedSizes && (themePatch[slug] === null || Array.isArray(custom) && slug.startsWith("np-size-"))) continue;
+      const old = available.get(slug);
+      const label = old?.label || scalar(read(entry, "name")) || slug;
+      available.set(slug, { slug, value: size, label, short: old?.short || label });
+    }
+  }
+  for (const [slug, entry] of Object.entries(themePatch)) {
+    const previous = available.get(slug);
+    const size = scalar(read(entry, "size"));
+    if (previous && size) available.set(slug, { ...previous, value: size });
+  }
+  return [...available.values()];
+}
+
+type Weight = { number: number; label: string };
+
+/** 读取本地化字重名称。 */
+export function typographyWeights(root: HTMLElement): Weight[] {
+  return [...root.querySelectorAll<HTMLElement>("[data-typography-weight]")].map((item) => ({
+    number: Number(item.dataset["typographyWeight"]), label: item.dataset["label"] ?? "",
+  }));
+}
+
+/** 根据当前字体的已启用字形生成字重和样式选项。 */
+export function typographyAppearances(weights: Weight[], faces: Face[], styles: string[], selected: string, labels: DOMStringMap): Map<string, string> {
+  const choices = new Map<string, string>();
+  const normal = faces.filter((face) => face.style === "normal");
+  for (const style of styles) {
+    const matching = faces.filter((face) => face.style === style);
+    // 缺少斜体资源时，浏览器可由普通字形合成斜体。
+    const members = style === "italic" && !matching.length ? normal : matching;
+    for (const { number, label } of weights) {
+      const key = `${number}:${style}`;
+      if (key !== selected && faces.length && !members.some((face) => face.weight <= number && number <= face.maxWeight)) continue;
+      if (style === "oblique" && !members.length && key !== selected) continue;
+      choices.set(key, style === "normal" ? label : (labels[style] ?? "{0}").replace("{0}", label));
+    }
+  }
+  return choices;
+}
+
+export function json(value: string | undefined): Json {
   try { return record(JSON.parse(value ?? "")); } catch { return {}; }
 }
 
-function read(value: unknown, ...path: string[]): unknown {
+export function read(value: unknown, ...path: string[]): unknown {
   for (const key of path) value = record(value)[key];
   return value;
 }
@@ -479,6 +493,6 @@ function record(value: unknown): Json {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Json : {};
 }
 
-function scalar(value: unknown): string | undefined {
+export function scalar(value: unknown): string | undefined {
   return typeof value === "string" || typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
 }

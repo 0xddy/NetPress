@@ -385,6 +385,75 @@ public sealed partial class SiteStyleToolsTests
         }
     }
 
+    [Fact]
+    public async Task 区块组合控件能替换旧的平板简写并保留其他范围()
+    {
+        const string block = "core/button";
+        const string prefix = "variant.outline.viewport.tablet.";
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        using var imported = JsonDocument.Parse("""
+            {"styles":{"blocks":{"core/button":{
+              "typography":{"fontWeight":"500"},
+              "variations":{"outline":{"@tablet":{
+                "typography":{"fontWeight":"400","fontStyle":"normal","fontSize":"var:preset|font-size|large"},
+                "spacing":{"padding":"10px 6px"},
+                "border":{"style":"dashed","radius":"12px 24px"}
+              }}}
+            }}}}
+            """);
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            var saved = await store.SaveAsync(Theme, new ThemeSettings { Styles = imported.RootElement }, Ct);
+            Assert.False(saved.Vetoed);
+            var active = await scope.ServiceProvider.GetRequiredService<IBlockGlobalStyles>().GetAsync(Ct);
+            Assert.Equal("var(--np-font-size-large)", active.Values[block][prefix + "fontSize"]);
+        }
+
+        var design = await site.GetAsync(DesignPath, site.Admin, Ct);
+        var (token, headers) = DesignAntiforgery(design);
+        using var document = new HtmlParser().ParseDocument(design.Body);
+        var version = Assert.Single(document.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value")!;
+        var changes = JsonSerializer.Serialize(new Dictionary<string, Dictionary<string, string>>
+        {
+            [block] = new()
+            {
+                [prefix + "fontWeight"] = "700",
+                [prefix + "fontStyle"] = "italic",
+                [prefix + "paddingTop"] = "18px",
+                [prefix + "paddingRight"] = "6px",
+                [prefix + "paddingBottom"] = "10px",
+                [prefix + "paddingLeft"] = "6px",
+                [prefix + "borderTopLeftRadius"] = "16px",
+                [prefix + "borderTopRightRadius"] = "24px",
+                [prefix + "borderBottomRightRadius"] = "12px",
+                [prefix + "borderBottomLeftRadius"] = "24px",
+            },
+        });
+        var result = await site.FormAsync(DesignPath, DesignFields(token, version, [("styleBlockPatch", changes)]), site.Admin, headers, Ct);
+        AssertSaved(result);
+
+        await using var restoredScope = site.Site.CreateScope();
+        var restored = await restoredScope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(Theme, Ct);
+        var button = restored.Styles!.Value.GetProperty("styles").GetProperty("blocks").GetProperty(block);
+        Assert.Equal("500", button.GetProperty("typography").GetProperty("fontWeight").GetString());
+        var tablet = button.GetProperty("variations").GetProperty("outline").GetProperty("@tablet");
+        Assert.Equal("700", tablet.GetProperty("fontWeight").GetString());
+        Assert.Equal("italic", tablet.GetProperty("fontStyle").GetString());
+        var typography = tablet.GetProperty("typography");
+        Assert.False(typography.TryGetProperty("fontWeight", out _));
+        Assert.Equal("var:preset|font-size|large", typography.GetProperty("fontSize").GetString());
+        Assert.Equal("18px", tablet.GetProperty("paddingTop").GetString());
+        Assert.Equal("10px", tablet.GetProperty("paddingBottom").GetString());
+        Assert.False(tablet.TryGetProperty("spacing", out _));
+        Assert.Equal("16px", tablet.GetProperty("borderTopLeftRadius").GetString());
+        Assert.Equal("24px", tablet.GetProperty("borderBottomLeftRadius").GetString());
+        var border = tablet.GetProperty("border");
+        Assert.False(border.TryGetProperty("radius", out _));
+        Assert.Equal("dashed", border.GetProperty("style").GetString());
+    }
+
     private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
     {
         var token = TokenPattern().Match(page.Body).Groups[1].Value;

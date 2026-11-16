@@ -152,17 +152,24 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         foreach (var entry in changes)
         {
             var block = Child(blocks, entry.Key);
-            foreach (var group in ReplacedShorthands(entry.Key, entry.Value))
-                block.Remove(group);
-            foreach (var (name, value) in entry.Value)
+            foreach (var (address, group) in ChangedScopes(entry.Value))
             {
-                var address = StyleField.Parse(name);
-                if (address.Property == "lightboxEnabled")
-                    WriteNested(root, ["settings", .. LightboxPath(entry.Key, address.Variant)], value.Length == 0 ? null : JsonValue.Create(value == "true"));
-                else if (address.Scoped)
-                    WriteScoped(block, address, value);
-                else
-                    WriteField(block, name, value);
+                if (group.Remove("lightboxEnabled", out var lightbox))
+                {
+                    WriteNested(root, ["settings", .. LightboxPath(entry.Key, address.Variant)],
+                        lightbox.Length == 0 ? null : JsonValue.Create(lightbox == "true"));
+                }
+                if (group.Count == 0)
+                    continue;
+                var scope = WriteScope(block, address);
+                foreach (var shorthand in ReplacedShorthands(entry.Key, group))
+                {
+                    scope.Remove(shorthand);
+                    RemoveNativeShorthand(scope, shorthand);
+                }
+                foreach (var (name, value) in group)
+                    WriteField(scope, name, value);
+                RemoveEmptyParents(scope, block);
             }
         }
         return settings with { Styles = JsonSerializer.SerializeToElement(root, JsonNodeContext.Default.JsonObject) };
@@ -311,6 +318,23 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
             if (Sides.All(side => changes.ContainsKey(group + side)))
                 yield return group;
         }
+        if (Corners.All(corner => changes.ContainsKey("border" + corner + "Radius")))
+            yield return "borderRadius";
+    }
+
+    private static readonly string[] Corners = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
+
+    private static IEnumerable<(StyleField Address, Dictionary<string, string> Values)> ChangedScopes(Dictionary<string, string> changes) =>
+        changes.Select(pair => (Address: StyleField.Parse(pair.Key), pair.Value))
+            .GroupBy(item => item.Address with { Property = "" })
+            .Select(group => (group.Key, group.ToDictionary(item => item.Address.Property, item => item.Value, StringComparer.Ordinal)));
+
+    private static void RemoveNativeShorthand(JsonObject scope, string key)
+    {
+        if (key is "padding" or "margin" && scope["spacing"] is JsonObject spacing && spacing[key] is JsonValue)
+            WriteNested(scope, ["spacing", key], null);
+        else if (key == "borderRadius" && scope["border"] is JsonObject border && border["radius"] is JsonValue)
+            WriteNested(scope, ["border", "radius"], null);
     }
 
     private static bool Matches(string type, JsonElement? root, Dictionary<string, string> changes)
@@ -366,7 +390,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         return scope is { ValueKind: JsonValueKind.Object } value ? ReadField(value, address.Property) : null;
     }
 
-    private static void WriteScoped(JsonObject block, StyleField address, string value)
+    private static JsonObject WriteScope(JsonObject block, StyleField address)
     {
         var scope = address.Variant is { } variant ? Child(Child(block, "variations"), variant) : block;
         if (address.Viewport is { } viewport)
@@ -376,8 +400,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
             scope = address.Viewport is not null || scope[":" + state] is JsonObject
                 ? Child(scope, ":" + state) : Child(Child(scope, "states"), state);
         }
-        WriteField(scope, address.Property, value);
-        RemoveEmptyParents(scope, block);
+        return scope;
     }
 
     private static string? ImageValue(string value) => BlockBackground.Read("backgroundImage", JsonSerializer.SerializeToElement(value));

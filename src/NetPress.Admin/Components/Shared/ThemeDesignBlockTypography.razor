@@ -1,0 +1,107 @@
+@using NetPress.Themes
+@inject IThemePalette Palette
+
+<div class="pg-block-controls" data-np-block-typography hidden
+     data-default="@T["Common.Default"].Value" data-italic="@T["ThemeDesignTypography.ItalicFormat", "{0}"].Value"
+     data-normal="@T["ThemeDesignFonts.Normal"].Value" data-style-italic="@T["ThemeDesignFonts.Italic"].Value"
+     data-custom-size="@T["TypographyPanel.SetCustomSize"].Value" data-use-preset="@T["TypographyPanel.UseSizePreset"].Value"
+     data-unavailable="@T["ThemeDesignFonts.Unavailable", "{0}"].Value">
+  <div hidden>
+    @foreach (var size in Palette.FontSizes)
+    {
+        var (label, shortLabel) = SizeLabel(size);
+        <span data-typography-size-source="@size.Slug" data-label="@label" data-short="@shortLabel" data-size="@size.Value"></span>
+    }
+    @foreach (var font in Palette.FontFamilies)
+    {
+        <span data-block-typography-family-source="@font.Slug" data-label="@T[font.Name].Value" data-stack="@font.Value"></span>
+    }
+    @foreach (var (weight, key) in Weights)
+    {
+        <span data-typography-weight="@weight" data-label="@T[key].Value"></span>
+    }
+  </div>
+  <div class="pg-block-controls__row" data-block-typography-field="fontFamily">
+    <label for="np-block-typography-family">@T["TypographyPanel.Font"].Value</label>
+    <select id="np-block-typography-family" class="np-select" data-block-typography-family></select>
+  </div>
+  <div class="pg-block-controls__row" data-block-typography-field="fontSize" role="group" aria-labelledby="np-block-typography-size-label">
+    <div class="pg-block-controls__head">
+      <span id="np-block-typography-size-label">@T["TypographyPanel.FontSize"].Value</span>
+      <button type="button" class="pg-typography__icon" data-block-typography-size-mode aria-pressed="false"
+              aria-label="@T["TypographyPanel.SetCustomSize"].Value" title="@T["TypographyPanel.SetCustomSize"].Value">
+        <NpIcon Name="settings" Size="16" />
+      </button>
+    </div>
+    <div class="pg-block-controls__segments" data-block-typography-size-presets role="radiogroup" aria-labelledby="np-block-typography-size-label"></div>
+    <select class="np-select" data-block-typography-size-select aria-labelledby="np-block-typography-size-label" hidden></select>
+    <div class="pg-block-controls__pair" data-block-typography-size-custom hidden>
+      <div class="pg-block-controls__measure">
+        <input class="np-input" type="number" min="0" step="any" inputmode="decimal"
+               aria-labelledby="np-block-typography-size-label" data-block-typography-size-number />
+        @UnitSelect("size-unit", SizeUnits)
+      </div>
+      <input type="range" min="0" max="100" step="1" aria-labelledby="np-block-typography-size-label" data-block-typography-size-range />
+    </div>
+  </div>
+  <div class="pg-block-controls__row" data-block-typography-field="appearance">
+    <label for="np-block-typography-appearance">@T["TypographyPanel.Appearance"].Value</label>
+    <select id="np-block-typography-appearance" class="np-select" data-block-typography-appearance></select>
+  </div>
+  <div class="pg-block-controls__pair" data-block-typography-metrics>
+    <div class="pg-block-controls__row" data-block-typography-field="lineHeight">
+      <label for="np-block-typography-line-height">@T["TypographyPanel.LineHeight"].Value</label>
+      <div class="pg-block-controls__measure">
+        <input id="np-block-typography-line-height" class="np-input" type="number" min="0" step="any" inputmode="decimal"
+               placeholder="1.5" data-block-typography-line-height />
+        <button type="button" class="pg-typography__icon" data-block-typography-line-step="0.01"
+                aria-label="@T["TypographyPanel.Increment"].Value" title="@T["TypographyPanel.Increment"].Value">
+          <NpIcon Name="plus" Size="18" />
+        </button>
+        <button type="button" class="pg-typography__icon" data-block-typography-line-step="-0.01"
+                aria-label="@T["TypographyPanel.Decrement"].Value" title="@T["TypographyPanel.Decrement"].Value">
+          <NpIcon Name="minus" Size="18" />
+        </button>
+      </div>
+    </div>
+    <div class="pg-block-controls__row" data-block-typography-field="letterSpacing">
+      <label for="np-block-typography-letter-spacing">@T["TypographyPanel.LetterSpacing"].Value</label>
+      <div class="pg-block-controls__measure">
+        <input id="np-block-typography-letter-spacing" class="np-input" type="number" step="any" inputmode="decimal"
+               data-block-typography-letter-spacing />
+        @UnitSelect("spacing-unit", SpacingUnits)
+      </div>
+    </div>
+  </div>
+</div>
+
+@code {
+    private static readonly string[] SizeUnits = ["px", "em", "rem", "vw", "vh"];
+    private static readonly string[] SpacingUnits = ["px", "%", "em", "rem", "vw", "vh"];
+    private static readonly (int Weight, string Key)[] Weights =
+    [
+        (100, "TypographyPanel.Thin"), (200, "TypographyPanel.ExtraLight"), (300, "TypographyPanel.Light"),
+        (400, "TypographyPanel.Regular"), (500, "Sizes.Medium"), (600, "TypographyPanel.SemiBold"),
+        (700, "Main.Bold"), (800, "TypographyPanel.ExtraBold"), (900, "TypographyPanel.Black"),
+    ];
+
+    /// <summary>为主题定义的标准字号提供本地化名称和分段按钮的短标签。</summary>
+    private (string Label, string? ShortLabel) SizeLabel(ThemePreset size) => (size.Slug, size.Name) switch
+    {
+        ("small", "Small") => (T["ThemeDesignTypography.SizeSmall"].Value, "S"),
+        ("medium", "Medium") => (T["ThemeDesignTypography.SizeMedium"].Value, "M"),
+        ("large", "Large") => (T["ThemeDesignTypography.SizeLarge"].Value, "L"),
+        ("x-large", "Extra Large") => (T["ThemeDesignTypography.SizeExtraLarge"].Value, "XL"),
+        ("xx-large", "Extra Extra Large") => (T["ThemeDesignTypography.SizeExtraExtraLarge"].Value, "XXL"),
+        _ => (T[size.Name].Value, null),
+    };
+
+    /// <summary>输出尺寸输入旁的单位选择器。</summary>
+    private RenderFragment UnitSelect(string field, string[] units) => @<select class="np-select"
+        data-block-typography-unit="@field" aria-label="@T["UnitInput.SelectUnit"].Value">
+        @foreach (var unit in units)
+        {
+            <option value="@unit">@unit</option>
+        }
+    </select>;
+}

@@ -9,6 +9,9 @@
 @inject IThemePalette Palette
 
 <div data-np-style-blocks data-np-block-site-editor="@(InSiteEditor ? "" : null)"
+     data-appearance-label="@T["TypographyPanel.Appearance"].Value" data-padding-label="@T["Announce.Padding"].Value"
+     data-margin-label="@T["DimensionsPanel.Margin"].Value" data-border-label="@T["Border.Title"].Value"
+     data-radius-label="@T["Border.Radius"].Value"
      data-count-one="@(InSiteEditor ? T["ThemeDesignBlockScreen.ResultOne", "{0}"].Value : null)"
      data-count-many="@(InSiteEditor ? T["ThemeDesignBlockScreen.ResultMany", "{0}"].Value : null)">
   <input type="hidden" name="@ThemeSettingsService.BlockPatchField" value="" />
@@ -109,6 +112,21 @@
           </div>
         }
         <div class="pg-design__fields">
+          @if (InSiteEditor)
+          {
+            @switch (group.Key)
+            {
+                case "BlockPanel.Typography":
+                    <ThemeDesignBlockTypography />
+                    break;
+                case "DimensionsPanel.Size":
+                    <ThemeDesignBlockDimensions />
+                    break;
+                case "Border.Title":
+                    <ThemeDesignBlockBorders />
+                    break;
+            }
+          }
           @if (group.Key == ElementsGroup)
           {
             @foreach (var element in new[] { "link", "button", "heading" })
