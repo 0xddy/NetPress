@@ -82,7 +82,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         {
             var prefix = name.Length == 0 ? "" : $"variant.{name}.";
             var scoped = name.Length == 0 ? keys : keys.Where(static key => key != "width").ToArray();
-            var responsive = scoped.Where(static key => key is not ("css" or "lightboxEnabled" or "duotone")).ToArray();
+            var responsive = scoped.Where(static key => key is not ("lightboxEnabled" or "duotone")).ToArray();
             var stateKeys = responsive.Where(static key => key != "width").ToArray();
             if (prefix.Length != 0)
                 result.AddRange(scoped.Select(key => prefix + key));

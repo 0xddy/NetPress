@@ -310,51 +310,5 @@ internal sealed partial class BlockGlobalStyles
             decimal.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) && number > 0);
     }
 
-    internal static bool IsScopedCss(string css)
-    {
-        if (css.IndexOfAny(['<', '\0']) >= 0 || string.IsNullOrWhiteSpace(css))
-            return false;
-        var brackets = new Stack<char>();
-        var quote = '\0';
-        for (var i = 0; i < css.Length; i++)
-        {
-            var c = css[i];
-            if (c == '\\')
-            {
-                if (++i == css.Length)
-                    return false;
-                continue;
-            }
-            if (quote != '\0')
-            {
-                if (c == quote)
-                    quote = '\0';
-                else if (c is '\r' or '\n' or '\f')
-                    return false;
-                continue;
-            }
-            if (c is '"' or '\'')
-            {
-                quote = c;
-            }
-            else if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
-            {
-                var close = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                if (close < 0)
-                    return false;
-                i = close + 1;
-            }
-            else if (c is '{' or '(' or '[')
-            {
-                brackets.Push(c);
-            }
-            else if (c is '}' or ')' or ']')
-            {
-                var expected = c switch { '}' => '{', ')' => '(', _ => '[' };
-                if (!brackets.TryPop(out var opening) || opening != expected)
-                    return false;
-            }
-        }
-        return brackets.Count == 0 && quote == '\0';
-    }
+    internal static bool IsScopedCss(string css) => !string.IsNullOrWhiteSpace(css) && BlockCss.IsValidStylesheetText(css);
 }

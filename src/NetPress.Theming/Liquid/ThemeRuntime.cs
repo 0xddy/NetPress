@@ -347,7 +347,12 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
         // 基础样式总是有内容，所以 StylesCss / StylesHash 从此一定非空。
-        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: StyleMerge.Get(userStyles, "css") is not null, userStyles);
+        var hasUserCss = StyleMerge.Get(userStyles, "css") is not null;
+        var inheritedCss = hasUserCss
+            ? StyleMerge.Get(variation?.Styles, "css") ?? Chain.Select(static theme => StyleMerge.Get(theme.Manifest.Styles, "css")).FirstOrDefault(static css => css is not null)
+            : null;
+        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: hasUserCss, userStyles,
+            inheritedCss is { ValueKind: JsonValueKind.String } themeCss ? themeCss.GetString() : null);
         var css = Join(Join(BlockBaseCss.Css, editorStyles), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);

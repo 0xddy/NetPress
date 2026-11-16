@@ -687,7 +687,7 @@ public sealed partial class ThemeSettingsService(
     /// 读全局样式表单：令牌为空（颜色为「和主题声明的一样」）就不算覆盖；自定义 CSS 去掉 <c>&lt;</c> <c>&gt;</c>
     /// （CSS 里用不到，留着能逃出 <c>style</c> 块）。结果形状与主题的 <c>styles/*.json</c> 相同：<c>{ settings, styles }</c>。
     /// </summary>
-    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form, bool keepExplicitDefaults = false)
+    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form, bool keepExplicitDefaults = false, bool includeCss = true)
     {
         var result = model.Stored.Styles is { ValueKind: JsonValueKind.Object } stored
             ? (JsonObject)JsonNode.Parse(stored.GetRawText())!
@@ -729,9 +729,11 @@ public sealed partial class ThemeSettingsService(
             result["settings"] = designSettings;
         }
 
-        if (form.ContainsKey(CssField))
+        if (includeCss && form.ContainsKey(CssField))
         {
-            var css = new string([.. form[CssField].ToString().Where(static c => c is not ('<' or '>'))]).Trim();
+            var css = form[CssField].ToString().Trim();
+            if (!keepExplicitDefaults && !BlockCss.IsValidStylesheetText(css))
+                css = new string([.. css.Where(static c => c is not ('<' or '>'))]);
             SetProperty(result, "styles", "css", css.Length > 0 ? css : null);
         }
 

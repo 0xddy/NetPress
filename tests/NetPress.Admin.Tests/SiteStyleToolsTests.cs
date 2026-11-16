@@ -513,6 +513,69 @@ public sealed partial class SiteStyleToolsTests
         Assert.Equal("1.7", styles.GetProperty("typography").GetProperty("lineHeight").GetString());
     }
 
+    [Fact]
+    public async Task 全局与区块自定义样式保留媒体比较符和主题规则并独立保存()
+    {
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        var editor = await site.GetAsync(DesignPath + "?section=css", site.Admin, Ct);
+        var (token, headers) = DesignAntiforgery(editor);
+        using var document = new HtmlParser().ParseDocument(editor.Body);
+        var version = Assert.Single(document.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value")!;
+        const string global = "@media (340px <= width < 2000px) { body { --np-w230-site: active; } }";
+        const string paragraph = "outline-offset:2px; @media (400px <= width) { outline-width:3px; }";
+        const string tabletKey = "variant.outline.viewport.tablet.css";
+        const string hoverKey = "variant.outline.viewport.tablet.state.hover.css";
+        const string tablet = "--np-w230-tablet: active;";
+        const string hover = "--np-w230-hover: active;";
+        var updates = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal)
+        {
+            ["core/paragraph"] = new(StringComparer.Ordinal) { ["css"] = paragraph },
+            ["core/button"] = new(StringComparer.Ordinal) { [tabletKey] = tablet, [hoverKey] = hover },
+        };
+        var valid = JsonSerializer.Serialize(updates);
+        var preview = await site.FormAsync(PreviewPath,
+            DesignFields(token, version, [("css", global), ("styleBlockPatch", valid), ("target", "home")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        AssertStyles(preview.Body);
+
+        updates["core/button"][hoverKey] = "--np-w230-invalid:var(--unfinished;";
+        var broken = JsonSerializer.Serialize(updates);
+        var invalidPreview = await site.FormAsync(PreviewPath,
+            DesignFields(token, version, [("css", "body { content: \"<span>\"; }"), ("styleBlockPatch", broken), ("target", "home")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, invalidPreview.StatusCode);
+        Assert.Contains(tablet, invalidPreview.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("--np-w230-invalid", invalidPreview.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span>\";", invalidPreview.Body, StringComparison.Ordinal);
+        var workspaceHeaders = new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase) { ["X-NetPress-Workspace-Style"] = "1" };
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, (await site.FormAsync(DesignPath,
+            DesignFields(token, version, [("css", global), ("styleBlockPatch", broken)]), site.Admin, workspaceHeaders, Ct)).StatusCode);
+
+        AssertSaved(await site.FormAsync(DesignPath, DesignFields(token, version, [("css", global), ("styleBlockPatch", valid)]), site.Admin, headers, Ct));
+        var visitor = await site.GetAsync("/", cancellationToken: Ct);
+        using var home = new HtmlParser().ParseDocument(visitor.Body);
+        var href = Assert.Single(home.QuerySelectorAll("link#np-styles")).GetAttribute("href")!;
+        AssertStyles((await site.GetAsync(href, cancellationToken: Ct)).Body);
+
+        await using var scope = site.Site.CreateScope();
+        var settings = await scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(Theme, Ct);
+        var styles = settings.Styles!.Value.GetProperty("styles");
+        Assert.Equal(global, styles.GetProperty("css").GetString());
+        var device = styles.GetProperty("blocks").GetProperty("core/button").GetProperty("variations").GetProperty("outline").GetProperty("@tablet");
+        Assert.Equal(tablet, device.GetProperty("css").GetString());
+        Assert.Equal(hover, device.GetProperty(":hover").GetProperty("css").GetString());
+
+        static void AssertStyles(string css)
+        {
+            Assert.Contains("/* styles/sections/section-1.json */", css, StringComparison.Ordinal);
+            Assert.Contains(global, css, StringComparison.Ordinal);
+            Assert.Contains(paragraph, css, StringComparison.Ordinal);
+            Assert.Contains("@media (480px < width <= 782px){@scope (.np-block-button:where(.is-style-outline))", css, StringComparison.Ordinal);
+            Assert.Contains("@scope (.np-block-button:where(.is-style-outline):where(:hover),", css, StringComparison.Ordinal);
+            Assert.Contains(hover, css, StringComparison.Ordinal);
+        }
+    }
+
     private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
     {
         var token = TokenPattern().Match(page.Body).Groups[1].Value;

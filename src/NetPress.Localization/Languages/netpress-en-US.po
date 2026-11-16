@@ -29036,3 +29036,27 @@ msgstr "States"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
 msgid "ThemeDesignBlockScreen.Viewport"
 msgstr "Viewport"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.Description"
+msgstr "Add custom CSS to change the appearance and layout of your site."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.LearnMore"
+msgstr "Learn more about CSS"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.OpensInNewTab"
+msgstr "(opens in a new tab)"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Markup"
+msgstr "Remove HTML markup from the CSS."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Structure"
+msgstr "Check that brackets, quotes, and comments are balanced."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Length"
+msgstr "Use 8,192 characters or fewer."

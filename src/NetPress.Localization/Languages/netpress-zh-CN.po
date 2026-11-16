@@ -29036,3 +29036,27 @@ msgstr "状态"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
 msgid "ThemeDesignBlockScreen.Viewport"
 msgstr "视口"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.Description"
+msgstr "添加自定义 CSS，调整整个站点的外观和布局。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.LearnMore"
+msgstr "了解更多 CSS 用法"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
+msgid "ThemeDesignCss.OpensInNewTab"
+msgstr "（在新标签页中打开）"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Markup"
+msgstr "请移除 CSS 中的 HTML 标记。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Structure"
+msgstr "请检查括号、引号和注释是否正确配对。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
+msgid "ThemeDesignCss.Length"
+msgstr "请输入不超过 8,192 个字符。"

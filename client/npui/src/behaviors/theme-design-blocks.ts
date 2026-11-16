@@ -5,6 +5,7 @@ import { initBlockBorders } from "./theme-design-block-borders";
 import type { BlockControlSurface } from "./theme-design-block-control";
 import { initBlockDimensions } from "./theme-design-block-dimensions";
 import { initBlockTypography } from "./theme-design-block-typography";
+import { reportCss, validCss } from "./theme-design-css";
 
 type RecordValue = Record<string, unknown>;
 type ShadowPreset = { slug: string; name: string; value: string };
@@ -20,6 +21,8 @@ const imageOptions = ["backgroundSize", "backgroundPosition", "backgroundRepeat"
 const enhancedTypography = new Set(["fontFamily", "fontSize", "fontStyle", "fontWeight", "lineHeight", "letterSpacing"]);
 const enhancedDimensions = new Set(["width", "minHeight", "minWidth", "blockGap", "rowGap", "columnGap"]);
 const elementField = /^(link|heading|button|h[1-6])(BackgroundColor|Color|Gradient)$/;
+const blockCssMax = 8192;
+const whitespace = /^[\u0009-\u000d\u0085\p{Z}]*$/u;
 
 /** 绑定区块目录与控件，草稿的实际合并仍由服务端校验。 */
 export function initThemeBlocks(form: HTMLFormElement): void {
@@ -48,6 +51,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const count = directory.querySelector<HTMLElement>("[data-np-block-result-count]");
   const counts = [root.dataset["countOne"], root.dataset["countMany"]];
   const siteEditor = root.hasAttribute("data-np-block-site-editor");
+  const cssEditor = editor.querySelector<HTMLTextAreaElement>("textarea[data-np-css-editor][data-np-block-input]");
+  const cssControl = cssEditor?.closest<HTMLElement>('[data-np-block-property="css"]');
   const controls = [...editor.querySelectorAll<HTMLElement>("[data-np-block-property]")];
   const groups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-group]")];
   const elementGroups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-element]")];
@@ -65,6 +70,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   let properties: string[] = [];
   let activeVariant = "";
   let viewport = "";
+  let cssDraftPending = false;
   const viewportButtons = [...viewportGroup?.querySelectorAll<HTMLButtonElement>("[data-np-block-viewport]") ?? []];
   const pseudoButtons = [...state?.options ?? []].map(option => {
     const button = document.createElement("button");
@@ -93,6 +99,33 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     return stored(record(scope["lightbox"])["enabled"]);
   };
   const current = (key: string) => effective(base(), changes(), key, prefix(), previous(key));
+  const writePatch = (patch: RecordValue, type: string, updates: RecordValue) => {
+    if (Object.keys(updates).length) patch[type] = updates;
+    else delete patch[type];
+    const next = Object.keys(patch).length ? JSON.stringify(patch) : "";
+    if (field.value === next) return false;
+    field.value = next;
+    return true;
+  };
+  const stageCssDraft = () => {
+    const type = selected?.dataset["npBlockType"];
+    if (!cssEditor || !cssControl || !type || editor.hidden || !supports("css")) return false;
+    const value = cssDraftValue(cssEditor.value);
+    const patch = parse(field.value);
+    const blockChanges = record(patch[type]);
+    const address = prefix() + "css";
+    if (previous("css") === value) delete blockChanges[address];
+    else blockChanges[address] = value;
+    renderResetState(cssControl, value);
+    if (!writePatch(patch, type, blockChanges)) return false;
+    cssDraftPending = true;
+    return true;
+  };
+  const commitCssDraft = () => {
+    if (!cssDraftPending) return;
+    cssDraftPending = false;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
   const publishScope = (active = true, restoring = false) => {
     form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
       type: active ? selected?.dataset["npBlockType"] : undefined,
@@ -174,6 +207,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   };
 
   const open = (button: HTMLButtonElement, focus = true, routeVariant?: string, restoring = false) => {
+    commitCssDraft();
     const changed = selected !== button;
     selected = button;
     properties = button.dataset["properties"]?.split(" ") ?? [];
@@ -213,6 +247,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const type = selected?.dataset["npBlockType"];
     const updates = new Map(Object.entries(values).filter(([key, value]) => supports(key) && (!value || valid(key, value))));
     if (!type || !updates.size) return;
+    commitCssDraft();
 
     const patch = parse(field.value);
     const changes = record(patch[type]);
@@ -234,11 +269,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       if (!forced.has(key) && previous(key) === value) delete changes[address + key];
       else changes[address + key] = value;
     }
-    if (Object.keys(changes).length) patch[type] = changes;
-    else delete patch[type];
-    const next = Object.keys(patch).length ? JSON.stringify(patch) : "";
-    const changed = field.value !== next;
-    field.value = next;
+    const changed = writePatch(patch, type, changes);
     refresh();
     if (changed) field.dispatchEvent(new Event("change", { bubbles: true }));
   };
@@ -332,6 +363,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   };
 
   const showDirectory = (returnFocus = false, restoring = false) => {
+    commitCssDraft();
     if (statePopup?.matches(":popover-open")) statePopup.hidePopover();
     editor.hidden = true;
     directory.hidden = false;
@@ -346,6 +378,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (value === activeVariant) return;
     const opener = variantButton(activeVariant);
     changeStyleScreen(form, value === "", () => {
+      commitCssDraft();
       if (variantChoices && state) state.value = "";
       viewport = "";
       setVariant(value);
@@ -369,6 +402,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   };
 
   const refreshScope = () => {
+    commitCssDraft();
     configureStates();
     setVariant(activeVariant);
     refresh();
@@ -439,9 +473,19 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   }
 
   root.addEventListener("input", (event) => {
+    if (event.target === field) return;
     // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
     event.stopPropagation();
     if (event.target === search) filter();
+    if (cssEditor && event.target === cssEditor) {
+      reportCss(cssEditor, false);
+      if (siteEditor && stageCssDraft()) field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+
+  cssEditor?.addEventListener("blur", () => {
+    reportCss(cssEditor);
+    commitCssDraft();
   });
 
   root.addEventListener("click", (event) => {
@@ -503,6 +547,11 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     const input = event.target;
     if (input === field || !(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
     event.stopPropagation();
+    if (siteEditor && input === cssEditor) {
+      stageCssDraft();
+      commitCssDraft();
+      return;
+    }
     if (input === variant) {
       changeVariant(variant.value);
       return;
@@ -534,7 +583,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       return;
     }
     if (input instanceof HTMLInputElement && input.validity.badInput) { showError(control, true); return; }
-    const text = input.value.trim();
+    const text = input === cssEditor ? cssDraftValue(input.value) : input.value.trim();
     if (key === "backgroundImage" && text) {
       const value = current(key);
       if (text === imageUrl(value)) {
@@ -544,7 +593,8 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     }
     const value = key === "backgroundImage" && text ? JSON.stringify({ url: text }) : text;
     if (text && !valid(key, text)) {
-      showError(control, true);
+      if (input === cssEditor) reportCss(cssEditor);
+      else showError(control, true);
       return;
     }
     if (key === "backgroundImage" && !text) removeImage(control);
@@ -593,6 +643,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     else if (!editor.hidden) showDirectory(false, true);
   });
   form.addEventListener("np:theme-style-sync", (event) => {
+    cssDraftPending = false;
     const styles = record((event as CustomEvent<{ styles: unknown }>).detail?.styles);
     source = record(record(styles["styles"])["blocks"]);
     settings = record(styles["settings"]);
@@ -607,15 +658,20 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   });
 }
 
+function cssDraftValue(text: string): string {
+  return text.length <= blockCssMax && whitespace.test(text) ? "" : text;
+}
+
 function render(control: HTMLElement, value: string): void {
   const key = control.dataset["npBlockProperty"];
   const text = control.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-np-block-input]");
   const toggle = control.querySelector<HTMLInputElement>("[data-np-block-toggle]");
   const number = control.querySelector<HTMLInputElement>("[data-np-block-number]");
   const unit = control.querySelector<HTMLSelectElement>("[data-np-block-unit]");
-  const reset = control.querySelector<HTMLButtonElement>("[data-np-block-reset]");
-  const inherited = control.querySelector<HTMLElement>("[data-np-block-inherited]");
-  if (text && text !== number) text.value = key === "backgroundImage" ? imageUrl(value) : value;
+  if (text && text !== number) {
+    const next = key === "backgroundImage" ? imageUrl(value) : value;
+    if (text.value !== next) text.value = next;
+  }
   if (toggle) toggle.checked = value === "true";
   if (number && unit) {
     const match = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|em|rem|ch|%|vw|vh)?$/.exec(value);
@@ -623,10 +679,17 @@ function render(control: HTMLElement, value: string): void {
     if (match?.[2]) unit.value = match[2];
   }
   if (key === "backgroundImage") renderImage(control, value);
+  renderResetState(control, value);
+  if (text instanceof HTMLTextAreaElement && text.hasAttribute("data-np-css-editor")) reportCss(text);
+  else showError(control, false);
+  updatePreset(control, value);
+}
+
+function renderResetState(control: HTMLElement, value: string): void {
+  const reset = control.querySelector<HTMLButtonElement>("[data-np-block-reset]");
+  const inherited = control.querySelector<HTMLElement>("[data-np-block-inherited]");
   if (reset) reset.disabled = !value;
   if (inherited) inherited.hidden = Boolean(value);
-  showError(control, false);
-  updatePreset(control, value);
 }
 
 function updatePreset(control: HTMLElement, value: string): void {
@@ -763,7 +826,7 @@ function valid(key: string, value: string): boolean {
   if (key.startsWith("margin") || key.startsWith("padding") || key.endsWith("Gap")) return length.test(value) || spacingPreset.test(value);
   if (key.endsWith("Gradient")) return validGradient(value);
   switch (key) {
-    case "css": return validCss(value);
+    case "css": return validCss(value, blockCssMax);
     case "textColumns": return /^[1-6]$/.test(value);
     case "textIndent": return /^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|ch|%|vw|vh))$/.test(value);
     case "aspectRatio": return /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(?:\/\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?$/.test(value)
@@ -784,28 +847,6 @@ function valid(key: string, value: string): boolean {
     case "gradient": return validGradient(value);
     default: return false;
   }
-}
-
-function validCss(value: string): boolean {
-  if (value.length > 8192 || /[<\0]/.test(value)) return false;
-  let depth = 0;
-  let quote = "";
-  for (let i = 0; i < value.length; i++) {
-    const char = value[i];
-    if (char === "\\") {
-      if (++i === value.length) return false;
-    } else if (quote) {
-      if (char === quote) quote = "";
-      else if (char === "\r" || char === "\n" || char === "\f") return false;
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === "/" && value[i + 1] === "*") {
-      const close = value.indexOf("*/", i + 2);
-      if (close < 0) return false;
-      i = close + 1;
-    } else if (char === "{") depth++;
-    else if (char === "}" && --depth < 0) return false;
-  }
-  return depth === 0 && quote === "";
 }
 
 function rgbHex(value: string): string {

@@ -2668,6 +2668,7 @@ NetPress.Blocks.BlockCss
 static NetPress.Blocks.BlockCss.Declarations(string? css) -> string?
 static NetPress.Blocks.BlockCss.IsScopeClass(string? value) -> bool
 static NetPress.Blocks.BlockCss.IsSupported(string? css) -> bool
+static NetPress.Blocks.BlockCss.IsValidStylesheetText(string? css) -> bool
 static NetPress.Blocks.BlockCss.Scoped(string? css) -> (string! ClassName, string! Stylesheet)?
 
 NetPress.Themes.ISeparatorGlobalStyles

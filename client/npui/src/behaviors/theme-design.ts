@@ -3,6 +3,7 @@ import { openWorkspaceReview, notifyWorkspace, registerWorkspaceChange } from ".
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
 import { initBlockSpecimen } from "./theme-design-block-specimen";
+import { initThemeCss } from "./theme-design-css";
 import { initThemeElements } from "./theme-design-elements";
 import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
@@ -234,6 +235,7 @@ class Workspace {
   }
 
   start(): void {
+    initThemeCss(this.form);
     initThemeBlocks(this.form);
     initThemeBackground(this.form);
     initThemeShadows(this.form);

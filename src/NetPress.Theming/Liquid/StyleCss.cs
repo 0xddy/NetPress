@@ -130,7 +130,7 @@ public static class StyleCss
     /// <returns>样式表；没有任何规则为 <see langword="null"/>。</returns>
     public static string? Compile(JsonElement? styles, JsonElement? settings) => Compile(styles, settings, customCssLast: true);
 
-    internal static string? Compile(JsonElement? styles, JsonElement? settings, bool customCssLast, JsonElement? userStyles = null)
+    internal static string? Compile(JsonElement? styles, JsonElement? settings, bool customCssLast, JsonElement? userStyles = null, string? inheritedCss = null)
     {
         if (styles is not { ValueKind: JsonValueKind.Object } root)
         {
@@ -267,13 +267,15 @@ public static class StyleCss
 
         var custom = root.TryGetProperty("css", out var rawCss) && rawCss.ValueKind == JsonValueKind.String
             ? rawCss.GetString()?.Trim() : null;
+        if (!string.IsNullOrWhiteSpace(inheritedCss))
+            css.Append(inheritedCss.Trim()).Append('\n');
         if (!customCssLast && !string.IsNullOrEmpty(custom))
             css.Append(custom).Append('\n');
 
         // 原版区块变体有由主题生成的默认规则。用户的独立变体与状态在这些规则之后合并，正文作者样式仍后置。
+        var viewports = ThemePalette.ReadViewportBreakpoints(settings);
         if (root.TryGetProperty("blocks", out var scopedBlocks) && scopedBlocks.ValueKind == JsonValueKind.Object)
         {
-            var viewports = ThemePalette.ReadViewportBreakpoints(settings);
             foreach (var block in scopedBlocks.EnumerateObject())
                 AppendScopedBlock(css, block, tokens, settings, viewports);
         }
@@ -281,7 +283,7 @@ public static class StyleCss
         if (root.TryGetProperty("blocks", out var customBlocks) && customBlocks.ValueKind == JsonValueKind.Object)
         {
             foreach (var block in customBlocks.EnumerateObject())
-                AppendBlockCustomCss(css, block);
+                AppendBlockCustomCss(css, block, viewports);
         }
 
         if (customCssLast && !string.IsNullOrEmpty(custom))
@@ -380,20 +382,60 @@ public static class StyleCss
         }
     }
 
-    private static void AppendBlockCustomCss(StringBuilder css, JsonProperty block)
+    private static void AppendBlockCustomCss(StringBuilder css, JsonProperty block, IReadOnlyDictionary<string, string> viewports)
     {
         if (!BlockGlobalStyles.Supports(block.Name) || block.Value.ValueKind != JsonValueKind.Object)
             return;
         var selector = block.Name == "core/table" ? ".np-block-table" : SelectorFor(block.Name);
         if (selector is null)
             return;
-        AppendScope(selector, block.Value);
-        if (StyleMerge.Get(block.Value, "variations") is not { ValueKind: JsonValueKind.Object } variations)
-            return;
-        foreach (var variant in variations.EnumerateObject())
+        var scopes = new List<(string Selector, JsonElement Style)> { (selector, block.Value) };
+        if (StyleMerge.Get(block.Value, "variations") is { ValueKind: JsonValueKind.Object } variations)
         {
-            if (TokenCss.IsSlug(variant.Name))
-                AppendScope(selector + $":where(.is-style-{variant.Name})", variant.Value);
+            foreach (var variant in variations.EnumerateObject())
+            {
+                if (TokenCss.IsSlug(variant.Name) && variant.Value.ValueKind == JsonValueKind.Object)
+                    scopes.Add((AddSelectorSuffix(selector, $":where(.is-style-{variant.Name})"), variant.Value));
+            }
+        }
+        AppendLayer(scopes);
+        foreach (var viewport in BlockGlobalStyles.Viewports)
+        {
+            if (!viewports.TryGetValue(viewport, out var maximum))
+                continue;
+            var items = scopes.Select(scope => (scope.Selector, Style: StyleMerge.Get(scope.Style, "@" + viewport)))
+                .Where(static scope => scope.Style is { ValueKind: JsonValueKind.Object })
+                .Select(static scope => (scope.Selector, scope.Style!.Value)).ToArray();
+            if (items.Length == 0)
+                continue;
+            var mobile = viewports.GetValueOrDefault("mobile");
+            var condition = viewport == "tablet" && mobile is not null ? $"({mobile} < width <= {maximum})" : $"(width <= {maximum})";
+            var start = css.Length;
+            css.Append("@media ").Append(condition).Append('{');
+            var bodyStart = css.Length;
+            AppendLayer(items);
+            if (css.Length == bodyStart)
+                css.Length = start;
+            else
+                css.Append("}\n");
+        }
+
+        void AppendLayer(IReadOnlyList<(string Selector, JsonElement Style)> items)
+        {
+            foreach (var (target, style) in items)
+                AppendScope(target, style);
+            if (block.Name != "core/button")
+                return;
+            foreach (var (target, style) in items)
+            {
+                foreach (var state in BlockGlobalStyles.States)
+                {
+                    if ((StyleMerge.Get(style, "states." + state) ?? StyleMerge.Get(style, ":" + state)) is not { } stateStyle)
+                        continue;
+                    var pseudo = AddSelectorSuffix(target, $":where(:{state})");
+                    AppendScope($"{pseudo},:where([data-np-style-book-state=\"{state}\"]) {target}", stateStyle);
+                }
+            }
         }
 
         void AppendScope(string target, JsonElement styles)
@@ -405,6 +447,9 @@ public static class StyleCss
             }
         }
     }
+
+    private static string AddSelectorSuffix(string selector, string suffix) =>
+        string.Join(',', selector.Split(',').Select(part => part + suffix));
 
     private static void AppendManagedDeclarations(List<string> declarations, string type, JsonElement block)
     {

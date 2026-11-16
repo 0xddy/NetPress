@@ -9,7 +9,8 @@
   <div class="@(Compact ? "pg-design__block-field-popover" : "pg-design__block-field-body")"
        id="@(Compact ? Id + "-options" : null)" popover="@(Compact ? "auto" : null)"
        data-np-anchor="@(Compact ? Id + "-trigger" : null)" data-np-side="@(Compact ? "left" : null)"
-       role="@(Compact ? "dialog" : null)" aria-label="@(Compact ? Label : null)">
+       role="@(Compact ? "dialog" : null)" aria-label="@(Compact ? Label : null)"
+       data-np-css-field="@(Property == "css" ? "" : null)">
   @if (Property == "backgroundImage")
   {
     <label id="@(Id + "-label")" for="@(Id + "-pick")">@Label</label>
@@ -36,9 +37,13 @@
   }
   else if (Property == "css")
   {
+    <p id="@(Id + "-css-error")" class="pg-design__css-error" role="status" aria-atomic="true" data-np-css-error hidden
+       data-markup="@T["ThemeDesignCss.Markup"].Value" data-structure="@T["ThemeDesignCss.Structure"].Value"
+       data-length="@T["ThemeDesignCss.Length"].Value"></p>
     <label for="@Id">@Label</label>
-    <textarea id="@Id" rows="6" class="np-textarea np-mono" maxlength="8192" spellcheck="false"
-              aria-describedby="@(Description + " " + Id + "-help")" data-np-block-input></textarea>
+    <textarea id="@Id" rows="@(InSiteEditor ? 4 : 6)" class="np-textarea np-mono" spellcheck="false"
+              autocapitalize="off" autocomplete="off" data-np-block-input data-np-css-editor data-np-css-max="8192"
+              aria-describedby="@(Id + "-help " + Id + "-css-error")"></textarea>
     <p id="@(Id + "-help")" class="pg-design__note">@T[I18n.Mark("ThemeDesign.BlockCssHelp")].Value</p>
   }
   else if (Property is "lightboxEnabled" or "textIndentAll")

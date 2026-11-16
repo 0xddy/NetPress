@@ -52,11 +52,15 @@ public sealed partial class ThemeSettingsService
         if (reset == "1")
             model = model with { Stored = model.Stored with { Variation = null, Styles = null } };
 
+        var validCss = BlockCss.IsValidStylesheetText(form[CssField].ToString());
+        if (!validCss && !previewing)
+            return null;
+
         var draft = model.Stored with
         {
             Options = options,
             Variation = form[VariationField].ToString(),
-            Styles = ParseStyles(model, form, keepExplicitDefaults: true),
+            Styles = ParseStyles(model, form, keepExplicitDefaults: true, includeCss: validCss),
         };
 
         try
@@ -64,6 +68,8 @@ public sealed partial class ThemeSettingsService
             if (form[BlockPatchField].ToString() is { Length: > 0 } blockJson)
             {
                 var changes = JsonSerializer.Deserialize(blockJson, ThemeDesignDraftJsonContext.Default.BlockPatch);
+                if (previewing && changes is not null)
+                    OmitInvalidDraftCss(changes);
                 if (changes is null || services.GetService(typeof(IBlockGlobalStyleDrafts)) is not IBlockGlobalStyleDrafts blocks ||
                     blocks.Apply(draft, changes) is not { } blockDraft)
                 {
@@ -116,6 +122,23 @@ public sealed partial class ThemeSettingsService
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    private static void OmitInvalidDraftCss(Dictionary<string, Dictionary<string, string>> blocks)
+    {
+        foreach (var (block, changes) in blocks.ToArray())
+        {
+            if (changes is null)
+                continue;
+            foreach (var name in changes.Keys.Where(static key => key == "css" || key.EndsWith(".css", StringComparison.Ordinal)).ToArray())
+            {
+                var value = changes[name];
+                if (value is not null && (value.Length > 8192 || !BlockCss.IsValidStylesheetText(value)))
+                    changes.Remove(name);
+            }
+            if (changes.Count == 0)
+                blocks.Remove(block);
         }
     }
 

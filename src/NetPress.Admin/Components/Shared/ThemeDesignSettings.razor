@@ -59,7 +59,7 @@
           <summary aria-label="@T["Common.More"].Value"><NpIcon Name="more" Size="18" /></summary>
           <div class="pg-style__menu" aria-label="@T["Common.More"].Value">
             @StyleLink("history", T["ThemeDesign.StyleHistory"].Value)
-            @StyleLink("css", T["ThemeSettingsPage.CustomCSS"].Value)
+            @StyleLink("css", StyleTitle("css"))
             <button type="button" class="np-btn" data-np-theme-reset-styles disabled="@(!HasStoredStyle)">@T["ThemeDesign.ResetStyles"].Value</button>
             <button type="button" class="np-btn" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</button>
           </div>
@@ -226,7 +226,7 @@
         "layout" => I18n.Mark("ThemeDesign.Layout"),
         "blocks" => I18n.Mark("SiteEditor.StyleBlocks"),
         "history" => I18n.Mark("ThemeDesign.StyleHistory"),
-        "css" => I18n.Mark("ThemeSettingsPage.CustomCSS"),
+        "css" => I18n.Mark("Separator.AdditionalCss"),
         _ => I18n.Mark("SiteEditor.Styles"),
     }].Value;
 
@@ -240,6 +240,28 @@
       }
       <span>@label</span><span aria-hidden="true">›</span>
     </a>;
+
+    private RenderFragment CssEditor() => @<div class="@(InSiteEditor ? "pg-style__css" : "pg-design__fields")"
+        data-site-style-panel="@(InSiteEditor ? "css" : null)" hidden="@Hidden("css")" data-np-css-field>
+      @if (InSiteEditor)
+      {
+        <p id="np-design-css-help" class="pg-style__css-help">@T["ThemeDesignCss.Description"].Value</p>
+        <a class="pg-style__css-link" href="https://developer.wordpress.org/advanced-administration/wordpress/css/"
+           target="_blank" rel="noopener noreferrer">
+          @T["ThemeDesignCss.LearnMore"].Value <NpIcon Name="external" Size="12" />
+          <span class="np-sr">@T["ThemeDesignCss.OpensInNewTab"].Value</span>
+        </a>
+      }
+      <p id="np-design-css-error" class="pg-design__css-error" role="status" aria-atomic="true" data-np-css-error hidden
+         data-markup="@T["ThemeDesignCss.Markup"].Value" data-structure="@T["ThemeDesignCss.Structure"].Value"
+         data-length="@T["ThemeDesignCss.Length"].Value"></p>
+      <label class="@(InSiteEditor ? null : "np-sr")" for="np-design-css">
+        @(InSiteEditor ? StyleTitle("css") : T["ThemeSettingsPage.CustomCSS"].Value)
+      </label>
+      <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8"
+                spellcheck="false" autocapitalize="off" autocomplete="off" data-np-css-editor
+                aria-describedby="@(InSiteEditor ? "np-design-css-help np-design-css-error" : "np-design-css-error")">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
+    </div>;
 
     private RenderFragment StyleGroups() => @<div class="pg-design__tokens">
   <details class="pg-design__group" data-np-theme-block-directory data-site-style-panel="blocks" hidden="@Hidden("blocks")" open="@InSiteEditor">
@@ -258,13 +280,17 @@
   {
     @TokenGroup(group, TokenSection(group.Tokens[0].Name))
   }
-  <details class="pg-design__group" data-site-style-panel="css" hidden="@Hidden("css")" open="@InSiteEditor">
-    <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
-    <div class="pg-design__fields">
-      <label class="np-sr" for="np-design-css">@T["ThemeSettingsPage.CustomCSS"].Value</label>
-      <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
-    </div>
-  </details>
+  @if (InSiteEditor)
+  {
+    @CssEditor()
+  }
+  else
+  {
+    <details class="pg-design__group" data-site-style-panel="css">
+      <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
+      @CssEditor()
+    </details>
+  }
   <details class="pg-design__group" data-np-theme-revisions data-site-style-panel="history" hidden="@Hidden("history")" open="@InSiteEditor">
     <summary>@T["ThemeDesign.StyleHistory"].Value</summary>
     <div class="pg-design__fields">
