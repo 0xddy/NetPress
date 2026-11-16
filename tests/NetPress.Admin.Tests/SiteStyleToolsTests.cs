@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -11,7 +12,7 @@ using NetPress.Themes;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>站点编辑器的配色、字体安装与启用、预览、保存和恢复默认。</summary>
+/// <summary>站点编辑器的配色、字体和阴影的预览、保存及恢复默认。</summary>
 public sealed partial class SiteStyleToolsTests
 {
     private const string Theme = "twentytwentyfive";
@@ -37,10 +38,7 @@ public sealed partial class SiteStyleToolsTests
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
         var page = await site.GetAsync(DesignPath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        var token = TokenPattern().Match(page.Body).Groups[1].Value;
-        Assert.NotEmpty(token);
-        var cookie = page.Headers.SetCookie.Select(static value => value!.Split(';')[0]).First(static value => value.StartsWith("np_csrf=", StringComparison.Ordinal));
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
+        var (token, headers) = DesignAntiforgery(page);
 
         // 先保存布局选项；后续的字体库操作必须保留它。
         AssertSaved(await DesignAsync((await TimelineAsync()).Version));
@@ -162,7 +160,7 @@ public sealed partial class SiteStyleToolsTests
         var published = await DesignAsync(fontVersion, [.. changes, ("styleSection", "typography"), ("styleDetail", "sizes/" + FontSizePreset)]);
         AssertSaved(published);
         var destination = new Uri(new Uri("http://localhost"), published.Headers.Location!);
-        Assert.Equal("sizes/" + FontSizePreset, Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(destination.Query)["detail"].ToString());
+        Assert.Equal("sizes/" + FontSizePreset, QueryHelpers.ParseQuery(destination.Query)["detail"].ToString());
         var saved = await TimelineAsync();
         Assert.Equal(fontVersion + 1, saved.Version);
         var savedStyles = saved.Settings.Styles!.Value;
@@ -223,8 +221,7 @@ public sealed partial class SiteStyleToolsTests
             [new(TokenField, token), new("action", "update"), new("theme", Theme), new("designVersion", Version(version)), new("activation", activation)], site.Admin, headers, Ct);
 
         KeyValuePair<string, string>[] DesignFields(int version, (string Name, string Value)[] fields) =>
-            [new(TokenField, token), new("_handler", "design"), new("theme", Theme), new("designVersion", Version(version)),
-                new("designTab", "styles"), new("field.blogLayout", "text"), .. fields.Select(static field => KeyValuePair.Create(field.Name, field.Value))];
+            SiteStyleToolsTests.DesignFields(token, Version(version), [("field.blogLayout", "text"), .. fields]);
 
         Task<TestResponse> DesignAsync(int version, params (string Name, string Value)[] fields) =>
             site.FormAsync(DesignPath, DesignFields(version, fields), site.Admin, headers, Ct);
@@ -240,6 +237,89 @@ public sealed partial class SiteStyleToolsTests
             Assert.Contains($"@font-face{{font-family:{slug};font-style:normal;font-weight:400;font-display:swap;src:url(\"{url}\")}}", stylesheetBody, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task 阴影预设保存详情并独立恢复默认()
+    {
+        const string defaultDetail = "edit/default/natural";
+        const string inherited = "6px 6px 9px rgba(0, 0, 0, 0.2)";
+        const string overridden = "4px 7px 11px #234567";
+        const string customSlug = "custom-shadow-2";
+        const string customDetail = "edit/custom/" + customSlug;
+        const string customValue = "2px 3px 5px rgba(21, 45, 67, 0.3), inset 0 0 2px #123456";
+        const string customPreset = $$"""{"slug":"{{customSlug}}","name":"旧式双层","value":"{{customValue}}"}""";
+        const string defaultPreset = $$"""{"slug":"natural","name":"Natural","value":"{{overridden}}"}""";
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+
+        var (page, version) = await GetDetailAsync(defaultDetail, defaultDetail);
+        var (token, headers) = DesignAntiforgery(page);
+        await GetDetailAsync("edit/custom/bad_slug", "");
+
+        var saved = await SaveShadowsAsync(version, customDetail, $"[{defaultPreset},{customPreset}]");
+        AssertDetailRedirect(saved, customDetail);
+        var (_, savedVersion) = await GetDetailAsync(customDetail, customDetail);
+        await AssertVisitorShadowsAsync(overridden);
+
+        // 单项恢复提交剩余的用户预设，保留旧式 slug 和多层 CSS。
+        var reset = await SaveShadowsAsync(savedVersion, defaultDetail, $"[{customPreset}]");
+        AssertDetailRedirect(reset, defaultDetail);
+        await AssertVisitorShadowsAsync(inherited);
+        var (resetPage, _) = await GetDetailAsync(defaultDetail, defaultDetail);
+        using var document = new HtmlParser().ParseDocument(resetPage.Body);
+        var form = Assert.Single(document.QuerySelectorAll("form[data-np-theme-styles]"));
+        using var styles = JsonDocument.Parse(form.GetAttribute("data-np-theme-styles")!);
+        var presets = styles.RootElement.GetProperty("settings").GetProperty("shadow").GetProperty("presets");
+        var stored = Assert.Single(presets.EnumerateArray());
+        Assert.Equal(customSlug, stored.GetProperty("slug").GetString());
+        Assert.Equal(customValue, stored.GetProperty("value").GetString());
+
+        async Task<(TestResponse Page, string Version)> GetDetailAsync(string detail, string expected)
+        {
+            var path = QueryHelpers.AddQueryString(DesignPath + "?section=shadows", "detail", detail);
+            var response = await site.GetAsync(path, site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var detailDocument = new HtmlParser().ParseDocument(response.Body);
+            var field = Assert.Single(detailDocument.QuerySelectorAll("input[name='styleDetail']"));
+            Assert.Equal(expected, field.GetAttribute("value"));
+            var designVersion = Assert.Single(detailDocument.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value");
+            Assert.False(string.IsNullOrEmpty(designVersion));
+            return (response, designVersion);
+        }
+
+        Task<TestResponse> SaveShadowsAsync(string designVersion, string detail, string presets) => site.FormAsync(DesignPath,
+            DesignFields(token, designVersion, [("styleSection", "shadows"), ("styleDetail", detail), ("styleShadowPresets", presets)]),
+            site.Admin, headers, Ct);
+
+        static void AssertDetailRedirect(TestResponse response, string detail)
+        {
+            AssertSaved(response);
+            var destination = new Uri(new Uri("http://localhost"), response.Headers.Location!);
+            var query = QueryHelpers.ParseQuery(destination.Query);
+            Assert.Equal("shadows", query["section"].ToString());
+            Assert.Equal(detail, query["detail"].ToString());
+        }
+
+        async Task AssertVisitorShadowsAsync(string naturalValue)
+        {
+            var home = await site.GetAsync("/", cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+            Assert.Contains($"--np-shadow-{customSlug}:{customValue};", home.Body, StringComparison.Ordinal);
+            Assert.Equal(naturalValue, Assert.Single(Regex.Matches(home.Body, @"--np-shadow-natural:([^;]+);")).Groups[1].Value);
+        }
+    }
+
+    private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
+    {
+        var token = TokenPattern().Match(page.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        var cookie = page.Headers.SetCookie.Select(static value => value!.Split(';')[0]).First(static value => value.StartsWith("np_csrf=", StringComparison.Ordinal));
+        return (token, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
+    }
+
+    private static KeyValuePair<string, string>[] DesignFields(string token, string version, (string Name, string Value)[] fields) =>
+        [new(TokenField, token), new("_handler", "design"), new("theme", Theme), new("designVersion", version),
+            new("designTab", "styles"), .. fields.Select(static field => KeyValuePair.Create(field.Name, field.Value))];
 
     private static void AssertSaved(TestResponse response)
     {

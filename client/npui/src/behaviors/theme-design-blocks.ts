@@ -219,12 +219,12 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     });
   };
 
-  const refreshShadows = (custom: ShadowPreset[]) => {
+  const refreshShadows = (presets: ShadowPreset[], inherited = true) => {
     if (!shadowSelect || !shadowControl) return;
-    const options = new Map(shadowOptions
+    const options = new Map((inherited ? shadowOptions : [])
       .filter((option) => !originalShadowSlugs.has(option.value.slice("var(--np-shadow-".length, -1)))
       .map((option) => [option.value, option]));
-    for (const preset of custom) {
+    for (const preset of presets) {
       const value = `var(--np-shadow-${preset.slug})`;
       const option = new Option(preset.name, value);
       option.dataset["sample"] = preset.value;
@@ -436,7 +436,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     refresh();
   });
   form.addEventListener("np:theme-shadow-options", (event) => {
-    refreshShadows(readShadows((event as CustomEvent<{ presets: unknown }>).detail?.presets));
+    refreshShadows(readShadows((event as CustomEvent<{ presets: unknown }>).detail?.presets), false);
   });
 }
 

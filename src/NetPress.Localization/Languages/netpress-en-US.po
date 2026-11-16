@@ -27312,18 +27312,6 @@ msgstr "Solid"
 msgid "ThemeDesign.BlockStyles"
 msgstr "Block styles"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:3
-msgid "ThemeDesign.CustomShadow"
-msgstr "Custom shadow"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:20
-msgid "ThemeDesign.CustomShadows"
-msgstr "Custom shadows"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:7
-msgid "ThemeDesign.DefaultShadows"
-msgstr "Default shadows"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
 msgid "ThemeDesign.HistoryDescription"
 msgstr "Select a version to preview it. Apply it to continue editing and save."
@@ -28956,3 +28944,63 @@ msgstr "Amazon Kindle"
 
 msgid "Embed.KindleDescription"
 msgstr "Embed an Amazon Kindle book."
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Clear"
+msgstr "Remove all custom shadows"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.ClearPrompt"
+msgstr "Remove all custom shadows?"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Default"
+msgstr "Default"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.DeletePrompt"
+msgstr "Delete shadow “{0}”?"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Description"
+msgstr "Manage and create shadow styles for use across the site."
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Drop"
+msgstr "Drop shadow"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Inner"
+msgstr "Inner shadow"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Limit"
+msgstr "Remove a custom shadow to save changes to this preset."
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.New"
+msgstr "Shadow {0}"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Options"
+msgstr "Shadow options"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Outset"
+msgstr "Outset"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Position"
+msgstr "Shadow position"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.RemoveLayer"
+msgstr "Remove shadow layer"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.X"
+msgstr "X Position"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Y"
+msgstr "Y Position"

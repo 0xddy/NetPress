@@ -42,7 +42,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const rememberPane = () => {
     if (location.pathname === route) history.replaceState(entry(), "", location.href);
   };
-  const push = () => {
+  const push = (replace = false) => {
     const url = address();
     if (url.pathname !== route) return;
     if (field.value === "overview") url.searchParams.delete("section");
@@ -51,7 +51,10 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
     else url.searchParams.delete("detail");
     if (book) url.searchParams.set("preview", "stylebook");
     else url.searchParams.delete("preview");
-    if (url.href !== location.href) history.pushState(entry(), "", url);
+    if (url.href !== location.href) {
+      if (replace) history.replaceState(entry(), "", url);
+      else history.pushState(entry(), "", url);
+    }
   };
   const syncBook = (active: boolean) => {
     book = active;
@@ -63,6 +66,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   const normalizeDetail = (section: string, next: unknown): string => {
     if (typeof next !== "string") return "";
     if (section === "colors") return next === "palette" ? next : "";
+    if (section === "shadows") return /^edit\/(default|theme|custom)\/[a-z0-9][a-z0-9-]{0,63}$/.test(next) ? next : "";
     if (section === "typography") {
       return /^(?:text|link|heading|caption|button|sizes(?:\/[a-z0-9][a-z0-9-]{0,63})?)$/.test(next) ? next : "";
     }
@@ -121,7 +125,7 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
   form.addEventListener("np:theme-style-detail", (event) => {
     if (!(event instanceof CustomEvent)) return;
     setDetail(event.detail?.detail);
-    push();
+    push(event.detail?.replace === true);
   });
 
   form.addEventListener("click", (event) => {
@@ -203,6 +207,10 @@ export function initStyleOutline(form: HTMLFormElement, navigate: (section: stri
           }
         } else if (section === previous && section === "colors" && previousDetail === "palette" && !requestedDetail) {
           returnTarget = form.querySelector<HTMLElement>("[data-elements-open-palette]");
+        } else if (section === "shadows") {
+          returnTarget = detail ? form.querySelector<HTMLElement>("[data-np-shadow-title]") :
+            [...form.querySelectorAll<HTMLButtonElement>("[data-np-shadow-open]")]
+              .find((button) => button.dataset["npShadowOpen"] === previousDetail);
         }
         const back = [...form.querySelectorAll<HTMLElement>(
           "[data-fonts-leaf-back], [data-font-size-back], [data-elements-back], [data-np-block-back]",

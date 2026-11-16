@@ -63,6 +63,12 @@ function place(panel: HTMLElement): void {
   const p = panel.getBoundingClientRect();
   const viewportWidth = document.documentElement.clientWidth;
   const viewportHeight = document.documentElement.clientHeight;
+  if (panel.dataset["npSide"] === "left" && a.left - GAP - p.width >= EDGE) {
+    panel.style.left = `${Math.round(a.left - GAP - p.width)}px`;
+    panel.style.top = `${Math.round(clamp(a.top, EDGE, viewportHeight - p.height - EDGE))}px`;
+    panel.dataset["placement"] = "left";
+    return;
+  }
 
   let top = a.bottom + GAP;
   let placement = "bottom";

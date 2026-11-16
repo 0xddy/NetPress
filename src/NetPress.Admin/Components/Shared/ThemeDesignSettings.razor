@@ -245,7 +245,7 @@
   </details>
   <details class="pg-design__group" data-site-style-panel="shadows" hidden="@Hidden("shadows")" open="@InSiteEditor">
     <summary>@T["ThemeDesign.Shadows"].Value</summary>
-    <div class="pg-design__fields"><ThemeDesignShadows /></div>
+    <div class="pg-design__fields"><ThemeDesignShadows Model="@Model" /></div>
   </details>
   @foreach (var group in Model.Tokens.Where(group => !InSiteEditor || TokenKind(group) is not ("color" or "fontFamily" or "fontSize")))
   {

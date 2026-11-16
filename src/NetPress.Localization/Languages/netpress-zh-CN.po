@@ -27312,18 +27312,6 @@ msgstr "实线"
 msgid "ThemeDesign.BlockStyles"
 msgstr "区块样式"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:3
-msgid "ThemeDesign.CustomShadow"
-msgstr "自定义阴影"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:20
-msgid "ThemeDesign.CustomShadows"
-msgstr "自定义阴影"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:7
-msgid "ThemeDesign.DefaultShadows"
-msgstr "默认阴影"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
 msgid "ThemeDesign.HistoryDescription"
 msgstr "选择版本以预览，应用后可继续编辑并保存。"
@@ -28956,3 +28944,63 @@ msgstr "Amazon Kindle"
 
 msgid "Embed.KindleDescription"
 msgstr "嵌入 Amazon Kindle 图书。"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Clear"
+msgstr "移除全部自定义阴影"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.ClearPrompt"
+msgstr "移除全部自定义阴影？"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Default"
+msgstr "默认"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.DeletePrompt"
+msgstr "删除阴影“{0}”？"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Description"
+msgstr "管理和创建全站可用的阴影样式。"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Drop"
+msgstr "投影"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Inner"
+msgstr "内阴影"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Limit"
+msgstr "移除一个自定义阴影后即可保存对这个预设的修改。"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.New"
+msgstr "阴影 {0}"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Options"
+msgstr "阴影选项"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Outset"
+msgstr "外部"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Position"
+msgstr "阴影位置"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.RemoveLayer"
+msgstr "移除阴影层"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.X"
+msgstr "水平位置"
+
+#: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
+msgid "ThemeDesignShadows.Y"
+msgstr "垂直位置"

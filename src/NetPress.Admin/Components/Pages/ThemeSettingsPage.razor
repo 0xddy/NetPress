@@ -509,6 +509,8 @@ else
             return "";
         if (section == "colors")
             return value == "palette" ? value : "";
+        if (section == "shadows")
+            return value.Split('/') is ["edit", "default" or "theme" or "custom", var shadowSlug] && IsStylePresetSlug(shadowSlug) ? value : "";
         if (section == "blocks")
         {
             const string separator = "/variations/";
@@ -528,10 +530,12 @@ else
             return value;
         if (!value.StartsWith("sizes/", StringComparison.Ordinal))
             return "";
-        var slug = value["sizes/".Length..];
-        return slug.Length is > 0 and <= 64 && char.IsAsciiLetterOrDigit(slug[0]) &&
-            slug.All(static c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ? value : "";
+        return IsStylePresetSlug(value["sizes/".Length..]) ? value : "";
     }
+
+    private static bool IsStylePresetSlug(string slug) =>
+        slug.Length is > 0 and <= 64 && char.IsAsciiLetterOrDigit(slug[0]) &&
+        slug.All(static c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
 
     private static IReadOnlyList<FieldDefinition> One(FieldDefinition field) => [field];
 
