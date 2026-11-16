@@ -79,7 +79,15 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
 
         var theme = form["theme"].ToString();
         var target = form["target"].ToString();
-        if (theme != activeTheme || theme.Length == 0 || target is not ("home" or "post" or "page" or "book"))
+        if (theme != activeTheme || theme.Length == 0 || target is not ("home" or "post" or "page" or "book" or "specimen"))
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        var specimenType = target == "specimen" ? form["previewBlockType"].ToString() : null;
+        var editable = target is "book" or "specimen" ? services.GetRequiredService<IBlockGlobalStyleDrafts>().Properties : null;
+        if (specimenType is not null && (editable is null || !editable.TryGetValue(specimenType, out var properties) || properties.Count == 0))
         {
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
@@ -101,11 +109,10 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
         }
 
         http.Features.Get<IPageCacheFeature>()?.Exclude();
-        if (target == "book")
+        if (editable is not null)
         {
             var registry = services.GetRequiredService<IBlockRegistry>();
             var translator = services.GetRequiredService<IStringLocalizer>();
-            var editable = services.GetRequiredService<IBlockGlobalStyleDrafts>().Properties;
             var palette = services.GetRequiredService<IThemePalette>();
             var media = services.GetService<IMediaLibrary>();
             const string twentyTwentyFive = "/_themes/twentytwentyfive/current/";
@@ -120,8 +127,9 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             var videoSample = (
                 Url: video?.Url ?? (hasThemeSamples ? twentyTwentyFive + "samples/style-book.mp4" : null),
                 Poster: video is null && hasThemeSamples ? images[0] : null);
-            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, images, audio?.Id, audioUrl, videoSample);
-            await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
+            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, images, audio?.Id, audioUrl, videoSample, specimenType);
+            var template = specimenType is null ? "theme-style-book" : "theme-style-block";
+            await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, template, data, cancellationToken: ct);
             return;
         }
 

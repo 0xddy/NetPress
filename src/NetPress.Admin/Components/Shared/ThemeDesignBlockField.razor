@@ -1,4 +1,15 @@
-<div class="pg-design__field" data-np-block-property="@Property" hidden>
+<div class="pg-design__field" data-np-block-property="@Property" data-label="@Label" hidden>
+  @if (Compact)
+  {
+    <button type="button" class="np-btn pg-design__block-field-toggle" id="@(Id + "-trigger")" data-np-block-field-toggle
+            aria-haspopup="dialog" aria-expanded="false" aria-controls="@(Id + "-options")">
+      <span aria-hidden="true" data-np-block-field-swatch></span><span>@Label</span>
+    </button>
+  }
+  <div class="@(Compact ? "pg-design__block-field-popover" : "pg-design__block-field-body")"
+       id="@(Compact ? Id + "-options" : null)" popover="@(Compact ? "auto" : null)"
+       data-np-anchor="@(Compact ? Id + "-trigger" : null)" data-np-side="@(Compact ? "left" : null)"
+       role="@(Compact ? "dialog" : null)" aria-label="@(Compact ? Label : null)">
   @if (Property == "backgroundImage")
   {
     <label id="@(Id + "-label")" for="@(Id + "-pick")">@Label</label>
@@ -166,6 +177,7 @@
     </div>
   }
   <p id="@(Id + "-error")" class="np-field-error" role="status" data-np-block-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+  </div>
 </div>
 
 @code {
@@ -174,11 +186,13 @@
     [Parameter, EditorRequired] public IReadOnlyList<Preset> Options { get; set; } = [];
     [Parameter] public bool FixedChoices { get; set; }
     [Parameter] public string? Example { get; set; }
+    [Parameter] public bool InSiteEditor { get; set; }
 
     private string Id => "np-design-block-" + Property;
     private string Description => Property == "backgroundImage" ? Id + "-error" : Id + "-state " + Id + "-error";
     private bool IsColor => Property == "color" || Property.EndsWith("Color", StringComparison.Ordinal);
     private bool IsGradient => Property == "gradient" || Property.EndsWith("Gradient", StringComparison.Ordinal);
+    private bool Compact => InSiteEditor && (IsColor || IsGradient || Property is "shadow" or "duotone");
     private bool Segmented => Property is "writingMode" or "textAlign" or "textDecoration" or "textTransform";
     private static readonly int[] Points = [0, 50, 100];
 

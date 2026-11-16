@@ -20,23 +20,22 @@ public sealed partial class ThemePalette : IThemePalette
             new Dictionary<string, string>(StringComparer.Ordinal) { ["mobile"] = "480px", ["tablet"] = "782px" });
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> ViewportBreakpoints
-    {
-        get
-        {
-            var viewport = StyleMerge.Get(_runtime.Settings, "viewport");
-            var mobile = ReadBreakpoint(viewport, "mobile");
-            var tablet = ReadBreakpoint(viewport, "tablet");
-            if (mobile is null && tablet is null)
-                return DefaultViewports;
+    public IReadOnlyDictionary<string, string> ViewportBreakpoints => ReadViewportBreakpoints(_runtime.Settings);
 
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (mobile is { } small)
-                result["mobile"] = small.Size;
-            if (tablet is { } medium && (mobile is null || mobile.Value.Pixels < medium.Pixels))
-                result["tablet"] = medium.Size;
-            return result;
-        }
+    internal static IReadOnlyDictionary<string, string> ReadViewportBreakpoints(JsonElement? settings)
+    {
+        var viewport = StyleMerge.Get(settings, "viewport");
+        var mobile = ReadBreakpoint(viewport, "mobile");
+        var tablet = ReadBreakpoint(viewport, "tablet");
+        if (mobile is null && tablet is null)
+            return DefaultViewports;
+
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (mobile is { } small)
+            result["mobile"] = small.Size;
+        if (tablet is { } medium && (mobile is null || mobile.Value.Pixels < medium.Pixels))
+            result["tablet"] = medium.Size;
+        return result;
     }
 
     private static (string Size, double Pixels)? ReadBreakpoint(JsonElement? viewport, string device)

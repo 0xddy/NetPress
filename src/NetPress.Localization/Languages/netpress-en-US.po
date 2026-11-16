@@ -29004,3 +29004,35 @@ msgstr "X Position"
 #: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
 msgid "ThemeDesignShadows.Y"
 msgstr "Y Position"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Description"
+msgstr "Customize the appearance of specific blocks and for the whole site."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.ResultOne"
+msgstr "{0} result found."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.ResultMany"
+msgstr "{0} results found."
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Variations"
+msgstr "Style Variations"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Options"
+msgstr "{0} options"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.PseudoState"
+msgstr "Pseudo state"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.States"
+msgstr "States"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Viewport"
+msgstr "Viewport"

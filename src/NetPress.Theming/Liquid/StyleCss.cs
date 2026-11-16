@@ -271,8 +271,9 @@ public static class StyleCss
         // 原版区块变体有由主题生成的默认规则。用户的独立变体与状态在这些规则之后合并，正文作者样式仍后置。
         if (root.TryGetProperty("blocks", out var scopedBlocks) && scopedBlocks.ValueKind == JsonValueKind.Object)
         {
+            var viewports = ThemePalette.ReadViewportBreakpoints(settings);
             foreach (var block in scopedBlocks.EnumerateObject())
-                AppendScopedBlock(css, block, tokens);
+                AppendScopedBlock(css, block, tokens, settings, viewports);
         }
 
         if (root.TryGetProperty("blocks", out var customBlocks) && customBlocks.ValueKind == JsonValueKind.Object)
@@ -426,7 +427,8 @@ public static class StyleCss
         _ => "--np-child-block-gap",
     };
 
-    private static void AppendScopedBlock(StringBuilder css, JsonProperty block, Dictionary<string, HashSet<string>> tokens)
+    private static void AppendScopedBlock(StringBuilder css, JsonProperty block, Dictionary<string, HashSet<string>> tokens,
+        JsonElement? settings, IReadOnlyDictionary<string, string> viewports)
     {
         var type = block.Name;
         if (!BlockGlobalStyles.Supports(type) || block.Value.ValueKind != JsonValueKind.Object)
@@ -438,35 +440,78 @@ public static class StyleCss
         var variants = block.Value.TryGetProperty("variations", out var declared) && declared.ValueKind == JsonValueKind.Object
             ? declared.EnumerateObject().Where(static variant => TokenCss.IsSlug(variant.Name) && variant.Value.ValueKind == JsonValueKind.Object).ToArray() : [];
         foreach (var variant in variants)
-        {
-            // 保持默认、变体、状态规则的选择器权重一致，让作者的局部预设继续生效。
-            var suffix = $":where(.is-style-{variant.Name})";
-            var target = type == "core/table" ? ".np-block-table" + suffix + ">table" : selector + suffix;
-            var declarations = new List<string>();
-            AppendDeclarations(declarations, variant.Value, tokens, null);
-            AppendManagedDeclarations(declarations, type, variant.Value);
-            if ((type is "core/group" or "core/columns" or "core/column") && variant.Name.StartsWith("section-", StringComparison.Ordinal))
-            {
-                // 主题的区段配色由容器类和变体类共同指定。
-                var colors = declarations.Where(IsSectionColor).ToList();
-                AppendRule(css, selector + $".is-style-{variant.Name}", colors);
-                declarations.RemoveAll(IsSectionColor);
-            }
-            if (type == "core/table")
-            {
-                var spacing = declarations.Where(IsSpacing).ToList();
-                AppendRule(css, ".np-block-table" + suffix, spacing);
-                declarations.RemoveAll(IsSpacing);
-            }
-            AppendBlockRule(css, type, target, variant.Value, declarations);
-            AppendBlockElements(css, target, variant.Value);
-        }
+            AppendScopedAppearance(css, type, selector, variant.Value, tokens, variant.Name);
         if (type == "core/button")
         {
             AppendStates(css, selector, block.Value, tokens);
             foreach (var variant in variants)
                 AppendStates(css, $"{selector}:where(.is-style-{variant.Name})", variant.Value, tokens);
         }
+
+        var mobile = viewports.GetValueOrDefault("mobile");
+        foreach (var viewport in BlockGlobalStyles.Viewports)
+        {
+            if (!viewports.TryGetValue(viewport, out var maximum))
+                continue;
+            var key = "@" + viewport;
+            var start = css.Length;
+            var condition = viewport == "tablet" && mobile is not null ? $"({mobile} < width <= {maximum})" : $"(width <= {maximum})";
+            css.Append("@media ").Append(condition).Append('{');
+            var bodyStart = css.Length;
+            if (StyleMerge.Get(block.Value, key) is { ValueKind: JsonValueKind.Object } device)
+            {
+                AppendScopedAppearance(css, type, selector, device, tokens);
+                if (type == "core/button" && StyleMerge.Get(device, "width") is { ValueKind: JsonValueKind.String } width &&
+                    BlockButtonWidth.BoxStyle(width.GetString(), ThemePalette.ReadButtonWidths(settings), global: true) is { } buttonWidth)
+                {
+                    AppendRule(css, ".np-block-button-box", [buttonWidth]);
+                }
+            }
+            foreach (var variant in variants)
+            {
+                if (StyleMerge.Get(variant.Value, key) is { ValueKind: JsonValueKind.Object } variationDevice)
+                    AppendScopedAppearance(css, type, selector, variationDevice, tokens, variant.Name);
+            }
+            if (type == "core/button")
+            {
+                if (StyleMerge.Get(block.Value, key) is { ValueKind: JsonValueKind.Object } deviceStates)
+                    AppendStates(css, selector, deviceStates, tokens);
+                foreach (var variant in variants)
+                {
+                    if (StyleMerge.Get(variant.Value, key) is { ValueKind: JsonValueKind.Object } variationStates)
+                        AppendStates(css, $"{selector}:where(.is-style-{variant.Name})", variationStates, tokens);
+                }
+            }
+            if (css.Length == bodyStart)
+                css.Length = start;
+            else
+                css.Append("}\n");
+        }
+    }
+
+    private static void AppendScopedAppearance(StringBuilder css, string type, string selector, JsonElement style,
+        Dictionary<string, HashSet<string>> tokens, string? variant = null)
+    {
+        // 保持默认、变体、状态规则的选择器权重一致，让作者的局部预设继续生效。
+        var suffix = variant is null ? "" : $":where(.is-style-{variant})";
+        var target = type == "core/table" ? ".np-block-table" + suffix + ">table" : selector + suffix;
+        var declarations = new List<string>();
+        AppendDeclarations(declarations, style, tokens, null);
+        AppendManagedDeclarations(declarations, type, style);
+        if ((type is "core/group" or "core/columns" or "core/column") && variant?.StartsWith("section-", StringComparison.Ordinal) == true)
+        {
+            var colors = declarations.Where(IsSectionColor).ToList();
+            AppendRule(css, selector + $".is-style-{variant}", colors);
+            declarations.RemoveAll(IsSectionColor);
+        }
+        if (type == "core/table")
+        {
+            var spacing = declarations.Where(IsSpacing).ToList();
+            AppendRule(css, ".np-block-table" + suffix, spacing);
+            declarations.RemoveAll(IsSpacing);
+        }
+        AppendBlockRule(css, type, target, style, declarations);
+        AppendBlockElements(css, target, style);
     }
 
     private static bool IsSpacing(string declaration) => declaration.StartsWith("margin", StringComparison.Ordinal) || declaration.StartsWith("padding", StringComparison.Ordinal);
@@ -476,11 +521,10 @@ public static class StyleCss
 
     private static void AppendStates(StringBuilder css, string selector, JsonElement block, Dictionary<string, HashSet<string>> tokens)
     {
-        if (!block.TryGetProperty("states", out var states) || states.ValueKind != JsonValueKind.Object)
-            return;
         foreach (var state in BlockGlobalStyles.States)
         {
-            if (!states.TryGetProperty(state, out var style) || style.ValueKind != JsonValueKind.Object)
+            var scoped = StyleMerge.Get(block, "states." + state) ?? StyleMerge.Get(block, ":" + state);
+            if (scoped is not { ValueKind: JsonValueKind.Object } style)
                 continue;
             var declarations = new List<string>();
             AppendDeclarations(declarations, style, tokens, null);

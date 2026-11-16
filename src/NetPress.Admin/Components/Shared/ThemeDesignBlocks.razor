@@ -8,14 +8,24 @@
 @inject IThemeTranslations ThemeTranslations
 @inject IThemePalette Palette
 
-<div data-np-style-blocks>
+<div data-np-style-blocks data-np-block-site-editor="@(InSiteEditor ? "" : null)"
+     data-count-one="@(InSiteEditor ? T["ThemeDesignBlockScreen.ResultOne", "{0}"].Value : null)"
+     data-count-many="@(InSiteEditor ? T["ThemeDesignBlockScreen.ResultMany", "{0}"].Value : null)">
   <input type="hidden" name="@ThemeSettingsService.BlockPatchField" value="" />
   <div class="pg-design__fields" data-np-block-directory>
+    @if (InSiteEditor)
+    {
+      <p class="pg-design__block-description">@T["ThemeDesignBlockScreen.Description"].Value</p>
+    }
     <label class="np-sr" for="np-design-block-search">@T["Preferences.SearchBlocks"].Value</label>
     <div class="pg-design__block-search">
-      <input id="np-design-block-search" class="np-input" type="search" placeholder="@T["Preferences.SearchBlocks"].Value" data-np-block-search />
+      @if (InSiteEditor)
+      {
+        <span class="pg-design__block-search-icon" aria-hidden="true"><NpIcon Name="search" Size="20" /></span>
+      }
+      <input id="np-design-block-search" class="np-input" type="search" placeholder="@T[InSiteEditor ? "Common.Search" : "Preferences.SearchBlocks"].Value" data-np-block-search />
       <button type="button" class="np-btn pg-design__block-clear" aria-label="@T["SearchControl.ResetSearch"].Value"
-              data-np-block-clear hidden><NpIcon Name="close-small" Size="20" /></button>
+              data-np-block-clear hidden><NpIcon Name="close" Size="20" /></button>
     </div>
     <div class="pg-design__block-list" role="group" aria-label="@T["ThemeDesign.BlockStyles"].Value">
       @foreach (var block in Catalog())
@@ -31,18 +41,42 @@
       }
     </div>
     <p class="pg-design__note" data-np-block-empty role="status" hidden>@T["AllowedBlocks.NoResults"].Value</p>
+    @if (InSiteEditor)
+    {
+      <p class="np-sr" aria-live="polite" aria-atomic="true" data-np-block-result-count></p>
+    }
   </div>
   <div class="pg-design__fields" data-np-block-editor hidden>
-    <div class="pg-design__block-header">
-      <NpButton Type="button" Size="NpSize.Sm" data-np-block-back>@T["Navigation.Back"].Value</NpButton>
+    <header class="pg-design__block-header">
+      @if (InSiteEditor)
+      {
+        <button type="button" class="np-btn pg-design__block-back" aria-label="@T["Navigation.Back"].Value" data-np-block-back>
+          <NpIcon Name="chevron-left" Size="20" />
+        </button>
+      }
+      else
+      {
+        <NpButton Type="button" Size="NpSize.Sm" data-np-block-back>@T["Navigation.Back"].Value</NpButton>
+      }
       <h3 tabindex="-1" data-np-block-title></h3>
-    </div>
+      @if (InSiteEditor)
+      {
+        @StateField()
+      }
+    </header>
+    @if (InSiteEditor)
+    {
+      <div class="pg-design__block-specimen" data-np-block-specimen hidden>
+        <iframe title="@T["ThemeDesign.BlockStyles"].Value" sandbox="allow-same-origin" tabindex="-1" data-np-block-specimen-frame></iframe>
+        <p data-np-block-specimen-error role="status" hidden>@T["ThemeDesign.PreviewUnavailable"].Value</p>
+      </div>
+    }
     <div class="pg-design__field" data-np-block-variant-field hidden>
       @if (InSiteEditor)
       {
-        <span id="np-design-block-variant-label">@T["ThemeDesign.BlockVariant"].Value</span>
+        <span id="np-design-block-variant-label">@T["ThemeDesignBlockScreen.Variations"].Value</span>
         <div class="pg-design__block-choices" role="group" aria-labelledby="np-design-block-variant-label" data-np-block-variant-choices>
-          <button type="button" class="np-btn np-btn--sm" aria-pressed="true" data-np-block-variant-choice="">@T["Common.Default"].Value</button>
+          <button type="button" class="np-btn np-btn--sm pg-design__block-variant-choice" aria-pressed="true" data-np-block-variant-choice="">@T["Common.Default"].Value</button>
         </div>
       }
       else
@@ -53,20 +87,27 @@
         </select>
       }
     </div>
-    <div class="pg-design__field" data-np-block-state-field hidden>
-      <label for="np-design-block-state">@T["ThemeDesign.BlockState"].Value</label>
-      <select id="np-design-block-state" class="np-select" data-np-block-state>
-        <option value="">@T["Common.Default"].Value</option>
-        <option value="hover">@T["Elements.Hover"].Value</option>
-        <option value="focus">@T["ThemeDesign.BlockFocus"].Value</option>
-        <option value="focus-visible">@T["ThemeDesign.BlockFocusVisible"].Value</option>
-        <option value="active">@T["ThemeDesign.BlockActive"].Value</option>
-      </select>
-    </div>
+    @if (!InSiteEditor)
+    {
+      @StateField()
+    }
     @foreach (var group in EditableProperties().GroupBy(Group))
     {
-      <details class="pg-design__group" data-np-block-group data-np-block-fold>
-        <summary>@T[group.Key].Value</summary>
+      var label = T[group.Key].Value;
+      var toolsId = "np-block-tools-" + group.Key;
+      <details class="pg-design__group" data-np-block-group data-np-block-fold data-np-block-advanced="@(group.Key == "QueryPanel.Advanced" ? "" : null)">
+        <summary>@label</summary>
+        @if (InSiteEditor && group.Key != "QueryPanel.Advanced")
+        {
+          <button type="button" class="np-btn pg-design__block-tools-button" id="@toolsId" data-np-block-tools
+                  aria-label="@T["ThemeDesignBlockScreen.Options", label].Value" aria-haspopup="menu"
+                  aria-controls="@(toolsId + "-menu")" aria-expanded="false"><NpIcon Name="more" Size="16" /></button>
+          <div class="pg-design__block-menu" id="@(toolsId + "-menu")" popover="auto" data-np-anchor="@toolsId"
+               data-np-align="end" role="menu" aria-labelledby="@toolsId" data-np-block-tools-menu>
+            <div role="group" aria-label="@label" data-np-block-tool-fields></div>
+            <button type="button" role="menuitem" data-np-block-reset-group>@T["ThemeDesignElements.ResetAll"].Value</button>
+          </div>
+        }
         <div class="pg-design__fields">
           @if (group.Key == ElementsGroup)
           {
@@ -125,11 +166,67 @@
     ];
 
     private RenderFragment Field(string property) =>
-        @<ThemeDesignBlockField Property="@property" Label="@Label(property)" Options="@Options(property)" FixedChoices="@IsFixedChoice(property)" Example="@Example(property)" />;
+        @<ThemeDesignBlockField Property="@property" Label="@Label(property)" Options="@Options(property)" FixedChoices="@IsFixedChoice(property)"
+                                Example="@Example(property)" InSiteEditor="@InSiteEditor" />;
 
-    private IReadOnlyList<BlockDefinition> Catalog() => [.. Blocks.All
-        .Where(block => Drafts.Properties.TryGetValue(block.Name, out var properties) && properties.Count > 0)
-        .OrderBy(block => T[block.Title].Value, StringComparer.CurrentCultureIgnoreCase)];
+    private RenderFragment StateField() => @<div class="pg-design__field" data-np-block-state-field hidden>
+      @if (InSiteEditor)
+      {
+        <button type="button" class="np-btn" id="np-design-block-state-menu" data-np-block-state-menu
+                aria-haspopup="menu" aria-controls="np-design-block-states" aria-expanded="false">
+          @T["ThemeDesignBlockScreen.States"].Value <NpIcon Name="chevron-down" Size="16" />
+        </button>
+        <div class="pg-design__block-menu" id="np-design-block-states" popover="auto" data-np-anchor="np-design-block-state-menu"
+             data-np-align="end" data-np-block-state-popover role="menu" aria-labelledby="np-design-block-state-menu">
+          <div role="group" aria-label="@T["ThemeDesignBlockScreen.Viewport"].Value" data-np-block-viewport-group>
+            <span>@T["ThemeDesignBlockScreen.Viewport"].Value</span>
+            <button type="button" role="menuitemradio" data-np-block-viewport="" aria-checked="true">@T["Common.Default"].Value</button>
+            @if (Palette.ViewportBreakpoints.TryGetValue("tablet", out var tablet))
+            {
+              <button type="button" role="menuitemradio" data-np-block-viewport="tablet" data-breakpoint="@tablet" aria-checked="false">@T["IconLibrary.Tablet"].Value</button>
+            }
+            @if (Palette.ViewportBreakpoints.TryGetValue("mobile", out var mobile))
+            {
+              <button type="button" role="menuitemradio" data-np-block-viewport="mobile" data-breakpoint="@mobile" aria-checked="false">@T["IconLibrary.Mobile"].Value</button>
+            }
+          </div>
+          <div role="group" aria-label="@T["ThemeDesignBlockScreen.PseudoState"].Value" data-np-block-pseudo-group>
+            <span>@T["ThemeDesignBlockScreen.PseudoState"].Value</span>
+          </div>
+        </div>
+        <span class="pg-design__block-state-value" data-np-block-state-value hidden></span>
+      }
+      <label for="np-design-block-state" hidden="@InSiteEditor">@T["ThemeDesign.BlockState"].Value</label>
+      <select id="np-design-block-state" class="np-select" data-np-block-state hidden="@InSiteEditor">
+        <option value="">@T["Common.Default"].Value</option>
+        <option value="hover">@T["Elements.Hover"].Value</option>
+        <option value="focus">@T["ThemeDesign.BlockFocus"].Value</option>
+        <option value="focus-visible">@T["ThemeDesign.BlockFocusVisible"].Value</option>
+        <option value="active">@T["ThemeDesign.BlockActive"].Value</option>
+      </select>
+    </div>;
+
+    private IEnumerable<BlockDefinition> Catalog()
+    {
+        var editable = Blocks.All.Where(block => Drafts.Properties.TryGetValue(block.Name, out var properties) && properties.Count > 0);
+        return InSiteEditor
+            ? editable.OrderBy(static block => CatalogOrder(block.Name))
+            : editable.OrderBy(block => T[block.Title].Value, StringComparer.CurrentCultureIgnoreCase);
+    }
+
+    /// <summary>站点编辑器把 WordPress 优先展示的区块放在前面，其余按核心、扩展的注册顺序排列。</summary>
+    private static int CatalogOrder(string name) => name switch
+    {
+        "core/paragraph" => 0,
+        "core/image" => 1,
+        "core/heading" => 2,
+        "core/gallery" => 3,
+        "core/list" => 4,
+        "core/list-item" => 5,
+        "core/quote" => 6,
+        _ when name.StartsWith("core/", StringComparison.Ordinal) => 7,
+        _ => 8,
+    };
 
     private string VariantLabels(string block, IReadOnlyList<string> properties)
     {
@@ -149,11 +246,14 @@
     private IEnumerable<string> EditableProperties() => Drafts.Properties.Values.SelectMany(static keys => keys)
         .Select(static name => name[(name.LastIndexOf('.') + 1)..])
         .Distinct(StringComparer.Ordinal)
-        .OrderBy(static name => Array.IndexOf(GroupOrder, Group(name)))
+        .OrderBy(name => Array.IndexOf(GroupOrder, Group(name)))
         .ThenBy(static name => name == "backgroundImage" ? -1 : 0);
 
-    private static string Group(string name) => name switch
+    private string Group(string name) => name switch
     {
+        "color" when InSiteEditor => "BlockPanel.Typography",
+        "backgroundColor" or "gradient" when InSiteEditor => "ThemeDesign.Background",
+        "shadow" when InSiteEditor => "Border.Title",
         "color" or "backgroundColor" or "gradient" => "ThemeDesign.BlockColors",
         "duotone" => "ThemeDesign.BlockFilters",
         "lightboxEnabled" => "CommandPalette.Settings",

@@ -309,6 +309,82 @@ public sealed partial class SiteStyleToolsTests
         }
     }
 
+    [Fact]
+    public async Task 按钮独立样例与平板悬停样式可预览发布和单独重置()
+    {
+        const string defaultBackground = "#29436e";
+        const string tabletHoverBackground = "#c74f26";
+        const string tabletHoverField = "variant.outline.viewport.tablet.state.hover.backgroundColor";
+        const string changes = $$$"""{"core/button":{"backgroundColor":"{{{defaultBackground}}}","{{{tabletHoverField}}}":"{{{tabletHoverBackground}}}"}}""";
+        const string reset = $$$"""{"core/button":{"{{{tabletHoverField}}}":""}}""";
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        var design = await site.GetAsync(DesignPath, site.Admin, Ct);
+        var version = DesignVersion(design);
+        var (token, headers) = DesignAntiforgery(design);
+
+        // 独立预览只渲染所选区块，草稿样式随该文档内联。
+        var preview = await PreviewAsync("core/button");
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        using (var document = new HtmlParser().ParseDocument(preview.Body))
+        {
+            var specimen = Assert.Single(document.QuerySelectorAll("main[data-np-style-block-specimen]"));
+            Assert.Single(specimen.QuerySelectorAll("button.np-button"));
+            Assert.Null(document.QuerySelector("[data-np-style-book]"));
+            AssertTabletHover(Assert.Single(document.QuerySelectorAll("style#np-styles")).TextContent);
+        }
+        Assert.Equal(StatusCodes.Status400BadRequest, (await PreviewAsync("core/unknown")).StatusCode);
+
+        // 从集中保存发布两种值，再只重置平板下的描边悬停值。
+        AssertSaved(await SaveAsync(version, changes));
+        var publishedCss = await VisitorCssAsync();
+        AssertDefault(publishedCss);
+        AssertTabletHover(publishedCss);
+
+        AssertSaved(await SaveAsync(DesignVersion(await site.GetAsync(DesignPath, site.Admin, Ct)), reset));
+        var resetCss = await VisitorCssAsync();
+        AssertDefault(resetCss);
+        Assert.DoesNotContain(tabletHoverBackground, resetCss, StringComparison.Ordinal);
+
+        Task<TestResponse> PreviewAsync(string blockType) => site.FormAsync(PreviewPath,
+            DesignFields(token, version, [("target", "specimen"), ("previewBlockType", blockType), ("styleBlockPatch", changes)]),
+            site.Admin, headers, Ct);
+
+        Task<TestResponse> SaveAsync(string designVersion, string patch) => site.FormAsync(DesignPath,
+            DesignFields(token, designVersion, [("styleBlockPatch", patch)]), site.Admin, headers, Ct);
+
+        async Task<string> VisitorCssAsync()
+        {
+            var home = await site.GetAsync("/", cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, home.StatusCode);
+            var stylesheet = PublishedStylesPattern().Match(home.Body).Groups[1].Value;
+            Assert.NotEmpty(stylesheet);
+            var css = await site.GetAsync(stylesheet, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, css.StatusCode);
+            return css.Body;
+        }
+
+        static string DesignVersion(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var document = new HtmlParser().ParseDocument(response.Body);
+            var versionInput = Assert.Single(document.QuerySelectorAll("input[name='designVersion']"));
+            var value = versionInput.GetAttribute("value");
+            Assert.False(string.IsNullOrEmpty(value));
+            return value;
+        }
+
+        static void AssertDefault(string css) =>
+            Assert.Matches(@"\.np-block-button\{[^}]*background-color:" + defaultBackground + "[;}]", css);
+
+        static void AssertTabletHover(string css)
+        {
+            Assert.Matches(@"@media \(480px < width <= 782px\)\{\s*(?:[^{}]*\{[^{}]*\}\s*)*" +
+                @"\.np-block-button:where\(\.is-style-outline\):where\(:hover\)[^{]*\{[^}]*background-color:" + tabletHoverBackground + "[;}]", css);
+            Assert.Single(Regex.Matches(css, tabletHoverBackground));
+        }
+    }
+
     private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
     {
         var token = TokenPattern().Match(page.Body).Groups[1].Value;

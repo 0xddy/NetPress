@@ -39,7 +39,8 @@ internal static partial class ThemeStyleBook
         IReadOnlyList<string> images,
         long? audio,
         string? audioUrl,
-        (string? Url, string? Poster) video)
+        (string? Url, string? Poster) video,
+        string? specimenType = null)
     {
         var samples = new List<(string Type, string Category, Dictionary<string, object?> Sample)>();
         var unavailable = translator["InserterPreview.NoPreviewAvailable"].Value;
@@ -149,6 +150,8 @@ internal static partial class ThemeStyleBook
             .Concat(ContentSamples(translator)).Concat(StructureSamples(translator));
         foreach (var sample in additional)
         {
+            if (specimenType is not null && sample.Type != specimenType)
+                continue;
             if (registry.Find(sample.Type) is not { } definition || !editable.ContainsKey(sample.Type))
                 continue;
             string? markup = null;
@@ -200,6 +203,15 @@ internal static partial class ThemeStyleBook
                 ["target"] = sample.Target,
                 ["placeholder"] = markup is null ? sample.EmptyLabel ?? unavailable : null,
             }));
+        }
+
+        if (specimenType is not null)
+        {
+            return new Dictionary<string, object?>
+            {
+                ["specimen"] = samples.Where(sample => sample.Type == specimenType).Select(static sample => sample.Sample).FirstOrDefault(),
+                ["unavailable"] = unavailable,
+            };
         }
 
         var typeLabel = translator["ThemeDesignVariations.Typography"].Value;
@@ -264,6 +276,8 @@ internal static partial class ThemeStyleBook
 
         void Add(string type, Block? block, string? target = null, bool contextual = false, string? boundary = null)
         {
+            if (specimenType is not null && type != specimenType)
+                return;
             var tree = block is null ? BlockTree.Empty : new BlockTree { Blocks = [block] };
             if (registry.Find(type) is not { } definition || tree.Flatten().Any(node => registry.Find(node.Type) is null))
                 return;

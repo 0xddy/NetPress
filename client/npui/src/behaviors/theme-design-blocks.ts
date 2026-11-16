@@ -30,9 +30,17 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const stateField = editor?.querySelector<HTMLElement>("[data-np-block-state-field]");
   const variant = variantField?.querySelector<HTMLSelectElement>("[data-np-block-variant]");
   const state = stateField?.querySelector<HTMLSelectElement>("[data-np-block-state]");
+  const stateMenu = stateField?.querySelector<HTMLButtonElement>("[data-np-block-state-menu]");
+  const statePopup = stateField?.querySelector<HTMLElement>("[data-np-block-state-popover]");
+  const stateValue = stateField?.querySelector<HTMLElement>("[data-np-block-state-value]");
+  const pseudoGroup = statePopup?.querySelector<HTMLElement>("[data-np-block-pseudo-group]");
+  const viewportGroup = statePopup?.querySelector<HTMLElement>("[data-np-block-viewport-group]");
   if (!root || !field || !directory || !search || !empty || !editor || !title) return;
 
   const buttons = [...directory.querySelectorAll<HTMLButtonElement>("[data-np-block-type]")];
+  const count = directory.querySelector<HTMLElement>("[data-np-block-result-count]");
+  const counts = [root.dataset["countOne"], root.dataset["countMany"]];
+  const siteEditor = root.hasAttribute("data-np-block-site-editor");
   const controls = [...editor.querySelectorAll<HTMLElement>("[data-np-block-property]")];
   const groups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-group]")];
   const elementGroups = [...editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-element]")];
@@ -49,14 +57,27 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   let selected: HTMLButtonElement | undefined;
   let properties: string[] = [];
   let activeVariant = "";
+  let viewport = "";
+  const viewportButtons = [...viewportGroup?.querySelectorAll<HTMLButtonElement>("[data-np-block-viewport]") ?? []];
+  const pseudoButtons = [...state?.options ?? []].map(option => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset["npBlockPseudo"] = option.value;
+    button.setAttribute("role", "menuitemradio");
+    button.textContent = option.text;
+    pseudoGroup?.append(button);
+    return button;
+  });
   const variantPrefix = () => activeVariant ? `variant.${activeVariant}.` : "";
-  const prefix = () => variantPrefix() + (state?.value ? `state.${state.value}.` : "");
+  const viewportPrefix = () => variantPrefix() + (viewport ? `viewport.${viewport}.` : "");
+  const prefix = () => viewportPrefix() + (state?.value ? `state.${state.value}.` : "");
   const supports = (key: string) => properties.includes(prefix() + key);
   const changes = () => record(parse(field.value)[selected?.dataset["npBlockType"] ?? ""]);
   const base = () => {
     const block = record(source[selected?.dataset["npBlockType"] ?? ""]);
-    const scope = activeVariant ? record(record(block["variations"])[activeVariant]) : block;
-    return state?.value ? record(record(scope["states"])[state.value]) : scope;
+    const branch = activeVariant ? record(record(block["variations"])[activeVariant]) : block;
+    const scope = viewport ? record(branch[`@${viewport}`]) : branch;
+    return state?.value ? record(record(scope["states"])[state.value] ?? scope[`:${state.value}`]) : scope;
   };
   const previous = (key: string) => {
     if (key !== "lightboxEnabled") return override(base(), key);
@@ -68,7 +89,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const publishScope = (active = true, restoring = false) => {
     form.dispatchEvent(new CustomEvent("np:theme-block-scope", { detail: {
       type: active ? selected?.dataset["npBlockType"] : undefined,
-      variant: activeVariant, state: state?.value ?? "", restoring,
+      variant: activeVariant, state: state?.value ?? "", viewport, restoring,
     } }));
   };
   const announceDetail = (active = true) => {
@@ -79,13 +100,33 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const configureStates = () => {
     if (!state || !stateField) return;
     let any = false;
+    let devices = false;
+    for (const button of viewportButtons) {
+      const value = button.dataset["npBlockViewport"]!;
+      button.hidden = Boolean(value) && !properties.some(key => key.startsWith(`${variantPrefix()}viewport.${value}.`));
+      button.setAttribute("aria-checked", String(viewport === value));
+      devices ||= Boolean(value) && !button.hidden;
+    }
     for (const option of state.options) {
       if (!option.value) continue;
-      option.disabled = !properties.some((key) => key.startsWith(`${variantPrefix()}state.${option.value}.`));
+      option.disabled = !properties.some((key) => key.startsWith(`${viewportPrefix()}state.${option.value}.`));
       any ||= !option.disabled;
     }
     if (state.selectedOptions[0]?.disabled || !any) state.value = "";
-    stateField.hidden = !any;
+    if (pseudoGroup) pseudoGroup.hidden = !any;
+    if (viewportGroup) viewportGroup.hidden = !devices;
+    for (const button of pseudoButtons) {
+      const value = button.dataset["npBlockPseudo"]!;
+      button.hidden = Boolean(state.querySelector<HTMLOptionElement>(`option[value="${value}"]`)?.disabled);
+      button.setAttribute("aria-checked", String(state.value === value));
+    }
+    if (stateValue) {
+      const device = viewport && viewportButtons.find(button => button.dataset["npBlockViewport"] === viewport)?.textContent;
+      const pseudo = state.value && state.selectedOptions[0]?.text;
+      stateValue.textContent = [device, pseudo].filter(Boolean).join(" · ");
+      stateValue.hidden = !stateValue.textContent;
+    }
+    stateField.hidden = !any && !devices;
   };
   const refresh = () => {
     const url = imageUrl(current("backgroundImage"));
@@ -113,6 +154,10 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   const setVariant = (value: string) => {
     activeVariant = value;
     if (variant) variant.value = value;
+    editor.toggleAttribute("data-np-block-variant-active", Boolean(value));
+    if (variantChoices && variantField) {
+      variantField.hidden = Boolean(value || state?.value || viewport) || variantChoices.childElementCount < 2;
+    }
     for (const button of variantChoices?.querySelectorAll<HTMLButtonElement>("[data-np-block-variant-choice]") ?? []) {
       button.setAttribute("aria-pressed", String(button.dataset["npBlockVariantChoice"] === value));
     }
@@ -136,7 +181,10 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       }));
       variantField.hidden = choices.length === 0;
     }
-    if (state && (changed || (routeVariant !== undefined && routeVariant !== activeVariant))) state.value = "";
+    if (changed || (routeVariant !== undefined && routeVariant !== activeVariant)) {
+      if (state) state.value = "";
+      viewport = "";
+    }
     setVariant(routeVariant ?? (changed ? "" : activeVariant));
     configureStates();
     directory.hidden = true;
@@ -144,13 +192,15 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     refresh();
     if (changed) {
       const first = groups.find((group) => !group.hidden);
-      for (const group of editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-fold]")) group.open = group === first;
+      for (const group of editor.querySelectorAll<HTMLDetailsElement>("[data-np-block-fold]")) {
+        group.open = siteEditor ? groups.includes(group) && !group.hasAttribute("data-np-block-advanced") : group === first;
+      }
     }
     publishScope(true, restoring);
     if (focus) title.focus();
   };
 
-  const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}) => {
+  const commit = (control: HTMLElement, value: string, extras: Record<string, string> = {}, notify = true) => {
     const type = selected?.dataset["npBlockType"];
     const key = control.dataset["npBlockProperty"];
     if (!type || !key || !supports(key)) return;
@@ -191,7 +241,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
         if (!sibling.hidden && sibling !== control && shorthand.keys.includes(property)) render(sibling, effective(block, changes, property));
       }
     }
-    field.dispatchEvent(new Event("change", { bubbles: true }));
+    if (notify) field.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
   const removeImage = (control: HTMLElement) => {
@@ -244,7 +294,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       const text = `${button.dataset["label"]} ${button.dataset["npBlockType"]} ${button.dataset["keywords"]}`;
       button.hidden = !text.toLocaleLowerCase().includes(query);
     }
-    empty.hidden = buttons.some((button) => !button.hidden);
+    const found = buttons.filter((button) => !button.hidden).length;
+    empty.hidden = found > 0;
+    if (count) count.textContent = query ? counts[found === 1 ? 0 : 1]?.replace("{0}", String(found)) ?? "" : "";
     if (clear) clear.hidden = search.value === "";
   };
 
@@ -255,6 +307,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
   };
 
   const showDirectory = (returnFocus = false, restoring = false) => {
+    if (statePopup?.matches(":popover-open")) statePopup.hidePopover();
     editor.hidden = true;
     directory.hidden = false;
     publishScope(false, restoring);
@@ -268,8 +321,9 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (value === activeVariant) return;
     const opener = variantButton(activeVariant);
     changeStyleScreen(form, value === "", () => {
-      setVariant(value);
       if (variantChoices && state) state.value = "";
+      viewport = "";
+      setVariant(value);
       configureStates();
       refresh();
       openVisibleGroup();
@@ -289,6 +343,64 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     });
   };
 
+  const refreshScope = () => {
+    configureStates();
+    setVariant(activeVariant);
+    refresh();
+    openVisibleGroup();
+    publishScope();
+  };
+
+  const menuItems = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")]
+    .filter(button => !button.closest("[hidden]"));
+  const fieldsForMenu = (panel: HTMLElement) => controls.filter(control =>
+    !control.hidden && panel.closest("[data-np-block-group]")?.contains(control));
+
+  const buildToolsMenu = (panel: HTMLElement) => {
+    const options = fieldsForMenu(panel).map(control => {
+      const property = control.dataset["npBlockProperty"]!;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "menuitemcheckbox");
+      button.setAttribute("aria-checked", "true");
+      button.dataset["npBlockResetTool"] = property;
+      button.textContent = control.dataset["label"] ?? property;
+      button.disabled = !current(property);
+      return button;
+    });
+    panel.querySelector("[data-np-block-tool-fields]")!.replaceChildren(...options);
+    panel.querySelector<HTMLButtonElement>("[data-np-block-reset-group]")!.disabled = options.every(button => button.disabled);
+  };
+
+  const resetMenu = (panel: HTMLElement, key?: string) => {
+    const original = field.value;
+    const available = fieldsForMenu(panel);
+    for (const control of available) {
+      const property = control.dataset["npBlockProperty"]!;
+      if ((!key || property === key) && current(property)) commit(control, "", {}, false);
+    }
+    if (field.value !== original) field.dispatchEvent(new Event("change", { bubbles: true }));
+    panel.hidePopover();
+    document.getElementById(panel.dataset["npAnchor"] ?? "")?.focus();
+  };
+
+  for (const panel of root.querySelectorAll<HTMLElement>("[popover][data-np-anchor]")) {
+    panel.addEventListener("beforetoggle", event => {
+      document.getElementById(panel.dataset["npAnchor"] ?? "")?.setAttribute("aria-expanded", String((event as ToggleEvent).newState === "open"));
+    });
+    if (panel.getAttribute("role") !== "menu") continue;
+    panel.addEventListener("keydown", event => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = menuItems(panel);
+      if (!items.length) return;
+      event.preventDefault();
+      const index = items.findIndex(button => button === document.activeElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    });
+  }
+
   root.addEventListener("input", (event) => {
     // 无名的搜索和编辑控件只在写入草稿字段后才标记工作区为脏。
     event.stopPropagation();
@@ -306,6 +418,26 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       changeVariant(button.dataset["npBlockVariantChoice"]);
     } else if (button === clear) {
       resetSearch();
+    } else if (button.matches("[data-np-block-state-menu], [data-np-block-tools], [data-np-block-field-toggle]")) {
+      const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+      if (!panel) return;
+      if (panel.matches(":popover-open")) panel.hidePopover();
+      else {
+        if (panel.hasAttribute("data-np-block-tools-menu")) buildToolsMenu(panel);
+        (panel.showPopover as (options: { source: HTMLElement }) => void)({ source: button });
+        if (panel.getAttribute("role") === "menu") menuItems(panel)[0]?.focus();
+      }
+    } else if (statePopup?.contains(button) && state) {
+      const device = button.dataset["npBlockViewport"];
+      const pseudo = button.dataset["npBlockPseudo"];
+      if (device !== undefined) viewport = device;
+      if (pseudo !== undefined) state.value = pseudo;
+      statePopup.hidePopover();
+      stateMenu?.focus();
+      refreshScope();
+    } else if (button.matches("[data-np-block-reset-tool], [data-np-block-reset-group]")) {
+      const panel = button.closest<HTMLElement>("[data-np-block-tools-menu]");
+      if (panel) resetMenu(panel, button.dataset["npBlockResetTool"]);
     } else {
       const control = button.closest<HTMLElement>("[data-np-block-property]");
       const key = control?.dataset["npBlockProperty"];
@@ -339,10 +471,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       return;
     }
     if (input === state) {
-      configureStates();
-      refresh();
-      openVisibleGroup();
-      publishScope();
+      refreshScope();
       return;
     }
     const control = input.closest<HTMLElement>("[data-np-block-property]");
@@ -392,6 +521,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
       return;
     }
     if (event.key === "Escape" && !event.isComposing && !editor.hidden && event.target instanceof Element && editor.contains(event.target)) {
+      if (root.querySelector('[aria-haspopup][aria-expanded="true"]')) return;
       event.preventDefault();
       event.stopPropagation();
       const fold = event.target.closest<HTMLDetailsElement>("[data-np-block-fold][open]");
@@ -467,6 +597,7 @@ function updatePreset(control: HTMLElement, value: string): void {
   const select = control.querySelector<HTMLSelectElement>("[data-np-block-preset]");
   const color = control.querySelector<HTMLInputElement>("[data-np-block-color]");
   const sample = control.querySelector<HTMLElement>("[data-np-block-sample]");
+  const fieldSwatch = control.querySelector<HTMLElement>("[data-np-block-field-swatch]");
   const preset = [...select?.options ?? []].find((option) => option.value === value);
   if (select) select.value = preset?.value ?? "";
   const selected = key === "backgroundPosition" ? normalizedPosition(value) : key === "aspectRatio" ? value.replace(/\s+/g, "") : value;
@@ -487,6 +618,12 @@ function updatePreset(control: HTMLElement, value: string): void {
     sample.style.removeProperty(property);
     if (visual && (key === "shadow" ? validShadow(visual) : validGradient(visual))) sample.style.setProperty(property, visual);
     sample.hidden = !sample.style.getPropertyValue(property);
+  }
+  if (fieldSwatch) {
+    fieldSwatch.style.removeProperty("background");
+    fieldSwatch.style.removeProperty("box-shadow");
+    if (visual && key === "shadow" && validShadow(visual)) fieldSwatch.style.boxShadow = visual;
+    else if (visual && (valid("color", visual) || validGradient(visual))) fieldSwatch.style.background = visual;
   }
 }
 

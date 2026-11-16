@@ -2,6 +2,7 @@
 import { openWorkspaceReview, notifyWorkspace, registerWorkspaceChange } from "../../../site-workspace";
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
+import { initBlockSpecimen } from "./theme-design-block-specimen";
 import { initThemeElements } from "./theme-design-elements";
 import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
@@ -31,7 +32,7 @@ type BookView = "overview" | "color" | "fontFamily" | "blocks";
 type Device = "desktop" | "tablet" | "mobile";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Snapshot = (string | boolean | boolean[])[];
-type BlockScope = { type?: string; variant: string; state: string; restoring?: boolean };
+type BlockScope = { type?: string; variant: string; state: string; viewport?: string; restoring?: boolean };
 type Draft = {
   fields: string[];
   current: Snapshot;
@@ -132,6 +133,7 @@ class StyleSession {
 
 class Workspace {
   private readonly frame: HTMLIFrameElement | null;
+  private readonly blockSpecimen: ReturnType<typeof initBlockSpecimen>;
   private readonly fields: Field[];
   private readonly history: Snapshot[];
   private step = 0;
@@ -158,6 +160,7 @@ class Workspace {
 
   constructor(private readonly form: HTMLFormElement) {
     this.frame = form.querySelector("iframe[data-np-theme-frame]");
+    this.blockSpecimen = initBlockSpecimen(form);
     const rejected = parseRecord(form.dataset["npThemeRejected"]);
     for (const name of PATCH_FIELDS) {
       const field = this.input(name);
@@ -243,6 +246,7 @@ class Workspace {
     this.form.addEventListener("np:theme-block-scope", (event) => {
       this.blockScope = (event as CustomEvent<BlockScope>).detail;
       if (!this.blockScope.restoring) this.showBook("blocks");
+      this.blockSpecimen?.(this.blockScope, this.blockScope.type ? this.previewBody() : undefined);
     });
     this.form.addEventListener("np:theme-font-library-saved", (event) => this.fontLibrarySaved(event));
     this.form.addEventListener("change", (event) => {
@@ -698,17 +702,8 @@ class Workspace {
       const position = this.frame.contentDocument?.querySelector<HTMLElement>("[data-np-style-book]")?.dataset["npStyleBookPosition"];
       this.scrollPositions.set(position ?? this.renderedTarget, this.frame.contentWindow.scrollY);
     }
-    const data = new FormData(this.form);
-    data.delete("_handler");
-    data.set("target", this.target);
-    if (this.revision?.dataset["npThemeRevision"] !== undefined) {
-      data.set("stylePreviewRevision", this.revision.dataset["npThemeRevision"]);
-    }
-
-    const body = new URLSearchParams();
-    for (const [name, value] of data) {
-      if (typeof value === "string") body.append(name, value);
-    }
+    const body = this.previewBody();
+    this.blockSpecimen?.(this.blockScope, body);
 
     const request = new AbortController();
     const version = this.previewVersion;
@@ -736,6 +731,20 @@ class Workspace {
     } finally {
       if (this.previewRequest === request) this.previewRequest = undefined;
     }
+  }
+
+  private previewBody(): URLSearchParams {
+    const data = new FormData(this.form);
+    data.delete("_handler");
+    data.set("target", this.target);
+    if (this.revision?.dataset["npThemeRevision"] !== undefined) {
+      data.set("stylePreviewRevision", this.revision.dataset["npThemeRevision"]);
+    }
+    const body = new URLSearchParams();
+    for (const [name, value] of data) {
+      if (typeof value === "string") body.append(name, value);
+    }
+    return body;
   }
 
   private frameLoaded(): void {

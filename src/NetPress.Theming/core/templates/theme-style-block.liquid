@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ site.locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% head %}
+  <style nonce="{{ csp_nonce }}">
+    body.np-style-block-canvas { margin: 0; padding: 0; overflow: hidden; }
+    [data-np-style-block-specimen] { padding: 1rem; display: flow-root; overflow-wrap: anywhere; }
+    .np-style-block__example > :where(:first-child) { margin-block-start: 0; }
+    .np-style-block__example :where(img, video, audio) { max-inline-size: 100%; }
+    .np-style-block__example :where(img:not(.np-cover__media)) { max-block-size: 7rem; object-fit: contain; }
+    .np-style-block__example :where(pre) { white-space: pre-wrap; }
+    .np-style-block__unavailable { margin: 0; font: 400 .8125rem/1.4 system-ui, sans-serif; }
+    .np-style-block__example:not(:empty) + .np-style-block__unavailable { display: none; }
+  </style>
+</head>
+<body class="np-style-block-canvas {{ request.body_class }}">
+  {% assign sample = page.specimen %}
+  <main data-np-style-block-specimen data-np-style-block-target="{{ sample.target }}" inert>
+    {% if sample.markup %}
+      <div class="np-style-block__example">{{ sample.markup | raw }}</div>
+    {% elsif sample.contextual or sample.placeholder == nil and sample %}
+      <div class="np-style-block__example">{% blocks sample.tree %}</div>
+    {% endif %}
+    {% if sample.placeholder or sample == nil %}
+      <p class="np-style-block__unavailable">{{ sample.placeholder | default: page.unavailable }}</p>
+    {% endif %}
+  </main>
+  {% footer %}
+</body>
+</html>

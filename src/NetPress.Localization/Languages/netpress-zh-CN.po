@@ -29004,3 +29004,35 @@ msgstr "水平位置"
 #: NetPress.Admin/Components/Shared/ThemeDesignShadows.razor
 msgid "ThemeDesignShadows.Y"
 msgstr "垂直位置"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Description"
+msgstr "自定义全站特定区块的外观。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.ResultOne"
+msgstr "找到 {0} 个结果。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.ResultMany"
+msgstr "找到 {0} 个结果。"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Variations"
+msgstr "样式变体"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Options"
+msgstr "{0}选项"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.PseudoState"
+msgstr "伪状态"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.States"
+msgstr "状态"
+
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor
+msgid "ThemeDesignBlockScreen.Viewport"
+msgstr "视口"

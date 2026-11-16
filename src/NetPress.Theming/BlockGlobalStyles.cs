@@ -25,7 +25,7 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     private static readonly string[] PaddingKeys = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"];
     private static readonly string[] MediaKeys = [.. BorderCss.Keys, .. MarginKeys, "shadow"];
     internal static readonly string[] States = ["hover", "focus", "focus-visible", "active"];
-    internal static readonly string[] StateKeys = ["color", "backgroundColor", "gradient", "shadow", .. BorderCss.Keys];
+    internal static readonly string[] Viewports = ["mobile", "tablet"];
     private static readonly string[] Sides = ["Top", "Right", "Bottom", "Left"];
     private static readonly string[] BackgroundKeys = ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"];
     private static readonly Dictionary<string, string[]> Supported = new(StringComparer.Ordinal)
@@ -81,12 +81,25 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
         foreach (var name in names.Prepend(""))
         {
             var prefix = name.Length == 0 ? "" : $"variant.{name}.";
+            var scoped = name.Length == 0 ? keys : keys.Where(static key => key != "width").ToArray();
+            var responsive = scoped.Where(static key => key is not ("css" or "lightboxEnabled" or "duotone")).ToArray();
+            var stateKeys = responsive.Where(static key => key != "width").ToArray();
             if (prefix.Length != 0)
-                result.AddRange(keys.Where(static key => key != "width").Select(key => prefix + key));
+                result.AddRange(scoped.Select(key => prefix + key));
+            foreach (var viewport in Viewports)
+            {
+                var address = $"{prefix}viewport.{viewport}.";
+                result.AddRange(responsive.Select(key => address + key));
+                if (type == "core/button")
+                {
+                    foreach (var state in States)
+                        result.AddRange(stateKeys.Select(key => $"{address}state.{state}.{key}"));
+                }
+            }
             if (type == "core/button")
             {
                 foreach (var state in States)
-                    result.AddRange(StateKeys.Select(key => $"{prefix}state.{state}.{key}"));
+                    result.AddRange(stateKeys.Select(key => $"{prefix}state.{state}.{key}"));
             }
         }
         return [.. result];
@@ -321,16 +334,20 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
                 ? actual == BlockBorder.Color(BlockElements.StoredColor(expected)) : actual == expected;
     }
 
-    // 表单键保留兼容的字典格式，存储则按变体、交互状态独立分层。
-    private readonly record struct StyleField(string Property, string? Variant, string? State)
+    // 表单键保留字典格式，分别在变体、视口与交互状态中存储。
+    private readonly record struct StyleField(string Property, string? Variant, string? State, string? Viewport = null)
     {
-        internal bool Scoped => Variant is not null || State is not null;
+        internal bool Scoped => Variant is not null || State is not null || Viewport is not null;
 
         internal static StyleField Parse(string key)
         {
             var parts = key.Split('.');
             return parts switch
             {
+                ["variant", var variant, "viewport", var viewport, "state", var state, var property] => new(property, variant, state, viewport),
+                ["variant", var variant, "viewport", var viewport, var property] => new(property, variant, null, viewport),
+                ["viewport", var viewport, "state", var state, var property] => new(property, null, state, viewport),
+                ["viewport", var viewport, var property] => new(property, null, null, viewport),
                 ["variant", var variant, "state", var state, var property] => new(property, variant, state),
                 ["variant", var variant, var property] => new(property, variant, null),
                 ["state", var state, var property] => new(property, null, state),
@@ -342,16 +359,23 @@ internal sealed partial class BlockGlobalStyles(ThemeRuntime runtime, ThemeSetti
     private static string? ScopedValue(JsonElement block, StyleField address)
     {
         JsonElement? scope = address.Variant is { } variant ? StyleMerge.Get(block, "variations." + variant) : block;
+        if (address.Viewport is { } viewport)
+            scope = StyleMerge.Get(scope, "@" + viewport);
         if (address.State is { } state)
-            scope = StyleMerge.Get(scope, "states." + state);
+            scope = StyleMerge.Get(scope, "states." + state) ?? StyleMerge.Get(scope, ":" + state);
         return scope is { ValueKind: JsonValueKind.Object } value ? ReadField(value, address.Property) : null;
     }
 
     private static void WriteScoped(JsonObject block, StyleField address, string value)
     {
         var scope = address.Variant is { } variant ? Child(Child(block, "variations"), variant) : block;
+        if (address.Viewport is { } viewport)
+            scope = Child(scope, "@" + viewport);
         if (address.State is { } state)
-            scope = Child(Child(scope, "states"), state);
+        {
+            scope = address.Viewport is not null || scope[":" + state] is JsonObject
+                ? Child(scope, ":" + state) : Child(Child(scope, "states"), state);
+        }
         WriteField(scope, address.Property, value);
         RemoveEmptyParents(scope, block);
     }
