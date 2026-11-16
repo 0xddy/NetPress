@@ -2875,6 +2875,31 @@ static NetPress.Themes.ThemeDuotonePreset.operator ==(NetPress.Themes.ThemeDuoto
 NetPress.Themes.ThemeDuotonePreset.Highlight.get -> string!
 NetPress.Themes.ThemeDuotonePreset.Highlight.init -> void
 NetPress.Themes.IThemePalette.Duotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.ThemePaletteOrigins
+NetPress.Themes.ThemePaletteOrigins.<Clone>$() -> NetPress.Themes.ThemePaletteOrigins!
+NetPress.Themes.ThemePaletteOrigins.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeGradients, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomGradients, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>! ThemeDuotones, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultGradients) -> void
+NetPress.Themes.ThemePaletteOrigins.Equals(NetPress.Themes.ThemePaletteOrigins? other) -> bool
+NetPress.Themes.ThemePaletteOrigins.ThemePaletteOrigins(System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeGradients, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomGradients, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>! ThemeDuotones, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultGradients) -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeGradients.init -> void
+NetPress.Themes.ThemePaletteOrigins.CustomColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.CustomColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.CustomGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.CustomGradients.init -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeDuotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeDuotones.init -> void
+NetPress.Themes.ThemePaletteOrigins.DefaultColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.DefaultColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.DefaultGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.DefaultGradients.init -> void
+override NetPress.Themes.ThemePaletteOrigins.Equals(object? obj) -> bool
+override NetPress.Themes.ThemePaletteOrigins.GetHashCode() -> int
+override NetPress.Themes.ThemePaletteOrigins.ToString() -> string!
+static NetPress.Themes.ThemePaletteOrigins.operator !=(NetPress.Themes.ThemePaletteOrigins? left, NetPress.Themes.ThemePaletteOrigins? right) -> bool
+static NetPress.Themes.ThemePaletteOrigins.operator ==(NetPress.Themes.ThemePaletteOrigins? left, NetPress.Themes.ThemePaletteOrigins? right) -> bool
+NetPress.Themes.IThemePalette.Origins.get -> NetPress.Themes.ThemePaletteOrigins!
 NetPress.Themes.IThemePalette.BlockDuotones.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Themes.ThemeDuotonePreset?>!
 NetPress.Themes.IThemePalette.ImageLightboxVariants.get -> System.Collections.Generic.IReadOnlyDictionary<string!, bool>!
 NetPress.Themes.IThemePalette.SupportsCustomDuotone.get -> bool

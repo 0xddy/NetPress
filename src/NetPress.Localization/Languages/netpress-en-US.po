@@ -27394,6 +27394,34 @@ msgstr "Welcome to the wonderful world of blocks…"
 msgid "ThemeDesign.StyleBookSiteIdentity"
 msgstr "Site Identity"
 
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookThemeColors"
+msgstr "Theme Colors"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookThemeGradients"
+msgstr "Theme Gradients"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookCustomColors"
+msgstr "Custom Colors"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookCustomGradients"
+msgstr "Custom Gradients"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDuotones"
+msgstr "Duotones"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDefaultColors"
+msgstr "Default Colors"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDefaultGradients"
+msgstr "Default Gradients"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
 msgid "ThemeDesign.RevisionCount"
 msgstr "{0} Revisions"

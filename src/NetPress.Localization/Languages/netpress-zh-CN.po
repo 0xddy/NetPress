@@ -27394,6 +27394,34 @@ msgstr "欢迎来到精彩的区块世界……"
 msgid "ThemeDesign.StyleBookSiteIdentity"
 msgstr "站点标识"
 
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookThemeColors"
+msgstr "主题颜色"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookThemeGradients"
+msgstr "主题渐变"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookCustomColors"
+msgstr "自定义颜色"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookCustomGradients"
+msgstr "自定义渐变"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDuotones"
+msgstr "双色滤镜"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDefaultColors"
+msgstr "默认颜色"
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs
+msgid "ThemeDesign.StyleBookDefaultGradients"
+msgstr "默认渐变"
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor
 msgid "ThemeDesign.RevisionCount"
 msgstr "{0} 个修订版本"

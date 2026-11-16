@@ -122,6 +122,41 @@ public sealed partial class ThemePalette : IThemePalette
     public IReadOnlyList<ThemePreset> Gradients => ReadGradients(_runtime.Settings);
 
     /// <inheritdoc />
+    public ThemePaletteOrigins Origins
+    {
+        get
+        {
+            var (theme, user, effective) = _runtime.PaletteLayers();
+            var (themeColors, customColors) = OriginPresets(theme, user, effective, ColorsPath, "color");
+            var (themeGradients, customGradients) = OriginPresets(theme, user, effective, "color.gradients", "gradient");
+            var duotone = StyleMerge.Get(theme, "color.duotone");
+            return new ThemePaletteOrigins(
+                themeColors, themeGradients, customColors, customGradients,
+                [.. ReadDuotoneItems(StyleMerge.Get(duotone, "theme") ?? duotone)],
+                StyleMerge.Get(effective, "color.defaultPalette")?.ValueKind == JsonValueKind.True
+                    ? [.. DefaultColors.Select(static color => new ThemePreset(color.Slug, color.Slug, color.Value))] : [],
+                StyleMerge.Get(effective, "color.defaultGradients")?.ValueKind == JsonValueKind.True ? [.. DefaultGradients] : []);
+        }
+    }
+
+    private static (ThemePreset[] Theme, ThemePreset[] Custom) OriginPresets(
+        JsonElement? theme, JsonElement? user, JsonElement? effective, string path, string alias)
+    {
+        var declared = Read(theme, path, alias);
+        var declaredSlugs = declared.Select(static preset => preset.Slug).ToHashSet(StringComparer.Ordinal);
+        var markedCustom = StyleMerge.Get(user, path) is { ValueKind: JsonValueKind.Array } entries
+            ? entries.EnumerateArray()
+                .Where(static entry => entry.ValueKind == JsonValueKind.Object && StyleMerge.Get(entry, "npCustom")?.ValueKind == JsonValueKind.True)
+                .Select(static entry => Text(entry, "slug")).OfType<string>().ToHashSet(StringComparer.Ordinal)
+            : [];
+        var custom = Read(user, path, alias)
+            .Where(preset => markedCustom.Contains(preset.Slug) || !declaredSlugs.Contains(preset.Slug)).ToArray();
+        var values = Read(effective, path, alias).GroupBy(static preset => preset.Slug, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => group.Last(), StringComparer.Ordinal);
+        return ([.. declared.Select(preset => markedCustom.Contains(preset.Slug) ? preset : values.GetValueOrDefault(preset.Slug, preset))], custom);
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<ThemePreset> Shadows => ReadShadows(_runtime.Settings);
 
     internal static IReadOnlyList<ThemePreset> ReadShadows(JsonElement? settings, bool forStyles = false)
@@ -298,15 +333,21 @@ public sealed partial class ThemePalette : IThemePalette
                 ReadList(StyleMerge.Get(origin, "theme"));
                 ReadList(StyleMerge.Get(origin, "custom"));
             }
-            if (value is not { ValueKind: JsonValueKind.Array } array)
-                return;
-            foreach (var item in array.EnumerateArray())
+            foreach (var preset in ReadDuotoneItems(value))
+                result[preset.Slug] = preset;
+        }
+    }
+
+    private static IEnumerable<ThemeDuotonePreset> ReadDuotoneItems(JsonElement? value)
+    {
+        if (value is not { ValueKind: JsonValueKind.Array } array)
+            yield break;
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object && Text(item, "slug") is { } slug && TokenCss.IsSlug(slug) &&
+                item.TryGetProperty("colors", out var colors) && ReadPair(colors, slug, Text(item, "name") ?? slug) is { } preset)
             {
-                if (item.ValueKind == JsonValueKind.Object && Text(item, "slug") is { } slug && TokenCss.IsSlug(slug) &&
-                    item.TryGetProperty("colors", out var colors) && ReadPair(colors, slug, Text(item, "name") ?? slug) is { } preset)
-                {
-                    result[slug] = preset;
-                }
+                yield return preset;
             }
         }
     }

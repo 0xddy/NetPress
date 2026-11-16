@@ -21,6 +21,8 @@ public sealed partial class SiteStyleToolsTests
     private const string TokenField = "__RequestVerificationToken";
     private const string Preset = "np-custom-ocean";
     private const string Color = "#13579b";
+    private const string GradientPreset = "np-custom-daybreak";
+    private const string Gradient = "linear-gradient(135deg, #13579b 0%, #8642ac 100%)";
     private const string Hover = "#8642ac";
     private const string FontSizePreset = "np-size-editorial";
     private const string FluidSize = "clamp(18px, 1.125rem + ((1vw - 3.2px) * 1.176), 30px)";
@@ -86,7 +88,7 @@ public sealed partial class SiteStyleToolsTests
         (string Name, string Value)[] changes =
         [
             ("styleElementColorPatch", $$"""{"link":{"text":"var:preset|color|{{Preset}}","hoverText":"{{Hover}}"} }"""),
-            ("stylePalettePatch", $$"""{"colors":[{"slug":"{{Preset}}","name":"深海","value":"{{Color}}"}]}"""),
+            ("stylePalettePatch", $$"""{"colors":[{"slug":"{{Preset}}","name":"深海","value":"{{Color}}"}],"gradients":[{"slug":"{{GradientPreset}}","name":"破晓","value":"{{Gradient}}"}]}"""),
             ("styleFontPatch", $$"""{"link":"{{slug}}"}"""),
             ("styleFontSizePresets", $$$"""{"theme":{"small":{"size":"18px","mode":"auto"}},"custom":[{"slug":"{{{FontSizePreset}}}","name":"编辑字号","size":"24px","mode":"bounded","min":"18px","max":"30px"}]}"""),
             ("styleTypographyPatch", $$$"""{"text":{"fontSize":"var:preset|font-size|{{{FontSizePreset}}}","fontWeight":"700","fontStyle":"italic","lineHeight":"1.65","letterSpacing":"0.45px","textTransform":"uppercase","textAlign":"center"},"link":{"textDecoration":"underline"},"button":{"fontSize":"24px","fontWeight":"700"},"h1":{"fontSize":"32px"}}"""),
@@ -105,6 +107,21 @@ public sealed partial class SiteStyleToolsTests
         Assert.Equal(StatusCodes.Status200OK, book.StatusCode);
         using (var bookDocument = new HtmlParser().ParseDocument(book.Body))
         {
+            const string cardAttribute = "data-np-style-book-color-card";
+            const string colors = "[data-np-style-book-group='color']";
+            const string overview = "[data-np-style-book-group='color-overview']";
+            var colorCards = bookDocument.QuerySelectorAll($"{colors} > [{cardAttribute}]");
+            Assert.Equal(["theme-colors", "custom-colors", "custom-gradients"], colorCards.Select(card => card.GetAttribute(cardAttribute)));
+            var overviewCard = Assert.Single(bookDocument.QuerySelectorAll($"{overview} > [{cardAttribute}]"));
+            Assert.Equal("theme-colors", overviewCard.GetAttribute(cardAttribute));
+            Assert.Contains("base", overviewCard.QuerySelectorAll("[data-np-style-book-swatch]").Select(swatch => swatch.GetAttribute("data-np-style-book-swatch")));
+            Assert.NotNull(overviewCard.QuerySelector(".has-accent-6-background-color[data-np-style-book-swatch='accent-6']"));
+            Assert.Null(overviewCard.QuerySelector($"[data-np-style-book-swatch='{Preset}'], [data-np-style-book-swatch='{GradientPreset}']"));
+            var colorSwatch = Assert.Single(bookDocument.QuerySelectorAll($"{colors} > [{cardAttribute}='custom-colors'] [data-np-style-book-swatch='{Preset}']"));
+            var gradientSwatch = Assert.Single(bookDocument.QuerySelectorAll($"{colors} > [{cardAttribute}='custom-gradients'] [data-np-style-book-swatch='{GradientPreset}']"));
+            Assert.Equal($"background-color:{Color}", colorSwatch.GetAttribute("style"));
+            Assert.Equal($"background-image:{Gradient}", gradientSwatch.GetAttribute("style"));
+
             const string categoryAttribute = "data-np-style-book-category";
             var categories = bookDocument.QuerySelectorAll($"[data-np-style-book-group='blocks'] > [{categoryAttribute}]")
                 .Select(category => category.GetAttribute(categoryAttribute));
@@ -120,6 +137,23 @@ public sealed partial class SiteStyleToolsTests
         }
         Assert.Contains($"--np-color-{Preset}:{Color};", book.Body, StringComparison.Ordinal);
         Assert.Equal("no-store", book.Headers.CacheControl.ToString());
+
+        // Midnight 的双色样例同时展示色值和应用同一 SVG 滤镜的图片。
+        var midnightBook = await site.FormAsync(PreviewPath,
+            DesignFields(fontVersion, [("variation", "colors-08-midnight"), ("target", "book")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, midnightBook.StatusCode);
+        using (var midnightDocument = new HtmlParser().ParseDocument(midnightBook.Body))
+        {
+            Assert.Equal("background-color:#79F3B133",
+                midnightDocument.QuerySelector("[data-np-style-book-group='color'] [data-np-style-book-swatch='accent-6']")?.GetAttribute("style"));
+            var duotone = Assert.Single(midnightDocument.QuerySelectorAll("[data-np-style-book-group='color'] > [data-np-style-book-color-card='duotones']"));
+            Assert.Equal(["#4433A6", "#79F3B1"], duotone.QuerySelectorAll("[data-np-style-book-swatch]").Select(swatch => swatch.GetAttribute("data-np-style-book-swatch")));
+            var filter = Assert.Single(duotone.QuerySelectorAll("svg filter[id]"));
+            Assert.NotNull(filter.QuerySelector("feComponentTransfer"));
+            var image = Assert.Single(duotone.QuerySelectorAll("img[style]"));
+            Assert.Contains($"filter:url(#{filter.Id})", image.GetAttribute("style"), StringComparison.Ordinal);
+        }
+
         var afterPreview = await TimelineAsync();
         Assert.Equal(fontVersion, afterPreview.Version);
         Assert.True(JsonElement.DeepEquals(activatedStyles, afterPreview.Settings.Styles!.Value));

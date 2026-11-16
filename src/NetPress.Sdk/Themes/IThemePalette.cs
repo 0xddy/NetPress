@@ -15,6 +15,23 @@ public sealed record ThemePreset(string Slug, string Name, string Value);
 /// <param name="Highlight">高亮颜色。</param>
 public sealed record ThemeDuotonePreset(string Slug, string Name, string Shadow, string Highlight);
 
+/// <summary>设计色板的分组预设，供主题样式预览使用。</summary>
+/// <param name="ThemeColors">当前主题的颜色，包含变体和主题色槽调整。</param>
+/// <param name="ThemeGradients">当前主题的渐变。</param>
+/// <param name="CustomColors">作者新增的颜色。</param>
+/// <param name="CustomGradients">作者新增的渐变。</param>
+/// <param name="ThemeDuotones">当前主题声明的全局双色。</param>
+/// <param name="DefaultColors">明确启用的核心默认颜色。</param>
+/// <param name="DefaultGradients">明确启用的核心默认渐变。</param>
+public sealed record ThemePaletteOrigins(
+    IReadOnlyList<ThemePreset> ThemeColors,
+    IReadOnlyList<ThemePreset> ThemeGradients,
+    IReadOnlyList<ThemePreset> CustomColors,
+    IReadOnlyList<ThemePreset> CustomGradients,
+    IReadOnlyList<ThemeDuotonePreset> ThemeDuotones,
+    IReadOnlyList<ThemePreset> DefaultColors,
+    IReadOnlyList<ThemePreset> DefaultGradients);
+
 /// <summary>作者字号的流体缩放范围，按 CSS 像素描述。</summary>
 public sealed class ThemeFluidTypography
 {
@@ -49,6 +66,9 @@ public interface IThemePalette
 
     /// <summary>主题声明的渐变，旧主题默认没有渐变预设。</summary>
     IReadOnlyList<ThemePreset> Gradients => [];
+
+    /// <summary>当前请求中按来源分组的颜色、渐变和主题双色。</summary>
+    ThemePaletteOrigins Origins => new(Colors, Gradients, [], [], Duotones, [], []);
 
     /// <summary>主题允许选择的阴影，旧主题服务使用核心默认预设。</summary>
     IReadOnlyList<ThemePreset> Shadows => NetPress.Blocks.BlockShadow.Defaults;

@@ -3074,14 +3074,14 @@ msgstr ""
 
 #: client/editor/src/inspector/PostFeaturedImageDimensions.tsx:112
 #: client/editor/src/schema/definitions.ts:1436
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:92
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:91
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:128
 msgid "Button.Fill"
 msgstr ""
 
 #: client/editor/src/schema/definitions.ts:1442
 #: client/editor/src/schema/definitions.ts:1892
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:92
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:91
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:129
 #: src/NetPress.Blocks/BlockStyleRegistry.cs:135
 msgid "Button.Outline"
@@ -3276,7 +3276,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:158
 #: client/editor/src/inserter/catalog.ts:70
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:51
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:307
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:297
 msgid "Catalog.Design"
 msgstr ""
 
@@ -3292,7 +3292,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:1398
 #: client/editor/src/schema/definitions.ts:1767
 #: client/editor/src/schema/definitions.ts:1794
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:305
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:295
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:110
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:122
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:152
@@ -3321,12 +3321,12 @@ msgstr ""
 #: src/NetPress.Admin/Services/AuditListService.cs:310
 #: src/NetPress.Admin/Services/AuditListService.cs:377
 #: src/NetPress.Admin/Services/TemplateEditorService.cs:158
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:309
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:299
 msgid "Catalog.Themes"
 msgstr ""
 
 #: client/editor/src/inserter/catalog.ts:73
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:308
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:298
 msgid "Catalog.Widgets"
 msgstr ""
 
@@ -3558,7 +3558,7 @@ msgid "ColorControl.None"
 msgstr ""
 
 #: client/editor-sdk/src/controls/ColorControl.tsx:19
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:270
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:260
 msgid "ColorControl.TheThemeHasNoColorPalette"
 msgstr ""
 
@@ -5602,7 +5602,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:55
 #: client/editor/src/schema/definitions.ts:1220
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:79
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:78
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:463
 msgid "ContentBoundary.PageBreak"
 msgstr ""
@@ -5622,7 +5622,7 @@ msgstr ""
 
 #: client/editor/src/canvas/views/content-boundary.ts:37
 #: client/editor/src/schema/schema.ts:404
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:78
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:77
 #: src/NetPress.Blocks/Core/ContentBoundaryBlocks.cs:66
 #: src/NetPress.Blocks/Core/LatestPostsBlock.cs:137
 #: src/NetPress.Blocks/Core/PostTimeToReadBlock.cs:99
@@ -8398,35 +8398,35 @@ msgstr ""
 msgid "DocumentPanel.Words"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:238
+#: src/NetPress.Theming/ThemePalette.cs:273
 msgid "Duotone.BlueOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:234
+#: src/NetPress.Theming/ThemePalette.cs:269
 msgid "Duotone.BlueRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:231
+#: src/NetPress.Theming/ThemePalette.cs:266
 msgid "Duotone.DarkGrayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:232
+#: src/NetPress.Theming/ThemePalette.cs:267
 msgid "Duotone.Grayscale"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:236
+#: src/NetPress.Theming/ThemePalette.cs:271
 msgid "Duotone.MagentaYellow"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:235
+#: src/NetPress.Theming/ThemePalette.cs:270
 msgid "Duotone.Midnight"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:237
+#: src/NetPress.Theming/ThemePalette.cs:272
 msgid "Duotone.PurpleGreen"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:233
+#: src/NetPress.Theming/ThemePalette.cs:268
 msgid "Duotone.PurpleYellow"
 msgstr ""
 
@@ -8679,7 +8679,7 @@ msgstr ""
 #: client/editor/src/inserter/catalog.ts:79
 #: client/editor/src/schema/definitions.ts:1013
 #: client/editor/src/schema/schema.ts:543
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:310
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:300
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:418
 msgid "Embed.Embed"
 msgstr ""
@@ -9027,7 +9027,7 @@ msgid "Examples.AGroupBringsSeveralBlocksTogetherWithSharedBackgroundSpacing"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:40
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:58
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:57
 msgid "Examples.AWriter"
 msgstr ""
 
@@ -9037,13 +9037,13 @@ msgstr ""
 
 #: client/editor/src/inserter/examples.ts:26
 #: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:25
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:53
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:52
 msgid "Examples.ListTheMainPoints"
 msgstr ""
 
 #: client/editor/src/inserter/examples.ts:27
 #: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:27
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:54
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:53
 msgid "Examples.OneItemPerLine"
 msgstr ""
 
@@ -9055,7 +9055,7 @@ msgstr ""
 
 #: client/editor/src/inserter/examples.ts:52
 #: client/editor/src/inserter/examples.ts:91
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:90
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:89
 msgid "Examples.TakeAction"
 msgstr ""
 
@@ -9069,7 +9069,7 @@ msgstr ""
 
 #: client/editor/src/inserter/examples.ts:28
 #: src/NetPress.Admin/Services/ThemeStyleBook.Structure.cs:28
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:55
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:54
 msgid "Examples.TheOrderCanBeChanged"
 msgstr ""
 
@@ -10139,54 +10139,54 @@ msgstr ""
 msgid "GapInserter.AddABlockBetweenBlocks"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:209
+#: src/NetPress.Theming/ThemePalette.cs:244
 msgid "GradientPreset.BlushBordeaux"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:107
-#: src/NetPress.Theming/ThemePalette.cs:208
+#: src/NetPress.Theming/ThemePalette.cs:243
 msgid "GradientPreset.BlushLightPurple"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:207
+#: src/NetPress.Theming/ThemePalette.cs:242
 msgid "GradientPreset.CoolToWarmSpectrum"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:212
+#: src/NetPress.Theming/ThemePalette.cs:247
 msgid "GradientPreset.ElectricGrass"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:203
+#: src/NetPress.Theming/ThemePalette.cs:238
 msgid "GradientPreset.LightGreenCyanToVividGreenCyan"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:109
-#: src/NetPress.Theming/ThemePalette.cs:210
+#: src/NetPress.Theming/ThemePalette.cs:245
 msgid "GradientPreset.LuminousDusk"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:204
+#: src/NetPress.Theming/ThemePalette.cs:239
 msgid "GradientPreset.LuminousVividAmberToLuminousVividOrange"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:205
+#: src/NetPress.Theming/ThemePalette.cs:240
 msgid "GradientPreset.LuminousVividOrangeToVividRed"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:213
+#: src/NetPress.Theming/ThemePalette.cs:248
 msgid "GradientPreset.Midnight"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:108
-#: src/NetPress.Theming/ThemePalette.cs:211
+#: src/NetPress.Theming/ThemePalette.cs:246
 msgid "GradientPreset.PaleOcean"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:206
+#: src/NetPress.Theming/ThemePalette.cs:241
 msgid "GradientPreset.VeryLightGrayToCyanBluishGray"
 msgstr ""
 
-#: src/NetPress.Theming/ThemePalette.cs:202
+#: src/NetPress.Theming/ThemePalette.cs:237
 msgid "GradientPreset.VividCyanBlueToVividPurple"
 msgstr ""
 
@@ -11959,7 +11959,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:1379
 #: client/editor/src/toolbar/styles.ts:68
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:325
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:207
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:206
 msgid "InserterLibrary.Blocks"
 msgstr ""
 
@@ -12030,7 +12030,7 @@ msgstr ""
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:202
 #: src/NetPress.Admin/Services/AuditListService.cs:283
 #: src/NetPress.Admin/Services/AuditListService.cs:307
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:306
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:296
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:13
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:43
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:267
@@ -12102,7 +12102,7 @@ msgid "InserterLibrary.WhatToInsert"
 msgstr ""
 
 #: client/editor/src/inserter/InserterPreview.tsx:82
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:46
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:45
 msgid "InserterPreview.NoPreviewAvailable"
 msgstr ""
 
@@ -12769,7 +12769,7 @@ msgstr ""
 #: client/editor/src/toolbar/WpLinkPopover.tsx:23
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:56
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:33
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:312
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:302
 #: src/NetPress.Blocks/Patterns/BlockPatternRegistry.cs:163
 msgid "Linkoptions.Posts"
 msgstr ""
@@ -23028,7 +23028,7 @@ msgid "SiteEditor.StyleBlocks"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:216
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:269
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:13
 msgid "SiteEditor.StyleColors"
 msgstr ""
 
@@ -25701,24 +25701,52 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:57
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:146
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:240
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:236
 msgid "ThemeDesign.StyleBook"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:313
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:303
 msgid "ThemeDesign.StyleBookComments"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:80
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:17
+msgid "ThemeDesign.StyleBookCustomColors"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:18
+msgid "ThemeDesign.StyleBookCustomGradients"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:49
+msgid "ThemeDesign.StyleBookDefaultColors"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:50
+msgid "ThemeDesign.StyleBookDefaultGradients"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:24
+msgid "ThemeDesign.StyleBookDuotones"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:79
 msgid "ThemeDesign.StyleBookHtmlExample"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:241
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:237
 msgid "ThemeDesign.StyleBookOverview"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:311
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:301
 msgid "ThemeDesign.StyleBookSiteIdentity"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:15
+msgid "ThemeDesign.StyleBookThemeColors"
+msgstr ""
+
+#: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:16
+msgid "ThemeDesign.StyleBookThemeGradients"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:44
@@ -26196,7 +26224,7 @@ msgid "ThemeDesignTypography.TextAlignment"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:80
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:268
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:259
 msgid "ThemeDesignVariations.Colors"
 msgstr ""
 
@@ -26211,7 +26239,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:215
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:81
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:206
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:205
 msgid "ThemeDesignVariations.Typography"
 msgstr ""
 
@@ -27107,7 +27135,7 @@ msgid "Toolsdialog.DecreaseListIndent"
 msgstr ""
 
 #: client/editor/src/classic/tools-dialog.ts:395
-#: src/NetPress.Admin/Services/ThemeStyleBook.cs:296
+#: src/NetPress.Admin/Services/ThemeStyleBook.cs:286
 msgid "Toolsdialog.Headings"
 msgstr ""
 

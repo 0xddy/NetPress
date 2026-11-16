@@ -192,6 +192,13 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
 
     private ThemeStyleSet CurrentStyles => PreviewStyles ?? Volatile.Read(ref _styles);
 
+    internal (JsonElement? Theme, JsonElement? User, JsonElement? Effective) PaletteLayers()
+    {
+        var current = CurrentStyles;
+        var variation = Variations.FirstOrDefault(item => item.Id == current.Variation);
+        return (MergeSettings(variation, null, includeCore: false), current.UserSettings, current.Settings);
+    }
+
     internal string? PreviewStylesCss => PreviewStyles?.StylesCss;
 
     internal void ApplyPreview(HttpContext http, ThemeSettings settings) =>
@@ -366,7 +373,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
             if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
                 scopes[type] = "np-block-" + type["core/".Length..];
         }
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes);
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation?.Id, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes, userSettings);
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -385,7 +392,7 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes, JsonElement? UserSettings);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }

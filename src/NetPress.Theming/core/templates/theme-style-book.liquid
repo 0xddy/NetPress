@@ -73,7 +73,7 @@
     }
     .np-style-book__swatches {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: .5rem 1rem;
       margin: 0;
       padding: 0;
@@ -81,9 +81,39 @@
     }
     .np-style-book__swatches > li {
       box-sizing: border-box;
-      min-block-size: 2.125rem;
+      display: flex;
+      align-items: end;
+      min-block-size: 3.25rem;
       border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
     }
+    .np-style-book__swatch-label {
+      padding: .125rem .375rem;
+      background: Canvas;
+      color: CanvasText;
+      font: 400 .75rem/1.3 system-ui, sans-serif;
+    }
+    [data-np-style-book-group="color-overview"] .np-style-book__swatches {
+      grid-template-columns: repeat(auto-fill, minmax(min(12.5rem, 100%), 1fr));
+    }
+    [data-np-style-book-group="color-overview"] .np-style-book__swatches > li { min-block-size: 2rem; }
+    .np-style-book__duotones {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+      gap: 1rem;
+    }
+    .np-style-book__duotone {
+      min-inline-size: 0;
+      margin: 0;
+    }
+    .np-style-book__duotone figure { margin: 0; }
+    .np-style-book__duotone img {
+      display: block;
+      inline-size: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+    .np-style-book__duotone .np-style-book__swatches { margin-block: .5rem; }
+    .np-style-book__duotone .np-style-book__swatches > li { min-block-size: 1.5rem; }
     .np-style-book__typography {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -183,23 +213,47 @@
   <main data-np-style-book inert aria-busy="true">
     <h1>{{ page.title }}</h1>
     <div class="np-style-book__views" role="group" aria-label="{{ page.title }}">
-      <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-colors np-style-book-type np-style-book-overview-blocks">{{ page.overviewLabel }}</button>
+      <button type="button" data-np-style-book-view="overview" aria-pressed="true" aria-controls="np-style-book-color-overview np-style-book-type np-style-book-overview-blocks">{{ page.overviewLabel }}</button>
       <button type="button" data-np-style-book-view="color" aria-pressed="false" aria-controls="np-style-book-colors">{{ page.colorLabel }}</button>
       <button type="button" data-np-style-book-view="fontFamily" aria-pressed="false" aria-controls="np-style-book-typography-samples">{{ page.typeLabel }}</button>
       <button type="button" data-np-style-book-view="blocks" aria-pressed="false" aria-controls="np-style-book-blocks">{{ page.blocksLabel }}</button>
     </div>
-    <section id="np-style-book-colors" class="np-style-book__section np-style-book__card" data-np-style-book-group="color">
-      <h2 class="np-style-book__label"><button type="button" data-np-style-book-section="color">{{ page.colorsTitle }}</button></h2>
-      {% if page.colors.size > 0 %}
-        <ul class="np-style-book__swatches">
-          {% for color in page.colors %}
-            <li class="has-{{ color.slug }}-background-color" aria-label="{{ color.label }}" title="{{ color.label }}"></li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p>{{ page.noColorsLabel }}</p>
-      {% endif %}
-    </section>
+    {% for view in page.paletteViews %}
+      <div id="{{ view.id }}" data-np-style-book-group="{{ view.kind }}"{% if view.kind == 'color' %} hidden{% endif %}>
+        {% for card in view.cards %}
+          <section class="np-style-book__section np-style-book__card" data-np-style-book-color-card="{{ card.id }}">
+            <h2 class="np-style-book__label">{% if card.editable %}<button type="button" data-np-style-book-section="color">{{ card.label }}</button>{% else %}{{ card.label }}{% endif %}</h2>
+            {% if card.duotones.size > 0 %}
+              <div class="np-style-book__duotones">
+                {% for duotone in card.duotones %}
+                  <div class="np-style-book__duotone">
+                    {% if duotone.tree %}{% blocks duotone.tree %}{% endif %}
+                    <ul class="np-style-book__swatches">
+                      {% for swatch in duotone.swatches %}
+                        <li data-np-style-book-swatch="{{ swatch.slug }}" style="background-color:{{ swatch.value }}"><span class="np-style-book__swatch-label">{{ swatch.label }}</span></li>
+                      {% endfor %}
+                    </ul>
+                    <span class="np-style-book__swatch-label">{{ duotone.label }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% elsif card.swatches.size > 0 %}
+              <ul class="np-style-book__swatches">
+                {% for swatch in card.swatches %}
+                  <li data-np-style-book-swatch="{{ swatch.slug }}"{% unless swatch.gradient %} class="has-{{ swatch.slug }}-background-color"{% endunless %}{% if swatch.value %} style="{% if swatch.gradient %}background-image{% else %}background-color{% endif %}:{{ swatch.value }}"{% endif %}>
+                    <span class="np-style-book__swatch-label">{{ swatch.label }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p>{{ page.noColorsLabel }}</p>
+            {% endif %}
+          </section>
+        {% else %}
+          <p>{{ page.noColorsLabel }}</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
     <section id="np-style-book-type" class="np-style-book__section np-style-book__card" data-np-style-book-group="fontFamily">
       <h2 class="np-style-book__label"><button type="button" data-np-style-book-section="fontFamily">{{ page.typeLabel }}</button></h2>
       <div class="np-style-book__typography" inert>{% blocks page.typographySpecimen %}</div>

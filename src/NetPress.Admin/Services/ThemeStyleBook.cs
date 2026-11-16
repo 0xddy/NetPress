@@ -36,7 +36,6 @@ internal static partial class ThemeStyleBook
         IStringLocalizer translator,
         IReadOnlyDictionary<string, IReadOnlyList<string>> editable,
         IThemePalette palette,
-        ThemeSettingsModel model,
         IReadOnlyList<string> images,
         long? audio,
         string? audioUrl,
@@ -232,9 +231,6 @@ internal static partial class ThemeStyleBook
                 ["label"] = CategoryLabel(category.Key),
                 ["samples"] = category.Select(sample => sample.Sample).ToArray(),
             }).ToArray();
-        var themeColors = new HashSet<string>(StringComparer.Ordinal);
-        CollectColors(model.Parent?.Settings, themeColors);
-        CollectColors(model.Theme.Settings, themeColors);
         return new Dictionary<string, object?>
         {
             ["title"] = translator["ThemeDesign.StyleBook"].Value,
@@ -259,14 +255,8 @@ internal static partial class ThemeStyleBook
                     ["categories"] = blockCategories,
                 },
             },
-            ["colors"] = palette.Colors.Where(color => themeColors.Contains(color.Slug) ||
-                color.Slug.StartsWith(ThemeSettingsService.CustomPalettePrefix, StringComparison.Ordinal)).Select(color => new Dictionary<string, object?>
-                {
-                    ["slug"] = color.Slug,
-                    ["label"] = translator[color.Name].Value,
-                }).ToArray(),
+            ["paletteViews"] = PaletteViews(palette.Origins, translator, image),
             ["colorLabel"] = translator["ThemeDesignVariations.Colors"].Value,
-            ["colorsTitle"] = translator["SiteEditor.StyleColors"].Value,
             ["noColorsLabel"] = translator["ColorControl.TheThemeHasNoColorPalette"].Value,
             ["typeLabel"] = typeLabel,
             ["typographySpecimen"] = typographySpecimen.ToJson(),
@@ -350,24 +340,6 @@ internal static partial class ThemeStyleBook
         BlockCategories.Theme => 8,
         _ => 9,
     };
-
-    private static void CollectColors(JsonElement? settings, HashSet<string> slugs)
-    {
-        if (settings is not { ValueKind: JsonValueKind.Object } root || !root.TryGetProperty("color", out var color)
-            || color.ValueKind != JsonValueKind.Object || !color.TryGetProperty("palette", out var palette) || palette.ValueKind != JsonValueKind.Array)
-        {
-            return;
-        }
-
-        foreach (var item in palette.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("slug", out var slug) && slug.ValueKind == JsonValueKind.String
-                && slug.GetString() is { Length: > 0 } name)
-            {
-                slugs.Add(name);
-            }
-        }
-    }
 
     private static Block Query(Block child) => Node("core/query", new JsonObject { ["perPage"] = 1 }, child);
 

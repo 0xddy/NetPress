@@ -120,7 +120,7 @@ internal sealed class ThemeSettingsPreviewPipeline : IShellPipelineContributor
             var videoSample = (
                 Url: video?.Url ?? (hasThemeSamples ? twentyTwentyFive + "samples/style-book.mp4" : null),
                 Poster: video is null && hasThemeSamples ? images[0] : null);
-            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, model, images, audio?.Id, audioUrl, videoSample);
+            var data = await ThemeStyleBook.DataAsync(http, registry, translator, editable, palette, images, audio?.Id, audioUrl, videoSample);
             await services.GetRequiredService<IPageRenderer>().RenderPageAsync(http, "theme-style-book", data, cancellationToken: ct);
             return;
         }

@@ -815,7 +815,7 @@ class Workspace {
     for (const group of book.querySelectorAll<HTMLElement>("[data-np-style-book-group]")) {
       const kind = group.dataset["npStyleBookGroup"];
       group.hidden = this.bookView === "overview"
-        ? kind !== "color" && kind !== "fontFamily" && kind !== "overview-blocks"
+        ? kind !== "color-overview" && kind !== "fontFamily" && kind !== "overview-blocks"
         : kind !== (this.bookView === "fontFamily" ? "typography-samples" : this.bookView);
     }
     for (const sample of samples) {
