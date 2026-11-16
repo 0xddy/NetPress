@@ -82,7 +82,14 @@
           }
         </div>
         <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
-          <ThemeDesignOptions Model="Model" />
+          <ThemeDesignLayout Model="Model" Patch="@Submitted(ThemeSettingsService.LayoutPatchField, null)" />
+          @if (Model.Groups.Count > 0)
+          {
+            <details class="pg-design__group pg-style__layout-choices">
+              <summary>@T["ThemeSettingsPage.ThemeSettings"].Value</summary>
+              <ThemeDesignOptions Model="Model" />
+            </details>
+          }
         </div>
         <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
           <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
@@ -247,7 +254,7 @@
     <summary>@T["ThemeDesign.Shadows"].Value</summary>
     <div class="pg-design__fields"><ThemeDesignShadows Model="@Model" /></div>
   </details>
-  @foreach (var group in Model.Tokens.Where(group => !InSiteEditor || TokenKind(group) is not ("color" or "fontFamily" or "fontSize")))
+  @foreach (var group in Model.Tokens.Where(group => !InSiteEditor || TokenKind(group) is not ("color" or "fontFamily" or "fontSize" or "layout")))
   {
     @TokenGroup(group, TokenSection(group.Tokens[0].Name))
   }
@@ -434,6 +441,7 @@
             [ThemeSettingsService.FontPatchField] = Submitted(ThemeSettingsService.FontPatchField, null),
             [ThemeSettingsService.TypographyPatchField] = Submitted(ThemeSettingsService.TypographyPatchField, null),
             [ThemeSettingsService.FontSizePresetsField] = Submitted(ThemeSettingsService.FontSizePresetsField, null),
+            [ThemeSettingsService.LayoutPatchField] = Submitted(ThemeSettingsService.LayoutPatchField, null),
             [ThemeSettingsService.ResetStyleField] = Submitted(ThemeSettingsService.ResetStyleField, null),
         }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
 }

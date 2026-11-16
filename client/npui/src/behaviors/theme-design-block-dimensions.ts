@@ -8,14 +8,18 @@ const amount = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(px|em|rem|%|vw|vh)?$/;
 const spacingToken = /^var\(--np-spacing-[a-z0-9][a-z0-9-]*\)$/;
 const widthToken = /^var:preset\|dimension\|[a-z0-9][a-z0-9-]*$/;
 
-type Preset = { value: string; label: string };
+type Preset = { value: string; label: string; amount?: string };
 type RowMode = { custom?: boolean; unit?: string };
+const customRangeMax: Readonly<Record<string, number>> = { px: 100, em: 10, rem: 10, "%": 100, vw: 100, vh: 100 };
 
 /** 将区块支持的间距和尺寸绑定到同一个草稿入口。 */
 export function initBlockDimensions(form: HTMLFormElement, surface: BlockControlSurface): (() => void) | undefined {
-  const root = form.querySelector<HTMLElement>("[data-np-block-dimensions]");
-  if (!root) return;
+  const root = form.querySelector<HTMLElement>("[data-np-block-dimensions]:not([data-np-theme-layout], [data-np-theme-layout] *)");
+  if (root) return initDimensions(root, surface);
+}
 
+/** 将尺寸控件绑定到指定面板和草稿读写入口。 */
+export function initDimensions(root: HTMLElement, surface: BlockControlSurface): (resetRowModes?: boolean) => void {
   const inherited = root.dataset["inherited"] ?? "";
   const presetSources = [...root.querySelectorAll<HTMLElement>("[data-np-dimension-source]")];
   const readPresets = (kind: string, valid: RegExp): Preset[] => {
@@ -23,7 +27,8 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
     for (const source of presetSources.filter(source => source.dataset["npDimensionSource"] === kind)) {
       const value = source.dataset["value"] ?? "";
       if (valid.test(value) && value.length <= (kind === "width" ? 128 : 8192)) {
-        presets.set(value, { value, label: source.dataset["label"] ?? value });
+        const amount = source.dataset["amount"];
+        presets.set(value, { value, label: source.dataset["label"] ?? value, ...(amount ? { amount } : {}) });
       }
     }
     return [...presets.values()];
@@ -41,6 +46,7 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
       return {
         element: node, name, keys: link ? edges[name]!.map(side => key + side) : [key],
         range: node.querySelector<HTMLInputElement>("[data-np-dimension-range]"),
+        customRange: node.querySelector<HTMLInputElement>("[data-np-dimension-custom-range]"),
         marks: node.querySelector<HTMLElement>("[data-np-dimension-marks]"),
         custom: node.querySelector<HTMLButtonElement>("[data-np-dimension-custom]"),
         measure: node.querySelector<HTMLElement>("[data-np-dimension-measure]")!,
@@ -63,9 +69,9 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
   const rowId = (group: Group, row: Row) => `${groupId(group)}:${row.name}`;
   const options = (group: Group) => {
     if (group.key === "width") return /^core\/button(?:\/|$)/.test(renderedScope) ? widthSteps : [];
-    return group.key === "minWidth" || group.key === "minHeight" ? [] : spacingSteps;
+    return ["minWidth", "minHeight", "contentSize", "wideSize"].includes(group.key) ? [] : spacingSteps;
   };
-  const read = (key: string) => normalize(surface.read(key), key);
+  const read = (key: string) => normalizeDimensionValue(surface.read(key), key);
 
   const updateRange = (row: Row, presets: Preset[], fallback?: string) => {
     if (!row.range || !presets.length) return;
@@ -80,6 +86,13 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
     row.error.hidden = !invalid;
     if (invalid) row.number.setAttribute("aria-invalid", "true");
     else row.number.removeAttribute("aria-invalid");
+  };
+
+  const syncCustomRange = (range: HTMLInputElement, number: HTMLInputElement, unit: string) => {
+    const value = number.valueAsNumber;
+    range.max = String(Math.max(customRangeMax[unit] ?? 100, Number.isFinite(value) ? Math.ceil(value) : 0));
+    range.value = Number.isFinite(value) ? number.value : range.min || "0";
+    range.setAttribute("aria-valuetext", `${range.value}${unit}`);
   };
 
   const renderRow = (group: Group, row: Row) => {
@@ -107,17 +120,23 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
       row.custom.title = label;
     }
     row.measure.hidden = !custom;
-    const parsed = amount.exec(value);
+    const parsed = amount.exec(presets[index]?.amount ?? value);
     row.initialNumber = parsed?.[1] ?? "";
     row.number.value = row.initialNumber;
     row.number.placeholder = value ? "" : inherited;
-    row.unit.value = parsed?.[2] ?? mode?.unit ?? (group.key === "width" && presets.length ? "%" : "px");
+    const unit = parsed && Number(parsed[1]) === 0 ? mode?.unit ?? parsed[2] : parsed?.[2];
+    row.unit.value = unit ?? mode?.unit ?? (group.key === "width" && presets.length ? "%" : "px");
+    if (row.customRange) {
+      row.customRange.hidden = !custom;
+      syncCustomRange(row.customRange, row.number, row.unit.value);
+    }
     row.existing.textContent = presets[index]?.label ?? value;
     row.existing.hidden = !value || (custom ? Boolean(parsed) : index >= 0);
     setInvalid(row, false);
   };
 
-  const render = () => {
+  const render = (resetRowModes = false) => {
+    if (resetRowModes) rowModes.clear();
     renderedScope = surface.scope();
     for (const group of groups) {
       const supported = (row: Row) => row.keys.every(surface.supports);
@@ -181,14 +200,32 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
         const matched = amount.exec(raw);
         const zero = /^-?(?:0+(?:\.0+)?|\.0+)$/.test(raw);
         const value = raw === "" ? "" : zero ? "0" : raw + row.unit.value;
+        const maxLength = group.key === "width" ? 64 :
+          group.key === "contentSize" || group.key === "wideSize" || row.customRange ? 128 : 8192;
         const invalid = row.number.validity.badInput || raw !== "" &&
           (!matched || Boolean(matched[2]) || !Number.isFinite(Number(raw)) ||
-            row.number.validity.rangeUnderflow || value.length > (group.key === "width" ? 64 : 8192));
+            row.number.validity.rangeUnderflow || value.length > maxLength);
         setInvalid(row, invalid);
         if (!invalid) write(group, row, value);
       };
-      row.number.addEventListener("input", () => setInvalid(row, false));
+      row.number.addEventListener("input", () => {
+        setInvalid(row, false);
+        if (row.customRange) syncCustomRange(row.customRange, row.number, row.unit.value);
+      });
       row.number.addEventListener("change", commitNumber);
+      const slider = row.customRange;
+      if (slider) {
+        const syncNumber = () => {
+          row.number.value = slider.value;
+          slider.setAttribute("aria-valuetext", `${slider.value}${row.unit.value}`);
+          setInvalid(row, false);
+        };
+        slider.addEventListener("input", syncNumber);
+        slider.addEventListener("change", () => {
+          syncNumber();
+          commitNumber();
+        });
+      }
       row.number.addEventListener("keydown", event => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -198,6 +235,7 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
       row.unit.addEventListener("change", () => {
         const id = rowId(group, row);
         rowModes.set(id, { ...rowModes.get(id), unit: row.unit.value });
+        if (row.customRange) syncCustomRange(row.customRange, row.number, row.unit.value);
         if (row.number.value || row.number.validity.badInput) commitNumber();
       });
     }
@@ -205,7 +243,7 @@ export function initBlockDimensions(form: HTMLFormElement, surface: BlockControl
   return render;
 }
 
-function normalize(value: string, key: string): string {
+export function normalizeDimensionValue(value: string, key: string): string {
   const raw = value.trim();
   if (key === "width") {
     return raw.replace(/^var\(--(?:np-dimension-|wp--preset--dimension--)([a-z0-9][a-z0-9-]*)\)$/, "var:preset|dimension|$1");

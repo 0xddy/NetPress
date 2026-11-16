@@ -169,6 +169,8 @@ public static class StyleCss
         {
             body.Add("--np-style-block-gap:" + Resolve(gap.GetString()!, "spacing", tokens));
         }
+        if (StyleMerge.Get(root, "spacing.padding") is { } rootPadding)
+            AppendRootPadding(body, rootPadding, tokens);
 
         AppendRule(css, "body", body);
 
@@ -286,6 +288,27 @@ public static class StyleCss
             css.Append(custom).Append('\n');
 
         return css.Length == 0 ? null : css.ToString();
+    }
+
+    private static void AppendRootPadding(List<string> body, JsonElement padding, Dictionary<string, HashSet<string>> tokens)
+    {
+        foreach (var side in new[] { "top", "right", "bottom", "left" })
+        {
+            var entry = padding.ValueKind == JsonValueKind.String ? padding : StyleMerge.Get(padding, side);
+            if (entry is not { ValueKind: JsonValueKind.String } measurement)
+                continue;
+            var resolved = Resolve(measurement.GetString()!, "spacing", tokens);
+            if (BlockCss.Length(resolved) is not { } value || value == "auto")
+                continue;
+            body.Add("--np-layout-padding-" + side + ":" + value);
+            body.Add("padding-" + side + ":" + value);
+            // 全宽区块的负边距需要与根容器使用同一个长度基准。
+            if (side is "left" or "right" && value.EndsWith('%') &&
+                decimal.TryParse(value[..^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var fraction))
+            {
+                body.Add($"--np-layout-padding-{side}-offset:calc({fraction.ToString(CultureInfo.InvariantCulture)} * var(--npe-preview-viewport-unit,1vw))");
+            }
+        }
     }
 
     private static void AppendBlockElements(StringBuilder css, string selector, JsonElement block)

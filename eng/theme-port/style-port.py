@@ -501,10 +501,18 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
-body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
+/* 在根解析相对长度，子块外扩使用同一组实际留白。 */
+@property --np-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --np-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --np-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--np-spacing-50)));
+  --np-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--np-spacing-50)));
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
+}
 :where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
 :is(#main,.np-template-main){margin-block-start:0}
-:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));max-width:none;margin-left:calc(-1 * var(--np-tt5-root-padding-left));margin-right:calc(-1 * var(--np-tt5-root-padding-right))}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
 .np-block-table{box-sizing:content-box}
@@ -550,7 +558,7 @@ def manifest(base: dict, block_styles: list[dict]) -> dict:
         return {"type": "select", "options": options, "default": default, "label": label, "group": group}
     return {
         "$schema": "https://netpress.dev/schemas/theme.v1.json",
-        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.28",
+        "id": THEME_ID, "name": "Twenty Twenty-Five for NetPress", "version": "1.0.34",
         "author": "WordPress contributors / NetPress", "authorUri": "https://wordpress.org/",
         "description": "由 Twenty Twenty-Five 1.5 移植，保留原版图案、版式、字体与配色。",
         "requires": {"netpress": ">=0.1.0"}, "supports": ["featured-image", "custom-logo"],
@@ -602,42 +610,51 @@ SEARCH_CSS = """/* 搜索按钮沿用主题按钮间距，窄容器优先为输�
 
 
 FRONT_CSS = """/* 原版的整页版式和页眉铺满视口，保留区块自己的内边距。 */
+/* 已生成的样式变体仍含旧的 body 留白。 */
+body.np-twentytwentyfive{
+  padding-left:var(--np-tt5-root-padding-left);
+  padding-right:var(--np-tt5-root-padding-right);
+}
 body{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
-.np-twentytwentyfive>:is(#main,.np-template-main)>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+.np-twentytwentyfive>:is(#main,.np-template-main)>:is(.np-columns.is-tt5-vertical-layout,.is-tt5-left-header){width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));max-width:none;margin-left:calc(-1 * var(--np-tt5-root-padding-left));margin-right:calc(-1 * var(--np-tt5-root-padding-right))}
 .np-twentytwentyfive .is-tt5-vertical-layout>.np-column{box-sizing:content-box}
 /* 将 body 的横向留白移到地标内部，大标题组的底边也延伸至视口边缘。 */
 .np-twentytwentyfive>:is(.site-header,.site-footer),
 .np-twentytwentyfive>.site-header>.np-region-header-large-title>.np-group:not(.alignfull,.np-has-inline-padding):has(>.alignwide>.is-tt5-large-site-title),
 .np-twentytwentyfive>:is(#main,.np-template-main)>:is(header,footer).np-group:not(.alignfull,.np-has-inline-padding,.is-tt5-left-header,.is-tt5-offset-header,.is-tt5-news-search-header){
-  width:calc(100% + var(--np-spacing-50) * 2);
+  width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));
   max-width:none;
-  margin-inline:calc(var(--np-spacing-50) * -1);
-  padding-inline:var(--np-spacing-50);
+  margin-left:calc(-1 * var(--np-tt5-root-padding-left));
+  margin-right:calc(-1 * var(--np-tt5-root-padding-right));
+  padding-left:var(--np-tt5-root-padding-left);
+  padding-right:var(--np-tt5-root-padding-right);
 }
 /* 共享区域内的全宽块跨出地标留白，同时在块内保留原有内容宽度。 */
 .np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull{
-  width:calc(100% + var(--np-spacing-50) * 2);
+  width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));
   max-width:none;
-  margin-inline:calc(var(--np-spacing-50) * -1);
+  margin-left:calc(-1 * var(--np-tt5-root-padding-left));
+  margin-right:calc(-1 * var(--np-tt5-root-padding-right));
 }
-.np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive>:is(.site-header,.site-footer)>.np-region>.np-group.alignfull:where(:not(.np-has-inline-padding)){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 /* 列表页的页眉内组和主容器承接全局留白。 */
-.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>header.np-group.alignfull.is-layout-flow:not(.is-tt5-news-search-header)>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout:not(.alignfull){
-  width:calc(100% + var(--np-spacing-50) * 2);
+  width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));
   max-width:none;
-  margin-inline:calc(var(--np-spacing-50) * -1);
+  margin-left:calc(-1 * var(--np-tt5-root-padding-left));
+  margin-right:calc(-1 * var(--np-tt5-root-padding-right));
 }
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding):has(>.np-query),
-.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 /* 普通新闻的全宽组跨出主容器留白；新闻网格由流式主容器的直属组各自留白。 */
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-constrained:not(.np-has-inline-padding)>.np-group.alignfull.is-layout-constrained{
-  --np-parent-padding-left:var(--np-spacing-50);
-  --np-parent-padding-right:var(--np-spacing-50);
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
 }
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-constrained>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
-:where(.np-twentytwentyfive.home>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-flow>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+:where(.np-twentytwentyfive.home>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-flow>.np-group.is-layout-constrained:not(.np-has-inline-padding){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 :where(.np-twentytwentyfive.home>:is(#main,.np-template-main))>main.is-tt5-news-layout.is-layout-flow>.np-group.alignwide.is-layout-constrained{max-width:none}
 /* 补齐页眉后的根间距，侧栏与网格的显式零值仍由区块自身提供。 */
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main))>main.is-tt5-news-layout:where(:not([class*="has-margin-top-"])),
@@ -645,12 +662,12 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 /* 全宽查询和文章正文跨出父容器留白，约束组与正文在各自内部留白。 */
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull,
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding)>.np-post-content.alignfull.is-layout-constrained{
-  --np-parent-padding-left:var(--np-spacing-50);
-  --np-parent-padding-right:var(--np-spacing-50);
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
 }
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-group.is-layout-constrained:not(.np-has-inline-padding),
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained:not(.np-has-inline-padding),
-.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained>.np-post-content.alignfull.is-layout-constrained:not(.np-has-inline-padding){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull>.np-post-template.alignfull>li>.np-group.alignfull.is-layout-constrained>.np-post-content.alignfull.is-layout-constrained:not(.np-has-inline-padding){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 /* 流式查询不限制宽对齐分页外组，宽度由内层分页控制。 */
 .np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:not(.alignfull,.np-has-inline-padding)>.np-query.alignfull.is-layout-flow>.np-group.alignwide.is-layout-constrained:not(.np-has-inline-padding){max-width:none}
 :where(.np-twentytwentyfive:is(.home,.archive,.search)>:is(#main,.np-template-main)>main.np-group.is-layout-constrained:has(>.np-query))+footer:where(:not([class*="has-margin-top-"])),
@@ -661,22 +678,25 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 /* 单篇的主地标铺满视口，约束组在内部承接全局留白。 */
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignleft,.alignright)),
 :where(.np-twentytwentyfive.error404>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignwide,.alignleft,.alignright,.aligncenter)){
-  width:calc(100% + var(--np-spacing-50) * 2);
+  width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));
   max-width:none;
-  margin-inline:calc(var(--np-spacing-50) * -1);
+  margin-left:calc(-1 * var(--np-tt5-root-padding-left));
+  margin-right:calc(-1 * var(--np-tt5-root-padding-right));
 }
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main))>main.np-group:where(:not(.alignfull,.alignleft,.alignright,.np-has-inline-padding)),
-:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained)> .alignfull.is-layout-constrained:where(:not(.np-has-inline-padding)){padding-inline:var(--np-spacing-50)}
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained)> .alignfull.is-layout-constrained:where(:not(.np-has-inline-padding)){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained:not(.alignfull,.np-has-inline-padding))> :is(.alignfull.is-layout-constrained,.np-post-content.alignfull),
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-constrained:not(.alignfull)>.alignfull.is-layout-constrained:not(.np-has-inline-padding))>.alignfull.is-layout-constrained{
-  --np-parent-padding-left:var(--np-spacing-50);
-  --np-parent-padding-right:var(--np-spacing-50);
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
 }
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))> .np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding)),
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow.alignwide:not(.np-has-inline-padding))>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding)){
   max-width:none;
-  margin-inline:calc(var(--np-spacing-50) * -1);
-  padding-inline:var(--np-spacing-50);
+  margin-left:calc(-1 * var(--np-tt5-root-padding-left));
+  margin-right:calc(-1 * var(--np-tt5-root-padding-right));
+  padding-left:var(--np-tt5-root-padding-left);
+  padding-right:var(--np-tt5-root-padding-right);
 }
 /* 新闻页眉及原版页脚部件的根间距，摄影和纯文本的独立间隔块保留。 */
 :where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>header:has(.is-tt5-large-site-title))+main:where(:not([class*="has-margin-top-"])),
@@ -701,22 +721,26 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>h2:where(:not([class*="has-margin-bottom-"])){margin-block-end:.83em}
 :where(.np-twentytwentyfive.singular .is-tt5-inner-sidebar.is-layout-flow)>:is(.np-block-spacer,.np-query):where(:not([class*="has-margin-top-"])){margin-block-start:0}
 .np-post-content>.post-password-form{max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
-/* 按视口限宽。作者设置横向留白时，子块按父块的内容区域限宽。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>*{--np-parent-inline-size:100%}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>*{--np-parent-inline-size:calc(100vw - var(--np-spacing-50) * 2)}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-parent-inline-size))}
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-parent-inline-size))}
+/* 全幅正文和嵌套约束组在自己的内容区域承接主题留白。 */
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
+:where(.np-twentytwentyfive.singular>:is(#main,.np-template-main)>main.is-layout-flow:not(.alignfull,.np-has-inline-padding))>.np-post-content.is-layout-constrained:where(:not(.alignfull,.alignwide,.np-has-inline-padding))>.alignfull{
+	--np-parent-padding-left:var(--np-tt5-root-padding-left);
+	--np-parent-padding-right:var(--np-tt5-root-padding-right);
+}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>:where(:not(.alignfull,.alignwide,.alignleft,.alignright)){max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),100%)}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),100%)}
 /* 表格的内容宽度不含 figure 内边距；横向可用宽度包含内边距。 */
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
-	--np-table-available:calc(var(--np-parent-inline-size) - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.np-block-table:where(:not(.alignfull,.alignleft,.alignright)){
+	--np-table-available:calc(100% - var(--np-table-padding-left,0px) - var(--np-table-padding-right,0px));
 	max-inline-size:min(var(--np-parent-content,var(--np-layout-content)),var(--np-table-available));
 }
-:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.alignfull .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
+:is(.np-post-content.alignfull.is-layout-constrained,.np-post-content.is-layout-constrained .alignfull.is-layout-constrained)>.np-block-table.alignwide{max-inline-size:min(var(--np-parent-wide,var(--np-layout-wide)),var(--np-table-available))}
 .post-password-form>:is(p,.post-password-form-invalid-password)+p{margin-block-start:var(--np-style-block-gap,1.2rem)}
 .post-password-form .wp-element-button{border:0;line-height:1.4}
 /* 对齐宽度的标题在弹性组中由布局控制，展开的页眉约束组补上全局留白。 */
 .np-twentytwentyfive .np-group.is-layout-flex>.np-post-title.alignwide{margin-inline:0}
-.np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained){padding-inline:var(--np-spacing-50)}
+.np-twentytwentyfive :is(.is-tt5-left-header,:is(.is-tt5-offset-header,.is-tt5-news-search-header)>.np-group.is-layout-constrained):where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){padding-left:var(--np-tt5-root-padding-left);padding-right:var(--np-tt5-root-padding-right)}
 .np-twentytwentyfive.error404>:is(#main,.np-template-main)>main.np-group,
 .np-twentytwentyfive>:is(#main,.np-template-main)>:is(.is-tt5-left-header,.is-tt5-offset-header)+main{margin-block-start:var(--np-style-block-gap,1.2rem)}
 /* 默认和纵向 404 的插图外不额外留白，列之间的距离由列间距控制。 */
@@ -741,6 +765,120 @@ main:where(.np-twentytwentyfive>:is(#main,.np-template-main)>.is-tt5-news-search
 	.np-twentytwentyfive .np-navigation>.np-navigation__list .np-navigation-submenu--interactive>.np-navigation__toggle[aria-expanded="true"]:not([hidden])+.np-navigation__submenu-list:not([hidden]){animation:tt5-navigation-fade-in 100ms linear}
 }
 @keyframes tt5-navigation-fade-in{from{opacity:0}to{opacity:1}}
+"""
+
+
+EDITOR_LAYOUT_CSS = """@property --npe-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --npe-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --npe-region-root-inset:clamp(30px,5cqw,50px);
+  --npe-root-padding:var(--npe-region-root-inset);
+  --npe-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--npe-root-padding)));
+  --npe-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--npe-root-padding)));
+  --npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px);
+  --npa-wp-canvas-content-width:var(--np-layout-content,645px);
+  --npa-wp-canvas-wide-width:var(--np-layout-wide,1340px);
+}
+/* 普通画布的根有留白，设计流的横向留白仍由区块承接。 */
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
+body:is(.npe-app__canvas>.npe-app__frame>*):not(:where(.npe-app--navigation-overlay *)){
+  padding-top:var(--np-layout-padding-top,0px);
+}
+body:is(.npe-app .npe-app__canvas>.npe-app__frame>*){
+  padding-bottom:var(--np-layout-padding-bottom,var(--npe-tt5-canvas-bottom,40cqh));
+}
+body:where(.is-region-stage>.npe-app__frame>*){--npe-tt5-canvas-bottom:0px}
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+  margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body:is(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+}
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull>.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 站点设计的流式根由约束组承接主题留白，并保留作者设置的内边距。 */
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+)>.alignfull{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 独立正文画布的全幅块跨过画布留白。约束组为内部正文重新承接留白。 */
+body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right))}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-left:var(--npe-tt5-root-padding-left);padding-right:var(--npe-tt5-root-padding-right)}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 显示模板时由模板区块承接根留白，正文画布跟随插槽的实际内边距。 */
+body.npe-template-context>.npe-doc>:is(.np-template-main,.alignfull):has(.npe-template-context__content){
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body.npe-template-context :is(
+	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
+body.npe-template-context :is(
+	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
+body.npe-template-context .npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.npe-canvas{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+body.npe-template-context .npe-template-context__content.is-layout-constrained>.npe-canvas>.npe-doc>.alignfull{
+	width:calc(100% + var(--np-parent-padding-left,0px) + var(--np-parent-padding-right,0px));
+	margin-left:calc(-1 * var(--np-parent-padding-left,0px))!important;
+	margin-right:calc(-1 * var(--np-parent-padding-right,0px))!important;
+}
+body.npe-template-context [data-npe-template-feature]:where(:not(:first-child,[class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"])){
+	margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));
+}
+/* 部件使用预览内容的布局，只有模板顶层的引用需要跨过画布留白。 */
+body.npe-template-context .npe-plugin[data-block="core/template-part"]:where(:not(.npe-template-context__content *)):has(>.npe-plugin__body>.npe-preview>.np-template-part){
+	padding:0;
+	border:0;
+	border-radius:0;
+	white-space:normal;
+}
+body.npe-template-context>.npe-doc>.npe-plugin[data-block="core/template-part"]:has(>.npe-plugin__body>.npe-preview>.np-template-part){
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+	max-width:none;
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body.npe-template-context .np-template-part:where(:not(.npe-template-context__content *))>.np-region>p:where(:not([class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"],[style*="margin:"])){
+	margin-block-start:1em;
+}
+body.npe-template-context .np-template-part:where(:not(.npe-template-context__content *))>.np-region>p:where(:not([class*="has-margin-bottom-"],[style*="margin-bottom:"],[style*="margin-block"],[style*="margin:"])){
+	margin-block-end:1em;
+}
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-flow>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
 """
 
 
@@ -794,9 +932,7 @@ def main():
     shared = fonts + BASE_CSS + upstream_css + fluid_titles
     write(output / "assets/main.css", "/* Generated from Twenty Twenty-Five 1.5; GPL-2.0-or-later. */\n" + shared + FRONT_CSS)
     # 由 EditorStylesPipeline/CssScope 统一重写选择器；不要手动再加 .npe-canvas。
-    editor_tokens = (
-        "body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);"
-        "--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}\n"
+    editor_tokens = EDITOR_LAYOUT_CSS + (
         ".npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}\n"
         ".npe-doc .np-block-table>figcaption{color:inherit}\n"
     )

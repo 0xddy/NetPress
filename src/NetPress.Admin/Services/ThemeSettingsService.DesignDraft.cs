@@ -79,8 +79,9 @@ public sealed partial class ThemeSettingsService
             var fonts = form[FontPatchField].ToString();
             var typography = form[TypographyPatchField].ToString();
             var fontSizes = form[FontSizePresetsField].ToString();
+            var layout = form[LayoutPatchField].ToString();
             if (background.Length == 0 && shadowPresets.Length == 0 && colors.Length == 0 && palette.Length == 0 &&
-                fonts.Length == 0 && typography.Length == 0 && fontSizes.Length == 0)
+                fonts.Length == 0 && typography.Length == 0 && fontSizes.Length == 0 && layout.Length == 0)
             {
                 return draft;
             }
@@ -105,6 +106,11 @@ public sealed partial class ThemeSettingsService
                 return null;
             if (typography.Length > 0 && !ApplyTypography(root, model, typography))
                 return null;
+            if (layout.Length > 0 && (JsonSerializer.Deserialize(layout, ThemeDesignDraftJsonContext.Default.BackgroundPatch) is not { } changedLayout ||
+                !ApplyLayout(root, changedLayout)))
+            {
+                return null;
+            }
             return draft with { Styles = root.Count == 0 ? null : JsonSerializer.Deserialize(root.ToJsonString(), ThemeSettingsJsonContext.Default.JsonElement) };
         }
         catch (JsonException)

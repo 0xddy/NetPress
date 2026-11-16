@@ -454,6 +454,65 @@ public sealed partial class SiteStyleToolsTests
         Assert.Equal("dashed", border.GetProperty("style").GetString());
     }
 
+    [Fact]
+    public async Task 站点布局使用同一草稿预览发布并独立重置边距()
+    {
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        using var imported = JsonDocument.Parse("""
+            {"settings":{"layout":{"contentSize":"clamp(30rem, 60vw, 46rem)"}},
+             "styles":{"spacing":{"padding":"17px"},"typography":{"lineHeight":"1.7"}}}
+            """);
+        await using (var scope = site.Site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IThemeSettingsStore>();
+            Assert.False((await store.SaveAsync(Theme, new ThemeSettings { Styles = imported.RootElement }, Ct)).Vetoed);
+        }
+
+        var editor = await site.GetAsync(DesignPath + "?section=layout", site.Admin, Ct);
+        var (token, headers) = DesignAntiforgery(editor);
+        using var document = new HtmlParser().ParseDocument(editor.Body);
+        var version = Assert.Single(document.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value")!;
+        Assert.Single(document.QuerySelectorAll("[data-np-theme-layout] input[name='styleLayoutPatch']"));
+        Assert.Empty(document.QuerySelectorAll("[name='token.layout.contentSize']"));
+
+        const string changes = """
+            {"wideSize":"70rem","padding.top":"22px","padding.right":"var(--np-spacing-40)","blockGap":"2.4rem"}
+            """;
+        var preview = await site.FormAsync(PreviewPath,
+            DesignFields(token, version, [("styleLayoutPatch", changes), ("target", "home")]), site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+        Assert.Contains("--np-layout-content:clamp(30rem, 60vw, 46rem)", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-layout-wide:70rem", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-layout-padding-top:22px", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-layout-padding-right:var(--np-spacing-40)", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-layout-padding-left:17px", preview.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-style-block-gap:2.4rem", preview.Body, StringComparison.Ordinal);
+
+        var invalid = await site.FormAsync(PreviewPath,
+            DesignFields(token, version, [("styleLayoutPatch", """{"padding.top":"20px; color:red"}"""), ("target", "home")]),
+            site.Admin, headers, Ct);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, invalid.StatusCode);
+        AssertSaved(await site.FormAsync(DesignPath,
+            DesignFields(token, version, [("styleLayoutPatch", changes)]), site.Admin, headers, Ct));
+
+        var updated = await site.GetAsync(DesignPath + "?section=layout", site.Admin, Ct);
+        using var updatedDocument = new HtmlParser().ParseDocument(updated.Body);
+        var updatedVersion = Assert.Single(updatedDocument.QuerySelectorAll("input[name='designVersion']")).GetAttribute("value")!;
+        AssertSaved(await site.FormAsync(DesignPath,
+            DesignFields(token, updatedVersion, [("styleLayoutPatch", """{"padding.top":"","blockGap":""}""")]), site.Admin, headers, Ct));
+        await using var restoredScope = site.Site.CreateScope();
+        var saved = await restoredScope.ServiceProvider.GetRequiredService<IThemeSettingsStore>().GetAsync(Theme, Ct);
+        var styles = saved.Styles!.Value.GetProperty("styles");
+        var spacing = styles.GetProperty("spacing");
+        var padding = spacing.GetProperty("padding");
+        Assert.False(padding.TryGetProperty("top", out _));
+        Assert.False(spacing.TryGetProperty("blockGap", out _));
+        Assert.Equal("17px", padding.GetProperty("bottom").GetString());
+        Assert.Equal("var(--np-spacing-40)", padding.GetProperty("right").GetString());
+        Assert.Equal("1.7", styles.GetProperty("typography").GetProperty("lineHeight").GetString());
+    }
+
     private static (string Token, Dictionary<string, string> Headers) DesignAntiforgery(TestResponse page)
     {
         var token = TokenPattern().Match(page.Body).Groups[1].Value;

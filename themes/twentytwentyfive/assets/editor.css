@@ -53,10 +53,18 @@ body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
 .np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
 .np-post-content>.alignfull{max-width:none}
-body{--np-parent-padding-left:var(--np-spacing-50);--np-parent-padding-right:var(--np-spacing-50)}
+/* 在根解析相对长度，子块外扩使用同一组实际留白。 */
+@property --np-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --np-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --np-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--np-spacing-50)));
+  --np-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--np-spacing-50)));
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
+}
 :where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
 :is(#main,.np-template-main){margin-block-start:0}
-:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-spacing-50) * 2);max-width:none;margin-inline:calc(var(--np-spacing-50) * -1)}
+:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));max-width:none;margin-left:calc(-1 * var(--np-tt5-root-padding-left));margin-right:calc(-1 * var(--np-tt5-root-padding-right))}
 .np-post-date{opacity:1}
 .np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
 .np-block-table{box-sizing:content-box}
@@ -108,47 +116,84 @@ h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
 .is-tt5-fluid-bio-title{font-size:clamp(8.042rem,8.042rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 21.895),22rem)}
 a{text-decoration-thickness: 1px !important;
 	text-underline-offset: .1em;}
-body{--npe-region-root-inset:clamp(30px,5cqw,50px);--npe-root-padding:var(--npe-region-root-inset);--npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px)}
+@property --npe-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --npe-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --npe-region-root-inset:clamp(30px,5cqw,50px);
+  --npe-root-padding:var(--npe-region-root-inset);
+  --npe-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--npe-root-padding)));
+  --npe-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--npe-root-padding)));
+  --npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px);
+  --npa-wp-canvas-content-width:var(--np-layout-content,645px);
+  --npa-wp-canvas-wide-width:var(--np-layout-wide,1340px);
+}
+/* 普通画布的根有留白，设计流的横向留白仍由区块承接。 */
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
+body:is(.npe-app__canvas>.npe-app__frame>*):not(:where(.npe-app--navigation-overlay *)){
+  padding-top:var(--np-layout-padding-top,0px);
+}
+body:is(.npe-app .npe-app__canvas>.npe-app__frame>*){
+  padding-bottom:var(--np-layout-padding-bottom,var(--npe-tt5-canvas-bottom,40cqh));
+}
+body:where(.is-region-stage>.npe-app__frame>*){--npe-tt5-canvas-bottom:0px}
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+  margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body:is(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+}
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull>.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
 /* 站点设计的流式根由约束组承接主题留白，并保留作者设置的内边距。 */
 :where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
 	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
 	.is-layout-constrained *,[data-template-part-inline] *
 ){
-	padding-inline:var(--npe-region-root-inset);
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
 }
 :where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
 	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
 	.is-layout-constrained *,[data-template-part-inline] *
 )>.alignfull{
-	--np-parent-padding-left:var(--npe-region-root-inset);
-	--np-parent-padding-right:var(--npe-region-root-inset);
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
 }
 /* 独立正文画布的全幅块跨过画布留白。约束组为内部正文重新承接留白。 */
-body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + 2 * var(--npe-root-padding))}
-body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-inline:var(--npe-root-padding)}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right))}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-left:var(--npe-tt5-root-padding-left);padding-right:var(--npe-tt5-root-padding-right)}
 body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull{
-	--np-parent-padding-left:var(--npe-root-padding);
-	--np-parent-padding-right:var(--npe-root-padding);
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
 }
 /* 显示模板时由模板区块承接根留白，正文画布跟随插槽的实际内边距。 */
 body.npe-template-context>.npe-doc>:is(.np-template-main,.alignfull):has(.npe-template-context__content){
-	width:calc(100% + 2 * var(--npe-root-padding));
-	margin-inline:calc(-1 * var(--npe-root-padding))!important;
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
 }
 body.npe-template-context :is(
 	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
 	.npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *),
 	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
 ):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){
-	padding-inline:var(--npe-root-padding);
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
 }
 body.npe-template-context :is(
 	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
 	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
 ):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
 body.npe-template-context .npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.npe-canvas{
-	--np-parent-padding-left:var(--npe-root-padding);
-	--np-parent-padding-right:var(--npe-root-padding);
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
 }
 body.npe-template-context .npe-template-context__content.is-layout-constrained>.npe-canvas>.npe-doc>.alignfull{
 	width:calc(100% + var(--np-parent-padding-left,0px) + var(--np-parent-padding-right,0px));
@@ -166,9 +211,10 @@ body.npe-template-context .npe-plugin[data-block="core/template-part"]:where(:no
 	white-space:normal;
 }
 body.npe-template-context>.npe-doc>.npe-plugin[data-block="core/template-part"]:has(>.npe-plugin__body>.npe-preview>.np-template-part){
-	width:calc(100% + 2 * var(--npe-root-padding));
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
 	max-width:none;
-	margin-inline:calc(-1 * var(--npe-root-padding))!important;
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
 }
 body.npe-template-context .np-template-part:where(:not(.npe-template-context__content *))>.np-region>p:where(:not([class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"],[style*="margin:"])){
 	margin-block-start:1em;
@@ -178,7 +224,8 @@ body.npe-template-context .np-template-part:where(:not(.npe-template-context__co
 }
 body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
 body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-flow>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
-	padding-inline:var(--npe-root-padding);
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
 }
 body.npe-template-context .np-template-part .np-site-logo--empty-preview{display:block}
 body.npe-template-context .np-template-part .np-site-logo__preview-placeholder{

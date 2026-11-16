@@ -6,6 +6,7 @@ import { initBlockSpecimen } from "./theme-design-block-specimen";
 import { initThemeElements } from "./theme-design-elements";
 import { initThemeFontSizes } from "./theme-design-font-sizes";
 import { initThemeFonts } from "./theme-design-fonts";
+import { initThemeLayout } from "./theme-design-layout";
 import { initThemeShadows } from "./theme-design-shadows";
 import { initThemeTypography } from "./theme-design-typography";
 import { initStyleOutline } from "./site-style-outline";
@@ -21,7 +22,7 @@ const REVISION_CHOICE = `${REVISION_OPTION}, button[data-np-theme-revision-draft
 const RESET = "styleReset";
 const PATCH_FIELDS = [
   "styleBlockPatch", "styleBackgroundPatch", "styleShadowPresets", "styleElementColorPatch", "stylePalettePatch",
-  "styleFontPatch", "styleTypographyPatch", "styleFontSizePresets", RESET,
+  "styleFontPatch", "styleTypographyPatch", "styleFontSizePresets", "styleLayoutPatch", RESET,
 ] as const;
 const METADATA = new Set(["_handler", "__RequestVerificationToken", "theme", "designTab", "designVersion", "styleSection", "styleDetail", "stylePreview", "target"]);
 const PREVIEW_DELAY = 250;
@@ -239,6 +240,7 @@ class Workspace {
     initThemeElements(this.form);
     initThemeFonts(this.form);
     initThemeFontSizes(this.form);
+    initThemeLayout(this.form);
     initThemeTypography(this.form, this.listeners.signal);
     if (this.session?.draft) this.syncColorInputs();
     this.syncStyles();

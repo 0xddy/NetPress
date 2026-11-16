@@ -1,0 +1,49 @@
+<section class="pg-style__dimensions" data-np-theme-layout aria-labelledby="np-style-dimensions"
+         data-theme-settings="@Model.Theme.Settings?.GetRawText()" data-theme-styles="@Model.Theme.Styles?.GetRawText()"
+         data-parent-settings="@Model.Parent?.Settings?.GetRawText()" data-parent-styles="@Model.Parent?.Styles?.GetRawText()"
+         data-default-content-size="@DefaultWidth("contentSize")" data-default-wide-size="@DefaultWidth("wideSize")"
+         data-fallback-padding="@(IsTwentyTwentyFive ? "var(--np-spacing-50)" : "")">
+  <input type="hidden" name="@ThemeSettingsService.LayoutPatchField" value="@Patch" />
+  <div class="pg-style__dimensions-head">
+    <h4 id="np-style-dimensions">@T["DimensionsPanel.Title"].Value</h4>
+    <button type="button" id="np-style-layout-tools" class="np-btn pg-block-controls__icon" data-np-layout-options
+            aria-haspopup="menu" aria-expanded="false" aria-controls="np-style-layout-tools-menu"
+            aria-label="@T["DimensionsPanel.DimensionsOptions"].Value"><NpIcon Name="more" Size="18" /></button>
+    <div id="np-style-layout-tools-menu" class="pg-block-controls__popover pg-style__dimensions-menu" data-np-layout-menu
+         popover="auto" tabindex="-1" data-np-anchor="np-style-layout-tools" data-np-align="end"
+         role="menu" aria-labelledby="np-style-layout-tools">
+      @foreach (var (key, label) in ResetGroups)
+      {
+        <button type="button" role="menuitem" data-np-layout-reset="@key" disabled aria-disabled="true">
+          @T["DimensionsPanel.Reset", T[label].Value].Value
+        </button>
+      }
+      <button type="button" role="menuitem" data-np-layout-reset="all" disabled aria-disabled="true">
+        @T["ThemeDesignElements.ResetAll"].Value
+      </button>
+    </div>
+  </div>
+  <p class="pg-style__dimensions-description">@T["LayoutPanel.CustomizeTheWidthForAllElementsThatAreAssignedTo"].Value</p>
+  <ThemeDesignBlockDimensions SiteLayout="true" />
+</section>
+
+@code {
+    private static readonly (string Key, string Label)[] ResetGroups =
+    [
+        ("contentSize", "LayoutPanel.ContentWidth"), ("wideSize", "LayoutPanel.WideWidth"),
+        ("padding", "Announce.Padding"), ("blockGap", "DimensionsPanel.BlockSpacing"),
+    ];
+
+    /// <summary>当前主题、父主题和布局宽度默认值。</summary>
+    [Parameter, EditorRequired]
+    public ThemeSettingsModel Model { get; set; } = null!;
+
+    /// <summary>表单验证失败时重新显示的布局草稿。</summary>
+    [Parameter]
+    public string Patch { get; set; } = "";
+
+    private bool IsTwentyTwentyFive => Model.Theme.Id == "twentytwentyfive" || Model.Parent?.Id == "twentytwentyfive";
+
+    private string DefaultWidth(string property) => Model.Tokens.SelectMany(static group => group.Tokens)
+        .FirstOrDefault(token => token.Name == "token.layout." + property)?.ThemeValue ?? "";
+}
