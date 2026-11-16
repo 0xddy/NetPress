@@ -56,49 +56,65 @@
   </div>
   <section class="pg-design__field" aria-labelledby="np-style-bg-image-label">
     <span id="np-style-bg-image-label">@T["Background.Image"].Value</span>
-    <div class="np-media-field np-media-field--wide">
-      <span class="np-media-field__thumb np-media-field__thumb--wide" data-np-bg-image-thumb hidden></span>
-      <span class="np-media-field__body">
+    <div class="pg-background__image-row">
+      <button type="button" class="np-btn np-btn--sm" data-np-bg-pick data-title="@T["Background.Image"].Value" aria-haspopup="dialog">@T["MediaControl.Select"].Value</button>
+      <button type="button" class="np-btn pg-background__image-toggle" id="np-style-bg-image-toggle"
+              data-np-bg-options-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="np-style-bg-image-options" hidden>
+        <span class="np-media-field__thumb" data-np-bg-image-thumb></span>
         <span class="np-media-field__name" data-np-bg-image-name></span>
-        <span class="np-row">
-          <button type="button" class="np-btn np-btn--sm" data-np-bg-pick data-select="@T["MediaControl.Select"].Value"
-                  data-replace="@T["MediaControl.Replace"].Value" data-title="@T["Background.Image"].Value" aria-haspopup="dialog">@T["MediaControl.Select"].Value</button>
-          <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-bg-clear="media" hidden>@T["MediaControl.Remove"].Value</button>
-        </span>
-      </span>
+        <NpIcon Name="chevron-down" Size="16" />
+      </button>
+      <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-bg-clear="media"
+              aria-label="@T["MediaControl.Remove"].Value" title="@T["MediaControl.Remove"].Value" hidden><span aria-hidden="true">×</span></button>
     </div>
-    <div class="pg-design__field" data-np-bg-image-options hidden>
-      <label for="np-style-bg-size">@T["Background.Size"].Value</label>
-      <select id="np-style-bg-size" class="np-select" data-np-bg-field="backgroundSize">
-        <option value="">@T["Common.Default"].Value</option>
-        <option value="cover">@T["BackgroundImage.Cover"].Value</option>
-        <option value="contain">@T["BackgroundImage.Contain"].Value</option>
-        <option value="auto">@T["ImageDimensions.Auto"].Value</option>
-        <option value="custom">@T["ColorRow.Custom"].Value</option>
-      </select>
-      <div class="pg-design__field" data-np-bg-width hidden>
-        <label for="np-style-bg-width">@T["BackgroundImage.Width"].Value</label>
-        <input id="np-style-bg-width" type="text" class="np-input" placeholder="200px" maxlength="64" data-np-bg-field="backgroundWidth" />
+    <div class="pg-background__image-options pg-design__field" id="np-style-bg-image-options" data-np-bg-image-options
+         popover="manual" data-np-anchor="np-style-bg-image-toggle" role="dialog" aria-label="@T["BackgroundImage.Options"].Value">
+      <button type="button" class="np-btn np-btn--sm" data-np-bg-replace aria-haspopup="dialog">@T["MediaControl.Replace"].Value</button>
+      <div class="pg-design__field" role="group" aria-labelledby="np-style-bg-focal-label">
+        <span id="np-style-bg-focal-label">@T["BackgroundImage.FocalPoint"].Value</span>
+        <button type="button" class="pg-background__focal" data-np-bg-focal aria-labelledby="np-style-bg-focal-label"
+                aria-describedby="np-style-bg-focal-description" hidden>
+          <img data-np-bg-focal-image alt="" draggable="false" />
+          <span class="pg-background__marker" aria-hidden="true"></span>
+        </button>
+        <span id="np-style-bg-focal-description" class="np-sr" data-np-bg-focal-description
+              data-left="@T["BackgroundImage.FocalLeft"].Value" data-top="@T["BackgroundImage.FocalTop"].Value"></span>
+        <div class="pg-background__coordinates">
+          <label for="np-style-bg-left">@T["BackgroundImage.FocalLeft"].Value (%)
+            <input id="np-style-bg-left" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionLeft" />
+          </label>
+          <label for="np-style-bg-top">@T["BackgroundImage.FocalTop"].Value (%)
+            <input id="np-style-bg-top" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionTop" />
+          </label>
+        </div>
+        <button type="button" class="np-btn np-btn--sm pg-background__reset-focal" data-np-bg-clear="backgroundPosition">@T["Common.Reset"].Value</button>
       </div>
-      <div class="pg-design__field" role="group" aria-label="@T["Group.Position"].Value">
-        <label for="np-style-bg-left">@T["BackgroundImage.FocalLeft"].Value (%)</label>
-        <input id="np-style-bg-left" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionLeft" />
-        <label for="np-style-bg-top">@T["BackgroundImage.FocalTop"].Value (%)</label>
-        <input id="np-style-bg-top" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionTop" />
-        <div><button type="button" class="np-btn np-btn--sm" data-np-bg-clear="backgroundPosition">@T["Common.Reset"].Value</button></div>
+      <label class="pg-background__check">
+        <input type="checkbox" data-np-bg-fixed-toggle /> @T["BackgroundImage.Fixed"].Value
+      </label>
+      <div class="pg-design__field" role="group" aria-labelledby="np-style-bg-size-label">
+        <span id="np-style-bg-size-label">@T["Background.Size"].Value</span>
+        <div class="pg-background__sizes">
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="cover">@T["BackgroundImage.Cover"].Value</button>
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="contain">@T["BackgroundImage.Contain"].Value</button>
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="tile">@T["BackgroundImage.Tile"].Value</button>
+        </div>
       </div>
-      <label for="np-style-bg-repeat">@T["BackgroundImage.Repeat"].Value</label>
-      <select id="np-style-bg-repeat" class="np-select" data-np-bg-field="backgroundRepeat">
-        <option value="">@T["Common.Default"].Value</option>
-        <option value="repeat">@T["BackgroundImage.Repeat"].Value</option>
-        <option value="no-repeat">@T["ThemeDesign.BackgroundNoRepeat"].Value</option>
-      </select>
-      <label for="np-style-bg-attachment">@T["BackgroundImage.Fixed"].Value</label>
-      <select id="np-style-bg-attachment" class="np-select" data-np-bg-field="backgroundAttachment">
-        <option value="">@T["Common.Default"].Value</option>
-        <option value="fixed">@T["BackgroundImage.Fixed"].Value</option>
-        <option value="scroll">@T["ThemeDesign.BackgroundScroll"].Value</option>
-      </select>
+      <div class="pg-background__tile">
+        <label for="np-style-bg-width">@T["BackgroundImage.Width"].Value
+          <input id="np-style-bg-width" type="number" class="np-input" min="0" step="any"
+                 placeholder="@T["ImageDimensions.Auto"].Value" data-np-bg-field="backgroundWidth" />
+        </label>
+        <select class="np-select" aria-label="@T["BackgroundImage.WidthUnit"].Value" data-np-bg-field="backgroundWidthUnit">
+          @foreach (var unit in new[] { "px", "%", "em", "rem", "vw", "vh" })
+          {
+            <option value="@unit">@unit</option>
+          }
+        </select>
+        <label class="pg-background__check">
+          <input type="checkbox" data-np-bg-repeat-toggle /> @T["BackgroundImage.Repeat"].Value
+        </label>
+      </div>
     </div>
   </section>
 </div>

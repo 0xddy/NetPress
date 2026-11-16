@@ -20823,6 +20823,9 @@ msgstr "图片具有固定宽度。"
 msgid "BackgroundImage.Width"
 msgstr "背景图片宽度"
 
+msgid "BackgroundImage.WidthUnit"
+msgstr "背景图片宽度单位"
+
 #: client/editor/src/inspector/BackgroundImageRow.tsx
 msgid "BackgroundImage.Repeat"
 msgstr "重复"
@@ -27250,14 +27253,6 @@ msgstr "元素样式"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
 msgid "ThemeDesign.Background"
 msgstr "背景"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:92
-msgid "ThemeDesign.BackgroundNoRepeat"
-msgstr "不重复"
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:98
-msgid "ThemeDesign.BackgroundScroll"
-msgstr "随页面滚动"
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:181
 msgid "ThemeDesign.BlockAuto"

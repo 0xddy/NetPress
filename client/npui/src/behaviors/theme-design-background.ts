@@ -1,15 +1,19 @@
 import { pickMedia } from "./media-picker";
+import { initBackgroundFocal, type BackgroundPoint } from "./theme-background-focal";
 import { initGradientAngle } from "./theme-gradient-angle";
 import { gradientAngle, gradientWithDirection, initGradientTrack, parseGradient } from "./theme-gradient-track";
 
 type Key = "color" | "gradient" | "media" | "backgroundSize" | "backgroundPosition" | "backgroundRepeat" | "backgroundAttachment";
 type Patch = Partial<Record<Key, string>>;
 type Control = HTMLInputElement | HTMLSelectElement;
-type Image = { id: string; url: string; title: string };
+type Image = { id: string; url: string; title: string; thumb?: string | undefined };
+type SizeMode = "cover" | "contain" | "tile";
 
 const IMAGE_KEYS = ["backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundAttachment"] as const;
 const KEYS: readonly Key[] = ["color", "gradient", "media", ...IMAGE_KEYS];
-const SIZE = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:px|%|em|rem|vw|vh))$/;
+const WIDTH = /^(\d+(?:\.\d+)?|\.\d+)(px|%|em|rem|vw|vh)$/;
+const TILE_POSITION = "50% 0";
+const IMAGE_NUMBERS = ["backgroundWidth", "positionLeft", "positionTop"];
 const DEFAULT_GRADIENT = "linear-gradient(135deg,#ffceec 0%,#9896f0 100%)";
 const initialized = new WeakSet<HTMLElement>();
 
@@ -25,6 +29,19 @@ export function initThemeBackground(form: HTMLFormElement): void {
   const images = new Map<string, Image>();
   const frame = form.querySelector<HTMLIFrameElement>("iframe[data-np-theme-frame]");
   const picker = panel.querySelector<HTMLButtonElement>("[data-np-bg-pick]");
+  const options = panel.querySelector<HTMLElement>("[data-np-bg-image-options]");
+  const optionsToggle = panel.querySelector<HTMLButtonElement>("[data-np-bg-options-toggle]");
+  const widthUnit = panel.querySelector<HTMLSelectElement>('[data-np-bg-field="backgroundWidthUnit"]');
+  const repeat = panel.querySelector<HTMLInputElement>("[data-np-bg-repeat-toggle]");
+  const fixed = panel.querySelector<HTMLInputElement>("[data-np-bg-fixed-toggle]");
+  const sizes = [...panel.querySelectorAll<HTMLButtonElement>("[data-np-bg-size-mode]")];
+  const focalButton = panel.querySelector<HTMLButtonElement>("[data-np-bg-focal]");
+  const focalImage = panel.querySelector<HTMLImageElement>("[data-np-bg-focal-image]");
+  const focalDescription = panel.querySelector<HTMLElement>("[data-np-bg-focal-description]");
+  const focal = focalButton && focalDescription ? initBackgroundFocal(focalButton, focalDescription, {
+    preview: previewPosition,
+    commit: (point) => commit({ backgroundPosition: pointCss(point) }),
+  }) : undefined;
   const swatches = [...panel.querySelectorAll<HTMLButtonElement>("[data-np-bg-color]")];
   const sample = panel.querySelector<HTMLElement>("[data-np-bg-gradient-sample]");
   const track = initGradientTrack(panel.querySelector<HTMLElement>("[data-np-gradient-track]")!, {
@@ -46,6 +63,9 @@ export function initThemeBackground(form: HTMLFormElement): void {
   let gradientPresets = new Map<string, string>();
   let gradientSource: string | undefined;
   let lastLinearAngle = 135;
+  let livePoint: BackgroundPoint | undefined;
+  let painted: { body: HTMLElement; value: string; priority: string } | undefined;
+  let pendingNumber: HTMLInputElement | undefined;
 
   function field(name: string): Control | null {
     return panel.querySelector<Control>(`[data-np-bg-field="${name}"]`);
@@ -57,7 +77,7 @@ export function initThemeBackground(form: HTMLFormElement): void {
 
   function set(name: string, value: string): void {
     const control = field(name);
-    if (control) control.value = value;
+    if (control && control !== pendingNumber) control.value = value;
   }
 
   function current(): Patch {
@@ -78,6 +98,26 @@ export function initThemeBackground(form: HTMLFormElement): void {
     hidden.value = serialized;
     render();
     if (changed) hidden.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function restorePosition(): void {
+    if (!painted) return;
+    painted.body.style.setProperty("background-position", painted.value, painted.priority);
+    painted = undefined;
+  }
+
+  function previewPosition(point: BackgroundPoint | undefined): void {
+    livePoint = point;
+    const body = point ? frame?.contentDocument?.body : undefined;
+    if (body !== painted?.body) restorePosition();
+    if (point && body) {
+      painted ??= { body, value: body.style.getPropertyValue("background-position"),
+        priority: body.style.getPropertyPriority("background-position") };
+      body.style.setProperty("background-position", pointCss(point), "important");
+    }
+    const position = point ?? backgroundPoint(current().backgroundPosition);
+    set("positionLeft", String(position.x));
+    set("positionTop", String(position.y));
   }
 
   function commitGradient(gradient: string): void {
@@ -144,30 +184,45 @@ export function initThemeBackground(form: HTMLFormElement): void {
     const url = safeImageUrl(image?.url);
     if (thumb) {
       const existing = thumb.querySelector("img");
-      if (url && existing?.getAttribute("src") !== url) {
+      const src = safeImageUrl(image?.thumb) || url;
+      if (src && existing?.getAttribute("src") !== src) {
         const img = document.createElement("img");
         img.alt = "";
-        img.src = url;
+        img.src = src;
         thumb.replaceChildren(img);
-      } else if (!url) thumb.replaceChildren();
-      thumb.hidden = !url;
+      } else if (!src) thumb.replaceChildren();
     }
     const title = panel.querySelector<HTMLElement>("[data-np-bg-image-name]");
     if (title) title.textContent = image?.title || image?.url || "";
-    if (picker) picker.textContent = picker.dataset[image ? "replace" : "select"] ?? "";
-    show('[data-np-bg-clear="media"]', Boolean(image));
-    show("[data-np-bg-image-options]", Boolean(image));
+    if (picker) picker.hidden = Boolean(url);
+    if (optionsToggle) optionsToggle.hidden = !url;
+    show('[data-np-bg-clear="media"]', Boolean(url));
+    if (!url) setImageOptions(false);
+    if (focalButton) focalButton.hidden = !url;
+    if (focalImage && (focalImage.getAttribute("src") ?? "") !== url) {
+      focal?.cancel();
+      if (url) focalImage.src = url;
+      else focalImage.removeAttribute("src");
+    }
+    focal?.setPoint(backgroundPoint(values.backgroundPosition));
+    previewPosition(livePoint);
 
-    const size = values.backgroundSize || "";
-    const customSize = SIZE.test(size);
-    set("backgroundSize", customSize ? "custom" : size);
-    set("backgroundWidth", customSize ? size : "");
-    show("[data-np-bg-width]", customSize);
-    const [left = "", top = ""] = values.backgroundPosition?.split(" ") ?? [];
-    set("positionLeft", String(position(left) ?? ""));
-    set("positionTop", String(position(top) ?? ""));
-    set("backgroundRepeat", values.backgroundRepeat || "");
-    set("backgroundAttachment", values.backgroundAttachment || "");
+    const size = values.backgroundSize ?? "";
+    const mode = sizeMode(size);
+    const width = WIDTH.exec(size);
+    set("backgroundWidth", width?.[1] ?? (size === "0" ? "0" : ""));
+    if (widthUnit) {
+      if (width?.[2]) widthUnit.value = width[2];
+      widthUnit.disabled = mode !== "tile";
+    }
+    const input = field("backgroundWidth");
+    if (input) input.disabled = mode !== "tile";
+    for (const button of sizes) button.setAttribute("aria-pressed", String(button.dataset["npBgSizeMode"] === mode));
+    if (repeat) {
+      repeat.disabled = mode === "cover";
+      repeat.checked = values.backgroundRepeat === "repeat" || !values.backgroundRepeat && mode === "tile";
+    }
+    if (fixed) fixed.checked = values.backgroundAttachment === "fixed";
   }
 
   function gradientValue(value: string): string {
@@ -222,12 +277,19 @@ export function initThemeBackground(form: HTMLFormElement): void {
 
   // 临时控件不会交给表单离开提示；只有已写入的草稿会标记为未保存。
   panel.addEventListener("input", (event) => {
-    if (event.target instanceof Element && event.target.hasAttribute("data-np-bg-field")) event.stopPropagation();
+    const target = event.target;
+    if (!(target instanceof Element) || !target.hasAttribute("data-np-bg-field")) return;
+    event.stopPropagation();
+    if (target instanceof HTMLInputElement && IMAGE_NUMBERS.includes(target.dataset["npBgField"] ?? "")) pendingNumber = target;
+  });
+  panel.addEventListener("focusout", (event) => {
+    if (event.target === pendingNumber) pendingNumber = undefined;
   });
 
   panel.addEventListener("change", (event) => {
     const control = event.target;
     if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement)) return;
+    if (control === pendingNumber) pendingNumber = undefined;
     const name = control.dataset["npBgField"];
     if (!name) return;
     const value = control.value;
@@ -254,32 +316,27 @@ export function initThemeBackground(form: HTMLFormElement): void {
         if (control.validity.valid && value) commitAngle(Number(value));
         else restoreAngleInput();
         break;
-      case "backgroundSize":
-        if (value === "custom") {
-          const size = current().backgroundSize || "";
-          commit({ backgroundSize: SIZE.test(size) ? size : "100%" });
-          field("backgroundWidth")?.focus();
-        } else commit({ backgroundSize: value });
-        break;
       case "backgroundWidth":
-        if (SIZE.test(value.trim())) commit({ backgroundSize: value.trim() });
+      case "backgroundWidthUnit": {
+        const width = field("backgroundWidth");
+        const specified = `${width?.value ?? ""}${widthUnit?.value ?? ""}`;
+        if (!width?.value && width?.validity.valid) commit({ backgroundSize: "auto" });
+        else if (width?.validity.valid && specified.length <= 64 && WIDTH.test(specified)) commit({ backgroundSize: specified });
         else render();
         break;
+      }
       case "positionLeft":
       case "positionTop": {
         if (!control.validity.valid) {
           render();
           return;
         }
-        const left = field("positionLeft")?.value || "";
-        const top = field("positionTop")?.value || "";
-        commit({ backgroundPosition: left || top ? `${decimalText(Number(left))}% ${decimalText(Number(top))}%` : "" });
+        const point = backgroundPoint(current().backgroundPosition);
+        const axis = name === "positionLeft" ? "x" : "y";
+        if (value) point[axis] = Number(value);
+        commit({ backgroundPosition: pointCss(point) });
         break;
       }
-      case "backgroundRepeat":
-      case "backgroundAttachment":
-        commit({ [name]: value });
-        break;
     }
   });
 
@@ -293,6 +350,12 @@ export function initThemeBackground(form: HTMLFormElement): void {
     if (!button) return;
     const color = button.dataset["npBgColor"];
     if (color) commit({ color, ...(current().gradient ? { gradient: "" } : {}) });
+    const mode = button.dataset["npBgSizeMode"] as SizeMode | undefined;
+    if (mode && mode !== sizeMode(current().backgroundSize ?? "")) {
+      commit({ backgroundSize: mode === "tile" ? "auto" : mode,
+        backgroundPosition: mode === "tile" && current().media ? TILE_POSITION : "",
+        backgroundRepeat: mode === "contain" ? "no-repeat" : "" });
+    }
     const reset = button.dataset["npBgClear"];
     if (reset === "color" || reset === "backgroundPosition" || reset === "media") {
       commit(reset === "media" ? removeImage() : { [reset]: "" });
@@ -300,22 +363,65 @@ export function initThemeBackground(form: HTMLFormElement): void {
     }
   });
 
-  picker?.addEventListener("click", () => {
-    void pickMedia({ mime: "image/", title: picker.dataset["title"] }).then((selected) => {
+  const doc = panel.ownerDocument;
+
+  function outsideOptions(event: PointerEvent): void {
+    const path = event.composedPath();
+    if (options && !path.includes(options) && optionsToggle && !path.includes(optionsToggle)) setImageOptions(false);
+  }
+
+  function setImageOptions(open: boolean, focus = false): void {
+    if (!options || !optionsToggle || options.matches(":popover-open") === open) return;
+    optionsToggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      options.showPopover();
+      doc.addEventListener("pointerdown", outsideOptions, true);
+      focalButton?.focus({ preventScroll: true });
+    } else {
+      focal?.cancel();
+      doc.removeEventListener("pointerdown", outsideOptions, true);
+      options.hidePopover();
+      if (focus) (optionsToggle.hidden ? picker : optionsToggle)?.focus({ preventScroll: true });
+    }
+  }
+
+  function chooseImage(): void {
+    setImageOptions(false, true);
+    void pickMedia({ mime: "image/", title: picker?.dataset["title"] }).then((selected) => {
       const image = selected?.[0];
       if (!image || !panel.isConnected) return;
       const id = String(image.id);
-      images.set(id, { id, url: image.thumbUrl || image.url, title: image.title });
+      images.set(id, { id, url: image.url, thumb: image.thumbUrl, title: image.title });
       const values = current();
       const changes: Patch = { media: id };
       if (!hasImage()) {
-        if (!values.backgroundSize) changes.backgroundSize = "cover";
-        if (!values.backgroundPosition) changes.backgroundPosition = "center center";
-        if (!values.backgroundRepeat) changes.backgroundRepeat = "no-repeat";
+        if (!values.backgroundSize) changes.backgroundSize = "auto";
+        if (!values.backgroundPosition && sizeMode(values.backgroundSize ?? "") === "tile") changes.backgroundPosition = TILE_POSITION;
       }
       commit(changes);
+      optionsToggle?.focus({ preventScroll: true });
     });
+  }
+
+  optionsToggle?.addEventListener("click", () => setImageOptions(!options?.matches(":popover-open"), true));
+  options?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setImageOptions(false, true);
   });
+  picker?.addEventListener("click", chooseImage);
+  panel.querySelector("[data-np-bg-replace]")?.addEventListener("click", chooseImage);
+  repeat?.addEventListener("change", () => commit({ backgroundRepeat: repeat.checked ? "repeat" : "no-repeat" }));
+  fixed?.addEventListener("change", () => commit({ backgroundAttachment: fixed.checked ? "fixed" : "scroll" }));
+  const section = panel.closest("details");
+  if (section) {
+    const visibility = new MutationObserver(() => {
+      if (section.hidden || !section.open || form.classList.contains("is-style-preview")) setImageOptions(false);
+    });
+    visibility.observe(section, { attributes: true, attributeFilter: ["open", "hidden"] });
+    visibility.observe(form, { attributes: true, attributeFilter: ["class"] });
+  }
 
   frame?.addEventListener("load", render);
   render();
@@ -396,10 +502,26 @@ function decimalText(value: number): string {
   return value.toFixed(6).replace(/\.?0+$/, "");
 }
 
+function sizeMode(value: string): SizeMode {
+  return value === "cover" || value === "contain" ? value : "tile";
+}
+
+function backgroundPoint(value: string | undefined): BackgroundPoint {
+  const [left = "", top = ""] = value?.split(" ") ?? [];
+  return { x: position(left) ?? 50, y: position(top) ?? 50 };
+}
+
+function pointCss({ x, y }: BackgroundPoint): string {
+  return `${decimalText(x)}% ${decimalText(y)}%`;
+}
+
 function position(value: string): number | undefined {
   if (value === "left" || value === "top" || value === "0") return 0;
   if (value === "center") return 50;
   if (value === "right" || value === "bottom") return 100;
-  if (value.endsWith("%")) return Number(value.slice(0, -1));
+  if (value.endsWith("%")) {
+    const number = Number(value.slice(0, -1));
+    if (Number.isFinite(number) && number >= 0 && number <= 100) return number;
+  }
   return undefined;
 }
