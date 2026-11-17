@@ -31,6 +31,42 @@ public sealed partial class SiteStyleToolsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 站点标识和样式的混合预览仅作用于已授权的当前请求()
+    {
+        var themes = Path.Combine(RepositoryRoot(), "themes");
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], themes, Theme, Ct);
+        var page = await site.GetAsync(DesignPath, site.Admin, Ct);
+        var (token, headers) = DesignAntiforgery(page);
+        const string identityPath = "/_np/site-identity-preview";
+        const string title = "Unpublished W234 title";
+        (string Name, string Value)[] style = [("variation", "global-01-evening"), ("stylePresetPatch", """{"full":"1"}""")];
+        var identity = DesignFields(token, "0", [.. style, ("name", title), ("description", "Unpublished tagline"), ("logoId", "0"), ("iconId", "0")]);
+        var styles = DesignFields(token, "0", [.. style, ("target", "home"), ("identity.name", title),
+            ("identity.description", "Unpublished tagline"), ("identity.logoId", "0"), ("identity.iconId", "0")]);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await site.FormAsync(identityPath, identity, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(PreviewPath, styles, site.Author, headers, Ct)).StatusCode);
+        var wrongTheme = identity.Select(static field => field.Key == "theme" ? new("theme", "inactive") : field);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await site.FormAsync(identityPath, wrongTheme, site.Admin, headers, Ct)).StatusCode);
+
+        AssertPreview(await site.FormAsync(identityPath, identity, site.Admin, headers, Ct));
+        AssertPreview(await site.FormAsync(PreviewPath, styles, site.Admin, headers, Ct));
+
+        var visitor = await site.GetAsync("/", cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, visitor.StatusCode);
+        Assert.DoesNotContain(title, visitor.Body, StringComparison.Ordinal);
+        Assert.Contains("--np-color-base:#FFFFFF", visitor.Body, StringComparison.OrdinalIgnoreCase);
+
+        static void AssertPreview(TestResponse preview)
+        {
+            Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
+            Assert.Contains("no-store", preview.Headers.CacheControl.ToString(), StringComparison.Ordinal);
+            Assert.Contains(title, preview.Body, StringComparison.Ordinal);
+            Assert.Contains("--np-color-base:#1B1B1B", preview.Body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public async Task 配色字体预览保存和重置互不覆盖()
     {
         var themes = Path.Combine(RepositoryRoot(), "themes");

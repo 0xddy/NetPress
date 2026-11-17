@@ -1,13 +1,26 @@
-# NetPress 接续记录 · 2026-11-17 TT5-W233
+# NetPress 接续记录 · 2026-11-17 TT5-W234
 
 ## 当前入口
 
-- Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。Git、.NET 10.0.402、Node 24、pnpm 11.19 与缓存统一放在本盘 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`。从仓库根执行 `source artifacts/.mac/use.sh` 恢复工具；`zsh artifacts/.mac/prepare.sh` 可重建构建副本。需要额外宿主写入时优先使用一次性的 Ubuntu 容器。临时夹具、编译产物和副本在批次结束后集中清理。
+- Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`，分支 `codex/twentytwentyfive-default`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。APFS 镜像是 TOSHIBA 上的 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`；本地浏览器工具可执行 `source artifacts/.mac/use.sh` 恢复。
+- 后续开发复用同一个 `netpress-tt5` Compose 项目。日常执行 `bash eng/dev/reuse.sh start`、`bash eng/dev/reuse.sh sync` 及 `bash eng/dev/reuse.sh shell`。Ubuntu 工具、依赖缓存、构建副本集中在 `/Volumes/NetPress-Mac/docker-tt5`，WordPress 参考站为 8096，本站验收端口为 5518。用 `stop` 结束本轮并保留容器与数据库。只有镜像里的系统依赖需要更新时才运行 `rebuild-dev`。证据落在 TOSHIBA 的 `artifacts/w234-t/`，一次性夹具和较大的构建副本集中清理；工具链和缓存供后续复用。详见[开发环境说明](../../eng/dev/README.md)。
+
+### TT5-W234
+
+- 基准 `0b13df4a`。对照 Docker 内的 WordPress 7.1.3／Twenty Twenty-Five 1.5，复用 W233 的六个入口与断点证据。原版桌面 Identity 和 Styles 画布均读到未发布的标题及 Evening；原版手机 390px 两个面板均不自动显示画布。本站保留手机 Styles 的预览按钮，Identity 不增加独立的手机画布。
+- W234-A：在同一站点编辑会话、同一个活动主题内，两种画布共享样式与站点标识草稿。预览不写站点或浏览器历史。1440px Chromium 实测 Identity 和 Styles 都显示草稿标题与深色 Evening，390px WebKit 触摸预设的 Styles 预览也显示两者。WebKit 从 Templates 返回时焦点回到 Templates。另验两个宽度分别发布标题、样式，均返回 200；访客首页发布前保持一致，发布标题后背景仍白，发布样式后才变深；访客标语始终是发布值，站点标识里的未选标语可继续编辑。原版热身后的持久化指纹一致。
+- W234-B：主仓的 Aspire SDK 与 Hosting 包统一到 13.6.5，使默认安全审计可通过。全仓 ESLint 和 Stylelint 的旧报错已处理。Compose 的三项服务停止、再次启动前后的容器 ID 一致，Ubuntu 缓存复用了 278 个前端依赖。截图、实际发布请求和测试日志按 `artifacts/w234-t/verification.json` 索引；台账见[草稿合并预览](47-twentytwentyfive.html#combined-site-draft-preview)。
+- 门禁：Debug／Release 构建均零警告，全量各 865 项通过、67 项按条件跳过、0 失败。另验 8 项样式预览 HTTP 回归、两宽 Chromium 设计 E2E、CLI 建站和宿主 `200／200／404`。带安全审计的还原、格式检查、前端构建、全仓 lint 与类型检查通过。按钮卸载时的提示定时器已修复，编辑器在外置 APFS 上用 Mac 的离线缓存、默认测试方式通过 1128 项；NP/UI 在 Ubuntu 通过 264 项。原始输出见 `artifacts/w234-t/checks.tar.gz`。
+- 390px 证据来自 Chromium 触屏和 WebKit 的 iPhone 13 设备预设。实体 iPhone 的 Safari、软键盘和系统级辅助功能仍属真机条件。此处关闭设计侧栏、回焦、站点标识与样式的本阶段清单；其他编辑器批次按其冻结台账独立跟进。
+
+### TT5-W233（`0b13df4a`）
 - TT5-W233 基准 `403d1b36`，分支 `codex/twentytwentyfive-default`。独立样式仓库在 `artifacts/twentytwentyfive/wp-parity/worktree-site-styles-d3a6d84a`，游离 HEAD `3832d587`。两处迁移时均无暂存。交叉核对 `SiteEditorPage.razor`、`ThemeDesignSettings.razor` 和 `site-editor.css`，独立仓是早期样式壳，主仓已包含后续样卡、预览和历史行为；采用主仓实现。原始差异见 `artifacts/w233-t/mac/migration/`。
 - A：两站 1440／390px 的 Design 六行均为 40px，均有前置图标，四个目录带箭头；桌面 Identity 与 Styles 标记当前项。B：本站两宽确认六入口同文档、浏览器前进后退和回焦；手机 Templates 的独立返回按钮一次回 Design 并聚焦 Templates，Author 仍可进入原目录筛选。760／761／781／782px 显示手机布局，783px 恢复桌面且没有横向溢出。另验桌面键盘焦点框与减少动效。参考 WordPress 7.1.3／Twenty Twenty-Five 1.5 的三份源码指纹与冻结记录一致。
 - C：两宽实测 Styles、标题、标语与 Logo 在 Styles／Identity 往返时留在同一页面会话，无离开确认，Logo 缩略图可恢复。审阅分别从 Identity、Pages、Templates 发布标题、样式、标语，各返回 200；前两项不改标语，后续仍可编辑标语再发布，未勾选的 Logo 保持草稿。无登录的首页在发布前完全一致，样式发布后背景由白变为 Evening 的 `rgb(27, 27, 27)`。桌面模板画布在同一文档读到未发布的站点标题；手机另验 Author 目录往返及有草稿时的模板回焦。参考站持久化指纹一致。结果汇总为 `artifacts/w233-t/mac/verification.json`，详细 JSON、截图及复跑脚本在同一目录。
 - 门禁：Debug／Release 构建零警告；两配置全量各 869 通过、61 条件跳过及 1 条安装向导默认时区断言失败。仅对测试进程设置 `TZ=Asia/Shanghai` 后，双配置的 5 条安装向导用例均通过。另验新增两宽 E2E、`dotnet format`、CLI 建站、宿主状态／首页／404、前端构建和类型检查；编辑器 1128 项、NP/UI 264 项、本批 lint 通过。全仓 lint 仍有本批未改文件的 10 处错误。原始还原受 Aspire 13.6.2 安全审计阻断；全量门禁只在隔离副本验证 Aspire 13.6.5，主仓未更改依赖版本。输出见 `artifacts/w233-t/mac/checks.tar.gz`。
-- 后续：主仓的 Aspire 版本和全仓 lint 另批处理。手机证据来自 390px Chromium 触屏模拟，未覆盖实体手机 Safari。站点标识与样式已共用草稿审阅；将两者同时叠加到 Identity 的实时画布仍可另行对照。提交范围不含 `docs/plan/33-collaboration.html` 或迁移的独立样式仓库。
+- 当时的待办：Aspire 审计、全仓 lint、WebKit 手机视口与叠加两种草稿的画布交给 W234。提交范围不含 `docs/plan/33-collaboration.html` 或迁移的独立样式仓库。
+
+### 早期批次
 
 - TT5-W232 基准 `14a1ab66`，Docker 原版 8096，本站隔离 5513。核读原版 ScreenRoot、样卡和站点级样式手册入口，直接对照两宽全部七个总览入口、样卡与画布。合批拆开样卡和浏览入口，补图标分组及区块说明，样卡随实时调色板、背景渐变及侧栏宽度更新。本站两宽通过往返焦点、预设回显、渐变撤销重做和手册历史。桌面发布 200，预览旧修订后返回当前草稿，匿名手机读到发布值。G 盘 `artifacts/w232-t/verification.json`，台账 `#styles-overview-sample-and-navigation`。接续复用 W15、W160 的共享外壳和 W232 的真实截图，集中核对设计主页与横跨样式、标识、页面、导航、样板和模板的侧栏入口。先读安装版路由、导航项及移动返回源码，两宽验证图标、当前项、入口尺寸、焦点和往返深链接，再冻结尚未验收或发生回归的差异。临时目录继续用 G 盘。
 

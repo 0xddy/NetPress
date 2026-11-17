@@ -198,7 +198,10 @@ export function initThemeFontSizes(form: HTMLFormElement): void {
       title.focus();
     } else {
       selected = "";
-      if (!root!.closest("[hidden]")) last ? focusRow(last) : find("index-title").focus();
+      if (!root!.closest("[hidden]")) {
+        if (last) focusRow(last);
+        else find("index-title").focus();
+      }
     }
     if (updateHistory) announce(preset ? `sizes/${slug}` : "sizes");
   }

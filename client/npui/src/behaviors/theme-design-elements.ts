@@ -89,9 +89,9 @@ export function initThemeElements(form: HTMLFormElement): void {
   let base: Colors = {};
   let values: Colors = {};
   let inherited: Colors = {};
-  let customBase: Palette = { colors: [], gradients: [] };
-  let custom: Palette = { colors: [], gradients: [] };
-  let available: Palette = { colors: [], gradients: [] };
+  const customBase: Palette = { colors: [], gradients: [] };
+  const custom: Palette = { colors: [], gradients: [] };
+  const available: Palette = { colors: [], gradients: [] };
   let paletteKind: Kind = "colors";
   let paletteDetails = false;
   let anchor: HTMLButtonElement | undefined;

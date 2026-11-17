@@ -22,6 +22,7 @@ const enhancedTypography = new Set(["fontFamily", "fontSize", "fontStyle", "font
 const enhancedDimensions = new Set(["width", "minHeight", "minWidth", "blockGap", "rowGap", "columnGap"]);
 const elementField = /^(link|heading|button|h[1-6])(BackgroundColor|Color|Gradient)$/;
 const blockCssMax = 8192;
+// eslint-disable-next-line no-control-regex -- 空白判定包含 U+0009 至 U+000D。
 const whitespace = /^[\u0009-\u000d\u0085\p{Z}]*$/u;
 
 /** 绑定区块目录与控件，草稿的实际合并仍由服务端校验。 */

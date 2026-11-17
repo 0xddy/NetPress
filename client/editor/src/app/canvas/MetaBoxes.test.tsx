@@ -5,14 +5,14 @@ import type { MountContext } from "../../context";
 import { createAutosave } from "../../autosave/autosave";
 import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost } from "../post";
-import type { AppServices } from "../services";
+import type * as Services from "../services";
 import { MetaBoxes } from "./MetaBoxes";
 import { FieldEdit, fieldChanges, writeFieldEdits, bindingFormData } from "../../bindings/field-edits";
 import { createUiStore } from "../ui";
 
-let app: Pick<AppServices, "post" | "data" | "ui" | "context">;
+let app: Pick<Services.AppServices, "post" | "data" | "ui" | "context">;
 vi.mock("../services", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../services")>()),
+  ...(await importOriginal<typeof Services>()),
   useApp: () => app,
 }));
 

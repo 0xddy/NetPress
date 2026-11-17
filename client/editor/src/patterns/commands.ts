@@ -252,7 +252,8 @@ export function detachPatternRef(codec: Codec, pos: number, tree: BlockTree): Co
     const node = state.doc.nodeAt(pos);
     if (!node || !isPatternRef(node)) return false;
     const independent = (block: Block): Block => {
-      const { bindings: _bindings, ...rest } = block;
+      const rest = { ...block };
+      delete rest.bindings;
       const attrs = { ...rest.attrs };
       delete attrs.wpBindingDeclarations;
       if (attrs.metadata && typeof attrs.metadata === "object" && !Array.isArray(attrs.metadata)) {

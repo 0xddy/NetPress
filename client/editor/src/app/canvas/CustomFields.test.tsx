@@ -5,13 +5,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { MountContext } from "../../context";
 import type { EditorPageData } from "../data";
 import { createPostStore, emptyPost } from "../post";
-import type { AppServices } from "../services";
+import type * as Services from "../services";
 import { createUiStore } from "../ui";
 import { CustomFields } from "./CustomFields";
 
-let app: Pick<AppServices, "context" | "data" | "post" | "ui">;
+let app: Pick<Services.AppServices, "context" | "data" | "post" | "ui">;
 vi.mock("../services", async (original) => ({
-  ...await original<typeof import("../services")>(),
+  ...await original<typeof Services>(),
   useApp: () => app,
 }));
 

@@ -93,7 +93,7 @@
   {
     @if (_identity)
     {
-      <SiteIdentityWorkspace Site="@Admin.Site" CanChooseMedia="_canChooseMedia" />
+      <SiteIdentityWorkspace Site="@Admin.Site" Theme="@Shell.Descriptor.Theme" CanChooseMedia="_canChooseMedia" />
       <div class="pg-site-editor__identity-resize" data-identity-resize role="separator" aria-orientation="vertical"
            aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
     }

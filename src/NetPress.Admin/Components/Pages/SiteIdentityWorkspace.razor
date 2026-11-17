@@ -17,13 +17,14 @@
     @MediaField(Site.IconId, true)
   </fieldset>
   <p class="np-field-error" data-identity-error role="alert" hidden></p>
-  <form method="post" action="@NetPress.Admin.Endpoints.SiteIdentityPreviewPipeline.Path" data-identity-preview hidden>
+  <form method="post" action="@NetPress.Admin.Endpoints.SiteIdentityPreviewPipeline.Path" data-identity-preview data-preview-theme="@Theme" hidden>
     <AntiforgeryToken />
   </form>
 </section>
 
 @code {
     [Parameter, EditorRequired] public SiteInfo Site { get; set; } = null!;
+    [Parameter] public string? Theme { get; set; }
     [Parameter] public bool CanChooseMedia { get; set; }
     private IReadOnlyDictionary<long, MediaItem> _images = new Dictionary<long, MediaItem>();
 

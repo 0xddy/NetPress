@@ -1,5 +1,5 @@
 // 主题设计工作区：在单一表单上维护草稿，通过沙箱 iframe 请求真实站点预览。
-import { openWorkspaceReview, notifyWorkspace, registerWorkspaceChange } from "../../../site-workspace";
+import { openWorkspaceReview, notifyWorkspace, registerWorkspaceChange, siteWorkspace } from "../../../site-workspace";
 import { initThemeBackground } from "./theme-design-background";
 import { initThemeBlocks } from "./theme-design-blocks";
 import { initBlockSpecimen } from "./theme-design-block-specimen";
@@ -91,6 +91,7 @@ class StyleSession {
   device: Device = "desktop";
 
   constructor(theme: string, private readonly endpoint: URL, label: string) {
+    siteWorkspace().stylePreviews.set(theme, () => this.draft?.body);
     registerWorkspaceChange({
       key: `styles:${theme}`, label,
       title: () => label,
@@ -160,6 +161,7 @@ class Workspace {
   private submitter: HTMLElement | null = null;
   private outline: ReturnType<typeof initStyleOutline>;
   private readonly session: StyleSession | undefined;
+  private identityPreview = siteWorkspace().identityPreview?.();
   private readonly fieldKeys: string[];
   private readonly listeners = new AbortController();
 
@@ -249,6 +251,15 @@ class Workspace {
     initThemeLayout(this.form);
     initThemeTypography(this.form, this.listeners.signal);
     if (this.session?.draft) this.syncColorInputs();
+    if (this.session) {
+      const workspace = siteWorkspace();
+      workspace.events.addEventListener("change", () => {
+        const identity = workspace.identityPreview?.();
+        if (identity === this.identityPreview) return;
+        this.identityPreview = identity;
+        this.preview(true);
+      }, { signal: this.listeners.signal });
+    }
     this.syncStyles();
     this.frame?.addEventListener("load", () => this.frameLoaded());
     this.form.addEventListener("np:theme-block-scope", (event) => {
@@ -757,6 +768,13 @@ class Workspace {
     const body = new URLSearchParams();
     for (const [name, value] of data) {
       if (typeof value === "string") body.append(name, value);
+    }
+    if (this.session && this.identityPreview) {
+      const { name, description, logoId, iconId } = this.identityPreview;
+      body.set("identity.name", name);
+      body.set("identity.description", description);
+      body.set("identity.logoId", String(logoId));
+      body.set("identity.iconId", String(iconId));
     }
     return body;
   }

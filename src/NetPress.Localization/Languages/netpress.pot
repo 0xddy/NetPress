@@ -4427,7 +4427,7 @@ msgstr ""
 msgid "Comments.NoComments"
 msgstr ""
 
-#: client/editor/src/app/site-identity-workspace.ts:118
+#: client/editor/src/app/site-identity-workspace.ts:130
 #: client/npui/src/behaviors/comments.ts:788
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:16
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:19
@@ -13780,7 +13780,7 @@ msgstr ""
 #: client/editor/src/inspector/PosterImageControl.tsx:163
 #: client/editor/src/inspector/ShadowControl.tsx:69
 #: client/editor/src/toolbar/SiteLogoControls.tsx:106
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:61
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:62
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:110
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:96
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:25
@@ -13800,7 +13800,7 @@ msgstr ""
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
 #: client/npui/src/behaviors/media-field.ts:127
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:70
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:59
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:60
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:100
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:23
 #: src/NetPress.UI/NpText.cs:69
@@ -13816,7 +13816,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:381
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:758
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:140
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:40
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:41
 #: src/NetPress.Admin/Components/Pages/TemplateEditorPage.razor:76
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:23
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:24
@@ -15659,7 +15659,7 @@ msgstr ""
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:233
-#: client/editor/src/app/workspace-template-part.ts:198
+#: client/editor/src/app/workspace-template-part.ts:199
 #: client/editor/src/canvas/views/index.ts:242
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:136
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:84
@@ -22758,11 +22758,11 @@ msgstr ""
 msgid "SiteEditor.BulkQuickEditDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:57
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:58
 msgid "SiteEditor.ChooseIcon"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:57
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:58
 msgid "SiteEditor.ChooseLogo"
 msgstr ""
 
@@ -22909,7 +22909,7 @@ msgstr ""
 msgid "SiteEditor.LastModified"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:62
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:63
 msgid "SiteEditor.LogoDescription"
 msgstr ""
 
@@ -22977,7 +22977,7 @@ msgstr ""
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:61
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:62
 msgid "SiteEditor.RemoveLogo"
 msgstr ""
 
@@ -23314,12 +23314,12 @@ msgstr ""
 msgid "SiteIcon.CropVertical"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:62
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:63
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:85
 msgid "SiteIcon.Help"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:61
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:62
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:83
 msgid "SiteIcon.Remove"
 msgstr ""
@@ -23329,8 +23329,8 @@ msgid "SiteIcon.Set"
 msgstr ""
 
 #: client/editor/src/app/workspace-template-part.ts:44
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:39
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:44
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:40
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:45
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:53
 msgid "SiteIcon.Title"
 msgstr ""
@@ -23429,8 +23429,8 @@ msgstr ""
 
 #: client/editor/src/app/workspace-template-part.ts:43
 #: client/editor/src/schema/definitions.ts:1836
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:39
-#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:44
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:40
+#: src/NetPress.Admin/Components/Pages/SiteIdentityWorkspace.razor:45
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:917
 msgid "SiteLogo.Title"
 msgstr ""
@@ -24602,7 +24602,7 @@ msgstr ""
 #: client/editor/src/app/navigation-overlays.ts:418
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:212
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:220
-#: client/editor/src/app/workspace-template-part.ts:163
+#: client/editor/src/app/workspace-template-part.ts:164
 #: client/editor/src/revisions/TemplateRevisionView.tsx:84
 msgid "TemplateWorkbench.LinkedMove"
 msgstr ""

@@ -77,14 +77,14 @@ export function Button(props: ButtonProps) {
   const softDisabled = Boolean(disabled) && Boolean(accessibleWhenDisabled);
   const tooltip = !visibleLabel && (showTooltip ?? (Boolean(icon) && !hasText)) && label ? label : null;
   const [tip, setTip] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const showLater = () => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setTip(true), 700);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setTip(true), 700);
   };
   const hide = () => {
-    window.clearTimeout(timer.current);
+    clearTimeout(timer.current);
     setTip(false);
   };
   const tipNode = tip && tooltip && (

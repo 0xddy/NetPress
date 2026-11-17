@@ -42,6 +42,7 @@ function compatible(attribute: string, value: unknown): boolean {
   if (attribute === "url" || attribute === "src") {
     if (value === "") return true;
     const address = value.trim();
+    // eslint-disable-next-line no-control-regex -- 拒绝 URL 中的 C0 控制字符。
     if (/^[\u0000-\u0020]|[\u0000-\u001f\\]/.test(address)) return false;
     return /^(https?:\/\/|mailto:|tel:|\/|#|\?)/i.test(address);
   }
@@ -60,7 +61,8 @@ export function projectPattern(tree: BlockTree, content: unknown): BlockTree {
       if (compatible(attribute, value)) attrs[attribute] = value;
     }
     const bindings = Object.fromEntries(Object.entries(block.bindings ?? {}).filter(([, binding]) => binding.source !== PATTERN_OVERRIDE_SOURCE));
-    const { bindings: _bindings, ...rest } = block;
+    const rest = { ...block };
+    delete rest.bindings;
     return {
       ...rest,
       attrs,

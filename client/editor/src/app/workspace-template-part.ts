@@ -78,6 +78,7 @@ function workspaceIdentity(context: MountContext): SiteIdentityStore {
 
   const identity = new SiteIdentityStore(context);
   stores.set(id, identity);
+  workspace.identityPreview = () => identity.pending.length > 0 ? identity.get() : undefined;
   identity.subscribe(notifyWorkspace);
   registerWorkspaceSource(() => identity.pending.map(field => {
     const label = identityFieldLabels[field]();

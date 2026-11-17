@@ -44,10 +44,13 @@ public sealed class SiteDesignWorkspaceTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(templates).ToBeFocusedAsync();
         await page.GoBackAsync();
         await Assertions.Expect(page).ToHaveURLAsync(Host.Url(Design + "/templates"));
+        await Assertions.Expect(back).ToBeVisibleAsync();
         await page.GoForwardAsync();
+        await Assertions.Expect(page).ToHaveURLAsync(Host.Url(Design));
         await Assertions.Expect(templates).ToBeFocusedAsync();
 
         await ActivateAsync(Destination("styles"));
+        await Assertions.Expect(page).ToHaveURLAsync(Host.Url(Design + "/styles"));
         await ActivateAsync(page.Locator("[data-site-style-link='variations']:visible"));
         var preset = page.Locator("[data-np-style-preset-kind='full'][data-np-style-preset='global-01-evening']");
         // 点击等样卡的入场动画稳定；侧栏的键盘往返已在上面独立覆盖。
@@ -63,11 +66,18 @@ public sealed class SiteDesignWorkspaceTests(HostFixture host) : E2EFlow(host)
         const string draft = "设计审阅测试的未发布标题";
         await title.FillAsync(draft);
         await page.Locator("[data-identity-field='description']").FillAsync("设计审阅测试的未发布标语");
+        if (!mobile)
+            await ExpectPreviewAsync("iframe[data-identity-preview-frame]");
         if (mobile)
             await ActivateAsync(page.Locator(".pg-site-editor__identity-back"));
         await ActivateAsync(Destination("styles"));
         await ActivateAsync(page.Locator("[data-site-style-link='variations']:visible"));
         await Assertions.Expect(preset).ToHaveAttributeAsync("aria-pressed", "true");
+        if (mobile)
+            await ActivateAsync(page.Locator("[data-site-style-preview]"));
+        await ExpectPreviewAsync("iframe[data-np-theme-frame]");
+        if (mobile)
+            await ActivateAsync(page.Locator("[data-site-style-controls]"));
         if (mobile)
             await ActivateAsync(page.Locator(".pg-style__mobile-back"));
         await ActivateAsync(Destination("identity"));
@@ -89,5 +99,17 @@ public sealed class SiteDesignWorkspaceTests(HostFixture host) : E2EFlow(host)
         Assert.DoesNotContain(draft, await guest.Page.TitleAsync(), StringComparison.Ordinal);
 
         ILocator Destination(string section) => page.Locator($"[data-site-design-destination='{section}']:visible");
+
+        async Task ExpectPreviewAsync(string frame)
+        {
+            await Assertions.Expect(page.Locator(frame)).ToBeVisibleAsync();
+            await page.WaitForFunctionAsync("""
+                ([selector, title]) => {
+                    const doc = document.querySelector(selector)?.contentDocument;
+                    return doc?.title.includes(title) &&
+                        doc.defaultView.getComputedStyle(doc.body).backgroundColor === "rgb(27, 27, 27)";
+                }
+                """, new[] { frame, draft });
+        }
     }
 }

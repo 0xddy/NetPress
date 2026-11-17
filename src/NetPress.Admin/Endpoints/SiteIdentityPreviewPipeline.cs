@@ -11,16 +11,17 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
 
-/// <summary>用请求级站点标识渲染实际首页，草稿不进入访客或区块缓存。</summary>
+/// <summary>用请求级站点标识及样式草稿渲染实际首页，草稿不进入访客或区块缓存。</summary>
 internal sealed class SiteIdentityPreviewPipeline : IShellPipelineContributor
 {
     internal const string Path = "/_np/site-identity-preview";
+    internal const string StylePreviewPrefix = "identity.";
     public int Order => int.MaxValue - 2;
 
     public void Configure(IApplicationBuilder app, ShellBuildContext context) =>
-        app.Use((http, next) => http.Request.Path == Path ? PreviewAsync(http, next) : next(http));
+        app.Use((http, next) => http.Request.Path == Path ? PreviewAsync(http, next, context.Descriptor.Theme) : next(http));
 
-    private static async Task PreviewAsync(HttpContext http, RequestDelegate next)
+    private static async Task PreviewAsync(HttpContext http, RequestDelegate next, string? activeTheme)
     {
         http.Response.Headers.CacheControl = "no-store";
         http.Response.Headers.XFrameOptions = "SAMEORIGIN";
@@ -45,7 +46,7 @@ internal sealed class SiteIdentityPreviewPipeline : IShellPipelineContributor
             return;
         }
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-            limit.MaxRequestBodySize = 16 * 1024;
+            limit.MaxRequestBodySize = ThemeSettingsPreviewPipeline.MaxPreviewBodyBytes;
 
         IFormCollection form;
         try
@@ -59,22 +60,22 @@ internal sealed class SiteIdentityPreviewPipeline : IShellPipelineContributor
             return;
         }
 
-        var name = form["name"].ToString();
-        var description = form["description"].ToString();
-        if (name.Length > 200 || description.Length > 1000 ||
-            !Id(form["logoId"].ToString(), out var logo) || !Id(form["iconId"].ToString(), out var icon))
+        if (ReadDraft(http, form, "") is not { } draft)
         {
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
+        if (form.ContainsKey("theme") && await ThemeSettingsPreviewPipeline.ApplyDraftAsync(http, form, activeTheme) is { } status)
+        {
+            http.Response.StatusCode = status;
+            return;
+        }
 
-        var site = services.GetRequiredService<ISiteInfo>().Current;
-        var previous = http.Features.Get<SiteInfo>();
         var request = http.Request;
         var path = request.Path;
         var query = request.QueryString;
         http.Features.Get<IPageCacheFeature>()?.Exclude();
-        http.Features.Set(site with { Name = name, Description = description, LogoId = logo == 0 ? null : logo, IconId = icon == 0 ? null : icon });
+        using var identity = UseDraft(http, draft);
         try
         {
             request.Path = "/";
@@ -87,8 +88,37 @@ internal sealed class SiteIdentityPreviewPipeline : IShellPipelineContributor
             request.Path = path;
             request.QueryString = query;
             request.Method = HttpMethods.Post;
-            http.Features.Set(previous);
         }
+    }
+
+    /// <summary>校验预览表单的标识值，保留站点的其余数据。</summary>
+    internal static SiteInfo? ReadDraft(HttpContext http, IFormCollection form, string prefix)
+    {
+        var name = form[prefix + "name"].ToString();
+        var description = form[prefix + "description"].ToString();
+        if (name.Length > 200 || description.Length > 1000 ||
+            !Id(form[prefix + "logoId"].ToString(), out var logo) || !Id(form[prefix + "iconId"].ToString(), out var icon))
+        {
+            return null;
+        }
+
+        var site = http.RequestServices.GetRequiredService<ISiteInfo>().Current;
+        return site with { Name = name, Description = description, LogoId = logo == 0 ? null : logo, IconId = icon == 0 ? null : icon };
+    }
+
+    /// <summary>只在渲染期间提供草稿标识，退出时恢复请求原值。</summary>
+    internal static IDisposable? UseDraft(HttpContext http, SiteInfo? draft)
+    {
+        if (draft is null)
+            return null;
+        var previous = http.Features.Get<SiteInfo>();
+        http.Features.Set(draft);
+        return new IdentityScope(http, previous);
+    }
+
+    private sealed class IdentityScope(HttpContext http, SiteInfo? previous) : IDisposable
+    {
+        public void Dispose() => http.Features.Set(previous);
     }
 
     private static bool Id(string text, out long value) =>

@@ -15,8 +15,17 @@ interface WorkspaceSession {
   readonly changes: Map<string, WorkspaceChange>;
   readonly sources: Set<() => WorkspaceChange[]>;
   readonly events: EventTarget;
+  readonly stylePreviews: Map<string, () => Iterable<[string, string]> | undefined>;
+  identityPreview?: () => IdentityPreview | undefined;
   relatedPatterns: number;
   reviewing: boolean;
+}
+
+interface IdentityPreview {
+  readonly name: string;
+  readonly description: string;
+  readonly logoId: number;
+  readonly iconId: number;
 }
 
 declare global {
@@ -39,6 +48,7 @@ export function siteWorkspace(): WorkspaceSession {
     changes: new Map(),
     sources: new Set(),
     events: new EventTarget(),
+    stylePreviews: new Map(),
     relatedPatterns: 0,
     reviewing: false,
   });

@@ -1,4 +1,5 @@
 import { __ } from "@netpress/editor-sdk";
+import { siteWorkspace } from "../../../site-workspace";
 import type { MountContext } from "../context";
 import { createMediaService } from "../media/service";
 import { workspaceSiteServices } from "./workspace-template-part";
@@ -12,6 +13,9 @@ export function mountSiteIdentity(root: HTMLElement, context: MountContext): () 
   const fields = root.querySelector<HTMLFieldSetElement>("[data-identity-fields]")!;
   const inputs = [...root.querySelectorAll<HTMLInputElement>("[data-identity-field]")];
   const form = root.querySelector<HTMLFormElement>("[data-identity-preview]")!;
+  const workspace = siteWorkspace();
+  const selectedStyles = () => workspace.stylePreviews.get(form.dataset.previewTheme ?? "")?.();
+  let styleDraft = selectedStyles();
   const frame = root.querySelector<HTMLIFrameElement>("[data-identity-preview-frame]")!;
   const errors = root.querySelector<HTMLElement>("[data-identity-error]")!;
   const handle = root.querySelector<HTMLElement>("[data-identity-resize]")!;
@@ -38,8 +42,10 @@ export function mountSiteIdentity(root: HTMLElement, context: MountContext): () 
       const endpoint = new URL(action, location.href);
       if (endpoint.protocol !== location.protocol || endpoint.origin !== location.origin) return;
       const body = new URLSearchParams();
+      for (const [name, value] of styleDraft ?? []) body.append(name, value);
+      body.delete("_handler");
       for (const [name, value] of new FormData(form)) {
-        if (typeof value === "string") body.append(name, value);
+        if (typeof value === "string") body.set(name, value);
       }
       const { name, description, logoId, iconId } = store.get();
       body.set("name", name);
@@ -106,11 +112,17 @@ export function mountSiteIdentity(root: HTMLElement, context: MountContext): () 
       else if ((field === "name" || field === "description") && input.value !== draft[field]) input.value = draft[field];
     }
     fields.disabled = !draft.editable;
-    if (loaded || store.pending.length) schedulePreview();
+    if (loaded || store.pending.length || styleDraft) schedulePreview();
     loaded = true;
   };
 
   const unsubscribe = store.subscribe(draw);
+  workspace.events.addEventListener("change", () => {
+    const styles = selectedStyles();
+    if (styles === styleDraft) return;
+    styleDraft = styles;
+    if (loaded) schedulePreview();
+  }, { signal });
   draw();
   void store.load().then(() => {
     if (!signal.aborted && mobile.matches) inputs[0]?.focus();
