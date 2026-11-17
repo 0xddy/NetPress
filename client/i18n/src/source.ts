@@ -2582,6 +2582,7 @@ export const sourceMessages: Record<string, string> = {
   "SiteEditor.ReviewCount": "\u590D\u6838 {0} \u9879\u66F4\u6539\u2026",
   "SiteEditor.ReviewOne": "\u590D\u6838 1 \u9879\u66F4\u6539\u2026",
   "SiteIcon.ChooseSquareImage": "\u8BF7\u9009\u62E9\u6709\u6548\u7684\u65B9\u5F62\u56FE\u7247\u4F5C\u4E3A\u7AD9\u70B9\u56FE\u6807\u3002",
+  "SiteIcon.Title": "\u7AD9\u70B9\u56FE\u6807",
   "SiteIdentity.AffectsSite": "\u6B64\u66F4\u6539\u5C06\u5F71\u54CD\u6574\u4E2A\u7AD9\u70B9\u3002",
   "SiteIdentity.ChangeLevel": "\u53D8\u66F4\u7B49\u7EA7",
   "SiteIdentity.ChangesAffectSite": "\u8FD9\u4E9B\u66F4\u6539\u5C06\u5F71\u54CD\u60A8\u7684\u6574\u4E2A\u7AD9\u70B9\u3002",

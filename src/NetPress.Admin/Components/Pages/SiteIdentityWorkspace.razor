@@ -17,31 +17,9 @@
     @MediaField(Site.IconId, true)
   </fieldset>
   <p class="np-field-error" data-identity-error role="alert" hidden></p>
-  <form method="post" action="@NetPress.Admin.Endpoints.SiteIdentityPreviewPipeline.Path" target="np-identity-preview" data-identity-preview hidden>
+  <form method="post" action="@NetPress.Admin.Endpoints.SiteIdentityPreviewPipeline.Path" data-identity-preview hidden>
     <AntiforgeryToken />
-    <input name="name" type="hidden" />
-    <input name="description" type="hidden" />
-    <input name="logoId" type="hidden" />
-    <input name="iconId" type="hidden" />
   </form>
-  <dialog class="pg-site-editor__dialog" data-identity-review aria-labelledby="np-identity-review-title">
-    <form data-identity-save>
-      <header><h2 id="np-identity-review-title">@T["ThemeDesign.ReviewChanges"].Value</h2></header>
-      <fieldset>
-        <legend>@T["SiteEditor.Identity"].Value</legend>
-        <p>@T["SiteIdentity.ChangesAffectSite"].Value</p>
-        @ReviewField("name", T["Decorations.Title"].Value)
-        @ReviewField("description", T["SetupPage.Tagline"].Value)
-        @ReviewField("logoId", T["SiteIdentity.Logo"].Value)
-        @ReviewField("iconId", T["SiteIdentity.Icon"].Value)
-      </fieldset>
-      <p class="np-field-error" data-identity-save-error role="alert" hidden></p>
-      <footer>
-        <button class="np-btn" type="button" data-identity-review-close>@T["Common.Cancel"].Value</button>
-        <button class="np-btn np-btn--primary" type="submit">@T["Common.Save"].Value</button>
-      </footer>
-    </form>
-  </dialog>
 </section>
 
 @code {
@@ -55,10 +33,6 @@
         if (ids.Length > 0)
             _images = await Media.ForIdsAsync(ids);
     }
-
-    private RenderFragment ReviewField(string name, string label) => @<label class="pg-site-editor__identity-check" data-identity-change="@name" hidden>
-      <input type="checkbox" name="@name" /> @label
-    </label>;
 
     private RenderFragment MediaField(long? id, bool icon) => @<div class="pg-site-editor__identity-media"
         data-np-media-field data-np-site-icon="@(icon && CanChooseMedia ? "" : null)" data-np-media-mime="image/"

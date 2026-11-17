@@ -20,6 +20,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const MEDIA_PATH =
   "M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-11a2.5 2.5 0 0 1 2.5 -2.5zM7 9.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0M21 15l-4.9-4.9a1.5 1.5 0 0 0-2.1 0L6 20";
 
+type MediaFieldValue = { id: number; url?: string; name: string } | null;
+
 let installed = false;
 
 /** 装上媒体字段行为（幂等：document 级委托只装一次）。 */
@@ -30,6 +32,13 @@ export function init(): void {
 
   installed = true;
   document.addEventListener("click", onClick);
+  // 编辑器恢复共享草稿时，只更新字段显示，不触发录入事件。
+  document.addEventListener("np:media-field-hydrate", (event) => {
+    const field = event.target;
+    if (event instanceof CustomEvent && field instanceof HTMLElement && field.matches("[data-np-media-field]")) {
+      write(field, (event as CustomEvent<MediaFieldValue>).detail, false);
+    }
+  });
 }
 
 function onClick(event: MouseEvent): void {
@@ -88,7 +97,7 @@ async function choose(field: HTMLElement, mime: string): Promise<void> {
 }
 
 /** 写字段：给 null 是清空。 */
-function write(field: HTMLElement, value: { id: number; url: string; name: string } | null): void {
+function write(field: HTMLElement, value: MediaFieldValue, notify = true): void {
   const hidden = field.querySelector<HTMLInputElement>("input[type='hidden']");
   const name = field.querySelector<HTMLElement>("[data-np-media-name]");
   const pick = field.querySelector<HTMLElement>("[data-np-media-pick]");
@@ -100,15 +109,13 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
 
   for (const thumb of field.querySelectorAll<HTMLElement>("[data-np-media-thumb]")) {
     thumb.textContent = "";
-    if (value === null) {
-      if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
-        thumb.append(placeholder());
-      }
-    } else {
+    if (value?.url !== undefined) {
       const img = document.createElement("img");
       img.src = value.url;
       img.alt = "";
       thumb.append(img);
+    } else if (!thumb.hasAttribute("data-np-media-no-placeholder")) {
+      thumb.append(placeholder());
     }
   }
 
@@ -130,7 +137,7 @@ function write(field: HTMLElement, value: { id: number; url: string; name: strin
 
   hidden.value = value === null ? (field.hasAttribute("data-np-site-icon") ? "0" : "") : String(value.id);
   // 给离开确认与自动保存：和用户手敲一样派发冒泡的 input
-  hidden.dispatchEvent(new Event("input", { bubbles: true }));
+  if (notify) hidden.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function placeholder(): SVGSVGElement {

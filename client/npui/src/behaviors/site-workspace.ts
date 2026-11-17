@@ -11,8 +11,10 @@ import {
 import { closestFrom, make } from "./util";
 import { animateSiteCanvas, siteCanvasMotionActive } from "./site-canvas-motion";
 
+const DESIGN_PATH = "/admin/site-editor";
 const SURFACES: Readonly<Record<string, string>> = {
-  "/admin/site-editor": "[data-site-editor].is-design",
+  [DESIGN_PATH]: "[data-site-editor].is-design",
+  "/admin/site-editor/identity": "[data-site-identity]",
   "/admin/site-editor/pages": "[data-site-editor].is-pages:has([data-site-pages])",
   "/admin/site-editor/styles": "[data-site-style-shell]",
   "/admin/site-editor/patterns": "[data-site-directory]:has(.pg-pattern-workspace)",
@@ -25,7 +27,8 @@ const PATTERNS_PATH = "/admin/site-editor/patterns";
 const TEMPLATES_PATH = "/admin/site-editor/templates";
 const PATTERN_LOCATION_FIELDS = ["kind", "category", "name", "page"];
 let installed = false;
-let previousPath = location.pathname;
+const surfacePath = (pathname: string) => pathname.replace(/\/$/, "") || "/";
+let previousPath = surfacePath(location.pathname);
 let previousSearch = location.search;
 let pageReturnRequested = false;
 let review: HTMLDialogElement | undefined;
@@ -52,21 +55,23 @@ export function init(): void {
   }
 
   const current = new URL(location.href);
-  const surfaceSelector = SURFACES[current.pathname];
+  const path = surfacePath(current.pathname);
+  const mobile = matchMedia("(max-width: 782px)").matches;
+  const surfaceSelector = SURFACES[path];
   const surface = surfaceSelector ? document.querySelector<HTMLElement>(surfaceSelector) : null;
-  const returningToPages = surface && current.pathname === PAGES_PATH
+  const returningToPages = surface && path === PAGES_PATH
     && (pageReturnRequested || previousPath !== PAGES_PATH && editorReturnsToPages(previousSearch));
-  const returningToTemplates = surface && current.pathname === TEMPLATES_PATH
+  const returningToTemplates = surface && path === TEMPLATES_PATH
     && previousPath === TEMPLATES_PATH + "/edit" && current.searchParams.get("view") === "list";
   if (returningToPages || returningToTemplates) {
     pageReturnRequested = false;
-    const backTarget = surface.querySelector<HTMLElement>(matchMedia("(max-width: 782px)").matches
-      ? "[data-site-sidebar-toggle], a.pg-site-editor__mobile" : "aside header a");
+    const backTarget = surface.querySelector<HTMLElement>(mobile
+      ? "[data-site-sidebar-toggle], [data-site-directory-back]" : "aside header a");
     focusSurface(surface, backTarget ?? undefined, true);
   }
-  if (previousPath !== current.pathname && surface) {
-    const entering = MOTION.test(current.pathname);
-    const returning = current.pathname === "/admin/site-editor" && MOTION.test(previousPath);
+  if (previousPath !== path && surface) {
+    const entering = MOTION.test(path);
+    const returning = path === DESIGN_PATH && MOTION.test(previousPath);
     if (
       (entering || returning) &&
       !siteCanvasMotionActive() &&
@@ -81,13 +86,21 @@ export function init(): void {
         { duration: 140, easing: "ease-out", id: "np-site-section-slide" },
       );
     }
-    if (!returningToPages && !returningToTemplates) focusSurface(surface);
-  } else if (surface && current.pathname === PATTERNS_PATH && previousSearch !== current.search) {
+    if (!returningToPages && !returningToTemplates) {
+      const section = path === DESIGN_PATH
+        ? /^\/admin\/site-editor\/(identity|styles|pages|navigation|patterns|templates)$/.exec(previousPath)?.[1]
+        : undefined;
+      const opener = section ? surface.querySelector<HTMLElement>(`[data-site-design-destination="${section}"]`) : null;
+      const entry = previousPath === DESIGN_PATH && entering && (!mobile || path.endsWith("/navigation") || path === PATTERNS_PATH)
+        ? surface.querySelector<HTMLElement>("aside header a") : null;
+      focusSurface(surface, opener ?? entry ?? undefined, !!opener);
+    }
+  } else if (surface && path === PATTERNS_PATH && previousSearch !== current.search) {
     const from = new URLSearchParams(previousSearch);
     if (PATTERN_LOCATION_FIELDS.some((key) => from.get(key) !== current.searchParams.get(key))) {
       focusSurface(surface, patternFocusTarget(surface, from, current.searchParams));
     }
-  } else if (surface && current.pathname === PAGES_PATH && previousSearch !== current.search) {
+  } else if (surface && path === PAGES_PATH && previousSearch !== current.search) {
     const previousPage = new URLSearchParams(previousSearch).get("pageId");
     const page = current.searchParams.get("pageId");
     if (previousPage !== page) {
@@ -95,7 +108,7 @@ export function init(): void {
       const row = [...rows].find((item) => item.dataset.pageId === (page ?? previousPage));
       focusSurface(surface, row?.querySelector<HTMLElement>("[data-site-page-pick]") ?? undefined);
     }
-  } else if (surface && current.pathname === TEMPLATES_PATH && current.searchParams.get("view") === "list") {
+  } else if (surface && path === TEMPLATES_PATH && current.searchParams.get("view") === "list") {
     const previousSelection = new URLSearchParams(previousSearch).get("selected");
     const selection = current.searchParams.get("selected");
     if (previousSelection !== selection) {
@@ -104,7 +117,7 @@ export function init(): void {
     }
   }
   if (surface || !surfaceSelector) {
-    previousPath = current.pathname;
+    previousPath = path;
     previousSearch = current.search;
   }
   updateControls();

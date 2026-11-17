@@ -5113,13 +5113,12 @@ it("共享菜单选择、新建及经典导入只保存ref，真实内容可编�
     ui.querySelector<HTMLButtonElement>(
       ".npe-shared-navigation-control button[aria-haspopup]",
     )!.click();
-    await flush();
-    const item = [
-      ...document.body.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitem"], [role="menuitemradio"]',
-      ),
-    ].find((button) => button.textContent?.trim() === label)!;
-    expect(item).toBeDefined();
+    const item = await vi.waitFor(() => {
+      const option = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemradio"]')]
+        .find((button) => button.textContent?.trim() === label);
+      expect(option).toBeDefined();
+      return option!;
+    });
     item.click();
     expect(canvas.view.state.selection).toBeInstanceOf(NodeSelection);
     expect((canvas.view.state.selection as NodeSelection).node.attrs.id).toBe("nav-shared");

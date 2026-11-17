@@ -1,7 +1,7 @@
 import { __, type BlockTree, type PreviewTemplatePart } from "@netpress/editor-sdk";
 import { closeHistory } from "prosemirror-history";
 import type { Transaction } from "prosemirror-state";
-import { notifyWorkspace, registerWorkspaceChange, siteWorkspace } from "../../../site-workspace";
+import { notifyWorkspace, registerWorkspaceChange, registerWorkspaceSource, siteWorkspace } from "../../../site-workspace";
 import { createCanvas, type Canvas } from "../canvas/create";
 import type { PluginSupport } from "../canvas/views";
 import type { TemplatePartPreviews } from "../canvas/views/types";
@@ -25,6 +25,7 @@ import { WorkspaceQueryFields } from "./workspace-query-fields";
 import { createRegionStore, loadRegion, readRegionEntityVersion, type RegionRecord, type RegionStore } from "./region";
 
 type Workspace = ReturnType<typeof siteWorkspace>;
+type IdentityWorkspace = Workspace & { identityStores?: Map<string, SiteIdentityStore> };
 const documents = new WeakMap<Workspace, Map<string, WorkspaceTemplatePart>>();
 interface WorkspaceSiteServices {
   readonly siteIdentity: SiteIdentityStore;
@@ -36,6 +37,12 @@ const services = new WeakMap<Workspace, Map<string, WorkspaceSiteServices>>();
 const scope = (context: MountContext) => JSON.stringify([context.apiBase, context.user.id]);
 const key = (context: MountContext, path: string) => JSON.stringify([context.apiBase, context.user.id, path, null]);
 const previewEvent = (partKey: string) => `template-part-preview:${partKey}`;
+const identityFieldLabels = {
+  name: () => __("SetupPage.SiteTitle"),
+  description: () => __("SiteIdentity.Tagline"),
+  logoId: () => __("SiteLogo.Title"),
+  iconId: () => __("SiteIcon.Title"),
+} as const;
 
 interface PartCanvasOptions {
   readonly definitions: readonly BlockDefinition[];
@@ -54,12 +61,35 @@ export function workspaceSiteServices(context: MountContext): WorkspaceSiteServi
     const relatedDiscussions = new RelatedDiscussions(context);
     const queryFieldDrafts = new QueryFieldDrafts();
     store = {
-      siteIdentity: new SiteIdentityStore(context), relatedDiscussions, queryFieldDrafts,
+      siteIdentity: workspaceIdentity(context), relatedDiscussions, queryFieldDrafts,
       queryFields: new WorkspaceQueryFields(context, queryFieldDrafts, relatedDiscussions),
     };
     stores.set(id, store);
   }
   return store;
+}
+
+function workspaceIdentity(context: MountContext): SiteIdentityStore {
+  const workspace = siteWorkspace() as IdentityWorkspace;
+  const stores = workspace.identityStores ??= new Map();
+  const id = scope(context);
+  const existing = stores.get(id);
+  if (existing) return existing;
+
+  const identity = new SiteIdentityStore(context);
+  stores.set(id, identity);
+  identity.subscribe(notifyWorkspace);
+  registerWorkspaceSource(() => identity.pending.map(field => {
+    const label = identityFieldLabels[field]();
+    return {
+      key: key(context, `site-identity:${field}`),
+      label,
+      title: () => field === "name" || field === "description" ? identity.get()[field] || label : label,
+      dirty: () => identity.pending.includes(field),
+      async save() { await identity.save([field]); return true; },
+    };
+  }));
+  return identity;
 }
 
 /** 被动引用跟随实体的正文和保存版本，即使当前画布未打开该部件。 */

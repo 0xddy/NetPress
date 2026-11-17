@@ -16772,6 +16772,7 @@ msgstr "站点信息"
 #. 站点标题
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:110
 #: src/NetPress.Admin/Components/Pages/SiteSettingsPage.razor:44
+#: client/editor/src/app/workspace-template-part.ts:41
 msgid "SetupPage.SiteTitle"
 msgstr "站点标题"
 

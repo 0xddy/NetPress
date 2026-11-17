@@ -86,7 +86,7 @@ export function openWorkspaceReview(): void {
 }
 
 const SITE_EDITOR =
-  /^\/admin\/site-editor(?:\/(?:pages|styles|templates(?:\/edit)?|patterns(?:\/parts\/[^/]+)?|navigation(?:\/\d+)?))?\/?$/;
+  /^\/admin\/site-editor(?:\/(?:identity|pages|styles|templates(?:\/edit)?|patterns(?:\/parts\/[^/]+)?|navigation(?:\/\d+)?))?\/?$/;
 
 /** Standalone content editors only join through a validated design return path. */
 export function isWorkspaceUrl(url: URL): boolean {

@@ -1,6 +1,13 @@
-# NetPress 接续记录 · 2026-11-07 总计划交付核销
+# NetPress 接续记录 · 2026-11-17 TT5-W233
 
 ## 当前入口
+
+- Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。Git、.NET 10.0.402、Node 24、pnpm 11.19 与缓存统一放在本盘 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`。从仓库根执行 `source artifacts/.mac/use.sh` 恢复工具；`zsh artifacts/.mac/prepare.sh` 可重建构建副本。需要额外宿主写入时优先使用一次性的 Ubuntu 容器。临时夹具、编译产物和副本在批次结束后集中清理。
+- TT5-W233 基准 `403d1b36`，分支 `codex/twentytwentyfive-default`。独立样式仓库在 `artifacts/twentytwentyfive/wp-parity/worktree-site-styles-d3a6d84a`，游离 HEAD `3832d587`。两处迁移时均无暂存。交叉核对 `SiteEditorPage.razor`、`ThemeDesignSettings.razor` 和 `site-editor.css`，独立仓是早期样式壳，主仓已包含后续样卡、预览和历史行为；采用主仓实现。原始差异见 `artifacts/w233-t/mac/migration/`。
+- A：两站 1440／390px 的 Design 六行均为 40px，均有前置图标，四个目录带箭头；桌面 Identity 与 Styles 标记当前项。B：本站两宽确认六入口同文档、浏览器前进后退和回焦；手机 Templates 的独立返回按钮一次回 Design 并聚焦 Templates，Author 仍可进入原目录筛选。760／761／781／782px 显示手机布局，783px 恢复桌面且没有横向溢出。另验桌面键盘焦点框与减少动效。参考 WordPress 7.1.3／Twenty Twenty-Five 1.5 的三份源码指纹与冻结记录一致。
+- C：两宽实测 Styles、标题、标语与 Logo 在 Styles／Identity 往返时留在同一页面会话，无离开确认，Logo 缩略图可恢复。审阅分别从 Identity、Pages、Templates 发布标题、样式、标语，各返回 200；前两项不改标语，后续仍可编辑标语再发布，未勾选的 Logo 保持草稿。无登录的首页在发布前完全一致，样式发布后背景由白变为 Evening 的 `rgb(27, 27, 27)`。桌面模板画布在同一文档读到未发布的站点标题；手机另验 Author 目录往返及有草稿时的模板回焦。参考站持久化指纹一致。结果汇总为 `artifacts/w233-t/mac/verification.json`，详细 JSON、截图及复跑脚本在同一目录。
+- 门禁：Debug／Release 构建零警告；两配置全量各 869 通过、61 条件跳过及 1 条安装向导默认时区断言失败。仅对测试进程设置 `TZ=Asia/Shanghai` 后，双配置的 5 条安装向导用例均通过。另验新增两宽 E2E、`dotnet format`、CLI 建站、宿主状态／首页／404、前端构建和类型检查；编辑器 1128 项、NP/UI 264 项、本批 lint 通过。全仓 lint 仍有本批未改文件的 10 处错误。原始还原受 Aspire 13.6.2 安全审计阻断；全量门禁只在隔离副本验证 Aspire 13.6.5，主仓未更改依赖版本。输出见 `artifacts/w233-t/mac/checks.tar.gz`。
+- 后续：主仓的 Aspire 版本和全仓 lint 另批处理。手机证据来自 390px Chromium 触屏模拟，未覆盖实体手机 Safari。站点标识与样式已共用草稿审阅；将两者同时叠加到 Identity 的实时画布仍可另行对照。提交范围不含 `docs/plan/33-collaboration.html` 或迁移的独立样式仓库。
 
 - TT5-W232 基准 `14a1ab66`，Docker 原版 8096，本站隔离 5513。核读原版 ScreenRoot、样卡和站点级样式手册入口，直接对照两宽全部七个总览入口、样卡与画布。合批拆开样卡和浏览入口，补图标分组及区块说明，样卡随实时调色板、背景渐变及侧栏宽度更新。本站两宽通过往返焦点、预设回显、渐变撤销重做和手册历史。桌面发布 200，预览旧修订后返回当前草稿，匿名手机读到发布值。G 盘 `artifacts/w232-t/verification.json`，台账 `#styles-overview-sample-and-navigation`。接续复用 W15、W160 的共享外壳和 W232 的真实截图，集中核对设计主页与横跨样式、标识、页面、导航、样板和模板的侧栏入口。先读安装版路由、导航项及移动返回源码，两宽验证图标、当前项、入口尺寸、焦点和往返深链接，再冻结尚未验收或发生回归的差异。临时目录继续用 G 盘。
 
@@ -573,7 +580,7 @@
 - npm用户暂缓；真机输入、跨机生产恢复/加密密钥、生产长期流量、独立外部安全、公测与真实候选版本/负责人/环境仍需外部条件。此仓库无origin，不擅自建立remote或push造CI结果。
 - 缓存worker空闲命中、任务后重渲染、PG同实例跨库写导致本站失效已有双库原始证据；首次历史未命中缺事务，不追溯证明其根因，不当未开发项重做。
 - **本轮artifacts/bin非Windows运行库副本删除被自动审批blocked by policy拒绝，CreateProcess未执行，零文件删除。** 不改方法绕过。约16GB盘点在roadmap-artifact-inventory-20261107.json；root无artifacts-xxx目录。已向用户commentary说明，最终仍须单独说明该拒绝。
-- 先前Temp模板清理也被拒：C:/Users/DING/AppData/Local/Temp/netpress-template-981ee67f212c41ceb04e5f88376cba53，保留不重试。
+- 先前 Windows 临时模板夹具 `netpress-template-981ee67f212c41ceb04e5f88376cba53` 的清理当时被拒。Mac 的测试临时根为 `/Volumes/NetPress-Mac/temp`，该旧路径不用于 Mac 续作。
 
 ## 执行约定
 

@@ -430,14 +430,14 @@ function entityKey(context: MountContext, type: string, id: number | string | nu
 }
 
 function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor {
-  const { post, data, context, store, siteIdentity } = app.services;
+  const { post, data, context, store } = app.services;
   const overlays = navigationOverlays(app.services);
   const globals = blockGlobals(store);
   const menus = navigationMenus(context);
   const related = store.canvas.relatedDiscussions;
   const query = app.services.workspace ? workspaceSiteServices(context) : undefined;
   const subscriptions = [post.subscribe(notifyWorkspace), overlays.subscribe(notifyWorkspace), globals.subscribe(notifyWorkspace),
-    menus.subscribe(notifyWorkspace), siteIdentity?.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace),
+    menus.subscribe(notifyWorkspace), related?.subscribe(notifyWorkspace),
     query?.queryFieldDrafts.subscribeAll(notifyWorkspace)];
   const saveContent = async () => {
     const result = await post.save(data.region || isPublished(post.current().status) ? "save" : "draft");
@@ -502,20 +502,13 @@ function registerWorkspaceEditor(app: MountedApp, key: string): WorkspaceEditor 
       dirty: () => globals.pending,
       async save() { await globals.save(); return true; },
     });
-    for (const field of siteIdentity?.pending ?? []) changes.push({
-      key: entityKey(context, `site-identity:${field}`),
-      label: __("SetupPage.SiteTitle"),
-      title: () => String(siteIdentity!.get()[field]),
-      dirty: () => siteIdentity!.pending.includes(field),
-      async save() { await siteIdentity!.save([field]); return true; },
-    });
     return changes;
   });
   let destroyed = false;
   const editor = {
     app,
     pending: () => post.isDirty() || post.get().saving !== null || overlays.pending.length > 0 || overlays.linkedParts.size > 0 || globals.pending ||
-      overlays.hasLinkedHistory || menus.pending.length > 0 || !!siteIdentity?.pending.length || !!related?.pending.length ||
+      overlays.hasLinkedHistory || menus.pending.length > 0 || !!related?.pending.length ||
       !!query?.queryFieldDrafts.pending.length,
     destroy() {
       if (destroyed) return;

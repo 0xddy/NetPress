@@ -25,6 +25,7 @@ export class SiteIdentityStore {
   private snapshot = { name: "", description: "", logoId: 0, iconId: 0, url: "", loaded: false, editable: false };
   private saved = { name: "", description: "", logoId: 0, iconId: 0 };
   private loading: Promise<void> | null = null;
+  private saving: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly context: MountContext) {}
@@ -55,7 +56,15 @@ export class SiteIdentityStore {
     this.snapshot = { ...this.snapshot, [field]: value };
     this.notify();
   }
-  async save(selected: readonly IdentityField[]) {
+  save(selected: readonly IdentityField[]): Promise<void> {
+    const saving = this.saving
+      ? this.saving.catch(() => {}).then(() => this.saveFields(selected))
+      : this.saveFields(selected);
+    this.saving = saving;
+    return saving.finally(() => { if (this.saving === saving) this.saving = null; });
+  }
+
+  private async saveFields(selected: readonly IdentityField[]) {
     const request = this.snapshot;
     const changes = this.pending.filter((key) => selected.includes(key));
     if (!changes.length || !request.editable) return;

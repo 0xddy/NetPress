@@ -24,11 +24,14 @@ it("部分保存保留未选字段与在途输入，冲突保留草稿，普通�
     store.edit("description", "未选副标题");
     const saving = store.save(["name"]);
     store.edit("name", "保存中继续输入");
+    const anotherSave = store.save(["description"]);
+    const conflict = expect(anotherSave).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(JSON.parse(String(fetcher.mock.calls[1]![1]!.body))).toEqual({ name: "已保存标题", previousName: "原标题" });
     respond(json("已保存标题"));
     await saving;
     expect(store.get()).toMatchObject({ name: "保存中继续输入", description: "未选副标题" });
-    await expect(store.save(["description"])).rejects.toThrow();
+    await conflict;
     expect(store.pending).toEqual(["name", "description"]);
     store.edit("name", "已保存标题");
     expect(store.pending).toEqual(["description"]);

@@ -24,6 +24,7 @@
 
 <SiteEditorDirectoryFrame Embedded="InSiteEditor" Title="@T["Rows.Templates"].Value"
                           Description="@T["TemplateWorkspace.ManageTemplates"].Value" Filters="@SourceNavigation"
+                          MobileSiteHub="true"
                           MobileNavigation="@_mobileSources" MobileCategories="@(InSiteEditor ? WorkspaceUrl(mobileSources: true) : null)"
                           MobileNavigationLabel="@T["SiteEditor.Author"].Value" MobileReturn="@(_mobileSources ? WorkspaceUrl() : null)"
                           Canvas="@(HasListCanvas ? ListCanvas : null)">
