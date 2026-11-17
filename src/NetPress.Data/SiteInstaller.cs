@@ -427,15 +427,13 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             var stored = await descriptors.LoadAsync(cancellationToken);
             var current = stored ?? await shells.CreateDefaultDescriptorAsync(0, cancellationToken);
             next = current with { Version = current.Version + 1, Theme = request.Theme ?? current.Theme };
-            var reload = await shells.ReloadAsync(next, cancellationToken);
+            var reload = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
             if (!reload.Succeeded)
             {
-                var error = reload.Error!;
-                return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, $"步骤 {error.Step}，插件 {error.PluginId ?? "-"}：{error.Message}", Stopwatch.GetElapsedTime(step)), started);
+                return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, $"步骤 {reload.Step ?? reload.Kind.ToString()}，插件 {reload.PluginId ?? "-"}：{reload.Message}", Stopwatch.GetElapsedTime(step)), started);
             }
 
-            // 新 Shell 已生效，保存描述不能再被打断
-            await descriptors.SaveAsync(next, CancellationToken.None);
+            next = reload.Descriptor!;
             steps.Add(Done("shell", "构建站点", $"主题 {next.Theme ?? "（无）"} · 插件 {next.Plugins.Count} 个", step));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -175,13 +175,12 @@ internal static class PluginCommands
     private static async Task<int> SaveAsync(CliRuntime runtime, ShellDescriptor descriptor, List<PluginRef> plugins, string done, CancellationToken cancellationToken)
     {
         var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
-        if (!await runtime.ActivateAsync(next, cancellationToken))
+        if (!await runtime.ApplyAsync(next, cancellationToken))
         {
             await runtime.Error.WriteLineAsync("站点描述未改动。");
             return CliApp.Failed;
         }
 
-        await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
         await runtime.Output.WriteLineAsync($"{done}；{DescriptorTools.Summarize(next)}。运行中的宿主会在轮询间隔内重建 Shell。");
         return CliApp.Ok;
     }
@@ -253,13 +252,12 @@ internal static class ThemeCommands
         }
 
         var next = resolution.Next;
-        if (!await runtime.ActivateAsync(next, cancellationToken))
+        if (!await runtime.ApplyAsync(next, cancellationToken))
         {
             await runtime.Error.WriteLineAsync("站点描述未改动。");
             return CliApp.Failed;
         }
 
-        await runtime.Descriptors.SaveAsync(next, CancellationToken.None);
         await runtime.Output.WriteLineAsync($"已切换到主题 {themeId}；{DescriptorTools.Summarize(next)}。");
         if (resolution.AutoEnabled.Count > 0)
         {

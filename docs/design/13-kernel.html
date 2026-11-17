@@ -61,6 +61,7 @@
 </div>
 
 <h3>切换与回收</h3>
+<p>持久化变更通过 <code>ShellSwitch</code> 在同一重建锁内依次完成「构建候选 → 保存描述 → 原子切换」。保存失败时释放候选，旧 Shell 继续接收请求；版本冲突后读取已保存的较新描述，轮询与冲突恢复都在重建锁内再次比较版本，避免旧结果覆盖新运行时。开始保存后的发布和回收不受请求取消影响。内核仅负责运行时与描述的一致性，内容发布等业务规则留在所属子系统。</p>
 <pre data-title="ShellHost：构建失败不影响线上，成功则原子切换"><code class="cs">public sealed class ShellHost(IShellContextBuilder builder, ILogger&lt;ShellHost&gt; log)
 {
     private ShellContext? _current;

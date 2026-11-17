@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NetPress.Comments;
+using NetPress.Data;
 using NetPress.Jobs;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Webhooks;
@@ -23,6 +24,56 @@ public sealed class WebhookTests
 {
     private const string SigningKey = "部署方的私密签名密钥";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 发布和删除通知随内容回滚且成功发布只产生一个任务()
+    {
+        const string failure = "通知入队后故意回滚";
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Webhooks:Endpoint"] = "https://webhook.example.test/callback",
+            ["Webhooks:SigningKey"] = SigningKey,
+        }).Build();
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(WebhooksPlugin)],
+            configure: null, theme: null, themesPath: null, install: true, cancellationToken: Ct,
+            hostServices: services => services.AddSingleton<IConfiguration>(configuration));
+        await SettingsAsync(site, true);
+        var draft = (await site.Content.SaveAsync(new ContentDraft("post") { Title = "等待发布" }, Ct)).Content!;
+        Assert.Empty(await JobsAsync(site));
+
+        var publish = draft.ToDraft() with { Status = ContentStatus.Published };
+        await using (var scope = site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var contents = services.GetRequiredService<IContentStore>();
+            var db = services.GetRequiredService<NetPressDbContext>();
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveBatchAsync<bool>(async token =>
+            {
+                Assert.NotNull((await contents.SaveAsync(publish, token)).Content);
+                Assert.True(await contents.DeleteAsync(draft.Id, token));
+                var jobs = await services.GetRequiredService<IJobQueue>().QueryAsync(new JobQuery { Type = "webhook.deliver" }, token);
+                Assert.Equal(["content.deleted", "content.published"], jobs.Items.Select(EventName).Order(StringComparer.Ordinal));
+                throw new InvalidOperationException(failure);
+            }, Ct));
+            Assert.Equal(failure, error.Message);
+        }
+
+        Assert.Empty(await JobsAsync(site));
+        await using var read = site.CreateScope();
+        Assert.Equal(draft, await read.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(draft.Id, Ct));
+
+        var published = (await site.Content.SaveAsync(publish, Ct)).Content!;
+        var publishedJob = Assert.Single(await JobsAsync(site));
+        Assert.Equal("content.published", EventName(publishedJob));
+        Assert.Equal(published.Id, publishedJob.Payload.GetProperty("event").GetProperty("objectId").GetInt64());
+
+        Assert.NotNull((await site.Content.SaveAsync(published.ToDraft() with { Title = "发布后修改" }, Ct)).Content);
+        Assert.Equal(publishedJob.Id, Assert.Single(await JobsAsync(site)).Id);
+
+        Assert.True(await site.Content.DeleteAsync(published.Id, Ct));
+        Assert.Equal(["content.deleted", "content.published"], (await JobsAsync(site)).Select(EventName).Order(StringComparer.Ordinal));
+    }
 
     [Fact]
     public async Task 站点事件签名投递重试关闭订阅与更换接收端()
@@ -74,7 +125,7 @@ public sealed class WebhookTests
             Assert.True(await site.Content.DeleteAsync(selective.Id, Ct));
             var selected = (await JobsAsync(site)).Where(static job => job.Status == JobStatus.Pending).ToArray();
             Assert.Equal(2, selected.Length);
-            Assert.DoesNotContain(selected, job => job.Payload.GetProperty("event").GetProperty("name").GetString() == disabledEvent);
+            Assert.DoesNotContain(selected, job => EventName(job) == disabledEvent);
             Assert.Equal(2, await runner.RunPendingAsync(cancellationToken: Ct));
             Assert.Equal(before + 2, receiver.Requests.Count);
         }
@@ -174,6 +225,8 @@ public sealed class WebhookTests
         await using var scope = site.CreateScope();
         return (await scope.ServiceProvider.GetRequiredService<IJobQueue>().QueryAsync(new JobQuery { Type = "webhook.deliver" }, Ct)).Items;
     }
+
+    private static string? EventName(Job job) => job.Payload.GetProperty("event").GetProperty("name").GetString();
 
     private static void AssertEvent(IReadOnlyList<Received> requests, string name, long id, string type, long? contentId, DateTimeOffset occurredAt)
     {

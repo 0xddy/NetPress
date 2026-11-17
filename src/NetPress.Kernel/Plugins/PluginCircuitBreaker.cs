@@ -82,7 +82,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="reason">原因。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>结果：成功的 Code 是 <c>suspended</c>（观察期内改为回滚则是 <c>rolled-back</c>）；失败的 Code 有 <c>not-ready</c>、<c>not-enabled</c>、<c>built-in</c>、<c>auto-suspend-disabled</c>、<c>build-failed</c>。</returns>
+    /// <returns>结果：成功的 Code 是 <c>suspended</c>（观察期内改为回滚则是 <c>rolled-back</c>）；失败的 Code 有 <c>not-ready</c>、<c>not-enabled</c>、<c>built-in</c>、<c>auto-suspend-disabled</c>、<c>build-failed</c>、<c>conflict</c>。</returns>
     public Task<PluginUpdateResult> SuspendAsync(string pluginId, string reason, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
@@ -90,7 +90,7 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         return TripAsync(pluginId, reason, cancellationToken);
     }
 
-    /// <summary>恢复被熔断的插件：清掉暂停标记，加回站点描述并重建 Shell。</summary>
+    /// <summary>恢复被熔断的插件：加回站点描述并重建 Shell，成功后清掉暂停标记。</summary>
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果；没有暂停记录或构建失败为失败。</returns>
@@ -126,21 +126,16 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            await states.SaveAsync(state with { SuspendedAt = null, SuspendedReason = null }, cancellationToken);
             var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins, new PluginRef(pluginId, version)] };
-            var result = await shells.ReloadAsync(next, cancellationToken);
+            var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
             if (!result.Succeeded)
             {
-                var error = result.Error!;
-                await states.SaveAsync(state, cancellationToken);   // 恢复失败：暂停标记留着
-                return new PluginUpdateResult(false, $"恢复 {pluginId} 时 Shell 构建失败（步骤 {error.Step}，插件 {error.PluginId ?? "-"}）：{error.Message}", state.Version, version, "build-failed");
+                return new PluginUpdateResult(false, $"恢复 {pluginId} 时 Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}", state.Version, version,
+                    result.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
             }
 
+            // 成功激活的生命周期记录会清除暂停标记；失败时原记录保持不动。
             shells.Current.Hooks.Faults.Reset(pluginId);
-            if (descriptors is not null)
-            {
-                await descriptors.SaveAsync(next, CancellationToken.None);
-            }
 
             PluginLog.PluginResumed(logger, pluginId);
             return new PluginUpdateResult(true, null, state.Version, version, "resumed");
@@ -260,39 +255,23 @@ public sealed class PluginCircuitBreaker(ShellHost shells, IPluginCatalog catalo
             var dependents = PluginDependents.Of(catalog, descriptor, pluginId);
             var removed = new HashSet<string>(dependents, StringComparer.Ordinal) { pluginId };
             var now = time.GetUtcNow();
-            var all = await states.LoadAsync(cancellationToken);
+            var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins.Where(p => !removed.Contains(p.Id))] };
+            var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
+            if (!result.Succeeded)
+            {
+                PluginLog.SuspendBuildFailed(logger, pluginId, result.Step ?? result.Kind.ToString(), result.Message ?? "");
+                return new PluginUpdateResult(false, $"停用 {pluginId} 时 Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}", plugin.Context.Version,
+                    Code: result.Kind == ShellChangeKind.Conflict ? "conflict" : "build-failed");
+            }
+
+            // 描述已提交并完成停用，再标记原因；构建或保存失败无需补偿状态记录。
+            var all = await states.LoadAsync(CancellationToken.None);
             foreach (var id in removed)
             {
                 var version = descriptor.Plugins.First(p => p.Id == id).Version;
-                var state = all.GetValueOrDefault(id) ?? new PluginState(id, version, now, now, true);
+                var state = all.GetValueOrDefault(id) ?? new PluginState(id, version, now, now, false);
                 var why = id == pluginId ? reason : $"依赖的插件 {pluginId} 被熔断";
-                await states.SaveAsync(state with { SuspendedAt = now, SuspendedReason = why }, cancellationToken);
-            }
-
-            var next = descriptor with { Version = descriptor.Version + 1, Plugins = [.. descriptor.Plugins.Where(p => !removed.Contains(p.Id))] };
-            var result = await shells.ReloadAsync(next, cancellationToken);
-            if (!result.Succeeded)
-            {
-                foreach (var id in removed)
-                {
-                    if (all.TryGetValue(id, out var state))
-                    {
-                        await states.SaveAsync(state, cancellationToken);
-                    }
-                    else
-                    {
-                        await states.RemoveAsync(id, cancellationToken);
-                    }
-                }
-
-                var error = result.Error!;
-                PluginLog.SuspendBuildFailed(logger, pluginId, error.Step.ToString(), error.Message);
-                return new PluginUpdateResult(false, $"停用 {pluginId} 后 Shell 构建失败（步骤 {error.Step}，插件 {error.PluginId ?? "-"}）：{error.Message}；站点描述未改", plugin.Context.Version, Code: "build-failed");
-            }
-
-            if (descriptors is not null)
-            {
-                await descriptors.SaveAsync(next, CancellationToken.None);
+                await states.SaveAsync(state with { IsActive = false, SuspendedAt = now, SuspendedReason = why }, CancellationToken.None);
             }
 
             Interlocked.Increment(ref _trips);

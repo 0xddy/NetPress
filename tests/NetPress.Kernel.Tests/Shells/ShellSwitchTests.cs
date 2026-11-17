@@ -11,7 +11,7 @@ using NuGet.Versioning;
 namespace NetPress.Kernel.Tests.Shells;
 
 /// <summary>
-/// 换描述的公共一步（<see cref="ShellSwitch"/>）：生效并保存、构建失败描述不动、保存冲突时换回存储里更新的描述（存储落后时不换）；
+/// 换描述的公共一步（<see cref="ShellSwitch"/>）：保存后生效、构建或保存失败保留旧 Shell、保存冲突时接收存储里更新的描述；
 /// 插件更新撞上冲突返回 <c>conflict</c> 而不是抛异常；按主题丢预览、带附加插件的预览；引导与轮询依次跑包同步器（插件在前、同一实例只跑一次）。
 /// </summary>
 public sealed class ShellSwitchTests
@@ -21,7 +21,7 @@ public sealed class ShellSwitchTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 生效并保存_构建失败不动_保存冲突换回别人存的_存储落后不换回()
+    public async Task 保存后生效_构建失败不动_冲突接收新版本_存储落后保留旧Shell()
     {
         await using var fixture = new ShellFixture();
         await using var site = await SiteAsync(fixture);
@@ -60,17 +60,81 @@ public sealed class ShellSwitchTests
         Assert.Contains(site.Shell.Plugins, static p => p.Context.Id == Beta);
         Assert.Equal("theirs", site.Store.Current!.Theme);
 
-        // —— 步骤：存储里什么都没有（期望版本 1），本节点要存 2：是存储落后，不是别人改过——新 Shell 留着，报冲突 ——
+        // —— 步骤：存储里什么都没有（期望版本 1），本节点要存 2：候选不生效 ——
         await using var behind = await fixture.CreateSiteAsync([typeof(AlphaPlugin)], cancellationToken: Ct);
+        var original = behind.Shell;
         var next = behind.Shell.Descriptor with { Version = behind.Shell.Descriptor.Version + 1, Theme = "mine" };
 
         var stale = await ShellSwitch.ApplyAsync(behind.ShellHost, behind.Store, next, Ct);
 
         Assert.Equal(ShellChangeKind.Conflict, stale.Kind);
-        Assert.Equal(next.Version, stale.Version);
-        Assert.Same(next, stale.Descriptor);
-        Assert.Equal("mine", behind.Shell.Descriptor.Theme);
+        Assert.Equal(original.Descriptor.Version, stale.Version);
+        Assert.Same(original.Descriptor, stale.Descriptor);
+        Assert.Same(original, behind.Shell);
+        Assert.False(original.IsRetired);
         Assert.Null(behind.Store.Current);
+    }
+
+    [Fact]
+    public async Task 保存失败候选不接流量_保存期间取消仍完成发布_并发变更只激活胜者()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await SiteAsync(fixture);
+        var original = site.Shell;
+        var next = original.Descriptor with { Version = original.Descriptor.Version + 1, Theme = "saved-first" };
+        var changes = 0;
+        site.ShellHost.Changed += (_, _) => changes++;
+        var failing = new ObservedStore(site.Store, (_, _) =>
+        {
+            Assert.Same(original, site.Shell);
+            Assert.False(original.IsRetired);
+            throw new IOException("描述写入失败");
+        });
+
+        await Assert.ThrowsAsync<IOException>(() => ShellSwitch.ApplyAsync(site.ShellHost, failing, next, Ct));
+        Assert.Same(original, site.Shell);
+        Assert.Equal(original.Descriptor.Version, site.Store.Current!.Version);
+        Assert.Equal(0, changes);
+
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var saving = new ObservedStore(site.Store, async (descriptor, token) =>
+        {
+            Assert.Same(original, site.Shell);
+            Assert.False(token.CanBeCanceled);
+            await site.Store.SaveAsync(descriptor, token);
+            cancellation.Cancel();
+        });
+        Assert.True((await ShellSwitch.ApplyAsync(site.ShellHost, saving, next, cancellation.Token)).Succeeded);
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Equal("saved-first", site.Shell.Descriptor.Theme);
+        Assert.Equal(site.Store.Current, site.Shell.Descriptor);
+        Assert.Equal(1, changes);
+
+        var version = site.Shell.Descriptor.Version + 1;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = new ObservedStore(site.Store, async (descriptor, token) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(Ct);
+            await site.Store.SaveAsync(descriptor, token);
+        });
+        var winner = ShellSwitch.ApplyAsync(site.ShellHost, blocked, next with { Version = version, Theme = "winner" }, Ct);
+        await entered.Task.WaitAsync(Ct);
+        var loser = ShellSwitch.ApplyAsync(site.ShellHost, site.Store, next with { Version = version, Theme = "loser" }, Ct);
+        release.SetResult();
+        Assert.True((await winner).Succeeded);
+        Assert.Equal(ShellChangeKind.Conflict, (await loser).Kind);
+        Assert.Equal("winner", site.Shell.Descriptor.Theme);
+        Assert.Equal("winner", site.Store.Current!.Theme);
+        Assert.Equal(2, changes);
+    }
+
+    private sealed class ObservedStore(IShellDescriptorStore inner, Func<ShellDescriptor, CancellationToken, Task> save) : IShellDescriptorStore
+    {
+        public Task<ShellDescriptor?> LoadAsync(CancellationToken cancellationToken = default) => inner.LoadAsync(cancellationToken);
+        public Task<long?> GetVersionAsync(CancellationToken cancellationToken = default) => inner.GetVersionAsync(cancellationToken);
+        public Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => save(descriptor, cancellationToken);
     }
 
     [Fact]

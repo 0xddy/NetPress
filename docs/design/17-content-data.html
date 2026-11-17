@@ -52,6 +52,10 @@
 
 <p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表，第 2 周加上 <code>terms / content_terms</code>、<code>content_revisions</code>、<code>content_slug_history</code> 与对应的存储，第 3 周加上 Identity 的用户与角色表、<code>user_profiles</code>，第 4 周加上 <code>comments</code>、<code>menus / menu_items</code>、<code>media_files</code> 与 <code>contents.featured_media_id</code>（见 <a href="../plan/32-progress.html">32</a>）；后台定义的类型、<code>plugin_documents</code>、<code>jobs</code>、<code>audit_log</code> 随后加入。</p>
 
+<h3>写入事务与通知</h3>
+<p>内容保存的内容行、索引、术语关联、修订及计数共同提交；彻底删除与术语计数更新也使用同一事务。缓存失效及 <code>Saved / StatusChanged / Published / Deleted</code> 等同步钩子在提交后执行，批量保存则等待整组提交。普通同步钩子保留原有的取消与异常策略。</p>
+<p>必须和内容一起落库的待投递任务，通过作用域服务 <code>IContentCommitParticipant</code> 的 <code>PrepareSaveAsync</code> / <code>PrepareDeleteAsync</code> 写入。参与者在内容写入后、提交前执行，异常回滚整个事务；使用同一作用域的 <code>IJobQueue</code> 即可让已有 <code>jobs</code> 表承担 outbox，不新增事件表或通用消息总线。内容 Webhook 使用此路径，网络投递仍由队列重试并沿用原事件 ID。参与者只做事务内数据库操作，不能在提交前发送网络请求。普通钩子和尽力而为的审计仍保留各自语义。</p>
+
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
 <p>插件里用流式 API（见 <a href="15-plugins.html">15</a> 的例子）或特性声明。特性方式同时得到强类型访问：</p>

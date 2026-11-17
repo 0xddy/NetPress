@@ -61,6 +61,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly IContentPasswordGate? _passwords;
     private readonly ITermStore? _terms;
     private readonly ILogger<ContentStore> _logger;
+    private readonly IContentCommitParticipant[] _commitParticipants;
     private string? _siteLocale;
 
     /// <summary>创建存储。</summary>
@@ -83,6 +84,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <param name="general">常规设置，周查询读取一周起始日；缺省按周一。</param>
     /// <param name="capabilities">前台列表使用当前登录者的读取能力。</param>
     /// <param name="passwords">前台搜索使用当前请求的内容密码授权。</param>
+    /// <param name="commitParticipants">与内容共用事务的写入参与者。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -102,7 +104,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         SiteSnapshotProvider? siteSnapshots = null,
         IGeneralSettings? general = null,
         ICapabilityChecker? capabilities = null,
-        IContentPasswordGate? passwords = null)
+        IContentPasswordGate? passwords = null,
+        IEnumerable<IContentCommitParticipant>? commitParticipants = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -132,6 +135,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _currentUser = currentUser;
         _capabilities = capabilities;
         _passwords = passwords;
+        _commitParticipants = commitParticipants?.ToArray() ?? [];
         _terms = terms;
         _logger = logger;
     }
@@ -289,6 +293,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         ContentRevisionRecord? revisionRow = null;
+        Content content;
         try
         {
             // 内容行、索引行、术语关联、旧 slug、修订同一事务：先存内容拿到 ID，再整体替换从属行
@@ -385,6 +390,13 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
 
             await RecountTermsAsync(affectedTerms, cancellationToken);
+            content = Map(row, draft.Terms);
+            if (_commitParticipants.Length > 0)
+            {
+                var change = new ContentSaved(content, before, before is null);
+                foreach (var participant in _commitParticipants)
+                    await participant.PrepareSaveAsync(change, cancellationToken);
+            }
             if (transaction is not null)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -392,16 +404,21 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
         catch (DbUpdateConcurrencyException ex)
         {
+            _db.ChangeTracker.Clear();
             throw new ContentConflictException($"内容 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
         catch (DbUpdateException ex)
         {
-            if (importKey is not null && _db.Entry(row).State == EntityState.Added)
-                _db.Entry(row).State = EntityState.Detached;
+            _db.ChangeTracker.Clear();
             throw new ContentException($"保存内容失败：{ex.GetBaseException().Message}", ex);
         }
+        catch
+        {
+            // SaveChanges 已接受过的实体快照不能留给同一导入作用域的下一次写入。
+            _db.ChangeTracker.Clear();
+            throw;
+        }
 
-        var content = Map(row, draft.Terms);
         async Task NotifyAsync(CancellationToken token)
         {
             ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
@@ -994,20 +1011,34 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         if (expectedVersion is { } version && row.Version != version)
             throw new ContentConflictException(id, version);
         var termIds = await _db.ContentTerms.AsNoTracking().Where(l => l.ContentId == id).Select(static l => l.TermId).ToListAsync(cancellationToken);
-        _db.Contents.Remove(row);
         try
         {
+            await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+            _db.Contents.Remove(row);
             await _db.SaveChangesAsync(cancellationToken);
+            await RecountTermsAsync(termIds, cancellationToken);
+            foreach (var participant in _commitParticipants)
+                await participant.PrepareDeleteAsync(new ContentRef(row.Id, row.Type), cancellationToken);
+            if (transaction is not null)
+                await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException) when (expectedVersion.HasValue)
         {
+            _db.ChangeTracker.Clear();
             throw new ContentConflictException(id, expectedVersion.Value);
         }
-        if (row.Type == "media")
-            _siteSnapshots?.Refresh();
-        await RecountTermsAsync(termIds, cancellationToken);
-        InvalidateQueries(row.Type);
-        await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), cancellationToken);
+        catch
+        {
+            _db.ChangeTracker.Clear();
+            throw;
+        }
+        await _db.AfterSaveAsync(async token =>
+        {
+            if (row.Type == "media")
+                _siteSnapshots?.Refresh();
+            InvalidateQueries(row.Type);
+            await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), token);
+        }, cancellationToken);
         return true;
     }
 

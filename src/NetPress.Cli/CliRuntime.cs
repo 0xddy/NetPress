@@ -255,6 +255,16 @@ internal sealed class CliRuntime : IAsyncDisposable
         return false;
     }
 
+    /// <summary>构建并保存新的站点描述，成功后才发布 Shell。</summary>
+    public async Task<bool> ApplyAsync(ShellDescriptor descriptor, CancellationToken cancellationToken)
+    {
+        var result = await ShellSwitch.ApplyAsync(ShellHost, Descriptors, descriptor, cancellationToken);
+        if (result.Succeeded)
+            return true;
+        await Error.WriteLineAsync($"Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}");
+        return false;
+    }
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

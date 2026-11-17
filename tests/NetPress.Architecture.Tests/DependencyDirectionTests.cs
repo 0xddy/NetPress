@@ -5,7 +5,7 @@ namespace NetPress.Architecture.Tests;
 
 /// <summary>
 /// 依赖规则（docs/design/12-foundation.html「依赖规则」）：
-/// Sdk 只引用框架；Kernel 只引用 Sdk；Data 引用 Sdk 与 Kernel（实现内核定义的持久化接口）；子系统之间只通过 Sdk 交流；插件与内置模块只引用 Sdk。
+/// Sdk 只引用框架；Kernel 只引用 Sdk；Data 引用 Sdk 与 Kernel（实现内核定义的持久化接口）；子系统之间只通过 Sdk 交流；插件与内置模块可引用 Sdk 和插件契约程序集。
 /// </summary>
 public sealed class DependencyDirectionTests
 {
@@ -63,11 +63,11 @@ public sealed class DependencyDirectionTests
 
     [Theory]
     [MemberData(nameof(Modules))]
-    public void 内置模块与示例插件只引用SDK(string module)
+    public void 内置模块与示例插件只引用SDK与插件契约(string module)
     {
         var references = Catalog.NetPressReferences(module);
         var illegal = references.Where(static r => !Catalog.SdkAssemblies.Contains(r, StringComparer.Ordinal) && !r.EndsWith(".Contracts", StringComparison.Ordinal)).ToArray();
-        Assert.True(illegal.Length == 0, $"{module} 引用了内部程序集：{string.Join(", ", illegal)}。插件只能引用 NetPress.Sdk / NetPress.Sdk.Data。");
+        Assert.True(illegal.Length == 0, $"{module} 引用了内部程序集：{string.Join(", ", illegal)}。插件只能引用 NetPress.Sdk、NetPress.Sdk.Data 和 .Contracts 程序集。");
     }
 
     [Theory]

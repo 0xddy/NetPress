@@ -23,7 +23,7 @@ public enum ShellChangeKind
     /// <summary>新 Shell 构建失败，站点描述未改动。</summary>
     BuildFailed,
 
-    /// <summary>描述保存时版本冲突（别的节点刚改过）：这次改动没有保存，本节点已换回存储里的描述（换不回时仍是新 Shell，见 <see cref="ShellChangeResult.Descriptor"/>）。</summary>
+    /// <summary>描述保存时版本冲突：候选未生效，本节点尝试接收存储里的较新描述，见 <see cref="ShellChangeResult.Descriptor"/>。</summary>
     Conflict,
 
     /// <summary>主题的要求没满足（父主题缺失、NetPress 版本不够、必需插件没装或版本不符，见 <see cref="ShellChangeResult.Missing"/>），站点描述未改动。</summary>
@@ -56,7 +56,7 @@ public sealed record ShellChangeResult(ShellChangeKind Kind, long Version, strin
 }
 
 /// <summary>
-/// 改站点描述并重建 Shell 的几种操作（启用 / 停用插件、切换主题），REST 与后台页面共用：新描述先构建，成功才切换并保存，
+/// 改站点描述并重建 Shell 的几种操作（启用 / 停用插件、切换主题），REST 与后台页面共用：新描述先构建并保存，成功才切换，
 /// 失败时旧 Shell 照常、描述不动（阶段 5 的「失败即回滚」，见 <see cref="ShellSwitch"/>）。请求作用域；在当前 Shell 里调用，调用返回时新 Shell 已生效。
 /// 切主题时核对主题的 <c>requires.*</c>（<see cref="ThemeRequirementResolver"/>）：没满足就不切，要的插件已装就一并启用；停用插件时挡住当前主题链要的插件。
 /// </summary>
@@ -230,7 +230,7 @@ public sealed class ShellChanges(ShellHost shells, IShellDescriptorStore store, 
         };
     }
 
-    /// <summary>用一份新描述重建 Shell：成功才切换并保存；失败时旧 Shell 照常、描述不动（见 <see cref="ShellSwitch.ApplyAsync"/>）。</summary>
+    /// <summary>用一份新描述重建 Shell：构建成功后先保存再切换；失败时旧 Shell 照常（见 <see cref="ShellSwitch.ApplyAsync"/>）。</summary>
     /// <param name="next">新描述（版本号已加一）。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
