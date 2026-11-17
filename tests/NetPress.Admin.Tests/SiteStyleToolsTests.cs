@@ -283,7 +283,7 @@ public sealed partial class SiteStyleToolsTests
     {
         const string defaultDetail = "edit/default/natural";
         const string inherited = "6px 6px 9px rgba(0, 0, 0, 0.2)";
-        const string overridden = "4px 7px 11px #234567";
+        const string overridden = "1.5em -7px 0.6rem 0px rgba(51, 102, 153, 0.4)";
         const string customSlug = "custom-shadow-2";
         const string customDetail = "edit/custom/" + customSlug;
         const string customValue = "2px 3px 5px rgba(21, 45, 67, 0.3), inset 0 0 2px #123456";

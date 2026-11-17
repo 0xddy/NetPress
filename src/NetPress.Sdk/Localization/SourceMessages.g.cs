@@ -5145,7 +5145,6 @@ internal static class SourceMessages
         ["ThemeDesign.ShadowCustomValue"] = ["\u6B64\u9634\u5F71\u4F7F\u7528\u65E0\u6CD5\u5206\u5C42\u7F16\u8F91\u7684 CSS\u3002"],
         ["ThemeDesign.ShadowInset"] = ["\u5185\u9634\u5F71"],
         ["ThemeDesign.ShadowLayer"] = ["\u9634\u5F71\u5C42"],
-        ["ThemeDesign.ShadowOpacity"] = ["\u4E0D\u900F\u660E\u5EA6"],
         ["ThemeDesign.ShadowSpread"] = ["\u6269\u6563"],
         ["ThemeDesign.Shadows"] = ["\u9634\u5F71"],
         ["ThemeDesign.SitePreview"] = ["\u7AD9\u70B9\u9884\u89C8"],

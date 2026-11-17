@@ -1,9 +1,18 @@
-# NetPress 接续记录 · 2026-11-17 TT5-W234
+# NetPress 接续记录 · 2026-11-17 TT5-W235／W236
 
 ## 当前入口
 
+- 当前目标扩大到 Twenty Twenty-Five 的主要访客页面、主题面板和可视化编辑流程。对照现有 WordPress 参考站核销已有证据，补齐实际差异，仅保留有明确产品或架构依据的差异。W235 已验收全局阴影和区块字号，W236 已复核列表插入和拖放。W237 对照颜色入口，补齐全局元素、自定义调色板、区块颜色及边框颜色的二级取色。
+- 用户追加的下一阶段在主题复刻验收后开始。结合实际画面、桌面与窄屏操作和源码审查核对 NetPress 块编辑器，复现、修复并验证确认的缺陷。两阶段通过后，使用 GPT-6 Astra 的 `xhigh` 档做代码优化审查，再验证和提交有效改进。
 - Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`，分支 `codex/twentytwentyfive-default`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。APFS 镜像是 TOSHIBA 上的 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`；本地浏览器工具可执行 `source artifacts/.mac/use.sh` 恢复。
-- 后续开发复用同一个 `netpress-tt5` Compose 项目。日常执行 `bash eng/dev/reuse.sh start`、`bash eng/dev/reuse.sh sync` 及 `bash eng/dev/reuse.sh shell`。Ubuntu 工具、依赖缓存、构建副本集中在 `/Volumes/NetPress-Mac/docker-tt5`，WordPress 参考站为 8096，本站验收端口为 5518。用 `stop` 结束本轮并保留容器与数据库。只有镜像里的系统依赖需要更新时才运行 `rebuild-dev`。证据落在 TOSHIBA 的 `artifacts/w234-t/`，一次性夹具和较大的构建副本集中清理；工具链和缓存供后续复用。详见[开发环境说明](../../eng/dev/README.md)。
+- 后续开发复用同一个 `netpress-tt5` Compose 项目。日常执行 `bash eng/dev/reuse.sh start`、`bash eng/dev/reuse.sh sync` 及 `bash eng/dev/reuse.sh shell`。Ubuntu 工具、依赖缓存、构建副本集中在 `/Volumes/NetPress-Mac/docker-tt5`，WordPress 参考站为 8096，本站验收端口为 5518。用 `stop` 结束本轮并保留容器与数据库。只有镜像里的系统依赖需要更新时才运行 `rebuild-dev`。证据落在 TOSHIBA 的 `artifacts/w235-t/`、`artifacts/w236-t/` 等对应批次目录，一次性夹具和较大的构建副本集中清理；工具链和缓存供后续复用。详见[开发环境说明](../../eng/dev/README.md)。
+
+### TT5-W235／W236
+
+- W235 基准 `a2332f1c`，WordPress 7.1.3／Twenty Twenty-Five 1.5 继续使用原有 Compose 容器。通过 W235-A、B、C。阴影层复用编辑器取色器，支持色彩平面、色相、透明度、格式切换和精确输入。层的四个尺寸各自可选 px、em、rem、vw、vh。已有网页可渲染的阴影及原始 CSS 继续回读。参考站的通用选择器还列出百分比，浏览器不接受百分比 `box-shadow`，本站提供可渲染量纲。
+- 1440px Chromium 与 390px WebKit 触摸预设实测两个 Esc 回焦、无效输入不写草稿、选中的阴影经审阅发布及刷新回读。桌面拖动透明度只产生一次撤销并保留原 RGB。匿名首页在发布前读到旧阴影，发布 200 后读到带透明度的混合单位。区块空白自定义字号以 `rem` 打开，分别保存并重开显式 `24px` 和 `1.25rem`。源和截图见 `artifacts/w235-t/verification.json`。
+- W236 复核原版和本站的 390px 列表插入。原版保留与视口等宽的列表层，焦点进入覆盖层下的画布。本站的全宽列表将画布设为 inert，触摸菜单插入后收起列表，让新区块可见并能立即输入。键盘插入保留列表焦点，可连续操作。另验 1440px 列表指针拖动及撤销、重做。封面特色图取色、媒体与文本转换、列表 HTML／文本粘贴分别复用 W114、W110 和 ListView 回归。实体手机的原生拖放、软键盘与辅助功能仍待真机。详见 `artifacts/w236-t/` 及[主题范围台账](47-twentytwentyfive.html#current-parity-scope)。
+- 门禁通过。Debug／Release 零警告，各 865 项通过、67 项按条件跳过。样式 HTTP 专项 8 项，编辑器 1128 项，NP/UI 264 项通过。还原、前端构建、lint、类型检查、格式检查及 CLI／宿主冒烟通过。格式命令在加载工作区时打印既有警告，退出码为 0。保留容器与工具缓存，复用外置盘 APFS 构建区。
 
 ### TT5-W234
 

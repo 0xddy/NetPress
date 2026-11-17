@@ -1,3 +1,11 @@
+import { options } from "preact";
+
+// 保留 Preact 的帧后刷新顺序，由 jsdom 在关闭窗口时回收帧和定时器。
+options.requestAnimationFrame = (flush) => {
+  const view = window;
+  view.requestAnimationFrame(() => view.setTimeout(flush, 0));
+};
+
 /**
  * vitest 的 jsdom 补丁：jsdom 没有布局，Range 没有 getClientRects / getBoundingClientRect，
  * 而 ProseMirror 滚到选区时要量坐标。补成全零矩形，测试里别依赖位置。

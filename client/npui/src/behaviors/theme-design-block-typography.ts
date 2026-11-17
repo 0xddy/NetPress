@@ -70,7 +70,7 @@ export function initBlockTypography(form: HTMLFormElement, surface: BlockControl
   let scope = "";
   let lastSize = "";
   let customMode: boolean | undefined;
-  let blankSizeUnit = "px";
+  let blankSizeUnit = "rem";
   let blankSpacingUnit = "px";
   let presetLabels = "";
 
@@ -185,7 +185,8 @@ export function initBlockTypography(form: HTMLFormElement, surface: BlockControl
     const nextScope = surface.scope();
     const rawSize = surface.read("fontSize");
     if (scope !== nextScope) {
-      blankSizeUnit = blankSpacingUnit = "px";
+      blankSizeUnit = "rem";
+      blankSpacingUnit = "px";
       customMode = undefined;
       scope = nextScope;
     }

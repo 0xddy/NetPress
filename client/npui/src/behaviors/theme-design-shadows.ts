@@ -1,16 +1,32 @@
 import { changeStyleScreen } from "./site-style-motion";
+import { loadModuleStyle } from "./module";
 
 type Preset = { slug: string; name: string; value: string };
-type Layer = { x: number; y: number; blur: number; spread: number; color: string; opacity: number; inset: boolean };
+type Layer = Record<Dimension, Length> & { color: string; opacity: number; inset: boolean };
+type Dimension = (typeof DIMENSIONS)[number];
+type Unit = (typeof UNITS)[number];
+type Length = { amount: number; unit: Unit };
+type LayerColor = Pick<Layer, "color" | "opacity">;
 type Group = "default" | "theme" | "custom";
 type Selection = { group: Group; slug: string };
+type StyleColorPickerModule = {
+  mountStyleColorPicker: (host: HTMLElement, props: {
+    value: string;
+    onChange: (color: string) => void;
+    onPointerInteraction: (active: boolean) => void;
+  }) => () => void;
+};
 
 const GROUPS = ["default", "theme", "custom"] as const;
 const MAX_PRESETS = 30;
 const MAX_VALUE = 2048;
-const PROPERTIES = ["color", "opacity", "x", "y", "blur", "spread", "inset"] as const;
-const NEW_LAYER: Layer = { x: 6, y: 6, blur: 9, spread: 0, color: "#000000", opacity: 20, inset: false };
-const NEW_VALUE = "6px 6px 9px rgba(0, 0, 0, 0.2)";
+const UNITS = ["px", "em", "rem", "vw", "vh"] as const;
+const DIMENSIONS = ["x", "y", "blur", "spread"] as const;
+const ZERO: Length = { amount: 0, unit: "px" };
+const NEW_LAYER: Layer = {
+  x: { amount: 6, unit: "px" }, y: { amount: 6, unit: "px" }, blur: { amount: 9, unit: "px" }, spread: ZERO,
+  color: "#000000", opacity: 20, inset: false,
+};
 
 /** 将阴影预设内页接入样式工作区的 URL、预览和撤销历史。 */
 export function initThemeShadows(form: HTMLFormElement): void {
@@ -38,6 +54,16 @@ export function initThemeShadows(form: HTMLFormElement): void {
   const deleteAction = find("delete");
   const layerList = find("layers");
   const layerPanel = find("layer-panel");
+  const colorToggle = find<HTMLButtonElement>("color-toggle");
+  const colorPanel = find("color-panel");
+  const colorSample = find("color-sample");
+  const colorValue = find("color-value");
+  const dimensions = DIMENSIONS.map((property) => ({
+    property,
+    input: find<HTMLInputElement>(`property="${property}"`),
+    unit: find<HTMLSelectElement>(`unit="${property}"`),
+  }));
+  const insetControls = layerPanel.querySelectorAll<HTMLInputElement>('[data-np-shadow-property="inset"]');
   const rowTemplate = find<HTMLTemplateElement>("row-template");
   const layerTemplate = find<HTMLTemplateElement>("layer-template");
   const dialog = find<HTMLDialogElement>("dialog");
@@ -66,6 +92,11 @@ export function initThemeShadows(form: HTMLFormElement): void {
   let selected: Selection | undefined;
   let layers: Layer[] | undefined;
   let layerOpener: HTMLButtonElement | undefined;
+  let pickerLoad: Promise<StyleColorPickerModule> | undefined;
+  let pickerRequest = 0;
+  let unmountPicker: (() => void) | undefined;
+  let colorDragging = false;
+  let pendingColor: LayerColor | undefined;
   let dialogAction: "rename" | "delete" | "clear" | undefined;
   let dialogOpener: HTMLButtonElement | undefined;
 
@@ -224,7 +255,7 @@ export function initThemeShadows(form: HTMLFormElement): void {
     let index = 1;
     const occupied = new Set([...defaults, ...theme, ...presets].map((item) => item.slug));
     while (occupied.has(`shadow-${index}`)) index++;
-    presets.push({ slug: `shadow-${index}`, name: message("newName", index), value: NEW_VALUE });
+    presets.push({ slug: `shadow-${index}`, name: message("newName", index), value: formatLayers([NEW_LAYER]) });
     renderList();
     if (add.disabled) customMenu.focus();
     commit();
@@ -242,41 +273,136 @@ export function initThemeShadows(form: HTMLFormElement): void {
     closePanels();
     layerOpener = button;
     layerPanel.dataset["npAnchor"] = button.id;
-    for (const input of layerPanel.querySelectorAll<HTMLInputElement>("input")) {
-      const property = input.dataset["npShadowProperty"] as typeof PROPERTIES[number];
-      setInput(input, layer[property]);
-      input.disabled = isAtLimit(preset);
-    }
+    loadModuleStyle(root.dataset["npShadowPickerStyle"]);
+    setLayerControls(layer, isAtLimit(preset));
     button.setAttribute("aria-expanded", "true");
     showPopover(layerPanel, button);
+    colorToggle.focus({ preventScroll: true });
+  }
+
+  function layerSelection() {
+    const preset = current();
+    const row = layerOpener?.closest<HTMLElement>("[data-np-shadow-layer]");
+    const index = Number(row?.dataset["npShadowLayer"]);
+    const layer = layers?.[index];
+    if (preset && row && layers && layer) return { preset, row, layers, index, layer };
+  }
+
+  function paintColor(layer: LayerColor): void {
+    const value = colorText(layer);
+    colorSample.style.backgroundColor = value;
+    colorValue.textContent = value;
+  }
+
+  function setLayerControls(layer: Layer, disabled: boolean): void {
+    for (const { property, input, unit } of dimensions) {
+      input.value = String(layer[property].amount);
+      unit.value = layer[property].unit;
+      input.disabled = unit.disabled = disabled;
+    }
+    for (const input of insetControls) {
+      input.checked = (input.value === "inset") === layer.inset;
+      input.disabled = disabled;
+    }
+    colorToggle.disabled = disabled;
+    paintColor(layer);
+  }
+
+  function changeLayer(selection: NonNullable<ReturnType<typeof layerSelection>>, nextLayer: Layer, save: boolean): void {
+    const { preset, row, layers: currentLayers, index, layer } = selection;
+    const next = currentLayers.map((item, position) => position === index ? nextLayer : item);
+    const value = formatLayers(next);
+    if (value.length > MAX_VALUE) {
+      if (save) {
+        setLayerControls(layer, isAtLimit(preset));
+        setShadow(preview, preset.value);
+      }
+      return;
+    }
+    if (save) {
+      updateLayers(preset, next, false);
+      paintLayer(row, nextLayer);
+    }
+    setShadow(preview, value);
+    paintColor(nextLayer);
   }
 
   function editLayer(event: Event, save: boolean): void {
-    const input = event.target;
-    const preset = current();
-    const index = Number(layerOpener?.closest<HTMLElement>("[data-np-shadow-layer]")?.dataset["npShadowLayer"]);
-    if (!(input instanceof HTMLInputElement) || !preset || !layers || !layers[index]) return;
-    const property = PROPERTIES.find((key) => key === input.dataset["npShadowProperty"]);
-    const layer = layers[index]!;
-    if (!property) return;
-
-    const nextLayer = { ...layer };
-    if (property === "color") nextLayer.color = input.value;
-    else if (property === "inset") nextLayer.inset = input.value === "inset";
-    else if (input.validity.valid && Number.isFinite(input.valueAsNumber)) nextLayer[property] = input.valueAsNumber;
-    const next = layers.map((item, position) => position === index ? nextLayer : item);
-    const value = formatLayers(next);
-    const valid = value.length <= MAX_VALUE;
-    if (save) {
-      if (!valid || !input.validity.valid || nextLayer[property] === layer[property]) {
-        setInput(input, layer[property]);
-        setShadow(preview, preset.value);
-        return;
+    const selection = layerSelection();
+    const target = event.target;
+    if (!selection || !(target instanceof HTMLElement)) return;
+    const { layer, preset } = selection;
+    const dimension = dimensions.find(({ input, unit }) => target === input || target === unit);
+    if (!dimension) {
+      if (target instanceof HTMLInputElement && target.dataset["npShadowProperty"] === "inset") {
+        const inset = target.value === "inset";
+        if (inset !== layer.inset) changeLayer(selection, { ...layer, inset }, save);
       }
-      updateLayers(preset, next, false);
-      paintLayer(layerOpener!.closest<HTMLElement>("[data-np-shadow-layer]")!, nextLayer);
-    } else if (valid) {
-      setShadow(preview, value);
+      return;
+    }
+
+    const { property, input, unit } = dimension;
+    const nextUnit = UNITS.find((candidate) => candidate === unit.value);
+    if (!nextUnit || !input.validity.valid || !Number.isFinite(input.valueAsNumber)) {
+      if (save) {
+        setLayerControls(layer, isAtLimit(preset));
+        setShadow(preview, preset.value);
+      }
+      return;
+    }
+    const amount = input.valueAsNumber;
+    if (amount === layer[property].amount && nextUnit === layer[property].unit) {
+      setShadow(preview, preset.value);
+      return;
+    }
+    changeLayer(selection, { ...layer, [property]: { amount, unit: nextUnit } }, save);
+  }
+
+  function changeColor(color: LayerColor, save: boolean): void {
+    const selection = layerSelection();
+    if (selection && (color.color !== selection.layer.color || color.opacity !== selection.layer.opacity))
+      changeLayer(selection, { ...selection.layer, ...color }, save);
+    else if (selection) {
+      setShadow(preview, selection.preset.value);
+      paintColor(selection.layer);
+    }
+  }
+
+  async function toggleColorPicker(): Promise<void> {
+    if (colorPanel.matches(":popover-open")) {
+      colorPanel.hidePopover();
+      return;
+    }
+    const url = root.dataset["npShadowPickerModule"];
+    if (!url) return;
+    const request = ++pickerRequest;
+    colorToggle.setAttribute("aria-busy", "true");
+    try {
+      pickerLoad ??= import(/* @vite-ignore */ url) as Promise<StyleColorPickerModule>;
+      const module = await pickerLoad;
+      const selection = layerSelection();
+      if (request !== pickerRequest || !selection || !root.isConnected || !layerPanel.matches(":popover-open")) return;
+      unmountPicker = module.mountStyleColorPicker(colorPanel, {
+        value: colorText(selection.layer),
+        onChange(value) {
+          const parsed = parseColor(value);
+          if (!parsed) return;
+          if (colorDragging) pendingColor = parsed;
+          changeColor(parsed, !colorDragging);
+        },
+        onPointerInteraction(active) {
+          colorDragging = active;
+          if (active || !pendingColor) return;
+          const color = pendingColor;
+          pendingColor = undefined;
+          changeColor(color, true);
+        },
+      });
+      showPopover(colorPanel, colorToggle);
+    } catch {
+      pickerLoad = undefined;
+    } finally {
+      if (request === pickerRequest) colorToggle.removeAttribute("aria-busy");
     }
   }
 
@@ -352,6 +478,34 @@ export function initThemeShadows(form: HTMLFormElement): void {
   layerPanel.addEventListener("beforetoggle", (event) => {
     if ((event as ToggleEvent).newState !== "closed") return;
     layerOpener?.setAttribute("aria-expanded", "false");
+    pickerRequest++;
+    colorToggle.removeAttribute("aria-busy");
+  });
+  colorPanel.addEventListener("beforetoggle", (event) => {
+    const open = (event as ToggleEvent).newState === "open";
+    colorToggle.setAttribute("aria-expanded", String(open));
+    if (open) return;
+    colorDragging = false;
+    pendingColor = undefined;
+    unmountPicker?.();
+    unmountPicker = undefined;
+    const selection = layerSelection();
+    if (selection) {
+      setShadow(preview, selection.preset.value);
+      paintColor(selection.layer);
+    }
+  });
+  layerPanel.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      const pickerOpen = colorPanel.matches(":popover-open");
+      (pickerOpen ? colorPanel : layerPanel).hidePopover();
+      (pickerOpen ? colorToggle : layerOpener)?.focus({ preventScroll: true });
+    } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && colorPanel.contains(event.target)) {
+      event.preventDefault();
+    }
   });
   layerPanel.addEventListener("input", (event) => editLayer(event, false));
   layerPanel.addEventListener("change", (event) => editLayer(event, true));
@@ -381,6 +535,7 @@ export function initThemeShadows(form: HTMLFormElement): void {
       detailMenu.focus();
       commit();
     } else if (button.hasAttribute("data-np-shadow-layer-toggle")) showLayer(button);
+    else if (button === colorToggle) void toggleColorPicker();
     else if (preset && button.hasAttribute("data-np-shadow-replace")) {
       updateLayers(preset, [{ ...NEW_LAYER }], true);
       layerList.querySelector("button")?.focus();
@@ -492,11 +647,6 @@ function readPresets(value: unknown): Preset[] {
   return [...presets.values()];
 }
 
-function setInput(input: HTMLInputElement, value: Layer[keyof Layer]): void {
-  if (typeof value === "boolean") input.checked = (input.value === "inset") === value;
-  else input.value = String(value);
-}
-
 function setShadow(element: HTMLElement | null | undefined, value: string): void {
   if (element) {
     element.style.removeProperty("box-shadow");
@@ -504,13 +654,18 @@ function setShadow(element: HTMLElement | null | undefined, value: string): void
   }
 }
 
+function colorText({ color, opacity }: LayerColor): string {
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  const alpha = (opacity / 100).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
 function formatLayers(layers: Layer[]): string {
-  return layers.map(({ x, y, blur, spread, color, opacity, inset }) => {
-    const red = Number.parseInt(color.slice(1, 3), 16);
-    const green = Number.parseInt(color.slice(3, 5), 16);
-    const blue = Number.parseInt(color.slice(5, 7), 16);
-    const alpha = (opacity / 100).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
-    return `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${spread}px rgba(${red}, ${green}, ${blue}, ${alpha})`;
+  return layers.map((layer) => {
+    const lengths = DIMENSIONS.map((property) => `${layer[property].amount}${layer[property].unit}`).join(" ");
+    return `${layer.inset ? "inset " : ""}${lengths} ${colorText(layer)}`;
   }).join(", ");
 }
 
@@ -528,27 +683,29 @@ function parseLayers(value: string): Layer[] | undefined {
 
   const layers: Layer[] = [];
   for (const tokens of groups) {
-    const lengths: number[] = [];
+    const lengths: Length[] = [];
     let inset = false;
-    let color: Pick<Layer, "color" | "opacity"> | undefined;
+    let color: LayerColor | undefined;
     for (const token of tokens) {
-      const length = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(px)?$/i.exec(token);
-      if (length && (length[2] || Number(length[1]) === 0) && Number.isFinite(Number(length[1]))) {
-        lengths.push(Number(length[1]));
+      const length = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(px|em|rem|vw|vh)?$/i.exec(token);
+      const amount = Number(length?.[1]);
+      const unit = UNITS.find((candidate) => candidate === length?.[2]?.toLowerCase());
+      if (Number.isFinite(amount) && (unit || amount === 0)) {
+        lengths.push({ amount, unit: unit ?? "px" });
       } else if (token.toLowerCase() === "inset" && !inset) {
         inset = true;
       } else if (color || !(color = parseColor(token))) {
         return undefined;
       }
     }
-    const [x, y, blur = 0, spread = 0] = lengths;
-    if (x === undefined || y === undefined || lengths.length > 4 || blur < 0 || !color) return undefined;
+    const [x, y, blur = ZERO, spread = ZERO] = lengths;
+    if (!x || !y || lengths.length > 4 || blur.amount < 0 || !color) return undefined;
     layers.push({ x, y, blur, spread, inset, ...color });
   }
   return layers;
 }
 
-function parseColor(value: string): Pick<Layer, "color" | "opacity"> | undefined {
+function parseColor(value: string): LayerColor | undefined {
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(value)?.[1]?.toLowerCase();
   if (hex) {
     const expanded = hex.length < 5 ? [...hex].map((digit) => digit.repeat(2)).join("") : hex;

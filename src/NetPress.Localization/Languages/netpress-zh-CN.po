@@ -27357,10 +27357,6 @@ msgstr "内阴影"
 msgid "ThemeDesign.ShadowLayer"
 msgstr "阴影层"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
-msgid "ThemeDesign.ShadowOpacity"
-msgstr "不透明度"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:77
 msgid "ThemeDesign.ShadowSpread"
 msgstr "扩散"

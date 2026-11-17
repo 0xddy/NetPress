@@ -27357,10 +27357,6 @@ msgstr "Inset shadow"
 msgid "ThemeDesign.ShadowLayer"
 msgstr "Layer"
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
-msgid "ThemeDesign.ShadowOpacity"
-msgstr "Opacity"
-
 #: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:77
 msgid "ThemeDesign.ShadowSpread"
 msgstr "Spread"

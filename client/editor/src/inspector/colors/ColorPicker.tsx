@@ -222,7 +222,7 @@ function ChannelInput({ label, abbreviation, value, max, onChange }: ChannelInpu
 }
 
 /** WordPress 二级纯色取色器，只有用户编辑合法颜色时才提交属性。 */
-export function ColorPicker({ value, onChange }: ColorPickerProps) {
+export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPickerProps) {
   const [state, setState] = useState(() => initialState(value));
   const current = useRef(state);
   const interacting = useRef(false);
@@ -267,8 +267,6 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
   };
   const changeHsva = (partial: Partial<HsvaColor>) => {
     const hsva = { ...current.current.hsva, ...partial };
-    // react-colorful 的透明度输出精度为两位，避免连续 5pp 步进累积浮点误差。
-    hsva.a = Math.round(hsva.a * 100) / 100;
     const color = colord(hsva);
     const hsla = mergeHsla(color.toHsl(), current.current.hsla);
     // 显式色相和透明度来自当前交互，转换成黑白色时仍保留它们。
@@ -277,8 +275,16 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
     setHexDraft(null);
     update({ color, hsla, hsva });
   };
+  const changeAlpha = (alpha: number) => {
+    // 透明度步进保持两位小数，直接修改 alpha 以免重新换算 RGB。
+    const a = Math.round(alpha * 100) / 100;
+    const { color, hsla, hsva } = current.current;
+    setHexDraft(null);
+    update({ color: color.alpha(a), hsla: { ...hsla, a }, hsva: { ...hsva, a } });
+  };
   const onInteraction = (active: boolean) => {
     interacting.current = active;
+    onPointerInteraction?.(active);
   };
   const { color, hsla, hsva } = state;
   const rgb = color.toRgb();
@@ -360,9 +366,9 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
           value={Math.round(hsva.a * 100)}
           max={100}
           text={`${Math.round(hsva.a * 100)}%`}
-          onMove={(x) => changeHsva({ a: x })}
+          onMove={changeAlpha}
           onKey={(x) => {
-            if (x !== 0) changeHsva({ a: clamp(hsva.a + x, 1) });
+            if (x !== 0) changeAlpha(clamp(hsva.a + x, 1));
           }}
           onInteraction={onInteraction}
         />
@@ -461,10 +467,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
                 abbreviation="A"
                 value={Math.trunc(hsla.a * 100)}
                 max={100}
-                onChange={(next) => {
-                  if (format === "rgb") changeColor(current.current.color.alpha(next / 100));
-                  else changeHsla({ a: next / 100 });
-                }}
+                onChange={(next) => changeAlpha(next / 100)}
               />
             </>
           )}

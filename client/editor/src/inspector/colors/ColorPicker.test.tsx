@@ -132,6 +132,10 @@ it("纯色编辑从空值到透明色，支持格式、潜在色相、捕获拖�
     await key(slider("Alpha"), "ArrowLeft");
     await format("rgb");
     expect(field("Alpha").value).toBe("90");
+    await paste("#33669966");
+    await key(slider("Alpha"), "ArrowRight");
+    expect(change).toHaveBeenLastCalledWith("#33669973");
+    await paste("#ff0000");
 
     const plane = slider("Color");
     let captured = false;

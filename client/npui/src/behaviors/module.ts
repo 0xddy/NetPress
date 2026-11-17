@@ -102,7 +102,7 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
     return;
   }
 
-  style(el.dataset["npStyle"]);
+  loadModuleStyle(el.dataset["npStyle"]);
   try {
     const module = await load(url);
     if (!el.isConnected || mounted.get(el) !== current || !el.hasAttribute(STAMP)) return;
@@ -137,7 +137,8 @@ function read(el: HTMLElement): ModuleContext | null {
 }
 
 /** 模块自己的样式表：页面上没有这个地址的就加上（增强导航同步 <head> 时会把它拿掉，所以每次都看）。 */
-function style(url: string | undefined): void {
+/** 同一页面的模块公用一份样式表。 */
+export function loadModuleStyle(url: string | undefined): void {
   if (url === undefined || url.length === 0) {
     return;
   }

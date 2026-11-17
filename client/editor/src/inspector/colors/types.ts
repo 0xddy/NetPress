@@ -18,4 +18,5 @@ export interface ColorRowProps {
 export interface ColorPickerProps {
   readonly value: string | undefined;
   readonly onChange: (value: string) => void;
+  readonly onPointerInteraction?: (active: boolean) => void;
 }
