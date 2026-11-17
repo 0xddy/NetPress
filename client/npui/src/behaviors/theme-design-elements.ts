@@ -1,3 +1,5 @@
+import { createThemeColorPicker } from "./theme-design-color-picker";
+import { STYLE_CUSTOM_COLORS } from "./theme-design-custom-colors";
 import { changeStyleScreen } from "./site-style-motion";
 import { effectivePresetId } from "./theme-design-presets";
 import { initGradientAngle } from "./theme-gradient-angle";
@@ -9,7 +11,7 @@ type Preset = { slug: string; name: string; value: string };
 type Palette = Record<Kind, Preset[]>;
 type Colors = Record<string, Partial<Record<Channel, string>>>;
 type Layer = { settings: unknown; styles: unknown };
-type Edit = { kind: Kind; preset: Preset | undefined; trigger: HTMLButtonElement; initial: string; newPreset: boolean };
+type Edit = { preset: Preset | undefined; trigger: HTMLButtonElement; initial: string; newPreset: boolean };
 
 const KINDS = ["colors", "gradients"] as const;
 const KEYS = { colors: "palette", gradients: "gradients" } as const;
@@ -58,13 +60,13 @@ export function initThemeElements(form: HTMLFormElement): void {
   const themeOptions = root.querySelector<HTMLButtonElement>("[data-elements-theme-options]");
   const editor = get("editor");
   const advanced = get<HTMLDetailsElement>("advanced");
-  const valueLabel = get("value-label");
   const nameInput = get<HTMLInputElement>("name");
   const valueInput = get<HTMLInputElement>("value");
-  const solid = get<HTMLInputElement>("solid");
   const type = get<HTMLSelectElement>("gradient-type");
   const angle = get<HTMLInputElement>("gradient-angle");
   const editValue = get<HTMLButtonElement>("edit-value");
+  const paletteColor = createThemeColorPicker(root.querySelector<HTMLElement>("#np-palette-custom-color")!, form);
+  const elementColorPicker = createThemeColorPicker(root.querySelector<HTMLElement>("#np-element-custom-color")!, form);
   const palettePanel = root.querySelector<HTMLElement>("#np-style-palette-panel")!;
   const applyButton = get<HTMLButtonElement>("apply");
   const track = initGradientTrack(editor.querySelector<HTMLElement>("[data-np-gradient-track]")!, {
@@ -195,6 +197,13 @@ export function initThemeElements(form: HTMLFormElement): void {
       if (JSON.stringify(custom[kind]) !== JSON.stringify(customBase[kind])) patch[kind] = custom[kind];
     }
     write([[paletteField, serialize(patch)]]);
+    publishCustomColors();
+  }
+
+  function publishCustomColors(): void {
+    form.dispatchEvent(new CustomEvent(STYLE_CUSTOM_COLORS, {
+      detail: { colors: custom.colors, stored: customBase.colors },
+    }));
   }
 
   function render(): void {
@@ -213,6 +222,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     for (const kind of KINDS) available[kind] = presetsFor(kind, id, true);
     renderRows();
     renderPalette();
+    publishCustomColors();
     if (anchor?.closest("[hidden]")) {
       const refocus = picker.contains(document.activeElement);
       closePicker(false);
@@ -290,11 +300,14 @@ export function initThemeElements(form: HTMLFormElement): void {
     removeAll.textContent = removeAll.dataset[kind] ?? "";
     showDetails.hidden = paletteDetails;
     const swatches = get("custom-swatches");
+    paletteColor.close();
     swatches.toggleAttribute("data-details", paletteDetails);
     swatches.replaceChildren(...custom[kind].map((item) => {
       const button = swatchButton(item);
       button.dataset["elementsCustomSlug"] = item.slug;
-      button.setAttribute("aria-controls", editor.id);
+      button.id = `np-palette-swatch-${kind}-${item.slug}`;
+      button.setAttribute("aria-controls", kind === "colors" ? "np-palette-custom-color" : editor.id);
+      if (kind === "colors" && paletteDetails) button.setAttribute("aria-label", (root!.dataset["editColor"] ?? "{0}").replace("{0}", () => item.name));
       button.setAttribute("aria-haspopup", "dialog");
       button.setAttribute("aria-expanded", "false");
       if (!paletteDetails) return button;
@@ -318,6 +331,15 @@ export function initThemeElements(form: HTMLFormElement): void {
     }));
     addButton.setAttribute("aria-label", addButton.dataset[kind === "colors" ? "addColor" : "addGradient"] ?? "");
     addButton.disabled = custom[kind].length >= MAX;
+    if (kind === "colors") {
+      addButton.removeAttribute("aria-haspopup");
+      addButton.removeAttribute("aria-expanded");
+      addButton.setAttribute("aria-controls", "np-palette-custom-swatches");
+    } else {
+      addButton.setAttribute("aria-haspopup", "dialog");
+      addButton.setAttribute("aria-controls", editor.id);
+      addButton.setAttribute("aria-expanded", String(editing?.trigger === addButton));
+    }
     get("variations").hidden = kind !== "colors" || variationButtons.length <= 1;
     for (const button of variationButtons) {
       const id = button.dataset["elementsVariationChoice"] ?? "";
@@ -337,6 +359,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     paint(get("selected-sample"), shown.value, true);
     get("selected-label").textContent = shown.label;
     get("selected-value").textContent = shown.label === shown.value ? "" : shown.value;
+    editValue.setAttribute("aria-controls", kind === "colors" ? "np-element-custom-color" : editor.id);
     editValue.setAttribute("aria-label", `${root!.dataset[kind === "colors" ? "colorName" : "gradientName"]}: ${shown.label}`);
     get("clear").hidden = !values[element]?.[channel];
     const groups = [
@@ -513,10 +536,10 @@ export function initThemeElements(form: HTMLFormElement): void {
     });
   }
 
-  function openEditor(trigger: HTMLButtonElement, kind: Kind, preset?: Preset, newPreset = false): void {
+  function openGradientEditor(trigger: HTMLButtonElement, preset?: Preset, newPreset = false): void {
     closeEditor(false);
     const inPicker = picker.contains(trigger);
-    const initial = preset?.value ?? describe(effective(element, channel), kind).value;
+    const initial = preset?.value ?? describe(effective(element, channel), "gradients").value;
     get(inPicker ? "picker-editor" : "palette-editor").append(editor);
     editor.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
@@ -525,28 +548,24 @@ export function initThemeElements(form: HTMLFormElement): void {
       editor.setAttribute("role", "dialog");
       editor.setAttribute("aria-label", preset?.name ?? trigger.getAttribute("aria-label") ?? "");
     }
-    get(kind === "colors" ? "solid-value" : "gradient-value").append(valueLabel);
-    advanced.hidden = inPicker && kind === "colors";
     advanced.open = false;
     get("name-field").hidden = inPicker;
     nameInput.value = preset?.name ?? "";
     get("remove").hidden = !preset || newPreset;
-    get("solid-fields").hidden = kind !== "colors";
-    get("gradient-fields").hidden = kind !== "gradients";
     angle.value = "135";
-    get("value-title").textContent = kind === "colors" ? root!.dataset["hexColor"] ?? "" : root!.dataset["gradientName"] ?? "";
-    valueInput.value = kind === "gradients" ? (validGradient(initial) ? initial : GRADIENT) : (HEX.test(initial) ? initial : "#3858e9");
-    editing = { kind, preset, trigger, initial: valueInput.value, newPreset };
-    track.setValue(kind === "gradients" ? valueInput.value : "", true);
+    valueInput.value = validGradient(initial) ? initial : GRADIENT;
+    editing = { preset, trigger, initial: valueInput.value, newPreset };
+    track.setValue(valueInput.value, true);
     updateEditor();
     if (!inPicker) editor.showPopover();
     positionPicker();
-    const control = kind === "colors" ? solid :
-      editor.querySelector<HTMLElement>("[data-gradient-stop]") ?? type;
+    const control = editor.querySelector<HTMLElement>("[data-gradient-stop]") ?? type;
     control.focus({ preventScroll: true });
   }
 
   function closeEditor(focus: boolean): void {
+    paletteColor.close(focus);
+    elementColorPicker.close(focus);
     if (!editing) return;
     const previous = editing;
     editing = undefined;
@@ -574,43 +593,64 @@ export function initThemeElements(form: HTMLFormElement): void {
       .focus({ preventScroll: true });
   }
 
+  function openPaletteColor(button: HTMLButtonElement, preset: Preset): void {
+    elementColorPicker.close();
+    const sample = button.querySelector<HTMLElement>(".pg-element-colors__swatch")!;
+    void paletteColor.toggle(button, {
+      value: preset.value,
+      commit(value) {
+        custom.colors = custom.colors.map((item) => item.slug === preset.slug ? { ...item, value } : item);
+        paint(sample, value);
+        commitPalette();
+      },
+      preview(value) {
+        paint(sample, value ?? custom.colors.find((item) => item.slug === preset.slug)?.value ?? "");
+      },
+    });
+  }
+
+  function openElementColor(): void {
+    const sample = get("selected-sample");
+    void elementColorPicker.toggle(editValue, {
+      value: describe(effective(element, channel), "colors").value,
+      commit: choose,
+      preview(value) {
+        paint(sample, value ?? describe(effective(element, channel), "colors").value, true);
+      },
+    });
+  }
+
   function updateEditor(updateTools = true): void {
     if (!editing) return;
     const css = valueInput.value.trim();
-    const kind = editing.kind;
-    const gradient = kind === "gradients" ? parseGradient(css) : undefined;
-    const valid = kind === "colors" ? HEX.test(css) : Boolean(gradient);
+    const gradient = parseGradient(css);
     const error = get("error");
-    error.hidden = valid;
-    error.textContent = valid ? "" : root!.dataset[kind === "colors" ? "invalidColor" : "invalidGradient"] ?? "";
-    valueInput.setAttribute("aria-invalid", String(!valid));
-    applyButton.disabled = !valid;
-    paint(get("editor-sample"), valid ? css : "", true);
+    error.hidden = Boolean(gradient);
+    error.textContent = gradient ? "" : root!.dataset["invalidGradient"] ?? "";
+    valueInput.setAttribute("aria-invalid", String(!gradient));
+    applyButton.disabled = !gradient;
+    paint(get("editor-sample"), gradient ? css : "", true);
     if (!updateTools) return;
-    if (kind === "colors") {
-      if (valid) solid.value = hexInput(css);
-    } else {
-      type.value = gradient?.type ?? "linear";
-      if (gradient?.type === "linear") angle.value = gradientAngle(gradient);
-      type.disabled = !gradient;
-      angle.disabled = gradient?.type !== "linear";
-      get("angle-field").hidden = gradient?.type === "radial";
-      angleDial.setValue(angle.valueAsNumber);
-      track.setValue(css);
-    }
+    type.value = gradient?.type ?? "linear";
+    if (gradient?.type === "linear") angle.value = gradientAngle(gradient);
+    type.disabled = !gradient;
+    angle.disabled = gradient?.type !== "linear";
+    get("angle-field").hidden = gradient?.type === "radial";
+    angleDial.setValue(angle.valueAsNumber);
+    track.setValue(css);
   }
 
   function setGradientDraft(css: string): void {
-    if (editing?.kind !== "gradients") return;
+    if (!editing) return;
     valueInput.value = css;
     updateEditor(false);
   }
 
   function previewAngle(degrees: number): void {
-    if (editing?.kind !== "gradients") return;
+    if (!editing) return;
     angleSource ??= valueInput.value;
     const gradient = parseGradient(angleSource.trim());
-    if (!gradient || gradient.type !== "linear") return;
+    if (gradient?.type !== "linear") return;
     const css = gradientWithDirection(gradient, "linear", degrees);
     if (css === undefined) return;
     setGradientDraft(css);
@@ -620,18 +660,18 @@ export function initThemeElements(form: HTMLFormElement): void {
   function applyEditor(): void {
     if (!editing || applyButton.disabled) return;
     const value = valueInput.value.trim();
-    const { kind, preset, newPreset, initial } = editing;
+    const { preset, newPreset, initial } = editing;
     if (preset) {
       const name = nameInput.value.trim() || preset.name;
       const next = { ...preset, name, value };
-      custom[kind] = newPreset ? [...custom[kind], next] : custom[kind].map((item) => item.slug === preset.slug ? next : item);
+      custom.gradients = newPreset ? [...custom.gradients, next] : custom.gradients.map((item) => item.slug === preset.slug ? next : item);
       commitPalette();
       closeEditor(false);
       renderPalette();
       focusPreset(preset.slug);
     } else {
       // 只打开并确认已选渐变，不把预设引用或继承值替换为 CSS 副本。
-      if (kind !== "gradients" || value !== initial || !effective(element, channel)) choose(value);
+      if (value !== initial || !effective(element, channel)) choose(value);
       closeEditor(true);
     }
   }
@@ -642,21 +682,21 @@ export function initThemeElements(form: HTMLFormElement): void {
     let number = 1;
     while (custom[kind].some((item) => item.name === `${label} ${number}`)) number++;
     const slug = PREFIX + crypto.getRandomValues(new Uint32Array(2)).join("-");
-    const preset = { slug, name: `${label} ${number}`, value: kind === "gradients" ? GRADIENT : "#3858e9" };
+    const preset = { slug, name: `${label} ${number}`, value: kind === "gradients" ? GRADIENT : "#000000" };
     if (kind === "gradients") {
-      openEditor(trigger, kind, preset, true);
+      openGradientEditor(trigger, preset, true);
       return;
     }
     custom[kind] = [...custom[kind], preset];
     commitPalette();
-    renderPalette();
-    openEditor(trigger, kind, preset);
+    setPaletteDetails(true);
+    focusPreset(preset.slug);
   }
 
   function removePreset(): void {
     const preset = editing?.preset;
     if (!editing || !preset) return;
-    removeCustom(editing.kind, preset.slug);
+    removeCustom("gradients", preset.slug);
   }
 
   function removeCustom(kind: Kind, slug: string): void {
@@ -741,8 +781,9 @@ export function initThemeElements(form: HTMLFormElement): void {
         presetSlug(values[element]?.[channel] ?? "", kind) === slug;
       choose(reset ? "" : `var:preset|${TYPES[kind]}|${slug}`, slug);
     } else if (button === editValue) {
-      if (editing) closeEditor(true);
-      else openEditor(button, channel === "gradient" ? "gradients" : "colors");
+      if (channel !== "gradient") openElementColor();
+      else if (editing) closeEditor(true);
+      else openGradientEditor(button);
     } else if (button.hasAttribute("data-elements-open-palette")) navigatePalette(true);
     else if (button.hasAttribute("data-elements-back")) navigatePalette(false);
     else if (button === themeOptions) {
@@ -772,8 +813,10 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (data["elementsCustomRemove"]) removeCustom(paletteKind, data["elementsCustomRemove"]);
     else if (data["elementsCustomSlug"]) {
       const preset = custom[paletteKind].find((item) => item.slug === data["elementsCustomSlug"]);
-      if (editing?.trigger === button) closeEditor(true);
-      else if (preset) openEditor(button, paletteKind, preset);
+      if (!preset) return;
+      if (paletteKind === "colors") openPaletteColor(button, preset);
+      else if (editing?.trigger === button) closeEditor(true);
+      else openGradientEditor(button, preset);
     } else if (button === applyButton) applyEditor();
     else if (button.hasAttribute("data-elements-cancel")) closeEditor(true);
     else if (button.hasAttribute("data-elements-remove")) removePreset();
@@ -797,12 +840,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     if (!(target instanceof Element) || !target.closest("[data-np-theme-ui-only]")) return;
     event.stopPropagation();
     if (!editing) return;
-    if (target === solid) {
-      const prior = valueInput.value.trim();
-      const alpha = HEX.test(prior) ? (prior.length === 5 ? prior[4]!.repeat(2) : prior.slice(7)) : "";
-      valueInput.value = solid.value + alpha;
-    }
-    else if (target === type || target === angle) {
+    if (target === type || target === angle) {
       const gradient = parseGradient(valueInput.value.trim());
       if (!gradient) return;
       get("angle-field").hidden = type.value === "radial";
@@ -846,8 +884,7 @@ export function initThemeElements(form: HTMLFormElement): void {
     } else if (target instanceof HTMLInputElement && target.hasAttribute("data-elements-custom-name") && event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       renameCustom(target);
-    } else if (target instanceof HTMLInputElement && editor.contains(target) && event.key === "Enter" && !event.isComposing &&
-      target.type !== "color") {
+    } else if (target instanceof HTMLInputElement && editor.contains(target) && event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
       applyEditor();
     } else if (target instanceof HTMLButtonElement) {

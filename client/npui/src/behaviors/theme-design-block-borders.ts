@@ -1,4 +1,6 @@
 import type { BlockControlSurface } from "./theme-design-block-control";
+import { createThemeColorPicker, paintThemeColorSwatch } from "./theme-design-color-picker";
+import { bindStyleCustomColors } from "./theme-design-custom-colors";
 
 const sides = ["Top", "Right", "Bottom", "Left"];
 const corners = ["TopLeft", "TopRight", "BottomLeft", "BottomRight"];
@@ -21,6 +23,7 @@ const borderRadius = borderPart("Radius", corners);
 export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSurface): (() => void) | undefined {
   const root = form.querySelector<HTMLElement>("[data-np-block-borders]");
   if (!root) return;
+  const mixedLabel = root.dataset["mixed"] ?? "";
 
   const groups = [...root.querySelectorAll<HTMLElement>("[data-np-border-section]")].map(element => {
     const radius = element.dataset["npBorderSection"] === "radius";
@@ -29,7 +32,7 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
     return {
       element, measure, parts, modes: new Map<string, boolean>(),
       mode: element.querySelector<HTMLButtonElement>("[data-np-border-mode]")!,
-      rows: [...element.querySelectorAll<HTMLElement>("[data-np-border-row]")].map(borderRow),
+      rows: [...element.querySelectorAll<HTMLElement>("[data-np-border-row]")].map(row => borderRow(row, form)),
     };
   });
   let lastScope: string | undefined;
@@ -102,10 +105,11 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
         const showStyle = Boolean(picker && shown(borderStyle));
         row.element.hidden = !showMeasure && !showColor && !showStyle;
         row.measure.hidden = !showMeasure;
-        if (showMeasure) renderMeasure(row, read(group.measure, position), root.dataset["mixed"] ?? "", changedScope);
+        if (showMeasure) renderMeasure(row, read(group.measure, position), mixedLabel, changedScope);
         if (picker) {
           if (changedScope || (!showColor && !showStyle)) closePicker(picker);
-          renderPicker(picker, showColor, showStyle, read(borderColor, position), read(borderStyle, position));
+          else if (!showColor) picker.colorPicker.close();
+          renderPicker(picker, showColor, showStyle, read(borderColor, position), read(borderStyle, position), mixedLabel);
         }
       }
     }
@@ -137,12 +141,19 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
 
       picker.panel.addEventListener("beforetoggle", event => {
         picker.trigger.setAttribute("aria-expanded", String((event as ToggleEvent).newState === "open"));
+        if ((event as ToggleEvent).newState === "closed") picker.colorPicker.close();
       });
       picker.panel.addEventListener("toggle", event => {
-        if ((event as ToggleEvent).newState === "open" && document.activeElement === picker.trigger) {
-          if (!picker.colors.hidden) picker.text.focus();
-          else picker.styleChoices[0]?.focus();
-        }
+        if ((event as ToggleEvent).newState === "open") focusPicker(picker);
+      });
+      picker.colorTrigger.addEventListener("click", () => {
+        const shade = read(borderColor, position);
+        const preset = colorChoice(picker, shade.value);
+        void picker.colorPicker.toggle(picker.colorTrigger, {
+          value: preset?.dataset["sample"] ?? shade.value,
+          commit: value => editPicker(position, { color: value }),
+          preview: value => paintPickerColor(picker, value === undefined ? read(borderColor, position) : { value, mixed: false }, mixedLabel),
+        });
       });
       picker.text.addEventListener("change", () => {
         const value = picker.text.value.trim();
@@ -150,10 +161,10 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
         showError(picker.colors, picker.text, invalid);
         if (!invalid) editPicker(position, { color: value });
       });
-      picker.native.addEventListener("change", () => editPicker(position, { color: picker.native.value }));
-      for (const choice of picker.colorChoices) {
-        choice.addEventListener("click", () => editPicker(position, { color: choice.dataset["npBorderColorChoice"]! }));
-      }
+      picker.colors.addEventListener("click", (event) => {
+        const choice = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-np-border-color-choice]") : null;
+        if (choice) editPicker(position, { color: choice.dataset["npBorderColorChoice"]! });
+      });
       for (const choice of picker.styleChoices) {
         choice.addEventListener("click", () => editPicker(position, {
           style: choice.getAttribute("aria-pressed") === "true" ? "" : choice.dataset["npBorderStyleChoice"]!,
@@ -164,8 +175,7 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
         if (!picker.colors.hidden) updates.color = "";
         if (!picker.styles.hidden) updates.style = "";
         editPicker(position, updates);
-        if (!picker.colors.hidden) picker.text.focus();
-        else picker.styleChoices[0]?.focus();
+        focusPicker(picker);
       });
       row.element.addEventListener("keydown", event => {
         if (event.key !== "Escape" || event.isComposing || !closePicker(picker)) return;
@@ -191,10 +201,11 @@ export function initBlockBorders(form: HTMLFormElement, surface: BlockControlSur
     surface.write(updates);
   }
 
+  bindStyleCustomColors(form, root, "border", refresh);
   return refresh;
 }
 
-function borderRow(element: HTMLElement) {
+function borderRow(element: HTMLElement, form: HTMLFormElement) {
   const picker = element.querySelector<HTMLElement>("[data-np-border-pick]");
   return {
     element,
@@ -203,21 +214,22 @@ function borderRow(element: HTMLElement) {
     number: element.querySelector<HTMLInputElement>("[data-np-border-number]")!,
     unit: element.querySelector<HTMLSelectElement>("[data-np-border-unit]")!,
     range: element.querySelector<HTMLInputElement>("[data-np-border-range]")!,
-    picker: picker ? borderPicker(picker) : undefined,
+    picker: picker ? borderPicker(picker, form) : undefined,
   };
 }
 
-function borderPicker(element: HTMLElement) {
+function borderPicker(element: HTMLElement, form: HTMLFormElement) {
+  const colors = element.querySelector<HTMLElement>("[data-np-border-color-fields]")!;
   return {
     element,
     trigger: element.querySelector<HTMLButtonElement>("[data-np-border-picker]")!,
     panel: element.querySelector<HTMLElement>("[data-np-border-popover]")!,
     swatch: element.querySelector<HTMLElement>("[data-np-border-swatch]")!,
-    colors: element.querySelector<HTMLElement>("[data-np-border-color-fields]")!,
+    colors,
     styles: element.querySelector<HTMLElement>("[data-np-border-style-fields]")!,
-    native: element.querySelector<HTMLInputElement>("[data-np-border-native-color]")!,
+    colorTrigger: colors.querySelector<HTMLButtonElement>("[data-np-style-color-toggle]")!,
+    colorPicker: createThemeColorPicker(colors.querySelector<HTMLElement>(".pg-design__color-picker")!, form),
     text: element.querySelector<HTMLInputElement>("[data-np-border-color]")!,
-    colorChoices: [...element.querySelectorAll<HTMLButtonElement>("[data-np-border-color-choice]")],
     styleChoices: [...element.querySelectorAll<HTMLButtonElement>("[data-np-border-style-choice]")],
     reset: element.querySelector<HTMLButtonElement>("[data-np-border-picker-reset]")!,
   };
@@ -240,7 +252,7 @@ function setRangeUnit(range: HTMLInputElement, unit: string): void {
   range.step = unit === "px" ? "1" : "0.1";
 }
 
-function renderPicker(picker: ReturnType<typeof borderPicker>, showColor: boolean, showStyle: boolean, shade: Reading, line: Reading): void {
+function renderPicker(picker: ReturnType<typeof borderPicker>, showColor: boolean, showStyle: boolean, shade: Reading, line: Reading, mixedLabel: string): void {
   picker.element.hidden = !showColor && !showStyle;
   picker.colors.hidden = !showColor;
   picker.styles.hidden = !showStyle;
@@ -250,30 +262,34 @@ function renderPicker(picker: ReturnType<typeof borderPicker>, showColor: boolea
   const colorValue = showColor ? shade.value : "";
   const styleValue = showStyle ? line.value : "";
   picker.text.value = picker.text.defaultValue = colorValue;
-  let sample = colorValue;
-  for (const choice of picker.colorChoices) {
-    const selected = choice.dataset["npBorderColorChoice"] === colorValue;
-    choice.setAttribute("aria-pressed", String(selected));
-    if (selected) sample = choice.dataset["sample"] ?? colorValue;
+  for (const choice of picker.colors.querySelectorAll<HTMLButtonElement>("[data-np-border-color-choice]")) {
+    choice.setAttribute("aria-pressed", String(choice.dataset["npBorderColorChoice"] === colorValue));
   }
   for (const choice of picker.styleChoices) {
     choice.setAttribute("aria-pressed", String(choice.dataset["npBorderStyleChoice"] === styleValue));
   }
-  picker.swatch.style.backgroundColor = "";
-  if (sample) picker.swatch.style.backgroundColor = sample;
-  picker.swatch.dataset["sampleEmpty"] = String(!sample);
+  paintPickerColor(picker, { value: colorValue, mixed: showColor && shade.mixed }, mixedLabel);
   picker.swatch.dataset["line"] = styleValue;
-  picker.native.value = nativeColor(sample);
   picker.reset.disabled = !(showColor && (shade.value || shade.mixed)) && !(showStyle && (line.value || line.mixed));
   showError(picker.colors, picker.text, false);
 }
 
-function nativeColor(value: string): string {
-  const short = /^#([\da-f])([\da-f])([\da-f])[\da-f]?$/i.exec(value);
-  if (short) return "#" + short.slice(1).map(channel => channel.repeat(2)).join("");
-  if (/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(value)) return value.slice(0, 7);
-  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(value);
-  return rgb ? "#" + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, "0")).join("") : "#000000";
+function colorChoice(picker: ReturnType<typeof borderPicker>, value: string): HTMLButtonElement | undefined {
+  return picker.colors.querySelector<HTMLButtonElement>(`[data-np-border-color-choice="${CSS.escape(value)}"]:not([hidden])`) ?? undefined;
+}
+
+function paintPickerColor(picker: ReturnType<typeof borderPicker>, shade: Reading, mixedLabel: string): void {
+  const choice = colorChoice(picker, shade.value);
+  const sample = choice?.dataset["sample"] ?? shade.value;
+  paintThemeColorSwatch(picker.colorTrigger, shade.value, sample, choice?.getAttribute("aria-label") ?? undefined);
+  if (shade.mixed) picker.colorTrigger.querySelector<HTMLElement>("[data-np-style-color-label]")!.textContent = mixedLabel;
+  picker.swatch.style.backgroundColor = "";
+  if (sample) picker.swatch.style.backgroundColor = sample;
+  picker.swatch.dataset["sampleEmpty"] = String(!sample);
+}
+
+function focusPicker(picker: ReturnType<typeof borderPicker>): void {
+  (picker.colors.hidden ? picker.styleChoices[0] : picker.colorTrigger)?.focus({ preventScroll: true });
 }
 
 function showError(container: HTMLElement, input: HTMLInputElement, invalid: boolean): void {
@@ -283,7 +299,7 @@ function showError(container: HTMLElement, input: HTMLInputElement, invalid: boo
 }
 
 function closePicker(picker: ReturnType<typeof borderPicker>): boolean {
-  if (picker.trigger.getAttribute("aria-expanded") !== "true") return false;
+  if (!picker.panel.matches(":popover-open")) return false;
   picker.panel.hidePopover();
   return true;
 }

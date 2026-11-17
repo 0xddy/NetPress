@@ -45,7 +45,7 @@ function stateFromColor(color: Colord, previous?: PickerState): PickerState {
 }
 
 function initialState(value: string | undefined): PickerState {
-  const parsed = colord(value ?? "");
+  const parsed = parsePickerColor(value ?? "");
   return stateFromColor(parsed.isValid() ? parsed : colord("#fff"));
 }
 
@@ -234,7 +234,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
 
   useLayoutEffect(() => {
     if (interacting.current) return;
-    const parsed = colord(value ?? "");
+    const parsed = parsePickerColor(value ?? "");
     const color = parsed.isValid() ? parsed : colord("#fff");
     if (color.toHex() === current.current.color.toHex()) return;
     const next = stateFromColor(color, current.current);
@@ -314,7 +314,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
       onPasteCapture={(event) => {
         const text = event.clipboardData?.getData("text").trim();
         if (!text) return;
-        const parsed = colord(text);
+        const parsed = parsePickerColor(text);
         if (!parsed.isValid()) return;
         event.preventDefault();
         event.stopPropagation();
@@ -416,7 +416,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
                 onInput={(event) => {
                   const text = event.currentTarget.value;
                   setHexDraft(text);
-                  const parsed = colord(text.startsWith("#") ? text : `#${text}`);
+                  const parsed = parsePickerColor(text.startsWith("#") ? text : `#${text}`);
                   if (parsed.isValid()) changeColor(parsed);
                 }}
                 onBlur={() => setHexDraft(null)}
@@ -475,4 +475,14 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
       </div>
     </div>
   );
+}
+
+
+function parsePickerColor(value: string): Colord {
+  const parsed = colord(value);
+  const hex = /^#(?:[\da-f]{3}([\da-f])|[\da-f]{6}([\da-f]{2}))$/i.exec(value);
+  if (!hex) return parsed;
+  // Colord 读取 Hex 时将 alpha 四舍五入到两位小数，精确输入需要保留原字节。
+  const alpha = hex[2] ?? hex[1]!.repeat(2);
+  return parsed.alpha(Number.parseInt(alpha, 16) / 255);
 }

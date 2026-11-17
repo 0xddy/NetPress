@@ -1,11 +1,18 @@
-# NetPress 接续记录 · 2026-11-17 TT5-W235／W236
+# NetPress 接续记录 · 2026-11-17 TT5-W237
 
 ## 当前入口
 
-- 当前目标扩大到 Twenty Twenty-Five 的主要访客页面、主题面板和可视化编辑流程。对照现有 WordPress 参考站核销已有证据，补齐实际差异，仅保留有明确产品或架构依据的差异。W235 已验收全局阴影和区块字号，W236 已复核列表插入和拖放。W237 对照颜色入口，补齐全局元素、自定义调色板、区块颜色及边框颜色的二级取色。
-- 用户追加的下一阶段在主题复刻验收后开始。结合实际画面、桌面与窄屏操作和源码审查核对 NetPress 块编辑器，复现、修复并验证确认的缺陷。两阶段通过后，使用 GPT-6 Astra 的 `xhigh` 档做代码优化审查，再验证和提交有效改进。
+- 当前目标扩大到 Twenty Twenty-Five 的主要访客页面、主题面板和可视化编辑流程。对照现有 WordPress 参考站核销已有证据，补齐实际差异，仅保留有明确产品或架构依据的差异。W233–W237 已对照验收主题已冻结的主要流程。W237 完成四个取色入口、精确透明度和跨面板草稿色板，访客首页、空搜索及 404 完成两站两宽冒烟。
+- 下一阶段结合实际画面、桌面与窄屏操作和源码审查核对 NetPress 块编辑器，复现、修复并验证确认的缺陷。完成后使用 GPT-6 Astra 的 `xhigh` 档做代码优化审查，复验和提交有效改进。
 - Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`，分支 `codex/twentytwentyfive-default`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。APFS 镜像是 TOSHIBA 上的 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`；本地浏览器工具可执行 `source artifacts/.mac/use.sh` 恢复。
 - 后续开发复用同一个 `netpress-tt5` Compose 项目。日常执行 `bash eng/dev/reuse.sh start`、`bash eng/dev/reuse.sh sync` 及 `bash eng/dev/reuse.sh shell`。Ubuntu 工具、依赖缓存、构建副本集中在 `/Volumes/NetPress-Mac/docker-tt5`，WordPress 参考站为 8096，本站验收端口为 5518。用 `stop` 结束本轮并保留容器与数据库。只有镜像里的系统依赖需要更新时才运行 `rebuild-dev`。证据落在 TOSHIBA 的 `artifacts/w235-t/`、`artifacts/w236-t/` 等对应批次目录，一次性夹具和较大的构建副本集中清理；工具链和缓存供后续复用。详见[开发环境说明](../../eng/dev/README.md)。
+
+### TT5-W237
+
+- 基准 `7d77400b`。对照 Docker WordPress 7.1.3／Twenty Twenty-Five 1.5，确认自定义调色板、元素及区块颜色、边框颜色的四个原生选择器差异。四处及 W235 的阴影统一使用编辑器取色器和焦点管理。自定义调色板新增黑色后进入详情，从色样直接编辑。分边、预设、背景渐变和样式仍可使用。实时色板保留既有站点导入的颜色。额外保留高级字段以接受 NetPress 已有的颜色令牌引用。
+- 1440px Chromium 和 390px WebKit 触摸视口都通过四个入口的打开、无效输入、精确透明度、Esc 回焦，以及草稿自定义色在区块颜色与边框中的即时引用。发布后重新打开边框可读到已保存的值。两宽验收新增、改名、删除和撤销及现有渐变。#88336688 逐字节保留。桌面拖动透明度只产生一次撤销。发布前访客保持旧值，统一审阅保存后才读到新的段落、链接、边框颜色和线型。两宽发布均为 200。正式宿主复验 W235 阴影回焦及颜色选项换行。
+- 首页、空搜索及 404 两站两宽 12 次请求和截图通过。继续复用 W170／W171 访客矩阵和 W208／W209 回退模板，W233／W234 设计及合并草稿，W236 指针拖放、列表插入及历史。实体手机 Safari 的输入法、原生拖放与辅助功能仍待。证据见 `artifacts/w237-t/verification.json` 及[主题台账](47-twentytwentyfive.html#style-color-pickers)。
+- 门禁：Debug／Release 零警告，各 865 项通过、67 项按条件跳过、0 失败。编辑器 1128 项，NP/UI 265 项，构建、lint、类型检查、格式检查及 CLI／宿主冒烟通过。编辑器首轮有一次测试夹具卸载后的异步预览异常，完整复跑通过，编辑器专项继续核对预览销毁。
 
 ### TT5-W235／W236
 

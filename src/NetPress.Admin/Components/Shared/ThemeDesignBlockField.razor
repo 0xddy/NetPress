@@ -97,6 +97,11 @@
         }
       </div>
     }
+    @if (Compact && IsColor)
+    {
+      <ThemeDesignColorSwatch Id="@(Id + "-custom-color")" PickerId="@(Id + "-color-picker")" />
+      <ThemeDesignColorPicker Id="@(Id + "-color-picker")" />
+    }
     @if (Property is "shadow" or "duotone")
     {
       <div class="pg-design__block-cards" role="group" aria-labelledby="@(Id + "-label")" data-np-block-cards>
@@ -144,7 +149,22 @@
         }
       </div>
     }
-    @if (!FixedChoices)
+    @if (Compact && IsColor)
+    {
+      <div class="pg-design__custom-colors" data-np-style-custom-colors="block" hidden>
+        <span>@T["ColorRow.Custom"].Value</span>
+        <div class="pg-design__block-choices" role="group" aria-label="@T["ColorRow.Custom"].Value" data-np-style-custom-choices></div>
+      </div>
+    }
+    @if (!FixedChoices && Compact && IsColor)
+    {
+      <details class="pg-design__block-subgroup">
+        <summary>@T["Preferences.Advanced"].Value</summary>
+        <input id="@Id" type="text" class="np-input np-mono" maxlength="8192"
+               placeholder="@Example" aria-describedby="@Description" autocomplete="off" spellcheck="false" data-np-block-input />
+      </details>
+    }
+    else if (!FixedChoices)
     {
       <div class="pg-design__block-input">
         @if (IsColor)

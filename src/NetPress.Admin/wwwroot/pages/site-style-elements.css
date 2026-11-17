@@ -201,7 +201,6 @@
 .pg-element-colors__editor label { display: grid; gap: 3px; }
 .pg-element-colors__editor :is(.np-input, .np-select) { min-width: 0; width: 100%; }
 .pg-element-colors__editor input[type="color"] { min-height: 32px; padding: 2px; cursor: pointer; }
-.pg-element-colors__color-editor { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: end; gap: 8px; }
 .pg-element-colors__gradient-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
 .pg-element-colors__advanced { min-width: 0; }
 .pg-element-colors__advanced summary { width: fit-content; cursor: pointer; }

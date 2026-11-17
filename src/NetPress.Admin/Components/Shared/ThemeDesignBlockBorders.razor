@@ -101,12 +101,8 @@
       <div id="@(id + "-popover")" class="pg-block-controls__popover" data-np-border-popover popover="auto"
            data-np-anchor="@(id + "-picker")" data-np-side="left" role="dialog" tabindex="-1" aria-label="@Part("Border.ColorStyle", part)">
         <div data-np-border-color-fields hidden>
-          <div class="pg-block-controls__pair">
-            <input type="color" class="np-input pg-ts__color" aria-label="@T["ColorRow.CustomColorPicker"].Value" data-np-border-native-color />
-            <input type="text" class="np-input np-mono" maxlength="256" placeholder="#336699" autocomplete="off" spellcheck="false"
-                   aria-label="@T["ColorPicker.HexColor"].Value" aria-describedby="@(id + "-color-error")" data-np-border-color />
-          </div>
-          <p id="@(id + "-color-error")" class="np-field-error" role="status" data-np-border-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+          <ThemeDesignColorSwatch Id="@(id + "-custom-color")" PickerId="@(id + "-color-picker")" />
+          <ThemeDesignColorPicker Id="@(id + "-color-picker")" />
           @if (Palette.Colors.Count > 0)
           {
             <div class="pg-block-controls__segments" role="group" aria-label="@T["ThemeDesign.StyleBookThemeColors"].Value">
@@ -123,6 +119,16 @@
               }
             </div>
           }
+          <div class="pg-design__custom-colors" data-np-style-custom-colors="border" hidden>
+            <span>@T["ColorRow.Custom"].Value</span>
+            <div class="pg-block-controls__segments" role="group" aria-label="@T["ColorRow.Custom"].Value" data-np-style-custom-choices></div>
+          </div>
+          <details>
+            <summary>@T["QueryPanel.Advanced"].Value</summary>
+            <input type="text" class="np-input np-mono" maxlength="256" placeholder="#336699" autocomplete="off" spellcheck="false"
+                   aria-label="@T["ColorPicker.HexColor"].Value" aria-describedby="@(id + "-color-error")" data-np-border-color />
+            <p id="@(id + "-color-error")" class="np-field-error" role="status" data-np-border-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+          </details>
         </div>
         <div data-np-border-style-fields hidden>
           <span>@T["Border.Style"].Value</span>

@@ -11,8 +11,8 @@ const GAP = 6;
 const EDGE = 8;
 
 const open = new Set<HTMLElement>();
-// 右侧面板的内容可能在打开后改变高度，例如取色器切换颜色格式。
-const rightPanelSize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver((entries) => {
+// 取色器切换颜色格式后可能改变弹层高度。
+const dynamicPanelSize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver((entries) => {
   for (const { target } of entries) {
     if (target instanceof HTMLElement && target.isConnected && target.matches(":popover-open")) {
       place(target);
@@ -44,14 +44,14 @@ function onToggle(event: Event): void {
   if (state === "open") {
     open.add(panel);
     place(panel);
-    if (panel.dataset["npSide"] === "right") {
-      rightPanelSize?.observe(panel);
+    if (panel.hasAttribute("data-np-style-color-picker")) {
+      dynamicPanelSize?.observe(panel);
     }
     return;
   }
 
   open.delete(panel);
-  rightPanelSize?.unobserve(panel);
+  dynamicPanelSize?.unobserve(panel);
 }
 
 function repositionAll(): void {
@@ -62,7 +62,7 @@ function repositionAll(): void {
     }
 
     open.delete(panel);
-    rightPanelSize?.unobserve(panel);
+    dynamicPanelSize?.unobserve(panel);
   }
 }
 

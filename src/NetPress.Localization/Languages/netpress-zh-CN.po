@@ -28499,6 +28499,9 @@ msgstr "管理调色板，以及这些颜色在站点元素上的应用。"
 msgid "ThemeDesignElements.PaletteDescription"
 msgstr "站点和颜色选择器使用的颜色组合。"
 
+msgid "ThemeDesignElements.EditColor"
+msgstr "编辑“{0}”"
+
 msgid "ThemeDesignElements.EditPalette"
 msgstr "编辑调色板"
 
@@ -28541,12 +28544,6 @@ msgstr "调色板"
 
 msgid "ThemeDesignElements.PresetName"
 msgstr "预设名称"
-
-msgid "ThemeDesignElements.HexColor"
-msgstr "十六进制颜色"
-
-msgid "ThemeDesignElements.InvalidColor"
-msgstr "请输入有效的十六进制颜色。"
 
 msgid "ThemeDesignElements.InvalidGradient"
 msgstr "请输入有效的线性或径向 CSS 渐变。"

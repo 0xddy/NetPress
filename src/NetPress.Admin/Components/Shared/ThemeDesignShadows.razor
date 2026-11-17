@@ -4,8 +4,6 @@
 @inject IThemeSettingsStore SettingsStore
 
 <div class="pg-design__shadows" data-np-style-shadows
-     data-np-shadow-picker-module="@AdminImportMap.EditorSpecifier"
-     data-np-shadow-picker-style="@AdminImportMap.EditorStyle"
      data-parent-shadow="@ShadowSettings(Model.Parent?.Settings)"
      data-theme-shadow="@ShadowSettings(Model.Theme.Settings)"
      data-new-name="@T["ThemeDesignShadows.New", "{0}"].Value"
@@ -73,15 +71,15 @@
 
   <div id="np-shadow-layer-controls" class="pg-design__shadow-popover" data-np-shadow-layer-panel popover="auto"
        data-np-anchor="" data-np-side="left" role="dialog" aria-label="@T["ThemeDesign.ShadowLayer"].Value">
-    <button type="button" id="np-shadow-color-toggle" class="pg-design__shadow-color" data-np-shadow-color-toggle
+    <button type="button" id="np-shadow-color-toggle" class="pg-design__style-color" data-np-shadow-color-toggle
             aria-expanded="false" aria-controls="np-shadow-color-picker" aria-haspopup="dialog">
-      <span class="pg-design__shadow-color-checker" aria-hidden="true"><span data-np-shadow-color-sample></span></span>
-      <span class="pg-design__shadow-color-text">
+      <span class="pg-design__style-color-checker" aria-hidden="true"><span data-np-shadow-color-sample></span></span>
+      <span class="pg-design__style-color-text">
         <span>@T["ColorRow.Custom"].Value</span>
         <span data-np-shadow-color-value></span>
       </span>
     </button>
-    <div id="np-shadow-color-picker" class="pg-design__shadow-color-picker" popover="auto" data-np-shadow-color-panel
+    <div id="np-shadow-color-picker" class="pg-design__color-picker" popover="auto" data-np-style-color-picker data-np-shadow-color-panel
          data-np-anchor="np-shadow-color-toggle" data-np-side="right" role="dialog" aria-label="@T["ColorRow.Color"].Value" tabindex="-1"></div>
     <fieldset class="pg-design__shadow-position">
       <legend class="np-sr">@T["ThemeDesignShadows.Position"].Value</legend>

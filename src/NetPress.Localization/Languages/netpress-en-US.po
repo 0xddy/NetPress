@@ -28499,6 +28499,9 @@ msgstr "Palette colors and the application of those colors on site elements."
 msgid "ThemeDesignElements.PaletteDescription"
 msgstr "The combination of colors used across the site and in color pickers."
 
+msgid "ThemeDesignElements.EditColor"
+msgstr "Edit: {0}"
+
 msgid "ThemeDesignElements.EditPalette"
 msgstr "Edit palette"
 
@@ -28541,12 +28544,6 @@ msgstr "Palettes"
 
 msgid "ThemeDesignElements.PresetName"
 msgstr "Preset name"
-
-msgid "ThemeDesignElements.HexColor"
-msgstr "Hex color"
-
-msgid "ThemeDesignElements.InvalidColor"
-msgstr "Enter a valid hex color."
 
 msgid "ThemeDesignElements.InvalidGradient"
 msgstr "Enter a valid linear or radial CSS gradient."

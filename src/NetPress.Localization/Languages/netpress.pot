@@ -1832,7 +1832,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Terms.razor:123
 #: src/NetPress.Admin/Components/Pages/Terms.razor:325
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:159
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:102
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:100
 #: src/NetPress.Admin/Services/AuditListService.cs:368
 msgid "AuditWriter.Name"
 msgstr ""
@@ -2939,8 +2939,8 @@ msgstr ""
 #: client/editor/src/inspector/BorderPanel.tsx:113
 #: client/editor/src/inspector/BorderPanel.tsx:134
 #: client/editor/src/inspector/BorderPanel.tsx:135
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:128
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:129
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:134
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:135
 msgid "Border.Style"
 msgstr ""
 
@@ -3290,7 +3290,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/RegionTab.tsx:119
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:158
 #: client/editor/src/inserter/catalog.ts:70
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:52
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:53
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:311
 msgid "Catalog.Design"
 msgstr ""
@@ -3582,7 +3582,7 @@ msgid "ColorPicker.ColorFormat"
 msgstr ""
 
 #: client/editor/src/inspector/colors/ColorPicker.tsx:411
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:107
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:129
 msgid "ColorPicker.HexColor"
 msgstr ""
 
@@ -3596,11 +3596,11 @@ msgstr ""
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:591
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:61
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:175
+#: src/NetPress.Admin/Components/Shared/ThemeDesignColorPicker.razor:2
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:74
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:132
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:139
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:85
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:75
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:137
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:83
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:42
 msgid "ColorRow.Color"
 msgstr ""
@@ -3615,11 +3615,16 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:119
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:300
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:54
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:96
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:123
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:124
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:155
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:156
+#: src/NetPress.Admin/Components/Shared/ThemeDesignColorSwatch.razor:2
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:97
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:19
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:28
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:39
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:80
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:26
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:37
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:78
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:120
 msgid "ColorRow.Custom"
 msgstr ""
@@ -3628,7 +3633,6 @@ msgstr ""
 #: client/editor/src/inspector/colors/ColorRow.tsx:131
 #: client/editor/src/inspector/colors/ColorRow.tsx:197
 #: client/editor/src/inspector/colors/GradientRow.tsx:464
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:105
 msgid "ColorRow.CustomColorPicker"
 msgstr ""
 
@@ -3657,7 +3661,7 @@ msgstr ""
 #: client/editor/src/toolbar/AudioControls.tsx:222
 #: client/editor/src/toolbar/VideoControls.tsx:195
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:240
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:139
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:145
 msgid "ColorRow.Reset"
 msgstr ""
 
@@ -3809,7 +3813,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:140
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:48
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:10
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:34
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:35
 #: src/NetPress.Admin/Endpoints/NavigationManagerEndpoints.cs:64
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:181
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:868
@@ -4868,12 +4872,12 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:112
 #: src/NetPress.Admin/Components/Shared/PasswordField.razor:19
 #: src/NetPress.Admin/Components/Shared/SiteIconCropDialog.razor:21
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:163
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:161
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:78
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:190
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:201
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:398
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:106
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:191
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:202
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:399
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:104
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:163
 #: src/NetPress.Theming/core/templates/account-authorize.liquid:17
 #: src/NetPress.UI/NpText.cs:14
@@ -4984,7 +4988,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:89
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:201
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:219
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:198
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:196
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:88
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:2
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:68
@@ -5037,8 +5041,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SavedListViews.razor:13
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:40
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:80
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:56
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:108
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:54
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:106
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:142
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:165
 #: src/NetPress.Admin/Services/AuditListService.cs:128
@@ -5234,9 +5238,9 @@ msgstr ""
 
 #: client/editor/src/classic/schema.ts:150
 #: client/editor/src/toolbar/BlockFormats.tsx:255
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:60
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:61
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:51
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:62
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:49
 #: src/NetPress.UI/NpText.cs:52
 msgid "Common.More"
 msgstr ""
@@ -5333,10 +5337,10 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:785
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:31
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:118
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:181
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:201
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:38
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:471
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:54
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:472
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:52
 msgid "Common.Reset"
 msgstr ""
 
@@ -5373,8 +5377,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1181
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:315
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:79
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:202
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:107
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:203
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:105
 #: src/NetPress.UI/NpText.cs:61
 msgid "Common.Save"
 msgstr ""
@@ -6607,7 +6611,7 @@ msgstr ""
 
 #: client/editor/src/inspector/OverlayColorPanel.tsx:51
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:62
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:140
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:138
 msgid "Cover.Opacity"
 msgstr ""
 
@@ -8336,7 +8340,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:139
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:166
 #: src/NetPress.Admin/Components/Pages/WritingSettingsPage.razor:63
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:125
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:126
 msgid "DiscussionSettingsPage.SaveChanges"
 msgstr ""
 
@@ -8575,14 +8579,14 @@ msgid "EditorNotes.Unsupported"
 msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:161
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:192
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:190
 msgid "Elements.Button"
 msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:30
 #: client/editor/src/inspector/ElementsPanel.tsx:159
 #: client/editor/src/schema/definitions.ts:316
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:192
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:190
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:119
 msgid "Elements.Heading"
 msgstr ""
@@ -8590,12 +8594,12 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:200
 #: client/editor/src/inspector/ResponsiveStylePanels.tsx:101
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:220
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:198
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:196
 msgid "Elements.Hover"
 msgstr ""
 
 #: client/editor/src/inspector/ElementsPanel.tsx:157
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:191
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:189
 msgid "Elements.Link"
 msgstr ""
 
@@ -8617,8 +8621,8 @@ msgstr ""
 #: client/editor/src/inspector/NavigationOverlayClosePanel.tsx:30
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:111
 #: client/editor/src/schema/definitions.ts:1754
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:190
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:199
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:188
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:197
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:905
 msgid "Elements.Text"
 msgstr ""
@@ -10221,7 +10225,7 @@ msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:263
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:60
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:138
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:136
 msgid "GradientRow.AddStop"
 msgstr ""
 
@@ -10230,8 +10234,8 @@ msgstr ""
 #: client/editor/src/inspector/colors/GradientRow.tsx:375
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:70
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:73
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:146
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:147
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:144
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:145
 msgid "GradientRow.Angle"
 msgstr ""
 
@@ -10245,33 +10249,34 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:176
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:291
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:75
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:137
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:200
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:76
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:135
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:154
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:198
 msgid "GradientRow.Gradient"
 msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:238
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:59
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:137
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:135
 msgid "GradientRow.Instructions"
 msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:348
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:65
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:142
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:140
 msgid "GradientRow.Linear"
 msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:349
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:66
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:143
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:141
 msgid "GradientRow.Radial"
 msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:495
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:61
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:139
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:137
 msgid "GradientRow.RemoveStop"
 msgstr ""
 
@@ -10279,13 +10284,13 @@ msgstr ""
 #: client/editor/src/inspector/colors/GradientRow.tsx:281
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:213
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:60
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:138
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:136
 msgid "GradientRow.Stop"
 msgstr ""
 
 #: client/editor/src/inspector/colors/GradientRow.tsx:341
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:63
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:141
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:139
 msgid "GradientRow.Type"
 msgstr ""
 
@@ -10859,7 +10864,7 @@ msgstr ""
 msgid "IconLibrary.Description"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:172
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:173
 #: src/NetPress.Blocks/Icons/core-icons.json:174
 msgid "IconLibrary.Desktop"
 msgstr ""
@@ -10945,7 +10950,7 @@ msgid "IconLibrary.Menu"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:208
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:174
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:175
 #: src/NetPress.Blocks/Icons/core-icons.json:269
 msgid "IconLibrary.Mobile"
 msgstr ""
@@ -11072,7 +11077,7 @@ msgid "IconLibrary.Table"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:204
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:173
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:174
 #: src/NetPress.Blocks/Icons/core-icons.json:419
 msgid "IconLibrary.Tablet"
 msgstr ""
@@ -11365,7 +11370,7 @@ msgid "ImageDialog.MediaDetails"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:538
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:121
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:122
 msgid "ImageDialog.Redo"
 msgstr ""
 
@@ -11407,7 +11412,7 @@ msgid "ImageDialog.Unattached"
 msgstr ""
 
 #: client/editor/src/media/ImageEditorDialog.tsx:532
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:120
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:121
 msgid "ImageDialog.Undo"
 msgstr ""
 
@@ -13107,7 +13112,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:276
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:936
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:39
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:55
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:53
 msgid "ListView.Rename"
 msgstr ""
 
@@ -13786,7 +13791,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:96
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:25
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:9
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:162
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:160
 #: src/NetPress.UI/NpText.cs:70
 msgid "MediaControl.Remove"
 msgstr ""
@@ -15266,11 +15271,11 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:12
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:56
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:62
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:69
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:70
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:7
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:31
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:71
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:45
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:72
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:43
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:64
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:128
 msgid "Navigation.Back"
@@ -15959,8 +15964,8 @@ msgstr ""
 msgid "NpText.Decrease"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:65
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:132
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:66
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:133
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:164
 #: src/NetPress.UI/NpText.cs:62
 msgid "NpText.DiscardChanges"
@@ -15982,7 +15987,7 @@ msgstr ""
 msgid "NpText.ItemsNeedChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:394
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:395
 #: src/NetPress.UI/NpText.cs:32
 msgid "NpText.LastPage"
 msgstr ""
@@ -16029,7 +16034,7 @@ msgstr ""
 msgid "NpText.Page"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:390
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:391
 #: src/NetPress.UI/NpText.cs:27
 msgid "NpText.PageOf"
 msgstr ""
@@ -16404,7 +16409,7 @@ msgid "Pattern.ThisPatternIsEmpty"
 msgstr ""
 
 #: client/editor/src/inserter/PatternExplorer.tsx:122
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:385
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:386
 msgid "PatternExplorer.FirstPage"
 msgstr ""
 
@@ -16718,10 +16723,10 @@ msgid "PatternWorkspace.SyncStatusIs"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1406
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:81
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:82
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:14
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:23
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:24
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:21
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:22
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypography.razor:116
 msgid "PatternWorkspace.Theme"
 msgstr ""
@@ -19265,7 +19270,8 @@ msgid "Preferences.Accessibility"
 msgstr ""
 
 #: client/editor/src/app/header/PreferencesModal.tsx:204
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:151
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:162
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:149
 msgid "Preferences.Advanced"
 msgstr ""
 
@@ -19941,6 +19947,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:728
 #: client/editor/src/inspector/supports.tsx:583
 #: client/editor/src/toolbar/WpLinkPopover.tsx:415
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:127
 msgid "QueryPanel.Advanced"
 msgstr ""
 
@@ -20500,7 +20507,7 @@ msgstr ""
 #: client/editor/src/inserter/MediaPanel.tsx:488
 #: client/editor/src/inserter/PatternExplorer.tsx:127
 #: client/editor/src/schema/query-definitions.ts:71
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:393
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:394
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:683
 #: src/NetPress.Theming/core/parts/comments.liquid:10
 #: src/NetPress.UI/NpText.cs:26
@@ -20528,7 +20535,7 @@ msgstr ""
 #: client/editor/src/inserter/MediaPanel.tsx:479
 #: client/editor/src/inserter/PatternExplorer.tsx:124
 #: client/editor/src/schema/query-definitions.ts:57
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:386
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:387
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:661
 #: src/NetPress.Theming/core/parts/comments.liquid:9
 #: src/NetPress.UI/NpText.cs:25
@@ -20703,7 +20710,7 @@ msgstr ""
 #: client/editor/src/toolbar/ImageDuotoneControl.tsx:257
 #: client/npui/src/behaviors/datepicker.ts:582
 #: client/npui/src/behaviors/media-picker.ts:652
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:62
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:63
 #: src/NetPress.UI/NpText.cs:19
 msgid "RefControl.Clear"
 msgstr ""
@@ -20747,7 +20754,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:15
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:23
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:170
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:150
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:151
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:183
 msgid "RegionEditorPage.Area"
 msgstr ""
@@ -21684,7 +21691,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:85
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:20
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:38
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:49
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:50
 msgid "SavedState.Saved"
 msgstr ""
 
@@ -22046,7 +22053,7 @@ msgstr ""
 
 #: client/editor/src/inspector/BlockAdvanced.tsx:197
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:308
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:253
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:254
 msgid "Separator.AdditionalCss"
 msgstr ""
 
@@ -22668,7 +22675,7 @@ msgid "Site.WeekStartsOnMustBe"
 msgstr ""
 
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:171
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:20
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:21
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
@@ -22747,7 +22754,7 @@ msgstr ""
 msgid "SiteEditor.Balanced"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:245
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:246
 msgid "SiteEditor.BrowseStyles"
 msgstr ""
 
@@ -22813,12 +22820,12 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:133
 #: src/NetPress.Admin/Components/Shared/SiteEditorDesignLinks.razor:1
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:39
 msgid "SiteEditor.Design"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:75
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:40
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:41
 msgid "SiteEditor.DesignDescription"
 msgstr ""
 
@@ -22829,8 +22836,8 @@ msgid "SiteEditor.Discussion"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:150
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:98
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:164
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:99
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:162
 msgid "SiteEditor.Done"
 msgstr ""
 
@@ -22864,7 +22871,7 @@ msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:56
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:36
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:37
 msgid "SiteEditor.GoToDashboard"
 msgstr ""
 
@@ -22872,7 +22879,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:24
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:25
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryFrame.razor:32
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:37
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:38
 msgid "SiteEditor.GoToEditor"
 msgstr ""
 
@@ -22988,7 +22995,7 @@ msgid "SiteEditor.ResetView"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/SiteEditorPage.razor:98
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:157
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:158
 msgid "SiteEditor.ResizeIdentity"
 msgstr ""
 
@@ -23061,27 +23068,27 @@ msgstr ""
 msgid "SiteEditor.Status"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:91
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:92
 msgid "SiteEditor.StyleBackgroundLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:251
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:252
 msgid "SiteEditor.StyleBlocks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:95
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:96
 msgid "SiteEditor.StyleBlocksDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:247
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:248
 #: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:13
 msgid "SiteEditor.StyleColors"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:301
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:56
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:164
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:254
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:57
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:165
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:255
 msgid "SiteEditor.Styles"
 msgstr ""
 
@@ -25444,33 +25451,33 @@ msgstr ""
 msgid "ThemeBatch.Updated"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:32
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:33
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:30
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:31
 msgid "ThemeDesign.AddShadow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:62
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:63
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:60
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
 msgid "ThemeDesign.AddShadowLayer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:187
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:191
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:399
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:188
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:192
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:400
 msgid "ThemeDesign.ApplyToDraft"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:10
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:190
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:199
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:248
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:298
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:188
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:197
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:249
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:299
 msgid "ThemeDesign.Background"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:223
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:341
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:373
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:342
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:374
 msgid "ThemeDesign.BlockActive"
 msgstr ""
 
@@ -25527,15 +25534,15 @@ msgid "ThemeDesign.BlockIndentAll"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockDimensions.razor:5
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:155
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:180
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:175
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:200
 msgid "ThemeDesign.BlockInherited"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:91
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:109
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:130
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockDimensions.razor:153
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:184
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:204
 msgid "ThemeDesign.BlockInvalidValue"
 msgstr ""
 
@@ -25551,7 +25558,7 @@ msgstr ""
 msgid "ThemeDesign.BlockNoRepeat"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:163
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:183
 msgid "ThemeDesign.BlockPresetFor"
 msgstr ""
 
@@ -25576,7 +25583,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:33
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:73
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:294
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:295
 msgid "ThemeDesign.BlockStyles"
 msgstr ""
 
@@ -25592,21 +25599,21 @@ msgstr ""
 msgid "ThemeDesign.BlockVerticalRl"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:188
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:189
 msgid "ThemeDesign.ConfirmApplyRevision"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:360
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:361
 msgid "ThemeDesign.DefaultStyles"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:329
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:330
 msgid "ThemeDesign.HistoryDescription"
 msgstr ""
 
 #: client/editor/src/canvas/views/navigation-menu.ts:123
 #: client/editor/src/inspector/NavigationSettingsPanel.tsx:113
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:166
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:167
 #: src/NetPress.Admin/Services/TemplateWorkspaceService.cs:280
 msgid "ThemeDesign.Home"
 msgstr ""
@@ -25615,36 +25622,36 @@ msgstr ""
 msgid "ThemeDesign.InvalidDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:138
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:250
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:139
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:251
 msgid "ThemeDesign.Layout"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:325
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:326
 msgid "ThemeDesign.NoStyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:168
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:169
 msgid "ThemeDesign.Page"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:167
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:168
 msgid "ThemeDesign.Post"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:59
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:171
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:172
 msgid "ThemeDesign.PreviewDevice"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/TemplateAssignmentDialog.tsx:48
 #: client/editor/src/app/sidebar/post/rows.tsx:446
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:28
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:179
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:180
 msgid "ThemeDesign.PreviewLoading"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:161
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:162
 msgid "ThemeDesign.PreviewPage"
 msgstr ""
 
@@ -25652,41 +25659,41 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:446
 #: client/editor/src/inspector/NavigationOverlayControl.tsx:30
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlocks.razor:74
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:180
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:181
 msgid "ThemeDesign.PreviewUnavailable"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:69
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:67
 msgid "ThemeDesign.ReplaceShadow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:64
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:65
 msgid "ThemeDesign.ResetStyles"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:19
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:159
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:181
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:201
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:42
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:43
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:471
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:472
 msgid "ThemeDesign.ResetToken"
 msgstr ""
 
 #: client/editor/src/app/NavigationWorkspacePanel.tsx:120
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:198
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:199
 msgid "ThemeDesign.ReviewChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:199
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:200
 msgid "ThemeDesign.ReviewDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:46
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:47
 msgid "ThemeDesign.RevisionCount"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:426
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:427
 msgid "ThemeDesign.RevisionElements"
 msgstr ""
 
@@ -25694,29 +25701,29 @@ msgstr ""
 msgid "ThemeDesign.Saved"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:94
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:92
 msgid "ThemeDesign.ShadowBlur"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:67
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:65
 msgid "ThemeDesign.ShadowCustomValue"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:89
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:87
 msgid "ThemeDesign.ShadowInset"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:75
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:73
 msgid "ThemeDesign.ShadowLayer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:95
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:93
 msgid "ThemeDesign.ShadowSpread"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:249
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:302
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:61
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:250
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:303
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:59
 msgid "ThemeDesign.Shadows"
 msgstr ""
 
@@ -25724,9 +25731,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:53
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryCanvas.razor:3
 #: src/NetPress.Admin/Components/Shared/SiteEditorDirectoryCanvas.razor:6
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:57
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:159
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:181
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:58
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:160
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:182
 msgid "ThemeDesign.SitePreview"
 msgstr ""
 
@@ -25734,8 +25741,8 @@ msgstr ""
 msgid "ThemeDesign.StaleDraft"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:58
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:169
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:59
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:170
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:248
 msgid "ThemeDesign.StyleBook"
 msgstr ""
@@ -25776,7 +25783,7 @@ msgstr ""
 msgid "ThemeDesign.StyleBookSiteIdentity"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:108
 #: src/NetPress.Admin/Services/ThemeStyleBook.Palette.cs:15
 msgid "ThemeDesign.StyleBookThemeColors"
 msgstr ""
@@ -25785,21 +25792,21 @@ msgstr ""
 msgid "ThemeDesign.StyleBookThemeGradients"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:45
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:62
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:252
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:321
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:334
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:384
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:46
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:63
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:253
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:322
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:335
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:385
 msgid "ThemeDesign.StyleHistory"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:129
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:340
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:130
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:341
 msgid "ThemeDesign.UnsavedChanges"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:177
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:178
 msgid "ThemeDesign.ViewingRevision"
 msgstr ""
 
@@ -25837,46 +25844,46 @@ msgstr ""
 msgid "ThemeDesignBlockScreen.Viewport"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:274
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:275
 msgid "ThemeDesignCss.Description"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:277
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:278
 msgid "ThemeDesignCss.LearnMore"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:42
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:283
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:284
 msgid "ThemeDesignCss.Length"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:41
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:282
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:283
 msgid "ThemeDesignCss.Markup"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:278
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:279
 msgid "ThemeDesignCss.OpensInNewTab"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:41
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:282
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:283
 msgid "ThemeDesignCss.Structure"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:100
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:102
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:101
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:103
 msgid "ThemeDesignElements.AddColor"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:101
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:102
 msgid "ThemeDesignElements.AddGradient"
 msgstr ""
 
 #: client/editor/src/inspector/NavigationColorPanel.tsx:47
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:85
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:104
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:106
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:86
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:105
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:107
 msgid "ThemeDesignElements.ColorOptions"
 msgstr ""
 
@@ -25884,8 +25891,12 @@ msgstr ""
 msgid "ThemeDesignElements.Description"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
+msgid "ThemeDesignElements.EditColor"
+msgstr ""
+
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:18
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:70
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:71
 msgid "ThemeDesignElements.EditPalette"
 msgstr ""
 
@@ -25893,22 +25904,16 @@ msgstr ""
 msgid "ThemeDesignElements.ElementsOptions"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:105
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:106
 msgid "ThemeDesignElements.GradientOptions"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:8
-msgid "ThemeDesignElements.HexColor"
-msgstr ""
-
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:10
-msgid "ThemeDesignElements.InvalidColor"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:10
 msgid "ThemeDesignElements.InvalidGradient"
 msgstr ""
 
+#: src/NetPress.Admin/Components/Shared/ThemeDesignColorSwatch.razor:2
+#: src/NetPress.Admin/Components/Shared/ThemeDesignColorSwatch.razor:6
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:7
 msgid "ThemeDesignElements.NoColor"
 msgstr ""
@@ -25917,25 +25922,25 @@ msgstr ""
 msgid "ThemeDesignElements.NoGradient"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:72
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:73
 msgid "ThemeDesignElements.PaletteDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:118
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:120
 msgid "ThemeDesignElements.Palettes"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:9
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:152
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:150
 msgid "ThemeDesignElements.PresetName"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:111
 #: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:113
 msgid "ThemeDesignElements.RemoveAllColors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:112
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:113
 msgid "ThemeDesignElements.RemoveAllGradients"
 msgstr ""
 
@@ -25947,7 +25952,7 @@ msgstr ""
 msgid "ThemeDesignElements.ResetAll"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:109
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:110
 msgid "ThemeDesignElements.ShowDetails"
 msgstr ""
 
@@ -26301,65 +26306,65 @@ msgstr ""
 msgid "ThemeDesignOptions.ShowSidebar"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:37
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:35
 msgid "ThemeDesignShadows.Clear"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:14
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:12
 msgid "ThemeDesignShadows.ClearPrompt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:19
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:20
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:17
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:18
 msgid "ThemeDesignShadows.Default"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:13
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:11
 msgid "ThemeDesignShadows.DeletePrompt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:17
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:15
 msgid "ThemeDesignShadows.Description"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:12
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:10
 msgid "ThemeDesignShadows.Drop"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:12
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:10
 msgid "ThemeDesignShadows.Inner"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:71
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:69
 msgid "ThemeDesignShadows.Limit"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:11
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:9
 msgid "ThemeDesignShadows.New"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:31
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:29
 msgid "ThemeDesignShadows.Options"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:88
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:86
 msgid "ThemeDesignShadows.Outset"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:87
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:85
 msgid "ThemeDesignShadows.Position"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:122
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:123
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:120
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:121
 msgid "ThemeDesignShadows.RemoveLayer"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:92
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:90
 msgid "ThemeDesignShadows.X"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:93
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:91
 msgid "ThemeDesignShadows.Y"
 msgstr ""
 
@@ -26427,7 +26432,7 @@ msgstr ""
 msgid "ThemeDesignVariations.Colors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:208
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:206
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:178
 msgid "ThemeDesignVariations.Default"
 msgstr ""
@@ -26441,7 +26446,7 @@ msgstr ""
 msgid "ThemeDesignVariations.Typesets"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:246
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:247
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:160
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:167
 #: src/NetPress.Admin/Services/ThemeStyleBook.cs:217
@@ -26949,9 +26954,9 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:160
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:162
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:285
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:316
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:428
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:286
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:317
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:429
 msgid "ThemeSettingsPage.CustomCSS"
 msgstr ""
 
@@ -26984,7 +26989,7 @@ msgid "ThemeSettingsPage.ForNowYouCanOnlyClearItOrFillIt"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:144
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:144
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:145
 msgid "ThemeSettingsPage.GlobalStyles"
 msgstr ""
 
@@ -27036,15 +27041,15 @@ msgid "ThemeSettingsPage.Settings"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:80
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:137
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:138
 msgid "ThemeSettingsPage.SettingsGroup"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:125
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:135
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:136
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:141
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:412
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:142
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:413
 #: src/NetPress.Admin/Components/Shared/ThemeDesignVariations.razor:82
 msgid "ThemeSettingsPage.StyleVariations"
 msgstr ""
@@ -27060,7 +27065,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:25
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:21
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:269
-#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:105
+#: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor:106
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
 msgid "ThemeSettingsPage.ThemeSettings"
 msgstr ""
@@ -27622,7 +27627,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:74
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockTypography.razor:101
 #: src/NetPress.Admin/Components/Shared/ThemeDesignFontSizePresets.razor:123
-#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:153
+#: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:151
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:169
 msgid "UnitInput.SelectUnit"
 msgstr ""
@@ -28126,7 +28131,7 @@ msgid "VideoTracks.AddTrack"
 msgstr ""
 
 #: client/editor/src/toolbar/VideoTracks.tsx:55
-#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:191
+#: src/NetPress.Admin/Components/Shared/ThemeDesignElementColors.razor:189
 msgid "VideoTracks.Captions"
 msgstr ""
 

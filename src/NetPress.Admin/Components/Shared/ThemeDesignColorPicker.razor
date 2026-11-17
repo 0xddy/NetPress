@@ -1,0 +1,7 @@
+<div id="@Id" class="pg-design__color-picker" popover="auto" data-np-style-color-picker data-np-anchor="" data-np-side="@Side"
+     role="dialog" aria-label="@T["ColorRow.Color"].Value" tabindex="-1"></div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter] public string Side { get; set; } = "right";
+}

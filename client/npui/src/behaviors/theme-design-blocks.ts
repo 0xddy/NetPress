@@ -5,7 +5,9 @@ import { initBlockBorders } from "./theme-design-block-borders";
 import type { BlockControlSurface } from "./theme-design-block-control";
 import { initBlockDimensions } from "./theme-design-block-dimensions";
 import { initBlockTypography } from "./theme-design-block-typography";
+import { createThemeColorPicker, paintThemeColorSwatch } from "./theme-design-color-picker";
 import { reportCss, validCss } from "./theme-design-css";
+import { bindStyleCustomColors } from "./theme-design-custom-colors";
 
 type RecordValue = Record<string, unknown>;
 type ShadowPreset = { slug: string; name: string; value: string };
@@ -280,6 +282,42 @@ export function initThemeBlocks(form: HTMLFormElement): void {
     if (key) commitValues({ ...extras, [key]: value });
   };
 
+  bindStyleCustomColors(form, editor, "block", () => {
+    if (!selected) return;
+    for (const control of controls) {
+      if (control.querySelector('[data-np-style-custom-colors="block"]')) updatePreset(control, current(control.dataset["npBlockProperty"]!));
+    }
+  });
+
+  for (const control of controls) {
+    const trigger = control.querySelector<HTMLButtonElement>("[data-np-style-color-toggle]");
+    const panel = control.querySelector<HTMLElement>("[data-np-style-color-picker]");
+    const outer = control.querySelector<HTMLElement>(".pg-design__block-field-popover");
+    const opener = control.querySelector<HTMLButtonElement>("[data-np-block-field-toggle]");
+    if (!trigger || !panel || !outer || !opener) continue;
+
+    const picker = createThemeColorPicker(panel, form);
+    trigger.addEventListener("click", () => {
+      const key = control.dataset["npBlockProperty"]!;
+      const sample = trigger.querySelector<HTMLElement>("[data-np-style-color-sample]")!;
+      void picker.toggle(trigger, {
+        value: sample.style.backgroundColor || current(key),
+        commit: (value) => commit(control, value),
+        preview: (value) => value ? paintThemeColorSwatch(trigger, value) : updatePreset(control, current(key)),
+      });
+    });
+    outer.addEventListener("beforetoggle", (event) => {
+      if ((event as ToggleEvent).newState === "closed") picker.close();
+    });
+    outer.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.isComposing || !outer.matches(":popover-open")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      outer.hidePopover();
+      opener.focus({ preventScroll: true });
+    });
+  }
+
   if (siteEditor) {
     const surface: BlockControlSurface = {
       read: current,
@@ -508,6 +546,7 @@ export function initThemeBlocks(form: HTMLFormElement): void {
         if (panel.hasAttribute("data-np-block-tools-menu")) buildToolsMenu(panel);
         (panel.showPopover as (options: { source: HTMLElement }) => void)({ source: button });
         if (panel.getAttribute("role") === "menu") menuItems(panel)[0]?.focus();
+        else panel.querySelector<HTMLButtonElement>("[data-np-style-color-toggle]")?.focus({ preventScroll: true });
       }
     } else if (statePopup?.contains(button) && state) {
       const device = button.dataset["npBlockViewport"];
@@ -702,7 +741,7 @@ function updatePreset(control: HTMLElement, value: string): void {
   const preset = [...select?.options ?? []].find((option) => option.value === value);
   if (select) select.value = preset?.value ?? "";
   const selected = key === "backgroundPosition" ? normalizedPosition(value) : key === "aspectRatio" ? value.replace(/\s+/g, "") : value;
-  const buttons = [...control.querySelectorAll<HTMLButtonElement>("[data-np-block-choice]")];
+  const buttons = [...control.querySelectorAll<HTMLButtonElement>("[data-np-block-choice]:not([hidden])")];
   for (const button of buttons) {
     button.setAttribute("aria-pressed", String(Boolean(selected) && button.dataset["npBlockChoice"] === selected));
   }
@@ -713,6 +752,11 @@ function updatePreset(control: HTMLElement, value: string): void {
     const short = /^#([\da-f])([\da-f])([\da-f])[\da-f]?$/i.exec(visual);
     color.value = short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
       : /^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(visual) ? visual.slice(0, 7) : rgbHex(visual);
+  }
+  const custom = control.querySelector<HTMLButtonElement>("[data-np-style-color-toggle]");
+  if (custom) {
+    const selectedPreset = buttons.find(button => button.dataset["npBlockChoice"] === selected);
+    paintThemeColorSwatch(custom, value, visual, selectedPreset?.getAttribute("aria-label") ?? undefined);
   }
   if (sample) {
     const property = key === "shadow" ? "box-shadow" : "background-image";

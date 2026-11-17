@@ -84,7 +84,11 @@ it("纯色编辑从空值到透明色，支持格式、潜在色相、捕获拖�
     expect(field("十六进制颜色").value).toBe("12");
     expect(change).not.toHaveBeenCalled();
     await input("十六进制颜色", "#0f08");
-    expect(change).toHaveBeenLastCalledWith("#00ff0087");
+    expect(change).toHaveBeenLastCalledWith("#00ff0088");
+    await input("十六进制颜色", "88336601");
+    expect(change).toHaveBeenLastCalledWith("#88336601");
+    await show("#88336688");
+    expect(field("十六进制颜色").value).toBe("88336688");
 
     expect(await paste(" rgba(32, 255, 255, 0.5) ")).toBe(true);
     expect(host.querySelector("select")!.value).toBe("rgb");
@@ -180,7 +184,7 @@ it("纯色编辑从空值到透明色，支持格式、潜在色相、捕获拖�
       copy.click();
       await Promise.resolve();
     });
-    expect(clipboard.writeText).toHaveBeenLastCalledWith("rgba(32, 255, 255, 0.5)");
+    expect(clipboard.writeText).toHaveBeenLastCalledWith("rgba(32, 255, 255, 0.502)");
     expect(copy.getAttribute("aria-label")).toBe("已复制！");
     await act(() => {
       vi.advanceTimersByTime(2999);

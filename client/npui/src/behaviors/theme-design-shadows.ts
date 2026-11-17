@@ -1,5 +1,5 @@
 import { changeStyleScreen } from "./site-style-motion";
-import { loadModuleStyle } from "./module";
+import { createThemeColorPicker } from "./theme-design-color-picker";
 
 type Preset = { slug: string; name: string; value: string };
 type Layer = Record<Dimension, Length> & { color: string; opacity: number; inset: boolean };
@@ -9,14 +9,6 @@ type Length = { amount: number; unit: Unit };
 type LayerColor = Pick<Layer, "color" | "opacity">;
 type Group = "default" | "theme" | "custom";
 type Selection = { group: Group; slug: string };
-type StyleColorPickerModule = {
-  mountStyleColorPicker: (host: HTMLElement, props: {
-    value: string;
-    onChange: (color: string) => void;
-    onPointerInteraction: (active: boolean) => void;
-  }) => () => void;
-};
-
 const GROUPS = ["default", "theme", "custom"] as const;
 const MAX_PRESETS = 30;
 const MAX_VALUE = 2048;
@@ -56,6 +48,7 @@ export function initThemeShadows(form: HTMLFormElement): void {
   const layerPanel = find("layer-panel");
   const colorToggle = find<HTMLButtonElement>("color-toggle");
   const colorPanel = find("color-panel");
+  const colorPicker = createThemeColorPicker(colorPanel, form);
   const colorSample = find("color-sample");
   const colorValue = find("color-value");
   const dimensions = DIMENSIONS.map((property) => ({
@@ -92,11 +85,6 @@ export function initThemeShadows(form: HTMLFormElement): void {
   let selected: Selection | undefined;
   let layers: Layer[] | undefined;
   let layerOpener: HTMLButtonElement | undefined;
-  let pickerLoad: Promise<StyleColorPickerModule> | undefined;
-  let pickerRequest = 0;
-  let unmountPicker: (() => void) | undefined;
-  let colorDragging = false;
-  let pendingColor: LayerColor | undefined;
   let dialogAction: "rename" | "delete" | "clear" | undefined;
   let dialogOpener: HTMLButtonElement | undefined;
 
@@ -273,7 +261,6 @@ export function initThemeShadows(form: HTMLFormElement): void {
     closePanels();
     layerOpener = button;
     layerPanel.dataset["npAnchor"] = button.id;
-    loadModuleStyle(root.dataset["npShadowPickerStyle"]);
     setLayerControls(layer, isAtLimit(preset));
     button.setAttribute("aria-expanded", "true");
     showPopover(layerPanel, button);
@@ -368,42 +355,20 @@ export function initThemeShadows(form: HTMLFormElement): void {
     }
   }
 
-  async function toggleColorPicker(): Promise<void> {
-    if (colorPanel.matches(":popover-open")) {
-      colorPanel.hidePopover();
-      return;
-    }
-    const url = root.dataset["npShadowPickerModule"];
-    if (!url) return;
-    const request = ++pickerRequest;
-    colorToggle.setAttribute("aria-busy", "true");
-    try {
-      pickerLoad ??= import(/* @vite-ignore */ url) as Promise<StyleColorPickerModule>;
-      const module = await pickerLoad;
-      const selection = layerSelection();
-      if (request !== pickerRequest || !selection || !root.isConnected || !layerPanel.matches(":popover-open")) return;
-      unmountPicker = module.mountStyleColorPicker(colorPanel, {
-        value: colorText(selection.layer),
-        onChange(value) {
-          const parsed = parseColor(value);
-          if (!parsed) return;
-          if (colorDragging) pendingColor = parsed;
-          changeColor(parsed, !colorDragging);
-        },
-        onPointerInteraction(active) {
-          colorDragging = active;
-          if (active || !pendingColor) return;
-          const color = pendingColor;
-          pendingColor = undefined;
-          changeColor(color, true);
-        },
-      });
-      showPopover(colorPanel, colorToggle);
-    } catch {
-      pickerLoad = undefined;
-    } finally {
-      if (request === pickerRequest) colorToggle.removeAttribute("aria-busy");
-    }
+  function toggleColorPicker(): void {
+    const selection = layerSelection();
+    if (!selection) return;
+    void colorPicker.toggle(colorToggle, {
+      value: colorText(selection.layer),
+      commit(value) {
+        const color = parseColor(value);
+        if (color) changeColor(color, true);
+      },
+      preview(value) {
+        const color = value ? parseColor(value) : selection.layer;
+        if (color) changeColor(color, false);
+      },
+    });
   }
 
   function openDialog(action: NonNullable<typeof dialogAction>): void {
@@ -478,34 +443,14 @@ export function initThemeShadows(form: HTMLFormElement): void {
   layerPanel.addEventListener("beforetoggle", (event) => {
     if ((event as ToggleEvent).newState !== "closed") return;
     layerOpener?.setAttribute("aria-expanded", "false");
-    pickerRequest++;
-    colorToggle.removeAttribute("aria-busy");
-  });
-  colorPanel.addEventListener("beforetoggle", (event) => {
-    const open = (event as ToggleEvent).newState === "open";
-    colorToggle.setAttribute("aria-expanded", String(open));
-    if (open) return;
-    colorDragging = false;
-    pendingColor = undefined;
-    unmountPicker?.();
-    unmountPicker = undefined;
-    const selection = layerSelection();
-    if (selection) {
-      setShadow(preview, selection.preset.value);
-      paintColor(selection.layer);
-    }
+    colorPicker.close();
   });
   layerPanel.addEventListener("keydown", (event) => {
-    if (event.isComposing) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      const pickerOpen = colorPanel.matches(":popover-open");
-      (pickerOpen ? colorPanel : layerPanel).hidePopover();
-      (pickerOpen ? colorToggle : layerOpener)?.focus({ preventScroll: true });
-    } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && colorPanel.contains(event.target)) {
-      event.preventDefault();
-    }
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    layerPanel.hidePopover();
+    layerOpener?.focus({ preventScroll: true });
   });
   layerPanel.addEventListener("input", (event) => editLayer(event, false));
   layerPanel.addEventListener("change", (event) => editLayer(event, true));

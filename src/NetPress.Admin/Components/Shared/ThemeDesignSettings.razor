@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-font-sizes.css" />
 }
 <form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
+      data-np-style-color-module="@AdminImportMap.EditorSpecifier" data-np-style-color-style="@AdminImportMap.EditorStyle"
       data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
       data-np-theme-stored-style="@(HasStoredStyle ? "true" : null)"
       data-np-theme-stored-variation="@Model.Stored.Variation"
