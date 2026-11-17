@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,7 +43,7 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
                 Capabilities = [.. capabilities.Order(StringComparer.Ordinal)],
                 CanCreatePatterns = canCreatePatterns,
             },
-            Locale = string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
+            Locale = CultureInfo.CurrentUICulture.Name is { Length: > 0 } locale ? locale : string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
             OpenverseMaxBytes = options.OpenverseMaxBytes,
             Page = new AdminModulePageInfo { Url = url, Title = title, PluginId = pluginId },
         });

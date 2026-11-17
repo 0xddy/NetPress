@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Redirection 插件复刻台账 · NetPress</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/site.js" defer></script></head>
+<body data-page="plan/redirection-port.html" data-root="../"><main class="main"><article class="page">
+<p class="eyebrow">插件 · Redirection</p><h1>Redirection 功能与界面复刻</h1>
+<p class="lead">参考 Redirection 5.10.1，在 NetPress SDK 上独立实现。冻结范围 R-01—R-13 已实施并完成专项验收；统一门禁结果见下文。</p>
+<p>参考：<a href="https://cn.wordpress.org/plugins/redirection/">官方插件页</a>、<a href="https://redirection.me/support/">官方帮助</a>。本机 WordPress 7.1.3 实际打开九个标签页、十二类条件编辑器、站点编辑和导出选项；实际新增 301 规则并核对重定向日志、触发真实 WordPress 404 并核对日志。截图存于外置构建目录的 <code>redirection-reference</code>，认证状态和含令牌的 HTML 不进入仓库。</p>
+<p>2026-11-18：按用户要求，等待 MySQL、架构审查、异常处理三个并行任务全部验收后开始实施。框架基线为 <code>922b8525</code> 加已验收的工作区改动；这些既有改动另存基线，不归入插件提交。</p>
+<div class="tbl-wrap"><table><thead><tr><th>编号</th><th>冻结范围</th><th>原生适配及验收</th><th>状态</th></tr></thead><tbody>
+<tr><td>R-01</td><td>独立插件、安装启停、设置引导</td><td>标准 nupkg、SDK.Data 自动迁移、权限与卸载保留/删除数据；三库场景及 CLI 卸载/恢复/清空后重装通过</td><td>已完成</td></tr>
+<tr><td>R-02</td><td>规则表格、搜索/筛选/排序/分页、内联编辑、批量操作、命中统计</td><td>NetPress 标准表格、表单与提示；乐观并发；真实请求验证</td><td>已完成</td></tr>
+<tr><td>R-03</td><td>精确/正则、大小写/末尾斜杠、查询精确/忽略额外/传递额外、动态目标</td><td>源查询条件仍必需；目标参数优先；正则限时并明确报告不支持的 PCRE</td><td>已完成</td></tr>
+<tr><td>R-04</td><td>登录、角色/能力、来源、代理、Cookie、IP/CIDR、服务器、请求头、语言、404、自定义过滤器</td><td>身份条件逐请求计算；自定义条件使用导出的强类型钩子；双分支目标</td><td>已完成</td></tr>
+<tr><td>R-05</td><td>重定向、随机文章、内部/外部透传、错误状态、不执行动作</td><td>公开请求接管与受限内部重写；保留访问权限；外部透传限制公共 HTTP(S) 目标与响应大小；循环保护</td><td>已完成</td></tr>
+<tr><td>R-06</td><td>分组增删改、启停、排序与导出</td><td>原生执行组及 Apache/Nginx 导出组；禁用组不执行</td><td>已完成</td></tr>
+<tr><td>R-07</td><td>重定向日志、404 日志、详情/分组/筛选/删除、创建/忽略规则、RSS</td><td>隐私默认关闭 IP，脱敏头部，保留期限清理；写日志失败不抑制成功响应</td><td>已完成</td></tr>
+<tr><td>R-08</td><td>JSON、CSV、Apache、_redirects 导入；预览/重复策略/分区选择</td><td>识别原版 JSON、报告不支持的行，数据库事务确保整批提交；无 WordPress 其他插件数据库时不显示虚假入口</td><td>已完成</td></tr>
+<tr><td>R-09</td><td>JSON、CSV、Apache、Nginx、_redirects 导出及完整备份</td><td>按数据类型选择、预览与下载；排除站点密钥；往返验证</td><td>已完成</td></tr>
+<tr><td>R-10</td><td>迁站、别名、HTTPS、www、旧固定链接、站点/重定向响应头</td><td>公开前台路由范围，管理/API/静态资源沿用宿主管线；不直接改写服务器配置文件</td><td>已完成</td></tr>
+<tr><td>R-11</td><td>内容 URL 监测、关联路径、回收站规则、日志/缓存/默认匹配/代理设置</td><td>内容事件与定期校准、任务队列清理；更改规则立即失效缓存</td><td>已完成</td></tr>
+<tr><td>R-12</td><td>支持与诊断、重定向检查、自动化接口</td><td>本机规则诊断、REST 与原生 job 命令；不执行 PHP 或复制 WP-CLI/手动数据库升级流程</td><td>已完成</td></tr>
+<tr><td>R-13</td><td>九个标签页、中英文、窄屏、键盘、失败重试</td><td>共享 JS 模块页、np-* 标准样式和 PO 翻译；双语言 × 1440/390 像素，共 36 页；409 保留输入，503 读取失败键盘重试</td><td>已完成</td></tr>
+</tbody></table></div>
+<h2>SDK 变更依据</h2><p>原有前台拦截发生在主查询后，且内置旧链接跳转先于插件。增加路由前接管入口，将已有拦截放在内置跳转之前，并提供在原身份下重新分派公开页面的接口，以支撑早期跳转与 404 条件透传。内部重写最多八层，只发送一次请求收尾事件。宿主已有分布式锁服务转发到插件 Shell，供内容钩子与后台任务共用；业务规则仍留在插件。后台模块本就支持普通 ES 模块，因此翻译收集补充 .js/.jsx，模块上下文语言使用当前请求界面语言。</p>
+<h2>验收记录</h2>
+<ul>
+<li>专项场景：11 项通过，覆盖 SDK 重新分派、12 类条件、5 类动作、查询/正则、权限/CSRF、导入原子失败、乐观并发、内容 URL 监测与日志；SQLite/MySQL/PostgreSQL 均实际运行。</li>
+<li>真实安装包宿主：完成三步引导；通过 UI 新建 301、CSV 导入 308、真实 409 保留输入、分组创建、启停、选中行 JSON 下载、按组完整备份、选项和 RSS 轮换、12 类编辑器及规则检查。</li>
+<li>界面：九页 × 中英文 × 1440/390 像素共 36 页，零脚本异常、零页面横向溢出；503 读取失败通过键盘 Retry 恢复。沿用 NetPress 标准表格、按钮、通知和表单；两份 PO 各 618 条。</li>
+<li>生命周期：停用/启用保留规则，默认卸载保留数据、重装恢复；明确删除后五张表、迁移历史和任务清空，重新安装生成两个默认分组。</li>
+<li>外部透传：公共 HTTPS 文档取得 200，回环地址返回 502。验收环境将普通域名解析到 198.18.0.0/15 Fake-IP 段，此类目标按限制返回 502；通过真实公网 IP 完成网络读取验证。</li>
+<li id="full-gates">统一门禁：最终 Release 全解决方案构建 0 警告、0 错误；Release 全套 916 通过、62 条件跳过。Debug 全套 915 通过、62 条件跳过，另 1 项钩子参考文档快照不一致，经重新生成后单项复验通过，合计 916 项通过。条件跳过为既有浏览器 E2E、性能与 S3 专用环境场景；本插件浏览器验收单独实跑。作用域内 dotnet format --verify-no-changes 通过，客户端生产构建、CLI、真实宿主与 nupkg 包内容检查通过。</li>
+</ul>
+<p>证据位于外置构建目录 <code>/Volumes/NetPress-Mac/docker-tt5/redirection-evidence</code>：构建/测试/格式日志、TRX、安装包、生命周期结果及 browser 截图/结果。浏览器测试使用隔离的 5520 宿主；共享 5518 宿主、数据库容器与命名卷保持运行。认证文件不进入仓库或交付包。</p>
+<h2>明确的平台适配</h2>
+<p>不复制 PHP、WordPress 数据库或服务器写配置流程。自定义条件使用插件 Contracts 强类型钩子，WP-CLI 自动化改用原生 CLI/REST/队列，迁移由插件生命周期完成；不存在对应数据库的数据导入入口不显示。PCRE 与 .NET 不兼容表达式明确报错，不支持的文本规则在预览中提示。关联路径支持指定 feed/amp 后缀，也可扩展到全部后代路径；回收站监测生成有效 410。管理/API/登录/预览/静态资源保持宿主边界，站点和规则仅作用于公开前台。</p>
+</article></main></body></html>

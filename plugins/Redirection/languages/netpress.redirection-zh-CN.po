@@ -1,0 +1,2480 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.redirection 1.0\n"
+"Language: zh-CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: wwwroot/admin/transfer.js:141
+msgid "1 format"
+msgstr "1 种格式"
+
+#: wwwroot/admin/transfer.js:141
+msgid "2 formats"
+msgstr "2 种格式"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "301 — Moved Permanently"
+msgstr "301 — 永久移动"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "302 — Found"
+msgstr "302 — 临时移动"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "303 — See Other"
+msgstr "303 — 查看其他位置"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "304 — Not Modified"
+msgstr "304 — 未修改"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "307 — Temporary Redirect"
+msgstr "307 — 临时重定向"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "308 — Permanent Redirect"
+msgstr "308 — 永久重定向"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "400 — Bad Request"
+msgstr "400 — 错误请求"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "401 — Unauthorized"
+msgstr "401 — 未授权"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "403 — Forbidden"
+msgstr "403 — 禁止访问"
+
+#: wwwroot/admin/settings.js:164
+msgid "404 log RSS"
+msgstr "404 日志 RSS"
+
+#: wwwroot/admin/server-messages.js:17 wwwroot/admin/server-messages.js:18 wwwroot/admin/server-messages.js:4
+msgid "404 log row {0}"
+msgstr "404 日志第 {0} 行"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/settings.js:128 wwwroot/admin/support.js:22
+msgid "404 logs"
+msgstr "404 日志"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "404 — Not Found"
+msgstr "404 — 未找到"
+
+#: wwwroot/admin/redirection.js:15
+msgid "404s"
+msgstr "404 日志"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "410 — Gone"
+msgstr "410 — 已移除"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "418 — I'm a teapot"
+msgstr "418 — 我是茶壶"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "451 — Unavailable For Legal Reasons"
+msgstr "451 — 因法律原因不可用"
+
+#: wwwroot/admin/transfer.js:141
+msgid "5 formats"
+msgstr "5 种格式"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "500 — Internal Server Error"
+msgstr "500 — 服务器内部错误"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "501 — Not Implemented"
+msgstr "501 — 尚未实现"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "502 — Bad Gateway"
+msgstr "502 — 错误网关"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "503 — Service Unavailable"
+msgstr "503 — 服务不可用"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "504 — Gateway Timeout"
+msgstr "504 — 网关超时"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:73
+msgid "A CSV file must contain only one selected log type."
+msgstr "一个 CSV 文件只能包含一种选定的日志类型。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:47
+msgid "A CSV file without a header can only contain redirects."
+msgstr "没有表头的 CSV 文件只能包含重定向规则。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:233
+msgid "A CSV quote must start a field or be escaped inside a quoted field."
+msgstr "CSV 引号必须位于字段开头，或在带引号的字段内正确转义。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:211
+msgid "A CSV record must not contain more than 128 columns."
+msgstr "一条 CSV 记录不能超过 128 列。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:184
+msgid "A CSV record must not exceed 65,536 characters."
+msgstr "一条 CSV 记录不能超过 65,536 个字符。"
+
+#: wwwroot/admin/settings.js:116 wwwroot/admin/settings.js:148
+msgid "A day"
+msgstr "一天"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:45
+msgid "A group was skipped because it is not an object."
+msgstr "一个分组不是对象，已跳过。"
+
+#: wwwroot/admin/rule-editor.js:103
+msgid "A local target rewrites the public request internally. An HTTP(S) target passes through the remote response."
+msgstr "本地目标会在内部重写公开请求；HTTP(S) 目标会透传远程响应。"
+
+#: wwwroot/admin/support.js:60
+msgid "A matching redirect was found."
+msgstr "已找到匹配的重定向。"
+
+#: wwwroot/admin/settings.js:116
+msgid "A month"
+msgstr "一个月"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:242
+msgid "A quoted CSV field is not closed."
+msgstr "CSV 带引号的字段没有闭合。"
+
+#: wwwroot/admin/support.js:61
+msgid "A redirect loop was detected."
+msgstr "检测到重定向循环。"
+
+#: wwwroot/admin/rule-editor.js:79
+msgid "A registered NetPress condition hook evaluates this filter. An unregistered filter does not match."
+msgstr "由已注册的 NetPress 条件钩子判断此过滤器；未注册的过滤器不会匹配。"
+
+#: wwwroot/admin/rule-editor.js:33
+msgid "A regular expression matches the complete path and query string. Trailing-slash and query options do not apply; ignore case still applies."
+msgstr "正则表达式匹配完整路径和查询字符串。末尾斜杠与查询选项不生效；忽略大小写仍然生效。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:80
+msgid "A selected data section is not supported."
+msgstr "所选数据分区不受支持。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:191
+msgid "A text line must not exceed 65,536 characters."
+msgstr "一行文本不能超过 65,536 个字符。"
+
+#: wwwroot/admin/settings.js:116 wwwroot/admin/settings.js:148
+msgid "A week"
+msgstr "一周"
+
+#: wwwroot/admin/support.js:17 wwwroot/admin/server-messages.js:4
+msgid "API connection"
+msgstr "API 连接"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:164
+msgid "API connection is working."
+msgstr "API 连接正常。"
+
+#: wwwroot/admin/rule-editor.js:58
+msgid "Accept-Language"
+msgstr "Accept-Language"
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/support.js:58
+msgid "Action"
+msgstr "动作"
+
+#: wwwroot/admin/settings.js:51 wwwroot/admin/settings.js:85
+msgid "Actions"
+msgstr "操作"
+
+#: wwwroot/admin/settings.js:25
+msgid "Add alias"
+msgstr "添加别名"
+
+#: wwwroot/admin/tables.js:100 wwwroot/admin/tables.js:355
+msgid "Add group"
+msgstr "添加分组"
+
+#: wwwroot/admin/settings.js:101
+msgid "Add header"
+msgstr "添加响应头"
+
+#: wwwroot/admin/settings.js:34
+msgid "Add permalink"
+msgstr "添加固定链接"
+
+#: wwwroot/admin/settings.js:33
+msgid "Add previous permalink structures to redirect published content to its current URL."
+msgstr "添加旧固定链接结构，将已发布内容重定向到当前网址。"
+
+#: wwwroot/admin/rule-editor.js:28 wwwroot/admin/rule-editor.js:120 wwwroot/admin/tables.js:100 wwwroot/admin/tables.js:195 wwwroot/admin/tables.js:281 wwwroot/admin/tables.js:329
+msgid "Add redirect"
+msgstr "添加重定向"
+
+#: wwwroot/admin/settings.js:29
+msgid "Add www to the domain"
+msgstr "为域名添加 www"
+
+#: wwwroot/admin/settings.js:161
+msgid "Advanced"
+msgstr "高级"
+
+#: wwwroot/admin/rule-editor.js:45
+msgid "Advanced options"
+msgstr "高级选项"
+
+#: wwwroot/admin/settings.js:25
+msgid "Aliased domain"
+msgstr "别名域名"
+
+#: wwwroot/admin/shared.js:86
+msgid "All groups"
+msgstr "全部分组"
+
+#: wwwroot/admin/tables.js:116
+msgid "All matching log groups are selected."
+msgstr "已选择全部符合筛选条件的日志分组。"
+
+#: wwwroot/admin/tables.js:73 wwwroot/admin/transfer.js:110
+msgid "All statuses"
+msgstr "全部状态"
+
+#: wwwroot/admin/rule-editor.js:104
+msgid "An empty target leaves that branch unchanged."
+msgstr "目标为空时，该分支保持原有处理方式。"
+
+#: wwwroot/admin/settings.js:148
+msgid "An hour"
+msgstr "一小时"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "Anonymize IP (mask the last part)"
+msgstr "匿名化 IP（隐藏末段）"
+
+#: wwwroot/admin/tables.js:74
+msgid "Any code"
+msgstr "任意状态码"
+
+#: wwwroot/admin/tables.js:370
+msgid "Anyone with this private link can read these logs. Keep it private; rotating the token invalidates old links."
+msgstr "持有此私密链接的人可以读取日志。请妥善保管；轮换令牌后旧链接失效。"
+
+#: wwwroot/admin/shared.js:89
+msgid "Apache"
+msgstr "Apache"
+
+#: wwwroot/admin/shared.js:90
+msgid "Apache .htaccess"
+msgstr "Apache .htaccess"
+
+#: wwwroot/admin/support.js:33
+msgid "Apache and Nginx groups are exported as configuration files. Download them from Export and apply them through your normal deployment process."
+msgstr "Apache 和 Nginx 分组导出为配置文件。请在“导出”页下载，并通过正常部署流程应用。"
+
+#: wwwroot/admin/server-messages.js:14 wwwroot/admin/server-messages.js:4
+msgid "Apache line {0}"
+msgstr "Apache 第 {0} 行"
+
+#: wwwroot/admin/tables.js:234 wwwroot/admin/tables.js:280
+msgid "Apply"
+msgstr "应用"
+
+#: wwwroot/admin/tables.js:80
+msgid "Apply filters"
+msgstr "应用筛选"
+
+#: wwwroot/admin/tables.js:250
+msgid "Apply this action to all {0} matching items?"
+msgstr "将此操作应用于全部 {0} 个匹配项？"
+
+#: wwwroot/admin/settings.js:141
+msgid "Associated path"
+msgstr "关联路径"
+
+#: wwwroot/admin/settings.js:147 wwwroot/admin/server-messages.js:4
+msgid "Auto-generate source URL"
+msgstr "自动生成源网址"
+
+#: wwwroot/admin/settings.js:144
+msgid "Automatic"
+msgstr "自动"
+
+#: wwwroot/admin/rule-editor.js:36 wwwroot/admin/server-messages.js:4
+msgid "Automatic source URL generation is disabled. Enter a source URL."
+msgstr "自动生成源网址已禁用，请输入源网址。"
+
+#: wwwroot/admin/settings.js:143
+msgid "Automatically create a redirect when a monitored published item's URL changes."
+msgstr "受监测的已发布内容网址发生变化时，自动创建重定向。"
+
+#: wwwroot/admin/settings.js:189 wwwroot/admin/settings.js:198
+msgid "Basic setup"
+msgstr "基本设置"
+
+#: wwwroot/admin/tables.js:233
+msgid "Bulk action"
+msgstr "批量操作"
+
+#: wwwroot/admin/tables.js:226
+msgid "Bulk actions"
+msgstr "批量操作"
+
+#: wwwroot/admin/settings.js:75
+msgid "CORS: allowed methods"
+msgstr "CORS：允许的方法"
+
+#: wwwroot/admin/settings.js:74
+msgid "CORS: allowed origin"
+msgstr "CORS：允许的来源"
+
+#: wwwroot/admin/settings.js:76
+msgid "CORS: allowed request headers"
+msgstr "CORS：允许的请求头"
+
+#: wwwroot/admin/settings.js:77
+msgid "CORS: preflight cache duration"
+msgstr "CORS：预检缓存时长"
+
+#: wwwroot/admin/shared.js:90
+msgid "CSV"
+msgstr "CSV"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "CSV cannot describe this condition or action; use JSON"
+msgstr "CSV 无法描述此条件或动作，请使用 JSON"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:39
+msgid "CSV column names must be unique."
+msgstr "CSV 列名必须唯一。"
+
+#: wwwroot/admin/transfer.js:14
+msgid "CSV data type"
+msgstr "CSV 数据类型"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:132
+msgid "CSV exports require exactly one section: redirects, groups, logs, or errors_404."
+msgstr "CSV 导出只能选择一个分区：重定向、分组、重定向日志或 404 日志。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:151
+msgid "CSV includes NetPress columns for source flags, groups, and statistics. Other importers may ignore these columns; use JSON for a complete backup."
+msgstr "CSV 包含 NetPress 的源网址标记、分组和统计列。其他导入工具可能忽略这些列；完整备份请使用 JSON。"
+
+#: wwwroot/admin/transfer.js:62
+msgid "CSV redirects use source URL and target URL, optionally followed by regex and HTTP code. Use JSON for complete data and settings."
+msgstr "CSV 重定向使用源网址和目标网址，可选附加正则标记和 HTTP 状态码。完整数据与设置请使用 JSON。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:323
+msgid "CSV request headers must be a JSON object."
+msgstr "CSV 请求头字段必须是 JSON 对象。"
+
+#: wwwroot/admin/server-messages.js:13 wwwroot/admin/server-messages.js:4
+msgid "CSV row {0}"
+msgstr "CSV 第 {0} 行"
+
+#: wwwroot/admin/settings.js:148
+msgid "Cache duration in seconds"
+msgstr "缓存时长（秒）"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:108
+msgid "Cache duration must be between zero and one year, or -1 to disable caching."
+msgstr "缓存时长必须介于零秒与一年之间，或设为 -1 禁用缓存。"
+
+#: wwwroot/admin/settings.js:149
+msgid "Cache redirect lookups"
+msgstr "缓存重定向查询"
+
+#: wwwroot/admin/settings.js:78
+msgid "Cache: no-store"
+msgstr "缓存：不存储"
+
+#: wwwroot/admin/shared.js:174 wwwroot/admin/rule-editor.js:121 wwwroot/admin/tables.js:355
+msgid "Cancel"
+msgstr "取消"
+
+#: wwwroot/admin/settings.js:26
+msgid "Canonical settings"
+msgstr "规范网址设置"
+
+#: wwwroot/admin/settings.js:134
+msgid "Capture HTTP headers with logs"
+msgstr "随日志记录 HTTP 请求头"
+
+#: wwwroot/admin/settings.js:145
+msgid "Case-insensitive matching"
+msgstr "匹配时忽略大小写"
+
+#: wwwroot/admin/support.js:21
+msgid "Check"
+msgstr "检查"
+
+#: wwwroot/admin/settings.js:189 wwwroot/admin/settings.js:209
+msgid "Check connection"
+msgstr "检查连接"
+
+#: wwwroot/admin/support.js:48
+msgid "Check redirect"
+msgstr "检查重定向"
+
+#: wwwroot/admin/shared.js:104
+msgid "Check your connection and try again."
+msgstr "请检查网络连接后重试。"
+
+#: wwwroot/admin/settings.js:209
+msgid "Checking the NetPress API and plugin data before saving your choices."
+msgstr "保存选项前，先检查 NetPress API 与插件数据。"
+
+#: wwwroot/admin/settings.js:213
+msgid "Checking…"
+msgstr "正在检查…"
+
+#: wwwroot/admin/transfer.js:124
+msgid "Choose View preview to inspect the export."
+msgstr "选择“查看预览”以检查导出内容。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:45
+msgid "Choose a status code supported by this action."
+msgstr "请选择此动作支持的状态码。"
+
+#: wwwroot/admin/rule-editor.js:81
+msgid "Choose a target for signed-in and signed-out visitors. Leave a branch empty to ignore it."
+msgstr "分别为已登录和未登录的访客设置目标；分支留空表示忽略。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:88
+msgid "Choose a valid IP logging mode."
+msgstr "请选择有效的 IP 记录方式。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:43
+msgid "Choose a valid action."
+msgstr "请选择有效的动作。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:157 RedirectionStore.cs:209 RedirectionStore.cs:277
+msgid "Choose a valid bulk action."
+msgstr "请选择有效的批量操作。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:14
+msgid "Choose a valid duplicate policy."
+msgstr "请选择有效的重复项处理策略。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:77
+msgid "Choose a valid group module."
+msgstr "请选择有效的分组模块。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:436
+msgid "Choose a valid log grouping."
+msgstr "请选择有效的日志分组方式。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:41
+msgid "Choose a valid match condition."
+msgstr "请选择有效的匹配条件。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:39 RuleValidation.cs:103
+msgid "Choose a valid query matching mode."
+msgstr "请选择有效的查询参数匹配方式。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:118
+msgid "Choose a valid www preference."
+msgstr "请选择有效的 www 首选设置。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:96 RedirectionStore.cs:137 Transfer/TransferManager.cs:37
+msgid "Choose an existing group."
+msgstr "请选择现有分组。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:36 RedirectionApi.cs:167
+msgid "Choose an existing native group for URL monitoring."
+msgstr "请为网址监测选择现有的 NetPress 原生分组。"
+
+#: wwwroot/admin/settings.js:192
+msgid "Choose logging and URL monitoring settings first. You can change them later in Options."
+msgstr "先选择日志与网址监测设置，之后可在“选项”中修改。"
+
+#: wwwroot/admin/tables.js:277
+msgid "Choose the destination group for the selected redirects."
+msgstr "为选中的重定向选择目标分组。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:98
+msgid "Choose valid content types to monitor."
+msgstr "请选择有效的内容类型进行监测。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:128
+msgid "Choose where the response header applies."
+msgstr "请选择响应头的应用范围。"
+
+#: wwwroot/admin/settings.js:35
+msgid "Choose whether a response header is added to public pages, redirects, or both. Some headers are controlled by the host server."
+msgstr "选择响应头应用于公开页面、重定向或两者。部分响应头由宿主服务器控制。"
+
+#: wwwroot/admin/tables.js:80
+msgid "Clear filters"
+msgstr "清除筛选"
+
+#: wwwroot/admin/tables.js:118
+msgid "Clear selection"
+msgstr "取消选择"
+
+#: wwwroot/admin/shared.js:164
+msgid "Close"
+msgstr "关闭"
+
+#: wwwroot/admin/tables.js:30 wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Code"
+msgstr "状态码"
+
+#: wwwroot/admin/rule-editor.js:73
+msgid "Comma-separated language codes, for example en, zh-CN"
+msgstr "用逗号分隔语言代码，例如 en, zh-CN"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:96
+msgid "Configure trusted proxies before using an IP source header."
+msgstr "使用 IP 来源请求头前，请先配置可信代理。"
+
+#: wwwroot/admin/shared.js:170
+msgid "Confirm"
+msgstr "确认"
+
+#: wwwroot/admin/tables.js:251
+msgid "Confirm bulk action"
+msgstr "确认批量操作"
+
+#: wwwroot/admin/settings.js:200
+msgid "Continue"
+msgstr "继续"
+
+#: wwwroot/admin/rule-editor.js:69
+msgid "Cookie name"
+msgstr "Cookie 名称"
+
+#: wwwroot/admin/rule-editor.js:65
+msgid "Cookie value"
+msgstr "Cookie 值"
+
+#: wwwroot/admin/shared.js:183
+msgid "Copied to the clipboard."
+msgstr "已复制到剪贴板。"
+
+#: wwwroot/admin/tables.js:298 wwwroot/admin/transfer.js:159
+msgid "Copy"
+msgstr "复制"
+
+#: wwwroot/admin/tables.js:231
+msgid "Copy CSV"
+msgstr "复制 CSV"
+
+#: wwwroot/admin/tables.js:231
+msgid "Copy JSON"
+msgstr "复制 JSON"
+
+#: wwwroot/admin/transfer.js:65
+msgid "Copy and paste"
+msgstr "复制粘贴"
+
+#: wwwroot/admin/support.js:25
+msgid "Copy diagnostics"
+msgstr "复制诊断信息"
+
+#: wwwroot/admin/tables.js:371 wwwroot/admin/settings.js:170
+msgid "Copy feed URL"
+msgstr "复制订阅链接"
+
+#: wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:323
+msgid "Count"
+msgstr "次数"
+
+#: wwwroot/admin/rule-editor.js:122
+msgid "Create a group before adding redirects."
+msgstr "请先创建分组，再添加重定向。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:166
+msgid "Create a group before adding rules."
+msgstr "添加规则前，请先创建分组。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:39
+msgid "Create a group before importing rules."
+msgstr "导入规则前，请先创建分组。"
+
+#: wwwroot/admin/tables.js:277
+msgid "Create a redirect for each selected URL. The log entries are kept."
+msgstr "为每个选中的网址创建重定向，保留日志记录。"
+
+#: wwwroot/admin/tables.js:277
+msgid "Create ignore rules for the selected URLs in this group. The log entries are kept."
+msgstr "为选中的网址在此分组内创建忽略规则，保留日志记录。"
+
+#: wwwroot/admin/tables.js:248
+msgid "Create ignore rules for {0} selected URLs?"
+msgstr "为选中的 {0} 个网址创建忽略规则？"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Create new redirects"
+msgstr "创建新重定向"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Created"
+msgstr "新增"
+
+#: wwwroot/admin/tables.js:216
+msgid "Current page"
+msgstr "当前页"
+
+#: wwwroot/admin/rule-editor.js:51 wwwroot/admin/rule-editor.js:58 wwwroot/admin/settings.js:111
+msgid "Custom"
+msgstr "自定义"
+
+#: wwwroot/admin/settings.js:66
+msgid "Custom header"
+msgstr "自定义响应头"
+
+#: wwwroot/admin/support.js:17 wwwroot/admin/server-messages.js:4
+msgid "Database"
+msgstr "数据库"
+
+#: wwwroot/admin/support.js:24
+msgid "Database schema version: {0}"
+msgstr "数据库结构版本：{0}"
+
+#: wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:323
+msgid "Date"
+msgstr "日期"
+
+#: wwwroot/admin/settings.js:145
+msgid "Default URL settings"
+msgstr "默认网址设置"
+
+#: wwwroot/admin/settings.js:146
+msgid "Default query matching"
+msgstr "默认查询参数匹配"
+
+#: wwwroot/admin/tables.js:181 wwwroot/admin/tables.js:189 wwwroot/admin/tables.js:197 wwwroot/admin/tables.js:227 wwwroot/admin/tables.js:229
+msgid "Delete"
+msgstr "删除"
+
+#: wwwroot/admin/tables.js:246
+msgid "Delete {0} groups and every redirect in them? Historical logs will be kept."
+msgstr "删除 {0} 个分组及其全部重定向？历史日志会保留。"
+
+#: wwwroot/admin/rule-editor.js:87
+msgid "Describe the purpose of this redirect (optional)"
+msgstr "说明此重定向的用途（可选）"
+
+#: wwwroot/admin/transfer.js:66
+msgid "Destination group"
+msgstr "目标分组"
+
+#: wwwroot/admin/tables.js:193 wwwroot/admin/support.js:21
+msgid "Details"
+msgstr "详情"
+
+#: wwwroot/admin/tables.js:178 wwwroot/admin/tables.js:187 wwwroot/admin/tables.js:227
+msgid "Disable"
+msgstr "禁用"
+
+#: wwwroot/admin/tables.js:73 wwwroot/admin/tables.js:202 wwwroot/admin/transfer.js:110
+msgid "Disabled"
+msgstr "已禁用"
+
+#: wwwroot/admin/tables.js:47
+msgid "Display options"
+msgstr "显示选项"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "Do not cache"
+msgstr "不缓存"
+
+#: wwwroot/admin/settings.js:29
+msgid "Do not set a preferred domain"
+msgstr "不设置首选域名"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Do nothing (ignore)"
+msgstr "不执行动作（忽略）"
+
+#: wwwroot/admin/tables.js:298 wwwroot/admin/transfer.js:116
+msgid "Download"
+msgstr "下载"
+
+#: wwwroot/admin/transfer.js:64
+msgid "Drop a file here or choose one from your device."
+msgstr "将文件拖到此处，或从设备中选择文件。"
+
+#: wwwroot/admin/tables.js:179 wwwroot/admin/tables.js:228
+msgid "Duplicate"
+msgstr "复制规则"
+
+#: wwwroot/admin/transfer.js:66
+msgid "Duplicate handling"
+msgstr "重复项处理"
+
+#: wwwroot/admin/support.js:53
+msgid "Each header must use Name: value format."
+msgstr "每个请求头必须使用“名称: 值”格式。"
+
+#: wwwroot/admin/tables.js:177 wwwroot/admin/tables.js:185
+msgid "Edit"
+msgstr "编辑"
+
+#: wwwroot/admin/rule-editor.js:28
+msgid "Edit redirect"
+msgstr "编辑重定向"
+
+#: wwwroot/admin/tables.js:192
+msgid "Empty value"
+msgstr "空值"
+
+#: wwwroot/admin/tables.js:178 wwwroot/admin/tables.js:187 wwwroot/admin/tables.js:227
+msgid "Enable"
+msgstr "启用"
+
+#: wwwroot/admin/rule-editor.js:119 wwwroot/admin/tables.js:73 wwwroot/admin/tables.js:202 wwwroot/admin/tables.js:354 wwwroot/admin/transfer.js:110
+msgid "Enabled"
+msgstr "已启用"
+
+#: wwwroot/admin/support.js:41
+msgid "Enter a URL to test"
+msgstr "输入要测试的网址"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:75
+msgid "Enter a group name of 1 to 200 characters."
+msgstr "请输入 1 至 200 个字符的分组名称。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:126
+msgid "Enter a safe response header name and value."
+msgstr "请输入安全的响应头名称和值。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:106
+msgid "Enter a site-relative automatic source URL, or leave it empty."
+msgstr "请输入相对于本站的自动生成源网址，或留空。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:31
+msgid "Enter a site-relative source URL beginning with /."
+msgstr "请输入以 / 开头、相对于本站的源网址。"
+
+#: wwwroot/admin/rule-editor.js:92
+msgid "Enter a target URL or search published content"
+msgstr "输入目标网址，或搜索已发布内容"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:90
+msgid "Enter a valid IP source header."
+msgstr "请输入有效的 IP 来源请求头。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:180
+msgid "Enter a valid URL and request method to check."
+msgstr "请输入有效的网址和请求方法进行检查。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:65
+msgid "Enter a valid condition name."
+msgstr "请输入有效的条件名称。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:116
+msgid "Enter an HTTP(S) relocation URL without a query or fragment."
+msgstr "请输入不含查询参数或片段的 HTTP(S) 迁站网址。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:101
+msgid "Enter an associated path without a query or fragment."
+msgstr "请输入不含查询参数或片段的关联路径。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:51
+msgid "Enter at least one target URL."
+msgstr "请至少输入一个目标网址。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:120
+msgid "Enter host names without paths, schemes, or ports."
+msgstr "请输入不含路径、协议或端口的主机名。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:67
+msgid "Enter valid IP addresses or CIDR ranges."
+msgstr "请输入有效的 IP 地址或 CIDR 网段。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:204
+msgid "Enter valid request headers."
+msgstr "请输入有效的请求头。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:94
+msgid "Enter valid trusted proxy IP addresses or CIDR ranges."
+msgstr "请输入有效的可信代理 IP 地址或 CIDR 网段。"
+
+#: wwwroot/admin/shared.js:122
+msgid "Error code: {0}"
+msgstr "错误代码：{0}"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Error status"
+msgstr "错误状态"
+
+#: wwwroot/admin/shared.js:88
+msgid "Exact match in any order"
+msgstr "精确匹配，顺序不限"
+
+#: wwwroot/admin/settings.js:146
+msgid "Exact requires the source parameters in any order. Ignore allows extra parameters. Pass also copies parameters not already defined by the target."
+msgstr "精确匹配要求源参数一致，顺序不限；忽略允许额外参数；传递还会复制目标中尚未定义的参数。"
+
+#: wwwroot/admin/rule-editor.js:89
+msgid "Exclude from logs"
+msgstr "不记录日志"
+
+#: wwwroot/admin/settings.js:165
+msgid "Existing RSS subscriptions will stop working. Generate a new token?"
+msgstr "现有 RSS 订阅将失效。生成新令牌？"
+
+#: wwwroot/admin/tables.js:188 wwwroot/admin/redirection.js:16
+msgid "Export"
+msgstr "导出"
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export 404 request logs."
+msgstr "导出 404 请求日志。"
+
+#: wwwroot/admin/tables.js:231
+msgid "Export as CSV"
+msgstr "导出为 CSV"
+
+#: wwwroot/admin/tables.js:231
+msgid "Export as JSON"
+msgstr "导出为 JSON"
+
+#: wwwroot/admin/tables.js:296 wwwroot/admin/transfer.js:156
+msgid "Export content"
+msgstr "导出内容"
+
+#: wwwroot/admin/transfer.js:174
+msgid "Export downloaded."
+msgstr "已下载导出文件。"
+
+#: wwwroot/admin/transfer.js:119
+msgid "Export groups and their module assignments."
+msgstr "导出分组及其模块归属。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:146
+msgid "Export no more than 100000 selected items at once."
+msgstr "每次最多导出 100000 个选中项目。"
+
+#: wwwroot/admin/transfer.js:146
+msgid "Export options"
+msgstr "导出选项"
+
+#: wwwroot/admin/transfer.js:119
+msgid "Export portable settings and site rules. Private tokens are excluded."
+msgstr "导出可迁移的设置与站点规则，不包含私密令牌。"
+
+#: wwwroot/admin/transfer.js:157
+msgid "Export preview"
+msgstr "导出预览"
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export redirect activity logs."
+msgstr "导出重定向访问日志。"
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export redirect rules and their matching options."
+msgstr "导出重定向规则及其匹配选项。"
+
+#: wwwroot/admin/transfer.js:145
+msgid "Export redirects, logs, groups or settings. Multiple sections are combined into one JSON backup."
+msgstr "导出重定向、日志、分组或设置。多个分区会合并为一个 JSON 备份。"
+
+#: wwwroot/admin/settings.js:162
+msgid "Feed links contain a private token. Rotating it immediately invalidates every existing feed link."
+msgstr "订阅链接包含私密令牌。轮换令牌会立即使全部现有订阅链接失效。"
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "Feed readers"
+msgstr "订阅阅读器"
+
+#: wwwroot/admin/rule-editor.js:69
+msgid "Filter name"
+msgstr "过滤器名称"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Filter value"
+msgstr "过滤器值"
+
+#: wwwroot/admin/tables.js:68
+msgid "Filters"
+msgstr "筛选"
+
+#: wwwroot/admin/settings.js:208
+msgid "Finish setup"
+msgstr "完成设置"
+
+#: wwwroot/admin/tables.js:220
+msgid "First page"
+msgstr "首页"
+
+#: wwwroot/admin/transfer.js:146
+msgid "For more precise filtering or selected rows, export directly from the corresponding table."
+msgstr "如需更精确的筛选或仅导出选中行，请从对应表格直接导出。"
+
+#: wwwroot/admin/settings.js:28
+msgid "Force a redirect from HTTP to HTTPS"
+msgstr "强制从 HTTP 重定向到 HTTPS"
+
+#: wwwroot/admin/settings.js:116
+msgid "Forever"
+msgstr "永久"
+
+#: wwwroot/admin/transfer.js:66 wwwroot/admin/transfer.js:147
+msgid "Format"
+msgstr "格式"
+
+#: wwwroot/admin/tables.js:77
+msgid "From"
+msgstr "开始时间"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "Full IP logging"
+msgstr "完整记录 IP"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:217
+msgid "Further warnings were omitted after the first 1,000 entries."
+msgstr "仅显示前 1,000 条警告，后续警告已省略。"
+
+#: wwwroot/admin/settings.js:204 wwwroot/admin/settings.js:210
+msgid "Go back"
+msgstr "返回"
+
+#: wwwroot/admin/support.js:19
+msgid "Good"
+msgstr "正常"
+
+#: wwwroot/admin/rule-editor.js:117 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:72 wwwroot/admin/tables.js:278 wwwroot/admin/transfer.js:147
+msgid "Group"
+msgstr "分组"
+
+#: wwwroot/admin/tables.js:105
+msgid "Group added."
+msgstr "已添加分组。"
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by IP"
+msgstr "按 IP 分组"
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by URL"
+msgstr "按网址分组"
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by user agent"
+msgstr "按用户代理分组"
+
+#: wwwroot/admin/tables.js:91
+msgid "Group logs"
+msgstr "日志分组方式"
+
+#: wwwroot/admin/tables.js:314
+msgid "Group saved."
+msgstr "已保存分组。"
+
+#: wwwroot/admin/server-messages.js:11 wwwroot/admin/server-messages.js:4
+msgid "Group {0}"
+msgstr "分组 {0}"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/transfer.js:95 wwwroot/admin/support.js:17 wwwroot/admin/support.js:22 wwwroot/admin/redirection.js:14
+msgid "Groups"
+msgstr "分组"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:166
+msgid "Groups are available."
+msgstr "分组可用。"
+
+#: wwwroot/admin/tables.js:104
+msgid "Groups organise redirects. NetPress groups run on this site; Apache and Nginx groups are intended for server exports."
+msgstr "使用分组组织重定向。NetPress 分组在本站执行；Apache 和 Nginx 分组用于导出服务器配置。"
+
+#: wwwroot/admin/settings.js:148
+msgid "HTTP cache header"
+msgstr "HTTP 缓存头"
+
+#: wwwroot/admin/rule-editor.js:86 wwwroot/admin/tables.js:74
+msgid "HTTP code"
+msgstr "HTTP 状态码"
+
+#: wwwroot/admin/tables.js:326 wwwroot/admin/settings.js:35 wwwroot/admin/support.js:47
+msgid "HTTP headers"
+msgstr "HTTP 头部"
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "HTTP libraries"
+msgstr "HTTP 客户端库"
+
+#: wwwroot/admin/settings.js:85
+msgid "Header"
+msgstr "响应头"
+
+#: wwwroot/admin/settings.js:91
+msgid "Header location"
+msgstr "响应头应用范围"
+
+#: wwwroot/admin/rule-editor.js:69 wwwroot/admin/settings.js:92
+msgid "Header name"
+msgstr "头部名称"
+
+#: wwwroot/admin/settings.js:99
+msgid "Header preset"
+msgstr "响应头预设"
+
+#: wwwroot/admin/rule-editor.js:66 wwwroot/admin/settings.js:93
+msgid "Header value"
+msgstr "头部值"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:27
+msgid "Hit counts cannot be negative."
+msgstr "命中次数不能为负数。"
+
+#: wwwroot/admin/tables.js:30
+msgid "Hits"
+msgstr "命中次数"
+
+#: wwwroot/admin/support.js:30
+msgid "How matching works"
+msgstr "匹配方式"
+
+#: wwwroot/admin/transfer.js:20
+msgid "I reviewed the preview and warnings and want to import this data."
+msgstr "我已检查预览和警告，确认导入这些数据。"
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:37
+msgid "ID"
+msgstr "ID"
+
+#: wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "IP"
+msgstr "IP"
+
+#: wwwroot/admin/settings.js:130
+msgid "IP address source"
+msgstr "IP 地址来源"
+
+#: wwwroot/admin/settings.js:134
+msgid "IP addresses and request headers may contain personal information. Choose the amount and retention you need."
+msgstr "IP 地址和请求头可能包含个人信息，请按需选择记录范围和保留期限。"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "IP addresses or CIDR ranges"
+msgstr "IP 地址或 CIDR 网段"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:199
+msgid "IP logging"
+msgstr "IP 记录方式"
+
+#: wwwroot/admin/tables.js:196 wwwroot/admin/tables.js:230 wwwroot/admin/tables.js:281
+msgid "Ignore URL"
+msgstr "忽略网址"
+
+#: wwwroot/admin/shared.js:88
+msgid "Ignore and pass extra parameters to the target"
+msgstr "忽略额外参数并传递到目标"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Ignore case"
+msgstr "忽略大小写"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Ignore duplicates"
+msgstr "忽略重复项"
+
+#: wwwroot/admin/shared.js:88
+msgid "Ignore extra query parameters"
+msgstr "忽略额外查询参数"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Ignore trailing slash"
+msgstr "忽略末尾斜杠"
+
+#: wwwroot/admin/settings.js:145
+msgid "Ignore trailing slashes"
+msgstr "忽略末尾斜杠"
+
+#: wwwroot/admin/transfer.js:21 wwwroot/admin/redirection.js:15
+msgid "Import"
+msgstr "导入"
+
+#: wwwroot/admin/transfer.js:85
+msgid "Import complete"
+msgstr "导入完成"
+
+#: wwwroot/admin/transfer.js:65
+msgid "Import content"
+msgstr "导入内容"
+
+#: wwwroot/admin/transfer.js:8 wwwroot/admin/transfer.js:64
+msgid "Import file"
+msgstr "导入文件"
+
+#: wwwroot/admin/transfer.js:61
+msgid "Import from a file or paste exported data. You can also drop a file onto this page."
+msgstr "从文件导入或粘贴导出数据，也可将文件拖到本页。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:22
+msgid "Import no more than 100000 rules or logs and 10000 groups at once."
+msgstr "每次最多导入 100000 条规则或日志，以及 10000 个分组。"
+
+#: wwwroot/admin/transfer.js:66
+msgid "Import options"
+msgstr "导入选项"
+
+#: wwwroot/admin/transfer.js:76
+msgid "Import preview"
+msgstr "导入预览"
+
+#: wwwroot/admin/transfer.js:139
+msgid "Include in export"
+msgstr "包含在导出中"
+
+#: wwwroot/admin/tables.js:60
+msgid "Items per page"
+msgstr "每页项目数"
+
+#: wwwroot/admin/shared.js:90 wwwroot/admin/transfer.js:108
+msgid "JSON (complete data)"
+msgstr "JSON（完整数据）"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:464
+msgid "JSON data sections must be arrays."
+msgstr "JSON 数据分区必须是数组。"
+
+#: wwwroot/admin/transfer.js:16
+msgid "JSON sections"
+msgstr "JSON 分区"
+
+#: wwwroot/admin/settings.js:195
+msgid "Keep a log of redirects and 404 errors"
+msgstr "记录重定向和 404 错误日志"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Languages"
+msgstr "语言"
+
+#: wwwroot/admin/tables.js:30
+msgid "Last access"
+msgstr "最后访问"
+
+#: wwwroot/admin/tables.js:221
+msgid "Last page"
+msgstr "末页"
+
+#: wwwroot/admin/settings.js:141
+msgid "Leave empty to monitor all descendant paths. Enter a relative suffix such as feed or amp to monitor only that path."
+msgstr "留空可监测全部后代路径；填写 feed、amp 等相对后缀时，仅监测该路径。"
+
+#: wwwroot/admin/rule-editor.js:35 wwwroot/admin/server-messages.js:4
+msgid "Leave the source empty to generate a URL from {0}."
+msgstr "源网址留空时，将按 {0} 自动生成网址。"
+
+#: wwwroot/admin/transfer.js:46
+msgid "Loaded {0} ({1} bytes)."
+msgstr "已读取 {0}（{1} 字节）。"
+
+#: wwwroot/admin/tables.js:343 wwwroot/admin/support.js:29 wwwroot/admin/redirection.js:41
+msgid "Loading…"
+msgstr "正在加载…"
+
+#: wwwroot/admin/settings.js:85
+msgid "Location"
+msgstr "应用范围"
+
+#: wwwroot/admin/redirection.js:15
+msgid "Log"
+msgstr "日志"
+
+#: wwwroot/admin/tables.js:327
+msgid "Log details"
+msgstr "日志详情"
+
+#: wwwroot/admin/settings.js:132
+msgid "Log redirects created outside Redirection"
+msgstr "记录 Redirection 之外产生的重定向"
+
+#: wwwroot/admin/settings.js:127 wwwroot/admin/settings.js:128
+msgid "Log retention in days"
+msgstr "日志保留天数"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:86
+msgid "Log retention must be -1, 0, or 1 to 3650 days."
+msgstr "日志保留期限必须为 -1、0，或 1 至 3650 天。"
+
+#: wwwroot/admin/server-messages.js:12 wwwroot/admin/server-messages.js:4
+msgid "Log {0}"
+msgstr "日志 {0}"
+
+#: wwwroot/admin/rule-editor.js:101
+msgid "Logged in"
+msgstr "已登录"
+
+#: wwwroot/admin/rule-editor.js:102
+msgid "Logged out"
+msgstr "未登录"
+
+#: wwwroot/admin/settings.js:132
+msgid "Logging"
+msgstr "日志记录"
+
+#: wwwroot/admin/settings.js:123 wwwroot/admin/transfer.js:95
+msgid "Logs"
+msgstr "日志"
+
+#: wwwroot/admin/settings.js:199
+msgid "Logs are kept for seven days by default. You can change their retention later."
+msgstr "日志默认保留七天，之后可修改保留期限。"
+
+#: wwwroot/admin/settings.js:172
+msgid "Maintenance"
+msgstr "维护"
+
+#: wwwroot/admin/settings.js:175
+msgid "Maintenance queued."
+msgstr "维护任务已加入队列。"
+
+#: wwwroot/admin/settings.js:191
+msgid "Manage redirects, monitor broken URLs and move content without losing visitors."
+msgstr "管理重定向、监测失效网址，让访客在内容迁移后仍能找到页面。"
+
+#: wwwroot/admin/rule-editor.js:88 wwwroot/admin/tables.js:31
+msgid "Match"
+msgstr "匹配条件"
+
+#: wwwroot/admin/rule-editor.js:50
+msgid "Match the condition as a regular expression"
+msgstr "将条件值作为正则表达式匹配"
+
+#: wwwroot/admin/rule-editor.js:101
+msgid "Matched target"
+msgstr "匹配时目标"
+
+#: wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:46
+msgid "Method"
+msgstr "请求方法"
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "Mobile browsers"
+msgstr "移动浏览器"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:25
+msgid "Modified Posts"
+msgstr "已修改的内容"
+
+#: wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:353
+msgid "Module"
+msgstr "模块"
+
+#: wwwroot/admin/settings.js:140
+msgid "Monitor changes to trash"
+msgstr "监测移入回收站的变化"
+
+#: wwwroot/admin/settings.js:144
+msgid "Monitor group"
+msgstr "监测分组"
+
+#: wwwroot/admin/settings.js:194
+msgid "Monitor permalink changes in posts and pages"
+msgstr "监测文章和页面的固定链接变化"
+
+#: wwwroot/admin/tables.js:228 wwwroot/admin/tables.js:281
+msgid "Move to group"
+msgstr "移动到分组"
+
+#: wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:352
+msgid "Name"
+msgstr "名称"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:214
+msgid "Narrow the filters to export no more than 100000 records at once."
+msgstr "请缩小筛选范围，每次最多导出 100000 条记录。"
+
+#: wwwroot/admin/support.js:19
+msgid "Needs attention"
+msgstr "需要处理"
+
+#: wwwroot/admin/shared.js:89
+msgid "NetPress"
+msgstr "NetPress"
+
+#: wwwroot/admin/support.js:7
+msgid "NetPress REST API"
+msgstr "NetPress REST API"
+
+#: wwwroot/admin/shared.js:96
+msgid "Never"
+msgstr "从未"
+
+#: wwwroot/admin/tables.js:221
+msgid "Next page"
+msgstr "下一页"
+
+#: wwwroot/admin/shared.js:89 wwwroot/admin/shared.js:90
+msgid "Nginx"
+msgstr "Nginx"
+
+#: wwwroot/admin/transfer.js:95
+msgid "No"
+msgstr "否"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "No IP logging"
+msgstr "不记录 IP"
+
+#: wwwroot/admin/settings.js:25
+msgid "No aliases"
+msgstr "暂无别名"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "No cache header"
+msgstr "不添加缓存头"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "No cache header leaves caching to the server. Do not cache sends Cache-Control: no-store. Other values set a cache duration in seconds."
+msgstr "不添加缓存头时，由服务器决定缓存方式。“不缓存”会发送 Cache-Control: no-store；其他值按秒设置缓存时长。"
+
+#: wwwroot/admin/tables.js:325
+msgid "No captured headers."
+msgstr "没有记录请求头。"
+
+#: wwwroot/admin/transfer.js:112 wwwroot/admin/transfer.js:124
+msgid "No export selected."
+msgstr "尚未选择导出内容。"
+
+#: wwwroot/admin/tables.js:90
+msgid "No grouping"
+msgstr "不分组"
+
+#: wwwroot/admin/settings.js:86
+msgid "No headers"
+msgstr "暂无响应头"
+
+#: wwwroot/admin/settings.js:116
+msgid "No logs"
+msgstr "不记录日志"
+
+#: wwwroot/admin/settings.js:34
+msgid "No migrated permalinks"
+msgstr "暂无待迁移的固定链接"
+
+#: wwwroot/admin/support.js:60
+msgid "No redirect matched this request."
+msgstr "没有重定向匹配此请求。"
+
+#: wwwroot/admin/transfer.js:97
+msgid "No warnings were reported."
+msgstr "未发现警告。"
+
+#: wwwroot/admin/support.js:68
+msgid "None"
+msgstr "无"
+
+#: wwwroot/admin/tables.js:156
+msgid "Nothing to display."
+msgstr "暂无可显示的内容。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:131
+msgid "Old permalink patterns must contain a supported content token."
+msgstr "旧固定链接模式必须包含受支持的内容标记。"
+
+#: wwwroot/admin/rule-editor.js:73 wwwroot/admin/settings.js:131
+msgid "One IP address or CIDR range per line"
+msgstr "每行一个 IP 地址或 CIDR 网段"
+
+#: wwwroot/admin/support.js:47
+msgid "One header per line, in Name: value format."
+msgstr "每行一个请求头，格式为“名称: 值”。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:226
+msgid "Only the first IP source header was imported. NetPress uses one header with an explicit trusted proxy list."
+msgstr "仅导入第一个 IP 来源请求头。NetPress 使用一个请求头，并要求明确配置可信代理列表。"
+
+#: wwwroot/admin/redirection.js:16
+msgid "Options"
+msgstr "选项"
+
+#: wwwroot/admin/settings.js:91
+msgid "Pages and redirects"
+msgstr "页面和重定向"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Pass-through"
+msgstr "透传"
+
+#: wwwroot/admin/transfer.js:54
+msgid "Paste from clipboard"
+msgstr "从剪贴板粘贴"
+
+#: wwwroot/admin/transfer.js:56
+msgid "Paste into the text area with your keyboard."
+msgstr "请使用键盘将内容粘贴到文本框。"
+
+#: wwwroot/admin/transfer.js:9
+msgid "Paste redirects or a Redirection export here"
+msgstr "在此粘贴重定向规则或 Redirection 导出数据"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:293
+msgid "Per-rule logging preferences are not represented in server configuration exports."
+msgstr "服务器配置导出不包含逐条规则的日志偏好设置。"
+
+#: wwwroot/admin/settings.js:33
+msgid "Permalink migration"
+msgstr "固定链接迁移"
+
+#: wwwroot/admin/settings.js:34
+msgid "Permalink structure"
+msgstr "固定链接结构"
+
+#: wwwroot/admin/tables.js:247
+msgid "Permanently delete {0} selected items?"
+msgstr "永久删除选中的 {0} 个项目？"
+
+#: wwwroot/admin/settings.js:177
+msgid "Plugin database upgrades and data removal are managed by the NetPress plugin lifecycle. Server rules can be downloaded from Export."
+msgstr "插件数据库升级和数据移除由 NetPress 插件生命周期管理。服务器规则可在“导出”页下载。"
+
+#: wwwroot/admin/support.js:24
+msgid "Plugin information"
+msgstr "插件信息"
+
+#: wwwroot/admin/support.js:20 wwwroot/admin/support.js:23
+msgid "Plugin status"
+msgstr "插件状态"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:165
+msgid "Plugin tables and automatic migrations are available."
+msgstr "插件数据表与自动迁移可用。"
+
+#: wwwroot/admin/support.js:24
+msgid "Plugin version: {0}"
+msgstr "插件版本：{0}"
+
+#: wwwroot/admin/rule-editor.js:118 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:354
+msgid "Position"
+msgstr "顺序"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:59 RuleValidation.cs:79
+msgid "Position must be zero or greater."
+msgstr "顺序必须大于或等于零。"
+
+#: wwwroot/admin/settings.js:29
+msgid "Preferred domain"
+msgstr "首选域名"
+
+#: wwwroot/admin/transfer.js:67
+msgid "Preview import"
+msgstr "预览导入"
+
+#: wwwroot/admin/transfer.js:81
+msgid "Preview the current data before importing."
+msgstr "请先预览当前数据，再执行导入。"
+
+#: wwwroot/admin/tables.js:220
+msgid "Previous page"
+msgstr "上一页"
+
+#: wwwroot/admin/settings.js:161
+msgid "Private RSS feeds"
+msgstr "私密 RSS 订阅"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "Private site settings, proxy configuration, and sensitive headers are not included in portable settings exports."
+msgstr "可迁移的设置导出不包含私密站点设置、代理配置和敏感头部。"
+
+#: wwwroot/admin/settings.js:91
+msgid "Public pages"
+msgstr "公开页面"
+
+#: wwwroot/admin/rule-editor.js:38
+msgid "Query parameters"
+msgstr "查询参数"
+
+#: wwwroot/admin/settings.js:172
+msgid "Queue expired-log cleanup and content URL reconciliation using the site's task queue."
+msgstr "通过站点任务队列安排过期日志清理与内容网址校准。"
+
+#: wwwroot/admin/settings.js:173
+msgid "Queue log cleanup and URL reconciliation now?"
+msgstr "立即将日志清理与网址校准加入队列？"
+
+#: wwwroot/admin/tables.js:94 wwwroot/admin/tables.js:370
+msgid "RSS feed"
+msgstr "RSS 订阅"
+
+#: wwwroot/admin/tables.js:369 wwwroot/admin/settings.js:170
+msgid "RSS feed URL"
+msgstr "RSS 订阅链接"
+
+#: wwwroot/admin/settings.js:170
+msgid "RSS token rotated."
+msgstr "已轮换 RSS 令牌。"
+
+#: wwwroot/admin/transfer.js:41
+msgid "Reading file…"
+msgstr "正在读取文件…"
+
+#: wwwroot/admin/tables.js:102
+msgid "Redirect added."
+msgstr "已添加重定向。"
+
+#: wwwroot/admin/settings.js:24
+msgid "Redirect another domain to this site. Configure DNS and your server so requests for that domain reach this installation."
+msgstr "将其他域名重定向到本站。请配置 DNS 和服务器，使该域名的请求能够到达本安装。"
+
+#: wwwroot/admin/settings.js:136
+msgid "Redirect associated paths when a content URL changes"
+msgstr "内容网址变化时重定向关联路径"
+
+#: wwwroot/admin/settings.js:149
+msgid "Redirect caching"
+msgstr "重定向缓存"
+
+#: wwwroot/admin/settings.js:164
+msgid "Redirect log RSS"
+msgstr "重定向日志 RSS"
+
+#: wwwroot/admin/server-messages.js:16 wwwroot/admin/server-messages.js:4
+msgid "Redirect log row {0}"
+msgstr "重定向日志第 {0} 行"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/settings.js:127 wwwroot/admin/support.js:22
+msgid "Redirect logs"
+msgstr "重定向日志"
+
+#: wwwroot/admin/tables.js:307
+msgid "Redirect saved."
+msgstr "已保存重定向。"
+
+#: wwwroot/admin/tables.js:230
+msgid "Redirect selected URLs"
+msgstr "重定向选中的网址"
+
+#: wwwroot/admin/support.js:45
+msgid "Redirect tester"
+msgstr "重定向测试器"
+
+#: wwwroot/admin/settings.js:22
+msgid "Redirect this site's public URLs to another domain. Relocation takes precedence over aliases and canonical settings."
+msgstr "将本站公开网址重定向到其他域名。迁站设置优先于别名和规范网址设置。"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Redirect to URL"
+msgstr "重定向到网址"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Redirect to a random post"
+msgstr "重定向到随机文章"
+
+#: wwwroot/admin/server-messages.js:10 wwwroot/admin/server-messages.js:4
+msgid "Redirect {0}"
+msgstr "重定向 {0}"
+
+#: wwwroot/admin/redirection.js:18
+msgid "Redirection navigation"
+msgstr "重定向导航"
+
+#: wwwroot/admin/support.js:7
+msgid "Redirection uses the NetPress REST API to manage rules and logs. These checks read the local plugin state."
+msgstr "Redirection 使用 NetPress REST API 管理规则和日志。以下检查读取本地插件状态。"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/tables.js:33 wwwroot/admin/support.js:22 wwwroot/admin/redirection.js:14
+msgid "Redirects"
+msgstr "重定向"
+
+#: wwwroot/admin/settings.js:91
+msgid "Redirects only"
+msgstr "仅重定向"
+
+#: wwwroot/admin/shared.js:123
+msgid "Reference: {0}"
+msgstr "跟踪编号：{0}"
+
+#: wwwroot/admin/rule-editor.js:65 wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "Referrer"
+msgstr "来源网址"
+
+#: wwwroot/admin/support.js:25
+msgid "Refresh diagnostics"
+msgstr "刷新诊断"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Regular expression"
+msgstr "正则表达式"
+
+#: wwwroot/admin/settings.js:22
+msgid "Relocate site"
+msgstr "迁移站点"
+
+#: wwwroot/admin/settings.js:23
+msgid "Relocate to domain"
+msgstr "迁移到域名"
+
+#: wwwroot/admin/settings.js:30
+msgid "Relocation is enabled. Aliases and canonical settings are saved but do not take effect until relocation is cleared."
+msgstr "已启用迁站。别名和规范网址设置会保存，但须清空迁站目标后才会生效。"
+
+#: wwwroot/admin/settings.js:56 wwwroot/admin/settings.js:95
+msgid "Remove"
+msgstr "移除"
+
+#: wwwroot/admin/settings.js:29
+msgid "Remove www from the domain"
+msgstr "移除域名中的 www"
+
+#: wwwroot/admin/rule-editor.js:59
+msgid "Request header preset"
+msgstr "请求头预设"
+
+#: wwwroot/admin/support.js:47
+msgid "Request headers"
+msgstr "请求头"
+
+#: wwwroot/admin/settings.js:131
+msgid "Requests from other peers do not trust the configured forwarded IP header."
+msgstr "来自其他对端的请求不会信任所配置的转发 IP 头部。"
+
+#: wwwroot/admin/tables.js:249
+msgid "Reset hit statistics for {0} selected redirects?"
+msgstr "重置选中的 {0} 条重定向的命中统计？"
+
+#: wwwroot/admin/tables.js:228
+msgid "Reset hits"
+msgstr "重置命中次数"
+
+#: wwwroot/admin/support.js:62
+msgid "Result: {0}; HTTP code: {1}; target: {2}"
+msgstr "结果：{0}；HTTP 状态码：{1}；目标：{2}"
+
+#: wwwroot/admin/shared.js:126
+msgid "Retry"
+msgstr "重试"
+
+#: wwwroot/admin/settings.js:103
+msgid "Review preset values for your site before saving. A content security policy can restrict scripts and other resources; CORS controls which origins can read responses."
+msgstr "保存前请核对预设值是否适用于本站。内容安全策略可能限制脚本等资源；CORS 控制哪些来源可以读取响应。"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "RewriteCond does not apply to Redirect directives"
+msgstr "RewriteCond 不适用于 Redirect 指令"
+
+#: wwwroot/admin/settings.js:67
+msgid "Robots: noindex, nofollow"
+msgstr "搜索引擎：不索引、不跟踪"
+
+#: wwwroot/admin/rule-editor.js:65
+msgid "Role or capability"
+msgstr "角色或能力"
+
+#: wwwroot/admin/settings.js:165
+msgid "Rotate RSS token"
+msgstr "轮换 RSS 令牌"
+
+#: wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:76 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Rule ID"
+msgstr "规则 ID"
+
+#: wwwroot/admin/support.js:31
+msgid "Rules are evaluated in group and rule order. Disabled groups and rules are skipped. A matching conditional rule can send matched and unmatched requests to different targets."
+msgstr "规则按分组和规则顺序判断，跳过已禁用的分组和规则。条件规则可为匹配和未匹配的请求设置不同目标。"
+
+#: wwwroot/admin/settings.js:173
+msgid "Run maintenance"
+msgstr "运行维护"
+
+#: wwwroot/admin/tables.js:355
+msgid "Save group"
+msgstr "保存分组"
+
+#: wwwroot/admin/settings.js:150
+msgid "Save options"
+msgstr "保存选项"
+
+#: wwwroot/admin/rule-editor.js:120
+msgid "Save redirect"
+msgstr "保存重定向"
+
+#: wwwroot/admin/settings.js:37
+msgid "Save site settings"
+msgstr "保存站点设置"
+
+#: wwwroot/admin/settings.js:149
+msgid "Saving redirect or group changes invalidates cached lookups."
+msgstr "保存重定向或分组更改后，查询缓存立即失效。"
+
+#: wwwroot/admin/tables.js:64 wwwroot/admin/tables.js:65
+msgid "Search"
+msgstr "搜索"
+
+#: wwwroot/admin/tables.js:63
+msgid "Search field"
+msgstr "搜索字段"
+
+#: wwwroot/admin/settings.js:72
+msgid "Security: Content Security Policy"
+msgstr "安全：内容安全策略"
+
+#: wwwroot/admin/settings.js:71
+msgid "Security: HTTP Strict Transport Security"
+msgstr "安全：HTTP 严格传输安全"
+
+#: wwwroot/admin/settings.js:73
+msgid "Security: disable camera, microphone and location"
+msgstr "安全：禁用相机、麦克风和定位"
+
+#: wwwroot/admin/settings.js:69
+msgid "Security: prevent content sniffing"
+msgstr "安全：阻止内容类型嗅探"
+
+#: wwwroot/admin/settings.js:68
+msgid "Security: same-origin frames"
+msgstr "安全：仅允许同源框架"
+
+#: wwwroot/admin/settings.js:70
+msgid "Security: strict referrer policy"
+msgstr "安全：严格来源策略"
+
+#: wwwroot/admin/transfer.js:114
+msgid "Select all"
+msgstr "全选"
+
+#: wwwroot/admin/tables.js:138
+msgid "Select all items on this page"
+msgstr "选择本页全部项目"
+
+#: wwwroot/admin/tables.js:117
+msgid "Select all {0} matching items"
+msgstr "选择全部 {0} 个匹配项"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:75
+msgid "Select at least one data section."
+msgstr "请至少选择一个数据分区。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:423
+msgid "Select at least one item and no more than 10000 items."
+msgstr "请至少选择一个项目，且不超过 10000 个。"
+
+#: wwwroot/admin/transfer.js:70 wwwroot/admin/transfer.js:150
+msgid "Select at least one section."
+msgstr "请至少选择一个分区。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:280
+msgid "Select no more than 10000 URLs."
+msgstr "最多选择 10000 个网址。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:143
+msgid "Select no more than 10000 rules to duplicate."
+msgstr "每次最多复制 10000 条规则。"
+
+#: wwwroot/admin/shared.js:181
+msgid "Select the text below and copy it with your keyboard."
+msgstr "请选择下方文本，并使用键盘复制。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:196
+msgid "Select valid data sections."
+msgstr "请选择有效的数据分区。"
+
+#: wwwroot/admin/tables.js:160
+msgid "Select {0}"
+msgstr "选择 {0}"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:245
+msgid "Send a JSON request body."
+msgstr "请发送 JSON 格式的请求正文。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:398
+msgid "Sensitive response headers are not included in settings exports."
+msgstr "设置导出不包含敏感响应头。"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Server URL"
+msgstr "服务器网址"
+
+#: wwwroot/admin/support.js:33
+msgid "Server configuration"
+msgstr "服务器配置"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/transfer.js:95
+msgid "Settings"
+msgstr "设置"
+
+#: wwwroot/admin/settings.js:8
+msgid "Settings saved."
+msgstr "已保存设置。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:205
+msgid "Settings were skipped because the default query mode is not supported."
+msgstr "默认查询参数匹配方式不受支持，已跳过设置。"
+
+#: wwwroot/admin/settings.js:189
+msgid "Setup progress"
+msgstr "设置进度"
+
+#: wwwroot/admin/support.js:43
+msgid "Simulate a 404 response"
+msgstr "模拟 404 响应"
+
+#: wwwroot/admin/support.js:45
+msgid "Simulate this URL with the current user's identity. No external request is sent."
+msgstr "使用当前用户身份模拟此网址，不发送外部请求。"
+
+#: wwwroot/admin/redirection.js:14
+msgid "Site"
+msgstr "站点"
+
+#: wwwroot/admin/settings.js:23
+msgid "Site aliases"
+msgstr "站点别名"
+
+#: wwwroot/admin/settings.js:21
+msgid "Site rules apply to public pages. Administration, sign-in, API and static resources keep their normal routing."
+msgstr "站点规则应用于公开页面；后台、登录、API 和静态资源保持原有路由。"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Skipped"
+msgstr "跳过"
+
+#: wwwroot/admin/support.js:23
+msgid "Some checks need attention."
+msgstr "部分检查需要处理。"
+
+#: wwwroot/admin/settings.js:217
+msgid "Some plugin checks need attention. Open Support for details."
+msgstr "部分插件检查需要处理，请打开“支持”查看详情。"
+
+#: wwwroot/admin/rule-editor.js:37 wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Source URL"
+msgstr "源网址"
+
+#: wwwroot/admin/settings.js:192
+msgid "Start setup"
+msgstr "开始设置"
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:73 wwwroot/admin/transfer.js:147 wwwroot/admin/support.js:21
+msgid "Status"
+msgstr "状态"
+
+#: wwwroot/admin/redirection.js:16
+msgid "Support"
+msgstr "支持"
+
+#: wwwroot/admin/transfer.js:64
+msgid "Supported formats: CSV, JSON, .htaccess and _redirects."
+msgstr "支持 CSV、JSON、.htaccess 和 _redirects 格式。"
+
+#: wwwroot/admin/rule-editor.js:101 wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:276 wwwroot/admin/tables.js:279 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Target URL"
+msgstr "目标网址"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:35
+msgid "Target URLs must be 4096 characters or fewer."
+msgstr "目标网址不能超过 4096 个字符。"
+
+#: wwwroot/admin/rule-editor.js:93
+msgid "Target when the condition does not match; leave empty to ignore"
+msgstr "条件不匹配时的目标；留空表示忽略"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:55
+msgid "Targets must be site-relative or HTTP(S) URLs without credentials or control characters."
+msgstr "目标必须是相对于本站的网址或 HTTP(S) 网址，且不能包含凭据或控制字符。"
+
+#: wwwroot/admin/settings.js:218
+msgid "The API and plugin data are ready."
+msgstr "API 与插件数据已就绪。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:43
+msgid "The CSV data type is not selected for import."
+msgstr "尚未选择此 CSV 数据类型进行导入。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:43
+msgid "The JSON content is invalid or exceeds the supported nesting depth."
+msgstr "JSON 内容无效，或超出支持的嵌套深度。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:14
+msgid "The JSON file must contain an object with data sections."
+msgstr "JSON 文件必须包含具有数据分区的对象。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:248
+msgid "The JSON request body is empty."
+msgstr "JSON 请求正文为空。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:252
+msgid "The JSON request body is invalid."
+msgstr "JSON 请求正文无效。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:419
+msgid "The cache duration is stored only in the NetPress extension because Redirection uses a different set of cache modes."
+msgstr "Redirection 使用不同的缓存模式，因此缓存时长仅保存在 NetPress 扩展数据中。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:61
+msgid "The condition is too long."
+msgstr "条件内容过长。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:63
+msgid "The export format is not supported."
+msgstr "不支持此导出格式。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:95
+msgid "The file must not contain more than 100,000 records."
+msgstr "文件不能包含超过 100,000 条记录。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:89 Transfer/RedirectionTransfer.Csv.cs:288 Transfer/RedirectionTransfer.Server.cs:290
+msgid "The file must not exceed 32 MB."
+msgstr "文件不能超过 32 MB。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:90
+msgid "The generated source URL already exists. Use $dec$ or $hex$ in the automatic source URL."
+msgstr "自动生成的源网址已存在，请在自动生成源网址中使用 $dec$ 或 $hex$。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:35
+msgid "The import format is not supported."
+msgstr "不支持此导入格式。"
+
+#: wwwroot/admin/transfer.js:29 wwwroot/admin/transfer.js:74
+msgid "The import source or options changed. Preview again before importing."
+msgstr "导入来源或选项已变化，请重新预览后再导入。"
+
+#: wwwroot/admin/transfer.js:86
+msgid "The import was committed successfully."
+msgstr "导入已成功提交。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:210
+msgid "The imported cache duration is invalid."
+msgstr "导入的缓存时长无效。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:207
+msgid "The imported log entry is invalid or too large."
+msgstr "导入的日志记录无效或过大。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionProblems.cs:9
+msgid "The operation could not be completed."
+msgstr "操作未能完成。"
+
+#: wwwroot/admin/support.js:23
+msgid "The plugin is healthy."
+msgstr "插件状态正常。"
+
+#: wwwroot/admin/rule-editor.js:30
+msgid "The relative URL you want to redirect from"
+msgstr "要重定向的相对源网址"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:241
+msgid "The request body is too large."
+msgstr "请求正文过大。"
+
+#: wwwroot/admin/shared.js:104
+msgid "The request could not be completed."
+msgstr "请求未能完成。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:150
+msgid "The requested item no longer exists."
+msgstr "请求的项目已不存在。"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:434 RedirectionApi.cs:230
+msgid "The search text is too long."
+msgstr "搜索文本过长。"
+
+#: wwwroot/admin/shared.js:206
+msgid "The security token is missing. Reload the page and try again."
+msgstr "缺少安全令牌，请刷新页面后重试。"
+
+#: wwwroot/admin/tables.js:116
+msgid "The selected groups contain {0} requests. Actions apply to every request in these groups."
+msgstr "所选分组包含 {0} 次请求，操作会应用于这些分组内的每次请求。"
+
+#: wwwroot/admin/shared.js:213
+msgid "The server could not complete this request."
+msgstr "服务器未能完成此请求。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:63
+msgid "The settings section must be an object."
+msgstr "设置分区必须是对象。"
+
+#: wwwroot/admin/rule-editor.js:34 wwwroot/admin/server-messages.js:4
+msgid "The source URL is required when editing a redirect."
+msgstr "编辑重定向时必须填写源网址。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:189
+msgid "The text file contains too many lines."
+msgstr "文本文件行数过多。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:33
+msgid "The title must be 500 characters or fewer."
+msgstr "标题不能超过 500 个字符。"
+
+#: wwwroot/admin/rule-editor.js:80
+msgid "This condition only matches a 404 response for the source URL."
+msgstr "此条件仅在源网址返回 404 时匹配。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:676
+msgid "This format only contains redirects; other selected sections are omitted."
+msgstr "此格式仅包含重定向，其他选定分区已省略。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:674
+msgid "This format only supports the redirects section."
+msgstr "此格式仅支持重定向分区。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:151
+msgid "This item changed in another session. Reload it before saving again."
+msgstr "此项目已在其他会话中更改，请重新加载后再保存。"
+
+#: wwwroot/admin/shared.js:124
+msgid "This record changed elsewhere. Your input is preserved. Copy it before reopening the latest record."
+msgstr "此记录已在其他地方更改。当前输入已保留，请先复制，再重新打开最新记录。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:156
+msgid "This regular expression is not supported by the .NET regular expression engine."
+msgstr ".NET 正则表达式引擎不支持此表达式。"
+
+#: wwwroot/admin/rule-editor.js:87 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:62
+msgid "Title"
+msgstr "标题"
+
+#: wwwroot/admin/tables.js:78
+msgid "To"
+msgstr "结束时间"
+
+#: wwwroot/admin/settings.js:133
+msgid "Track redirect hits"
+msgstr "统计重定向命中次数"
+
+#: wwwroot/admin/settings.js:133
+msgid "Track the date of last access"
+msgstr "记录最后访问时间"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:139
+msgid "Trailing Apache conditions were ignored because they have no RewriteRule."
+msgstr "末尾的 Apache 条件没有对应的 RewriteRule，已忽略。"
+
+#: wwwroot/admin/settings.js:131
+msgid "Trusted proxies"
+msgstr "可信代理"
+
+#: wwwroot/admin/settings.js:116
+msgid "Two months"
+msgstr "两个月"
+
+#: wwwroot/admin/tables.js:30 wwwroot/admin/settings.js:135 wwwroot/admin/support.js:46
+msgid "URL"
+msgstr "网址"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and 404 page"
+msgstr "网址和 404 页面"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and HTTP header"
+msgstr "网址和 HTTP 请求头"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and IP"
+msgstr "网址和 IP"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and cookie"
+msgstr "网址和 Cookie"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and custom filter"
+msgstr "网址和自定义过滤器"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and language"
+msgstr "网址和语言"
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL and login status"
+msgstr "网址和登录状态"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and referrer"
+msgstr "网址和来源"
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL and role or capability"
+msgstr "网址和角色或能力"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and server"
+msgstr "网址和服务器"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and user agent"
+msgstr "网址和用户代理"
+
+#: wwwroot/admin/settings.js:143 wwwroot/admin/support.js:17
+msgid "URL monitor"
+msgstr "网址监测"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:167
+msgid "URL monitoring configuration is valid."
+msgstr "网址监测配置有效。"
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL only"
+msgstr "仅网址"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:228
+msgid "Unexpected text follows a quoted CSV field."
+msgstr "CSV 带引号的字段后出现了非预期文本。"
+
+#: wwwroot/admin/rule-editor.js:102
+msgid "Unmatched target"
+msgstr "未匹配时目标"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Update existing redirects"
+msgstr "更新现有重定向"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Updated"
+msgstr "更新"
+
+#: wwwroot/admin/tables.js:260
+msgid "Updated {0} items."
+msgstr "已更新 {0} 个项目。"
+
+#: wwwroot/admin/settings.js:130
+msgid "Use a forwarded IP header only when your trusted proxy supplies it."
+msgstr "仅在可信代理提供时，才使用转发 IP 请求头。"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:122
+msgid "Use no more than 100 response headers."
+msgstr "响应头不能超过 100 个。"
+
+#: wwwroot/admin/support.js:32
+msgid "Use the redirect and 404 logs to inspect real traffic. The tester below simulates matching as your current user and does not send an external HTTP request."
+msgstr "通过重定向和 404 日志检查真实访问。测试器使用当前用户身份模拟匹配，不发送外部 HTTP 请求。"
+
+#: wwwroot/admin/settings.js:147 wwwroot/admin/server-messages.js:4
+msgid "Used when a new source URL is empty. Use $dec$ or $hex$ for a unique identifier. Leave empty to disable automatic generation."
+msgstr "新增源网址留空时使用。可用 $dec$ 或 $hex$ 插入唯一标识符；本项留空则禁用自动生成。"
+
+#: wwwroot/admin/rule-editor.js:65 wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "User agent"
+msgstr "用户代理"
+
+#: wwwroot/admin/rule-editor.js:52
+msgid "User agent preset"
+msgstr "用户代理预设"
+
+#: wwwroot/admin/settings.js:85
+msgid "Value"
+msgstr "值"
+
+#: wwwroot/admin/tables.js:180
+msgid "View logs"
+msgstr "查看日志"
+
+#: wwwroot/admin/transfer.js:115
+msgid "View preview"
+msgstr "查看预览"
+
+#: wwwroot/admin/tables.js:186
+msgid "View redirects"
+msgstr "查看重定向"
+
+#: wwwroot/admin/tables.js:194 wwwroot/admin/tables.js:328
+msgid "View requests"
+msgstr "查看请求"
+
+#: wwwroot/admin/shared.js:125
+msgid "Wait {0} seconds before trying again."
+msgstr "请等待 {0} 秒后再试。"
+
+#: wwwroot/admin/settings.js:189
+msgid "Welcome"
+msgstr "欢迎"
+
+#: wwwroot/admin/settings.js:191
+msgid "Welcome to Redirection"
+msgstr "欢迎使用 Redirection"
+
+#: wwwroot/admin/settings.js:198
+msgid "When a published URL changes, a redirect can be created automatically."
+msgstr "已发布内容的网址变化时，可自动创建重定向。"
+
+#: wwwroot/admin/rule-editor.js:88
+msgid "When matched"
+msgstr "匹配时执行"
+
+#: wwwroot/admin/rule-editor.js:58
+msgid "X-Forwarded-Proto"
+msgstr "X-Forwarded-Proto"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Yes"
+msgstr "是"
+
+#: wwwroot/admin/redirection.js:30
+msgid "You do not have permission to open this page."
+msgstr "您没有权限打开此页面。"
+
+#: wwwroot/admin/shared.js:90
+msgid "_redirects"
+msgstr "_redirects"
+
+#: wwwroot/admin/server-messages.js:15 wwwroot/admin/server-messages.js:4
+msgid "_redirects line {0}"
+msgstr "_redirects 第 {0} 行"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:178
+msgid "a RewriteCond cannot be read"
+msgstr "无法读取 RewriteCond"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:219
+msgid "a negative condition on a targetless action is not supported"
+msgstr "不支持无目标动作上的否定条件"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:161
+msgid "a no-substitution rewrite cannot be represented as a plugin stop action"
+msgstr "无法将不替换目标的重写表达为插件停止动作"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "a non-root RewriteBase cannot be imported; following rewrite rules will be skipped."
+msgstr "无法导入非根路径的 RewriteBase，后续重写规则将被跳过。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:163
+msgid "a non-terminal rewrite cannot be represented"
+msgstr "无法表达非终止式重写"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:143
+msgid "a regular expression is invalid or is not supported by .NET"
+msgstr "正则表达式无效或不受 .NET 支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:149
+msgid "a rewrite flag is not supported"
+msgstr "重写标记不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:138
+msgid "a rule value exceeds 8,192 characters"
+msgstr "规则值超过 8,192 个字符"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:153
+msgid "appending duplicate query parameters has different semantics from NetPress query passing"
+msgstr "追加重复查询参数的语义与 NetPress 查询参数传递不同"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "disabled rules or groups are omitted from server configuration."
+msgstr "服务器配置已省略禁用的规则或分组。"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "invalid request headers were omitted."
+msgstr "无效请求头已省略。"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "it is not an object"
+msgstr "该记录不是对象"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "its configuration context or conditions cannot be represented"
+msgstr "无法表达其配置上下文或条件"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:196
+msgid "multiple request conditions cannot be combined in a single plugin condition"
+msgstr "无法将多个请求条件合并为一个插件条件"
+
+#: wwwroot/admin/tables.js:221
+msgid "of {0}"
+msgstr "共 {0} 页"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "only a source, target, and redirect status are supported"
+msgstr "仅支持源网址、目标网址和重定向状态码"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:207
+msgid "only an exact host condition is supported"
+msgstr "仅支持精确主机名条件"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "only literal paths and a single trailing wildcard with :splat are supported"
+msgstr "仅支持字面路径，以及配合 :splat 的单个末尾通配符"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:134
+msgid "only the 404 page condition is supported"
+msgstr "仅支持 404 页面条件"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "rules in this configuration section will be skipped."
+msgstr "此配置段中的规则将被跳过。"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "sensitive request headers were omitted."
+msgstr "敏感请求头已省略。"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "source and target columns are required"
+msgstr "必须提供源网址列和目标网址列"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:242
+msgid "the Redirect syntax is not supported"
+msgstr "Redirect 语法不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:146
+msgid "the RewriteRule syntax is not supported"
+msgstr "RewriteRule 语法不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:116
+msgid "the action type is not supported"
+msgstr "动作类型不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:181
+msgid "the condition requires unsupported flags or OR logic"
+msgstr "条件使用了不受支持的标记或“或”逻辑"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the creation date is invalid"
+msgstr "创建日期无效"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the creation date is missing or invalid"
+msgstr "创建日期缺失或无效"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the directive cannot be read"
+msgstr "无法读取该指令"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the directive is not supported."
+msgstr "该指令不受支持。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:129
+msgid "the error status is not supported"
+msgstr "错误状态码不受支持"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the execution module is not supported"
+msgstr "执行模块不受支持"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the last access date could not be read and was omitted."
+msgstr "无法读取最后访问日期，已省略。"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:112
+msgid "the match type is not supported"
+msgstr "匹配类型不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:167 Transfer/RedirectionTransfer.Server.cs:258
+msgid "the path expression cannot be isolated from the query string"
+msgstr "无法从查询字符串中独立分离路径表达式"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:189
+msgid "the query condition cannot be represented without changing its semantics"
+msgstr "无法在保持语义不变的前提下表达查询条件"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:120
+msgid "the query matching mode is not supported"
+msgstr "查询参数匹配方式不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:158
+msgid "the redirect status is invalid"
+msgstr "重定向状态码无效"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:124
+msgid "the redirect status is not supported"
+msgstr "重定向状态码不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:203
+msgid "the request condition is not supported"
+msgstr "请求条件不受支持"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:107
+msgid "the source or condition is missing"
+msgstr "缺少源网址或条件"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:151
+msgid "the target contains server variables or condition backreferences"
+msgstr "目标包含服务器变量或条件反向引用"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:249
+msgid "this prefix redirect target cannot preserve the unmatched path suffix"
+msgstr "此前缀重定向目标无法保留未匹配的路径后缀"
+
+#: wwwroot/admin/transfer.js:158
+msgid "{0} bytes"
+msgstr "{0} 字节"
+
+#: wwwroot/admin/server-messages.js:25 wwwroot/admin/server-messages.js:4
+msgid "{0} cannot faithfully represent its action, condition, query, flags, or pattern; use JSON"
+msgstr "{0} 无法完整表达其动作、条件、查询参数、标记或模式，请使用 JSON"
+
+#: wwwroot/admin/tables.js:219
+msgid "{0} items"
+msgstr "{0} 项"
+
+#: wwwroot/admin/server-messages.js:21 wwwroot/admin/server-messages.js:4
+msgid "{0} must be an object."
+msgstr "{0} 必须是对象。"
+
+#: wwwroot/admin/tables.js:115
+msgid "{0} selected"
+msgstr "已选择 {0} 项"
+
+#: wwwroot/admin/server-messages.js:26 wwwroot/admin/server-messages.js:4
+msgid "{0}: skipped because {1}."
+msgstr "{0}：已跳过，原因是{1}。"
+
+#: wwwroot/admin/server-messages.js:29 wwwroot/admin/server-messages.js:32 wwwroot/admin/server-messages.js:4
+msgid "{0}: {1}"
+msgstr "{0}：{1}"
+
+#: wwwroot/admin/server-messages.js:31 wwwroot/admin/server-messages.js:4
+msgid "{0}: {1}."
+msgstr "{0}：{1}。"
+
+#: RedirectionPlugin.cs
+msgid "重定向"
+msgstr "重定向"
+
+#: RedirectionPlugin.cs
+msgid "分组"
+msgstr "分组"
+
+#: RedirectionPlugin.cs
+msgid "站点"
+msgstr "站点"
+
+#: RedirectionPlugin.cs
+msgid "重定向日志"
+msgstr "重定向日志"
+
+#: RedirectionPlugin.cs
+msgid "404 日志"
+msgstr "404 日志"
+
+#: RedirectionPlugin.cs
+msgid "导入"
+msgstr "导入"
+
+#: RedirectionPlugin.cs
+msgid "导出"
+msgstr "导出"
+
+#: RedirectionPlugin.cs
+msgid "选项"
+msgstr "选项"
+
+#: RedirectionPlugin.cs
+msgid "支持"
+msgstr "支持"
+
+#: RedirectionPlugin.cs
+msgid "查看重定向规则"
+msgstr "查看重定向规则"
+
+#: RedirectionPlugin.cs
+msgid "管理重定向规则和分组"
+msgstr "管理重定向规则和分组"
+
+#: RedirectionPlugin.cs
+msgid "查看和清理重定向日志"
+msgstr "查看和清理重定向日志"
+
+#: RedirectionPlugin.cs
+msgid "修改重定向设置"
+msgstr "修改重定向设置"
+
+#: RedirectionPlugin.cs
+msgid "导入重定向数据"
+msgstr "导入重定向数据"
+
+#: RedirectionPlugin.cs
+msgid "导出重定向数据"
+msgstr "导出重定向数据"

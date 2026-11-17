@@ -1,0 +1,497 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NetPress.Caching;
+using NetPress.Plugins.Redirection.Data;
+
+namespace NetPress.Plugins.Redirection;
+
+/// <summary>缓存只持有不可变字符串与索引；每次匹配重新计算身份、头部和条件。</summary>
+internal sealed record RuleIndex(string SettingsJson, long SettingsVersion, ImmutableDictionary<string, ImmutableArray<string>> Exact, ImmutableArray<string> Regex);
+
+/// <summary>规则管理、分页与原子统计；不引用任何宿主实现程序集。</summary>
+internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, TimeProvider clock)
+{
+    private const string CacheKey = "netpress.redirection:index";
+    public void Invalidate() => cache.Remove(CacheKey);
+
+    public async Task<RedirectionSettings> SettingsAsync(CancellationToken ct)
+    {
+        var row = await db.Configuration.AsNoTracking().SingleAsync(static x => x.Id == 1, ct);
+        var settings = JsonSerializer.Deserialize(row.Value, RedirectionJson.Default.RedirectionSettings) ?? new();
+        settings.Version = row.Version;
+        if (settings.MonitorGroupId == 0)
+            settings.MonitorGroupId = await db.Groups.OrderByDescending(static x => x.Name == "Modified Posts").ThenBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
+        return settings;
+    }
+
+    public async Task<RedirectionSettings> SaveSettingsAsync(RedirectionSettings settings, CancellationToken ct)
+    {
+        RuleValidation.Settings(settings);
+        var row = await db.Configuration.SingleAsync(static x => x.Id == 1, ct);
+        if (row.Version != settings.Version)
+            throw RuleValidation.Conflict();
+        if (settings.MonitorGroupId != 0 && !await db.Groups.AnyAsync(x => x.Id == settings.MonitorGroupId && x.Module == 1, ct))
+            RuleValidation.Invalid("monitorGroupId", "Choose an existing native group for URL monitoring.");
+        row.Version++;
+        settings.Version = row.Version;
+        row.Value = JsonSerializer.Serialize(settings, RedirectionJson.Default.RedirectionSettings);
+        await SaveAsync(ct);
+        Invalidate();
+        return settings;
+    }
+
+    public async ValueTask<RuleIndex> IndexAsync(CancellationToken ct)
+    {
+        var index = await cache.GetOrCreateAsync(CacheKey, async token =>
+        {
+            var settings = await SettingsAsync(token);
+            var active = db.Groups.Where(static x => x.Enabled && x.Module == 1).Select(static x => x.Id);
+            var rows = await db.Rules.AsNoTracking().Where(x => x.Enabled && active.Contains(x.GroupId)).OrderBy(static x => x.Position).ThenBy(static x => x.Id).ToListAsync(token);
+            var exact = rows.Where(static x => !x.IsRegex).GroupBy(static x => x.SourceKey, StringComparer.Ordinal)
+                .ToImmutableDictionary(static group => group.Key, static group => group.Select(static row => JsonSerializer.Serialize(ToRule(row), RedirectionJson.Default.RedirectRule)).ToImmutableArray(), StringComparer.Ordinal);
+            return new RuleIndex(JsonSerializer.Serialize(settings, RedirectionJson.Default.RedirectionSettings), settings.Version, exact,
+                rows.Where(static x => x.IsRegex).Select(static row => JsonSerializer.Serialize(ToRule(row), RedirectionJson.Default.RedirectRule)).ToImmutableArray());
+        }, [CacheKey], TimeSpan.FromSeconds(30), ct);
+        if (!(JsonSerializer.Deserialize(index.SettingsJson, RedirectionJson.Default.RedirectionSettings)?.ObjectCache ?? true))
+            Invalidate();
+        return index;
+    }
+
+    public async Task<RedirectRule> RuleAsync(long id, CancellationToken ct) => ToRule(await db.Rules.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw RuleValidation.Missing());
+
+    public async Task<TablePage<RedirectRule>> RulesAsync(TableQuery query, CancellationToken ct)
+    {
+        Normalize(query);
+        var rows = FilterRules(query);
+        var total = await rows.CountAsync(ct);
+        var sorted = query.Sort switch
+        {
+            "url" => query.Descending ? rows.OrderByDescending(static x => x.Url) : rows.OrderBy(static x => x.Url),
+            "title" => query.Descending ? rows.OrderByDescending(static x => x.Title) : rows.OrderBy(static x => x.Title),
+            "position" => query.Descending ? rows.OrderByDescending(static x => x.Position) : rows.OrderBy(static x => x.Position),
+            "hits" => query.Descending ? rows.OrderByDescending(static x => x.Hits) : rows.OrderBy(static x => x.Hits),
+            "lastAccess" => query.Descending ? rows.OrderByDescending(static x => x.LastAccess) : rows.OrderBy(static x => x.LastAccess),
+            _ => query.Descending ? rows.OrderByDescending(static x => x.Id) : rows.OrderBy(static x => x.Id),
+        };
+        return new((await sorted.ThenBy(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct)).Select(ToRule).ToArray(), total, query.Page, query.PageSize);
+    }
+
+    public async Task<RedirectRule> SaveRuleAsync(RedirectRule rule, long id, CancellationToken ct, long? managedContentId = null, string managedSuffix = "")
+    {
+        if (id == 0 && string.IsNullOrWhiteSpace(rule.Url))
+        {
+            var template = (await SettingsAsync(ct)).AutoTarget;
+            var unique = RandomNumberGenerator.GetInt32(1, int.MaxValue);
+            rule.Url = template.Replace("$dec$", unique.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                .Replace("$hex$", unique.ToString("x", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            if (await db.Rules.AnyAsync(row => row.Url == rule.Url, ct))
+                RuleValidation.Invalid("url", "The generated source URL already exists. Use $dec$ or $hex$ in the automatic source URL.");
+        }
+        RuleValidation.Rule(rule);
+        if (rule.GroupId == 0)
+            rule.GroupId = await db.Groups.OrderBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
+        if (!await db.Groups.AnyAsync(x => x.Id == rule.GroupId, ct))
+            RuleValidation.Invalid("groupId", "Choose an existing group.");
+        var row = id == 0 ? new RuleRow() : await db.Rules.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw RuleValidation.Missing();
+        if (id != 0 && row.Version != rule.Version)
+            throw RuleValidation.Conflict();
+        if (id == 0)
+            db.Rules.Add(row);
+        else
+            row.Version++;
+        row.Url = rule.Url;
+        row.Title = rule.Title;
+        row.Targets = rule.Target + "\n" + rule.UnmatchedTarget;
+        row.Code = rule.Code;
+        row.IsRegex = rule.Regex;
+        row.SourceKey = RuleValidation.SourceKey(rule.Url);
+        row.GroupId = rule.GroupId;
+        row.ManagedContentId = managedContentId;
+        row.ManagedSuffix = managedContentId is null ? "" : managedSuffix;
+        row.Position = rule.Position;
+        row.Enabled = rule.Enabled;
+        row.Definition = JsonSerializer.Serialize(rule, RedirectionJson.Default.RedirectRule);
+        await SaveAsync(ct);
+        Invalidate();
+        return ToRule(row);
+    }
+
+    public async Task<int> BulkRulesAsync(BulkRequest request, CancellationToken ct)
+    {
+        var rows = Select(FilterRules(request.Query), request);
+        int count;
+        switch (request.Action)
+        {
+            case "delete":
+                count = await rows.ExecuteDeleteAsync(ct);
+                break;
+            case "enable":
+            case "disable":
+                var enabled = request.Action == "enable";
+                count = await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Enabled, enabled).SetProperty(static x => x.Version, static x => x.Version + 1), ct);
+                break;
+            case "reset":
+                count = await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Hits, 0L).SetProperty(static x => x.LastAccess, (DateTime?)null), ct);
+                break;
+            case "move":
+                var group = request.GroupId ?? 0;
+                if (!await db.Groups.AnyAsync(x => x.Id == group, ct))
+                    RuleValidation.Invalid("groupId", "Choose an existing group.");
+                count = await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.GroupId, group).SetProperty(static x => x.Version, static x => x.Version + 1), ct);
+                break;
+            case "duplicate":
+                var copies = await rows.Take(10001).ToListAsync(ct);
+                if (copies.Count > 10000)
+                    RuleValidation.Invalid("ids", "Select no more than 10000 rules to duplicate.");
+                await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+                {
+                    foreach (var original in copies)
+                    {
+                        var copy = ToRule(original);
+                        copy.Id = 0;
+                        copy.Version = 0;
+                        await SaveRuleAsync(copy, 0, ct);
+                    }
+                    await transaction.CommitAsync(ct);
+                }
+                count = copies.Count;
+                break;
+            default:
+                throw new RedirectionException("redirection.action", "Choose a valid bulk action.");
+        }
+        Invalidate();
+        return count;
+    }
+
+    public async Task<TablePage<RedirectGroup>> GroupsAsync(TableQuery query, CancellationToken ct)
+    {
+        Normalize(query);
+        var rows = FilterGroups(query);
+        var count = await rows.CountAsync(ct);
+        var sorted = query.Sort switch
+        {
+            "name" => query.Descending ? rows.OrderByDescending(static x => x.Name) : rows.OrderBy(static x => x.Name),
+            "position" => query.Descending ? rows.OrderByDescending(static x => x.Position) : rows.OrderBy(static x => x.Position),
+            _ => query.Descending ? rows.OrderByDescending(static x => x.Id) : rows.OrderBy(static x => x.Id),
+        };
+        var items = await sorted.ThenBy(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+            .Select(x => new RedirectGroup { Id = x.Id, Version = x.Version, Name = x.Name, Module = x.Module, Enabled = x.Enabled, Position = x.Position, Count = db.Rules.Count(rule => rule.GroupId == x.Id) }).ToListAsync(ct);
+        return new(items, count, query.Page, query.PageSize);
+    }
+
+    public async Task<RedirectGroup> SaveGroupAsync(RedirectGroup group, long id, CancellationToken ct)
+    {
+        RuleValidation.Group(group);
+        var row = id == 0 ? new GroupRow() : await db.Groups.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw RuleValidation.Missing();
+        if (id != 0 && row.Version != group.Version)
+            throw RuleValidation.Conflict();
+        if (id == 0)
+            db.Groups.Add(row);
+        else
+            row.Version++;
+        row.Name = group.Name;
+        row.Module = group.Module;
+        row.Enabled = group.Enabled;
+        row.Position = group.Position;
+        await SaveAsync(ct);
+        Invalidate();
+        return new RedirectGroup { Id = row.Id, Version = row.Version, Name = row.Name, Module = row.Module, Enabled = row.Enabled, Position = row.Position, Count = await db.Rules.CountAsync(x => x.GroupId == row.Id, ct) };
+    }
+
+    public async Task<int> BulkGroupsAsync(BulkRequest request, CancellationToken ct)
+    {
+        ValidateSelection(request);
+        var rows = FilterGroups(request.Query);
+        if (!request.AllMatching)
+            rows = rows.Where(x => request.Ids.Contains(x.Id));
+        var count = request.Action switch
+        {
+            "delete" => await rows.ExecuteDeleteAsync(ct),
+            "enable" => await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Enabled, true).SetProperty(static x => x.Version, static x => x.Version + 1), ct),
+            "disable" => await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Enabled, false).SetProperty(static x => x.Version, static x => x.Version + 1), ct),
+            _ => throw new RedirectionException("redirection.action", "Choose a valid bulk action."),
+        };
+        Invalidate();
+        return count;
+    }
+
+    public async Task<TablePage<RedirectLog>> LogsAsync(string kind, TableQuery query, CancellationToken ct)
+    {
+        Normalize(query);
+        var rows = FilterLogs(kind, query);
+        if (query.GroupBy.Length > 0)
+        {
+            var groups = rows.GroupBy(x => query.GroupBy == "url" ? x.Url : query.GroupBy == "agent" ? x.Agent : x.Ip)
+                .Select(static g => new LogAggregate { Key = g.Key, Id = g.Max(static x => x.Id), Count = g.Count(), Date = g.Max(static x => x.CreatedAt) });
+            var total = await groups.CountAsync(ct);
+            var ordered = query.Sort switch
+            {
+                "count" => query.Descending ? groups.OrderByDescending(static x => x.Count) : groups.OrderBy(static x => x.Count),
+                "url" or "agent" or "ip" => query.Descending ? groups.OrderByDescending(static x => x.Key) : groups.OrderBy(static x => x.Key),
+                _ => query.Descending ? groups.OrderByDescending(static x => x.Date) : groups.OrderBy(static x => x.Date),
+            };
+            var slice = await ordered.ThenBy(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct);
+            var ids = slice.Select(static x => x.Id).ToArray();
+            var items = (await rows.Where(x => ids.Contains(x.Id)).ToListAsync(ct)).ToDictionary(static x => x.Id, ToLog);
+            foreach (var group in slice)
+            {
+                items[group.Id].Count = group.Count;
+                items[group.Id].CreatedAt = Utc(group.Date);
+            }
+            return new(slice.Select(x => items[x.Id]).ToArray(), total, query.Page, query.PageSize);
+        }
+        var count = await rows.CountAsync(ct);
+        var sorted = query.Sort switch
+        {
+            "url" => query.Descending ? rows.OrderByDescending(static x => x.Url) : rows.OrderBy(static x => x.Url),
+            "agent" => query.Descending ? rows.OrderByDescending(static x => x.Agent) : rows.OrderBy(static x => x.Agent),
+            "ip" => query.Descending ? rows.OrderByDescending(static x => x.Ip) : rows.OrderBy(static x => x.Ip),
+            _ => query.Descending ? rows.OrderByDescending(static x => x.CreatedAt) : rows.OrderBy(static x => x.CreatedAt),
+        };
+        return new((await sorted.ThenByDescending(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct)).Select(ToLog).ToArray(), count, query.Page, query.PageSize);
+    }
+
+    public async Task<int> BulkLogsAsync(string kind, BulkRequest request, CancellationToken ct)
+    {
+        ValidateSelection(request);
+        var rows = FilterLogs(kind, request.Query);
+        if (!request.AllMatching)
+        {
+            var selected = rows.Where(x => request.Ids.Contains(x.Id));
+            if (request.Query.GroupBy.Length == 0)
+            {
+                rows = selected;
+            }
+            else
+            {
+                // 先读取受当前筛选约束的组键，避免 MySQL 对 DELETE 目标表自查询的限制。
+                var keys = await selected.Select(x => request.Query.GroupBy == "url" ? x.Url : request.Query.GroupBy == "agent" ? x.Agent : x.Ip).Distinct().ToArrayAsync(ct);
+                rows = request.Query.GroupBy switch
+                {
+                    "url" => rows.Where(x => keys.Contains(x.Url)),
+                    "agent" => rows.Where(x => keys.Contains(x.Agent)),
+                    _ => rows.Where(x => keys.Contains(x.Ip)),
+                };
+            }
+        }
+        if (request.Action == "delete")
+            return await rows.ExecuteDeleteAsync(ct);
+        if (request.Action is not ("ignore" or "redirect") || kind != "404")
+            throw new RedirectionException("redirection.action", "Choose a valid bulk action.");
+        var urls = await rows.Select(static x => x.Url).Distinct().Take(10001).ToListAsync(ct);
+        if (urls.Count > 10000)
+            RuleValidation.Invalid("ids", "Select no more than 10000 URLs.");
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var settings = await SettingsAsync(ct);
+        foreach (var url in urls)
+        {
+            await SaveRuleAsync(new RedirectRule
+            {
+                Url = url,
+                Target = request.Target,
+                GroupId = request.GroupId ?? 0,
+                Action = request.Action == "ignore" ? "nothing" : "url",
+                ExcludeLogs = request.Action == "ignore",
+                IgnoreCase = settings.DefaultIgnoreCase,
+                IgnoreSlash = settings.DefaultIgnoreSlash,
+                Query = settings.DefaultQuery,
+            }, 0, ct);
+        }
+        await transaction.CommitAsync(ct);
+        Invalidate();
+        return urls.Count;
+    }
+
+    public async Task RecordAsync(RedirectRule? rule, LogRow? log, RedirectionSettings settings, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (rule is not null && (settings.TrackHits || settings.TrackLastAccess))
+        {
+            var rows = db.Rules.Where(x => x.Id == rule.Id);
+            if (settings.TrackHits && settings.TrackLastAccess)
+                await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Hits, static x => x.Hits + 1).SetProperty(static x => x.LastAccess, now), ct);
+            else if (settings.TrackHits)
+                await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.Hits, static x => x.Hits + 1), ct);
+            else
+                await rows.ExecuteUpdateAsync(set => set.SetProperty(static x => x.LastAccess, now), ct);
+        }
+        if (log is not null)
+        {
+            log.CreatedAt = now;
+            log.UrlKey = RuleValidation.Hash(log.Url);
+            db.Logs.Add(log);
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task<int> CleanupAsync(CancellationToken ct)
+    {
+        var settings = await SettingsAsync(ct);
+        var count = 0;
+        foreach (var (kind, days) in new[] { ("redirect", settings.RedirectLogDays), ("404", settings.NotFoundLogDays) })
+        {
+            if (days < 0)
+                continue;
+            var cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-days);
+            count += await db.Logs.Where(x => x.Kind == kind && (days == 0 || x.CreatedAt < cutoff)).ExecuteDeleteAsync(ct);
+        }
+        return count;
+    }
+
+    public async Task<string> RssTokenAsync(bool rotate, CancellationToken ct)
+    {
+        var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        // 令牌与可编辑设置分开原子更新；打开 RSS 不应让未保存的设置表单发生版本冲突。
+        await db.Configuration.Where(row => row.Id == 1 && (rotate || row.RssToken == ""))
+            .ExecuteUpdateAsync(set => set.SetProperty(static row => row.RssToken, token), ct);
+        return await db.Configuration.AsNoTracking().Select(static row => row.RssToken).SingleAsync(ct);
+    }
+
+    // 以下表达式翻译为数据库 LOWER/LIKE；带 CultureInfo 或 StringComparison 的重载不能跨三个提供者翻译。
+#pragma warning disable CA1304, CA1311, CA1862
+    public IQueryable<RuleRow> FilterRules(TableQuery query)
+    {
+        Normalize(query);
+        var rows = db.Rules.AsNoTracking();
+        if (query.GroupId is { } group)
+            rows = rows.Where(x => x.GroupId == group);
+        if (query.Enabled is { } enabled)
+            rows = rows.Where(x => x.Enabled == enabled);
+        if (query.RuleId is { } id)
+            rows = rows.Where(x => x.Id == id);
+        if (query.Code is { } code)
+            rows = rows.Where(x => x.Code == code);
+        if (query.Search.Length > 0)
+        {
+            var text = query.Search.ToLowerInvariant();
+            rows = query.SearchBy == "title" ? rows.Where(x => x.Title.ToLower().Contains(text)) : query.SearchBy == "target" ? rows.Where(x => x.Targets.ToLower().Contains(text)) : rows.Where(x => x.Url.ToLower().Contains(text));
+        }
+        return rows;
+    }
+
+    public IQueryable<GroupRow> FilterGroups(TableQuery query)
+    {
+        Normalize(query);
+        var rows = db.Groups.AsNoTracking();
+        if (query.Enabled is { } enabled)
+            rows = rows.Where(x => x.Enabled == enabled);
+        if (query.Search.Length > 0)
+        {
+            var text = query.Search.ToLowerInvariant();
+            rows = rows.Where(x => x.Name.ToLower().Contains(text));
+        }
+        return rows;
+    }
+
+    public IQueryable<LogRow> FilterLogs(string kind, TableQuery query)
+    {
+        Normalize(query);
+        if (kind is not ("redirect" or "404"))
+            throw RuleValidation.Missing();
+        var rows = db.Logs.AsNoTracking().Where(x => x.Kind == kind);
+        if (query.GroupId is { } group)
+        {
+            var rules = db.Rules.Where(rule => rule.GroupId == group).Select(static rule => rule.Id);
+            rows = rows.Where(log => log.RuleId.HasValue && rules.Contains(log.RuleId.Value));
+        }
+        if (query.RuleId is { } rule)
+            rows = rows.Where(x => x.RuleId == rule);
+        if (query.Code is { } code)
+            rows = rows.Where(x => x.Code == code);
+        if (query.From is { } from)
+            rows = rows.Where(x => x.CreatedAt >= from.ToUniversalTime());
+        if (query.To is { } to)
+            rows = rows.Where(x => x.CreatedAt <= to.ToUniversalTime());
+        if (query.Search.Length > 0)
+        {
+            var text = query.Search.ToLowerInvariant();
+            rows = query.SearchBy switch
+            {
+                "agent" => rows.Where(x => x.Agent.ToLower().Contains(text)),
+                "ip" => rows.Where(x => x.Ip.ToLower().Contains(text)),
+                "target" => rows.Where(x => x.Target.ToLower().Contains(text)),
+                "referrer" => rows.Where(x => x.Referrer.ToLower().Contains(text)),
+                _ => rows.Where(x => x.Url.ToLower().Contains(text)),
+            };
+        }
+        return rows;
+    }
+
+#pragma warning restore CA1304, CA1311, CA1862
+
+    private static IQueryable<RuleRow> Select(IQueryable<RuleRow> rows, BulkRequest request)
+    {
+        ValidateSelection(request);
+        return request.AllMatching ? rows : rows.Where(x => request.Ids.Contains(x.Id));
+    }
+
+    private static void ValidateSelection(BulkRequest request)
+    {
+        if (!request.AllMatching && (request.Ids is null || request.Ids.Count == 0 || request.Ids.Count > 10000))
+            RuleValidation.Invalid("ids", "Select at least one item and no more than 10000 items.");
+    }
+
+    public static void Normalize(TableQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        query.Page = Math.Clamp(query.Page, 1, 1000000);
+        query.PageSize = Math.Clamp(query.PageSize, 1, 200);
+        query.Search ??= "";
+        query.GroupBy ??= "";
+        if (query.Search.Length > 4096)
+            RuleValidation.Invalid("search", "The search text is too long.");
+        if (query.GroupBy is not ("" or "url" or "agent" or "ip"))
+            RuleValidation.Invalid("groupBy", "Choose a valid log grouping.");
+    }
+
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw RuleValidation.Conflict(); }
+    }
+
+    public static RedirectRule ToRule(RuleRow row)
+    {
+        var rule = JsonSerializer.Deserialize(row.Definition, RedirectionJson.Default.RedirectRule) ?? new();
+        rule.Id = row.Id;
+        rule.Version = row.Version;
+        rule.Url = row.Url;
+        rule.Title = row.Title;
+        rule.Regex = row.IsRegex;
+        rule.GroupId = row.GroupId;
+        rule.Enabled = row.Enabled;
+        rule.Position = row.Position;
+        rule.Hits = row.Hits;
+        rule.LastAccess = row.LastAccess is { } time ? Utc(time) : null;
+        return rule;
+    }
+
+    public static RedirectLog ToLog(LogRow row) => new()
+    {
+        Id = row.Id,
+        Kind = row.Kind,
+        CreatedAt = Utc(row.CreatedAt),
+        RuleId = row.RuleId,
+        Url = row.Url,
+        Target = row.Target,
+        Code = row.Code,
+        Method = row.Method,
+        Agent = row.Agent,
+        Referrer = row.Referrer,
+        Ip = row.Ip,
+        Headers = JsonSerializer.Deserialize(row.Headers, RedirectionJson.Default.DictionaryStringString) ?? new(),
+    };
+
+    public static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private sealed class LogAggregate
+    {
+        public string Key { get; init; } = "";
+        public long Id { get; init; }
+        public int Count { get; init; }
+        public DateTime Date { get; init; }
+    }
+}

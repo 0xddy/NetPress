@@ -70,6 +70,14 @@ public sealed class RequestContext : IRequestContext
 
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
 
+    /// <summary>内部重新分派前清除上一个页面的查询与模板数据。</summary>
+    internal void Reset()
+    {
+        SetMain(RouteValues.NotFound("/"), ContentPage.Empty);
+        IsResolved = false;
+        _data.Clear();
+    }
+
     /// <summary>给模板放一个值（自定义页面的 <c>page.{key}</c>）。</summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>

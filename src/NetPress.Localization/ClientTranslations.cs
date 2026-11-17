@@ -95,6 +95,7 @@ internal sealed class ClientTranslations(TranslationCatalogs catalogs, IStringLo
     {
         var separator = reference.LastIndexOf(':');
         var path = separator < 0 ? reference : reference[..separator];
-        return path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase);
+        return path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".js", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jsx", StringComparison.OrdinalIgnoreCase);
     });
 }

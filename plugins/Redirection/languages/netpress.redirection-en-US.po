@@ -1,0 +1,2480 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: netpress.redirection 1.0\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: wwwroot/admin/transfer.js:141
+msgid "1 format"
+msgstr "1 format"
+
+#: wwwroot/admin/transfer.js:141
+msgid "2 formats"
+msgstr "2 formats"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "301 — Moved Permanently"
+msgstr "301 — Moved Permanently"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "302 — Found"
+msgstr "302 — Found"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "303 — See Other"
+msgstr "303 — See Other"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "304 — Not Modified"
+msgstr "304 — Not Modified"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "307 — Temporary Redirect"
+msgstr "307 — Temporary Redirect"
+
+#: wwwroot/admin/rule-editor.js:10
+msgid "308 — Permanent Redirect"
+msgstr "308 — Permanent Redirect"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "400 — Bad Request"
+msgstr "400 — Bad Request"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "401 — Unauthorized"
+msgstr "401 — Unauthorized"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "403 — Forbidden"
+msgstr "403 — Forbidden"
+
+#: wwwroot/admin/settings.js:164
+msgid "404 log RSS"
+msgstr "404 log RSS"
+
+#: wwwroot/admin/server-messages.js:17 wwwroot/admin/server-messages.js:18 wwwroot/admin/server-messages.js:4
+msgid "404 log row {0}"
+msgstr "404 log row {0}"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/settings.js:128 wwwroot/admin/support.js:22
+msgid "404 logs"
+msgstr "404 logs"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "404 — Not Found"
+msgstr "404 — Not Found"
+
+#: wwwroot/admin/redirection.js:15
+msgid "404s"
+msgstr "404s"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "410 — Gone"
+msgstr "410 — Gone"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "418 — I'm a teapot"
+msgstr "418 — I'm a teapot"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "451 — Unavailable For Legal Reasons"
+msgstr "451 — Unavailable For Legal Reasons"
+
+#: wwwroot/admin/transfer.js:141
+msgid "5 formats"
+msgstr "5 formats"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "500 — Internal Server Error"
+msgstr "500 — Internal Server Error"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "501 — Not Implemented"
+msgstr "501 — Not Implemented"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "502 — Bad Gateway"
+msgstr "502 — Bad Gateway"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "503 — Service Unavailable"
+msgstr "503 — Service Unavailable"
+
+#: wwwroot/admin/rule-editor.js:11
+msgid "504 — Gateway Timeout"
+msgstr "504 — Gateway Timeout"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:73
+msgid "A CSV file must contain only one selected log type."
+msgstr "A CSV file must contain only one selected log type."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:47
+msgid "A CSV file without a header can only contain redirects."
+msgstr "A CSV file without a header can only contain redirects."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:233
+msgid "A CSV quote must start a field or be escaped inside a quoted field."
+msgstr "A CSV quote must start a field or be escaped inside a quoted field."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:211
+msgid "A CSV record must not contain more than 128 columns."
+msgstr "A CSV record must not contain more than 128 columns."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:184
+msgid "A CSV record must not exceed 65,536 characters."
+msgstr "A CSV record must not exceed 65,536 characters."
+
+#: wwwroot/admin/settings.js:116 wwwroot/admin/settings.js:148
+msgid "A day"
+msgstr "A day"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:45
+msgid "A group was skipped because it is not an object."
+msgstr "A group was skipped because it is not an object."
+
+#: wwwroot/admin/rule-editor.js:103
+msgid "A local target rewrites the public request internally. An HTTP(S) target passes through the remote response."
+msgstr "A local target rewrites the public request internally. An HTTP(S) target passes through the remote response."
+
+#: wwwroot/admin/support.js:60
+msgid "A matching redirect was found."
+msgstr "A matching redirect was found."
+
+#: wwwroot/admin/settings.js:116
+msgid "A month"
+msgstr "A month"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:242
+msgid "A quoted CSV field is not closed."
+msgstr "A quoted CSV field is not closed."
+
+#: wwwroot/admin/support.js:61
+msgid "A redirect loop was detected."
+msgstr "A redirect loop was detected."
+
+#: wwwroot/admin/rule-editor.js:79
+msgid "A registered NetPress condition hook evaluates this filter. An unregistered filter does not match."
+msgstr "A registered NetPress condition hook evaluates this filter. An unregistered filter does not match."
+
+#: wwwroot/admin/rule-editor.js:33
+msgid "A regular expression matches the complete path and query string. Trailing-slash and query options do not apply; ignore case still applies."
+msgstr "A regular expression matches the complete path and query string. Trailing-slash and query options do not apply; ignore case still applies."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:80
+msgid "A selected data section is not supported."
+msgstr "A selected data section is not supported."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:191
+msgid "A text line must not exceed 65,536 characters."
+msgstr "A text line must not exceed 65,536 characters."
+
+#: wwwroot/admin/settings.js:116 wwwroot/admin/settings.js:148
+msgid "A week"
+msgstr "A week"
+
+#: wwwroot/admin/support.js:17 wwwroot/admin/server-messages.js:4
+msgid "API connection"
+msgstr "API connection"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:164
+msgid "API connection is working."
+msgstr "API connection is working."
+
+#: wwwroot/admin/rule-editor.js:58
+msgid "Accept-Language"
+msgstr "Accept-Language"
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/support.js:58
+msgid "Action"
+msgstr "Action"
+
+#: wwwroot/admin/settings.js:51 wwwroot/admin/settings.js:85
+msgid "Actions"
+msgstr "Actions"
+
+#: wwwroot/admin/settings.js:25
+msgid "Add alias"
+msgstr "Add alias"
+
+#: wwwroot/admin/tables.js:100 wwwroot/admin/tables.js:355
+msgid "Add group"
+msgstr "Add group"
+
+#: wwwroot/admin/settings.js:101
+msgid "Add header"
+msgstr "Add header"
+
+#: wwwroot/admin/settings.js:34
+msgid "Add permalink"
+msgstr "Add permalink"
+
+#: wwwroot/admin/settings.js:33
+msgid "Add previous permalink structures to redirect published content to its current URL."
+msgstr "Add previous permalink structures to redirect published content to its current URL."
+
+#: wwwroot/admin/rule-editor.js:28 wwwroot/admin/rule-editor.js:120 wwwroot/admin/tables.js:100 wwwroot/admin/tables.js:195 wwwroot/admin/tables.js:281 wwwroot/admin/tables.js:329
+msgid "Add redirect"
+msgstr "Add redirect"
+
+#: wwwroot/admin/settings.js:29
+msgid "Add www to the domain"
+msgstr "Add www to the domain"
+
+#: wwwroot/admin/settings.js:161
+msgid "Advanced"
+msgstr "Advanced"
+
+#: wwwroot/admin/rule-editor.js:45
+msgid "Advanced options"
+msgstr "Advanced options"
+
+#: wwwroot/admin/settings.js:25
+msgid "Aliased domain"
+msgstr "Aliased domain"
+
+#: wwwroot/admin/shared.js:86
+msgid "All groups"
+msgstr "All groups"
+
+#: wwwroot/admin/tables.js:116
+msgid "All matching log groups are selected."
+msgstr "All matching log groups are selected."
+
+#: wwwroot/admin/tables.js:73 wwwroot/admin/transfer.js:110
+msgid "All statuses"
+msgstr "All statuses"
+
+#: wwwroot/admin/rule-editor.js:104
+msgid "An empty target leaves that branch unchanged."
+msgstr "An empty target leaves that branch unchanged."
+
+#: wwwroot/admin/settings.js:148
+msgid "An hour"
+msgstr "An hour"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "Anonymize IP (mask the last part)"
+msgstr "Anonymize IP (mask the last part)"
+
+#: wwwroot/admin/tables.js:74
+msgid "Any code"
+msgstr "Any code"
+
+#: wwwroot/admin/tables.js:370
+msgid "Anyone with this private link can read these logs. Keep it private; rotating the token invalidates old links."
+msgstr "Anyone with this private link can read these logs. Keep it private; rotating the token invalidates old links."
+
+#: wwwroot/admin/shared.js:89
+msgid "Apache"
+msgstr "Apache"
+
+#: wwwroot/admin/shared.js:90
+msgid "Apache .htaccess"
+msgstr "Apache .htaccess"
+
+#: wwwroot/admin/support.js:33
+msgid "Apache and Nginx groups are exported as configuration files. Download them from Export and apply them through your normal deployment process."
+msgstr "Apache and Nginx groups are exported as configuration files. Download them from Export and apply them through your normal deployment process."
+
+#: wwwroot/admin/server-messages.js:14 wwwroot/admin/server-messages.js:4
+msgid "Apache line {0}"
+msgstr "Apache line {0}"
+
+#: wwwroot/admin/tables.js:234 wwwroot/admin/tables.js:280
+msgid "Apply"
+msgstr "Apply"
+
+#: wwwroot/admin/tables.js:80
+msgid "Apply filters"
+msgstr "Apply filters"
+
+#: wwwroot/admin/tables.js:250
+msgid "Apply this action to all {0} matching items?"
+msgstr "Apply this action to all {0} matching items?"
+
+#: wwwroot/admin/settings.js:141
+msgid "Associated path"
+msgstr "Associated path"
+
+#: wwwroot/admin/settings.js:147 wwwroot/admin/server-messages.js:4
+msgid "Auto-generate source URL"
+msgstr "Auto-generate source URL"
+
+#: wwwroot/admin/settings.js:144
+msgid "Automatic"
+msgstr "Automatic"
+
+#: wwwroot/admin/rule-editor.js:36 wwwroot/admin/server-messages.js:4
+msgid "Automatic source URL generation is disabled. Enter a source URL."
+msgstr "Automatic source URL generation is disabled. Enter a source URL."
+
+#: wwwroot/admin/settings.js:143
+msgid "Automatically create a redirect when a monitored published item's URL changes."
+msgstr "Automatically create a redirect when a monitored published item's URL changes."
+
+#: wwwroot/admin/settings.js:189 wwwroot/admin/settings.js:198
+msgid "Basic setup"
+msgstr "Basic setup"
+
+#: wwwroot/admin/tables.js:233
+msgid "Bulk action"
+msgstr "Bulk action"
+
+#: wwwroot/admin/tables.js:226
+msgid "Bulk actions"
+msgstr "Bulk actions"
+
+#: wwwroot/admin/settings.js:75
+msgid "CORS: allowed methods"
+msgstr "CORS: allowed methods"
+
+#: wwwroot/admin/settings.js:74
+msgid "CORS: allowed origin"
+msgstr "CORS: allowed origin"
+
+#: wwwroot/admin/settings.js:76
+msgid "CORS: allowed request headers"
+msgstr "CORS: allowed request headers"
+
+#: wwwroot/admin/settings.js:77
+msgid "CORS: preflight cache duration"
+msgstr "CORS: preflight cache duration"
+
+#: wwwroot/admin/shared.js:90
+msgid "CSV"
+msgstr "CSV"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "CSV cannot describe this condition or action; use JSON"
+msgstr "CSV cannot describe this condition or action; use JSON"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:39
+msgid "CSV column names must be unique."
+msgstr "CSV column names must be unique."
+
+#: wwwroot/admin/transfer.js:14
+msgid "CSV data type"
+msgstr "CSV data type"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:132
+msgid "CSV exports require exactly one section: redirects, groups, logs, or errors_404."
+msgstr "CSV exports require exactly one section: redirects, groups, logs, or errors_404."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:151
+msgid "CSV includes NetPress columns for source flags, groups, and statistics. Other importers may ignore these columns; use JSON for a complete backup."
+msgstr "CSV includes NetPress columns for source flags, groups, and statistics. Other importers may ignore these columns; use JSON for a complete backup."
+
+#: wwwroot/admin/transfer.js:62
+msgid "CSV redirects use source URL and target URL, optionally followed by regex and HTTP code. Use JSON for complete data and settings."
+msgstr "CSV redirects use source URL and target URL, optionally followed by regex and HTTP code. Use JSON for complete data and settings."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:323
+msgid "CSV request headers must be a JSON object."
+msgstr "CSV request headers must be a JSON object."
+
+#: wwwroot/admin/server-messages.js:13 wwwroot/admin/server-messages.js:4
+msgid "CSV row {0}"
+msgstr "CSV row {0}"
+
+#: wwwroot/admin/settings.js:148
+msgid "Cache duration in seconds"
+msgstr "Cache duration in seconds"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:108
+msgid "Cache duration must be between zero and one year, or -1 to disable caching."
+msgstr "Cache duration must be between zero and one year, or -1 to disable caching."
+
+#: wwwroot/admin/settings.js:149
+msgid "Cache redirect lookups"
+msgstr "Cache redirect lookups"
+
+#: wwwroot/admin/settings.js:78
+msgid "Cache: no-store"
+msgstr "Cache: no-store"
+
+#: wwwroot/admin/shared.js:174 wwwroot/admin/rule-editor.js:121 wwwroot/admin/tables.js:355
+msgid "Cancel"
+msgstr "Cancel"
+
+#: wwwroot/admin/settings.js:26
+msgid "Canonical settings"
+msgstr "Canonical settings"
+
+#: wwwroot/admin/settings.js:134
+msgid "Capture HTTP headers with logs"
+msgstr "Capture HTTP headers with logs"
+
+#: wwwroot/admin/settings.js:145
+msgid "Case-insensitive matching"
+msgstr "Case-insensitive matching"
+
+#: wwwroot/admin/support.js:21
+msgid "Check"
+msgstr "Check"
+
+#: wwwroot/admin/settings.js:189 wwwroot/admin/settings.js:209
+msgid "Check connection"
+msgstr "Check connection"
+
+#: wwwroot/admin/support.js:48
+msgid "Check redirect"
+msgstr "Check redirect"
+
+#: wwwroot/admin/shared.js:104
+msgid "Check your connection and try again."
+msgstr "Check your connection and try again."
+
+#: wwwroot/admin/settings.js:209
+msgid "Checking the NetPress API and plugin data before saving your choices."
+msgstr "Checking the NetPress API and plugin data before saving your choices."
+
+#: wwwroot/admin/settings.js:213
+msgid "Checking…"
+msgstr "Checking…"
+
+#: wwwroot/admin/transfer.js:124
+msgid "Choose View preview to inspect the export."
+msgstr "Choose View preview to inspect the export."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:45
+msgid "Choose a status code supported by this action."
+msgstr "Choose a status code supported by this action."
+
+#: wwwroot/admin/rule-editor.js:81
+msgid "Choose a target for signed-in and signed-out visitors. Leave a branch empty to ignore it."
+msgstr "Choose a target for signed-in and signed-out visitors. Leave a branch empty to ignore it."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:88
+msgid "Choose a valid IP logging mode."
+msgstr "Choose a valid IP logging mode."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:43
+msgid "Choose a valid action."
+msgstr "Choose a valid action."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:157 RedirectionStore.cs:209 RedirectionStore.cs:277
+msgid "Choose a valid bulk action."
+msgstr "Choose a valid bulk action."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:14
+msgid "Choose a valid duplicate policy."
+msgstr "Choose a valid duplicate policy."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:77
+msgid "Choose a valid group module."
+msgstr "Choose a valid group module."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:436
+msgid "Choose a valid log grouping."
+msgstr "Choose a valid log grouping."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:41
+msgid "Choose a valid match condition."
+msgstr "Choose a valid match condition."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:39 RuleValidation.cs:103
+msgid "Choose a valid query matching mode."
+msgstr "Choose a valid query matching mode."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:118
+msgid "Choose a valid www preference."
+msgstr "Choose a valid www preference."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:96 RedirectionStore.cs:137 Transfer/TransferManager.cs:37
+msgid "Choose an existing group."
+msgstr "Choose an existing group."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:36 RedirectionApi.cs:167
+msgid "Choose an existing native group for URL monitoring."
+msgstr "Choose an existing native group for URL monitoring."
+
+#: wwwroot/admin/settings.js:192
+msgid "Choose logging and URL monitoring settings first. You can change them later in Options."
+msgstr "Choose logging and URL monitoring settings first. You can change them later in Options."
+
+#: wwwroot/admin/tables.js:277
+msgid "Choose the destination group for the selected redirects."
+msgstr "Choose the destination group for the selected redirects."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:98
+msgid "Choose valid content types to monitor."
+msgstr "Choose valid content types to monitor."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:128
+msgid "Choose where the response header applies."
+msgstr "Choose where the response header applies."
+
+#: wwwroot/admin/settings.js:35
+msgid "Choose whether a response header is added to public pages, redirects, or both. Some headers are controlled by the host server."
+msgstr "Choose whether a response header is added to public pages, redirects, or both. Some headers are controlled by the host server."
+
+#: wwwroot/admin/tables.js:80
+msgid "Clear filters"
+msgstr "Clear filters"
+
+#: wwwroot/admin/tables.js:118
+msgid "Clear selection"
+msgstr "Clear selection"
+
+#: wwwroot/admin/shared.js:164
+msgid "Close"
+msgstr "Close"
+
+#: wwwroot/admin/tables.js:30 wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Code"
+msgstr "Code"
+
+#: wwwroot/admin/rule-editor.js:73
+msgid "Comma-separated language codes, for example en, zh-CN"
+msgstr "Comma-separated language codes, for example en, zh-CN"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:96
+msgid "Configure trusted proxies before using an IP source header."
+msgstr "Configure trusted proxies before using an IP source header."
+
+#: wwwroot/admin/shared.js:170
+msgid "Confirm"
+msgstr "Confirm"
+
+#: wwwroot/admin/tables.js:251
+msgid "Confirm bulk action"
+msgstr "Confirm bulk action"
+
+#: wwwroot/admin/settings.js:200
+msgid "Continue"
+msgstr "Continue"
+
+#: wwwroot/admin/rule-editor.js:69
+msgid "Cookie name"
+msgstr "Cookie name"
+
+#: wwwroot/admin/rule-editor.js:65
+msgid "Cookie value"
+msgstr "Cookie value"
+
+#: wwwroot/admin/shared.js:183
+msgid "Copied to the clipboard."
+msgstr "Copied to the clipboard."
+
+#: wwwroot/admin/tables.js:298 wwwroot/admin/transfer.js:159
+msgid "Copy"
+msgstr "Copy"
+
+#: wwwroot/admin/tables.js:231
+msgid "Copy CSV"
+msgstr "Copy CSV"
+
+#: wwwroot/admin/tables.js:231
+msgid "Copy JSON"
+msgstr "Copy JSON"
+
+#: wwwroot/admin/transfer.js:65
+msgid "Copy and paste"
+msgstr "Copy and paste"
+
+#: wwwroot/admin/support.js:25
+msgid "Copy diagnostics"
+msgstr "Copy diagnostics"
+
+#: wwwroot/admin/tables.js:371 wwwroot/admin/settings.js:170
+msgid "Copy feed URL"
+msgstr "Copy feed URL"
+
+#: wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:323
+msgid "Count"
+msgstr "Count"
+
+#: wwwroot/admin/rule-editor.js:122
+msgid "Create a group before adding redirects."
+msgstr "Create a group before adding redirects."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:166
+msgid "Create a group before adding rules."
+msgstr "Create a group before adding rules."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:39
+msgid "Create a group before importing rules."
+msgstr "Create a group before importing rules."
+
+#: wwwroot/admin/tables.js:277
+msgid "Create a redirect for each selected URL. The log entries are kept."
+msgstr "Create a redirect for each selected URL. The log entries are kept."
+
+#: wwwroot/admin/tables.js:277
+msgid "Create ignore rules for the selected URLs in this group. The log entries are kept."
+msgstr "Create ignore rules for the selected URLs in this group. The log entries are kept."
+
+#: wwwroot/admin/tables.js:248
+msgid "Create ignore rules for {0} selected URLs?"
+msgstr "Create ignore rules for {0} selected URLs?"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Create new redirects"
+msgstr "Create new redirects"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Created"
+msgstr "Created"
+
+#: wwwroot/admin/tables.js:216
+msgid "Current page"
+msgstr "Current page"
+
+#: wwwroot/admin/rule-editor.js:51 wwwroot/admin/rule-editor.js:58 wwwroot/admin/settings.js:111
+msgid "Custom"
+msgstr "Custom"
+
+#: wwwroot/admin/settings.js:66
+msgid "Custom header"
+msgstr "Custom header"
+
+#: wwwroot/admin/support.js:17 wwwroot/admin/server-messages.js:4
+msgid "Database"
+msgstr "Database"
+
+#: wwwroot/admin/support.js:24
+msgid "Database schema version: {0}"
+msgstr "Database schema version: {0}"
+
+#: wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:323
+msgid "Date"
+msgstr "Date"
+
+#: wwwroot/admin/settings.js:145
+msgid "Default URL settings"
+msgstr "Default URL settings"
+
+#: wwwroot/admin/settings.js:146
+msgid "Default query matching"
+msgstr "Default query matching"
+
+#: wwwroot/admin/tables.js:181 wwwroot/admin/tables.js:189 wwwroot/admin/tables.js:197 wwwroot/admin/tables.js:227 wwwroot/admin/tables.js:229
+msgid "Delete"
+msgstr "Delete"
+
+#: wwwroot/admin/tables.js:246
+msgid "Delete {0} groups and every redirect in them? Historical logs will be kept."
+msgstr "Delete {0} groups and every redirect in them? Historical logs will be kept."
+
+#: wwwroot/admin/rule-editor.js:87
+msgid "Describe the purpose of this redirect (optional)"
+msgstr "Describe the purpose of this redirect (optional)"
+
+#: wwwroot/admin/transfer.js:66
+msgid "Destination group"
+msgstr "Destination group"
+
+#: wwwroot/admin/tables.js:193 wwwroot/admin/support.js:21
+msgid "Details"
+msgstr "Details"
+
+#: wwwroot/admin/tables.js:178 wwwroot/admin/tables.js:187 wwwroot/admin/tables.js:227
+msgid "Disable"
+msgstr "Disable"
+
+#: wwwroot/admin/tables.js:73 wwwroot/admin/tables.js:202 wwwroot/admin/transfer.js:110
+msgid "Disabled"
+msgstr "Disabled"
+
+#: wwwroot/admin/tables.js:47
+msgid "Display options"
+msgstr "Display options"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "Do not cache"
+msgstr "Do not cache"
+
+#: wwwroot/admin/settings.js:29
+msgid "Do not set a preferred domain"
+msgstr "Do not set a preferred domain"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Do nothing (ignore)"
+msgstr "Do nothing (ignore)"
+
+#: wwwroot/admin/tables.js:298 wwwroot/admin/transfer.js:116
+msgid "Download"
+msgstr "Download"
+
+#: wwwroot/admin/transfer.js:64
+msgid "Drop a file here or choose one from your device."
+msgstr "Drop a file here or choose one from your device."
+
+#: wwwroot/admin/tables.js:179 wwwroot/admin/tables.js:228
+msgid "Duplicate"
+msgstr "Duplicate"
+
+#: wwwroot/admin/transfer.js:66
+msgid "Duplicate handling"
+msgstr "Duplicate handling"
+
+#: wwwroot/admin/support.js:53
+msgid "Each header must use Name: value format."
+msgstr "Each header must use Name: value format."
+
+#: wwwroot/admin/tables.js:177 wwwroot/admin/tables.js:185
+msgid "Edit"
+msgstr "Edit"
+
+#: wwwroot/admin/rule-editor.js:28
+msgid "Edit redirect"
+msgstr "Edit redirect"
+
+#: wwwroot/admin/tables.js:192
+msgid "Empty value"
+msgstr "Empty value"
+
+#: wwwroot/admin/tables.js:178 wwwroot/admin/tables.js:187 wwwroot/admin/tables.js:227
+msgid "Enable"
+msgstr "Enable"
+
+#: wwwroot/admin/rule-editor.js:119 wwwroot/admin/tables.js:73 wwwroot/admin/tables.js:202 wwwroot/admin/tables.js:354 wwwroot/admin/transfer.js:110
+msgid "Enabled"
+msgstr "Enabled"
+
+#: wwwroot/admin/support.js:41
+msgid "Enter a URL to test"
+msgstr "Enter a URL to test"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:75
+msgid "Enter a group name of 1 to 200 characters."
+msgstr "Enter a group name of 1 to 200 characters."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:126
+msgid "Enter a safe response header name and value."
+msgstr "Enter a safe response header name and value."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:106
+msgid "Enter a site-relative automatic source URL, or leave it empty."
+msgstr "Enter a site-relative automatic source URL, or leave it empty."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:31
+msgid "Enter a site-relative source URL beginning with /."
+msgstr "Enter a site-relative source URL beginning with /."
+
+#: wwwroot/admin/rule-editor.js:92
+msgid "Enter a target URL or search published content"
+msgstr "Enter a target URL or search published content"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:90
+msgid "Enter a valid IP source header."
+msgstr "Enter a valid IP source header."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:180
+msgid "Enter a valid URL and request method to check."
+msgstr "Enter a valid URL and request method to check."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:65
+msgid "Enter a valid condition name."
+msgstr "Enter a valid condition name."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:116
+msgid "Enter an HTTP(S) relocation URL without a query or fragment."
+msgstr "Enter an HTTP(S) relocation URL without a query or fragment."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:101
+msgid "Enter an associated path without a query or fragment."
+msgstr "Enter an associated path without a query or fragment."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:51
+msgid "Enter at least one target URL."
+msgstr "Enter at least one target URL."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:120
+msgid "Enter host names without paths, schemes, or ports."
+msgstr "Enter host names without paths, schemes, or ports."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:67
+msgid "Enter valid IP addresses or CIDR ranges."
+msgstr "Enter valid IP addresses or CIDR ranges."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:204
+msgid "Enter valid request headers."
+msgstr "Enter valid request headers."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:94
+msgid "Enter valid trusted proxy IP addresses or CIDR ranges."
+msgstr "Enter valid trusted proxy IP addresses or CIDR ranges."
+
+#: wwwroot/admin/shared.js:122
+msgid "Error code: {0}"
+msgstr "Error code: {0}"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Error status"
+msgstr "Error status"
+
+#: wwwroot/admin/shared.js:88
+msgid "Exact match in any order"
+msgstr "Exact match in any order"
+
+#: wwwroot/admin/settings.js:146
+msgid "Exact requires the source parameters in any order. Ignore allows extra parameters. Pass also copies parameters not already defined by the target."
+msgstr "Exact requires the source parameters in any order. Ignore allows extra parameters. Pass also copies parameters not already defined by the target."
+
+#: wwwroot/admin/rule-editor.js:89
+msgid "Exclude from logs"
+msgstr "Exclude from logs"
+
+#: wwwroot/admin/settings.js:165
+msgid "Existing RSS subscriptions will stop working. Generate a new token?"
+msgstr "Existing RSS subscriptions will stop working. Generate a new token?"
+
+#: wwwroot/admin/tables.js:188 wwwroot/admin/redirection.js:16
+msgid "Export"
+msgstr "Export"
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export 404 request logs."
+msgstr "Export 404 request logs."
+
+#: wwwroot/admin/tables.js:231
+msgid "Export as CSV"
+msgstr "Export as CSV"
+
+#: wwwroot/admin/tables.js:231
+msgid "Export as JSON"
+msgstr "Export as JSON"
+
+#: wwwroot/admin/tables.js:296 wwwroot/admin/transfer.js:156
+msgid "Export content"
+msgstr "Export content"
+
+#: wwwroot/admin/transfer.js:174
+msgid "Export downloaded."
+msgstr "Export downloaded."
+
+#: wwwroot/admin/transfer.js:119
+msgid "Export groups and their module assignments."
+msgstr "Export groups and their module assignments."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:146
+msgid "Export no more than 100000 selected items at once."
+msgstr "Export no more than 100000 selected items at once."
+
+#: wwwroot/admin/transfer.js:146
+msgid "Export options"
+msgstr "Export options"
+
+#: wwwroot/admin/transfer.js:119
+msgid "Export portable settings and site rules. Private tokens are excluded."
+msgstr "Export portable settings and site rules. Private tokens are excluded."
+
+#: wwwroot/admin/transfer.js:157
+msgid "Export preview"
+msgstr "Export preview"
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export redirect activity logs."
+msgstr "Export redirect activity logs."
+
+#: wwwroot/admin/transfer.js:118
+msgid "Export redirect rules and their matching options."
+msgstr "Export redirect rules and their matching options."
+
+#: wwwroot/admin/transfer.js:145
+msgid "Export redirects, logs, groups or settings. Multiple sections are combined into one JSON backup."
+msgstr "Export redirects, logs, groups or settings. Multiple sections are combined into one JSON backup."
+
+#: wwwroot/admin/settings.js:162
+msgid "Feed links contain a private token. Rotating it immediately invalidates every existing feed link."
+msgstr "Feed links contain a private token. Rotating it immediately invalidates every existing feed link."
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "Feed readers"
+msgstr "Feed readers"
+
+#: wwwroot/admin/rule-editor.js:69
+msgid "Filter name"
+msgstr "Filter name"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Filter value"
+msgstr "Filter value"
+
+#: wwwroot/admin/tables.js:68
+msgid "Filters"
+msgstr "Filters"
+
+#: wwwroot/admin/settings.js:208
+msgid "Finish setup"
+msgstr "Finish setup"
+
+#: wwwroot/admin/tables.js:220
+msgid "First page"
+msgstr "First page"
+
+#: wwwroot/admin/transfer.js:146
+msgid "For more precise filtering or selected rows, export directly from the corresponding table."
+msgstr "For more precise filtering or selected rows, export directly from the corresponding table."
+
+#: wwwroot/admin/settings.js:28
+msgid "Force a redirect from HTTP to HTTPS"
+msgstr "Force a redirect from HTTP to HTTPS"
+
+#: wwwroot/admin/settings.js:116
+msgid "Forever"
+msgstr "Forever"
+
+#: wwwroot/admin/transfer.js:66 wwwroot/admin/transfer.js:147
+msgid "Format"
+msgstr "Format"
+
+#: wwwroot/admin/tables.js:77
+msgid "From"
+msgstr "From"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "Full IP logging"
+msgstr "Full IP logging"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:217
+msgid "Further warnings were omitted after the first 1,000 entries."
+msgstr "Further warnings were omitted after the first 1,000 entries."
+
+#: wwwroot/admin/settings.js:204 wwwroot/admin/settings.js:210
+msgid "Go back"
+msgstr "Go back"
+
+#: wwwroot/admin/support.js:19
+msgid "Good"
+msgstr "Good"
+
+#: wwwroot/admin/rule-editor.js:117 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:72 wwwroot/admin/tables.js:278 wwwroot/admin/transfer.js:147
+msgid "Group"
+msgstr "Group"
+
+#: wwwroot/admin/tables.js:105
+msgid "Group added."
+msgstr "Group added."
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by IP"
+msgstr "Group by IP"
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by URL"
+msgstr "Group by URL"
+
+#: wwwroot/admin/tables.js:90
+msgid "Group by user agent"
+msgstr "Group by user agent"
+
+#: wwwroot/admin/tables.js:91
+msgid "Group logs"
+msgstr "Group logs"
+
+#: wwwroot/admin/tables.js:314
+msgid "Group saved."
+msgstr "Group saved."
+
+#: wwwroot/admin/server-messages.js:11 wwwroot/admin/server-messages.js:4
+msgid "Group {0}"
+msgstr "Group {0}"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/transfer.js:95 wwwroot/admin/support.js:17 wwwroot/admin/support.js:22 wwwroot/admin/redirection.js:14
+msgid "Groups"
+msgstr "Groups"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:166
+msgid "Groups are available."
+msgstr "Groups are available."
+
+#: wwwroot/admin/tables.js:104
+msgid "Groups organise redirects. NetPress groups run on this site; Apache and Nginx groups are intended for server exports."
+msgstr "Groups organise redirects. NetPress groups run on this site; Apache and Nginx groups are intended for server exports."
+
+#: wwwroot/admin/settings.js:148
+msgid "HTTP cache header"
+msgstr "HTTP cache header"
+
+#: wwwroot/admin/rule-editor.js:86 wwwroot/admin/tables.js:74
+msgid "HTTP code"
+msgstr "HTTP code"
+
+#: wwwroot/admin/tables.js:326 wwwroot/admin/settings.js:35 wwwroot/admin/support.js:47
+msgid "HTTP headers"
+msgstr "HTTP headers"
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "HTTP libraries"
+msgstr "HTTP libraries"
+
+#: wwwroot/admin/settings.js:85
+msgid "Header"
+msgstr "Header"
+
+#: wwwroot/admin/settings.js:91
+msgid "Header location"
+msgstr "Header location"
+
+#: wwwroot/admin/rule-editor.js:69 wwwroot/admin/settings.js:92
+msgid "Header name"
+msgstr "Header name"
+
+#: wwwroot/admin/settings.js:99
+msgid "Header preset"
+msgstr "Header preset"
+
+#: wwwroot/admin/rule-editor.js:66 wwwroot/admin/settings.js:93
+msgid "Header value"
+msgstr "Header value"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:27
+msgid "Hit counts cannot be negative."
+msgstr "Hit counts cannot be negative."
+
+#: wwwroot/admin/tables.js:30
+msgid "Hits"
+msgstr "Hits"
+
+#: wwwroot/admin/support.js:30
+msgid "How matching works"
+msgstr "How matching works"
+
+#: wwwroot/admin/transfer.js:20
+msgid "I reviewed the preview and warnings and want to import this data."
+msgstr "I reviewed the preview and warnings and want to import this data."
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:37
+msgid "ID"
+msgstr "ID"
+
+#: wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "IP"
+msgstr "IP"
+
+#: wwwroot/admin/settings.js:130
+msgid "IP address source"
+msgstr "IP address source"
+
+#: wwwroot/admin/settings.js:134
+msgid "IP addresses and request headers may contain personal information. Choose the amount and retention you need."
+msgstr "IP addresses and request headers may contain personal information. Choose the amount and retention you need."
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "IP addresses or CIDR ranges"
+msgstr "IP addresses or CIDR ranges"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:199
+msgid "IP logging"
+msgstr "IP logging"
+
+#: wwwroot/admin/tables.js:196 wwwroot/admin/tables.js:230 wwwroot/admin/tables.js:281
+msgid "Ignore URL"
+msgstr "Ignore URL"
+
+#: wwwroot/admin/shared.js:88
+msgid "Ignore and pass extra parameters to the target"
+msgstr "Ignore and pass extra parameters to the target"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Ignore case"
+msgstr "Ignore case"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Ignore duplicates"
+msgstr "Ignore duplicates"
+
+#: wwwroot/admin/shared.js:88
+msgid "Ignore extra query parameters"
+msgstr "Ignore extra query parameters"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Ignore trailing slash"
+msgstr "Ignore trailing slash"
+
+#: wwwroot/admin/settings.js:145
+msgid "Ignore trailing slashes"
+msgstr "Ignore trailing slashes"
+
+#: wwwroot/admin/transfer.js:21 wwwroot/admin/redirection.js:15
+msgid "Import"
+msgstr "Import"
+
+#: wwwroot/admin/transfer.js:85
+msgid "Import complete"
+msgstr "Import complete"
+
+#: wwwroot/admin/transfer.js:65
+msgid "Import content"
+msgstr "Import content"
+
+#: wwwroot/admin/transfer.js:8 wwwroot/admin/transfer.js:64
+msgid "Import file"
+msgstr "Import file"
+
+#: wwwroot/admin/transfer.js:61
+msgid "Import from a file or paste exported data. You can also drop a file onto this page."
+msgstr "Import from a file or paste exported data. You can also drop a file onto this page."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:22
+msgid "Import no more than 100000 rules or logs and 10000 groups at once."
+msgstr "Import no more than 100000 rules or logs and 10000 groups at once."
+
+#: wwwroot/admin/transfer.js:66
+msgid "Import options"
+msgstr "Import options"
+
+#: wwwroot/admin/transfer.js:76
+msgid "Import preview"
+msgstr "Import preview"
+
+#: wwwroot/admin/transfer.js:139
+msgid "Include in export"
+msgstr "Include in export"
+
+#: wwwroot/admin/tables.js:60
+msgid "Items per page"
+msgstr "Items per page"
+
+#: wwwroot/admin/shared.js:90 wwwroot/admin/transfer.js:108
+msgid "JSON (complete data)"
+msgstr "JSON (complete data)"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:464
+msgid "JSON data sections must be arrays."
+msgstr "JSON data sections must be arrays."
+
+#: wwwroot/admin/transfer.js:16
+msgid "JSON sections"
+msgstr "JSON sections"
+
+#: wwwroot/admin/settings.js:195
+msgid "Keep a log of redirects and 404 errors"
+msgstr "Keep a log of redirects and 404 errors"
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Languages"
+msgstr "Languages"
+
+#: wwwroot/admin/tables.js:30
+msgid "Last access"
+msgstr "Last access"
+
+#: wwwroot/admin/tables.js:221
+msgid "Last page"
+msgstr "Last page"
+
+#: wwwroot/admin/settings.js:141
+msgid "Leave empty to monitor all descendant paths. Enter a relative suffix such as feed or amp to monitor only that path."
+msgstr "Leave empty to monitor all descendant paths. Enter a relative suffix such as feed or amp to monitor only that path."
+
+#: wwwroot/admin/rule-editor.js:35 wwwroot/admin/server-messages.js:4
+msgid "Leave the source empty to generate a URL from {0}."
+msgstr "Leave the source empty to generate a URL from {0}."
+
+#: wwwroot/admin/transfer.js:46
+msgid "Loaded {0} ({1} bytes)."
+msgstr "Loaded {0} ({1} bytes)."
+
+#: wwwroot/admin/tables.js:343 wwwroot/admin/support.js:29 wwwroot/admin/redirection.js:41
+msgid "Loading…"
+msgstr "Loading…"
+
+#: wwwroot/admin/settings.js:85
+msgid "Location"
+msgstr "Location"
+
+#: wwwroot/admin/redirection.js:15
+msgid "Log"
+msgstr "Log"
+
+#: wwwroot/admin/tables.js:327
+msgid "Log details"
+msgstr "Log details"
+
+#: wwwroot/admin/settings.js:132
+msgid "Log redirects created outside Redirection"
+msgstr "Log redirects created outside Redirection"
+
+#: wwwroot/admin/settings.js:127 wwwroot/admin/settings.js:128
+msgid "Log retention in days"
+msgstr "Log retention in days"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:86
+msgid "Log retention must be -1, 0, or 1 to 3650 days."
+msgstr "Log retention must be -1, 0, or 1 to 3650 days."
+
+#: wwwroot/admin/server-messages.js:12 wwwroot/admin/server-messages.js:4
+msgid "Log {0}"
+msgstr "Log {0}"
+
+#: wwwroot/admin/rule-editor.js:101
+msgid "Logged in"
+msgstr "Logged in"
+
+#: wwwroot/admin/rule-editor.js:102
+msgid "Logged out"
+msgstr "Logged out"
+
+#: wwwroot/admin/settings.js:132
+msgid "Logging"
+msgstr "Logging"
+
+#: wwwroot/admin/settings.js:123 wwwroot/admin/transfer.js:95
+msgid "Logs"
+msgstr "Logs"
+
+#: wwwroot/admin/settings.js:199
+msgid "Logs are kept for seven days by default. You can change their retention later."
+msgstr "Logs are kept for seven days by default. You can change their retention later."
+
+#: wwwroot/admin/settings.js:172
+msgid "Maintenance"
+msgstr "Maintenance"
+
+#: wwwroot/admin/settings.js:175
+msgid "Maintenance queued."
+msgstr "Maintenance queued."
+
+#: wwwroot/admin/settings.js:191
+msgid "Manage redirects, monitor broken URLs and move content without losing visitors."
+msgstr "Manage redirects, monitor broken URLs and move content without losing visitors."
+
+#: wwwroot/admin/rule-editor.js:88 wwwroot/admin/tables.js:31
+msgid "Match"
+msgstr "Match"
+
+#: wwwroot/admin/rule-editor.js:50
+msgid "Match the condition as a regular expression"
+msgstr "Match the condition as a regular expression"
+
+#: wwwroot/admin/rule-editor.js:101
+msgid "Matched target"
+msgstr "Matched target"
+
+#: wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:46
+msgid "Method"
+msgstr "Method"
+
+#: wwwroot/admin/rule-editor.js:51
+msgid "Mobile browsers"
+msgstr "Mobile browsers"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:25
+msgid "Modified Posts"
+msgstr "Modified Posts"
+
+#: wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:353
+msgid "Module"
+msgstr "Module"
+
+#: wwwroot/admin/settings.js:140
+msgid "Monitor changes to trash"
+msgstr "Monitor changes to trash"
+
+#: wwwroot/admin/settings.js:144
+msgid "Monitor group"
+msgstr "Monitor group"
+
+#: wwwroot/admin/settings.js:194
+msgid "Monitor permalink changes in posts and pages"
+msgstr "Monitor permalink changes in posts and pages"
+
+#: wwwroot/admin/tables.js:228 wwwroot/admin/tables.js:281
+msgid "Move to group"
+msgstr "Move to group"
+
+#: wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:352
+msgid "Name"
+msgstr "Name"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:214
+msgid "Narrow the filters to export no more than 100000 records at once."
+msgstr "Narrow the filters to export no more than 100000 records at once."
+
+#: wwwroot/admin/support.js:19
+msgid "Needs attention"
+msgstr "Needs attention"
+
+#: wwwroot/admin/shared.js:89
+msgid "NetPress"
+msgstr "NetPress"
+
+#: wwwroot/admin/support.js:7
+msgid "NetPress REST API"
+msgstr "NetPress REST API"
+
+#: wwwroot/admin/shared.js:96
+msgid "Never"
+msgstr "Never"
+
+#: wwwroot/admin/tables.js:221
+msgid "Next page"
+msgstr "Next page"
+
+#: wwwroot/admin/shared.js:89 wwwroot/admin/shared.js:90
+msgid "Nginx"
+msgstr "Nginx"
+
+#: wwwroot/admin/transfer.js:95
+msgid "No"
+msgstr "No"
+
+#: wwwroot/admin/settings.js:129 wwwroot/admin/settings.js:196
+msgid "No IP logging"
+msgstr "No IP logging"
+
+#: wwwroot/admin/settings.js:25
+msgid "No aliases"
+msgstr "No aliases"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "No cache header"
+msgstr "No cache header"
+
+#: wwwroot/admin/settings.js:148 wwwroot/admin/server-messages.js:4
+msgid "No cache header leaves caching to the server. Do not cache sends Cache-Control: no-store. Other values set a cache duration in seconds."
+msgstr "No cache header leaves caching to the server. Do not cache sends Cache-Control: no-store. Other values set a cache duration in seconds."
+
+#: wwwroot/admin/tables.js:325
+msgid "No captured headers."
+msgstr "No captured headers."
+
+#: wwwroot/admin/transfer.js:112 wwwroot/admin/transfer.js:124
+msgid "No export selected."
+msgstr "No export selected."
+
+#: wwwroot/admin/tables.js:90
+msgid "No grouping"
+msgstr "No grouping"
+
+#: wwwroot/admin/settings.js:86
+msgid "No headers"
+msgstr "No headers"
+
+#: wwwroot/admin/settings.js:116
+msgid "No logs"
+msgstr "No logs"
+
+#: wwwroot/admin/settings.js:34
+msgid "No migrated permalinks"
+msgstr "No migrated permalinks"
+
+#: wwwroot/admin/support.js:60
+msgid "No redirect matched this request."
+msgstr "No redirect matched this request."
+
+#: wwwroot/admin/transfer.js:97
+msgid "No warnings were reported."
+msgstr "No warnings were reported."
+
+#: wwwroot/admin/support.js:68
+msgid "None"
+msgstr "None"
+
+#: wwwroot/admin/tables.js:156
+msgid "Nothing to display."
+msgstr "Nothing to display."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:131
+msgid "Old permalink patterns must contain a supported content token."
+msgstr "Old permalink patterns must contain a supported content token."
+
+#: wwwroot/admin/rule-editor.js:73 wwwroot/admin/settings.js:131
+msgid "One IP address or CIDR range per line"
+msgstr "One IP address or CIDR range per line"
+
+#: wwwroot/admin/support.js:47
+msgid "One header per line, in Name: value format."
+msgstr "One header per line, in Name: value format."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:226
+msgid "Only the first IP source header was imported. NetPress uses one header with an explicit trusted proxy list."
+msgstr "Only the first IP source header was imported. NetPress uses one header with an explicit trusted proxy list."
+
+#: wwwroot/admin/redirection.js:16
+msgid "Options"
+msgstr "Options"
+
+#: wwwroot/admin/settings.js:91
+msgid "Pages and redirects"
+msgstr "Pages and redirects"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Pass-through"
+msgstr "Pass-through"
+
+#: wwwroot/admin/transfer.js:54
+msgid "Paste from clipboard"
+msgstr "Paste from clipboard"
+
+#: wwwroot/admin/transfer.js:56
+msgid "Paste into the text area with your keyboard."
+msgstr "Paste into the text area with your keyboard."
+
+#: wwwroot/admin/transfer.js:9
+msgid "Paste redirects or a Redirection export here"
+msgstr "Paste redirects or a Redirection export here"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:293
+msgid "Per-rule logging preferences are not represented in server configuration exports."
+msgstr "Per-rule logging preferences are not represented in server configuration exports."
+
+#: wwwroot/admin/settings.js:33
+msgid "Permalink migration"
+msgstr "Permalink migration"
+
+#: wwwroot/admin/settings.js:34
+msgid "Permalink structure"
+msgstr "Permalink structure"
+
+#: wwwroot/admin/tables.js:247
+msgid "Permanently delete {0} selected items?"
+msgstr "Permanently delete {0} selected items?"
+
+#: wwwroot/admin/settings.js:177
+msgid "Plugin database upgrades and data removal are managed by the NetPress plugin lifecycle. Server rules can be downloaded from Export."
+msgstr "Plugin database upgrades and data removal are managed by the NetPress plugin lifecycle. Server rules can be downloaded from Export."
+
+#: wwwroot/admin/support.js:24
+msgid "Plugin information"
+msgstr "Plugin information"
+
+#: wwwroot/admin/support.js:20 wwwroot/admin/support.js:23
+msgid "Plugin status"
+msgstr "Plugin status"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:165
+msgid "Plugin tables and automatic migrations are available."
+msgstr "Plugin tables and automatic migrations are available."
+
+#: wwwroot/admin/support.js:24
+msgid "Plugin version: {0}"
+msgstr "Plugin version: {0}"
+
+#: wwwroot/admin/rule-editor.js:118 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:354
+msgid "Position"
+msgstr "Position"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:59 RuleValidation.cs:79
+msgid "Position must be zero or greater."
+msgstr "Position must be zero or greater."
+
+#: wwwroot/admin/settings.js:29
+msgid "Preferred domain"
+msgstr "Preferred domain"
+
+#: wwwroot/admin/transfer.js:67
+msgid "Preview import"
+msgstr "Preview import"
+
+#: wwwroot/admin/transfer.js:81
+msgid "Preview the current data before importing."
+msgstr "Preview the current data before importing."
+
+#: wwwroot/admin/tables.js:220
+msgid "Previous page"
+msgstr "Previous page"
+
+#: wwwroot/admin/settings.js:161
+msgid "Private RSS feeds"
+msgstr "Private RSS feeds"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "Private site settings, proxy configuration, and sensitive headers are not included in portable settings exports."
+msgstr "Private site settings, proxy configuration, and sensitive headers are not included in portable settings exports."
+
+#: wwwroot/admin/settings.js:91
+msgid "Public pages"
+msgstr "Public pages"
+
+#: wwwroot/admin/rule-editor.js:38
+msgid "Query parameters"
+msgstr "Query parameters"
+
+#: wwwroot/admin/settings.js:172
+msgid "Queue expired-log cleanup and content URL reconciliation using the site's task queue."
+msgstr "Queue expired-log cleanup and content URL reconciliation using the site's task queue."
+
+#: wwwroot/admin/settings.js:173
+msgid "Queue log cleanup and URL reconciliation now?"
+msgstr "Queue log cleanup and URL reconciliation now?"
+
+#: wwwroot/admin/tables.js:94 wwwroot/admin/tables.js:370
+msgid "RSS feed"
+msgstr "RSS feed"
+
+#: wwwroot/admin/tables.js:369 wwwroot/admin/settings.js:170
+msgid "RSS feed URL"
+msgstr "RSS feed URL"
+
+#: wwwroot/admin/settings.js:170
+msgid "RSS token rotated."
+msgstr "RSS token rotated."
+
+#: wwwroot/admin/transfer.js:41
+msgid "Reading file…"
+msgstr "Reading file…"
+
+#: wwwroot/admin/tables.js:102
+msgid "Redirect added."
+msgstr "Redirect added."
+
+#: wwwroot/admin/settings.js:24
+msgid "Redirect another domain to this site. Configure DNS and your server so requests for that domain reach this installation."
+msgstr "Redirect another domain to this site. Configure DNS and your server so requests for that domain reach this installation."
+
+#: wwwroot/admin/settings.js:136
+msgid "Redirect associated paths when a content URL changes"
+msgstr "Redirect associated paths when a content URL changes"
+
+#: wwwroot/admin/settings.js:149
+msgid "Redirect caching"
+msgstr "Redirect caching"
+
+#: wwwroot/admin/settings.js:164
+msgid "Redirect log RSS"
+msgstr "Redirect log RSS"
+
+#: wwwroot/admin/server-messages.js:16 wwwroot/admin/server-messages.js:4
+msgid "Redirect log row {0}"
+msgstr "Redirect log row {0}"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/settings.js:127 wwwroot/admin/support.js:22
+msgid "Redirect logs"
+msgstr "Redirect logs"
+
+#: wwwroot/admin/tables.js:307
+msgid "Redirect saved."
+msgstr "Redirect saved."
+
+#: wwwroot/admin/tables.js:230
+msgid "Redirect selected URLs"
+msgstr "Redirect selected URLs"
+
+#: wwwroot/admin/support.js:45
+msgid "Redirect tester"
+msgstr "Redirect tester"
+
+#: wwwroot/admin/settings.js:22
+msgid "Redirect this site's public URLs to another domain. Relocation takes precedence over aliases and canonical settings."
+msgstr "Redirect this site's public URLs to another domain. Relocation takes precedence over aliases and canonical settings."
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Redirect to URL"
+msgstr "Redirect to URL"
+
+#: wwwroot/admin/rule-editor.js:9 wwwroot/admin/support.js:68
+msgid "Redirect to a random post"
+msgstr "Redirect to a random post"
+
+#: wwwroot/admin/server-messages.js:10 wwwroot/admin/server-messages.js:4
+msgid "Redirect {0}"
+msgstr "Redirect {0}"
+
+#: wwwroot/admin/redirection.js:18
+msgid "Redirection navigation"
+msgstr "Redirection navigation"
+
+#: wwwroot/admin/support.js:7
+msgid "Redirection uses the NetPress REST API to manage rules and logs. These checks read the local plugin state."
+msgstr "Redirection uses the NetPress REST API to manage rules and logs. These checks read the local plugin state."
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/tables.js:12 wwwroot/admin/tables.js:33 wwwroot/admin/support.js:22 wwwroot/admin/redirection.js:14
+msgid "Redirects"
+msgstr "Redirects"
+
+#: wwwroot/admin/settings.js:91
+msgid "Redirects only"
+msgstr "Redirects only"
+
+#: wwwroot/admin/shared.js:123
+msgid "Reference: {0}"
+msgstr "Reference: {0}"
+
+#: wwwroot/admin/rule-editor.js:65 wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "Referrer"
+msgstr "Referrer"
+
+#: wwwroot/admin/support.js:25
+msgid "Refresh diagnostics"
+msgstr "Refresh diagnostics"
+
+#: wwwroot/admin/rule-editor.js:31
+msgid "Regular expression"
+msgstr "Regular expression"
+
+#: wwwroot/admin/settings.js:22
+msgid "Relocate site"
+msgstr "Relocate site"
+
+#: wwwroot/admin/settings.js:23
+msgid "Relocate to domain"
+msgstr "Relocate to domain"
+
+#: wwwroot/admin/settings.js:30
+msgid "Relocation is enabled. Aliases and canonical settings are saved but do not take effect until relocation is cleared."
+msgstr "Relocation is enabled. Aliases and canonical settings are saved but do not take effect until relocation is cleared."
+
+#: wwwroot/admin/settings.js:56 wwwroot/admin/settings.js:95
+msgid "Remove"
+msgstr "Remove"
+
+#: wwwroot/admin/settings.js:29
+msgid "Remove www from the domain"
+msgstr "Remove www from the domain"
+
+#: wwwroot/admin/rule-editor.js:59
+msgid "Request header preset"
+msgstr "Request header preset"
+
+#: wwwroot/admin/support.js:47
+msgid "Request headers"
+msgstr "Request headers"
+
+#: wwwroot/admin/settings.js:131
+msgid "Requests from other peers do not trust the configured forwarded IP header."
+msgstr "Requests from other peers do not trust the configured forwarded IP header."
+
+#: wwwroot/admin/tables.js:249
+msgid "Reset hit statistics for {0} selected redirects?"
+msgstr "Reset hit statistics for {0} selected redirects?"
+
+#: wwwroot/admin/tables.js:228
+msgid "Reset hits"
+msgstr "Reset hits"
+
+#: wwwroot/admin/support.js:62
+msgid "Result: {0}; HTTP code: {1}; target: {2}"
+msgstr "Result: {0}; HTTP code: {1}; target: {2}"
+
+#: wwwroot/admin/shared.js:126
+msgid "Retry"
+msgstr "Retry"
+
+#: wwwroot/admin/settings.js:103
+msgid "Review preset values for your site before saving. A content security policy can restrict scripts and other resources; CORS controls which origins can read responses."
+msgstr "Review preset values for your site before saving. A content security policy can restrict scripts and other resources; CORS controls which origins can read responses."
+
+#: wwwroot/admin/server-messages.js:4
+msgid "RewriteCond does not apply to Redirect directives"
+msgstr "RewriteCond does not apply to Redirect directives"
+
+#: wwwroot/admin/settings.js:67
+msgid "Robots: noindex, nofollow"
+msgstr "Robots: noindex, nofollow"
+
+#: wwwroot/admin/rule-editor.js:65
+msgid "Role or capability"
+msgstr "Role or capability"
+
+#: wwwroot/admin/settings.js:165
+msgid "Rotate RSS token"
+msgstr "Rotate RSS token"
+
+#: wwwroot/admin/tables.js:37 wwwroot/admin/tables.js:76 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Rule ID"
+msgstr "Rule ID"
+
+#: wwwroot/admin/support.js:31
+msgid "Rules are evaluated in group and rule order. Disabled groups and rules are skipped. A matching conditional rule can send matched and unmatched requests to different targets."
+msgstr "Rules are evaluated in group and rule order. Disabled groups and rules are skipped. A matching conditional rule can send matched and unmatched requests to different targets."
+
+#: wwwroot/admin/settings.js:173
+msgid "Run maintenance"
+msgstr "Run maintenance"
+
+#: wwwroot/admin/tables.js:355
+msgid "Save group"
+msgstr "Save group"
+
+#: wwwroot/admin/settings.js:150
+msgid "Save options"
+msgstr "Save options"
+
+#: wwwroot/admin/rule-editor.js:120
+msgid "Save redirect"
+msgstr "Save redirect"
+
+#: wwwroot/admin/settings.js:37
+msgid "Save site settings"
+msgstr "Save site settings"
+
+#: wwwroot/admin/settings.js:149
+msgid "Saving redirect or group changes invalidates cached lookups."
+msgstr "Saving redirect or group changes invalidates cached lookups."
+
+#: wwwroot/admin/tables.js:64 wwwroot/admin/tables.js:65
+msgid "Search"
+msgstr "Search"
+
+#: wwwroot/admin/tables.js:63
+msgid "Search field"
+msgstr "Search field"
+
+#: wwwroot/admin/settings.js:72
+msgid "Security: Content Security Policy"
+msgstr "Security: Content Security Policy"
+
+#: wwwroot/admin/settings.js:71
+msgid "Security: HTTP Strict Transport Security"
+msgstr "Security: HTTP Strict Transport Security"
+
+#: wwwroot/admin/settings.js:73
+msgid "Security: disable camera, microphone and location"
+msgstr "Security: disable camera, microphone and location"
+
+#: wwwroot/admin/settings.js:69
+msgid "Security: prevent content sniffing"
+msgstr "Security: prevent content sniffing"
+
+#: wwwroot/admin/settings.js:68
+msgid "Security: same-origin frames"
+msgstr "Security: same-origin frames"
+
+#: wwwroot/admin/settings.js:70
+msgid "Security: strict referrer policy"
+msgstr "Security: strict referrer policy"
+
+#: wwwroot/admin/transfer.js:114
+msgid "Select all"
+msgstr "Select all"
+
+#: wwwroot/admin/tables.js:138
+msgid "Select all items on this page"
+msgstr "Select all items on this page"
+
+#: wwwroot/admin/tables.js:117
+msgid "Select all {0} matching items"
+msgstr "Select all {0} matching items"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:75
+msgid "Select at least one data section."
+msgstr "Select at least one data section."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:423
+msgid "Select at least one item and no more than 10000 items."
+msgstr "Select at least one item and no more than 10000 items."
+
+#: wwwroot/admin/transfer.js:70 wwwroot/admin/transfer.js:150
+msgid "Select at least one section."
+msgstr "Select at least one section."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:280
+msgid "Select no more than 10000 URLs."
+msgstr "Select no more than 10000 URLs."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:143
+msgid "Select no more than 10000 rules to duplicate."
+msgstr "Select no more than 10000 rules to duplicate."
+
+#: wwwroot/admin/shared.js:181
+msgid "Select the text below and copy it with your keyboard."
+msgstr "Select the text below and copy it with your keyboard."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:196
+msgid "Select valid data sections."
+msgstr "Select valid data sections."
+
+#: wwwroot/admin/tables.js:160
+msgid "Select {0}"
+msgstr "Select {0}"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:245
+msgid "Send a JSON request body."
+msgstr "Send a JSON request body."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:398
+msgid "Sensitive response headers are not included in settings exports."
+msgstr "Sensitive response headers are not included in settings exports."
+
+#: wwwroot/admin/rule-editor.js:66
+msgid "Server URL"
+msgstr "Server URL"
+
+#: wwwroot/admin/support.js:33
+msgid "Server configuration"
+msgstr "Server configuration"
+
+#: wwwroot/admin/shared.js:91 wwwroot/admin/transfer.js:95
+msgid "Settings"
+msgstr "Settings"
+
+#: wwwroot/admin/settings.js:8
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:205
+msgid "Settings were skipped because the default query mode is not supported."
+msgstr "Settings were skipped because the default query mode is not supported."
+
+#: wwwroot/admin/settings.js:189
+msgid "Setup progress"
+msgstr "Setup progress"
+
+#: wwwroot/admin/support.js:43
+msgid "Simulate a 404 response"
+msgstr "Simulate a 404 response"
+
+#: wwwroot/admin/support.js:45
+msgid "Simulate this URL with the current user's identity. No external request is sent."
+msgstr "Simulate this URL with the current user's identity. No external request is sent."
+
+#: wwwroot/admin/redirection.js:14
+msgid "Site"
+msgstr "Site"
+
+#: wwwroot/admin/settings.js:23
+msgid "Site aliases"
+msgstr "Site aliases"
+
+#: wwwroot/admin/settings.js:21
+msgid "Site rules apply to public pages. Administration, sign-in, API and static resources keep their normal routing."
+msgstr "Site rules apply to public pages. Administration, sign-in, API and static resources keep their normal routing."
+
+#: wwwroot/admin/transfer.js:95
+msgid "Skipped"
+msgstr "Skipped"
+
+#: wwwroot/admin/support.js:23
+msgid "Some checks need attention."
+msgstr "Some checks need attention."
+
+#: wwwroot/admin/settings.js:217
+msgid "Some plugin checks need attention. Open Support for details."
+msgstr "Some plugin checks need attention. Open Support for details."
+
+#: wwwroot/admin/rule-editor.js:37 wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Source URL"
+msgstr "Source URL"
+
+#: wwwroot/admin/settings.js:192
+msgid "Start setup"
+msgstr "Start setup"
+
+#: wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:33 wwwroot/admin/tables.js:73 wwwroot/admin/transfer.js:147 wwwroot/admin/support.js:21
+msgid "Status"
+msgstr "Status"
+
+#: wwwroot/admin/redirection.js:16
+msgid "Support"
+msgstr "Support"
+
+#: wwwroot/admin/transfer.js:64
+msgid "Supported formats: CSV, JSON, .htaccess and _redirects."
+msgstr "Supported formats: CSV, JSON, .htaccess and _redirects."
+
+#: wwwroot/admin/rule-editor.js:101 wwwroot/admin/tables.js:35 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:276 wwwroot/admin/tables.js:279 wwwroot/admin/tables.js:323 wwwroot/admin/support.js:58
+msgid "Target URL"
+msgstr "Target URL"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:35
+msgid "Target URLs must be 4096 characters or fewer."
+msgstr "Target URLs must be 4096 characters or fewer."
+
+#: wwwroot/admin/rule-editor.js:93
+msgid "Target when the condition does not match; leave empty to ignore"
+msgstr "Target when the condition does not match; leave empty to ignore"
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:55
+msgid "Targets must be site-relative or HTTP(S) URLs without credentials or control characters."
+msgstr "Targets must be site-relative or HTTP(S) URLs without credentials or control characters."
+
+#: wwwroot/admin/settings.js:218
+msgid "The API and plugin data are ready."
+msgstr "The API and plugin data are ready."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:43
+msgid "The CSV data type is not selected for import."
+msgstr "The CSV data type is not selected for import."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:43
+msgid "The JSON content is invalid or exceeds the supported nesting depth."
+msgstr "The JSON content is invalid or exceeds the supported nesting depth."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:14
+msgid "The JSON file must contain an object with data sections."
+msgstr "The JSON file must contain an object with data sections."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:248
+msgid "The JSON request body is empty."
+msgstr "The JSON request body is empty."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:252
+msgid "The JSON request body is invalid."
+msgstr "The JSON request body is invalid."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:419
+msgid "The cache duration is stored only in the NetPress extension because Redirection uses a different set of cache modes."
+msgstr "The cache duration is stored only in the NetPress extension because Redirection uses a different set of cache modes."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:61
+msgid "The condition is too long."
+msgstr "The condition is too long."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:63
+msgid "The export format is not supported."
+msgstr "The export format is not supported."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:95
+msgid "The file must not contain more than 100,000 records."
+msgstr "The file must not contain more than 100,000 records."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:89 Transfer/RedirectionTransfer.Csv.cs:288 Transfer/RedirectionTransfer.Server.cs:290
+msgid "The file must not exceed 32 MB."
+msgstr "The file must not exceed 32 MB."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:90
+msgid "The generated source URL already exists. Use $dec$ or $hex$ in the automatic source URL."
+msgstr "The generated source URL already exists. Use $dec$ or $hex$ in the automatic source URL."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:35
+msgid "The import format is not supported."
+msgstr "The import format is not supported."
+
+#: wwwroot/admin/transfer.js:29 wwwroot/admin/transfer.js:74
+msgid "The import source or options changed. Preview again before importing."
+msgstr "The import source or options changed. Preview again before importing."
+
+#: wwwroot/admin/transfer.js:86
+msgid "The import was committed successfully."
+msgstr "The import was committed successfully."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:210
+msgid "The imported cache duration is invalid."
+msgstr "The imported cache duration is invalid."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/TransferManager.cs:207
+msgid "The imported log entry is invalid or too large."
+msgstr "The imported log entry is invalid or too large."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionProblems.cs:9
+msgid "The operation could not be completed."
+msgstr "The operation could not be completed."
+
+#: wwwroot/admin/support.js:23
+msgid "The plugin is healthy."
+msgstr "The plugin is healthy."
+
+#: wwwroot/admin/rule-editor.js:30
+msgid "The relative URL you want to redirect from"
+msgstr "The relative URL you want to redirect from"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:241
+msgid "The request body is too large."
+msgstr "The request body is too large."
+
+#: wwwroot/admin/shared.js:104
+msgid "The request could not be completed."
+msgstr "The request could not be completed."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:150
+msgid "The requested item no longer exists."
+msgstr "The requested item no longer exists."
+
+#: wwwroot/admin/server-messages.js:4 RedirectionStore.cs:434 RedirectionApi.cs:230
+msgid "The search text is too long."
+msgstr "The search text is too long."
+
+#: wwwroot/admin/shared.js:206
+msgid "The security token is missing. Reload the page and try again."
+msgstr "The security token is missing. Reload the page and try again."
+
+#: wwwroot/admin/tables.js:116
+msgid "The selected groups contain {0} requests. Actions apply to every request in these groups."
+msgstr "The selected groups contain {0} requests. Actions apply to every request in these groups."
+
+#: wwwroot/admin/shared.js:213
+msgid "The server could not complete this request."
+msgstr "The server could not complete this request."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Json.cs:63
+msgid "The settings section must be an object."
+msgstr "The settings section must be an object."
+
+#: wwwroot/admin/rule-editor.js:34 wwwroot/admin/server-messages.js:4
+msgid "The source URL is required when editing a redirect."
+msgstr "The source URL is required when editing a redirect."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:189
+msgid "The text file contains too many lines."
+msgstr "The text file contains too many lines."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:33
+msgid "The title must be 500 characters or fewer."
+msgstr "The title must be 500 characters or fewer."
+
+#: wwwroot/admin/rule-editor.js:80
+msgid "This condition only matches a 404 response for the source URL."
+msgstr "This condition only matches a 404 response for the source URL."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:676
+msgid "This format only contains redirects; other selected sections are omitted."
+msgstr "This format only contains redirects; other selected sections are omitted."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:674
+msgid "This format only supports the redirects section."
+msgstr "This format only supports the redirects section."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:151
+msgid "This item changed in another session. Reload it before saving again."
+msgstr "This item changed in another session. Reload it before saving again."
+
+#: wwwroot/admin/shared.js:124
+msgid "This record changed elsewhere. Your input is preserved. Copy it before reopening the latest record."
+msgstr "This record changed elsewhere. Your input is preserved. Copy it before reopening the latest record."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:156
+msgid "This regular expression is not supported by the .NET regular expression engine."
+msgstr "This regular expression is not supported by the .NET regular expression engine."
+
+#: wwwroot/admin/rule-editor.js:87 wwwroot/admin/tables.js:31 wwwroot/admin/tables.js:62
+msgid "Title"
+msgstr "Title"
+
+#: wwwroot/admin/tables.js:78
+msgid "To"
+msgstr "To"
+
+#: wwwroot/admin/settings.js:133
+msgid "Track redirect hits"
+msgstr "Track redirect hits"
+
+#: wwwroot/admin/settings.js:133
+msgid "Track the date of last access"
+msgstr "Track the date of last access"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:139
+msgid "Trailing Apache conditions were ignored because they have no RewriteRule."
+msgstr "Trailing Apache conditions were ignored because they have no RewriteRule."
+
+#: wwwroot/admin/settings.js:131
+msgid "Trusted proxies"
+msgstr "Trusted proxies"
+
+#: wwwroot/admin/settings.js:116
+msgid "Two months"
+msgstr "Two months"
+
+#: wwwroot/admin/tables.js:30 wwwroot/admin/settings.js:135 wwwroot/admin/support.js:46
+msgid "URL"
+msgstr "URL"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and 404 page"
+msgstr "URL and 404 page"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and HTTP header"
+msgstr "URL and HTTP header"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and IP"
+msgstr "URL and IP"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and cookie"
+msgstr "URL and cookie"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and custom filter"
+msgstr "URL and custom filter"
+
+#: wwwroot/admin/rule-editor.js:7
+msgid "URL and language"
+msgstr "URL and language"
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL and login status"
+msgstr "URL and login status"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and referrer"
+msgstr "URL and referrer"
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL and role or capability"
+msgstr "URL and role or capability"
+
+#: wwwroot/admin/rule-editor.js:6
+msgid "URL and server"
+msgstr "URL and server"
+
+#: wwwroot/admin/rule-editor.js:5
+msgid "URL and user agent"
+msgstr "URL and user agent"
+
+#: wwwroot/admin/settings.js:143 wwwroot/admin/support.js:17
+msgid "URL monitor"
+msgstr "URL monitor"
+
+#: wwwroot/admin/server-messages.js:4 RedirectionApi.cs:167
+msgid "URL monitoring configuration is valid."
+msgstr "URL monitoring configuration is valid."
+
+#: wwwroot/admin/rule-editor.js:4
+msgid "URL only"
+msgstr "URL only"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Csv.cs:228
+msgid "Unexpected text follows a quoted CSV field."
+msgstr "Unexpected text follows a quoted CSV field."
+
+#: wwwroot/admin/rule-editor.js:102
+msgid "Unmatched target"
+msgstr "Unmatched target"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Update existing redirects"
+msgstr "Update existing redirects"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Updated"
+msgstr "Updated"
+
+#: wwwroot/admin/tables.js:260
+msgid "Updated {0} items."
+msgstr "Updated {0} items."
+
+#: wwwroot/admin/settings.js:130
+msgid "Use a forwarded IP header only when your trusted proxy supplies it."
+msgstr "Use a forwarded IP header only when your trusted proxy supplies it."
+
+#: wwwroot/admin/server-messages.js:4 RuleValidation.cs:122
+msgid "Use no more than 100 response headers."
+msgstr "Use no more than 100 response headers."
+
+#: wwwroot/admin/support.js:32
+msgid "Use the redirect and 404 logs to inspect real traffic. The tester below simulates matching as your current user and does not send an external HTTP request."
+msgstr "Use the redirect and 404 logs to inspect real traffic. The tester below simulates matching as your current user and does not send an external HTTP request."
+
+#: wwwroot/admin/settings.js:147 wwwroot/admin/server-messages.js:4
+msgid "Used when a new source URL is empty. Use $dec$ or $hex$ for a unique identifier. Leave empty to disable automatic generation."
+msgstr "Used when a new source URL is empty. Use $dec$ or $hex$ for a unique identifier. Leave empty to disable automatic generation."
+
+#: wwwroot/admin/rule-editor.js:65 wwwroot/admin/tables.js:36 wwwroot/admin/tables.js:62 wwwroot/admin/tables.js:323
+msgid "User agent"
+msgstr "User agent"
+
+#: wwwroot/admin/rule-editor.js:52
+msgid "User agent preset"
+msgstr "User agent preset"
+
+#: wwwroot/admin/settings.js:85
+msgid "Value"
+msgstr "Value"
+
+#: wwwroot/admin/tables.js:180
+msgid "View logs"
+msgstr "View logs"
+
+#: wwwroot/admin/transfer.js:115
+msgid "View preview"
+msgstr "View preview"
+
+#: wwwroot/admin/tables.js:186
+msgid "View redirects"
+msgstr "View redirects"
+
+#: wwwroot/admin/tables.js:194 wwwroot/admin/tables.js:328
+msgid "View requests"
+msgstr "View requests"
+
+#: wwwroot/admin/shared.js:125
+msgid "Wait {0} seconds before trying again."
+msgstr "Wait {0} seconds before trying again."
+
+#: wwwroot/admin/settings.js:189
+msgid "Welcome"
+msgstr "Welcome"
+
+#: wwwroot/admin/settings.js:191
+msgid "Welcome to Redirection"
+msgstr "Welcome to Redirection"
+
+#: wwwroot/admin/settings.js:198
+msgid "When a published URL changes, a redirect can be created automatically."
+msgstr "When a published URL changes, a redirect can be created automatically."
+
+#: wwwroot/admin/rule-editor.js:88
+msgid "When matched"
+msgstr "When matched"
+
+#: wwwroot/admin/rule-editor.js:58
+msgid "X-Forwarded-Proto"
+msgstr "X-Forwarded-Proto"
+
+#: wwwroot/admin/transfer.js:95
+msgid "Yes"
+msgstr "Yes"
+
+#: wwwroot/admin/redirection.js:30
+msgid "You do not have permission to open this page."
+msgstr "You do not have permission to open this page."
+
+#: wwwroot/admin/shared.js:90
+msgid "_redirects"
+msgstr "_redirects"
+
+#: wwwroot/admin/server-messages.js:15 wwwroot/admin/server-messages.js:4
+msgid "_redirects line {0}"
+msgstr "_redirects line {0}"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:178
+msgid "a RewriteCond cannot be read"
+msgstr "a RewriteCond cannot be read"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:219
+msgid "a negative condition on a targetless action is not supported"
+msgstr "a negative condition on a targetless action is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:161
+msgid "a no-substitution rewrite cannot be represented as a plugin stop action"
+msgstr "a no-substitution rewrite cannot be represented as a plugin stop action"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "a non-root RewriteBase cannot be imported; following rewrite rules will be skipped."
+msgstr "a non-root RewriteBase cannot be imported; following rewrite rules will be skipped."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:163
+msgid "a non-terminal rewrite cannot be represented"
+msgstr "a non-terminal rewrite cannot be represented"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:143
+msgid "a regular expression is invalid or is not supported by .NET"
+msgstr "a regular expression is invalid or is not supported by .NET"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:149
+msgid "a rewrite flag is not supported"
+msgstr "a rewrite flag is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:138
+msgid "a rule value exceeds 8,192 characters"
+msgstr "a rule value exceeds 8,192 characters"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:153
+msgid "appending duplicate query parameters has different semantics from NetPress query passing"
+msgstr "appending duplicate query parameters has different semantics from NetPress query passing"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "disabled rules or groups are omitted from server configuration."
+msgstr "disabled rules or groups are omitted from server configuration."
+
+#: wwwroot/admin/server-messages.js:4
+msgid "invalid request headers were omitted."
+msgstr "invalid request headers were omitted."
+
+#: wwwroot/admin/server-messages.js:4
+msgid "it is not an object"
+msgstr "it is not an object"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "its configuration context or conditions cannot be represented"
+msgstr "its configuration context or conditions cannot be represented"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:196
+msgid "multiple request conditions cannot be combined in a single plugin condition"
+msgstr "multiple request conditions cannot be combined in a single plugin condition"
+
+#: wwwroot/admin/tables.js:221
+msgid "of {0}"
+msgstr "of {0}"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "only a source, target, and redirect status are supported"
+msgstr "only a source, target, and redirect status are supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:207
+msgid "only an exact host condition is supported"
+msgstr "only an exact host condition is supported"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "only literal paths and a single trailing wildcard with :splat are supported"
+msgstr "only literal paths and a single trailing wildcard with :splat are supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:134
+msgid "only the 404 page condition is supported"
+msgstr "only the 404 page condition is supported"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "rules in this configuration section will be skipped."
+msgstr "rules in this configuration section will be skipped."
+
+#: wwwroot/admin/server-messages.js:4
+msgid "sensitive request headers were omitted."
+msgstr "sensitive request headers were omitted."
+
+#: wwwroot/admin/server-messages.js:4
+msgid "source and target columns are required"
+msgstr "source and target columns are required"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:242
+msgid "the Redirect syntax is not supported"
+msgstr "the Redirect syntax is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:146
+msgid "the RewriteRule syntax is not supported"
+msgstr "the RewriteRule syntax is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:116
+msgid "the action type is not supported"
+msgstr "the action type is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:181
+msgid "the condition requires unsupported flags or OR logic"
+msgstr "the condition requires unsupported flags or OR logic"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the creation date is invalid"
+msgstr "the creation date is invalid"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the creation date is missing or invalid"
+msgstr "the creation date is missing or invalid"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the directive cannot be read"
+msgstr "the directive cannot be read"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the directive is not supported."
+msgstr "the directive is not supported."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:129
+msgid "the error status is not supported"
+msgstr "the error status is not supported"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the execution module is not supported"
+msgstr "the execution module is not supported"
+
+#: wwwroot/admin/server-messages.js:4
+msgid "the last access date could not be read and was omitted."
+msgstr "the last access date could not be read and was omitted."
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:112
+msgid "the match type is not supported"
+msgstr "the match type is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:167 Transfer/RedirectionTransfer.Server.cs:258
+msgid "the path expression cannot be isolated from the query string"
+msgstr "the path expression cannot be isolated from the query string"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:189
+msgid "the query condition cannot be represented without changing its semantics"
+msgstr "the query condition cannot be represented without changing its semantics"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:120
+msgid "the query matching mode is not supported"
+msgstr "the query matching mode is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:158
+msgid "the redirect status is invalid"
+msgstr "the redirect status is invalid"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:124
+msgid "the redirect status is not supported"
+msgstr "the redirect status is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:203
+msgid "the request condition is not supported"
+msgstr "the request condition is not supported"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.cs:107
+msgid "the source or condition is missing"
+msgstr "the source or condition is missing"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:151
+msgid "the target contains server variables or condition backreferences"
+msgstr "the target contains server variables or condition backreferences"
+
+#: wwwroot/admin/server-messages.js:4 Transfer/RedirectionTransfer.Server.cs:249
+msgid "this prefix redirect target cannot preserve the unmatched path suffix"
+msgstr "this prefix redirect target cannot preserve the unmatched path suffix"
+
+#: wwwroot/admin/transfer.js:158
+msgid "{0} bytes"
+msgstr "{0} bytes"
+
+#: wwwroot/admin/server-messages.js:25 wwwroot/admin/server-messages.js:4
+msgid "{0} cannot faithfully represent its action, condition, query, flags, or pattern; use JSON"
+msgstr "{0} cannot faithfully represent its action, condition, query, flags, or pattern; use JSON"
+
+#: wwwroot/admin/tables.js:219
+msgid "{0} items"
+msgstr "{0} items"
+
+#: wwwroot/admin/server-messages.js:21 wwwroot/admin/server-messages.js:4
+msgid "{0} must be an object."
+msgstr "{0} must be an object."
+
+#: wwwroot/admin/tables.js:115
+msgid "{0} selected"
+msgstr "{0} selected"
+
+#: wwwroot/admin/server-messages.js:26 wwwroot/admin/server-messages.js:4
+msgid "{0}: skipped because {1}."
+msgstr "{0}: skipped because {1}."
+
+#: wwwroot/admin/server-messages.js:29 wwwroot/admin/server-messages.js:32 wwwroot/admin/server-messages.js:4
+msgid "{0}: {1}"
+msgstr "{0}: {1}"
+
+#: wwwroot/admin/server-messages.js:31 wwwroot/admin/server-messages.js:4
+msgid "{0}: {1}."
+msgstr "{0}: {1}."
+
+#: RedirectionPlugin.cs
+msgid "重定向"
+msgstr "Redirections"
+
+#: RedirectionPlugin.cs
+msgid "分组"
+msgstr "Groups"
+
+#: RedirectionPlugin.cs
+msgid "站点"
+msgstr "Site"
+
+#: RedirectionPlugin.cs
+msgid "重定向日志"
+msgstr "Redirect logs"
+
+#: RedirectionPlugin.cs
+msgid "404 日志"
+msgstr "404 logs"
+
+#: RedirectionPlugin.cs
+msgid "导入"
+msgstr "Import"
+
+#: RedirectionPlugin.cs
+msgid "导出"
+msgstr "Export"
+
+#: RedirectionPlugin.cs
+msgid "选项"
+msgstr "Options"
+
+#: RedirectionPlugin.cs
+msgid "支持"
+msgstr "Support"
+
+#: RedirectionPlugin.cs
+msgid "查看重定向规则"
+msgstr "View redirect rules"
+
+#: RedirectionPlugin.cs
+msgid "管理重定向规则和分组"
+msgstr "Manage redirects and groups"
+
+#: RedirectionPlugin.cs
+msgid "查看和清理重定向日志"
+msgstr "View and clear redirect logs"
+
+#: RedirectionPlugin.cs
+msgid "修改重定向设置"
+msgstr "Change redirection settings"
+
+#: RedirectionPlugin.cs
+msgid "导入重定向数据"
+msgstr "Import redirection data"
+
+#: RedirectionPlugin.cs
+msgid "导出重定向数据"
+msgstr "Export redirection data"

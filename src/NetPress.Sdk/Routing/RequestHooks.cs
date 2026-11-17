@@ -25,6 +25,9 @@ public readonly record struct QueryBuildArgs(RouteValues Route, bool IsMain)
 /// <summary>前端控制器的钩子，顺序见 13「前端控制器」。</summary>
 public static class RequestHooks
 {
+    /// <summary>公开前台请求开始、匹配路由之前；返回结果可省去主查询。认证已完成，管理、API、静态文件和预览不经过此入口。</summary>
+    public static readonly TakeoverHook<HttpContext, IResult> Starting = new("request.starting");
+
     /// <summary>路径匹配成路由值之后。参数：请求上下文。相当于 <c>parse_request</c>。</summary>
     public static readonly FilterHook<RouteValues, HttpContext> Routing = new("request.routing");
 
@@ -34,7 +37,7 @@ public static class RequestHooks
     /// <summary>拦截：返回结果（跳转、Feed、站点地图、登录要求）就不再渲染模板。相当于 <c>template_redirect</c>。</summary>
     public static readonly TakeoverHook<RequestResolved, IResult> Intercept = new("request.intercept");
 
-    /// <summary>响应写完之后。相当于 <c>shutdown</c>。</summary>
+    /// <summary>公开请求的响应写完之后；内部重新分派只收尾一次。提前接管时 <c>Request.IsResolved</c> 为假。相当于 <c>shutdown</c>。</summary>
     public static readonly ActionHook<RequestCompleted> Completed = new("request.completed");
 }
 

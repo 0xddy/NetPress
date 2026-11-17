@@ -1,3 +1,16 @@
+# Redirection 插件复刻完成 · 2026-11-18
+
+- 用户目标：按 WordPress Redirection 5.10.1 复刻功能和界面，支持多语言，使用 NetPress 标准后台样式。先等待 MySQL、架构与异常处理三个任务验收完成；全程在隔离副本构建，未停止共享 5518 宿主或数据库容器。
+- 已完成：台账 R-01—R-13 全部闭合。独立 nupkg、三步设置、规则与分组、12 类匹配条件/5 类动作、动态目标、查询和正则、站点迁移/规范化/响应头、日志/404/RSS、内容 URL 与关联路径监测、导入导出与备份、支持诊断；九页中英文各 618 条 PO，沿用 np-* 样式。说明见 [插件 README](../../plugins/Redirection/README.md) 和 [复刻台账](redirection-port.html)。
+- 框架改动：SDK 增加 RequestHooks.Starting 与 IPublicRequestDispatcher，内部重写保留身份、最多八层且只收尾一次；既有解析后拦截优先于旧链接跳转。客户端翻译识别普通 JS，后台模块使用当前请求界面语言；向 Shell 转发已有 IDistributedLock。业务与数据仍在插件，插件仅引用 SDK/SDK.Data/自己的 Contracts。
+- 验证：Release 全解决方案构建零警告；Release 全套 916 通过、62 条件跳过。Debug 全套 915 通过、62 条件跳过，唯一钩子文档快照失败在生成参考文档后单项复验通过（合计 916）。插件及公开重写 11 项专项全部通过，SQLite/MySQL/PostgreSQL 实跑；作用域内格式校验通过，客户端生产构建通过。
+- 真实宿主/CLI：36 个中英文宽窄屏页面零脚本异常、零页面横向溢出；新建 301、导入 308、409 保留输入、批量启停、选中行下载、完整备份、设置/RSS 轮换和 503 键盘重试通过。停用/启用、卸载保留/恢复、明确删除五张表/迁移历史/任务、重新安装均通过。公网 HTTPS 透传 200、回环拒绝 502；当前网络 Fake-IP 域名解析被公共地址限制拒绝，已记录。
+- 平台差异：不执行 PHP，不直接写 Apache/Nginx 配置；数据库没有的其他 WordPress 插件导入入口不显示。PCRE 不兼容表达式及文本格式表达不了的条件明确反馈；自定义回调用强类型钩子，自动化用 CLI/REST/队列。规则只作用于公开前台；启用回收站监测时生成有效 410。
+- Git：分支 codex/redirection，提交插件及接线改动；原本未跟踪的 ProjectCatalogTests.cs 随 plugins/ 目录覆盖扩展一并纳入，其余重叠文件只提交本任务改动。基线为 922b8525 加其他任务已验收的未提交工作区，完整门禁针对这个组合运行；本插件使用其中的异常映射 SDK，后续整合时须一并保留该框架批次。既有框架改动和暂存区以当前 Git 为准，不把插件提交当作框架批次的替代。
+- 证据/产物：外置目录 /Volumes/NetPress-Mac/docker-tt5/redirection-evidence，包含构建/测试/格式日志、TRX、browser 图片及 JSON、生命周期结果和 package/netpress.redirection.1.0.0-preview.0.758.nupkg。基线备份在 redirection-baseline；构建副本在 redirection-work。认证文件、参考 PHP、临时脚本、._* 和二进制不进入提交。临时验收站在容器 /tmp/netpress-redirection-accept，独立端口 5520；共享资源保持原状。
+
+---
+
 # 当前批次已完成：MySQL 8.4（2026-11-18）
 
 `codex/mysql-84` 已实现官方 MySQL 驱动、三库查询兼容层、独立迁移及宿主/CLI 接线，保留 SQLite/PostgreSQL。三库共用测试覆盖插件钩子顺序、提交可见性、否决回滚、并发冲突、插件自建表和整数主键外键。Debug/Release 构建零警告；两轮全测各 885 成功、61 条件跳过，末次插件修复另有 Release 三库复验，格式、模型一致性、真实 CLI/宿主冒烟通过。详细范围与证据见 [MySQL 实施记录](mysql-support.md)。

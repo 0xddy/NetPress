@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<RequestContext>();
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
             shell.AddScoped<FrontController>();
+            shell.AddScoped<IPublicRequestDispatcher>(static sp => sp.GetRequiredService<FrontController>());
             shell.AddScoped<IAttachmentPageAccess, AttachmentPageAccess>();
             shell.AddScoped<ContentPreviewHandler>();
             shell.AddScoped<IContentPasswordGate, ContentPasswordGate>();

@@ -19,7 +19,7 @@ namespace NetPress.Routing;
 /// 前端控制器：路径 → 路由值 → 主查询 → 请求上下文 → 旧 slug 跳转 / 拦截 → 渲染 → 收尾，每一步都有钩子（13「前端控制器」）。
 /// 请求作用域，由 Shell 管线的兜底中间件调用。
 /// </summary>
-public sealed class FrontController
+public sealed class FrontController : IPublicRequestDispatcher
 {
     private readonly IPermalinkRouter _router;
     private readonly IContentStore _contents;
@@ -32,6 +32,7 @@ public sealed class FrontController
     private readonly ISiteOptions? _siteOptions;
     private readonly AttachmentPageAccess _attachmentPages;
     private readonly IContentAuthorizer? _authorizer;
+    private int _depth;
 
     /// <summary>创建前端控制器。</summary>
     /// <param name="router">固定链接路由器。</param>
@@ -156,6 +157,59 @@ public sealed class FrontController
     public async Task HandleAsync(HttpContext http)
     {
         ArgumentNullException.ThrowIfNull(http);
+        _depth++;
+        try
+        {
+            if (_depth > 8)
+            {
+                http.Response.StatusCode = StatusCodes.Status508LoopDetected;
+                return;
+            }
+
+            var starting = await _hooks.TakeoverAsync(RequestHooks.Starting, http, http.RequestAborted);
+            if (starting.Handled && starting.Value is { } result)
+                await result.ExecuteAsync(http);
+            else
+                await HandleCoreAsync(http);
+
+            if (_depth == 1)
+                await _hooks.DoAsync(RequestHooks.Completed, new RequestCompleted(_request, http.Response.StatusCode), http.RequestAborted);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task DispatchAsync(HttpContext http, PathString path, QueryString query)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var value = path.Value ?? "";
+        if (!value.StartsWith('/') || value.StartsWith("//", StringComparison.Ordinal) || value.IndexOfAny(['\\', '?', '#']) >= 0 || value.Any(char.IsControl))
+            throw new ArgumentException("内部重写必须使用站内公开页面路径。", nameof(path)); // i18n: ignore
+        if (http.Response.HasStarted)
+            throw new InvalidOperationException("响应开始后不能重新分派请求。"); // i18n: ignore
+
+        var originalPath = http.Request.Path;
+        var originalQuery = http.Request.QueryString;
+        try
+        {
+            http.Request.Path = path;
+            http.Request.QueryString = query;
+            http.Features.Get<IPageCacheFeature>()?.Exclude();
+            _request.Reset();
+            await HandleAsync(http);
+        }
+        finally
+        {
+            http.Request.Path = originalPath;
+            http.Request.QueryString = originalQuery;
+        }
+    }
+
+    private async Task HandleCoreAsync(HttpContext http)
+    {
         var cancellationToken = http.RequestAborted;
 
         // 1. 解析
@@ -269,42 +323,36 @@ public sealed class FrontController
         await _hooks.DoAsync(RequestHooks.Resolved, resolved, cancellationToken);
 
         // 4. 跳转或拦截
-        if (redirect is not null)
+        var intercepted = await _hooks.TakeoverAsync(RequestHooks.Intercept, resolved, cancellationToken);
+        if (intercepted.Handled && intercepted.Value is { } result)
+        {
+            await result.ExecuteAsync(http);
+        }
+        else if (redirect is not null)
         {
             http.Response.Redirect(redirect, permanent: true);
         }
         else
         {
-            var intercepted = await _hooks.TakeoverAsync(RequestHooks.Intercept, resolved, cancellationToken);
-            if (intercepted.Handled && intercepted.Value is { } result)
+            // 订阅等明确入口先接管请求，再尝试用最后一段猜旧固定链接。
+            if (contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound &&
+                !route.Types.Contains(MediaContentType.Name, StringComparer.Ordinal))
             {
-                await result.ExecuteAsync(http);
+                redirect = await GuessAsync(route, http, cancellationToken);
+            }
+            if (redirect is not null)
+            {
+                http.Response.Redirect(redirect, permanent: true);
             }
             else
             {
-                // 订阅等明确入口先接管请求，再尝试用最后一段猜旧固定链接。
-                if (contents.Items.Count == 0 && route.Kind is RouteKind.Singular or RouteKind.NotFound &&
-                    !route.Types.Contains(MediaContentType.Name, StringComparer.Ordinal))
-                {
-                    redirect = await GuessAsync(route, http, cancellationToken);
-                }
-                if (redirect is not null)
-                {
-                    http.Response.Redirect(redirect, permanent: true);
-                }
-                else
-                {
-                    // 登录后同一普通地址需要按身份重新解析，匿名 404 也不缓存。
-                    if (matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular && contents.Items.Count == 0)
-                        http.Response.Headers.CacheControl = "no-store";
-                    // 5–6. 选模板并渲染
-                    await _renderer.RenderAsync(http, _request, cancellationToken);
-                }
+                // 登录后同一普通地址需要按身份重新解析，匿名 404 也不缓存。
+                if (matched.Kind == RouteKind.Singular && route.Kind == RouteKind.Singular && contents.Items.Count == 0)
+                    http.Response.Headers.CacheControl = "no-store";
+                // 5–6. 选模板并渲染
+                await _renderer.RenderAsync(http, _request, cancellationToken);
             }
         }
-
-        // 7. 收尾
-        await _hooks.DoAsync(RequestHooks.Completed, new RequestCompleted(_request, http.Response.StatusCode), cancellationToken);
     }
 
     private static void SetVisitorCacheHeaders(HttpContext http, bool passwordProtected = false)

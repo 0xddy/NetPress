@@ -45,6 +45,8 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(IHostEnvironment),
         typeof(IWebHostEnvironment),
         typeof(IHostApplicationLifetime),
+        // 插件的事务外协调也使用宿主同一把跨实例锁，不在每个 Shell 重建锁服务。
+        typeof(NetPress.Plugins.IDistributedLock),
         typeof(Plugins.IPluginFaultReporter),
     ];
 
