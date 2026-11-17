@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,15 +20,18 @@ public sealed partial class ContentStore
         IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
         // UNION 按边去重使环终止；外层 LIMIT 同时限制深链的递归工作和物化内存。
-        var edges = await _db.Database.SqlQuery<AncestorEdge>($"""
+        var text = """
             WITH RECURSIVE ancestry(id, parent_id) AS (
-                SELECT id, parent_id FROM contents WHERE id = {contentId}
+                SELECT id, parent_id FROM contents WHERE id = {0}
                 UNION
                 SELECT parent.id, parent.parent_id FROM contents AS parent
                 JOIN ancestry AS child ON parent.id = child.parent_id
+                RECURSION_LIMIT
             )
-            SELECT id AS "Id", parent_id AS "ParentId" FROM ancestry LIMIT {AncestorTraversal.MaximumDepth + 2}
-            """).ToListAsync(cancellationToken);
+            SELECT id AS "Id", parent_id AS "ParentId" FROM ancestry LIMIT {1}
+            """;
+        text = _db.Dialect.PrepareRecursiveQuery(text, limitParameterIndex: 1);
+        var edges = await _db.Database.SqlQuery<AncestorEdge>(FormattableStringFactory.Create(text, contentId, AncestorTraversal.MaximumDepth + 2)).ToListAsync(cancellationToken);
         var byId = edges.ToDictionary(static value => value.Id);
         var (chain, complete) = AncestorTraversal.Read(contentId, edges.ToDictionary(static value => value.Id, static value => value.ParentId));
         if (chain.Count == 0)

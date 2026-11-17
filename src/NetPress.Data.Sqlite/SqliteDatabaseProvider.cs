@@ -5,6 +5,8 @@ namespace NetPress.Data.Sqlite;
 /// <summary>SQLite：零部署、单写者、JSON 存文本、全文检索用 FTS5。</summary>
 public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
 {
+    private static readonly SqliteDialect Dialect = new SqliteDialect();
+
     /// <inheritdoc />
     public bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 };
@@ -40,6 +42,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     public void Configure(DbContextOptionsBuilder options, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(options);
+        DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsAssembly(typeof(SqliteDatabaseProvider).Assembly.GetName().Name));
         options.AddInterceptors(SqliteContentFunctions.Instance);
     }
@@ -49,6 +52,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
+        DatabaseDialect.Configure(options, Dialect);
         options.UseSqlite(connectionString, sqlite => sqlite.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
         options.AddInterceptors(SqliteContentFunctions.Instance);
     }

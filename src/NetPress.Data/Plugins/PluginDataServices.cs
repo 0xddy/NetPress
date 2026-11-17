@@ -75,6 +75,9 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
 public sealed class PluginDatabase(IDatabaseProvider provider, string connectionString) : IPluginDatabase
 {
     /// <inheritdoc />
+    public Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) => provider.MigrateAsync(database, cancellationToken);
+
+    /// <inheritdoc />
     public void Configure(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -82,7 +85,7 @@ public sealed class PluginDatabase(IDatabaseProvider provider, string connection
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
         provider.Configure(options, connectionString, PluginDbContext.MigrationsHistoryTableOf(pluginId), migrationsAssembly);
         options.EnableServiceProviderCaching(false);   // 插件程序集要能被回收：EF 的内部容器不进静态缓存
-        options.ConfigureWarnings(static warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));   // 一套迁移跑两种库：列类型随提供者变，快照对不上另一种是正常的
+        options.ConfigureWarnings(static warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));   // 一套迁移跑多种库：列类型随提供者变，快照对不上另一种是正常的
     }
 }
 

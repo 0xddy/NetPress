@@ -8,6 +8,7 @@ using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Identity;
@@ -115,7 +116,9 @@ internal sealed class CliRuntime : IAsyncDisposable
         IDatabaseProvider provider = database switch
         {
             "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
-            _ => new SqliteDatabaseProvider(),
+            "MYSQL" => new MySqlDatabaseProvider(),
+            "" or "SQLITE" => new SqliteDatabaseProvider(),
+            _ => throw new InvalidOperationException("数据库提供者必须是 sqlite、postgresql 或 mysql。"),
         };
         var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
@@ -198,10 +201,7 @@ internal sealed class CliRuntime : IAsyncDisposable
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
-        if (pending.Length > 0)
-        {
-            await db.Database.MigrateAsync(cancellationToken);
-        }
+        await scope.ServiceProvider.GetRequiredService<IDatabaseProvider>().MigrateAsync(db, cancellationToken);
 
         return pending;
     }

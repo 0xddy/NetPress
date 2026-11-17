@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Globalization;
-using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using AngleSharp.Html.Dom;
@@ -8,22 +7,17 @@ using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Comments;
-using NetPress.Data;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Testing;
 using NetPress.Users;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -32,16 +26,15 @@ public sealed class CommentPendingAccessTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 本人待审凭据限定身份文章时效并贯通表单区块主题分页与定位()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 本人待审凭据限定身份文章时效并贯通表单区块主题分页与定位(bool mysql)
     {
         var capture = new PendingCapture();
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_COMMENT_PENDING_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new CaptureProvider(provider, capture), container?.GetConnectionString());
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_COMMENT_PENDING_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var provider = database.Provider;
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         await using var scope = site.CreateScope();
@@ -340,22 +333,6 @@ public sealed class CommentPendingAccessTests(ITestOutputHelper output)
         public void Exclude() => Excluded = true;
         public void AddTag(string tag) { }
     }
-    private sealed class CaptureProvider(IDatabaseProvider inner, PendingCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
-    }
     private sealed class PendingCapture : DbCommandInterceptor
     {
         public bool Active { get; set; }
@@ -363,7 +340,7 @@ public sealed class CommentPendingAccessTests(ITestOutputHelper output)
         public void Start() { Commands.Clear(); Active = true; }
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
-            var sql = command.CommandText.Replace("\"", "", StringComparison.Ordinal);
+            var sql = command.CommandText.Replace("\"", "", StringComparison.Ordinal).Replace("`", "", StringComparison.Ordinal);
             if (Active && (sql.Contains("WITH RECURSIVE", StringComparison.Ordinal) || sql.Contains("FROM comments", StringComparison.OrdinalIgnoreCase) && sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)))
                 Commands.Add(command.CommandText);
             return ValueTask.FromResult(result);

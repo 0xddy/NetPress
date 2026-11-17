@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Caching;
 
@@ -19,16 +20,20 @@ public sealed partial class TermStore
 
     private async Task<TermAncestorPath> ReadAncestorsAsync(long termId, string taxonomy, CancellationToken cancellationToken)
     {
-        var rows = await _db.Database.SqlQuery<TermAncestorEdge>($"""
+        var text = """
             WITH RECURSIVE ancestry(id, parent_id, taxonomy, slug, name) AS (
-                SELECT id, parent_id, taxonomy, slug, name FROM terms WHERE id = {termId} AND taxonomy = {taxonomy}
+                SELECT id, parent_id, taxonomy, slug, name FROM terms WHERE id = {0} AND taxonomy = {1}
                 UNION
                 SELECT parent.id, parent.parent_id, parent.taxonomy, parent.slug, parent.name FROM terms AS parent
-                JOIN ancestry AS child ON parent.id = child.parent_id WHERE parent.taxonomy = {taxonomy}
+                JOIN ancestry AS child ON parent.id = child.parent_id WHERE parent.taxonomy = {1}
+                RECURSION_LIMIT
             )
             SELECT id AS "Id", parent_id AS "ParentId", taxonomy AS "Taxonomy", slug AS "Slug", name AS "Name"
-            FROM ancestry LIMIT {AncestorTraversal.MaximumDepth + 2}
-            """).ToListAsync(cancellationToken).ConfigureAwait(false);
+            FROM ancestry LIMIT {2}
+            """;
+        text = _db.Dialect.PrepareRecursiveQuery(text, limitParameterIndex: 2);
+        var rows = await _db.Database.SqlQuery<TermAncestorEdge>(FormattableStringFactory.Create(text, termId, taxonomy, AncestorTraversal.MaximumDepth + 2))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
         var byId = rows.ToDictionary(static value => value.Id);
         var (chain, complete) = AncestorTraversal.Read(termId, rows.ToDictionary(static value => value.Id, static value => value.ParentId));
         chain.Reverse();

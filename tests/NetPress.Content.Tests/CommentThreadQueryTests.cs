@@ -1,41 +1,35 @@
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Theming.Views;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>同站验证评论数据库分页、完整回复、公开内容边界与请求缓存；PostgreSQL 显式开启。</summary>
+/// <summary>同站验证评论数据库分页、完整回复、公开内容边界与请求缓存；默认 SQLite，可显式开启 PostgreSQL 或 MySQL。</summary>
 public sealed class CommentThreadQueryTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 评论分页只读取本页完整回复并在计数分页前过滤公开内容()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 评论分页只读取本页完整回复并在计数分页前过滤公开内容(bool mysql)
     {
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_COMMENT_THREAD_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
         var capture = new ThreadCapture();
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new CaptureProvider(provider, capture), container?.GetConnectionString());
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_COMMENT_THREAD_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var provider = database.Provider;
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var noiseCount = int.TryParse(Environment.GetEnvironmentVariable("NETPRESS_COMMENT_THREAD_ROWS"), CultureInfo.InvariantCulture, out var requested) ? requested : 2000;
         Assert.InRange(noiseCount, 100, 1_000_000);
@@ -341,23 +335,6 @@ public sealed class CommentThreadQueryTests(ITestOutputHelper output)
         Fields = "{}",
         CreatedAt = createdAt,
     };
-
-    private sealed class CaptureProvider(IDatabaseProvider inner, ThreadCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
-    }
 
     private sealed class ThreadCapture : DbCommandInterceptor, IMaterializationInterceptor
     {

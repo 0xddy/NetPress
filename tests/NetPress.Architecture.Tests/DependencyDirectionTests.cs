@@ -37,6 +37,7 @@ public sealed class DependencyDirectionTests
         AssertReferencesWithin("NetPress.Data", [.. Catalog.SdkAssemblies, "NetPress.Kernel"]);
         AssertReferencesWithin("NetPress.Data.PostgreSql", [.. Catalog.SdkAssemblies, "NetPress.Data"]);
         AssertReferencesWithin("NetPress.Data.Sqlite", [.. Catalog.SdkAssemblies, "NetPress.Data"]);
+        AssertReferencesWithin("NetPress.Data.MySql", [.. Catalog.SdkAssemblies, "NetPress.Data"]);
     }
 
     [Fact]

@@ -22,7 +22,8 @@ public sealed partial class ContentStore
     {
         var divisor = unit switch { ContentDateUnit.Year => 10000, ContentDateUnit.Month => 100, _ => 1 };
         var rows = BuildRows(query, user, termIds, applyStatuses: true, visitor);
-        var values = await rows.Select(row => ContentDateFunctions.LocalDate(row.PublishedAt ?? row.CreatedAt, timeZone) / divisor)
+        var dates = await _db.Dialect.LocalDatesAsync(_db, rows, timeZone, cancellationToken);
+        var values = await DatabaseDialect.DateBuckets(dates, divisor)
             .GroupBy(static date => date).Select(static group => new { Key = group.Key, Count = group.Count() })
             .OrderByDescending(static bucket => bucket.Key).ToListAsync(cancellationToken);
         return [.. values.Select(value => new ContentDateCount(unit switch

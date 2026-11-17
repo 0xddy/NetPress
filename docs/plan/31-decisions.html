@@ -23,7 +23,7 @@
   <tr><td>ADR-004</td><td>插件 = nupkg + <code>plugin.json</code>，每个插件独立 <code>AssemblyLoadContext</code>，共享程序集白名单</td><td>私有依赖隔离；复用 NuGet 的版本与分发</td><td><a href="../design/15-plugins.html">15</a></td></tr>
   <tr><td>ADR-005</td><td>核心功能以内置模块实现，只能使用公开 SDK</td><td>保证 SDK 的能力上限等于核心</td><td><a href="../design/10-principles.html">10</a></td></tr>
   <tr><td>ADR-006</td><td>前台模板用 Liquid（Fluid）；主题程序集只能做呈现相关注册</td><td>沙箱、可在线编辑；杜绝主题绑架功能</td><td><a href="../design/16-themes.html">16</a></td></tr>
-  <tr><td>ADR-007</td><td>EF Core 10；PostgreSQL 为主、SQLite 为辅；字段存 JSON + 可查询字段索引表</td><td>兼顾易部署与可扩展；避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
+  <tr><td>ADR-007</td><td>EF Core 10，支持 PostgreSQL、SQLite 和 MySQL。字段存 JSON，可查询字段写入索引表</td><td>兼顾易部署与可扩展，避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
   <tr><td>ADR-008</td><td>区块内容存 JSON 树，全部服务端渲染</td><td>改标记即全站生效；可查询；无校验失败问题</td><td><a href="../design/18-blocks-editor.html">18</a></td></tr>
   <tr><td>ADR-009</td><td>后台用 Blazor（静态 SSR + 交互式服务端），声明式界面优先</td><td>插件携带后台组件；大多数插件零 UI 代码</td><td><a href="../design/19-admin-api.html">19</a></td></tr>
   <tr><td>ADR-010</td><td>自研数据库任务队列（租约、重试、Cron），接口可替换</td><td>插件归属、Shell 生命周期、SQLite 单机可用</td><td><a href="../design/20-crosscutting.html">20</a></td></tr>
@@ -51,12 +51,8 @@
 <p>选项：MudBlazor｜Fluent UI Blazor｜自研薄组件层。由原型 S5 决定。倾向于“现成组件库 + 自己的设计令牌”，后台视觉统一由令牌控制。</p>
 <p>后续后台页面实际采用自研薄组件层。<code>src/NetPress.UI</code> 提供 Blazor 控件，<code>client/npui</code> 维护样式、图标和设计令牌。区块编辑器另用 Preact 组件。当前组件库的 234 项前端测试已通过。</p>
 
-<h3 data-toc="1">D4 · 是否支持 MySQL（你定）</h3>
-<div class="tbl-wrap"><table>
-  <tr><th>选项</th><th>影响</th></tr>
-  <tr><td><strong>v1 不支持，留接口</strong>（建议）</td><td>少一套迁移和测试矩阵；EF Core 的 MySQL 提供者跟进新版本通常滞后</td></tr>
-  <tr><td>v1 支持</td><td>覆盖国内虚拟主机、宝塔等面板环境的常见配置；测试和维护成本增加约三分之一</td></tr>
-</table></div>
+<h3 data-toc="1">D4 · 支持 MySQL 8.4+（已关闭）</h3>
+<p>2026-11-17 确认采用官方 <code>MySql.EntityFrameworkCore</code> 10.0.12（传递依赖 <code>MySql.Data</code>），适用于 .NET 10 与 EF Core 10。保持 SQLite 和 PostgreSQL 选项，MySQL 使用独立核心迁移，并纳入 CI 的真实数据库测试。MariaDB 尚未验证。<a href="../design/17-content-data.html">17 · 内容与数据</a></p>
 
 <h3 data-toc="1">D5 · 多站点做到什么程度（已关闭）</h3>
 <p>结论（2026-10-22）：<strong>单站点</strong>。不做多租户，不做站群，不预留 <code>site_id</code> 与站点解析中间件；需要多个站就部署多个实例。保留的只有「一个站点多个域名」：<code>site.url</code> 默认固定为主域名，部署配置 <code>NetPress:Site:UrlFromRequest</code> 打开后随请求（见 <a href="../design/20-crosscutting.html">20</a>）。理由：多租户要求每张表带站点维度并处处过滤，漏一处就是跨站泄露，而单站运行时测不出来，缓存、任务、插件静态状态也都要带站点上下文；站群（域名绑定频道，或按表前缀分表）需求少、实现面大，弊大于利。</p>
@@ -64,11 +60,12 @@
 <h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定 · 已关闭）</h3>
 <div class="tbl-wrap"><table>
   <tr><th>选项</th><th>影响</th></tr>
-  <tr><td><strong>EF 迁移，一套，使用中立列类型辅助方法，测试工具双库验证</strong>（已采纳）</td><td>插件作者只学 EF；需要 SDK 提供辅助方法和测试工具</td></tr>
+  <tr><td><strong>一套 EF 迁移，用中立列类型辅助方法及多库测试</strong>（已采纳）</td><td>插件作者只学 EF，SDK 提供辅助方法和测试工具</td></tr>
   <tr><td>EF 迁移，按数据库各一套</td><td>最“标准”，但插件作者负担翻倍</td></tr>
   <tr><td>FluentMigrator</td><td>天然跨库；插件作者要多学一个工具，与核心的 EF 迁移是两套体系</td></tr>
 </table></div>
 <p>结论（原型 S1，2026-10-22）：插件在自己的加载上下文里用 EF Core 可行。唯一的技术风险「EF 的静态内部服务容器缓存让插件卸不掉」有干净的解法：<code>UseInternalServiceProvider(Shell 容器)</code>，由 Shell 容器注册 EF 提供者并随 Shell 释放，实测 5/5 可回收（默认配置 0/5；<code>EnableServiceProviderCaching(false)</code> 也 5/5 但每个实例重建内部容器）。前提是共享白名单包含 EF 提供者及其原生绑定（<code>Npgsql*</code>、<code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>），否则插件会私有加载一份提供者导致类型不一致。所以不需要为跨库引入 FluentMigrator，按建议采纳；SDK 的 <code>AddPluginDbContext&lt;T&gt;()</code> 在内部完成这些配置，插件作者不碰 <code>DbContextOptions</code>。中立列类型辅助方法在阶段 3 第一个自建表插件出现时随测试工具一起落地。</p>
+<p>加入 MySQL 后，同一套插件迁移可在三个数据库上验证。共享白名单同步加入 <code>MySql.EntityFrameworkCore</code> 和 <code>MySql.Data</code>，迁移通过 <code>IPluginDatabase.MigrateAsync</code> 执行。<a href="../design/15-plugins.html">15 · 插件系统</a></p>
 
 <h3 data-toc="1">D7 · 后台运行期安装插件默认开还是关（你定）</h3>
 <p>建议：<strong>默认开</strong>（这是 WordPress 式自由度的核心体验），并默认只允许签名包；提供 <code>AllowRuntimeInstall=false</code> 的不可变部署模式给企业和容器环境。</p>

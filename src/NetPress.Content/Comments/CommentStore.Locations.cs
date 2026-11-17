@@ -76,6 +76,7 @@ public sealed partial class CommentStore
         text += query.PageSize == 0
             ? " UNION ALL SELECT comment_id AS \"CommentId\", content_id AS \"ContentId\", CAST(0 AS BIGINT) AS \"Position\" FROM fallback_roots"
             : " UNION ALL SELECT fallback.comment_id AS \"CommentId\", fallback.content_id AS \"ContentId\", positions.position AS \"Position\" FROM fallback_roots AS fallback JOIN fallback_positions AS positions ON positions.content_id = fallback.content_id AND positions.id = fallback.id AND positions.marker_order = 0";
+        text = _db.Dialect.PrepareRecursiveQuery(text);
         var parameters = new object[query.CommentIds.Count + 7];
         parameters[0] = CommentStatus.Approved;
         parameters[1] = query.Threaded;

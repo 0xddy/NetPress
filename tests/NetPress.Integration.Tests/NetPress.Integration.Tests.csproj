@@ -2,11 +2,12 @@
 
   <PropertyGroup>
     <RootNamespace>NetPress.Integration.Tests</RootNamespace>
-    <Description>集成测试：同一组用例在 PostgreSQL（Testcontainers）与 SQLite 上各跑一遍。</Description>
+    <Description>集成测试：同一组用例在 MySQL、PostgreSQL 与 SQLite 上各跑一遍。</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Testcontainers.MySql" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
@@ -14,6 +15,7 @@
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
+    <ProjectReference Include="../../src/NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
     <ProjectReference Include="../../src/NetPress.Content/NetPress.Content.csproj" />

@@ -32,7 +32,7 @@ internal static class CliApp
     private static RootCommand Build(TextWriter output, TextWriter error, string? contentRoot)
     {
         var dataDirectory = new Option<string?>("--data-directory") { Description = "数据目录（SQLite 库、影子副本）；缺省读配置 DataDirectory，再缺省为 ./data" };
-        var database = new Option<string?>("--database") { Description = "数据库提供者：sqlite（默认）或 postgresql；缺省读配置 Database:Provider" };
+        var database = new Option<string?>("--database") { Description = "数据库提供者：sqlite（默认）、postgresql 或 mysql；缺省读配置 Database:Provider" };
         var connection = new Option<string?>("--connection") { Description = "连接串；缺省读配置 ConnectionStrings:netpress" };
         var verbose = new Option<bool>("--verbose", "-v") { Description = "输出信息级日志" };
         var root = new RootCommand("NetPress 命令行（对应 WP-CLI，核心自带）");

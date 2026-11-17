@@ -1,21 +1,16 @@
 using System.Data.Common;
-using System.Reflection;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Theming.Views;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -24,16 +19,15 @@ public sealed class CommentLocationsTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 批量定位与实际评论页一致且朴素链接保留文章和回复目标()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 批量定位与实际评论页一致且朴素链接保留文章和回复目标(bool mysql)
     {
         var capture = new LocationCapture();
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_COMMENT_LOCATIONS_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new CaptureProvider(provider, capture), container?.GetConnectionString());
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_COMMENT_LOCATIONS_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var provider = database.Provider;
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var article = ContentRow("locations");
@@ -325,23 +319,6 @@ public sealed class CommentLocationsTests(ITestOutputHelper output)
         Fields = "{}",
         CreatedAt = createdAt,
     };
-
-    private sealed class CaptureProvider(IDatabaseProvider inner, LocationCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
-    }
 
     private sealed class LocationCapture : DbCommandInterceptor
     {

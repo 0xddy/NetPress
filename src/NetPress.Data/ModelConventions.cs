@@ -13,6 +13,9 @@ internal static partial class ModelConventions
     /// <summary>SQLite 提供者名。</summary>
     public const string SqliteProvider = "Microsoft.EntityFrameworkCore.Sqlite";
 
+    /// <summary>官方 MySQL 提供者名。</summary>
+    public const string MySqlProvider = PluginColumnTypes.MySqlProvider;
+
     private static readonly ValueConverter<DateTime, DateTime> UtcConverter = new(
         static value => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime(),
         static value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
@@ -62,11 +65,10 @@ internal static partial class ModelConventions
         }
     }
 
-    /// <summary>JSON 列的类型：PostgreSQL 用 <c>jsonb</c>，其他用 <c>TEXT</c>。</summary>
+    /// <summary>JSON 列的类型：PostgreSQL 用 <c>jsonb</c>，MySQL 用 <c>json</c>，SQLite 用 <c>TEXT</c>。</summary>
     /// <param name="providerName">EF 提供者名。</param>
     /// <returns>列类型。</returns>
-    public static string JsonColumnType(string? providerName) =>
-        string.Equals(providerName, PostgreSqlProvider, StringComparison.Ordinal) ? "jsonb" : "TEXT";
+    public static string JsonColumnType(string? providerName) => PluginColumnTypes.JsonFor(providerName);
 
     /// <summary><c>PrimaryUrl</c> → <c>primary_url</c>，<c>PK_sites</c> → <c>pk_sites</c>。</summary>
     /// <param name="name">PascalCase 名。</param>

@@ -301,24 +301,24 @@ public sealed class UserDirectory : IUserDirectory
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, "\\") || EF.Functions.Like(x.Profile.DisplayName, pattern, "\\") || EF.Functions.Like(x.Account.Email!, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Profile.DisplayName, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Account.Email!, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrWhiteSpace(query.DisplayNameSearch))
         {
-            var pattern = "%" + EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
 #pragma warning disable CA1304, CA1311 // 此表达式翻译为数据库 LOWER，带区域性参数或 Invariant 重载不能翻译成 SQL。
-            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, "\\"));
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape));
 #pragma warning restore CA1304, CA1311
         }
 
         if (!string.IsNullOrWhiteSpace(query.PublicNameSearch))
         {
-            var pattern = "%" + EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
 #pragma warning disable CA1304, CA1311 // 翻译为数据库 LOWER，不能使用带区域性参数的重载。
-            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, "\\")
-                || EF.Functions.Like(x.Profile.Slug.ToLower(), pattern, "\\"));
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(x.Profile.Slug.ToLower(), pattern, DatabaseDialect.LikeEscape));
 #pragma warning restore CA1304, CA1311
         }
 
@@ -581,9 +581,6 @@ public sealed class UserDirectory : IUserDirectory
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     private async Task<User> MapAsync(UserRecord account, UserProfileRecord profile, CancellationToken cancellationToken)
     {

@@ -316,21 +316,21 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Content.Title, pattern, "\\") || EF.Functions.Like(x.File.FileName, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(x => EF.Functions.Like(x.Content.Title, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.File.FileName, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrEmpty(query.MimePrefix))
         {
-            var prefix = query.MimePrefix;
-            source = source.Where(x => x.File.MimeType.StartsWith(prefix));
+            var pattern = DatabaseDialect.EscapeLike(query.MimePrefix) + "%";
+            source = source.Where(x => EF.Functions.Like(x.File.MimeType, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (query.MimePrefixes is { Count: > 0 } allowed)
         {
             var patterns = allowed.Where(static value => !string.IsNullOrWhiteSpace(value)).Distinct()
-                .Select(static prefix => EscapeLike(prefix) + "%").ToArray();
-            source = source.Where(x => patterns.Any(pattern => EF.Functions.Like(x.File.MimeType, pattern, "\\")));
+                .Select(static prefix => DatabaseDialect.EscapeLike(prefix) + "%").ToArray();
+            source = DatabaseDialect.WhereAnyLike(source, static x => x.File.MimeType, patterns);
         }
 
         if (query.AuthorId is { } authorId)
@@ -1034,9 +1034,6 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         "image/webp" => "webp",
         _ => Path.GetExtension(path).TrimStart('.'),
     };
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     private static Dictionary<string, MediaVariant> DeserializeVariants(string json) =>
         string.IsNullOrWhiteSpace(json) || json == "{}"

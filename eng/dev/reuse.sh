@@ -90,9 +90,9 @@ PHP
     fi
     git -C "$repo" ls-files -z | while IFS= read -r -d '' file; do
       if [[ -e $repo/$file || -L $repo/$file ]]; then printf '%s\0' "$file"; fi
-    done | rsync -rlt --from0 --files-from=- "$repo/" "$work/"
+    done | rsync -rlt --exclude='._*' --from0 --files-from=- "$repo/" "$work/"
     if [[ $# -gt 0 ]]; then
-      printf '%s\0' "$@" | rsync -rlt --from0 --files-from=- "$repo/" "$work/"
+      printf '%s\0' "$@" | rsync -rlt --exclude='._*' --from0 --files-from=- "$repo/" "$work/"
     fi
     git -C "$repo" for-each-ref --format='update %(refname) %(objectname)' refs/tags | git -C "$work" update-ref --stdin
     git -C "$work" update-ref --no-deref HEAD "$(git -C "$repo" rev-parse HEAD)"

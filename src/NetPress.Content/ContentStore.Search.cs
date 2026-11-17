@@ -42,7 +42,7 @@ public sealed partial class ContentStore
         return new SearchTerms(terms, tokens.Count > 1, terms.Any(static term => term.Excluded) ? null : SearchPattern(sentence));
     }
 
-    private static string SearchPattern(string text) => "%" + EscapeLike(text.ToLowerInvariant()) + "%";
+    private static string SearchPattern(string text) => "%" + DatabaseDialect.EscapeLike(text.ToLowerInvariant()) + "%";
 
     private IQueryable<IContentRow> ApplyBodySearch(IQueryable<IContentRow> rows, SearchTerms search, VisitorScope? visitor)
     {
@@ -62,10 +62,10 @@ public sealed partial class ContentStore
     }
 
     private static Expression<Func<IContentRow, bool>> TitleMatches(string pattern) =>
-        row => EF.Functions.Like(ContentSearchFunctions.Fold(row.Title)!, pattern, "\\");
+        row => EF.Functions.Like(ContentSearchFunctions.Fold(row.Title)!, pattern, DatabaseDialect.LikeEscape);
 
     private static Expression<Func<IContentRow, bool>> ExcerptMatches(string pattern) =>
-        row => row.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(row.Excerpt)!, pattern, "\\");
+        row => row.Excerpt != null && EF.Functions.Like(ContentSearchFunctions.Fold(row.Excerpt)!, pattern, DatabaseDialect.LikeEscape);
 
     private static Expression<Func<IContentRow, bool>> GuardSearchText(Expression<Func<IContentRow, bool>> match, VisitorScope? visitor)
     {
@@ -123,24 +123,5 @@ public sealed partial class ContentStore
 
     // 只读区块中的内容属性。数据库会解码 JSON 字符串，并在排序与分页前完成匹配。
     private IQueryable<long> MatchingBodies(string pattern) =>
-        _db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite"
-            ? _db.Database.SqlQuery<long>($"""
-                SELECT c.id AS "Value" FROM contents AS c
-                WHERE EXISTS (
-                    SELECT 1 FROM json_tree(c.body) AS field
-                    WHERE field.type = 'text' AND field.path LIKE '$.blocks%.attrs'
-                      AND field.key IN ('text', 'content', 'html', 'alt', 'caption', 'title', 'description', 'citation', 'source', 'label', 'summary')
-                      AND np_search_fold(field.atom) LIKE {pattern} ESCAPE '\'
-                )
-                """)
-            : _db.Database.SqlQuery<long>($"""
-                SELECT c.id AS "Value" FROM contents AS c
-                WHERE EXISTS (
-                    SELECT 1 FROM jsonb_path_query(c.body, 'strict $.blocks.** ? (@.type() == "object" && @.attrs.type() == "object").attrs', jsonb_build_object(), true) AS node(attrs)
-                    CROSS JOIN LATERAL jsonb_each_text(node.attrs) AS field(key, value)
-                    WHERE field.key IN ('text', 'content', 'html', 'alt', 'caption', 'title', 'description', 'citation', 'source', 'label', 'summary')
-                      AND jsonb_typeof(node.attrs -> field.key) = 'string'
-                      AND lower(field.value) LIKE {pattern} ESCAPE '\'
-                )
-                """);
+        _db.Database.SqlQuery<long>(_db.Dialect.MatchingContentBodies(pattern));
 }

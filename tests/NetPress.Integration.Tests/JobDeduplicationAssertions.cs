@@ -8,7 +8,7 @@ using NetPress.Jobs;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>在两种真实数据库上验证同一站点的任务去重和旧数据升级。</summary>
+/// <summary>在真实数据库上验证同一站点的任务去重；有历史迁移的提供者也验证旧数据升级。</summary>
 internal static class JobDeduplicationAssertions
 {
     private const string RecurringType = "dedup.tick";
@@ -17,7 +17,8 @@ internal static class JobDeduplicationAssertions
     private const string OrdinaryKey = "dedup.once";
     private const string CompletedWinnerKey = "dedup.winner-completes";
 
-    public static async Task 并发入队保留唯一任务并释放终态占位(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
+    public static async Task 并发入队保留唯一任务并释放终态占位(IDatabaseProvider provider, string connectionString,
+        CancellationToken cancellationToken, bool verifyLegacyUpgrade = true)
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var scheduleRace = new InsertBarrier(ScheduleKey);
@@ -48,7 +49,10 @@ internal static class JobDeduplicationAssertions
         await using (var upgrade = services.CreateAsyncScope())
         {
             var db = upgrade.ServiceProvider.GetRequiredService<NetPressDbContext>();
-            await VerifyUpgradeAsync(db, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            if (verifyLegacyUpgrade)
+                await VerifyUpgradeAsync(db, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            else
+                await provider.MigrateAsync(db, cancellationToken);
         }
 
         async Task<List<JobRecord>> ReadAsync(string key)

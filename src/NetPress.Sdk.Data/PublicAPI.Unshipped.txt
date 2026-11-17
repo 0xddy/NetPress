@@ -1,6 +1,7 @@
 #nullable enable
 NetPress.Data.IPluginDatabase
 NetPress.Data.IPluginDatabase.Configure(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder! options, string! pluginId, System.Reflection.Assembly! migrationsAssembly) -> void
+NetPress.Data.IPluginDatabase.MigrateAsync(Microsoft.EntityFrameworkCore.DbContext! database, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 NetPress.Data.PluginColumnTypes
 NetPress.Data.PluginDbContext.ApplyConventions(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
 NetPress.Data.PluginDbContext.PluginId.get -> string!
@@ -17,6 +18,7 @@ NetPress.Data.PluginDbContextOptionsExtension.PluginId.get -> string!
 NetPress.Data.PluginDbContextOptionsExtension.Validate(Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptions! options) -> void
 NetPress.Data.PluginDbContextServiceCollectionExtensions
 const NetPress.Data.PluginColumnTypes.PostgreSqlProvider = "Npgsql.EntityFrameworkCore.PostgreSQL" -> string!
+const NetPress.Data.PluginColumnTypes.MySqlProvider = "MySql.EntityFrameworkCore" -> string!
 override NetPress.Data.PluginDbContext.OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
 static NetPress.Data.PluginColumnTypes.AddIdentity(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder, string! table, string! column = "id") -> void
 static NetPress.Data.PluginColumnTypes.Json(this Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder! migrationBuilder) -> string!

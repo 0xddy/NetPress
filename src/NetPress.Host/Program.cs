@@ -3,6 +3,7 @@ using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Host;
@@ -39,7 +40,9 @@ var dataDirectory = HostPaths.ResolveDataDirectory(builder.Configuration, builde
 IDatabaseProvider database = builder.Configuration["Database:Provider"]?.ToUpperInvariant() switch
 {
     "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
-    _ => new SqliteDatabaseProvider(),
+    "MYSQL" => new MySqlDatabaseProvider(),
+    null or "" or "SQLITE" => new SqliteDatabaseProvider(),
+    _ => throw new InvalidOperationException("Database:Provider 必须是 sqlite、postgresql 或 mysql。"),
 };
 var connectionString = builder.Configuration.GetConnectionString("netpress")
     ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";

@@ -19,9 +19,35 @@ public static class ContentDateFunctions
         return local.Year * 10000 + local.Month * 100 + local.Day;
     }
 
+    /// <summary>按已解析的时区偏移生成日期键，并在日期边界钳制。</summary>
+    public static int LocalDateAtOffset(DateTime utc, int offsetSeconds)
+    {
+        var local = new DateTime(Math.Clamp(utc.Ticks + offsetSeconds * TimeSpan.TicksPerSecond, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks));
+        return local.Year * 10000 + local.Month * 100 + local.Day;
+    }
+
     internal static void Configure(ModelBuilder builder, string? provider)
     {
         var function = builder.HasDbFunction(typeof(ContentDateFunctions).GetMethod(nameof(LocalDate))!).HasName("np_local_date");
+        if (provider == ModelConventions.MySqlProvider)
+        {
+            var textType = new StringTypeMapping("varchar(8)", DbType.String);
+            var dateType = new DateTimeTypeMapping("datetime(6)", DbType.DateTime);
+            var intType = new IntTypeMapping("int");
+            builder.HasDbFunction(typeof(ContentDateFunctions).GetMethod(nameof(LocalDateAtOffset))!).HasTranslation(args =>
+            {
+                // 非空输入也可能在年份边界溢出为 NULL，不能让 EF 按参数空性移除后面的 COALESCE。
+                var local = new SqlFunctionExpression("TIMESTAMPADD", [new SqlFragmentExpression("SECOND"), args[1], args[0]], true, [false, false, false], typeof(DateTime), dateType);
+                var formatted = new SqlFunctionExpression("DATE_FORMAT", [local, new SqlConstantExpression("%Y%m%d", textType)], true, [true, false], typeof(string), textType);
+                var number = new SqlUnaryExpression(ExpressionType.Convert, formatted, typeof(int), intType);
+                var minimum = new SqlConstantExpression(10101, intType);
+                var maximum = new SqlConstantExpression(99991231, intType);
+                var overflow = new CaseExpression([new CaseWhenClause(new SqlBinaryExpression(ExpressionType.LessThan, args[1], new SqlConstantExpression(0, intType), typeof(bool), new BoolTypeMapping("boolean")), minimum)], maximum);
+                var bounded = new SqlFunctionExpression("GREATEST", [number, minimum], true, [true, false], typeof(int), intType);
+                return new SqlFunctionExpression("COALESCE", [bounded, overflow], false, [false, false], typeof(int), intType);
+            });
+            return;
+        }
         if (provider != ModelConventions.PostgreSqlProvider)
             return;
         // PostgreSQL 直接使用原生时区函数，不安装数据库函数或增加持久化列。

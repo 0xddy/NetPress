@@ -457,13 +457,13 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
             // 同 WP_Comment_Query 的搜索列：名字、邮箱、网址、IP、正文
-            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, "\\")
-                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\"))
-                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, "\\"))
-                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, "\\"))
-                || EF.Functions.Like(c.Body, pattern, "\\"));
+            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, DatabaseDialect.LikeEscape)
+                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, DatabaseDialect.LikeEscape))
+                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, DatabaseDialect.LikeEscape))
+                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, DatabaseDialect.LikeEscape))
+                || EF.Functions.Like(c.Body, pattern, DatabaseDialect.LikeEscape));
         }
 
         var total = await source.CountAsync(cancellationToken);
@@ -645,9 +645,6 @@ public sealed partial class CommentStore : ICommentThreadStore, ICommentLocation
         var length = char.IsHighSurrogate(value[max - 1]) ? max - 1 : max;
         return value[..length];
     }
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     /// <summary>IP 只存哈希：以站点 UID 做盐，同一站点内可比对、跨站点不可反查。</summary>
     private async Task<string> HashIpAsync(string ip, CancellationToken cancellationToken)

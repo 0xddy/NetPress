@@ -5,6 +5,8 @@ namespace NetPress.Data.PostgreSql;
 /// <summary>PostgreSQL：一等公民。jsonb + GIN、全文检索、<c>SKIP LOCKED</c> 任务队列。</summary>
 public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
 {
+    private static readonly PostgreSqlDialect Dialect = new PostgreSqlDialect();
+
     /// <inheritdoc />
     public bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
@@ -30,6 +32,7 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
     public void Configure(DbContextOptionsBuilder options, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(options);
+        DatabaseDialect.Configure(options, Dialect);
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(PostgreSqlDatabaseProvider).Assembly.GetName().Name));
     }
 
@@ -38,6 +41,7 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(migrationsAssembly);
+        DatabaseDialect.Configure(options, Dialect);
         options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(migrationsHistoryTable).MigrationsAssembly(migrationsAssembly));
     }
 

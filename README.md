@@ -16,7 +16,7 @@
 
 ## 快速开始
 
-需要 .NET SDK 10.0.4xx（见 `global.json`）、Node 22+ 与 pnpm（仅前端）、Docker（仅 PostgreSQL 集成测试与容器镜像）。
+需要 .NET SDK 10.0.4xx（见 `global.json`）、Node 22+ 与 pnpm（前端），以及用于数据库集成测试和构建容器镜像的 Docker。
 
 ```bash
 dotnet build
@@ -141,6 +141,8 @@ dotnet run --project src/NetPress.Cli -- plugin disable netpress.seo
 dotnet run --project src/NetPress.AppHost
 ```
 
+AppHost 也接受 `Database__Provider=mysql` 和 `ConnectionStrings__netpress`，连接已运行的 MySQL 容器；设为 `sqlite` 时使用站点数据目录中的 SQLite。MySQL 容器可按下方示例使用专用数据卷。
+
 前端工作区（后台组件库 `client/npui` 构建到 `src/NetPress.UI/wwwroot`，编辑器构建到 `src/NetPress.Admin/wwwroot/editor`；产物不进 git）：
 
 ```bash
@@ -153,6 +155,27 @@ cd client && pnpm install && pnpm build
 pwsh eng/verify-template.ps1
 ```
 
+## 数据库
+
+默认使用 SQLite，也可选择 PostgreSQL 或 MySQL。MySQL 要求服务端 8.4 或更新版本，由 `NetPress.Data.MySql` 通过官方 Connector/NET 的 `MySql.EntityFrameworkCore` 10.0.12（传递依赖 `MySql.Data`）接入 .NET 10 / EF Core 10。MariaDB 尚未验证。
+
+将以下配置合并到宿主的 `appsettings.json`，或由部署环境注入 `Database__Provider` 和 `ConnectionStrings__netpress`。生产连接的 `SslMode=VerifyFull` 要求客户端信任服务器证书，且证书与 `Server` 的主机名匹配。用真实地址、用户名和密钥替换示例占位值。
+
+```json
+{
+  "Database": { "Provider": "mysql" },
+  "ConnectionStrings": {
+    "netpress": "Server=db.example.com;Database=netpress;User=netpress;Password=<由部署环境注入>;SslMode=VerifyFull"
+  }
+}
+```
+
+CLI 读取同样的配置键，也可用 `--database mysql` 选择提供者。配置连接后，从 `/setup` 或通过 `netpress install` 安装新站。MySQL 迁移独立维护，使用 InnoDB 和原生 JSON；初始迁移将专用站点库的默认字符集和排序规则设置为 `utf8mb4` / `utf8mb4_0900_bin`，后续插件表也会继承。配置更换提供者只切换数据库连接，已有数据的跨库迁移需另行安排。
+
+安装和执行迁移的账号需要目标库上的 `CREATE`、`ALTER`、`INDEX`、`TRIGGER` 等权限，具体还取决于迁移操作。宿主默认在启动时执行核心迁移，Shell 构建时执行已启用插件的自建表迁移。日常查询和写入需要站点表的 DML 权限，日期查询也会按需写入应用 TZDB 的区间元数据。
+
+更改核心模型后，从仓库根目录运行 `pwsh eng/add-migration.ps1 -Name <迁移名>`，为 PostgreSQL、SQLite 和 MySQL 各生成一套迁移文件。
+
 ## 测试
 
 测试保持独立站点和业务场景，公共运行步骤集中维护：CLI 使用 `CliTestSite`，编辑器浏览器流程使用 `E2EFlow`。收拢辅助代码时保留场景、断言和原有等待条件，不以减少测试条数代替去重。
@@ -164,6 +187,29 @@ dotnet test
 ```
 
 跑全部架构、单元、快照与集成测试。两类重的测试默认跳过，靠环境变量打开。
+
+CI 为 MySQL 测试启动独立的 `mysql:8.4` 服务，测试数据随临时运行环境清理。本地可设置 `NETPRESS_TEST_MYSQL` 使用专用测试服务器，账号须能创建和删除测试库。夹具会创建独立的 `np_test_…` 和 `np_content_…` 库并在结束时删除。MySQL 内容查询场景需要配置此变量。集成测试在未设置该变量且 Docker 可用时，会通过 Testcontainers 启动 `mysql:8.4`。
+
+使用 [Docker 开发环境](eng/dev/README.md) 时，在同一网络运行 MySQL 并使用 Docker 本地命名卷；开发期间复用容器。构建产物和测试报告仍放外置工作目录。从宿主的仓库根目录执行首次创建：
+
+```bash
+bash eng/dev/reuse.sh start
+docker volume create netpress-mysql-tests-data
+docker run -d --name netpress-mysql-tests --network netpress-tt5_default \
+  --mount type=volume,source=netpress-mysql-tests-data,target=/var/lib/mysql \
+  -e MYSQL_ROOT_PASSWORD=local-test -e 'MYSQL_ROOT_HOST=%' \
+  -e MYSQL_INITDB_SKIP_TZINFO=1 mysql:8.4
+```
+
+数据库就绪后，进入 `bash eng/dev/reuse.sh shell`，在同步后的 `/lab/work` 运行测试。下例在本地 Docker 网络上使用 `SslMode=Disabled`。
+
+```bash
+mkdir -p /tmp/netpress-tests
+TMPDIR=/tmp/netpress-tests NETPRESS_TEST_MYSQL='Server=netpress-mysql-tests;User=root;Password=local-test;SslMode=Disabled' \
+  dotnet test --report-trx --results-directory artifacts/test-results
+```
+
+上例将 SQLite 临时测试库放在容器本地目录，构建产物与测试报告仍留在外置工作目录。PostgreSQL 集成测试也接受 `NETPRESS_TEST_POSTGRES` 外部连接并创建独立测试库。开发期间已有容器用 `docker start netpress-mysql-tests` 复用。开发结束、确认此测试数据不再需要时，执行 `docker rm -f netpress-mysql-tests`，再执行 `docker volume rm netpress-mysql-tests-data`，同时清理容器及其专用卷。
 
 **端到端（`tests/NetPress.E2E.Tests`）**：用命令行装一个临时站点、真起一个宿主进程，再用 Playwright（Chromium 无头）跑后台主流程——登录、发文（区块编辑器）、审核评论、上传媒体、换主题、装插件包，并用 axe 扫仪表盘、内容列表、编辑页、媒体库、站点设置、主题设置（critical / serious 违例必须为 0）。跑之前要有两样东西：前端产物（区块编辑器与 toast 是脚本做的，先 `cd client && pnpm install && pnpm build`）和 Chromium：
 
@@ -222,7 +268,9 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 
 插件扩展插件：被依赖方把契约放在单独的程序集里并在 `plugin.json` 的 `exports` 里列出；依赖方在 csproj 里写 `<PluginReference Include="netpress.samples.events" Version="1.0.0" />`（编译期只拿契约，不复制），在清单的 `dependencies` 里声明它，运行期契约类型来自被依赖插件的加载上下文。插件包的 ID 就是插件 ID。示例：`samples/Events`（导出 `NetPress.Samples.Events.Contracts`）与 `samples/EventReminders`。
 
-插件的数据从轻到重：`ISiteSettings<T>`（设置）、内容类型与字段、`AddDocumentStore<T>`（核心表里的 `(集合, 键) → JSON`，最多三个索引字段）、`AddPluginDbContext<TContext>`（自建表，`PluginDbContext` 自动加表前缀、独立迁移历史表，迁移在 Shell 构建时拿分布式锁执行；一套迁移跑 PostgreSQL 与 SQLite，JSON / 时间戳列用 `migrationBuilder.Json() / Timestamp()`）。生命周期回调 `OnActivatedAsync`（首次带 `IsFirstActivation`）、`OnUpgradedAsync(from, to)`、`OnDeactivatingAsync`、`OnUninstallingAsync(deleteData)` 都会真的被调；`plugin disable` 遇到有插件依赖它会拒绝（`--with-dependents` 一并停用），`plugin uninstall --delete-data` 连文档、设置、激活状态一起删。
+插件可用 `ISiteSettings<T>` 存设置，用内容类型与字段存站点内容，或用 `AddDocumentStore<T>` 存 JSON 文档。使用 `AddPluginDbContext<TContext>` 自建表时，`PluginDbContext` 自动添加表前缀并使用独立迁移历史表。Shell 构建时在分布式锁内通过 `IPluginDatabase.MigrateAsync` 执行迁移，MySQL 会同步安装自建表的缓存失效触发器。跨库迁移可用 `PluginColumnTypes` 的 `Json()`、`Text()`、`Timestamp()` 和 `AddIdentity()`，在 PostgreSQL、SQLite、MySQL 上验证。
+
+生命周期回调 `OnActivatedAsync`（首次带 `IsFirstActivation`）、`OnUpgradedAsync(from, to)`、`OnDeactivatingAsync`、`OnUninstallingAsync(deleteData)` 都会真的被调；`plugin disable` 遇到有插件依赖它会拒绝（`--with-dependents` 一并停用），`plugin uninstall --delete-data` 连文档、设置、激活状态一起删。
 
 运维：`plugin updates --check` 查插件源上的新版本，`plugin update <id> [--version]` 装新包并切换（构建失败则站点不变），`plugin rollback <id>` 切回上一版本，`plugin auto-update <id> --on` 让定时检查（`Plugins:UpdateCheckInterval`）自动更新；反复出错的插件会被熔断停用（`Plugins:AutoSuspend`，更新后观察期内改为自动回滚），`plugin resume <id>` 恢复；`diagnostics` 与 `GET /api/v1/admin/diagnostics` 给出 Shell、钩子、注册表归属、加载器、故障与更新的全貌。多实例部署时安装的包存一份在数据库，其他节点自动同步；`Plugins:AllowRuntimeInstall=false` 是不可变部署，安装 / 卸载 / 更新 / 同步全部关闭。
 
@@ -231,7 +279,7 @@ dotnet run --project src/NetPress.Cli -- plugin install ./NetPress.Samples.Hello
 | 目录 | 内容 |
 | --- | --- |
 | `src/NetPress.Sdk*` | 插件 SDK：钩子键、注册表接口、清单模型、源生成器与分析器。插件只引用这里 |
-| `src/NetPress.Kernel`、`src/NetPress.Data*` | 宿主核心（Shell、钩子调度、插件加载）与数据层（EF Core，PostgreSQL / SQLite） |
+| `src/NetPress.Kernel`、`src/NetPress.Data*` | 宿主核心（Shell、钩子调度、插件加载）与数据层（EF Core，PostgreSQL / SQLite / MySQL） |
 | `src/NetPress.{Content,Routing,Theming,Blocks,Identity,Media,Jobs,Api,Admin}` | 子系统，只通过 SDK 里的接口互相交流 |
 | `src/NetPress.Host`、`src/NetPress.Cli` | 组合根：Web 宿主与命令行 |
 | `src/NetPress.Testing` | 插件测试夹具（`ShellFixture.CreateSiteAsync(new TestSiteOptions(), plugins: [...])` 起完整站点），随 SDK 发布 |

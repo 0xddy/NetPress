@@ -265,8 +265,8 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(t => EF.Functions.Like(t.Name, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(t => EF.Functions.Like(t.Name, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (query.AncestorId.HasValue || query.HideEmpty && query.IncludeEmptyAncestors)
@@ -728,9 +728,6 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     /// <summary><paramref name="candidate"/> 是否是 <paramref name="ancestor"/> 的后代（沿父链往上走）。</summary>
     private async Task<bool> IsDescendantAsync(string taxonomy, long candidate, long ancestor, CancellationToken cancellationToken)

@@ -1,25 +1,20 @@
 using System.Data.Common;
 using System.Globalization;
-using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
 using NetPress.Theming.Views;
 using NetPress.Users;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -28,16 +23,15 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 孤立回复遵守原生父桶追加且循环外链接只借祖先元数据定位()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 孤立回复遵守原生父桶追加且循环外链接只借祖先元数据定位(bool mysql)
     {
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_COMMENT_ORPHANS_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
         var capture = new Capture();
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new CaptureProvider(provider, capture), container?.GetConnectionString());
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_COMMENT_ORPHANS_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var provider = database.Provider;
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var now = factory.Fixture.Clock.GetUtcNow().UtcDateTime;
@@ -340,22 +334,6 @@ public sealed class CommentOrphansTests(ITestOutputHelper output)
         public override IEnumerable<ClaimsIdentity> Identities => Reader.Identities;
         public override System.Security.Principal.IIdentity? Identity => Reader.Identity;
         public override Claim? FindFirst(string type) => Reader.FindFirst(type);
-    }
-    private sealed class CaptureProvider(IDatabaseProvider inner, Capture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
     }
     private sealed class Capture : DbCommandInterceptor, IMaterializationInterceptor
     {

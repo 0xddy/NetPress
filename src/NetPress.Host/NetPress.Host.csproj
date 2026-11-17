@@ -16,6 +16,7 @@
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <ProjectReference Include="../NetPress.Content/NetPress.Content.csproj" />
     <ProjectReference Include="../NetPress.Routing/NetPress.Routing.csproj" />
     <ProjectReference Include="../NetPress.Theming/NetPress.Theming.csproj" />

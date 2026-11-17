@@ -16,6 +16,20 @@ jobs:
   dotnet:
     name: .NET：检查、构建、测试、打包
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: netpress-ci
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_INITDB_SKIP_TZINFO: "1"
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysql --protocol=TCP -h 127.0.0.1 -uroot -pnetpress-ci -e 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +48,9 @@ jobs:
       - name: 构建（警告即错误）
         run: dotnet build -c Release --no-restore
 
-      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite）
+      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite + MySQL）
+        env:
+          NETPRESS_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};User=root;Password=netpress-ci;SslMode=Disabled
         run: dotnet test -c Release --no-build --report-trx --results-directory artifacts/test-results
 
       - name: 打包（SDK、插件 SDK、模板、内置模块、命令行）

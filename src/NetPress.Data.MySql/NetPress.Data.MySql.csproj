@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Data.MySql</RootNamespace>
+    <Description>NetPress 的 MySQL 8.4 提供者：官方驱动、独立迁移与并发协调。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="MySql.EntityFrameworkCore" />
+  </ItemGroup>
+</Project>

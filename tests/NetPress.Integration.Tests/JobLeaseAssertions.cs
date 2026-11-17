@@ -23,7 +23,7 @@ internal static class JobLeaseAssertions
         long id;
         await using (var scope = site.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(Ct);
+            await provider.MigrateAsync(scope.ServiceProvider.GetRequiredService<NetPressDbContext>(), Ct);
             id = (await scope.ServiceProvider.GetRequiredService<IJobQueue>().EnqueueAsync("acme.lease", new LeasePayload(outcome), new JobEnqueueOptions { MaxAttempts = maxAttempts }, Ct)).Id;
         }
 

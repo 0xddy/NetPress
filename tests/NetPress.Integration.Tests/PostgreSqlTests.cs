@@ -1,24 +1,40 @@
 using NetPress.Data.PostgreSql;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>PostgreSQL（Testcontainers）：能力描述；同一个库上依次跑迁移与设置 / 站点描述读写、站点描述存储往返、内容保存查询与前台请求、插件自建表；任务租约与去重。Docker 不可用时跳过。</summary>
+/// <summary>PostgreSQL：同库迁移、设置及描述、内容、前台和插件自建表；任务租约与去重。支持外部测试服务器和 Testcontainers。</summary>
 public sealed class PostgreSqlTests : IAsyncLifetime
 {
+    private const string ExternalConnectionVariable = "NETPRESS_TEST_POSTGRES";
+    private readonly string _databaseName = $"np_test_{Guid.NewGuid():N}";
     private PostgreSqlContainer? _container;
+    private string? _admin;
+    private string? _connectionString;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
     {
-        if (!DockerProbe.IsAvailable)
+        var external = Environment.GetEnvironmentVariable(ExternalConnectionVariable);
+        if (!string.IsNullOrWhiteSpace(external))
         {
-            return;
+            var connection = new NpgsqlConnectionStringBuilder(external) { Pooling = false };
+            if (string.IsNullOrWhiteSpace(connection.Database))
+                connection.Database = "postgres";
+            var admin = connection.ConnectionString;
+            await ExecuteAsync(admin, $"CREATE DATABASE \"{_databaseName}\"", Ct);
+            _admin = admin;
+            connection.Database = _databaseName;
+            _connectionString = connection.ConnectionString;
         }
-
-        _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await _container.StartAsync(Ct);
+        else if (DockerProbe.IsAvailable)
+        {
+            _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+            await _container.StartAsync(Ct);
+            _connectionString = _container.GetConnectionString();
+        }
     }
 
     [Fact]
@@ -32,12 +48,7 @@ public sealed class PostgreSqlTests : IAsyncLifetime
         Assert.True(features.SupportsSkipLocked);
         Assert.True(features.SupportsConcurrentWriters);
 
-        if (_container is null)
-        {
-            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
-        }
-
-        var connectionString = _container.GetConnectionString();
+        var connectionString = GetConnectionString();
 
         // —— 步骤：迁移后能读写设置与站点描述（要一个空库） ——
         await DatabaseAssertions.迁移后能读写设置与站点描述(provider, connectionString, Ct);
@@ -57,32 +68,35 @@ public sealed class PostgreSqlTests : IAsyncLifetime
     [InlineData("failure", 3)]
     [InlineData("failure", 1)]
     [InlineData("cancel", 3)]
-    public async Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts)
-    {
-        if (_container is null)
-        {
-            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
-        }
-
-        await JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), outcome, maxAttempts);
-    }
+    public Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts) =>
+        JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new PostgreSqlDatabaseProvider(), GetConnectionString(), outcome, maxAttempts);
 
     [Fact]
-    public async Task 并发入队保留唯一任务并释放终态占位()
-    {
-        if (_container is null)
-        {
-            Assert.Skip("Docker 不可用，跳过 PostgreSQL 集成测试。");
-        }
+    public Task 并发入队保留唯一任务并释放终态占位() =>
+        JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new PostgreSqlDatabaseProvider(), GetConnectionString(), Ct);
 
-        await JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new PostgreSqlDatabaseProvider(), _container.GetConnectionString(), Ct);
+    private string GetConnectionString()
+    {
+        if (_connectionString is null)
+            Assert.Skip($"未设置 {ExternalConnectionVariable} 且 Docker 不可用，跳过 PostgreSQL 集成测试。");
+        return _connectionString;
     }
 
     public async ValueTask DisposeAsync()
     {
+        if (_admin is not null)
+            await ExecuteAsync(_admin, $"DROP DATABASE IF EXISTS \"{_databaseName}\"", CancellationToken.None);
         if (_container is not null)
         {
             await _container.DisposeAsync();
         }
+    }
+
+    private static async Task ExecuteAsync(string connectionString, string sql, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }

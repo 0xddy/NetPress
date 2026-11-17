@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
@@ -97,7 +96,7 @@ public sealed partial class ShellFixture
         {
             await using (var migrating = data.CreateAsyncScope())
             {
-                await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+                await provider.MigrateAsync(migrating.ServiceProvider.GetRequiredService<NetPressDbContext>(), cancellationToken);
             }
 
             // 站点行：有它才算装好了（安装向导只在没有它的时候出现）

@@ -21,6 +21,8 @@ public static class SharedAssemblies
         "Microsoft.Data.Sqlite",
         "SQLitePCLRaw.",
         "Npgsql",
+        "MySql.EntityFrameworkCore",
+        "MySql.Data",
         "Fluid",
         "NuGet.Versioning",
         "System.",

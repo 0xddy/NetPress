@@ -2,39 +2,33 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq.Expressions;
-using System.Reflection;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Posts;
 using NetPress.Users;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>同站验证祖先路径、过滤断层、异常父链、查询形状与身份缓存；PostgreSQL 显式开启。</summary>
+/// <summary>同站验证祖先路径、过滤断层、异常父链、查询形状与身份缓存；默认 SQLite，可显式开启 PostgreSQL 或 MySQL。</summary>
 public sealed class ContentAncestryTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 祖先投影保留查询边界并以固定次数读取有界父链()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 祖先投影保留查询边界并以固定次数读取有界父链(bool mysql)
     {
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_ANCESTRY_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
         var capture = new AncestrySqlCapture();
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new AncestryProvider(provider, capture), container?.GetConnectionString());
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_ANCESTRY_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var provider = database.Provider;
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ContentAncestryFilterPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var noiseCount = int.TryParse(Environment.GetEnvironmentVariable("NETPRESS_ANCESTRY_ROWS"), CultureInfo.InvariantCulture, out var requested) ? requested : 2000;
@@ -268,7 +262,7 @@ public sealed class ContentAncestryTests(ITestOutputHelper output)
                 await using var scope = site.CreateScope();
                 var store = Assert.IsAssignableFrom<IContentAncestryStore>(scope.ServiceProvider.GetRequiredService<IContentStore>());
                 var result = await store.QueryAncestorsAsync(id, query, Ct);
-                var commands = capture.Commands.Where(static sql => Regex.IsMatch(sql, "\\b(?:FROM|JOIN)\\s+\"?contents\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToArray();
+                var commands = capture.Commands.Where(static sql => Regex.IsMatch(sql, """\b(?:FROM|JOIN)\s+["`]?contents\b""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToArray();
                 Assert.Equal(expectedCommands, commands.Length);
                 Assert.All(commands, static sql => Assert.False(Regex.IsMatch(sql, @"\b(body|fields|excerpt)\b(?=[^;]*\bFROM\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), sql));
                 if (expectedCommands > 0)
@@ -324,23 +318,6 @@ public sealed class ContentAncestryTests(ITestOutputHelper output)
         Assert.Equal(complete, actual.IsComplete);
         Assert.Equal(expected.Select(static row => new ContentOutline(row.Id, row.ParentId, row.Type, row.Slug, row.Title)), actual.Items);
         Assert.InRange(actual.Items.Count, 0, 256);
-    }
-
-    private sealed class AncestryProvider(IDatabaseProvider inner, AncestrySqlCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
     }
 
     private sealed class AncestrySqlCapture : DbCommandInterceptor

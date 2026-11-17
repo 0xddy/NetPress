@@ -545,10 +545,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
-        if (pending.Length > 0)
-        {
-            await db.Database.MigrateAsync(cancellationToken);
-        }
+        await database.MigrateAsync(db, cancellationToken);
 
         return pending;
     }

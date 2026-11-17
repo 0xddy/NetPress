@@ -1,36 +1,38 @@
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
-using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Posts;
 using NetPress.Sites;
 using NetPress.Users;
 using NodaTime;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>同站走完日期分桶、过滤、身份缓存与失效；默认 SQLite，PostgreSQL 必须显式开启。</summary>
+/// <summary>同站走完日期分桶、过滤、身份缓存与失效；默认 SQLite，可显式开启 PostgreSQL 或 MySQL。</summary>
 public sealed class ContentDateStoreTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 日期聚合保留过滤权限缓存并由数据库一次分桶()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 日期聚合保留过滤权限缓存并由数据库一次分桶(bool mysql)
     {
+        var capture = new DateSqlCapture();
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_CONTENT_DATES_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        var providerName = database.Provider.Name;
+
         using var fixture = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "wordpress-local-date.json"), Ct));
         var reference = fixture.RootElement;
         output.WriteLine($"应用时区={SiteTime.Version} PHP={reference.GetProperty("phpVersion").GetString()} PHP时区={reference.GetProperty("timeZoneVersion").GetString()}");
@@ -51,13 +53,6 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
         Assert.Equal("UTC", SiteTime.ZoneId("unknown/time-zone"));
         Assert.Equal(SiteTime.LocalClock(new DateTimeOffset(Utc("1985-12-31T18:29:59Z")), "Asia/Kathmandu"),
             SiteTime.LocalClock(new DateTimeOffset(Utc("1985-12-31T18:29:59Z")), "Nepal Standard Time"));
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_CONTENT_DATES_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
-        var capture = new DateSqlCapture();
-        IDatabaseProvider inner = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new DateProvider(inner, capture), container?.GetConnectionString());
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(ContentDateFilterPlugin)], cancellationToken: Ct);
         var rows = int.TryParse(Environment.GetEnvironmentVariable("NETPRESS_CONTENT_DATES_ROWS"), CultureInfo.InvariantCulture, out var requested) ? requested : 2000;
         Assert.InRange(rows, 100, 1_000_000);
@@ -137,13 +132,20 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
                 site.Services.GetRequiredService<SiteSnapshotProvider>().Refresh();
                 Assert.Equal(zoneId, site.Shell.Services.GetRequiredService<ISiteInfo>().Current.TimeZone);
                 zone = DateTimeZoneProviders.Tzdb[SiteTime.ZoneId(zoneId)];
+                if (mysql)
+                {
+                    // 首次使用每个时区时准备 TZDB 区间；下方统计稳定查询的 SQL 和时延。
+                    await using var warmup = site.CreateScope();
+                    var store = Assert.IsAssignableFrom<IContentDateStore>(warmup.ServiceProvider.GetRequiredService<IContentStore>());
+                    await store.QueryDateCountsAsync(all, ContentDateUnit.Day, Ct);
+                }
                 foreach (var unit in Enum.GetValues<ContentDateUnit>())
                 {
                     var watch = Stopwatch.StartNew();
                     var actual = await ReadAsync(all, unit);
                     watch.Stop();
                     AssertBuckets(records.Where(Visible), unit, actual);
-                    output.WriteLine($"{inner.Name} zone={zoneId} unit={unit} rows={rows} buckets={actual.Count} elapsed={watch.Elapsed.TotalMilliseconds:F2}ms SQL=单条GROUP BY，无正文");
+                    output.WriteLine($"{providerName} zone={zoneId} unit={unit} rows={rows} buckets={actual.Count} elapsed={watch.Elapsed.TotalMilliseconds:F2}ms SQL=单条GROUP BY，无正文");
                     var zoneCached = await ReadAsync(all with { NoCache = false }, unit);
                     Assert.Equal(actual, zoneCached);
                     Assert.Same(zoneCached, await ReadAsync(all with { NoCache = false }, unit, expectSql: false));
@@ -177,7 +179,7 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
                 {
                     Assert.Empty(await ReadAsync(invalid, ContentDateUnit.Day));
                 }
-                output.WriteLine($"{inner.Name} zone={zoneId} 日期过滤=年/月/日边界、创建回退及无效日期已核对");
+                output.WriteLine($"{providerName} zone={zoneId} 日期过滤=年/月/日边界、创建回退及无效日期已核对");
             }
 
             // 状态、私密作者、作者与术语组合必须与正常行管线相交。
@@ -250,9 +252,18 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
                 if (expectSql)
                 {
                     var sql = Assert.Single(groups);
-                    Assert.DoesNotContain("LIMIT", sql, StringComparison.OrdinalIgnoreCase);
-                    Assert.DoesNotContain("OFFSET", sql, StringComparison.OrdinalIgnoreCase);
-                    Assert.Contains(postgres ? "timezone" : "np_local_date", sql, StringComparison.OrdinalIgnoreCase);
+                    Assert.False(Regex.IsMatch(sql, @"\b(LIMIT|OFFSET)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), sql);
+                    if (mysql)
+                    {
+                        Assert.Contains("TIMESTAMPADD", sql, StringComparison.OrdinalIgnoreCase);
+                        Assert.Contains("DATE_FORMAT", sql, StringComparison.OrdinalIgnoreCase);
+                        Assert.Contains("__netpress_time_zone_intervals", sql, StringComparison.OrdinalIgnoreCase);
+                        Assert.DoesNotContain(capture.Commands, command => command != sql && command.Contains("__netpress_time_zone_intervals", StringComparison.OrdinalIgnoreCase));
+                    }
+                    else
+                    {
+                        Assert.Contains(providerName == "postgresql" ? "timezone" : "np_local_date", sql, StringComparison.OrdinalIgnoreCase);
+                    }
                 }
                 else
                 {
@@ -260,7 +271,7 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
                 }
                 Assert.All(capture.Commands, static sql => Assert.False(Regex.IsMatch(sql, @"\bbody\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), sql));
                 // 术语解析可先读 term；内容表始终只执行一次聚合，桶数不影响命令数。
-                Assert.Equal(expectSql ? 1 : 0, capture.Commands.Count(static sql => Regex.IsMatch(sql, "\\bFROM\\s+\"?contents\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)));
+                Assert.Equal(expectSql ? 1 : 0, capture.Commands.Count(static sql => Regex.IsMatch(sql, """\bFROM\s+["`]?contents\b""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)));
                 return result;
             }
             finally { capture.Active = false; }
@@ -292,23 +303,6 @@ public sealed class ContentDateStoreTests(ITestOutputHelper output)
 
     private static bool Visible(ContentRecord row) => row.Title != "blocked";
     private static DateTime Utc(string value) => DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
-
-    private sealed class DateProvider(IDatabaseProvider inner, DateSqlCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
-    }
 
     private sealed class DateSqlCapture : DbCommandInterceptor
     {

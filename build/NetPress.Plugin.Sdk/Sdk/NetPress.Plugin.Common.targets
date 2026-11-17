@@ -41,6 +41,8 @@
     <NetPressSharedAssemblyPrefix Include="Microsoft.Data.Sqlite" />
     <NetPressSharedAssemblyPrefix Include="SQLitePCLRaw." />
     <NetPressSharedAssemblyPrefix Include="Npgsql" />
+    <NetPressSharedAssemblyPrefix Include="MySql.EntityFrameworkCore" />
+    <NetPressSharedAssemblyPrefix Include="MySql.Data" />
     <NetPressSharedAssemblyPrefix Include="Fluid" />
     <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
     <NetPressSharedAssemblyPrefix Include="System." />

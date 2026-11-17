@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Globalization;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -8,13 +7,10 @@ using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Data;
-using NetPress.Data.PostgreSql;
-using NetPress.Data.Sqlite;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -22,7 +18,6 @@ using NetPress.Sites;
 using NetPress.Transfer;
 using NetPress.Transfer.Html;
 using NetPress.Users;
-using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -31,9 +26,15 @@ public sealed class ArchiveCalendarTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task 原生周归档按站点日期筛选且日历和归档只统计已发文章()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 原生周归档按站点日期筛选且日历和归档只统计已发文章(bool mysql)
     {
+        var capture = new SqlCapture();
+        await using var database = await ContentQueryDatabase.CreateAsync(mysql, "NETPRESS_ARCHIVE_CALENDAR_POSTGRES", capture, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+
         using var fixture = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "wordpress-week-number.json"), Ct));
         var samples = fixture.RootElement.GetProperty("cases").EnumerateArray().ToArray();
         Assert.Equal(161, samples.Length);
@@ -52,13 +53,6 @@ public sealed class ArchiveCalendarTests
         Assert.DoesNotContain(new DateOnly(2025, 6, 1), split);
         Assert.Equal(split.Order(), split);
 
-        var postgres = Environment.GetEnvironmentVariable("NETPRESS_ARCHIVE_CALENDAR_POSTGRES") == "1";
-        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
-        if (container is not null)
-            await container.StartAsync(Ct);
-        var capture = new SqlCapture();
-        IDatabaseProvider provider = postgres ? new PostgreSqlDatabaseProvider() : new SqliteDatabaseProvider();
-        await using var factory = new SiteFactory(new ArchiveProvider(provider, capture), container?.GetConnectionString());
         factory.Fixture.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
         await using var scope = site.CreateScope();
@@ -354,23 +348,6 @@ public sealed class ArchiveCalendarTests
 
     private static DateOnly LocalDate(DateTimeOffset at, string zone) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
     private static IHtmlDocument Parse(string html) => new HtmlParser().ParseDocument(html);
-
-    private sealed class ArchiveProvider(IDatabaseProvider inner, SqlCapture capture) : IDatabaseProvider
-    {
-        public string Name => inner.Name;
-        public IDatabaseFeatures Features => inner.Features;
-        public void Configure(DbContextOptionsBuilder options, string connectionString)
-        {
-            inner.Configure(options, connectionString);
-            options.AddInterceptors(capture);
-        }
-        public void Configure(DbContextOptionsBuilder options, string connectionString, string migrationsHistoryTable, Assembly migrationsAssembly)
-        {
-            inner.Configure(options, connectionString, migrationsHistoryTable, migrationsAssembly);
-            options.AddInterceptors(capture);
-        }
-        public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => inner.CreateLock(connectionString);
-    }
 
     private sealed class SqlCapture : DbCommandInterceptor
     {

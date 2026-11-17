@@ -19,6 +19,7 @@
     <Project Path="src/NetPress.Data/NetPress.Data.csproj" />
     <Project Path="src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <Project Path="src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <Project Path="src/NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <Project Path="src/NetPress.Content/NetPress.Content.csproj" />
     <Project Path="src/NetPress.Routing/NetPress.Routing.csproj" />
     <Project Path="src/NetPress.Theming/NetPress.Theming.csproj" />

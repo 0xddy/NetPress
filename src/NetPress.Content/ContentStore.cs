@@ -673,8 +673,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
         else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, DatabaseDialect.LikeEscape) || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, DatabaseDialect.LikeEscape)));
         }
 
         if (query.PublishedBefore is { } publishedBefore)
@@ -1496,9 +1496,6 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
-
     /// <summary>字段过滤翻译成索引表的子查询：存在一行（字段名相同、值满足比较）；「不等于」是不存在相等的行。</summary>
     [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
     private Expression<Func<IContentRow, bool>> FieldPredicate(IReadOnlyList<string> types, FieldFilter filter)
@@ -1524,14 +1521,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 var value = filter.Value;
                 var pattern = filter.Op switch
                 {
-                    FieldOp.Contains => "%" + EscapeLike(value) + "%",
-                    FieldOp.StartsWith => EscapeLike(value) + "%",
+                    FieldOp.Contains => "%" + DatabaseDialect.EscapeLike(value) + "%",
+                    FieldOp.StartsWith => DatabaseDialect.EscapeLike(value) + "%",
                     _ => "",
                 };
                 matches = filter.Op switch
                 {
                     FieldOp.Equal or FieldOp.NotEqual => i => i.ValueText == value,
-                    FieldOp.Contains or FieldOp.StartsWith => i => i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\"),
+                    FieldOp.Contains or FieldOp.StartsWith => i => i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, DatabaseDialect.LikeEscape),
                     FieldOp.Greater => i => string.Compare(i.ValueText, value) > 0,
                     FieldOp.GreaterOrEqual => i => string.Compare(i.ValueText, value) >= 0,
                     FieldOp.Less => i => string.Compare(i.ValueText, value) < 0,
