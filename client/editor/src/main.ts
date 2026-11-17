@@ -12,8 +12,6 @@ import type { BlockDefinition } from "./schema/definitions";
 import { loadCatalog } from "./schema/load";
 import { createBindingModules } from "./plugins/binding-modules";
 import { loadPalette } from "./inspector/palette";
-import { ColorPicker } from "./inspector/colors/ColorPicker";
-import type { ColorPickerProps } from "./inspector/colors/types";
 import { createPreviewClient } from "@netpress/editor-sdk";
 import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
 import type { PluginSupport } from "./canvas/views";
@@ -30,11 +28,7 @@ import { mountApp } from "./app/mount";
 
 export type { MountContext } from "./context";
 
-/** 在主题样式弹层复用编辑器的纯色取色器。 */
-export function mountStyleColorPicker(element: HTMLElement, props: ColorPickerProps): () => void {
-  render(h(ColorPicker, props), element);
-  return () => render(null, element);
-}
+export { mountStyleColorPicker } from "./style-color-picker";
 
 function readTree(textarea: HTMLTextAreaElement | null): BlockTree | null {
   if (!textarea || !textarea.value.trim()) return null;

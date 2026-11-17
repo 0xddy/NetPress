@@ -3578,11 +3578,11 @@ msgstr ""
 msgid "ColorControl.TheThemeHasNoColorPalette"
 msgstr ""
 
-#: client/editor/src/inspector/colors/ColorPicker.tsx:380
+#: client/editor/src/inspector/colors/ColorPicker.tsx:402
 msgid "ColorPicker.ColorFormat"
 msgstr ""
 
-#: client/editor/src/inspector/colors/ColorPicker.tsx:411
+#: client/editor/src/inspector/colors/ColorPicker.tsx:433
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockBorders.razor:129
 msgid "ColorPicker.HexColor"
 msgstr ""
@@ -19692,7 +19692,7 @@ msgid "PublishPanel.ClosePanel"
 msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:239
-#: client/editor/src/inspector/colors/ColorPicker.tsx:292
+#: client/editor/src/inspector/colors/ColorPicker.tsx:314
 #: client/npui/src/behaviors/account.ts:237
 #: client/npui/src/behaviors/media-library.ts:1260
 #: client/npui/src/behaviors/media-picker.ts:585
@@ -19703,7 +19703,7 @@ msgid "PublishPanel.Copied"
 msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:239
-#: client/editor/src/inspector/colors/ColorPicker.tsx:292
+#: client/editor/src/inspector/colors/ColorPicker.tsx:314
 #: client/editor/src/list-view/ListView.tsx:989
 #: client/editor/src/toolbar/BlockToolbar.tsx:387
 #: client/editor/src/toolbar/BlockTools.tsx:394

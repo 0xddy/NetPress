@@ -24,6 +24,9 @@ public static class AdminImportMap
     /// <summary>编辑器模块的说明符：内容编辑页的挂载点用它做 <c>data-np-module</c>，经 import map 解析。</summary>
     public const string EditorSpecifier = "@netpress/editor";
 
+    /// <summary>站点全局样式中的独立纯色取色器。</summary>
+    public const string StyleColorPickerSpecifier = "@netpress/editor/style-color-picker";
+
     /// <summary>修订对比页的模块（import map 里的说明符）。</summary>
     public const string RevisionsSpecifier = "@netpress/editor/revisions";
 
@@ -35,6 +38,9 @@ public static class AdminImportMap
 
     /// <summary>编辑器样式表（内容编辑页的挂载点用它做 <c>data-np-style</c>）。</summary>
     public static string EditorStyle { get; } = EditorBase + "editor.css?v=" + Version;
+
+    /// <summary>纯色取色器的样式表。</summary>
+    public static string StyleColorPickerStyle { get; } = EditorBase + "style-color-picker.css?v=" + Version;
 
     /// <summary>修订对比页的样式表。</summary>
     public static string RevisionsStyle { get; } = EditorBase + "revisions.css?v=" + Version;
@@ -80,7 +86,8 @@ public static class AdminImportMap
         }
 
         entries.Add(new("@netpress/editor-sdk", EditorBase + "editor-sdk.js?v=" + Version));
-        entries.Add(new("@netpress/editor", EditorBase + "editor.js?v=" + Version));
+        entries.Add(new(EditorSpecifier, EditorBase + "editor.js?v=" + Version));
+        entries.Add(new(StyleColorPickerSpecifier, EditorBase + "style-color-picker.js?v=" + Version));
         entries.Add(new(RevisionsSpecifier, EditorBase + "revisions.js?v=" + Version));
         entries.Add(new(ClassicSpecifier, EditorBase + "classic.js?v=" + Version));
 

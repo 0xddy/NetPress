@@ -129,19 +129,31 @@ interface ChannelInputProps {
   value: number;
   max: number;
   onChange: (value: number) => void;
+  onInteraction: (active: boolean) => void;
 }
 
-function ChannelInput({ label, abbreviation, value, max, onChange }: ChannelInputProps) {
+function ChannelInput({ label, abbreviation, value, max, onChange, onInteraction }: ChannelInputProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const drag = useRef<{ id: number; y: number; value: number; active: boolean } | null>(null);
+  const rangePointer = useRef<number | null>(null);
   useLayoutEffect(() => setDraft(null), [value]);
   const commit = (text: string) => {
     const next = text === "" ? 0 : Number.parseInt(text, 10);
     if (Number.isFinite(next)) onChange(clamp(next, max));
   };
   const finish = (event: TargetedPointerEvent<HTMLInputElement>) => {
-    if (drag.current?.id !== event.pointerId) return;
+    const current = drag.current;
+    if (current?.id !== event.pointerId) return;
     drag.current = null;
+    if (current.active) onInteraction(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const finishRange = (event: TargetedPointerEvent<HTMLInputElement>) => {
+    if (rangePointer.current !== event.pointerId) return;
+    rangePointer.current = null;
+    onInteraction(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -187,6 +199,7 @@ function ChannelInput({ label, abbreviation, value, max, onChange }: ChannelInpu
             if (!start.active) {
               if (Math.abs(distance) < 10) return;
               start.active = true;
+              onInteraction(true);
               distance -= Math.sign(distance) * 10;
             }
             event.preventDefault();
@@ -212,6 +225,15 @@ function ChannelInput({ label, abbreviation, value, max, onChange }: ChannelInpu
         step={1}
         value={value}
         style={{ "--npe-color-picker-progress": `${(value / max) * 100}%` }}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || event.isPrimary === false || rangePointer.current !== null) return;
+          rangePointer.current = event.pointerId;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          onInteraction(true);
+        }}
+        onPointerUp={finishRange}
+        onPointerCancel={finishRange}
+        onLostPointerCapture={finishRange}
         onInput={(event) => {
           setDraft(null);
           onChange(Number(event.currentTarget.value));
@@ -441,6 +463,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
                       abbreviation={abbreviation}
                       value={rgb[channel]}
                       max={255}
+                      onInteraction={onInteraction}
                       onChange={(next) =>
                         changeColor(colord({ ...current.current.color.toRgb(), [channel]: next }))
                       }
@@ -459,6 +482,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
                       abbreviation={abbreviation}
                       value={Math.round(hsla[channel])}
                       max={channel === "h" ? 359 : 100}
+                      onInteraction={onInteraction}
                       onChange={(next) => changeHsla({ [channel]: next })}
                     />
                   ))}
@@ -467,6 +491,7 @@ export function ColorPicker({ value, onChange, onPointerInteraction }: ColorPick
                 abbreviation="A"
                 value={Math.trunc(hsla.a * 100)}
                 max={100}
+                onInteraction={onInteraction}
                 onChange={(next) => changeAlpha(next / 100)}
               />
             </>

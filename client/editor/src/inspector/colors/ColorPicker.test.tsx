@@ -7,11 +7,12 @@ it("纯色编辑从空值到透明色，支持格式、潜在色相、捕获拖�
   const host = document.createElement("div");
   document.body.append(host);
   const change = vi.fn();
+  const interactions = vi.fn();
   const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
   const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
   const show = async (value?: string) => {
-    await act(() => render(<ColorPicker value={value} onChange={change} />, host));
+    await act(() => render(<ColorPicker value={value} onChange={change} onPointerInteraction={interactions} />, host));
   };
   const field = (label: string) =>
     host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]:not([type="range"])`)!;
@@ -104,6 +105,12 @@ it("纯色编辑从空值到透明色，支持格式、潜在色相、捕获拖�
       redRange.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(field("Red").value).toBe("64");
+    redRange.setPointerCapture = vi.fn();
+    redRange.hasPointerCapture = () => false;
+    await pointer(redRange, "pointerdown", 0, 0);
+    await pointer(redRange, "pointercancel", 0, 0);
+    await pointer(redRange, "lostpointercapture", 0, 0);
+    expect(interactions.mock.calls).toEqual([[true], [false]]);
     expect(await paste("rebeccapurple")).toBe(true);
     expect(host.querySelector("select")!.value).toBe("rgb");
     expect(change).toHaveBeenLastCalledWith("#663399");
