@@ -122,9 +122,14 @@ public sealed class ShellSwitchTests
         var winner = ShellSwitch.ApplyAsync(site.ShellHost, blocked, next with { Version = version, Theme = "winner" }, Ct);
         await entered.Task.WaitAsync(Ct);
         var loser = ShellSwitch.ApplyAsync(site.ShellHost, site.Store, next with { Version = version, Theme = "loser" }, Ct);
+        var broken = ShellSwitch.ApplyAsync(site.ShellHost, site.Store,
+            next with { Version = version, Plugins = [new PluginRef("acme.nope", SemanticVersion.Parse("1.0.0"))] }, Ct);
         release.SetResult();
         Assert.True((await winner).Succeeded);
         Assert.Equal(ShellChangeKind.Conflict, (await loser).Kind);
+        var failed = await broken;
+        Assert.Equal(ShellChangeKind.BuildFailed, failed.Kind);
+        Assert.Equal(version, failed.Version);
         Assert.Equal("winner", site.Shell.Descriptor.Theme);
         Assert.Equal("winner", site.Store.Current!.Theme);
         Assert.Equal(2, changes);

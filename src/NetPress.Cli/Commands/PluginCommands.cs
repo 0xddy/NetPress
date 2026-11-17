@@ -177,7 +177,6 @@ internal static class PluginCommands
         var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
         if (!await runtime.ApplyAsync(next, cancellationToken))
         {
-            await runtime.Error.WriteLineAsync("站点描述未改动。");
             return CliApp.Failed;
         }
 
@@ -254,7 +253,6 @@ internal static class ThemeCommands
         var next = resolution.Next;
         if (!await runtime.ApplyAsync(next, cancellationToken))
         {
-            await runtime.Error.WriteLineAsync("站点描述未改动。");
             return CliApp.Failed;
         }
 

@@ -15,7 +15,7 @@ public static class ShellSwitch
     /// <param name="next">新描述（版本号已是当前 + 1）。</param>
     /// <param name="cancellationToken">取消构建；开始持久化后的保存与发布不受它影响。</param>
     /// <returns>
-    /// <see cref="ShellChangeKind.Applied"/>（<see cref="ShellChangeResult.Descriptor"/> 为 <paramref name="next"/>）、
+    /// <see cref="ShellChangeKind.Applied"/>（<see cref="ShellChangeResult.Descriptor"/> 为实际生效的描述）、
     /// <see cref="ShellChangeKind.BuildFailed"/>（版本为仍在服务的描述版本，带步骤与插件）、
     /// <see cref="ShellChangeKind.Conflict"/>（<see cref="ShellChangeResult.Descriptor"/> 为本节点最终生效的描述）。
     /// </returns>
@@ -23,7 +23,6 @@ public static class ShellSwitch
     {
         ArgumentNullException.ThrowIfNull(shells);
         ArgumentNullException.ThrowIfNull(next);
-        var serving = shells.IsReady ? shells.Current.Descriptor.Version : next.Version - 1;
         ShellReloadResult result;
         try
         {
@@ -36,6 +35,7 @@ public static class ShellSwitch
         if (!result.Succeeded)
         {
             var error = result.Error!;
+            var serving = shells.IsReady ? shells.Current.Descriptor.Version : next.Version - 1;
             return new ShellChangeResult(ShellChangeKind.BuildFailed, serving, error.Message, error.Step.ToString(), error.PluginId);
         }
 

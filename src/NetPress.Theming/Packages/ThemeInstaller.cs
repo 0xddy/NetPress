@@ -688,7 +688,7 @@ public sealed class ThemeInstaller(
         ShellChangeResult? change = null;
         if (inChain && !request.FromStore && shells.IsReady)
         {
-            var rebuilt = await RebuildAsync(id, findings, cancellationToken);
+            var rebuilt = await RebuildAsync(id, target, findings, cancellationToken);
             change = rebuilt.Change;
             if (rebuilt.Failure is { } failure)
             {
@@ -830,9 +830,9 @@ public sealed class ThemeInstaller(
     /// <summary>
     /// 新版本换上后重建 Shell：按当前描述核对主题链（父主题缺失或成环就不建，算失败），描述版本 + 1，插件不动。
     /// 新版本要的插件没启用只给警告、不替它启用：装主题、更新主题只要 <c>site:plugins</c> 之外的权限，随主题启用插件留给启用主题（<see cref="ShellChanges"/>）。
-    /// 构建失败返回失败的发现；保存冲突算成功（本节点已按存储里的描述重建，用的也是新文件）。
+    /// 构建失败返回失败的发现；保存冲突后仍在使用旧主题目录时同样失败，回滚主题文件。
     /// </summary>
-    private async Task<(ShellChangeResult? Change, PluginAuditFinding? Failure, ThemeShellLease? Lease)> RebuildAsync(string themeId, List<PluginAuditFinding> findings, CancellationToken cancellationToken)
+    private async Task<(ShellChangeResult? Change, PluginAuditFinding? Failure, ThemeShellLease? Lease)> RebuildAsync(string themeId, string target, List<PluginAuditFinding> findings, CancellationToken cancellationToken)
     {
         var current = shells.Current.Descriptor;
         var next = current with { Version = current.Version + 1 };
@@ -860,6 +860,11 @@ public sealed class ThemeInstaller(
         if (change.Kind == ShellChangeKind.BuildFailed)
         {
             return (change, new PluginAuditFinding(PluginAuditSeverity.Error, "build-failed", $"主题升级失败。主题 {themeId} 的新版本让 Shell 构建失败（{change.Step}）：{change.Message}"), null);
+        }
+        if (change.Kind == ShellChangeKind.Conflict && shells.Current.Registries.Get<ThemeExtensionRegistry>().Chain
+                .Any(theme => theme.Id == themeId && !string.Equals(theme.Directory, target, StringComparison.Ordinal)))
+        {
+            return (change, new PluginAuditFinding(PluginAuditSeverity.Error, "conflict", $"主题升级失败。站点描述发生冲突，当前 Shell 尚未换上新主题：{change.Message}"), null);
         }
 
         return (change, null, lease);
