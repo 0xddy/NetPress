@@ -4,7 +4,7 @@
  * （还没分类时）「建议：指派一个分类」，底下「总是显示发布前检查。」；
  * 「发布之后」——「{标题} 现已上线。」、文章地址加「复制」、「查看文章」「添加新文章」。
  */
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { isFuture, publish } from "../actions";
 import { Button } from "../components/Button";
@@ -40,18 +40,108 @@ export function absoluteUrl(siteUrl: string, url: string | null): string | null 
 
 /** 发布面板。 */
 export function PublishPanel() {
-  const ui = useUi(useApp().ui);
-  return ui.publishPanel === "save" ? (
-    <SiteChangesPanel />
-  ) : ui.publishPanel === "post" ? (
-    <PostPublish />
-  ) : (
-    <PrePublish />
+  const { publishPanel } = useUi(useApp().ui);
+  if (publishPanel === null) return null;
+  return publishPanel === "save" ? <SiteChangesPanel /> : <PublicationSteps step={publishPanel} />;
+}
+
+/** 当前步骤内可按 Tab 到达的控件。 */
+function tabStops(panel: HTMLDivElement) {
+  return [
+    ...panel.querySelectorAll<HTMLElement>(
+      "button, a[href], input:not([type=hidden]), select, textarea, [tabindex]",
+    ),
+  ].filter(
+    (element) =>
+      element.tabIndex >= 0 &&
+      !element.matches(':disabled, input[type="radio"]:not(:checked)') &&
+      !element.closest("[inert], [hidden]") &&
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility === "visible",
+  );
+}
+
+/** 发布前后使用同一个容器，以保留打开面板前的焦点。 */
+function PublicationSteps({ step }: { readonly step: "pre" | "post" }) {
+  const app = useApp();
+  const panel = useRef<HTMLDivElement>(null);
+  const close = () => app.ui.set({ publishPanel: null });
+
+  useLayoutEffect(() => {
+    const current = panel.current!;
+    const doc = current.ownerDocument;
+    const scope = current.closest(".npe-app");
+    const active = doc.activeElement;
+    const opener =
+      active instanceof HTMLElement && active.closest(".npe-app") === scope && !current.contains(active)
+        ? active
+        : null;
+    return () => {
+      // 紧凑布局在这次渲染结束后才解除顶栏的 inert。
+      queueMicrotask(() => {
+        if (
+          current.isConnected ||
+          !scope?.isConnected ||
+          scope.closest("[inert]") ||
+          app.ui.get().publishPanel !== null
+        ) {
+          return;
+        }
+        const focused = doc.activeElement;
+        if (focused && focused !== doc.body && focused !== doc.documentElement) return;
+        if (opener?.isConnected && opener.closest(".npe-app") === scope && !opener.closest("[inert]")) {
+          opener.focus({ preventScroll: true });
+          if (doc.activeElement === opener) return;
+        }
+        scope
+          .querySelector<HTMLElement>(":scope > .npe-app__header:not([inert]) .npe-header__publish")
+          ?.focus({ preventScroll: true });
+      });
+    };
+  }, [app.ui]);
+
+  useLayoutEffect(() => {
+    const current = panel.current!;
+    const first =
+      current.querySelector<HTMLElement>(
+        ".npe-publish-panel__header button:not(:disabled, [aria-disabled=true])",
+      ) ?? tabStops(current).find((element) => !element.matches("[aria-disabled=true]"));
+    (first ?? current).focus({ preventScroll: true });
+  }, [step]);
+
+  return (
+    <div
+      class={`npe-publish-panel is-${step}`}
+      ref={panel}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.isComposing) return;
+        if (event.key === "Escape" && app.post.get().saving === null) {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+          return;
+        }
+        if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+        const current = event.currentTarget;
+        if (!current.closest(".npe-app")?.querySelector(":scope > .npe-app__header[inert]")) return;
+        // WebKit 的默认 Tab 顺序可能跳过按钮和链接。
+        event.preventDefault();
+        const stops = tabStops(current);
+        const index = stops.findIndex((element) => element === current.ownerDocument.activeElement);
+        const next = event.shiftKey
+          ? (stops[index - 1] ?? stops.at(-1))
+          : (stops[index + 1] ?? stops[0]);
+        (next ?? current).focus();
+      }}
+    >
+      {step === "post" ? <PostPublish onClose={close} /> : <PrePublish onClose={close} />}
+    </div>
   );
 }
 
 /** 「{标题} 现已上线。」 */
-function PostPublish() {
+function PostPublish({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const post = usePost(app.post);
   const record = post.record;
@@ -61,13 +151,40 @@ function PostPublish() {
   // 地址做成完整的（REST 给的是路径）并把 %xx 解回来，复制的也是这一份（同 WP 的 safeDecodeURIComponent）
   const link = absoluteUrl(app.data.site.url, record.url);
   const [copied, setCopied] = useState(false);
+  const address = useRef<HTMLDivElement>(null);
+  const attempt = useRef(0);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = () => {
+  useLayoutEffect(() => {
+    setCopied(false);
+    return () => {
+      attempt.current++;
+      window.clearTimeout(timer.current);
+    };
+  }, [link]);
+
+  const copy = async () => {
     if (!link) return;
-    void navigator.clipboard?.writeText(link);
-    setCopied(true);
+    const current = ++attempt.current;
     window.clearTimeout(timer.current);
+    setCopied(false);
+    let written = false;
+    try {
+      const clipboard = navigator.clipboard;
+      if (clipboard?.writeText) {
+        await clipboard.writeText(link);
+        written = true;
+      }
+    } catch {
+      // 浏览器拒绝访问时仍可手工复制。
+    }
+    if (current !== attempt.current || app.ui.get().publishPanel !== "post") return;
+    if (!written) {
+      const input = address.current?.querySelector("input");
+      input?.focus();
+      input?.select();
+      return;
+    }
+    setCopied(true);
     timer.current = window.setTimeout(() => setCopied(false), 4000);
   };
   // translators: {0} 是文章标题链接，{1} 是计划上线时间。
@@ -79,7 +196,7 @@ function PostPublish() {
       )
     : __("PublishPanel.IsNowLive");
   return (
-    <div class="npe-publish-panel is-post">
+    <>
       <div class="npe-publish-panel__header">
         <h2 class="npe-publish-panel__header-title">
           {scheduled ? __("PublishPanel.Scheduled") : __("PublishPanel.Published")}
@@ -88,7 +205,7 @@ function PostPublish() {
           size="compact"
           icon="close-small"
           label={__("PublishPanel.ClosePanel")}
-          onClick={() => app.ui.set({ publishPanel: null })}
+          onClick={onClose}
         />
       </div>
       <div class="npe-publish-panel__published">
@@ -111,14 +228,14 @@ function PostPublish() {
           <strong>{__("PublishPanel.WhatSNext")}</strong>
         </p>
         {link && (
-          <div class="npe-publish-panel__address">
+          <div class="npe-publish-panel__address" ref={address}>
             <TextControl
               label={sprintf(__("PublishPanel.Address"), label)}
               value={link}
               readOnly
               onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
             />
-            <Button variant="secondary" onClick={copy}>
+            <Button variant="secondary" onClick={() => void copy()}>
               {copied ? __("PublishPanel.Copied") : __("PublishPanel.Copy")}
             </Button>
           </div>
@@ -135,12 +252,12 @@ function PostPublish() {
           </Button>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
 /** 「您准备好发布了吗？」 */
-function PrePublish() {
+function PrePublish({ onClose }: { readonly onClose: () => void }) {
   const app = useApp();
   const post = usePost(app.post);
   const record = app.post.current();
@@ -170,7 +287,7 @@ function PrePublish() {
     (taxonomy) => !taxonomy.hierarchical && (record.terms[taxonomy.name]?.length ?? 0) === 0,
   );
   return (
-    <div class="npe-publish-panel is-pre">
+    <>
       <div class="npe-publish-panel__header">
         <div class="npe-publish-panel__header-cancel">
           <Button
@@ -178,7 +295,7 @@ function PrePublish() {
             size="compact"
             disabled={busy}
             accessibleWhenDisabled
-            onClick={() => app.ui.set({ publishPanel: null })}
+            onClick={onClose}
           >
             {__("Common.Cancel")}
           </Button>
@@ -270,6 +387,6 @@ function PrePublish() {
           }}
         />
       </div>
-    </div>
+    </>
   );
 }

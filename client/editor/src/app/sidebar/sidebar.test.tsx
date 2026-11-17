@@ -106,6 +106,11 @@ function Actions() {
   return ui.publishPanel !== null ? <PublishPanel /> : null;
 }
 
+function FixtureHeader({ compact }: { readonly compact: boolean }) {
+  const ui = useUi(useApp().ui);
+  return <Header covered={compact && ui.publishPanel !== null} />;
+}
+
 /** 与外壳相同，仅在代码模式挂载本地 JSON 编辑状态。 */
 function CodeMode() {
   const app = useApp();
@@ -114,9 +119,11 @@ function CodeMode() {
 }
 
 async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData = data,
-  openRelatedEditor: ((url: string, trigger: HTMLElement) => void) | null = null) {
+  openRelatedEditor: ((url: string, trigger: HTMLElement) => void) | null = null,
+  compact = false) {
   const host = document.createElement("div");
   const ui = document.createElement("div");
+  ui.className = "npe-app";
   document.body.append(host, ui);
   mounts.push(host, ui);
   const canvas = createCanvas(host, {
@@ -150,7 +157,7 @@ async function setup(record: Partial<PostRecord> = {}, pageData: EditorPageData 
     render(
       <AppContext.Provider value={app}>
         <RelatedEditorContext.Provider value={openRelatedEditor}>
-          <Header />
+          <FixtureHeader compact={compact} />
           <ReviewNotice />
           <CodeMode />
           <Sidebar />
@@ -1167,6 +1174,47 @@ describe("设置栏的「文章」标签", () => {
     ]);
   });
 
+  it("窄屏发布前后保留面板和焦点，内部已处理的 Escape 不关闭面板", async () => {
+    const { app, ui } = await setup({ url: "/article/" }, data, null, true);
+    const opener = ui.querySelector<HTMLButtonElement>(".npe-header__publish")!;
+    const header = ui.querySelector(".npe-app__header")!;
+    const rects = vi
+      .spyOn(HTMLElement.prototype, "getClientRects")
+      .mockReturnValue({ length: 1 } as DOMRectList);
+    const press = (target: Element, key: string, shiftKey = false) => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+    };
+    try {
+      opener.focus();
+      await act(() => opener.click());
+      const panel = ui.querySelector(".npe-publish-panel")!;
+      const cancel = panel.querySelector<HTMLButtonElement>(".npe-publish-panel__header-cancel button")!;
+      const last = panel.querySelector<HTMLInputElement>(".npe-publish-panel__footer input")!;
+      expect(header.hasAttribute("inert")).toBe(true);
+      expect(document.activeElement).toBe(cancel);
+
+      press(cancel, "Tab", true);
+      expect(document.activeElement).toBe(last);
+      press(last, "Tab");
+      expect(document.activeElement).toBe(cancel);
+
+      cancel.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+      press(cancel, "Escape");
+      expect(app.ui.get().publishPanel).toBe("pre");
+
+      await act(() => app.ui.set({ publishPanel: "post" }));
+      expect(ui.querySelector(".npe-publish-panel")).toBe(panel);
+      const close = panel.querySelector<HTMLButtonElement>(".npe-publish-panel__header button")!;
+      expect(document.activeElement).toBe(close);
+      await act(() => press(close, "Escape"));
+      expect(app.ui.get().publishPanel).toBeNull();
+      expect(header.hasAttribute("inert")).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      rects.mockRestore();
+    }
+  });
+
   it("「发布之后」面板：标题是链接，给出地址、复制与「添加新文章」", async () => {
     // REST 给的是路径、而且是编码过的：面板上要补成完整地址并解回中文
     const { app, ui } = await setup({
@@ -1177,12 +1225,55 @@ describe("设置栏的「文章」标签", () => {
     await flush();
     expect(ui.querySelector(".npe-publish-panel__header-title")?.textContent).toBe("已发布");
     expect(ui.querySelector(".npe-publish-panel__published")?.textContent).toContain("现已上线。");
-    expect(ui.querySelector<HTMLInputElement>(".npe-publish-panel__address input")?.value).toBe(
-      "http://np.test/研究用文章/",
-    );
+    const address = ui.querySelector<HTMLInputElement>(".npe-publish-panel__address input")!;
+    expect(address.value).toBe("http://np.test/研究用文章/");
     expect(texts(ui, ".npe-publish-panel__buttons .npe-c-button")).toEqual([
       "查看文章",
       "添加新文章",
     ]);
+
+    const copy = ui.querySelector<HTMLButtonElement>(".npe-publish-panel__address button")!;
+    const copyLabel = copy.textContent;
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    let finishFirstWrite!: () => void;
+    const firstWrite = new Promise<void>((resolve) => {
+      finishFirstWrite = resolve;
+    });
+    const writeText = vi
+      .fn<(link: string) => Promise<void>>()
+      .mockReturnValueOnce(firstWrite)
+      .mockRejectedValueOnce(new Error("Clipboard permission denied"))
+      .mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const clickCopy = () => act(async () => {
+      copy.click();
+      await Promise.resolve();
+    });
+    try {
+      await clickCopy();
+      expect(copy.textContent).toBe(copyLabel);
+
+      await clickCopy();
+      expect(copy.textContent).toBe(copyLabel);
+      expect(document.activeElement).toBe(address);
+      expect(address.selectionStart).toBe(0);
+      expect(address.selectionEnd).toBe(address.value.length);
+
+      await act(() => finishFirstWrite());
+      expect(copy.textContent).toBe(copyLabel);
+
+      await clickCopy();
+      expect(writeText).toHaveBeenLastCalledWith(address.value);
+      expect(copy.textContent).not.toBe(copyLabel);
+
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+      copy.focus();
+      await clickCopy();
+      expect(copy.textContent).toBe(copyLabel);
+      expect(document.activeElement).toBe(address);
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 });

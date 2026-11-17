@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { __, sprintf, WpIcon } from "@netpress/editor-sdk";
 import { render } from "preact";
 import { act } from "preact/test-utils";
+import { splitBlock } from "prosemirror-commands";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { editedSectionId } from "../canvas/editing-mode";
 import { redo, undo } from "prosemirror-history";
@@ -310,6 +311,40 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(
       document.body.querySelector('[role="menuitemradio"][aria-checked="true"]')!.textContent,
     ).toBe("居中文字");
+  });
+
+  it("从区块工具栏立即上移，单次撤销保留刚输入的两段", async () => {
+    const { ui, canvas } = await setup((c) =>
+      c.setTree({ v: 1, blocks: [{ id: "first", type: "core/paragraph" }] }),
+    );
+    const { view } = canvas;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      view.dispatch(view.state.tr.insertText("第一段"));
+      expect(splitBlock(view.state, view.dispatch)).toBe(true);
+      view.dispatch(view.state.tr.insertText("第二段"));
+      const before = canvas.getTree();
+      const beforeSelection = view.state.selection;
+      expect(before.blocks.map((block) => block.attrs?.text)).toEqual(["第一段", "第二段"]);
+
+      await flush();
+      click(ui, "上移");
+      const moved = canvas.getTree();
+      const movedSelection = view.state.selection;
+      expect(moved.blocks).toEqual([before.blocks[1], before.blocks[0]]);
+      expect(movedSelection.$from.parent.textContent).toBe("第二段");
+
+      expect(undo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(before);
+      expect(view.state.selection.eq(beforeSelection)).toBe(true);
+      expect(redo(view.state, view.dispatch)).toBe(true);
+      expect(canvas.getTree()).toEqual(moved);
+      expect(view.state.selection.eq(movedSelection)).toBe(true);
+    } finally {
+      clock.mockRestore();
+      render(null, ui);
+      canvas.destroy();
+    }
   });
 
   it("分组：切换器、拖动把手、上移下移、文字格式、选项", async () => {

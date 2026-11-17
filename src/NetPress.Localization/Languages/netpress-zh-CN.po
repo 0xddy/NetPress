@@ -3055,7 +3055,7 @@ msgstr "退出代码编辑器"
 #. 缺少 blocks 数组
 #: client/editor/src/app/canvas/CodeEditor.tsx:25
 msgid "CodeEditor.MissingBlocksArray"
-msgstr "缺少 blocks 数组"
+msgstr "正文必须包含由有效区块组成的 blocks 数组。"
 
 #. 区块树不是合法的 JSON：{0}
 #: client/editor/src/app/canvas/CodeEditor.tsx:29

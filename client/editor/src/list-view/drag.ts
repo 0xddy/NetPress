@@ -318,14 +318,14 @@ export function moveTransaction(
   if (drop.at >= source.from && drop.at <= source.to) return null;
   if (!canDrop(state, source, drop.parentPos, drop.index)) return null;
   const content = state.doc.slice(source.from, source.to).content;
-  const tr = state.tr.delete(source.from, source.to);
+  const tr = closeHistory(state.tr.delete(source.from, source.to));
   if (drop.parentPos !== null) {
     const submenu = navigationDrop(state, source, drop.parentPos);
     if (submenu) {
       const pos = tr.mapping.map(drop.parentPos);
       tr.replaceWith(pos, pos + tr.doc.nodeAt(pos)!.nodeSize, submenu);
       const firstChild = pos + 1 + submenu.firstChild!.nodeSize;
-      return transferredSelection(closeHistory(tr), firstChild, content).setMeta("uiEvent", "drop").scrollIntoView();
+      return transferredSelection(tr, firstChild, content).setMeta("uiEvent", "drop").scrollIntoView();
     }
   }
   const at = tr.mapping.map(drop.at);

@@ -1,5 +1,6 @@
 import { options, render } from "preact";
 import { act } from "preact/test-utils";
+import { splitBlock } from "prosemirror-commands";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { enterDesignEditing, exitDesignEditing } from "../canvas/editing-mode";
 import { redo, undo } from "prosemirror-history";
@@ -1044,6 +1045,31 @@ describe("列表视图", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, inner + 1)));
     expect(labels(h)).toHaveLength(6);
     expect(selectedRow(h)).toBe("4");
+  });
+
+  it("输入两段后立即从列表菜单上移，撤销与重做保留文字和区块 ID", () => {
+    const h = mount({ v: 1, blocks: [{ id: "first", type: "core/paragraph" }] });
+    const { view } = h.canvas;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      view.dispatch(view.state.tr.insertText("第一段"));
+      expect(splitBlock(view.state, view.dispatch)).toBe(true);
+      view.dispatch(view.state.tr.insertText("第二段"));
+      const before = h.canvas.getTree();
+      expect(before.blocks.map((block) => block.attrs?.text)).toEqual(["第一段", "第二段"]);
+
+      click(menuItems(rows(h)[1]!).get("上移")!);
+      const moved = h.canvas.getTree();
+      expect(moved.blocks).toEqual([before.blocks[1], before.blocks[0]]);
+      expect(selectedText(h)).toBe("第二段");
+
+      press(button(rows(h)[0]!), "z", { code: "KeyZ", ctrlKey: true, cancelable: true });
+      expect(h.canvas.getTree()).toEqual(before);
+      press(button(rows(h)[1]!), "Z", { code: "KeyZ", ctrlKey: true, shiftKey: true, cancelable: true });
+      expect(h.canvas.getTree()).toEqual(moved);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("行菜单删除与解除组保留目标行、子块选区和历史，并遵守容器限制", () => {

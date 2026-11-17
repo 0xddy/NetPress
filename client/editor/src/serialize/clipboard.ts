@@ -1,8 +1,8 @@
 /** 剪贴板沿用正文的区块树格式；完整区块保留数据，行内选区仍为普通文字。 */
-import type { Block, BlockTree } from "@netpress/editor-sdk";
+import type { BlockTree } from "@netpress/editor-sdk";
 import type { Slice } from "prosemirror-model";
 import { UNKNOWN, nodeName } from "../schema/schema";
-import { blockOf, type Codec } from "./json";
+import { blockOf, hasBlockTreeBlocks, type Codec } from "./json";
 
 /** HTML 解析会吞掉 pre 起始的一个 LF；仅在输出新建的 HTML 容器前补一次，不修改画布。 */
 export function preservePreHtmlNewlines(root: ParentNode): void {
@@ -13,25 +13,12 @@ export function preservePreHtmlNewlines(root: ParentNode): void {
   }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function block(value: unknown): value is Block {
-  return (
-    record(value) &&
-    typeof value.type === "string" &&
-    (value.attrs === undefined || record(value.attrs)) &&
-    (value.children === undefined || (Array.isArray(value.children) && value.children.every(block)))
-  );
-}
-
 /** 只识别 NetPress 区块树；普通文本和其他应用的 JSON 继续走原粘贴流程。 */
 export function parseBlockClipboard(text: string): BlockTree | null {
   try {
     const tree: unknown = JSON.parse(text);
-    return record(tree) && tree.v === 1 && Array.isArray(tree.blocks) && tree.blocks.every(block)
-      ? (tree as unknown as BlockTree)
+    return hasBlockTreeBlocks(tree) && tree["v"] === 1
+      ? { ...tree, v: 1 }
       : null;
   } catch {
     return null;

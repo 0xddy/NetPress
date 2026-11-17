@@ -3055,7 +3055,7 @@ msgstr "Exit code editor"
 #. 缺少 blocks 数组
 #: client/editor/src/app/canvas/CodeEditor.tsx:25
 msgid "CodeEditor.MissingBlocksArray"
-msgstr "Missing blocks array"
+msgstr "Expected a blocks array containing valid blocks."
 
 #. 区块树不是合法的 JSON：{0}
 #: client/editor/src/app/canvas/CodeEditor.tsx:29

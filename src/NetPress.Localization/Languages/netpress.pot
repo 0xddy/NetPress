@@ -639,25 +639,26 @@ msgstr ""
 msgid "Accountresetpassword.ResetPassword"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:144
+#: client/editor/src/app/actions.ts:145
 msgid "Actions.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:101
-#: client/editor/src/app/actions.ts:163
+#: client/editor/src/app/actions.ts:102
+#: client/editor/src/app/actions.ts:164
 msgid "Actions.ItemUpdated"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:192
+#: client/editor/src/app/actions.ts:193
 msgid "Actions.Published"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:191
+#: client/editor/src/app/actions.ts:192
 msgid "Actions.PublishedPrivately"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:26
-#: client/editor/src/app/actions.ts:66
+#: client/editor/src/app/actions.ts:67
+#: client/editor/src/app/canvas/CodeEditor.tsx:41
 #: client/editor/src/app/canvas/ConflictDialog.tsx:23
 #: client/editor/src/app/navigation-overlays.ts:420
 #: client/editor/src/app/navigation-overlays.ts:424
@@ -693,27 +694,27 @@ msgstr ""
 msgid "Actions.SavingFailed"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:189
+#: client/editor/src/app/actions.ts:190
 msgid "Actions.Scheduled"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:187
+#: client/editor/src/app/actions.ts:188
 msgid "Actions.SubmittedForReview"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:213
+#: client/editor/src/app/actions.ts:214
 msgid "Actions.SwitchedToDraft"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:160
-#: client/editor/src/app/actions.ts:196
+#: client/editor/src/app/actions.ts:161
+#: client/editor/src/app/actions.ts:197
 #: client/editor/src/app/header/Header.tsx:210
-#: client/editor/src/app/sidebar/PublishPanel.tsx:129
+#: client/editor/src/app/sidebar/PublishPanel.tsx:246
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:59
 msgid "Actions.View"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:141
+#: client/editor/src/app/actions.ts:142
 msgid "Actions.ViewPreview"
 msgstr ""
 
@@ -3514,31 +3515,31 @@ msgstr ""
 msgid "Cmdk.NoMatchingCommands"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:66
-#: client/editor/src/app/canvas/CodeEditor.tsx:67
+#: client/editor/src/app/canvas/CodeEditor.tsx:83
+#: client/editor/src/app/canvas/CodeEditor.tsx:84
 #: client/editor/src/app/canvas/PostTitle.tsx:81
 #: client/editor/src/app/canvas/PostTitle.tsx:83
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:349
 msgid "CodeEditor.AddTitle"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:51
+#: client/editor/src/app/canvas/CodeEditor.tsx:71
 msgid "CodeEditor.EditingCode"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:59
+#: client/editor/src/app/canvas/CodeEditor.tsx:76
 msgid "CodeEditor.ExitCodeEditor"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:26
+#: client/editor/src/app/canvas/CodeEditor.tsx:36
 msgid "CodeEditor.MissingBlocksArray"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:30
+#: client/editor/src/app/canvas/CodeEditor.tsx:48
 msgid "CodeEditor.TheBlockTreeIsNotValidJSON"
 msgstr ""
 
-#: client/editor/src/app/canvas/CodeEditor.tsx:77
+#: client/editor/src/app/canvas/CodeEditor.tsx:94
 msgid "CodeEditor.TypeText"
 msgstr ""
 
@@ -3801,7 +3802,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:479
+#: client/editor/src/app/mount.ts:481
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -4811,7 +4812,7 @@ msgstr ""
 #: client/editor/src/app/notes/NoteForm.tsx:99
 #: client/editor/src/app/notes/NoteForm.tsx:114
 #: client/editor/src/app/notes/Notes.tsx:258
-#: client/editor/src/app/sidebar/PublishPanel.tsx:183
+#: client/editor/src/app/sidebar/PublishPanel.tsx:300
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:113
 #: client/editor/src/app/sidebar/TemplatePartTab.tsx:65
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:113
@@ -5569,7 +5570,7 @@ msgstr ""
 #: client/editor/src/app/NavigationPageCreator.tsx:65
 #: client/editor/src/app/header/PublishButton.tsx:109
 #: client/editor/src/app/header/PublishButton.tsx:112
-#: client/editor/src/app/sidebar/PublishPanel.tsx:157
+#: client/editor/src/app/sidebar/PublishPanel.tsx:274
 #: client/editor/src/app/sidebar/post/rows.tsx:234
 #: client/editor/src/app/sidebar/post/rows.tsx:237
 #: client/npui/src/behaviors/classic.ts:418
@@ -9042,7 +9043,7 @@ msgstr ""
 msgid "Errors.Rejected"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:66
+#: client/editor/src/app/actions.ts:67
 msgid "Errors.SaveFailedWithReason"
 msgstr ""
 
@@ -10540,7 +10541,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:357
+#: client/editor/src/app/mount.ts:359
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -15238,7 +15239,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:573
+#: client/editor/src/app/mount.ts:575
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15656,11 +15657,11 @@ msgstr ""
 msgid "Navigation.Submenus"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:99
+#: client/editor/src/app/actions.ts:100
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:472
+#: client/editor/src/app/mount.ts:474
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -15873,12 +15874,12 @@ msgstr ""
 msgid "Notes.ViewNotes"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:138
+#: client/editor/src/app/actions.ts:139
 msgid "Notices.DraftSaved"
 msgstr ""
 
-#: client/editor/src/app/actions.ts:100
-#: client/editor/src/app/actions.ts:159
+#: client/editor/src/app/actions.ts:101
+#: client/editor/src/app/actions.ts:160
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:287
 #: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:218
 msgid "Notices.ItemUpdated"
@@ -19637,7 +19638,7 @@ msgstr ""
 #: client/editor/src/app/header/PublishButton.tsx:99
 #: client/editor/src/app/header/SavedState.tsx:37
 #: client/editor/src/app/header/SavedState.tsx:40
-#: client/editor/src/app/sidebar/PublishPanel.tsx:195
+#: client/editor/src/app/sidebar/PublishPanel.tsx:312
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:125
 #: client/npui/src/behaviors/site-workspace.ts:314
 #: src/NetPress.UI/NpText.cs:17
@@ -19649,7 +19650,7 @@ msgid "PublishButton.Schedule"
 msgstr ""
 
 #: client/editor/src/app/header/PublishButton.tsx:109
-#: client/editor/src/app/sidebar/PublishPanel.tsx:154
+#: client/editor/src/app/sidebar/PublishPanel.tsx:271
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:128
 msgid "PublishButton.SubmitForReview"
 msgstr ""
@@ -19658,39 +19659,39 @@ msgstr ""
 msgid "PublishButton.Submitting"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:134
+#: client/editor/src/app/sidebar/PublishPanel.tsx:251
 msgid "PublishPanel.AddNew"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:116
+#: client/editor/src/app/sidebar/PublishPanel.tsx:233
 msgid "PublishPanel.Address"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:266
+#: client/editor/src/app/sidebar/PublishPanel.tsx:383
 msgid "PublishPanel.AlwaysShowPrePublishChecks"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:162
+#: client/editor/src/app/sidebar/PublishPanel.tsx:279
 msgid "PublishPanel.AreYouReadyToPublish"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:161
+#: client/editor/src/app/sidebar/PublishPanel.tsx:278
 msgid "PublishPanel.AreYouReadyToSchedule"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:159
+#: client/editor/src/app/sidebar/PublishPanel.tsx:276
 msgid "PublishPanel.AreYouReadyToSubmitForReview"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:255
+#: client/editor/src/app/sidebar/PublishPanel.tsx:372
 msgid "PublishPanel.CanHelpUsersAndSearchEnginesNavigateYourSiteAnd"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:90
+#: client/editor/src/app/sidebar/PublishPanel.tsx:207
 msgid "PublishPanel.ClosePanel"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:122
+#: client/editor/src/app/sidebar/PublishPanel.tsx:239
 #: client/editor/src/inspector/colors/ColorPicker.tsx:292
 #: client/npui/src/behaviors/account.ts:237
 #: client/npui/src/behaviors/media-library.ts:1260
@@ -19701,7 +19702,7 @@ msgstr ""
 msgid "PublishPanel.Copied"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:122
+#: client/editor/src/app/sidebar/PublishPanel.tsx:239
 #: client/editor/src/inspector/colors/ColorPicker.tsx:292
 #: client/editor/src/list-view/ListView.tsx:989
 #: client/editor/src/toolbar/BlockToolbar.tsx:387
@@ -19713,17 +19714,17 @@ msgstr ""
 msgid "PublishPanel.Copy"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:167
+#: client/editor/src/app/sidebar/PublishPanel.tsx:284
 msgid "PublishPanel.DoubleCheckYourSettingsBeforePublishing"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:80
+#: client/editor/src/app/sidebar/PublishPanel.tsx:197
 msgid "PublishPanel.IsNowLive"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:99
-#: client/editor/src/app/sidebar/PublishPanel.tsx:102
-#: client/editor/src/app/sidebar/PublishPanel.tsx:211
+#: client/editor/src/app/sidebar/PublishPanel.tsx:216
+#: client/editor/src/app/sidebar/PublishPanel.tsx:219
+#: client/editor/src/app/sidebar/PublishPanel.tsx:328
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:210
 #: client/editor/src/app/sidebar/post/PostActionDialog.tsx:97
 #: client/npui/src/behaviors/inline-edit.ts:506
@@ -19745,11 +19746,11 @@ msgstr ""
 msgid "PublishPanel.NoTitle"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:232
+#: client/editor/src/app/sidebar/PublishPanel.tsx:349
 msgid "PublishPanel.Publish"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:85
+#: client/editor/src/app/sidebar/PublishPanel.tsx:202
 #: client/editor/src/app/sidebar/post/format.ts:43
 #: client/npui/src/behaviors/classic.ts:477
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:135
@@ -19763,11 +19764,11 @@ msgstr ""
 msgid "PublishPanel.Published"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:156
+#: client/editor/src/app/sidebar/PublishPanel.tsx:273
 msgid "PublishPanel.Schedule"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:85
+#: client/editor/src/app/sidebar/PublishPanel.tsx:202
 #: client/editor/src/app/sidebar/post/format.ts:36
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:908
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:937
@@ -19775,27 +19776,27 @@ msgstr ""
 msgid "PublishPanel.Scheduled"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:76
+#: client/editor/src/app/sidebar/PublishPanel.tsx:193
 msgid "PublishPanel.ScheduledItWillGoLiveOn"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:251
+#: client/editor/src/app/sidebar/PublishPanel.tsx:368
 msgid "PublishPanel.SuggestionAdd"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:224
+#: client/editor/src/app/sidebar/PublishPanel.tsx:341
 msgid "PublishPanel.Visibility"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:111
+#: client/editor/src/app/sidebar/PublishPanel.tsx:228
 msgid "PublishPanel.WhatSNext"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:164
+#: client/editor/src/app/sidebar/PublishPanel.tsx:281
 msgid "PublishPanel.YourContentWillBeReviewedAndPublishedOnceApproved"
 msgstr ""
 
-#: client/editor/src/app/sidebar/PublishPanel.tsx:166
+#: client/editor/src/app/sidebar/PublishPanel.tsx:283
 msgid "PublishPanel.YourWillBePublishedAtTheSpecifiedDateAndTime"
 msgstr ""
 
@@ -21335,7 +21336,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:492
+#: client/editor/src/app/mount.ts:494
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: client/editor/src/app/sidebar/post/rows.tsx:482
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:454
@@ -22181,7 +22182,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:354
+#: client/editor/src/app/mount.ts:356
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22679,7 +22680,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:500
+#: client/editor/src/app/mount.ts:502
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22703,7 +22704,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:501
+#: client/editor/src/app/mount.ts:503
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""

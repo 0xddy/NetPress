@@ -253,6 +253,21 @@ describe("拖放", () => {
     expect(ids.slice(0, 3)).toEqual(["h", "s", "p"]);
   });
 
+  it("拖动已编辑的行后，首次撤销只恢复原位置", () => {
+    let editing = EditorState.create({ doc, plugins: [history()] });
+    const paragraph = findById(editing.doc, "p")!;
+    editing = editing.apply(editing.tr.insertText("刚输入", paragraph.pos + 1).setTime(1000));
+    const expected = editing.doc;
+    const currentRows = buildTree(codec, expected, ALL);
+    const source = dragSource(currentRows, currentRows.findIndex((row) => row.id === "p"), []);
+    const target = dropTarget(editing, currentRows, source, { y: 1, x: 40 }, null)!;
+    const moved = moveTransaction(editing, source, target)!.setTime(1001);
+    editing = editing.apply(moved);
+    expect(editing.doc.firstChild?.attrs.id).toBe("p");
+    expect(undo(editing, (transaction) => { editing = editing.apply(transaction); })).toBe(true);
+    expect(editing.doc.eq(expected)).toBe(true);
+  });
+
   it("共享菜单链接可向右拖入另一个链接，再移回当前菜单根", () => {
     const menus = docOf(`{"v":1,"blocks":[
       {"id":"main","type":"core/navigation","attrs":{"ref":7},"children":[

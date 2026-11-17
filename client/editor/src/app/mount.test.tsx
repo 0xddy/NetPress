@@ -1,6 +1,6 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { __, type Block, type MediaChoice, type PreviewContext } from "@netpress/editor-sdk";
-import { undo, redo } from "prosemirror-history";
+import { undo, redo, undoDepth } from "prosemirror-history";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { editPostText, closePostTextHistory } from "../canvas/post-text";
@@ -2406,6 +2406,52 @@ it("源码草稿纳入保存状态、快捷键、离开确认和各显式动作�
   });
   expect(app.ui.get().mode).toBe("code");
   expect(app.store.canvas.getTree().blocks[0]?.attrs).toMatchObject({ text: "合成内容" });
+});
+
+it("整页代码的无效区块保留输入，挡住保存与预览，未改正文往返保留撤销", async () => {
+  const app = mounted.services;
+  const view = app.store.canvas.view;
+  await act(() => view.dispatch(view.state.tr.insertText("已有输入", 1)));
+  const previousDepth = undoDepth(view.state);
+  expect(previousDepth).toBeGreaterThan(0);
+  await act(() => switchEditorMode(app, "code"));
+  await act(() => switchEditorMode(app, "visual"));
+  expect(undoDepth(view.state)).toBe(previousDepth);
+
+  await act(() => switchEditorMode(app, "code"));
+  const code = host.querySelector<HTMLTextAreaElement>("#npe-code-editor-body")!;
+  const setSource = (value: string) => act(() => {
+    code.value = value;
+    code.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const broken = '{"v":1,"blocks":[null]}';
+  const popup = vi.spyOn(window, "open").mockReturnValue(null);
+  try {
+    await setSource(broken);
+    const count = requests.length;
+    await act(async () => {
+      switchEditorMode(app, "visual");
+      expect(await app.post.save("draft")).toEqual({ ok: false });
+      openPreview(app);
+    });
+    expect(app.ui.get().mode).toBe("code");
+    expect(code.value).toBe(broken);
+    expect(code.getAttribute("aria-invalid")).toBe("true");
+    expect(code.getAttribute("aria-describedby")).toBe(host.querySelector(".npe-code-editor__error")!.id);
+    expect(document.activeElement).toBe(code);
+    expect(requests).toHaveLength(count);
+    expect(popup).not.toHaveBeenCalled();
+    expect(app.post.isDirty()).toBe(true);
+    expect(app.store.canvas.getTree().blocks[0]?.attrs?.["text"]).toContain("已有输入");
+
+    // 旧草稿仅含 blocks 时仍可提交，并且同一个缓冲区只应用一次。
+    await setSource('{"blocks":[{"type":"core/paragraph","attrs":{"text":"已修复"}}]}');
+    await act(() => switchEditorMode(app, "visual"));
+    expect(app.ui.get().mode).toBe("visual");
+    expect(app.store.canvas.getTree().blocks[0]?.attrs?.["text"]).toBe("已修复");
+  } finally {
+    popup.mockRestore();
+  }
 });
 
 it("图片尺寸在正式保存处分开撤销，失败与自动保存仍合组，在途编辑和卸载不丢失状态", async () => {

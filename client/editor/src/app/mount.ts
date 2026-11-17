@@ -21,6 +21,7 @@ import { PostTextPort } from "../post-text";
 import { POST_DISCUSSION_CHANGED } from "../post-discussion";
 import { RelatedDiscussions } from "../related-discussions";
 import { flushBlockHtml, hasPendingHtml } from "../canvas/inline-html";
+import { flushCodeDraft, hasCodeDraft } from "./code-draft";
 import { materializeHooks, POST_CONTENT } from "../canvas/hooked";
 import type { MountContext } from "../context";
 import { loadPalette } from "../inspector/palette";
@@ -219,7 +220,7 @@ export function startApp(
       context,
       content: { id, type: data.type.name },
       getTree: () => canvas.getTree(),
-      beforeSave: () => !hasPendingHtml(canvas.view.state) && !blockGlobals(store!).pending,
+      beforeSave: () => !hasPendingHtml(canvas.view.state) && !hasCodeDraft(ui) && !blockGlobals(store!).pending,
       getFields: () => {
         const current = post!.current();
         return { title: current.title, excerpt: current.excerpt, customFields: current.customFields ?? {} };
@@ -257,11 +258,12 @@ export function startApp(
   if (sharedNavigation) post = sharedNavigation.post;
   // 所有保存入口（包括直接调用文章服务）共享源码提交门禁。
   const persistedPost = post;
+  const hasPendingSource = () => hasPendingHtml(canvas.view.state) || hasCodeDraft(ui);
   if (!sharedTemplatePart) post = {
     ...persistedPost,
-    isDirty: () => persistedPost.isDirty() || hasPendingHtml(canvas.view.state),
+    isDirty: () => persistedPost.isDirty() || hasPendingSource(),
     async save(kind, status) {
-      if (!flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
+      if (!flushCodeDraft(ui) || !flushBlockHtml(canvas.view, canvas.codec)) return { ok: false };
       const result = await persistedPost.save(kind, status);
       // 同原生正式保存：成功后结束当前历史组，下一次编辑可撤销至刚保存的状态。
       // 自动保存不经过这里；失败或已卸载的编辑器不改变历史。
@@ -277,9 +279,9 @@ export function startApp(
     },
     subscribe(listener) {
       const unsubscribePost = persistedPost.subscribe(listener);
-      let pending = hasPendingHtml(canvas.view.state);
+      let pending = hasPendingSource();
       const unsubscribeCanvas = store!.subscribe(() => {
-        const next = hasPendingHtml(canvas.view.state);
+        const next = hasPendingSource();
         if (pending === next) return;
         pending = next;
         listener();

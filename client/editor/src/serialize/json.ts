@@ -62,6 +62,21 @@ export function createCodec(
   return { schema, definitions };
 }
 
+function objectValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function blockShape(value: unknown): value is Block {
+  return objectValue(value) && typeof value["type"] === "string" &&
+    (value["attrs"] === undefined || objectValue(value["attrs"])) &&
+    (value["children"] === undefined || (Array.isArray(value["children"]) && value["children"].every(blockShape)));
+}
+
+/** 检查外部 JSON 的树形结构，同时允许旧稿和未注册的区块类型。 */
+export function hasBlockTreeBlocks(value: unknown): value is Record<string, unknown> & Pick<BlockTree, "blocks"> {
+  return objectValue(value) && Array.isArray(value["blocks"]) && value["blocks"].every(blockShape);
+}
+
 /** 区块树 → 文档。空树给一个空段落（文档至少要有一个区块）。 */
 export function treeToDoc(codec: Codec, tree: BlockTree | null | undefined): Node {
   const blocks = (tree?.blocks ?? [])

@@ -10,12 +10,13 @@ import type { AppServices } from "./services";
 import { navigationOverlays } from "./navigation-overlays";
 import { navigationMenus } from "../navigation-menus";
 import { canReviewWorkspace, openWorkspaceReview } from "../../../site-workspace";
+import { flushCodeDraft } from "./code-draft";
 import { blockGlobals } from "./block-global";
 
 /** 切换整页编辑模式前提交区块源码，验证失败时保留当前界面。 */
 export function switchEditorMode(app: AppServices, mode: "visual" | "code"): void {
   const { view, codec } = app.store.canvas;
-  if (!flushBlockHtml(view, codec)) return;
+  if ((mode === "visual" && !flushCodeDraft(app.ui)) || !flushBlockHtml(view, codec)) return;
   if (mode === "code" && app.overlayRoot && isTemplatePartContentOnly(view.state)) {
     navigationOverlays(app).selectListDocument(null);
     switchEditorMode(app.overlayRoot, mode);
@@ -86,7 +87,7 @@ export async function saveNavigationOverlay(app: AppServices): Promise<boolean> 
   const session = overlays.active;
   const root = overlays.root;
   if (!app.overlayRoot || !session || session.app !== app || overlays.busy ||
-    root.post.get().saving !== null || navigationMenus(root.context).busy || blockGlobals(root.store).busy) return false;
+    root.post.get().saving !== null || navigationMenus(root.context).busy || blockGlobals(root.store).busy || !flushCodeDraft(app.ui)) return false;
   if (navigationOverlayNeedsReview(app)) {
     app.ui.set({ publishPanel: "save" });
     return false;
@@ -127,7 +128,7 @@ function reviewRelatedDiscussions(app: AppServices): boolean {
 
 /** 保存草稿（未发布的内容；待审的保持待审）。 */
 export async function saveDraft(app: AppServices): Promise<boolean> {
-  if (reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("draft");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -147,7 +148,7 @@ export async function saveDraft(app: AppServices): Promise<boolean> {
 
 /** 已发布内容的「保存」。 */
 export async function update(app: AppServices): Promise<boolean> {
-  if (reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
   const outcome = await app.post.save("save");
   if (!outcome.ok) {
     if (outcome.message) failed(app, outcome.message);
@@ -166,7 +167,7 @@ export async function update(app: AppServices): Promise<boolean> {
 
 /** 发布（不能发布的提交审核；发布时间在将来的计划）。成功后打开「发布之后」面板。 */
 export async function publish(app: AppServices): Promise<boolean> {
-  if (reviewRelatedDiscussions(app)) return false;
+  if (!flushCodeDraft(app.ui) || reviewRelatedDiscussions(app)) return false;
   const current = app.post.current();
   const target = !app.data.can.publish
     ? STATUS.pending
@@ -235,7 +236,7 @@ export async function trash(app: AppServices): Promise<boolean> {
 export function openPreview(app: AppServices): void {
   if (app.data.region || app.overlayRoot) return;
   const { view, codec } = app.store.canvas;
-  if (!flushBlockHtml(view, codec)) return;
+  if (!flushCodeDraft(app.ui) || !flushBlockHtml(view, codec)) return;
   const currentId = app.post.get().record.id;
   // 无需保存时直接打开最终地址，避免空白页导航与紧接着的地址写入相互竞争。
   if (currentId !== null && !app.post.isDirty()) {

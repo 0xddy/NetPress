@@ -5,11 +5,13 @@
  */
 import { DOMSerializer } from "prosemirror-model";
 import type { BlockTree } from "@netpress/editor-sdk";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { treeToDoc, type Codec } from "../serialize/json";
 import { canvasViewportCss } from "../schema/canvas-css";
 
 const MAX_PREVIEW_HEIGHT = 2000;
+const INITIAL_VIEWPORT_HEIGHT = 150;
+const VIEWPORT_HEIGHT_UNIT = "--npe-preview-viewport-height-unit";
 
 export interface PreviewFrameProps {
   /** 要显示的 HTML（服务端渲染的，或 localHtml 本地序列化的）。 */
@@ -36,7 +38,6 @@ export function PreviewFrame({
 }: PreviewFrameProps) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const previewHtml = useMemo(() => {
     if (!/v[wh]/i.test(html)) return html;
     const template = document.createElement("template");
@@ -52,33 +53,66 @@ export function PreviewFrame({
     const outer = box.current;
     const content = inner.current;
     if (!outer || !content) return;
+    const usesViewportHeight = previewHtml.includes(VIEWPORT_HEIGHT_UNIT);
     const measure = () => {
-      const w = outer.clientWidth || width;
-      setSize((old) =>
-        old && old.width === w && old.height === content.offsetHeight
-          ? old
-          : { width: w, height: content.offsetHeight },
+      const scale = (outer.clientWidth || width) / viewport;
+      const contentMinHeight = minHeight / scale;
+      content.style.minHeight = minHeight > 0 ? `${contentMinHeight}px` : "";
+
+      // 含 vh 的样板从初始视口测自然高度。最终视口只用自然高度计算，避免 100vh 加边框等样式逐帧撑高自己。
+      if (usesViewportHeight) {
+        const initialHeight = Math.max(contentMinHeight, INITIAL_VIEWPORT_HEIGHT);
+        content.style.setProperty(VIEWPORT_HEIGHT_UNIT, `${initialHeight / 100}px`);
+      }
+      const naturalHeight = content.offsetHeight;
+      const viewportHeight = Math.max(
+        contentMinHeight,
+        Math.min(naturalHeight, MAX_PREVIEW_HEIGHT),
       );
+      content.style.setProperty(VIEWPORT_HEIGHT_UNIT, `${viewportHeight / 100}px`);
+
+      const layoutHeight = usesViewportHeight ? content.offsetHeight : naturalHeight;
+      content.style.transform = `scale(${scale})`;
+      outer.style.height = `${Math.max(minHeight, Math.min(layoutHeight, MAX_PREVIEW_HEIGHT) * scale)}px`;
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(content);
-    observer.observe(outer);
-    return () => observer.disconnect();
-  }, [previewHtml, width, viewport]);
 
-  const scale = (size?.width ?? width) / viewport;
-  const height = Math.max(minHeight, Math.min(size?.height ?? 0, MAX_PREVIEW_HEIGHT) * scale);
-  const viewportHeight = Math.max(minHeight / scale, Math.min(size?.height ?? 150, MAX_PREVIEW_HEIGHT));
+    // 观察回调只排队，等下一帧再读写两个盒子，避免在通知栈内改变观察目标的尺寸。
+    let frame: number | undefined;
+    const scheduleMeasure = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        measure();
+      });
+    };
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(scheduleMeasure);
+    observer?.observe(content);
+    observer?.observe(outer);
+
+    // 当最终视口的 vh 最小高度遮住图片或字体带来的内容缩小，盒尺寸可能不变。
+    const fonts = usesViewportHeight ? content.ownerDocument.fonts : undefined;
+    if (usesViewportHeight) {
+      content.addEventListener("load", scheduleMeasure, true);
+      content.addEventListener("error", scheduleMeasure, true);
+      fonts?.addEventListener("loadingdone", scheduleMeasure);
+      fonts?.addEventListener("loadingerror", scheduleMeasure);
+    }
+    return () => {
+      observer?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (usesViewportHeight) {
+        content.removeEventListener("load", scheduleMeasure, true);
+        content.removeEventListener("error", scheduleMeasure, true);
+        fonts?.removeEventListener("loadingdone", scheduleMeasure);
+        fonts?.removeEventListener("loadingerror", scheduleMeasure);
+      }
+    };
+  }, [previewHtml, width, viewport, minHeight, padding, className]);
+
   return (
-    <div
-      ref={box}
-      class={`npe-ins-frame ${className ?? ""}`}
-      style={{ height: `${height}px` }}
-      aria-hidden="true"
-      inert
-    >
+    <div ref={box} class={`npe-ins-frame ${className ?? ""}`} aria-hidden="true" inert>
       <div
         ref={inner}
         class="npe-canvas npe-ins-frame__content"
@@ -86,10 +120,7 @@ export function PreviewFrame({
           width: `${viewport}px`,
           container: "npe-canvas-width / inline-size",
           "--npe-preview-viewport-unit": `${viewport / 100}px`,
-          "--npe-preview-viewport-height-unit": `${viewportHeight / 100}px`,
-          minHeight: minHeight > 0 ? `${minHeight / scale}px` : undefined,
           padding: padding > 0 ? `${padding}px` : undefined,
-          transform: `scale(${scale})`,
         }}
         // 服务端清洗并渲染过的 HTML，或本地序列化的文档
         dangerouslySetInnerHTML={{ __html: previewHtml }}

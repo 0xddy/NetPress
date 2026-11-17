@@ -714,7 +714,7 @@ internal static class SourceMessages
         ["CodeEditor.AddTitle"] = ["\u6DFB\u52A0\u6807\u9898"],
         ["CodeEditor.EditingCode"] = ["\u6B63\u5728\u7F16\u8F91\u4EE3\u7801"],
         ["CodeEditor.ExitCodeEditor"] = ["\u9000\u51FA\u4EE3\u7801\u7F16\u8F91\u5668"],
-        ["CodeEditor.MissingBlocksArray"] = ["\u7F3A\u5C11 blocks \u6570\u7EC4"],
+        ["CodeEditor.MissingBlocksArray"] = ["\u6B63\u6587\u5FC5\u987B\u5305\u542B\u7531\u6709\u6548\u533A\u5757\u7EC4\u6210\u7684 blocks \u6570\u7EC4\u3002"],
         ["CodeEditor.TheBlockTreeIsNotValidJSON"] = ["\u533A\u5757\u6811\u4E0D\u662F\u5408\u6CD5\u7684 JSON\uFF1A{0}"],
         ["CodeEditor.TypeText"] = ["\u8F93\u5165\u6587\u672C"],
         ["ColorControl.None"] = ["\u65E0"],

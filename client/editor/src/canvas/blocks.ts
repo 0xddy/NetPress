@@ -271,7 +271,7 @@ function shiftSelection(sel: Selection, doc: Node, delta: number): Selection {
   return TextSelection.create(doc, sel.anchor + delta, sel.head + delta);
 }
 
-/** 上移 / 下移：与相邻的兄弟换位置，选区跟着走。 */
+/** 上移 / 下移：与相邻的兄弟换位置，选区跟着走，并断开此前的输入历史。 */
 export function moveBlocks(dir: -1 | 1): Command {
   return (state, dispatch) => {
     const span = blockSpan(state);
@@ -287,7 +287,7 @@ export function moveBlocks(dir: -1 | 1): Command {
     if (dispatch) {
       // 分开记录移除和插入，使锁与稳定 ID 插件能区分被搬动的区块和原地保留的兄弟。
       const insertAt = span.from + dir * sibling.nodeSize;
-      const tr = state.tr.delete(span.from, span.to).insert(insertAt, content);
+      const tr = closeHistory(state.tr).delete(span.from, span.to).insert(insertAt, content);
       tr.setSelection(shiftSelection(state.selection, tr.doc, dir * sibling.nodeSize));
       dispatch(tr.scrollIntoView());
     }

@@ -808,4 +808,15 @@
 <p>核读原版插入与拖放源码，修复窄屏插入后的输入焦点、列表快捷键和容器默认子块。普通、站点与独立模板部件两宽验收实际输入、拖放、撤销重做、保存重开，页面另验匿名回读。详见 <a href="47-twentytwentyfive.html#side-insertion-and-list-drop">源码与实站对照</a>。</p>
 <h2 id="tt5-w207-inline-template-part-adjacent-insertion">TT5-W207 同模板内页眉页脚插入与保存</h2>
 <p>列表快捷键写入焦点行所属部件并聚焦新行，复验不同实体的撤销重做、集中保存以及访客读回。详见 <a href="47-twentytwentyfive.html#inline-template-part-adjacent-insertion">源码与实站对照</a>。</p>
+<h2 id="mac-editor-followup">Mac 块编辑器专项复核</h2>
+<p>基准 <code>1058f608</code>，沿用原 45 组覆盖。用同一个 Ubuntu 容器宿主和 Mac 的 1440px Chromium、390px WebKit 触摸视口重走正文、列表、表格、发布、保存和代码操作，再用源码定位复现路径。冻结及脚本在 <code>artifacts/editor-audit-mac/</code>。</p>
+<table><thead><tr><th>编号</th><th>复现与修复</th><th>验收</th></tr></thead><tbody>
+<tr><td>ED-MAC-A</td><td>发布前焦点留在顶栏或页面，发布后及关闭时也无明确落点。共用两阶段面板、回焦及窄屏键序。Esc 沿用本站集中保存面板的关闭行为。</td><td>两宽确认 Cancel、发布后关闭按钮、返回原发布或保存按钮。窄屏双向 Tab 保持在当前面板。匿名文章可读。</td></tr>
+<tr><td>ED-MAC-B</td><td>全页 JSON 无效时，退出按钮和快捷键会卸载代码编辑器、丢掉尚未修正的文字。统一验证预览、模式切换与保存，保留原输入和可访问错误。</td><td>两宽失败后可继续输入，保存快捷键不写旧正文，改正后正常回画布。自动回归覆盖未编辑源码的撤销保留和仅有 blocks 属性的旧数据。</td></tr>
+<tr><td>ED-MAC-C</td><td>剪贴板被拒后仍报告已复制并抛出未处理错误。成功后再反馈，失败时选择地址供手工复制。</td><td>两宽确证拒绝及成功；自动回归覆盖剪贴板不可用与请求先后返回。</td></tr>
+<tr><td>ED-MAC-D</td><td>手机打开起始样板时，内容高度回馈给自身的 vh 计算，产生持续增高和 ResizeObserver 报错。独立测视口基准，再测实际盒。</td><td>真实 WebKit 启动和发布往返无循环报错；独立两宽样本验证稳定高度、加载后重新测量、宽度变化和上限。</td></tr>
+<tr><td>ED-MAC-E</td><td>紧接着输入执行列表菜单上移或列表指针拖动，会与前一段输入共用历史组。共享移动命令和列表拖放单独记录撤销。</td><td>两宽恢复原顺序并保留正文，重做恢复移动。单测核对工具栏、列表菜单、拖放、区块 ID 与正文。</td></tr>
+<tr><td>ED-MAC-F</td><td>绑定按钮回归缺少测试夹具销毁，退出后仍可能执行预览回调。补齐测试卸载和画布销毁。</td><td>完整编辑器测试退出时没有未处理的预览异常。生产画布已有中止逻辑。</td></tr>
+</tbody></table>
+<p>两宽另实测表格输入、Tab 扩为三行、保存重开及自动保存请求。实体手机的软键盘、原生拖放和辅助功能沿用主题阶段的待真机项。详细结果见 <code>artifacts/editor-audit-mac/verification.json</code>。</p>
 </article></main></body></html>

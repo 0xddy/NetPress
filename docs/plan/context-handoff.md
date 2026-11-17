@@ -1,11 +1,18 @@
-# NetPress 接续记录 · 2026-11-17 TT5-W237
+# NetPress 接续记录 · 2026-11-17 块编辑器专项
 
 ## 当前入口
 
 - 当前目标扩大到 Twenty Twenty-Five 的主要访客页面、主题面板和可视化编辑流程。对照现有 WordPress 参考站核销已有证据，补齐实际差异，仅保留有明确产品或架构依据的差异。W233–W237 已对照验收主题已冻结的主要流程。W237 完成四个取色入口、精确透明度和跨面板草稿色板，访客首页、空搜索及 404 完成两站两宽冒烟。
-- 下一阶段结合实际画面、桌面与窄屏操作和源码审查核对 NetPress 块编辑器，复现、修复并验证确认的缺陷。完成后使用 GPT-6 Astra 的 `xhigh` 档做代码优化审查，复验和提交有效改进。
+- 进入用户指定的代码优化阶段，使用 GPT-6 Astra 的 `xhigh` 档，复验和提交可测的改进。
 - Mac 主仓库：`/Volumes/TOSHIBA/Projects/NetPress`，分支 `codex/twentytwentyfive-default`。历史记录里的「G 盘 `artifacts/...`」均从这个仓库根目录解析。APFS 镜像是 TOSHIBA 上的 `artifacts/.mac/netpress.sparsebundle`，挂载点 `/Volumes/NetPress-Mac`；本地浏览器工具可执行 `source artifacts/.mac/use.sh` 恢复。
 - 后续开发复用同一个 `netpress-tt5` Compose 项目。日常执行 `bash eng/dev/reuse.sh start`、`bash eng/dev/reuse.sh sync` 及 `bash eng/dev/reuse.sh shell`。Ubuntu 工具、依赖缓存、构建副本集中在 `/Volumes/NetPress-Mac/docker-tt5`，WordPress 参考站为 8096，本站验收端口为 5518。用 `stop` 结束本轮并保留容器与数据库。只有镜像里的系统依赖需要更新时才运行 `rebuild-dev`。证据落在 TOSHIBA 的 `artifacts/w235-t/`、`artifacts/w236-t/` 等对应批次目录，一次性夹具和较大的构建副本集中清理；工具链和缓存供后续复用。详见[开发环境说明](../../eng/dev/README.md)。
+
+### 块编辑器专项
+
+- 基准 `1058f608`。按旧 45 项关闭条件复用截图与回归。审查块编辑器外壳、画布、侧栏、列表、保存及异步预览源码，结合实站两宽集中确认 ED-MAC-A–F。发布前后接管并归还焦点，窄屏 Tab 围住面板，Esc 沿用本站保存面板行为。复制拒绝会选择地址。无效 JSON 保留当前缓冲，统一阻止用旧正文退出、预览或保存，同时保留无修改源码往返的撤销记录。
+- 预览测高将含 vh 的基准与缩放结果分开。起始样板从实测循环收敛到稳定状态。快速文本输入后的工具栏移动、列表菜单移动和列表拖放可单独撤销。绑定按钮回归关闭时销毁画布，防止测试退出后的预览回调。实测发布后匿名回读、桌面拖放和手机面板、表格三行与保存重开，以及 10 秒后的自动保存请求。
+- 冻结、截图、浏览器结果及门禁在 `artifacts/editor-audit-mac/verification.json`，编号见[编辑器审查台账](45-editor-issue-audit.html#mac-editor-followup)。接续使用 GPT-6 Astra `xhigh` 优化审查。三个既有 Compose 容器继续复用。
+- 门禁通过。Debug／Release 构建零警告，测试各 865 项通过、67 项按条件跳过。编辑器 1134 项、NP/UI 265 项。格式检查、前端构建、lint、类型检查及 CLI／宿主冒烟已完成。
 
 ### TT5-W237
 

@@ -3761,114 +3761,119 @@ it("按钮链接按来源与原始属性分步撤销，保留回退且拒绝过�
     bindingForm: form,
     plugins: { modules: createModuleRegistry(), host: { apiBase: "/api/v1", csrf: { header: "X", token: "t" }, locale: "zh-CN", user: { id: 1, name: "QA", capabilities: [] }, contentId: 1, contentType: "post" }, bindingModules: { load: name => Promise.resolve(name === "qa/readonly" ? { getValues: editor.getValues } : name === "qa/option-denied" ? { ...editor, canUserEditValue: () => false } : editor) }, preview: { render: async block => ({ html: `<div><a class="npe-button" href="${field("url").value}">${block.bindings?.text ? field("label").value : block.attrs?.text}</a></div>`, cacheTags: [] }) } },
   });
-  const raw = canvas.getTree();
-  const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
-  const projected = () => [...canvas.view.dom.querySelectorAll<HTMLElement>('[data-np-bound-source]')];
-  await vi.waitFor(() => expect(projected()).toHaveLength(3));
-  expect(projected().map(n => n.textContent)).toEqual(["Shared label", "Shared label", "Shared label"]);
-  const text = projected()[0]!;
-  text.textContent = "Edited label"; text.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  expect(field("label").value).toBe("Edited label");
-  expect(projected().every(n => n.textContent === "Edited label")).toBe(true);
-  expect(projected()[2]!.getAttribute("aria-readonly")).toBe("true");
-  expect(canvas.getTree()).toEqual(raw);
-  canvas.view.dispatch(closeHistory(canvas.view.state.tr));
-  await restore(canvas);
-  expect(field("label").value).toBe("Shared label");
-  await select("url-one");
-  await press(ui, __("Segments.LinkSet"));
-  let popup = dialog(__("Segments.ButtonLink"));
-  expect(popup.querySelector('a[href="/source-url"]')).not.toBeNull();
-  await press(popup, __("Common.Edit"));
-  await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/updated-source");
-  popup.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); await flush();
-  await press(popup, __("Linktoolbar.Apply"));
-  expect(field("url").value).toBe("/updated-source");
-  expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "_blank", rel: "external noopener" });
-  expect(attrs("url-two").url).toBe("/fallback-url-two");
-  await restore(canvas);
-  expect(field("url").value).toBe("/updated-source");
-  expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
-  await restore(canvas);
-  expect(field("url").value).toBe("/source-url");
-  expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "named-frame", rel: "external" });
-  await press(ui, __("Segments.LinkSet"));
-  popup = dialog(__("Segments.ButtonLink")); await press(popup, __("Common.Edit"));
-  await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/invalid-batch");
-  invalid = true; await press(popup, __("Linktoolbar.Apply"));
-  expect(field("url").value).toBe("/source-url");
-  expect(document.body.contains(popup)).toBe(true);
-  invalid = false;
-  // 同一站点继续核对来源开关、只读回退与移除链接，不另建平行夹具。
-  const linkEdit = () => buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
-  for (const optionSource of ["qa/text", "qa/readonly", "qa/option-denied"]) {
-    const pos = findById(canvas.view.state.doc, "url-one")!.pos;
-    const bindings = {
-      url: { source: "qa/text", args: { key: "url" } },
-      target: { source: optionSource, args: { key: "target" } },
-      rel: { source: optionSource, args: { key: "rel" } },
-    };
-    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, bindings).setMeta("addToHistory", false));
+  try {
+    const raw = canvas.getTree();
+    const attrs = (id: string) => findById(canvas.view.state.doc, id)!.node.attrs;
+    const projected = () => [...canvas.view.dom.querySelectorAll<HTMLElement>('[data-np-bound-source]')];
+    await vi.waitFor(() => expect(projected()).toHaveLength(3));
+    expect(projected().map(n => n.textContent)).toEqual(["Shared label", "Shared label", "Shared label"]);
+    const text = projected()[0]!;
+    text.textContent = "Edited label"; text.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(field("label").value).toBe("Edited label");
+    expect(projected().every(n => n.textContent === "Edited label")).toBe(true);
+    expect(projected()[2]!.getAttribute("aria-readonly")).toBe("true");
+    expect(canvas.getTree()).toEqual(raw);
+    canvas.view.dispatch(closeHistory(canvas.view.state.tr));
+    await restore(canvas);
+    expect(field("label").value).toBe("Shared label");
     await select("url-one");
-    linkEdit(); await flush(); await flush();
-    const baseline = canvas.getTree(), options = linkEdit();
-    expect(options.newTab).toBe(true);
-    expect(options.nofollow).toBe(true);
-    expect(options.newTabDisabled).toBe(false);
-    expect(options.nofollowDisabled).toBe(false);
-    expect(options.onApply("/source-url", false, false)).toBe(true);
-    if (optionSource === "qa/readonly") {
+    await press(ui, __("Segments.LinkSet"));
+    let popup = dialog(__("Segments.ButtonLink"));
+    expect(popup.querySelector('a[href="/source-url"]')).not.toBeNull();
+    await press(popup, __("Common.Edit"));
+    await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/updated-source");
+    popup.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); await flush();
+    await press(popup, __("Linktoolbar.Apply"));
+    expect(field("url").value).toBe("/updated-source");
+    expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "_blank", rel: "external noopener" });
+    expect(attrs("url-two").url).toBe("/fallback-url-two");
+    await restore(canvas);
+    expect(field("url").value).toBe("/updated-source");
+    expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
+    await restore(canvas);
+    expect(field("url").value).toBe("/source-url");
+    expect(attrs("url-one")).toMatchObject({ url: "/fallback-url-one", target: "named-frame", rel: "external" });
+    await press(ui, __("Segments.LinkSet"));
+    popup = dialog(__("Segments.ButtonLink")); await press(popup, __("Common.Edit"));
+    await fill(popup.querySelector<HTMLInputElement>('[role="combobox"]')!, "/invalid-batch");
+    invalid = true; await press(popup, __("Linktoolbar.Apply"));
+    expect(field("url").value).toBe("/source-url");
+    expect(document.body.contains(popup)).toBe(true);
+    invalid = false;
+    // 同一站点继续核对来源开关、只读回退与移除链接，不另建平行夹具。
+    const linkEdit = () => buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
+    for (const optionSource of ["qa/text", "qa/readonly", "qa/option-denied"]) {
+      const pos = findById(canvas.view.state.doc, "url-one")!.pos;
+      const bindings = {
+        url: { source: "qa/text", args: { key: "url" } },
+        target: { source: optionSource, args: { key: "target" } },
+        rel: { source: optionSource, args: { key: "rel" } },
+      };
+      canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, bindings).setMeta("addToHistory", false));
+      await select("url-one");
+      linkEdit(); await flush(); await flush();
+      const baseline = canvas.getTree(), options = linkEdit();
+      expect(options.newTab).toBe(true);
+      expect(options.nofollow).toBe(true);
+      expect(options.newTabDisabled).toBe(false);
+      expect(options.nofollowDisabled).toBe(false);
+      expect(options.onApply("/source-url", false, false)).toBe(true);
+      if (optionSource === "qa/readonly") {
+        expect(field("target").value).toBe("_blank");
+        expect(field("rel").value).toBe("nofollow");
+        expect(attrs("url-one")).toMatchObject({ target: null, rel: null });
+        expect(linkEdit().newTab).toBe(true);
+      } else {
+        expect(bindingFieldValue(form, "target")).toBeUndefined();
+        expect(bindingFieldValue(form, "rel")).toBeUndefined();
+        expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
+        expect(linkEdit().newTab).toBe(false);
+      }
+      await restore(canvas);
+      expect(canvas.getTree()).toEqual(baseline);
       expect(field("target").value).toBe("_blank");
       expect(field("rel").value).toBe("nofollow");
-      expect(attrs("url-one")).toMatchObject({ target: null, rel: null });
-      expect(linkEdit().newTab).toBe(true);
-    } else {
-      expect(bindingFieldValue(form, "target")).toBeUndefined();
-      expect(bindingFieldValue(form, "rel")).toBeUndefined();
-      expect(attrs("url-one")).toMatchObject({ target: "named-frame", rel: "external" });
-      expect(linkEdit().newTab).toBe(false);
-    }
-    await restore(canvas);
-    expect(canvas.getTree()).toEqual(baseline);
-    expect(field("target").value).toBe("_blank");
-    expect(field("rel").value).toBe("nofollow");
-    expect(linkEdit().onRemove()).toBe(true);
-    expect(bindingFieldValue(form, "url")).toBeUndefined();
-    expect(attrs("url-one").url).toBe("/fallback-url-one");
-    if (optionSource !== "qa/readonly") {
-      expect(bindingFieldValue(form, "target")).toBeUndefined();
-      expect(bindingFieldValue(form, "rel")).toBeUndefined();
-      expect(canvas.getTree()).toEqual(baseline);
-    }
-    await restore(canvas);
-    if (optionSource === "qa/readonly") {
-      expect(canvas.getTree()).toEqual(baseline);
+      expect(linkEdit().onRemove()).toBe(true);
       expect(bindingFieldValue(form, "url")).toBeUndefined();
+      expect(attrs("url-one").url).toBe("/fallback-url-one");
+      if (optionSource !== "qa/readonly") {
+        expect(bindingFieldValue(form, "target")).toBeUndefined();
+        expect(bindingFieldValue(form, "rel")).toBeUndefined();
+        expect(canvas.getTree()).toEqual(baseline);
+      }
       await restore(canvas);
+      if (optionSource === "qa/readonly") {
+        expect(canvas.getTree()).toEqual(baseline);
+        expect(bindingFieldValue(form, "url")).toBeUndefined();
+        await restore(canvas);
+      }
+      expect(canvas.getTree()).toEqual(baseline);
+      expect(field("url").value).toBe("/source-url");
+      expect(field("target").value).toBe("_blank");
+      expect(field("rel").value).toBe("nofollow");
+      const captured = linkEdit();
+      canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, { url: bindings.url }).setMeta("addToHistory", false));
+      expect(captured.onApply("/stale-options", false, false)).toBe(false);
+      expect(field("url").value).toBe("/source-url");
     }
-    expect(canvas.getTree()).toEqual(baseline);
+    const stale = buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
+    await select("url-two"); stale.onApply("/wrong-target", true);
     expect(field("url").value).toBe("/source-url");
-    expect(field("target").value).toBe("_blank");
-    expect(field("rel").value).toBe("nofollow");
-    const captured = linkEdit();
-    canvas.view.dispatch(canvas.view.state.tr.setNodeAttribute(pos, BINDINGS_ATTR, { url: bindings.url }).setMeta("addToHistory", false));
-    expect(captured.onApply("/stale-options", false, false)).toBe(false);
+    await select("url-ro");
+    expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
+    expect(namedButton(ui, __("Linktoolbar.RemoveLink"))).toBeUndefined();
+    const position = findById(canvas.view.state.doc, "url-ro")!.pos;
+    canvas.view.dispatch(canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, position + 1)).insertText("Independent "));
+    expect(canvas.getTree().blocks[0]!.children![5]!.attrs!.text).toBe("Independent Fallback url-ro");
     expect(field("url").value).toBe("/source-url");
+    allowed = false; await select("url-one"); store.notify(); await flush();
+    expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
+    expect(new FormData(form).get("field.url")).toBe("/source-url");
+    canvas.setTree(canvas.getTree()); await flush();
+    expect(field("label").value).toBe("Shared label");
+    expect(attrs("url-one").url).toBe("/fallback-url-one");
+  } finally {
+    render(null, ui);
+    canvas.destroy();
   }
-  const stale = buttonLinkEdit(store, blockTarget(canvas.view.state)!, command => command(canvas.view.state, canvas.view.dispatch));
-  await select("url-two"); stale.onApply("/wrong-target", true);
-  expect(field("url").value).toBe("/source-url");
-  await select("url-ro");
-  expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
-  expect(namedButton(ui, __("Linktoolbar.RemoveLink"))).toBeUndefined();
-  const position = findById(canvas.view.state.doc, "url-ro")!.pos;
-  canvas.view.dispatch(canvas.view.state.tr.setSelection(TextSelection.create(canvas.view.state.doc, position + 1)).insertText("Independent "));
-  expect(canvas.getTree().blocks[0]!.children![5]!.attrs!.text).toBe("Independent Fallback url-ro");
-  expect(field("url").value).toBe("/source-url");
-  allowed = false; await select("url-one"); store.notify(); await flush();
-  expect(namedButton(ui, __("Segments.LinkSet"))).toBeUndefined();
-  expect(new FormData(form).get("field.url")).toBe("/source-url");
-  canvas.setTree(canvas.getTree()); await flush();
-  expect(field("label").value).toBe("Shared label");
-  expect(attrs("url-one").url).toBe("/fallback-url-one");
 });

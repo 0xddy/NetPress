@@ -2,6 +2,7 @@
  * 发布前检查的偏好与顶栏「发布」按钮的去向（同 WordPress 的 isPublishSidebarEnabled）：
  * 勾着「总是显示发布前检查」时点「发布」先开面板，取消勾选后点一下就直接发。偏好记在 localStorage。
  */
+import { flushCodeDraft } from "../code-draft";
 import { publish } from "../actions";
 import type { AppServices } from "../services";
 
@@ -34,6 +35,7 @@ export function setPrePublishEnabled(enabled: boolean, ui?: UiStore): void {
  * 顶栏只要 `onClick={() => openPublish(app)}`。
  */
 export function openPublish(app: AppServices): void {
+  if (!flushCodeDraft(app.ui)) return;
   if ((window.matchMedia?.("(max-width: 782px)").matches ?? false) || prePublishEnabled(app.ui)) {
     app.ui.set({ publishPanel: "pre" });
     return;

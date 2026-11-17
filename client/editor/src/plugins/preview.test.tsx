@@ -294,6 +294,105 @@ describe("useServerPreview + ServerPreview", () => {
     expect(style.isConnected).toBe(false);
   });
 
+  it("全高样板独立测量视口和缩放盒，尺寸通知不会把边框重复计入视口", () => {
+    const el = host();
+    const unit = "--npe-preview-viewport-height-unit";
+    let outerWidth = 300;
+    let contentHeight = 300;
+    let notify = () => {};
+    let pending: FrameRequestCallback | undefined;
+    const disconnect = vi.fn();
+    const cancelFrame = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      pending = callback;
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+      return this.classList.contains("npe-ins-frame") ? outerWidth : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (!this.classList.contains("npe-ins-frame__content")) return 0;
+      const viewportHeight = (parseFloat(this.style.getPropertyValue(unit)) || 0) * 100;
+      return Math.max(
+        parseFloat(this.style.minHeight) || 0,
+        Math.max(contentHeight, viewportHeight) + 2,
+      );
+    });
+    const runFrame = () => {
+      const callback = pending;
+      pending = undefined;
+      expect(callback).toBeDefined();
+      callback!(0);
+    };
+    try {
+      const html =
+        '<style>.sample{min-height:100vh}</style><img class="sample" style="width:50vw">';
+      render(<PreviewFrame html={html} viewport={1200} width={250} minHeight={50} />, el);
+      const outer = el.querySelector<HTMLDivElement>(".npe-ins-frame")!;
+      const content = outer.querySelector<HTMLDivElement>(".npe-ins-frame__content")!;
+      const image = content.querySelector("img")!;
+      expect(content.querySelector("style")?.textContent).toContain(`var(${unit},1vh)`);
+      expect(image.getAttribute("style")).toContain("var(--npe-preview-viewport-unit,1vw)");
+      expect(content.style.width).toBe("1200px");
+      expect(content.style.minHeight).toBe("200px");
+      expect(content.style.getPropertyValue(unit)).toBe("3.02px");
+      expect(outer.style.height).toBe("76px");
+
+      for (let i = 0; i < 3; i++) {
+        notify();
+        const scheduled = pending;
+        notify();
+        expect(pending).toBe(scheduled);
+        expect(outer.style.height).toBe("76px");
+        runFrame();
+        expect(content.style.getPropertyValue(unit)).toBe("3.02px");
+        expect(outer.style.height).toBe("76px");
+      }
+
+      // 图片变矮时，旧的 100vh 会遮住变化，不能只等尺寸通知。
+      contentHeight = 250;
+      image.dispatchEvent(new Event("load"));
+      runFrame();
+      expect(content.style.getPropertyValue(unit)).toBe("2.52px");
+      expect(outer.style.height).toBe("63.5px");
+
+      outerWidth = 600;
+      notify();
+      runFrame();
+      expect(content.style.transform).toBe("scale(0.5)");
+      expect(content.style.minHeight).toBe("100px");
+      expect(outer.style.height).toBe("127px");
+
+      contentHeight = 2300;
+      notify();
+      runFrame();
+      expect(content.style.getPropertyValue(unit)).toBe("20px");
+      expect(outer.style.height).toBe("1000px");
+
+      notify();
+      render(null, el);
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(cancelFrame).toHaveBeenCalledWith(1);
+    } finally {
+      render(null, el);
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("第一次立刻渲染；空结果给提示；改属性后防抖重渲染", async () => {
     const seen: unknown[] = [];
     const client: PreviewClient = {
