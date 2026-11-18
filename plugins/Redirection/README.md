@@ -16,6 +16,8 @@ dotnet artifacts/bin/NetPress.Cli/release/netpress.dll plugin install <插件包
 
 安装后在「工具 → 重定向」完成初次设置。自定义站点数据目录使用 CLI 的全局 `--data-directory <目录>` 参数。停用使用 `plugin disable netpress.redirection`；停用后执行 `plugin uninstall netpress.redirection` 保留数据，明确添加 `--delete-data` 才删除插件表、迁移历史与排队任务。再次安装会恢复保留的规则。
 
+启用后，插件列表中的「设置」快捷入口直接打开 Redirection 的「选项」页，与 WordPress 一致。拥有设置权限时显示，停用后隐藏。模块页通过 SDK 的 `AdminModulePage.IsPluginSettings` 声明该入口，其他第三方插件也可使用；未声明时继续沿用已有的声明式设置表单。
+
 插件自建表支持 SQLite、MySQL 和 PostgreSQL；不要求 WordPress 数据库。所有规则写入、导入和设置均使用宿主权限、CSRF 与标准错误边界，后台采用 np-* 标准样式。
 
 ## 扩展接口

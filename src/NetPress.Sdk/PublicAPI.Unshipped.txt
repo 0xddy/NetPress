@@ -3631,3 +3631,5 @@ static NetPress.Themes.ThemePresetLayers.Replace(System.Text.Json.JsonElement? t
 NetPress.Routing.IPublicRequestDispatcher
 NetPress.Routing.IPublicRequestDispatcher.DispatchAsync(Microsoft.AspNetCore.Http.HttpContext! http, Microsoft.AspNetCore.Http.PathString path, Microsoft.AspNetCore.Http.QueryString query) -> System.Threading.Tasks.Task!
 static readonly NetPress.Routing.RequestHooks.Starting -> NetPress.Hooks.TakeoverHook<Microsoft.AspNetCore.Http.HttpContext!, Microsoft.AspNetCore.Http.IResult!>!
+NetPress.Admin.AdminModulePage.IsPluginSettings.get -> bool
+NetPress.Admin.AdminModulePage.IsPluginSettings.init -> void

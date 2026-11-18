@@ -50,7 +50,15 @@ public sealed class RedirectionPlugin : Plugin
             ("/support", "支持", RedirectionIds.View),
         })
         {
-            shell.Admin.Pages.Module("/admin/redirection" + path, title, "admin/redirection.js", "admin/redirection.css", capability);
+            shell.Admin.Pages.Module(new AdminModulePage
+            {
+                Url = "/admin/redirection" + path,
+                Title = title,
+                Module = "admin/redirection.js",
+                Style = "admin/redirection.css",
+                Capabilities = [capability],
+                IsPluginSettings = path == "/options",
+            });
         }
         shell.Admin.Menu.AddChild(AdminMenuIds.Tools, "redirection", "重定向", "/admin/redirection", order: 45, capability: RedirectionIds.View);
         shell.Api.Map("v1", RedirectionApi.Map);

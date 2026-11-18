@@ -335,11 +335,11 @@
         }
         else if (row.Enabled)
         {
-            <span><button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + id)" aria-label="@T["PluginsPage.Deactivate", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.Deactivate"].Value</button></span>
             @if (row.SettingsUrl is not null)
             {
                 <span><a href="@row.SettingsUrl">@T["CommandPalette.Settings"].Value</a></span>
             }
+            <span><button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + id)" aria-label="@T["PluginsPage.Deactivate", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.Deactivate"].Value</button></span>
             @if (row.RollbackTarget is not null && !m.Immutable)
             {
                 <span><button type="submit" form="np-plugin-actions" name="action" value="@("rollback:" + id)" data-np-long="@T["PluginsPage.RollingBackAndRebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.RollBackTo", row.RollbackTarget].Value</button></span>

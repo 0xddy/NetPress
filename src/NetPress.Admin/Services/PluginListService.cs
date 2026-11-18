@@ -109,6 +109,8 @@ public sealed class PluginListService(
     IPluginUpdater updater,
     IPluginInstaller installer,
     IAdminSettingsRegistry settingsPages,
+    IAdminPageRegistry modulePages,
+    AdminContext admin,
     IOptions<PluginOptions> options,
     ShellBuildContext context,
     ShellChanges changes,
@@ -153,7 +155,15 @@ public sealed class PluginListService(
         var all = await states.LoadAsync(cancellationToken);
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
         var observations = updater.Observations.Where(o => o.Until > clock.Now).ToDictionary(static o => o.Id, StringComparer.Ordinal);
-        var settingsByPlugin = settingsPages.All.GroupBy(static p => p.PluginId, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First().Key, StringComparer.Ordinal);
+        var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
+        var settingsByPlugin = settingsPages.All.Where(page => capabilities.Contains(page.Capability))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => AdminPaths.SettingsPage(group.First().Key), StringComparer.Ordinal);
+        foreach (var group in modulePages.All.Where(page => page.IsPluginSettings && AdminContext.Satisfies(capabilities, page.Capabilities))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal))
+        {
+            settingsByPlugin[group.Key] = group.First().Url;
+        }
 
         var rows = new List<PluginListRow>();
         foreach (var plugin in catalog.Plugins.OrderBy(static p => p.Id, StringComparer.Ordinal).ThenByDescending(static p => p.Version))
@@ -176,7 +186,7 @@ public sealed class PluginListService(
                 Observation = observation,
                 Dependents = enabled ? changes.DependentsOf(plugin.Id) : [],
                 RollbackTarget = enabled && state?.PreviousVersion is { } previous ? previous.ToNormalizedString() : null,
-                SettingsUrl = enabled && settingsByPlugin.TryGetValue(plugin.Id, out var key) ? AdminPaths.SettingsPage(key) : null,
+                SettingsUrl = enabled ? settingsByPlugin.GetValueOrDefault(plugin.Id) : null,
             });
         }
 

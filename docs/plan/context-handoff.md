@@ -1,3 +1,15 @@
+# 插件列表设置快捷入口与本地试用站 · 2026-11-18
+
+- 用户补充：对照 WordPress，第三方插件应在启停操作旁提供「设置」快捷入口。实测 Redirection 的顺序是 Settings | Deactivate，设置直达选项页，而非默认规则页。R-14 已在 [复刻台账](redirection-port.html) 关闭。
+- 实现：SDK 模块页新增 AdminModulePage.IsPluginSettings。插件列表优先使用首个有访问权限的标记页，未声明时保留声明式设置表单；两种入口均校验目标能力，停用后隐藏。Redirection 标记 /admin/redirection/options，沿用 NetPress 标准行内操作与中英文翻译。
+- 本地站：按用户此前明确要求，已使用当前框架、SDK 和重新打包的 netpress.redirection 1.0.0-preview.0.759 更新并启动 http://127.0.0.1:5518。入口 /admin/plugins，设置页 /admin/redirection/options；管理员 audit 沿用原凭据，界面语言恢复 zh-CN。现有数据库、用户、内容和上传文件保留；演示 /redirection-demo → / 返回 302，插件保持启用。
+- 运行位置：netpress-tt5-dev-1 容器中的 /lab/redirection-evidence/settings-link/runtime-after/NetPress.Host.dll，数据目录 /tmp/netpress-w234-editor-optimization。在用程序集与构建目录分离；PID 同步 /lab/accept-host.pid，日志 settings-link/runtime-after.log。继续复用 MySQL/PostgreSQL 容器及数据卷。
+- 验证：Release 全解决方案构建零警告、零错误；全套 917 通过、62 条件跳过。Debug 全套 916 通过、62 条件跳过，唯一失败为 POT 源码行号；更新引用后相关 2 项复验通过，合计 917。后台专项 6 项、作用域格式校验及 CLI 安装通过。真实浏览器核对中英文、点击目标、停用隐藏、启用恢复，零脚本异常；权限及声明式回退由自动场景覆盖。
+- Git：本批接续 codex/redirection 的 ada41a6f；仅提交设置入口、Redirection 接入、场景测试与对应文档。PublicAPI、POT 和本文件仅暂存本任务增量，保留已有框架工作区改动；它们仍是运行和门禁基线的一部分。
+- 证据：/Volumes/NetPress-Mac/docker-tt5/redirection-evidence/settings-link 内含 WordPress/NetPress 截图、browser-results.json、安装日志、构建/测试报告、基线备份与验证清单。认证文件、临时脚本、二进制和 AppleDouble 元数据不进入提交。
+
+---
+
 # Redirection 插件复刻完成 · 2026-11-18
 
 - 用户目标：按 WordPress Redirection 5.10.1 复刻功能和界面，支持多语言，使用 NetPress 标准后台样式。先等待 MySQL、架构与异常处理三个任务验收完成；全程在隔离副本构建，未停止共享 5518 宿主或数据库容器。

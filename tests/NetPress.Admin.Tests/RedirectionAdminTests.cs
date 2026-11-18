@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Modules.Posts;
 using NetPress.Plugins.Redirection;
+using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
@@ -15,6 +17,53 @@ namespace NetPress.Admin.Tests;
 public sealed partial class RedirectionAdminTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 插件列表设置快捷入口遵守语言权限与启停状态()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(RedirectionPlugin), typeof(RedirectionAdminLocalePlugin), typeof(AcmePlugin)], Ct);
+        const string settingsLink = "href=\"/admin/redirection/options\"";
+        foreach (var locale in new[] { "zh-CN", "en-US" })
+        {
+            var admin = new ClaimsPrincipal(site.Admin);
+            admin.AddIdentity(new ClaimsIdentity([new Claim(RedirectionAdminLocalePlugin.LocaleClaim, locale)]));
+            var page = await site.GetAsync("/admin/plugins", admin, Ct);
+            Assert.Equal(200, page.StatusCode);
+            var row = PluginRow(page.Body, RedirectionIds.Plugin);
+            Assert.Contains($"{settingsLink}>{(locale == "zh-CN" ? "设置" : "Settings")}</a>", row, StringComparison.Ordinal);
+            Assert.True(row.IndexOf(settingsLink, StringComparison.Ordinal) < row.IndexOf("value=\"disable:", StringComparison.Ordinal));
+            Assert.Equal(200, (await site.GetAsync("/admin/redirection/options", admin, Ct)).StatusCode);
+            Assert.Contains("href=\"/admin/settings/acme\"", PluginRow(page.Body, "netpress.tests.acme-plugin"), StringComparison.Ordinal);
+        }
+
+        // 可以管理插件不等于可以访问插件设置；两种设置页都按目标能力隐藏入口。
+        var manager = new ClaimsPrincipal(site.Admin);
+        manager.AddIdentity(new ClaimsIdentity([new Claim(NetPressClaims.TokenScopes, Capabilities.SitePlugins)]));
+        var limited = await site.GetAsync("/admin/plugins", manager, Ct);
+        Assert.Equal(200, limited.StatusCode);
+        Assert.DoesNotContain(settingsLink, PluginRow(limited.Body, RedirectionIds.Plugin), StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/settings/acme\"", PluginRow(limited.Body, "netpress.tests.acme-plugin"), StringComparison.Ordinal);
+        Assert.Equal(403, (await site.GetAsync("/admin/redirection/options", manager, Ct)).StatusCode);
+
+        await using (var scope = site.Site.CreateScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<ShellChanges>().DisablePluginAsync(RedirectionIds.Plugin, false, Ct)).Succeeded);
+        var disabled = await site.GetAsync("/admin/plugins", site.Admin, Ct);
+        var disabledRow = PluginRow(disabled.Body, RedirectionIds.Plugin);
+        Assert.DoesNotContain(settingsLink, disabledRow, StringComparison.Ordinal);
+        Assert.Contains($"value=\"enable:{RedirectionIds.Plugin}\"", disabledRow, StringComparison.Ordinal);
+
+        await using (var scope = site.Site.CreateScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<ShellChanges>().EnablePluginAsync(RedirectionIds.Plugin, Ct)).Succeeded);
+        var enabled = await site.GetAsync("/admin/plugins", site.Admin, Ct);
+        Assert.Contains(settingsLink, PluginRow(enabled.Body, RedirectionIds.Plugin), StringComparison.Ordinal);
+    }
+
+    private static string PluginRow(string html, string id)
+    {
+        var match = Regex.Match(html, "<tr[^>]*data-plugin=\"" + Regex.Escape(id) + "\"[^>]*>.*?</tr>", RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        Assert.True(match.Success, "插件列表缺少目标行");
+        return match.Value;
+    }
 
     [Fact]
     public async Task 九页中英标题权限与普通JS翻译使用请求语言()
