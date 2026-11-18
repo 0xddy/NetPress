@@ -395,19 +395,25 @@ public sealed class FluidPageRenderer : IPageRenderer
             $"<input type=\"hidden\" name=\"{tokens.Value.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.Value.RequestToken)}\">"));
 
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+        var metadata = new PageMetadata(title,
+            content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
+            baseUrl + route.Path, Html.Empty);
+        var renderedMetadata = await _hooks.TakeoverAsync(RenderHooks.Metadata, new PageMetadataArgs(request, metadata), cancellationToken);
+        if (renderedMetadata is { Handled: true, Value: { } replacement })
+            metadata = replacement;
 
         // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
         var pageAssets = new PageAssets(_assets, _queue);
         await _hooks.DoAsync(AssetHooks.Enqueue, new AssetEnqueueArgs(_queue, request), cancellationToken);
-        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, iconLinks, request, cancellationToken);
+        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, new Html(iconLinks.Value + metadata.Extra.Value), request, cancellationToken);
         var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {
             UseTemplateExamples = useTemplateExamples,
             DeferredCsrfField = csrfField,
-            Title = title,
-            Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
-            Canonical = baseUrl + route.Path,
+            Title = metadata.Title,
+            Description = metadata.Description,
+            Canonical = metadata.Canonical,
             TokensCss = _theme.TokensCss,
             Assets = pageAssets,
             StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,

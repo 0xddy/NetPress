@@ -13,6 +13,7 @@ import { CustomFields } from "./CustomFields";
 const PREFS_KEY = "npe.metaBoxes";
 const CUSTOM_PREFS_KEY = "npe.customMetaBoxes";
 const KEY_STEP = 17;
+const retainedPanelForms = new WeakMap<ReturnType<typeof useApp>, HTMLFormElement>();
 
 interface MetaPrefs {
   open?: boolean;
@@ -88,9 +89,12 @@ export function MetaBoxes() {
   const compact = useViewportMatch("(max-width: 781px)");
   const short = useViewportMatch("(max-height: 549px)");
   const formSlot = useRef<HTMLDivElement>(null);
+  const retainForm = app.workspace && Boolean(app.data.panels?.length);
   const [form] = useState(() =>
-    meta ? document.querySelector<HTMLFormElement>(meta.selector) : null,
+    (retainForm ? retainedPanelForms.get(app) : undefined) ??
+      (meta ? document.querySelector<HTMLFormElement>(meta.selector) : null),
   );
+  const [declaredVisible, setDeclaredVisible] = useState(Boolean(form));
   // 声明字段沿用原偏好；仅显示任意字段时按编辑器偏好范围单独记录。
   const scope = app.data.preferenceScope;
   const prefsKey = form ? PREFS_KEY : scope ? `${CUSTOM_PREFS_KEY}:${scope}` : CUSTOM_PREFS_KEY;
@@ -99,7 +103,7 @@ export function MetaBoxes() {
     ...readPrefs(prefsKey),
   }));
   const box = useRef<HTMLDivElement>(null);
-  const visible = Boolean(form) || (supportsCustom && ui.customFieldsEnabled);
+  const visible = declaredVisible || (supportsCustom && ui.customFieldsEnabled);
   const [limit, setLimit] = useState(Infinity);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const drag = useRef<{ id: number; y: number; height: number; moved: boolean } | null>(null);
@@ -108,9 +112,25 @@ export function MetaBoxes() {
   // 用专用容器承接表单，任意字段的重渲染不会重排后台生成的 DOM。
   useLayoutEffect(() => {
     if (!form || !formSlot.current) return;
+    if (retainForm && meta) {
+      // 站点编辑器离开时保留草稿；重开时沿用原表单，保存与绑定都接同一份值。
+      const replacement = document.querySelector(meta.selector);
+      if (replacement !== form) replacement?.remove();
+      retainedPanelForms.set(app, form);
+    }
     formSlot.current.appendChild(form);
     form.hidden = false;
-  }, [form]);
+  }, [app, form, meta, retainForm]);
+
+  useLayoutEffect(() => {
+    const fields = app.data.panels?.length && form?.querySelector(".np-fields");
+    if (!fields) return;
+    const refresh = () => setDeclaredVisible(Array.from(fields.children).some(row => !row.hasAttribute("hidden")));
+    refresh();
+    const observer = new MutationObserver(refresh);
+    observer.observe(fields, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [app, form]);
 
   useLayoutEffect(() => {
     const parent = box.current?.parentElement;
@@ -204,19 +224,19 @@ export function MetaBoxes() {
       const result = await parse(data, controller.signal);
       controller.signal.throwIfAborted();
       markErrors(form, result.errors);
-      if (result.errors && Object.keys(result.errors).length > 0) update({ open: true });
+      if (mounted && result.errors && Object.keys(result.errors).length > 0) update({ open: true });
       return { ...result, refreshPreview: schedulePreview, acceptSavedFields };
     }, valuesOf);
     return () => {
       mounted = false;
       cancelPreview();
-      saveController?.abort();
+      if (!retainForm) saveController?.abort();
       form.removeEventListener("input", changed);
       form.removeEventListener("change", changed);
       form.removeEventListener("submit", submit);
-      app.post.setFieldsProvider(null);
+      if (!retainForm) app.post.setFieldsProvider(null);
     };
-  }, [form, meta, app]);
+  }, [form, meta, app, retainForm]);
 
   const update = (patch: MetaPrefs) => {
     setPrefs((current) => {
@@ -228,7 +248,7 @@ export function MetaBoxes() {
 
   if (!form && !supportsCustom) return null;
   const presenterHeight = compact ? 36 : 32;
-  const defaultHeight = form ? 240 : (compact ? 409 : 365) - presenterHeight;
+  const defaultHeight = declaredVisible ? 240 : (compact ? 409 : 365) - presenterHeight;
   const maxHeight = Math.max(0, limit - presenterHeight);
   const clamp = (height: number) => Math.min(maxHeight, Math.max(0, height));
   const height = clamp(dragHeight ?? (prefs.open ? prefs.height ?? defaultHeight : 0));
@@ -327,7 +347,7 @@ export function MetaBoxes() {
         id="npe-meta-boxes-liner"
         hidden={!open}
       >
-        {form && <div class="npe-meta-boxes__declared" ref={formSlot} />}
+        {form && <div class="npe-meta-boxes__declared" ref={formSlot} hidden={!declaredVisible} />}
         {supportsCustom && <CustomFields />}
       </div>
     </div>

@@ -131,7 +131,7 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
             }
         }
 
-        var validation = _fields.Validate($"分类法 {taxonomy.Name}", taxonomy.Name, taxonomy.Fields, draft.Fields);
+        var validation = _fields.Validate($"分类法 {taxonomy.Name}", taxonomy.Name, taxonomy.Fields, draft.Fields, before?.Fields);
         errors.AddRange(validation.Errors);
         if (errors.Count > 0)
         {

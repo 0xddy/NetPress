@@ -31,6 +31,9 @@ public static class RequestHooks
     /// <summary>路径匹配成路由值之后。参数：请求上下文。相当于 <c>parse_request</c>。</summary>
     public static readonly FilterHook<RouteValues, HttpContext> Routing = new("request.routing");
 
+    /// <summary>决定已通过访问检查的媒体是显示附件页，还是重定向到原文件。</summary>
+    public static readonly AsyncFilterHook<bool, ContentRef> AttachmentPages = new("request.attachment-pages");
+
     /// <summary>请求上下文就绪（主查询已执行）。相当于 <c>wp</c> / <c>template_redirect</c> 之前。</summary>
     public static readonly ActionHook<RequestResolved> Resolved = new("request.resolved");
 

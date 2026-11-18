@@ -1,0 +1,63 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using NetPress.Sites;
+
+namespace NetPress.Plugins.SeoTools;
+
+/// <summary>模板、链接与文本的共同规则。</summary>
+internal static partial class SeoText
+{
+    public static readonly IReadOnlyDictionary<string, string> VerificationTags = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["google"] = "google-site-verification",
+        ["bing"] = "msvalidate.01",
+        ["yandex"] = "yandex-verification",
+        ["baidu"] = "baidu-site-verification",
+        ["pinterest"] = "p:domain_verify",
+    };
+
+    public static string? Plain(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var text = Space().Replace(WebUtility.HtmlDecode(Tags().Replace(value, " ")), " ").Trim();
+        return text.Length > 0 ? text : null;
+    }
+
+    public static string? Url(SiteInfo site, string? value, bool canonical = false)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var text = value.Trim();
+        if (text.Any(static character => char.IsControl(character) || character == '\\') || text.StartsWith("//", StringComparison.Ordinal))
+            return null;
+        if (text.StartsWith('/'))
+            text = site.Absolute(text);
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0 || uri.UserInfo.Length != 0)
+            return null;
+        return canonical && uri.Fragment.Length > 0 ? uri.GetLeftPart(UriPartial.Query) : uri.AbsoluteUri;
+    }
+
+    public static string? Expand(string? format, IReadOnlyDictionary<string, string?> values, string separator)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            return null;
+        var expanded = Plain(Variables().Replace(format, match => values.GetValueOrDefault(match.Groups[1].Value) ?? ""));
+        if (string.IsNullOrEmpty(separator) || expanded is null)
+            return expanded;
+        if (expanded.StartsWith(separator + " ", StringComparison.Ordinal))
+            expanded = expanded[(separator.Length + 1)..];
+        if (expanded.EndsWith(" " + separator, StringComparison.Ordinal))
+            expanded = expanded[..^(separator.Length + 1)];
+        return expanded == separator || expanded.Length == 0 ? null : expanded;
+    }
+
+    [GeneratedRegex("<[^>]+>")]
+    private static partial Regex Tags();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Space();
+
+    [GeneratedRegex("%%([a-z_][a-z0-9_]*)%%", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex Variables();
+}

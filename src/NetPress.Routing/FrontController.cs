@@ -308,7 +308,8 @@ public sealed class FrontController : IPublicRequestDispatcher
             else
             {
                 attachment = page.File;
-                if (_siteOptions is not null && !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled)
+                var enabled = _siteOptions is null || (await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled;
+                if (!await _hooks.ApplyAsync(RequestHooks.AttachmentPages, enabled, mediaContent.Ref, cancellationToken))
                     redirect = attachment.Url;
                 else if (page.ParentStatus is not (ContentStatus.Published or ContentStatus.Private))
                     contents = contents with { Items = [mediaContent with { CommentsOpen = false }] };

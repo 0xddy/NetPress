@@ -1472,9 +1472,14 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
                 writer.Write("\">\n");
             }
 
-            writer.Write("<link rel=\"canonical\" href=\"");
-            writer.Write(encoder.Encode(page.Canonical));
-            writer.Write("\">\n<meta name=\"generator\" content=\"NetPress\">\n");
+            if (!string.IsNullOrEmpty(page.Canonical))
+            {
+                writer.Write("<link rel=\"canonical\" href=\"");
+                writer.Write(encoder.Encode(page.Canonical));
+                writer.Write("\">\n");
+            }
+
+            writer.Write("<meta name=\"generator\" content=\"NetPress\">\n");
             if (!string.IsNullOrEmpty(page.TokensCss))
             {
                 writer.Write("<style id=\"np-tokens\" nonce=\"");

@@ -63,6 +63,16 @@ export interface AuthorOption {
   readonly name: string;
 }
 
+/** 宿主给文档面板的加载信息及其可编辑声明字段。 */
+export interface DocumentPanelInfo {
+  readonly id: string;
+  readonly title: string;
+  readonly module: string;
+  readonly style?: string | null;
+  readonly fields: readonly string[];
+  readonly data: unknown;
+}
+
 /** 页面数据。 */
 export interface EditorPageData {
   /** 从站点设计工作区进入，保留显式的目录返回入口。 */
@@ -149,6 +159,8 @@ export interface EditorPageData {
     readonly selector: string;
     readonly parseUrl: string;
   } | null;
+  /** 当前文档类型与用户可用的插件面板。 */
+  readonly panels?: readonly DocumentPanelInfo[] | null;
   /** 区域编辑页（42 第 4 周）才有：编辑的是主题的一个区域，保存走区域的 REST（apiPath 接在 apiBase 后面）。 */
   readonly region?: RegionInfo | null;
 }

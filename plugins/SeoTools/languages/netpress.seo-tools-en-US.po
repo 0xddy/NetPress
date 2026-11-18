@@ -1,0 +1,1898 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Site SEO\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:207
+msgid "{0} characters"
+msgstr "{0} characters"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:364
+msgid "{0} min"
+msgstr "{0} min"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:209
+msgid "{0} · May be shortened in search results"
+msgstr "{0} · May be shortened in search results"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:192
+msgid "404 pages"
+msgstr "404 pages"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:126
+msgid "404 pages are always excluded from indexing."
+msgstr "404 pages are always excluded from indexing."
+
+#: plugins/SeoTools/SeoTransfer.cs:706 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "A Yoast settings switch has an invalid value."
+msgstr "A Yoast settings switch has an invalid value."
+
+#: plugins/SeoTools/SeoTransfer.cs:750 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "A quoted Yoast setting is incomplete."
+msgstr "A quoted Yoast setting is incomplete."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:137
+msgid "A subheading mentions the focus keyphrase."
+msgstr "A subheading mentions the focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:137
+msgid "A theme or breadcrumb block can display the breadcrumb trail."
+msgstr "A theme or breadcrumb block can display the breadcrumb trail."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:202
+msgid "Add a noindex directive to later pages of paginated views."
+msgstr "Add a noindex directive to later pages of paginated views."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:140
+msgid "Add alternative text to informative images."
+msgstr "Add alternative text to informative images."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:131
+msgid "Add an internal link where it helps readers."
+msgstr "Add an internal link where it helps readers."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:332
+msgid "Add body text to see readability suggestions."
+msgstr "Add body text to see readability suggestions."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:44
+msgid "Add metadata for previews of links shared on X."
+msgstr "Add metadata for previews of links shared on X."
+
+#: plugins/SeoTools/wwwroot/blocks.js:28
+msgid "Add question"
+msgstr "Add question"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:43
+msgid "Add sharing titles, descriptions and images for platforms that use Open Graph."
+msgstr "Add sharing titles, descriptions and images for platforms that use Open Graph."
+
+#: plugins/SeoTools/wwwroot/blocks.js:28
+msgid "Add step"
+msgstr "Add step"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:196
+msgid "Add text to each feed entry. Use %%POSTLINK%% for the content link and %%BLOGLINK%% for the site link."
+msgstr "Add text to each feed entry. Use %%POSTLINK%% for the content link and %%BLOGLINK%% for the site link."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:334
+msgid "Add text to see inclusive language suggestions."
+msgstr "Add text to see inclusive language suggestions."
+
+#: plugins/SeoTools/SeoFields.cs:41 plugins/SeoTools/wwwroot/editor/seo.js:271
+msgid "Additional robots directives"
+msgstr "Additional robots directives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:188 plugins/SeoTools/wwwroot/editor/seo.js:284
+msgid "Advanced"
+msgstr "Advanced"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:198
+msgid "After each feed entry"
+msgstr "After each feed entry"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:111
+msgid "Alert center"
+msgstr "Alert center"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:13
+msgid "Alerts"
+msgstr "Alerts"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:39
+msgid "All quality levels"
+msgstr "All quality levels"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:123
+msgid "All statuses"
+msgstr "All statuses"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:89
+msgid "All taxonomies"
+msgstr "All taxonomies"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:90
+msgid "All terms"
+msgstr "All terms"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:31
+msgid "All tools"
+msgstr "All tools"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:267
+msgid "Allow indexing"
+msgstr "Allow indexing"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:103
+msgid "Allow search engines to index URLs by default."
+msgstr "Allow search engines to index URLs by default."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:114
+msgid "Allow supported content to use SEO controls in the editor and bulk editor."
+msgstr "Allow supported content to use SEO controls in the editor and bulk editor."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "Alternate website name"
+msgstr "Alternate website name"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:109
+msgid "An image to use when no content-level override applies."
+msgstr "An image to use when no content-level override applies."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "An optional shorter name or acronym for your website."
+msgstr "An optional shorter name or acronym for your website."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:59
+msgid "Analyze unscored content"
+msgstr "Analyze unscored content"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:73
+msgid "Another session changed these settings. Your input is still here."
+msgstr "Another session changed these settings. Your input is still here."
+
+#: plugins/SeoTools/SeoGraph.cs:114 plugins/SeoTools/wwwroot/blocks.js:25
+msgid "Answer"
+msgstr "Answer"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:125 plugins/SeoTools/wwwroot/admin/overview.js:97
+msgid "Apply filters"
+msgstr "Apply filters"
+
+#: plugins/SeoTools/SeoFields.cs:52 plugins/SeoTools/wwwroot/admin/settings.js:112 plugins/SeoTools/wwwroot/editor/seo.js:347
+msgid "Article schema type"
+msgstr "Article schema type"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:189
+msgid "Author archives"
+msgstr "Author archives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:145
+msgid "Automatic"
+msgstr "Automatic"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:99
+msgid "Available template variables include %%title%%, %%sitename%%, %%sitedesc%%, %%sep%%, %%page%% and %%term_title%%. Availability depends on the page."
+msgstr "Available template variables include %%title%%, %%sitename%%, %%sitedesc%%, %%sep%%, %%page%% and %%term_title%%. Availability depends on the page."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:150
+msgid "Avoid repeating the focus keyphrase in an image description."
+msgstr "Avoid repeating the focus keyphrase in an image description."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:9
+msgid "Back up Site SEO settings or preview a migration from WordPress and Yoast SEO."
+msgstr "Back up Site SEO settings or preview a migration from WordPress and Yoast SEO."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:81
+msgid "Baidu Search Resource Platform"
+msgstr "Baidu Search Resource Platform"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:197
+msgid "Before each feed entry"
+msgstr "Before each feed entry"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:139
+msgid "Breadcrumb separator"
+msgstr "Breadcrumb separator"
+
+#: plugins/SeoTools/SeoFields.cs:43 plugins/SeoTools/wwwroot/editor/seo.js:283
+msgid "Breadcrumb title"
+msgstr "Breadcrumb title"
+
+#: plugins/SeoTools/SeoBreadcrumbs.cs:90 plugins/SeoTools/SeoStructuredBlocks.cs:31 plugins/SeoTools/wwwroot/admin/settings.js:48 plugins/SeoTools/wwwroot/blocks.js:9
+msgid "Breadcrumbs"
+msgstr "Breadcrumbs"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:136
+msgid "Breadcrumbs appearance"
+msgstr "Breadcrumbs appearance"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:163
+msgid "Break up some long sentences into shorter, clearer ones."
+msgstr "Break up some long sentences into shorter, clearer ones."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:84
+msgid "Bulk SEO editor"
+msgstr "Bulk SEO editor"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:55 plugins/SeoTools/wwwroot/admin/seo.js:17 plugins/SeoTools/wwwroot/admin/tools.js:7
+msgid "Bulk editor"
+msgstr "Bulk editor"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:115
+msgid "Bulk editor content types"
+msgstr "Bulk editor content types"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:233
+msgid "Bulk metadata table"
+msgstr "Bulk metadata table"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:131
+msgid "Can improve"
+msgstr "Can improve"
+
+#: plugins/SeoTools/SeoFields.cs:42 plugins/SeoTools/wwwroot/editor/seo.js:282
+msgid "Canonical URL"
+msgstr "Canonical URL"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Changed"
+msgstr "Changed"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:38
+msgid "Check how content uses its focus keyphrase and metadata."
+msgstr "Check how content uses its focus keyphrase and metadata."
+
+#: plugins/SeoTools/SeoTransfer.cs:141 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Choose a Site SEO settings export with schema version 1."
+msgstr "Choose a Site SEO settings export with schema version 1."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:62
+msgid "Choose a file or paste its contents here. Preview always uses the text shown below."
+msgstr "Choose a file or paste its contents here. Preview always uses the text shown below."
+
+#: plugins/SeoTools/SeoTransfer.cs:77 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Choose a supported import format."
+msgstr "Choose a supported import format."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:44
+msgid "Choose file"
+msgstr "Choose file"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:145
+msgid "Choose pages"
+msgstr "Choose pages"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:110
+msgid "Choose the default Schema.org types for this group."
+msgstr "Choose the default Schema.org types for this group."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:71
+msgid "Choose the entity shown in the site’s structured data."
+msgstr "Choose the entity shown in the site’s structured data."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:56
+msgid "Choose the website and representative names used in search metadata."
+msgstr "Choose the website and representative names used in search metadata."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:153
+msgid "Choose who the website represents in structured data."
+msgstr "Choose who the website represents in structured data."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:173
+msgid "Close"
+msgstr "Close"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:134
+msgid "Complete setup"
+msgstr "Complete setup"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:55
+msgid "Complete your first-time setup"
+msgstr "Complete your first-time setup"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:42
+msgid "Confirm import"
+msgstr "Confirm import"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:55
+msgid "Confirm your site details, representation and public social profiles."
+msgstr "Confirm your site details, representation and public social profiles."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:178
+msgid "Consider addressing a mixed audience as ‘everyone’ or ‘folks’."
+msgstr "Consider addressing a mixed audience as ‘everyone’ or ‘folks’."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:174
+msgid "Consider using a specific term for the group you mean, such as ‘people without a disability’."
+msgstr "Consider using a specific term for the group you mean, such as ‘people without a disability’."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:127
+msgid "Consider using the keyphrase in the slug."
+msgstr "Consider using the keyphrase in the slug."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:177
+msgid "Consider ‘humanity’ when referring to people in general."
+msgstr "Consider ‘humanity’ when referring to people in general."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:179
+msgid "Consider ‘wheelchair user’ when describing how someone gets around."
+msgstr "Consider ‘wheelchair user’ when describing how someone gets around."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:202
+msgid "Content"
+msgstr "Content"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:140
+msgid "Content images have alternative text."
+msgstr "Content images have alternative text."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:20
+msgid "Content matches"
+msgstr "Content matches"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:241
+msgid "Content pages"
+msgstr "Content pages"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:37
+msgid "Content totals"
+msgstr "Content totals"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:94
+msgid "Content type"
+msgstr "Content type"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:116 plugins/SeoTools/wwwroot/admin/settings.js:183
+msgid "Content types"
+msgstr "Content types"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:47
+msgid "Content without a custom title uses the site’s title template."
+msgstr "Content without a custom title uses the site’s title template."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:143
+msgid "Continue"
+msgstr "Continue"
+
+#: plugins/SeoTools/SeoFields.cs:44 plugins/SeoTools/wwwroot/admin/bulk.js:35 plugins/SeoTools/wwwroot/admin/overview.js:34 plugins/SeoTools/wwwroot/editor/seo.js:351
+msgid "Cornerstone content"
+msgstr "Cornerstone content"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:192
+msgid "Crawler directives"
+msgstr "Crawler directives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:200
+msgid "Crawling and permissions"
+msgstr "Crawling and permissions"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:165
+msgid "Custom rules"
+msgstr "Custom rules"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:190
+msgid "Date archives"
+msgstr "Date archives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:61
+msgid "Default social image URL"
+msgstr "Default social image URL"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:198
+msgid "Default: %%POSTLINK%% — %%BLOGLINK%%."
+msgstr "Default: %%POSTLINK%% — %%BLOGLINK%%."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:139
+msgid "Default: ›."
+msgstr "Default: ›."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:146
+msgid "Describe the image directly, without phrases such as ‘image of’."
+msgstr "Describe the image directly, without phrases such as ‘image of’."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:45
+msgid "Describe the site, its representative and its content using Schema.org."
+msgstr "Describe the site, its representative and its content using Schema.org."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:163
+msgid "Desktop"
+msgstr "Desktop"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:166
+msgid "Directives: User-agent, Allow, Disallow, Sitemap and Crawl-delay. Start comments with #."
+msgstr "Directives: User-agent, Allow, Disallow, Sitemap and Crawl-delay. Start comments with #."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:203
+msgid "Disable search feeds"
+msgstr "Disable search feeds"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:145
+msgid "Disabled"
+msgstr "Disabled"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:68
+msgid "Discard all unsaved changes?"
+msgstr "Discard all unsaved changes?"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:67
+msgid "Discard changes"
+msgstr "Discard changes"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:269
+msgid "Do not follow links"
+msgstr "Do not follow links"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:273
+msgid "Do not index images"
+msgstr "Do not index images"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:273
+msgid "Do not show a text snippet"
+msgstr "Do not show a text snippet"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:273
+msgid "Do not store a cached copy"
+msgstr "Do not store a cached copy"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:178
+msgid "Done"
+msgstr "Done"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:133
+msgid "Download settings"
+msgstr "Download settings"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:152
+msgid "Download the Site SEO configuration as JSON. This file contains site settings."
+msgstr "Download the Site SEO configuration as JSON. This file contains site settings."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:153
+msgid "Draft"
+msgstr "Draft"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:59
+msgid "Drop a file here"
+msgstr "Drop a file here"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:41
+msgid "Edit SEO in bulk"
+msgstr "Edit SEO in bulk"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:42
+msgid "Edit advanced SEO metadata"
+msgstr "Edit advanced SEO metadata"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:121
+msgid "Edit homepage"
+msgstr "Edit homepage"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:179
+msgid "Edit search appearance"
+msgstr "Edit search appearance"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:113
+msgid "Editor controls"
+msgstr "Editor controls"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:141
+msgid "Emphasize the current item"
+msgstr "Emphasize the current item"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:175
+msgid "Empty"
+msgstr "Empty"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:113
+msgid "Enable SEO controls"
+msgstr "Enable SEO controls"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:165
+msgid "Enable author archives"
+msgstr "Enable author archives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:166
+msgid "Enable date archives"
+msgstr "Enable date archives"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:167
+msgid "Enable media pages"
+msgstr "Enable media pages"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:329
+msgid "Enter a focus keyphrase to start the SEO analysis."
+msgstr "Enter a focus keyphrase to start the SEO analysis."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:154
+msgid "Enter a valid HTTP, HTTPS or site-relative URL in the SEO panel."
+msgstr "Enter a valid HTTP, HTTPS or site-relative URL in the SEO panel."
+
+#: plugins/SeoTools/SeoStore.cs:129 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Enter a valid HTTP, HTTPS or site-relative URL."
+msgstr "Enter a valid HTTP, HTTPS or site-relative URL."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:69
+msgid "Enter an HTTP or HTTPS URL, or a site path starting with a single slash."
+msgstr "Enter an HTTP or HTTPS URL, or a site path starting with a single slash."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:73
+msgid "Enter an absolute HTTP(S) URL or a site-relative path starting with /."
+msgstr "Enter an absolute HTTP(S) URL or a site-relative path starting with /."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:165
+msgid "Enter one directive per line. Leave this field empty to use NetPress defaults."
+msgstr "Enter one directive per line. Leave this field empty to use NetPress defaults."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:161 plugins/SeoTools/wwwroot/admin/settings.js:75
+msgid "Enter one public profile URL per line."
+msgstr "Enter one public profile URL per line."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:162 plugins/SeoTools/wwwroot/admin/settings.js:76
+msgid "Enter the account handle, for example @netpress."
+msgstr "Enter the account handle, for example @netpress."
+
+#: plugins/SeoTools/SeoStore.cs:108 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Enter valid robots.txt directives, one per line."
+msgstr "Enter valid robots.txt directives, one per line."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:202
+msgid "Exclude paginated pages from indexing"
+msgstr "Exclude paginated pages from indexing"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:34 plugins/SeoTools/wwwroot/admin/overview.js:46
+msgid "Excluded from indexing"
+msgstr "Excluded from indexing"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:130
+msgid "Expand the content where readers would benefit from more detail."
+msgstr "Expand the content where readers would benefit from more detail."
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:25
+msgid "Explain a task in ordered steps."
+msgstr "Explain a task in ordered steps."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:152
+msgid "Export settings"
+msgstr "Export settings"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:47
+msgid "Expose resolved SEO metadata through the public API."
+msgstr "Expose resolved SEO metadata through the public API."
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:20 plugins/SeoTools/wwwroot/blocks.js:21
+msgid "FAQ"
+msgstr "FAQ"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:169
+msgid "Fair"
+msgstr "Fair"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:224
+msgid "Find a setting"
+msgstr "Find a setting"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:128
+msgid "Finish"
+msgstr "Finish"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:83
+msgid "First-time SEO configuration"
+msgstr "First-time SEO configuration"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:178 plugins/SeoTools/wwwroot/admin/seo.js:14
+msgid "First-time setup"
+msgstr "First-time setup"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:72
+msgid "First-time setup is available."
+msgstr "First-time setup is available."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:40
+msgid "Flag potentially exclusionary language in supported content."
+msgstr "Flag potentially exclusionary language in supported content."
+
+#: plugins/SeoTools/SeoFields.cs:38 plugins/SeoTools/wwwroot/admin/bulk.js:11 plugins/SeoTools/wwwroot/editor/seo.js:324
+msgid "Focus keyphrase"
+msgstr "Focus keyphrase"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:235
+msgid "Focus keyphrases are read-only because SEO analysis is disabled."
+msgstr "Focus keyphrases are read-only because SEO analysis is disabled."
+
+#: plugins/SeoTools/SeoFields.cs:40 plugins/SeoTools/wwwroot/editor/seo.js:269
+msgid "Follow links"
+msgstr "Follow links"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:19
+msgid "For published content in the selected filters, “Optimized” means the focus keyphrase appears in both the title and meta description."
+msgstr "For published content in the selected filters, “Optimized” means the focus keyphrase appears in both the title and meta description."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:177
+msgid "General"
+msgstr "General"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:158
+msgid "Generation mode"
+msgstr "Generation mode"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:174
+msgid "Go to overview"
+msgstr "Go to overview"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:131
+msgid "Good"
+msgstr "Good"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:130
+msgid "Good results"
+msgstr "Good results"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:27 plugins/SeoTools/wwwroot/blocks.js:22
+msgid "Guide title"
+msgstr "Guide title"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:366
+msgid "Han characters"
+msgstr "Han characters"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:138
+msgid "Home link label"
+msgstr "Home link label"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:184
+msgid "Homepage"
+msgstr "Homepage"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:25 plugins/SeoTools/wwwroot/blocks.js:21
+msgid "How-to"
+msgstr "How-to"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:144
+msgid "Image descriptions are distinct."
+msgstr "Image descriptions are distinct."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:148
+msgid "Image descriptions avoid generic labels."
+msgstr "Image descriptions avoid generic labels."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:146
+msgid "Image descriptions avoid redundant introductions."
+msgstr "Image descriptions avoid redundant introductions."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:150
+msgid "Image descriptions avoid repeating the keyphrase."
+msgstr "Image descriptions avoid repeating the keyphrase."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:143
+msgid "Image descriptions have a useful length."
+msgstr "Image descriptions have a useful length."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:128
+msgid "Import SEO data"
+msgstr "Import SEO data"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:18 plugins/SeoTools/wwwroot/admin/tools.js:9
+msgid "Import and export"
+msgstr "Import and export"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:17
+msgid "Import complete."
+msgstr "Import complete."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:62
+msgid "Import content"
+msgstr "Import content"
+
+#: plugins/SeoTools/SeoTransfer.cs:79 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Import content must be between 1 byte and 4 MiB."
+msgstr "Import content must be between 1 byte and 4 MiB."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:61
+msgid "Import format"
+msgstr "Import format"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:116
+msgid "Importing…"
+msgstr "Importing…"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:58
+msgid "Improve content with SEO issues"
+msgstr "Improve content with SEO issues"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:130
+msgid "Improvements"
+msgstr "Improvements"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:124
+msgid "Include the focus keyphrase in the SEO title."
+msgstr "Include the focus keyphrase in the SEO title."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:333
+msgid "Inclusive language"
+msgstr "Inclusive language"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:40
+msgid "Inclusive language analysis"
+msgstr "Inclusive language analysis"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:193
+msgid "Indexing is disabled for this content."
+msgstr "Indexing is disabled for this content."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:113
+msgid "Insert a template variable"
+msgstr "Insert a template variable"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:114
+msgid "Insert variable"
+msgstr "Insert variable"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:371
+msgid "Insights"
+msgstr "Insights"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:129
+msgid "Introduce the focus keyphrase near the beginning."
+msgstr "Introduce the focus keyphrase near the beginning."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:203
+msgid "Keep search result feeds from being served."
+msgstr "Keep search result feeds from being served."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:138
+msgid "Leave empty to use the default home label."
+msgstr "Leave empty to use the default home label."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:107
+msgid "Leave empty to use the resolved SEO title."
+msgstr "Leave empty to use the resolved SEO title."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:108
+msgid "Leave empty to use the resolved description."
+msgstr "Leave empty to use the resolved description."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:58
+msgid "Leave empty to use the site name in NetPress settings."
+msgstr "Leave empty to use the site name in NetPress settings."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:72
+msgid "Leave empty to use the website name."
+msgstr "Leave empty to use the website name."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:201
+msgid "Limit advanced per-content settings to roles with the Advanced SEO permission, including Editors."
+msgstr "Limit advanced per-content settings to roles with the Advanced SEO permission, including Editors."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:132
+msgid "Link to a relevant external source when one adds context."
+msgstr "Link to a relevant external source when one adds context."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:193
+msgid "Live output"
+msgstr "Live output"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:87
+msgid "Loaded {0}."
+msgstr "Loaded {0}."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:255 plugins/SeoTools/wwwroot/admin/seo.js:38 plugins/SeoTools/wwwroot/admin/tools.js:169
+msgid "Loading…"
+msgstr "Loading…"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:156 plugins/SeoTools/wwwroot/admin/settings.js:73
+msgid "Logo or portrait URL"
+msgstr "Logo or portrait URL"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:40
+msgid "Manage site SEO"
+msgstr "Manage site SEO"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:120
+msgid "Manage the search appearance, social appearance and schema in the homepage editor."
+msgstr "Manage the search appearance, social appearance and schema in the homepage editor."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:349
+msgid "Mark as cornerstone content"
+msgstr "Mark as cornerstone content"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:193
+msgid "Media pages"
+msgstr "Media pages"
+
+#: plugins/SeoTools/SeoFields.cs:37 plugins/SeoTools/wwwroot/admin/bulk.js:10 plugins/SeoTools/wwwroot/editor/seo.js:151
+msgid "Meta description"
+msgstr "Meta description"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:105
+msgid "Meta description template"
+msgstr "Meta description template"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:47
+msgid "Metadata API"
+msgstr "Metadata API"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:119
+msgid "Metadata fields"
+msgstr "Metadata fields"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:44
+msgid "Missing custom SEO titles"
+msgstr "Missing custom SEO titles"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:45
+msgid "Missing meta descriptions"
+msgstr "Missing meta descriptions"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:163
+msgid "Mobile"
+msgstr "Mobile"
+
+#: plugins/SeoTools/SeoTransfer.cs:367 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "More than one source item has the same content type and slug."
+msgstr "More than one source item has the same content type and slug."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:163
+msgid "Most sentences are a manageable length."
+msgstr "Most sentences are a manageable length."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:33 plugins/SeoTools/wwwroot/admin/shared.js:172 plugins/SeoTools/wwwroot/editor/seo.js:131
+msgid "Needs attention"
+msgstr "Needs attention"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:190
+msgid "NetPress generates this file at /robots.txt using your saved directives and the site configuration."
+msgstr "NetPress generates this file at /robots.txt using your saved directives and the site configuration."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:244
+msgid "Next page"
+msgstr "Next page"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:186
+msgid "No content matches these filters."
+msgstr "No content matches these filters."
+
+#: plugins/SeoTools/SeoTransfer.cs:375 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "No content matches this exact type and slug."
+msgstr "No content matches this exact type and slug."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:55
+msgid "No content types are available for bulk editing."
+msgstr "No content types are available for bulk editing."
+
+#: plugins/SeoTools/SeoTransfer.cs:739 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "No exported Yoast SEO settings were found."
+msgstr "No exported Yoast SEO settings were found."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:77
+msgid "No problems detected."
+msgstr "No problems detected."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:226
+msgid "No settings match your search."
+msgstr "No settings match your search."
+
+#: plugins/SeoTools/SeoTransfer.cs:412 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "No supported or editable Yoast metadata was found."
+msgstr "No supported or editable Yoast metadata was found."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:182
+msgid "No wording from the current checks was flagged."
+msgstr "No wording from the current checks was flagged."
+
+#: plugins/SeoTools/SeoFields.cs:28 plugins/SeoTools/SeoGraph.cs:56 plugins/SeoTools/SeoSettings.cs:44 plugins/SeoTools/wwwroot/admin/settings.js:7 plugins/SeoTools/wwwroot/editor/seo.js:6
+msgid "None"
+msgstr "None"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:78
+msgid "Notifications"
+msgstr "Notifications"
+
+#: plugins/SeoTools/SeoStore.cs:63 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "One or more SEO settings are invalid."
+msgstr "One or more SEO settings are invalid."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:46
+msgid "One or more field values are invalid."
+msgstr "One or more field values are invalid."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:339
+msgid "Open Graph"
+msgstr "Open Graph"
+
+#: plugins/SeoTools/SeoFields.cs:46 plugins/SeoTools/wwwroot/admin/bulk.js:7 plugins/SeoTools/wwwroot/editor/seo.js:215
+msgid "Open Graph description"
+msgstr "Open Graph description"
+
+#: plugins/SeoTools/SeoFields.cs:47 plugins/SeoTools/wwwroot/editor/seo.js:216
+msgid "Open Graph image URL"
+msgstr "Open Graph image URL"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:43
+msgid "Open Graph metadata"
+msgstr "Open Graph metadata"
+
+#: plugins/SeoTools/SeoFields.cs:45 plugins/SeoTools/wwwroot/admin/bulk.js:6 plugins/SeoTools/wwwroot/editor/seo.js:214
+msgid "Open Graph title"
+msgstr "Open Graph title"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:8
+msgid "Open bulk editor"
+msgstr "Open bulk editor"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:10
+msgid "Open import and export"
+msgstr "Open import and export"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:159
+msgid "Open llms.txt"
+msgstr "Open llms.txt"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:193
+msgid "Open robots.txt"
+msgstr "Open robots.txt"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:204 plugins/SeoTools/wwwroot/admin/tools.js:12
+msgid "Open robots.txt editor"
+msgstr "Open robots.txt editor"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:174
+msgid "Open settings"
+msgstr "Open settings"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:55
+msgid "Open setup"
+msgstr "Open setup"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:56
+msgid "Open site representation"
+msgstr "Open site representation"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:62
+msgid "Open tasks"
+msgstr "Open tasks"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:32 plugins/SeoTools/wwwroot/admin/shared.js:167
+msgid "Optimized"
+msgstr "Optimized"
+
+#: plugins/SeoTools/SeoGraph.cs:21 plugins/SeoTools/wwwroot/admin/overview.js:149 plugins/SeoTools/wwwroot/admin/settings.js:70
+msgid "Organization"
+msgstr "Organization"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:11
+msgid "Overview"
+msgstr "Overview"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:150
+msgid "Page #{0}"
+msgstr "Page #{0}"
+
+#: plugins/SeoTools/SeoFields.cs:51 plugins/SeoTools/wwwroot/admin/settings.js:111 plugins/SeoTools/wwwroot/editor/seo.js:346
+msgid "Page schema type"
+msgstr "Page schema type"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:242
+msgid "Page {0} of {1} · {2} items"
+msgstr "Page {0} of {1} · {2} items"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:149
+msgid "Pages to include"
+msgstr "Pages to include"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:165
+msgid "Paragraph lengths make the content easy to scan."
+msgstr "Paragraph lengths make the content easy to scan."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:84
+msgid "Paste only the verification code from each provider’s HTML meta tag."
+msgstr "Paste only the verification code from each provider’s HTML meta tag."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:131
+msgid "Pending"
+msgstr "Pending"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:154
+msgid "Pending review"
+msgstr "Pending review"
+
+#: plugins/SeoTools/SeoGraph.cs:21 plugins/SeoTools/wwwroot/admin/overview.js:149 plugins/SeoTools/wwwroot/admin/settings.js:70
+msgid "Person"
+msgstr "Person"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:135
+msgid "Preparing download…"
+msgstr "Preparing download…"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:116
+msgid "Preparing preview…"
+msgstr "Preparing preview…"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:267
+msgid "Prevent indexing"
+msgstr "Prevent indexing"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:162
+msgid "Preview device"
+msgstr "Preview device"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:40
+msgid "Preview import"
+msgstr "Preview import"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:17
+msgid "Preview ready. Review the changes before confirming."
+msgstr "Preview ready. Review the changes before confirming."
+
+#: plugins/SeoTools/SeoTransfer.cs:75 plugins/SeoTools/wwwroot/admin/tools.js:111
+msgid "Preview the current import before confirming."
+msgstr "Preview the current import before confirming."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:133
+msgid "Previous"
+msgstr "Previous"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:243
+msgid "Previous page"
+msgstr "Previous page"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:157
+msgid "Private"
+msgstr "Private"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:77 plugins/SeoTools/wwwroot/editor/seo.js:130
+msgid "Problems"
+msgstr "Problems"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:157
+msgid "Publish a Markdown description of the site and links to useful pages for services that read llms.txt."
+msgstr "Publish a Markdown description of the site and links to useful pages for services that read llms.txt."
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:20
+msgid "Publish a list of questions and answers."
+msgstr "Publish a list of questions and answers."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:46
+msgid "Publish a sitemap for content that search engines may index."
+msgstr "Publish a sitemap for content that search engines may index."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:152
+msgid "Published"
+msgstr "Published"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:31
+msgid "Published content"
+msgstr "Published content"
+
+#: plugins/SeoTools/SeoGraph.cs:113 plugins/SeoTools/wwwroot/blocks.js:24
+msgid "Question"
+msgstr "Question"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:195
+msgid "RSS content"
+msgstr "RSS content"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:331
+msgid "Readability"
+msgstr "Readability"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:39
+msgid "Readability analysis"
+msgstr "Readability analysis"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:82
+msgid "Reading file…"
+msgstr "Reading file…"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:366
+msgid "Reading time"
+msgstr "Reading time"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:74
+msgid "Reference: {0}"
+msgstr "Reference: {0}"
+
+#: plugins/SeoTools/wwwroot/blocks.js:26
+msgid "Remove question"
+msgstr "Remove question"
+
+#: plugins/SeoTools/wwwroot/blocks.js:26
+msgid "Remove step"
+msgstr "Remove step"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:148
+msgid "Replace placeholder text or filenames with a description of the image."
+msgstr "Replace placeholder text or filenames with a description of the image."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:128
+msgid "Representation"
+msgstr "Representation"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:155 plugins/SeoTools/wwwroot/admin/settings.js:72
+msgid "Representative name"
+msgstr "Representative name"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:201
+msgid "Restrict advanced SEO controls"
+msgstr "Restrict advanced SEO controls"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:75
+msgid "Retry"
+msgstr "Retry"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:7
+msgid "Review and edit search and social metadata across multiple content items."
+msgstr "Review and edit search and social metadata across multiple content items."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:272
+msgid "Review conflicting items before retrying."
+msgstr "Review conflicting items before retrying."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:10
+msgid "Review content"
+msgstr "Review content"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:144
+msgid "Review images that share identical alternative text."
+msgstr "Review images that share identical alternative text."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:172
+msgid "Review latest values"
+msgstr "Review latest values"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:108
+msgid "Review search visibility and SEO progress for your published content."
+msgstr "Review search visibility and SEO progress for your published content."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:73
+msgid "Review site features"
+msgstr "Review site features"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:11
+msgid "Review the rules delivered to crawlers and manage site-specific directives."
+msgstr "Review the rules delivered to crawlers and manage site-specific directives."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:143
+msgid "Review very short or very long image descriptions."
+msgstr "Review very short or very long image descriptions."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:56
+msgid "Review your site identity"
+msgstr "Review your site identity"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:185
+msgid "Rules saved."
+msgstr "Rules saved."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:82
+msgid "SEO alerts"
+msgstr "SEO alerts"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:19 plugins/SeoTools/wwwroot/admin/settings.js:38 plugins/SeoTools/wwwroot/editor/seo.js:326
+msgid "SEO analysis"
+msgstr "SEO analysis"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:20
+msgid "SEO analysis is disabled in site settings."
+msgstr "SEO analysis is disabled in site settings."
+
+#: plugins/SeoTools/SeoTransfer.cs:518 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "SEO fields were updated."
+msgstr "SEO fields were updated."
+
+#: plugins/SeoTools/SeoTransfer.cs:429 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "SEO fields will be updated."
+msgstr "SEO fields will be updated."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:85
+msgid "SEO import and export"
+msgstr "SEO import and export"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:98
+msgid "SEO overview"
+msgstr "SEO overview"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:130
+msgid "SEO quality"
+msgstr "SEO quality"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:83
+msgid "SEO settings"
+msgstr "SEO settings"
+
+#: plugins/SeoTools/SeoApi.cs:133 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "SEO settings have changed. Reload this page and try again."
+msgstr "SEO settings have changed. Reload this page and try again."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:219
+msgid "SEO settings sections"
+msgstr "SEO settings sections"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:110
+msgid "SEO task list"
+msgstr "SEO task list"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:82
+msgid "SEO tasks"
+msgstr "SEO tasks"
+
+#: plugins/SeoTools/SeoFields.cs:36 plugins/SeoTools/wwwroot/admin/bulk.js:9 plugins/SeoTools/wwwroot/editor/seo.js:150
+msgid "SEO title"
+msgstr "SEO title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:104
+msgid "SEO title template"
+msgstr "SEO title template"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:84 plugins/SeoTools/wwwroot/admin/tools.js:5
+msgid "SEO tools"
+msgstr "SEO tools"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:65
+msgid "Save all changes"
+msgstr "Save all changes"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:134
+msgid "Save and continue"
+msgstr "Save and continue"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:237
+msgid "Save changes"
+msgstr "Save changes"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:167
+msgid "Save rules"
+msgstr "Save rules"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:66
+msgid "Save selected"
+msgstr "Save selected"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:279
+msgid "Saving changes…"
+msgstr "Saving changes…"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:156
+msgid "Scheduled"
+msgstr "Scheduled"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:110 plugins/SeoTools/wwwroot/editor/seo.js:345
+msgid "Schema"
+msgstr "Schema"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:120 plugins/SeoTools/wwwroot/admin/settings.js:102 plugins/SeoTools/wwwroot/editor/seo.js:172
+msgid "Search appearance"
+msgstr "Search appearance"
+
+msgid "Search appearance, content analysis, structured data, sitemaps and SEO migration."
+msgstr "Search appearance, content analysis, structured data, sitemaps and SEO migration."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:130
+msgid "Search content"
+msgstr "Search content"
+
+#: plugins/SeoTools/SeoFields.cs:39 plugins/SeoTools/wwwroot/editor/seo.js:265
+msgid "Search engine indexing"
+msgstr "Search engine indexing"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:142
+msgid "Search engine indexing is disabled for this site."
+msgstr "Search engine indexing is disabled for this site."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:112
+msgid "Search engine optimization"
+msgstr "Search engine optimization"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:191
+msgid "Search engines cannot index password-protected content."
+msgstr "Search engines cannot index password-protected content."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:175
+msgid "Search engines may display a different title or description."
+msgstr "Search engines may display a different title or description."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:187
+msgid "Search result title"
+msgstr "Search result title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:191
+msgid "Search results"
+msgstr "Search results"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:43
+msgid "Search visibility"
+msgstr "Search visibility"
+
+#: plugins/SeoTools/SeoContentAdmin.cs:85 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Select a content type with SEO controls enabled."
+msgstr "Select a content type with SEO controls enabled."
+
+#: plugins/SeoTools/SeoContentAdmin.cs:25 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Select a public content type."
+msgstr "Select a public content type."
+
+#: plugins/SeoTools/SeoStore.cs:70 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Select a valid schema type."
+msgstr "Select a valid schema type."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:190
+msgid "Select all rows on this page"
+msgstr "Select all rows on this page"
+
+#: plugins/SeoTools/SeoContentAdmin.cs:135 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Select between one and 100 distinct items."
+msgstr "Select between one and 100 distinct items."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:210
+msgid "Select {0}"
+msgstr "Select {0}"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:15
+msgid "Settings"
+msgstr "Settings"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:146
+msgid "Settings download started."
+msgstr "Settings download started."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:248
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:130
+msgid "Setup steps"
+msgstr "Setup steps"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:48
+msgid "Show breadcrumb trails in supported themes and blocks. The Structured data setting controls breadcrumb JSON-LD separately."
+msgstr "Show breadcrumb trails in supported themes and blocks. The Structured data setting controls breadcrumb JSON-LD separately."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:103
+msgid "Show in search results"
+msgstr "Show in search results"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:31
+msgid "Show the current page's location in the site hierarchy."
+msgstr "Show the current page's location in the site hierarchy."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:141
+msgid "Show the last item in bold in the breadcrumb block."
+msgstr "Show the last item in bold in the breadcrumb block."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:39
+msgid "Show writing and readability feedback in the editor."
+msgstr "Show writing and readability feedback in the editor."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:82
+msgid "Site SEO"
+msgstr "Site SEO"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:26
+msgid "Site SEO navigation"
+msgstr "Site SEO navigation"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:107
+msgid "Site SEO overview"
+msgstr "Site SEO overview"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:34
+msgid "Site SEO settings (JSON)"
+msgstr "Site SEO settings (JSON)"
+
+#: plugins/SeoTools/SeoTransfer.cs:103 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Site SEO settings already match."
+msgstr "Site SEO settings already match."
+
+#: plugins/SeoTools/SeoTransfer.cs:117 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Site SEO settings changed. Preview the import again."
+msgstr "Site SEO settings changed. Preview the import again."
+
+#: plugins/SeoTools/SeoTransfer.cs:119 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Site SEO settings were updated."
+msgstr "Site SEO settings were updated."
+
+#: plugins/SeoTools/SeoTransfer.cs:103 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Site SEO settings will be updated."
+msgstr "Site SEO settings will be updated."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:179
+msgid "Site SEO setup has already been completed. You can update your choices below."
+msgstr "Site SEO setup has already been completed. You can update your choices below."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:173
+msgid "Site SEO setup is complete."
+msgstr "Site SEO setup is complete."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:179
+msgid "Site basics"
+msgstr "Site basics"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:128
+msgid "Site details"
+msgstr "Site details"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:178
+msgid "Site features"
+msgstr "Site features"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:141
+msgid "Site language"
+msgstr "Site language"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:42
+msgid "Site output"
+msgstr "Site output"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:69
+msgid "Site representation"
+msgstr "Site representation"
+
+#: plugins/SeoTools/SeoTransfer.cs:103 plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Site settings"
+msgstr "Site settings"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:83
+msgid "Site verification"
+msgstr "Site verification"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:21
+msgid "Skipped entries"
+msgstr "Skipped entries"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:152
+msgid "Slug"
+msgstr "Slug"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:120 plugins/SeoTools/wwwroot/admin/settings.js:106 plugins/SeoTools/wwwroot/editor/seo.js:341
+msgid "Social appearance"
+msgstr "Social appearance"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:245
+msgid "Social card title"
+msgstr "Social card title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:108
+msgid "Social description template"
+msgstr "Social description template"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:109
+msgid "Social image URL"
+msgstr "Social image URL"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:161 plugins/SeoTools/wwwroot/admin/settings.js:75
+msgid "Social profile URLs"
+msgstr "Social profile URLs"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:128 plugins/SeoTools/wwwroot/admin/settings.js:74
+msgid "Social profiles"
+msgstr "Social profiles"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:107
+msgid "Social title template"
+msgstr "Social title template"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:165
+msgid "Split long paragraphs where the main idea changes."
+msgstr "Split long paragraphs where the main idea changes."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:109
+msgid "Start setup"
+msgstr "Start setup"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:119
+msgid "Static homepage"
+msgstr "Static homepage"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:130
+msgid "Status"
+msgstr "Status"
+
+#: plugins/SeoTools/wwwroot/blocks.js:25
+msgid "Step instructions"
+msgstr "Step instructions"
+
+#: plugins/SeoTools/wwwroot/blocks.js:24
+msgid "Step title"
+msgstr "Step title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:45
+msgid "Structured data"
+msgstr "Structured data"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:167
+msgid "Subheadings help organize the text."
+msgstr "Subheadings help organize the text."
+
+#: plugins/SeoTools/SeoTransfer.cs:429 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Supported SEO fields will be updated. Other metadata will be skipped."
+msgstr "Supported SEO fields will be updated. Other metadata will be skipped."
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:12
+msgid "Tasks"
+msgstr "Tasks"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:187
+msgid "Taxonomies"
+msgstr "Taxonomies"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:95
+msgid "Taxonomy"
+msgstr "Taxonomy"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:140
+msgid "Taxonomy shown for posts"
+msgstr "Taxonomy shown for posts"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:100
+msgid "Templates provide defaults. Individual content can override them where SEO controls are enabled."
+msgstr "Templates provide defaults. Individual content can override them where SEO controls are enabled."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:96
+msgid "Term"
+msgstr "Term"
+
+#: plugins/SeoTools/SeoTransfer.cs:425 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The SEO fields already match."
+msgstr "The SEO fields already match."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:124
+msgid "The SEO title contains your focus keyphrase."
+msgstr "The SEO title contains your focus keyphrase."
+
+#: plugins/SeoTools/SeoTransfer.cs:148 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The Site SEO settings export is empty."
+msgstr "The Site SEO settings export is empty."
+
+#: plugins/SeoTools/SeoTransfer.cs:155 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The Site SEO settings export is invalid."
+msgstr "The Site SEO settings export is invalid."
+
+#: plugins/SeoTools/SeoTransfer.cs:582 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The WordPress WXR export is invalid."
+msgstr "The WordPress WXR export is invalid."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:128
+msgid "The body contains your focus keyphrase."
+msgstr "The body contains your focus keyphrase."
+
+#: plugins/SeoTools/SeoContentAdmin.cs:88 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The content filter is invalid."
+msgstr "The content filter is invalid."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:132
+msgid "The content links to an external source."
+msgstr "The content links to an external source."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:131
+msgid "The content links to another page on this site."
+msgstr "The content links to another page on this site."
+
+#: plugins/SeoTools/SeoTransfer.cs:550 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The file is not a supported WordPress WXR export."
+msgstr "The file is not a supported WordPress WXR export."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:129
+msgid "The focus keyphrase appears in the introduction."
+msgstr "The focus keyphrase appears in the introduction."
+
+#: plugins/SeoTools/SeoTransfer.cs:112 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The import source or destination changed. Preview the import again."
+msgstr "The import source or destination changed. Preview the import again."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:47
+msgid "The item could not be saved."
+msgstr "The item could not be saved."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:135
+msgid "The keyphrase appears at a natural frequency."
+msgstr "The keyphrase appears at a natural frequency."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:135
+msgid "The keyphrase repeats frequently. Review the wording for natural variation."
+msgstr "The keyphrase repeats frequently. Review the wording for natural variation."
+
+#: plugins/SeoTools/SeoTransfer.cs:526 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The matching content no longer exists."
+msgstr "The matching content no longer exists."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:126
+msgid "The meta description contains your keyphrase."
+msgstr "The meta description contains your keyphrase."
+
+#: plugins/SeoTools/wwwroot/blocks.js:9
+msgid "The published page shows its location in the site hierarchy."
+msgstr "The published page shows its location in the site hierarchy."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The request could not be completed."
+msgstr "The request could not be completed."
+
+#: plugins/SeoTools/SeoApi.cs:62 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The request does not contain valid JSON."
+msgstr "The request does not contain valid JSON."
+
+#: plugins/SeoTools/SeoApi.cs:58 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The request is invalid or exceeds the size limit."
+msgstr "The request is invalid or exceeds the size limit."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:125
+msgid "The search result has a meta description."
+msgstr "The search result has a meta description."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:126
+msgid "The security token is missing. Reload the page and try again."
+msgstr "The security token is missing. Reload the page and try again."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:133
+msgid "The server could not complete this request."
+msgstr "The server could not complete this request."
+
+#: plugins/SeoTools/SeoStore.cs:56 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The settings are incomplete."
+msgstr "The settings are incomplete."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:192
+msgid "The site discourages search engines from indexing its content."
+msgstr "The site discourages search engines from indexing its content."
+
+#: plugins/SeoTools/SeoTransfer.cs:514 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "The site rejected this metadata update."
+msgstr "The site rejected this metadata update."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:127
+msgid "The slug contains your focus keyphrase."
+msgstr "The slug contains your focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:78
+msgid "There are no new notifications."
+msgstr "There are no new notifications."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:130
+msgid "There is enough text for an initial SEO review."
+msgstr "There is enough text for an initial SEO review."
+
+#: plugins/SeoTools/SeoTransfer.cs:489 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "This content changed after preview. Its SEO fields were left unchanged."
+msgstr "This content changed after preview. Its SEO fields were left unchanged."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:43
+msgid "This content changed elsewhere. Review the latest values before retrying."
+msgstr "This content changed elsewhere. Review the latest values before retrying."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:45
+msgid "This content is no longer available."
+msgstr "This content is no longer available."
+
+#: plugins/SeoTools/SeoTransfer.cs:412 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "This item has an invalid Yoast metadata value."
+msgstr "This item has an invalid Yoast metadata value."
+
+#: plugins/SeoTools/SeoTransfer.cs:357 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "This item has no Yoast post metadata."
+msgstr "This item has no Yoast post metadata."
+
+#: plugins/SeoTools/SeoTransfer.cs:362 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "This item's content type or slug is unavailable."
+msgstr "This item's content type or slug is unavailable."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:69
+msgid "This site asks search engines to avoid indexing it. Review the site’s search visibility before launch."
+msgstr "This site asks search engines to avoid indexing it. Review the site’s search visibility before launch."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:154 plugins/SeoTools/wwwroot/admin/settings.js:70
+msgid "This website represents"
+msgstr "This website represents"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Title separator"
+msgstr "Title separator"
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:16
+msgid "Tools"
+msgstr "Tools"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:159
+msgid "Trash"
+msgstr "Trash"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Unchanged"
+msgstr "Unchanged"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:174
+msgid "Unscored"
+msgstr "Unscored"
+
+#: plugins/SeoTools/SeoTransfer.cs:184 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Unsupported Yoast settings were skipped."
+msgstr "Unsupported Yoast settings were skipped."
+
+#: plugins/SeoTools/SeoTransfer.cs:557 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Use a WordPress WXR export with a supported WordPress namespace."
+msgstr "Use a WordPress WXR export with a supported WordPress namespace."
+
+#: plugins/SeoTools/SeoTransfer.cs:728 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Use an INI settings export from Yoast SEO."
+msgstr "Use an INI settings export from Yoast SEO."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:161
+msgid "Use latest version for this draft"
+msgstr "Use latest version for this draft"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:167
+msgid "Use more descriptive subheadings to organize longer sections."
+msgstr "Use more descriptive subheadings to organize longer sections."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:346
+msgid "Use site default ({0})"
+msgstr "Use site default ({0})"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:266
+msgid "Use site default (index)"
+msgstr "Use site default (index)"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:266
+msgid "Use site default (noindex)"
+msgstr "Use site default (noindex)"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:175
+msgid "Use the community’s preferred term, such as ‘deaf people’, when appropriate."
+msgstr "Use the community’s preferred term, such as ‘deaf people’, when appropriate."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:128
+msgid "Use the focus keyphrase in your content."
+msgstr "Use the focus keyphrase in your content."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:137
+msgid "Use the keyphrase in a relevant subheading if it reads naturally."
+msgstr "Use the keyphrase in a relevant subheading if it reads naturally."
+
+#: plugins/SeoTools/SeoStore.cs:95 plugins/SeoTools/wwwroot/admin/shared.js:71
+msgid "Use the verification code from the provider."
+msgstr "Use the verification code from the provider."
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:352
+msgid "Use this for content central to your site. It gets more demanding analysis checks."
+msgstr "Use this for content central to your site. It gets more demanding analysis checks."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Used when a title template contains %%sep%%. Default: -."
+msgstr "Used when a title template contains %%sep%%. Default: -."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:61
+msgid "Used when the page has no other eligible sharing image."
+msgstr "Used when the page has no other eligible sharing image."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:138
+msgid "Verify that this is the website you want to configure. Content analysis is available as content is saved."
+msgstr "Verify that this is the website you want to configure. Content analysis is available as content is saved."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:221
+msgid "View"
+msgstr "View"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:140
+msgid "Website URL"
+msgstr "Website URL"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:57
+msgid "Website details"
+msgstr "Website details"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:139 plugins/SeoTools/wwwroot/admin/settings.js:58
+msgid "Website name"
+msgstr "Website name"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:36
+msgid "WordPress export (WXR/XML)"
+msgstr "WordPress export (WXR/XML)"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:366
+msgid "Words"
+msgstr "Words"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:126
+msgid "Work the focus keyphrase into the meta description."
+msgstr "Work the focus keyphrase into the meta description."
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:125
+msgid "Write a meta description for this content."
+msgstr "Write a meta description for this content."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:57
+msgid "Write missing descriptions"
+msgstr "Write missing descriptions"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:37
+msgid "Writing"
+msgstr "Writing"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:340
+msgid "X"
+msgstr "X"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:162 plugins/SeoTools/wwwroot/admin/settings.js:76
+msgid "X account"
+msgstr "X account"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:44
+msgid "X card metadata"
+msgstr "X card metadata"
+
+#: plugins/SeoTools/SeoFields.cs:49 plugins/SeoTools/wwwroot/editor/seo.js:215
+msgid "X description"
+msgstr "X description"
+
+#: plugins/SeoTools/SeoFields.cs:50 plugins/SeoTools/wwwroot/editor/seo.js:216
+msgid "X image URL"
+msgstr "X image URL"
+
+#: plugins/SeoTools/SeoFields.cs:48 plugins/SeoTools/wwwroot/editor/seo.js:214
+msgid "X title"
+msgstr "X title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:46
+msgid "XML sitemaps"
+msgstr "XML sitemaps"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:73
+msgid "XML sitemaps are disabled in Site SEO."
+msgstr "XML sitemaps are disabled in Site SEO."
+
+#: plugins/SeoTools/SeoTransfer.cs:184 plugins/SeoTools/wwwroot/admin/tools.js:35
+msgid "Yoast SEO settings"
+msgstr "Yoast SEO settings"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:146
+msgid "You do not have permission to edit advanced SEO metadata."
+msgstr "You do not have permission to edit advanced SEO metadata."
+
+#: plugins/SeoTools/SeoTransfer.cs:384 plugins/SeoTools/wwwroot/admin/bulk.js:44
+msgid "You do not have permission to edit this content."
+msgstr "You do not have permission to edit this content."
+
+#: plugins/SeoTools/wwwroot/admin/seo.js:50
+msgid "You do not have permission to open this page."
+msgstr "You do not have permission to open this page."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:165
+msgid "Your site’s default SEO settings are ready. You can revisit the setup or update your site settings at any time."
+msgstr "Your site’s default SEO settings are ready. You can revisit the setup or update your site settings at any time."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:63
+msgid "You’re up to date."
+msgstr "You’re up to date."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:85 plugins/SeoTools/wwwroot/admin/seo.js:19 plugins/SeoTools/wwwroot/admin/tools.js:11
+msgid "robots.txt editor"
+msgstr "robots.txt editor"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:300
+msgid "{0} items saved."
+msgstr "{0} items saved."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:59
+msgid "{0} published items have no SEO score."
+msgstr "{0} published items have no SEO score."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:57
+msgid "{0} published items have no custom meta description."
+msgstr "{0} published items have no custom meta description."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:74
+msgid "{0} published items in this view are excluded from indexing."
+msgstr "{0} published items in this view are excluded from indexing."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:58
+msgid "{0} published items need SEO attention."
+msgstr "{0} published items need SEO attention."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:138
+msgid "{0} selected · {1} with unsaved changes"
+msgstr "{0} selected · {1} with unsaved changes"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:224
+msgid "{0} — {1}"
+msgstr "{0} — {1}"

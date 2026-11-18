@@ -1,0 +1,8 @@
+.np-seo-trail { display: flex; flex-wrap: wrap; gap: .4em; list-style: none; margin: 0; padding: 0; }
+.np-seo-faq details { padding-block: .55em; }
+.np-seo-faq summary { cursor: pointer; font-weight: 600; }
+.np-seo-block-edit, .np-seo-block-entry { display: grid; gap: .75rem; min-inline-size: 0; }
+.np-seo-block-edit { padding: 1rem; border: 1px solid var(--np-border, #d5d8dc); }
+.np-seo-block-entry { padding-block-start: .75rem; border-block-start: 1px solid var(--np-border, #d5d8dc); }
+.np-seo-block-edit button { justify-self: start; }
+.np-seo-block-edit textarea, .np-seo-block-edit input { box-sizing: border-box; width: 100%; }

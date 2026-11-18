@@ -24,6 +24,7 @@ internal sealed record FeedChannel(string Title, string Link, string SelfLink, s
 /// <param name="ContentHtml">全文 HTML；没有为 <see langword="null"/>。</param>
 internal sealed record FeedItem(string Title, string Link, DateTimeOffset Published, DateTimeOffset Updated, string? Author, IReadOnlyList<string> Categories, string? Summary, string? ContentHtml)
 {
+    internal bool SummaryIsHtml { get; init; }
     internal string? StableId { get; init; }
     internal FeedReply? ReplyTo { get; init; }
 }
@@ -161,7 +162,11 @@ internal static class FeedWriter
 
                 if (item.Summary is not null)
                 {
-                    xml.WriteElementString("summary", AtomNamespace, item.Summary);
+                    xml.WriteStartElement("summary", AtomNamespace);
+                    if (item.SummaryIsHtml)
+                        xml.WriteAttributeString("type", "html");
+                    xml.WriteString(item.Summary);
+                    xml.WriteEndElement();
                 }
 
                 if (item.ContentHtml is not null)

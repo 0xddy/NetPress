@@ -1,3 +1,4 @@
+using NetPress.Hooks;
 using NetPress.Localization;
 using NetPress.Rendering;
 
@@ -10,7 +11,10 @@ public sealed class SeoPlugin : Plugin
     public override void Configure(IShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
-        shell.Hooks.FilterAsync(RenderHooks.Head, static async (html, request, context) => new Html(html.Value + await SeoHead.BuildAsync(request, context)), id: "head");
+        shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(args.Defaults with
+        {
+            Extra = new Html(await SeoHead.BuildAsync(args.Request, context)),
+        }), priority: HookPriority.Late, id: "metadata");
 
         // 后台设置页（35 P23）：字段名 = SeoSettings 的 camelCase JSON 属性名，值存通用设置存储的同一行
         shell.Admin.Settings.Add(SeoSettings.Key, page => page

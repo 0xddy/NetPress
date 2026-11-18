@@ -6,6 +6,7 @@ using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Localization;
+using NetPress.Rendering;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
@@ -65,6 +66,36 @@ public static class BlockEditorPage
 
         /// <summary>该页面的访客地址由文章列表占用。</summary>
         public bool PostsPage { get; init; }
+
+        internal JsonArray? EditorPanels { get; init; }
+        internal bool? HasMetaBoxFields { get; init; }
+    }
+
+    internal static JsonArray? Panels(IReadOnlyList<ContentEditorPanel> panels, ContentTypeDefinition type,
+        IReadOnlyList<PluginContext> plugins, AdminContext admin)
+    {
+        if (panels.Count == 0)
+            return null;
+        var result = new JsonArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var panel in panels)
+        {
+            var id = $"{panel.PluginId}/{panel.Id}";
+            if (!seen.Add(id) || AdminModuleUrls.Resolve(panel.Module, panel.PluginId, plugins) is not { } module)
+                continue;
+            var fields = new JsonArray([.. panel.Fields.Where(name => type.Field(name) is not null)
+                .Distinct(StringComparer.Ordinal).Select(static name => (JsonNode?)JsonValue.Create(name))]);
+            result.Add(new JsonObject
+            {
+                ["id"] = id,
+                ["title"] = admin.Localize(panel.PluginId, panel.Title),
+                ["module"] = module,
+                ["style"] = AdminModuleUrls.Resolve(panel.Style, panel.PluginId, plugins),
+                ["fields"] = fields,
+                ["data"] = panel.Data is { } data ? JsonNode.Parse(data.GetRawText()) : null,
+            });
+        }
+        return result.Count == 0 ? null : result;
     }
 
     /// <summary>内容类型支持的功能（前端用的名字）。</summary>
@@ -199,6 +230,7 @@ public static class BlockEditorPage
             ["contentTemplateTheme"] = input.CanUseContentTemplate ? admin.Descriptor.Theme : null,
             ["showContentTemplate"] = input.ShowContentTemplate,
             ["postsPage"] = input.PostsPage,
+            ["panels"] = input.EditorPanels,
             ["can"] = new JsonObject
             {
                 ["publish"] = m.CanPublish,
@@ -242,7 +274,7 @@ public static class BlockEditorPage
                     ["url"] = AdminPaths.ContentRevisions(type.Name, autosaveOf) + "?revision=" + revisionId.ToString(CultureInfo.InvariantCulture),
                 }
                 : null,
-            ["metaBoxes"] = MetaBoxFields(type, id is not null).Count > 0
+            ["metaBoxes"] = (input.HasMetaBoxFields ?? (MetaBoxFields(type, id is not null).Count > 0))
                 ? new JsonObject
                 {
                     ["title"] = translator["AuditWriter.Field"].Value,

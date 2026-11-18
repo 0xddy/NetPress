@@ -3633,3 +3633,99 @@ NetPress.Routing.IPublicRequestDispatcher.DispatchAsync(Microsoft.AspNetCore.Htt
 static readonly NetPress.Routing.RequestHooks.Starting -> NetPress.Hooks.TakeoverHook<Microsoft.AspNetCore.Http.HttpContext!, Microsoft.AspNetCore.Http.IResult!>!
 NetPress.Admin.AdminModulePage.IsPluginSettings.get -> bool
 NetPress.Admin.AdminModulePage.IsPluginSettings.init -> void
+NetPress.Rendering.ContentEditorHooks
+NetPress.Rendering.ContentEditorPanel
+NetPress.Rendering.ContentEditorPanel.<Clone>$() -> NetPress.Rendering.ContentEditorPanel!
+NetPress.Rendering.ContentEditorPanel.ContentEditorPanel(string! PluginId, string! Id, string! Title, string! Module, System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Rendering.ContentEditorPanel.Data.get -> System.Text.Json.JsonElement?
+NetPress.Rendering.ContentEditorPanel.Data.init -> void
+NetPress.Rendering.ContentEditorPanel.Deconstruct(out string! PluginId, out string! Id, out string! Title, out string! Module, out System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Rendering.ContentEditorPanel.Equals(NetPress.Rendering.ContentEditorPanel? other) -> bool
+NetPress.Rendering.ContentEditorPanel.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.ContentEditorPanel.Fields.init -> void
+NetPress.Rendering.ContentEditorPanel.HiddenFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.ContentEditorPanel.HiddenFields.init -> void
+NetPress.Rendering.ContentEditorPanel.Id.get -> string!
+NetPress.Rendering.ContentEditorPanel.Id.init -> void
+NetPress.Rendering.ContentEditorPanel.Module.get -> string!
+NetPress.Rendering.ContentEditorPanel.Module.init -> void
+NetPress.Rendering.ContentEditorPanel.PluginId.get -> string!
+NetPress.Rendering.ContentEditorPanel.PluginId.init -> void
+NetPress.Rendering.ContentEditorPanel.Style.get -> string?
+NetPress.Rendering.ContentEditorPanel.Style.init -> void
+NetPress.Rendering.ContentEditorPanel.Title.get -> string!
+NetPress.Rendering.ContentEditorPanel.Title.init -> void
+NetPress.Rendering.PageMetadata
+NetPress.Rendering.PageMetadata.<Clone>$() -> NetPress.Rendering.PageMetadata!
+NetPress.Rendering.PageMetadata.Canonical.get -> string?
+NetPress.Rendering.PageMetadata.Canonical.init -> void
+NetPress.Rendering.PageMetadata.Deconstruct(out string! Title, out string? Description, out string? Canonical, out NetPress.Html Extra) -> void
+NetPress.Rendering.PageMetadata.Description.get -> string?
+NetPress.Rendering.PageMetadata.Description.init -> void
+NetPress.Rendering.PageMetadata.Equals(NetPress.Rendering.PageMetadata? other) -> bool
+NetPress.Rendering.PageMetadata.Extra.get -> NetPress.Html
+NetPress.Rendering.PageMetadata.Extra.init -> void
+NetPress.Rendering.PageMetadata.PageMetadata(string! Title, string? Description, string? Canonical, NetPress.Html Extra) -> void
+NetPress.Rendering.PageMetadata.Title.get -> string!
+NetPress.Rendering.PageMetadata.Title.init -> void
+NetPress.Rendering.PageMetadataArgs
+NetPress.Rendering.PageMetadataArgs.<Clone>$() -> NetPress.Rendering.PageMetadataArgs!
+NetPress.Rendering.PageMetadataArgs.Deconstruct(out NetPress.Routing.IRequestContext! Request, out NetPress.Rendering.PageMetadata! Defaults) -> void
+NetPress.Rendering.PageMetadataArgs.Defaults.get -> NetPress.Rendering.PageMetadata!
+NetPress.Rendering.PageMetadataArgs.Defaults.init -> void
+NetPress.Rendering.PageMetadataArgs.Equals(NetPress.Rendering.PageMetadataArgs? other) -> bool
+NetPress.Rendering.PageMetadataArgs.PageMetadataArgs(NetPress.Routing.IRequestContext! Request, NetPress.Rendering.PageMetadata! Defaults) -> void
+NetPress.Rendering.PageMetadataArgs.Request.get -> NetPress.Routing.IRequestContext!
+NetPress.Rendering.PageMetadataArgs.Request.init -> void
+NetPress.Sites.FeedEntryArgs
+NetPress.Sites.FeedEntryArgs.<Clone>$() -> NetPress.Sites.FeedEntryArgs!
+NetPress.Sites.FeedEntryArgs.Author.get -> string?
+NetPress.Sites.FeedEntryArgs.Author.init -> void
+NetPress.Sites.FeedEntryArgs.Content.get -> NetPress.Contents.Content!
+NetPress.Sites.FeedEntryArgs.Content.init -> void
+NetPress.Sites.FeedEntryArgs.Deconstruct(out NetPress.Contents.Content! Content, out string! Url, out string? Author) -> void
+NetPress.Sites.FeedEntryArgs.Equals(NetPress.Sites.FeedEntryArgs? other) -> bool
+NetPress.Sites.FeedEntryArgs.FeedEntryArgs(NetPress.Contents.Content! Content, string! Url, string? Author) -> void
+NetPress.Sites.FeedEntryArgs.Url.get -> string!
+NetPress.Sites.FeedEntryArgs.Url.init -> void
+NetPress.Sites.FeedEntryText
+NetPress.Sites.FeedEntryText.<Clone>$() -> NetPress.Sites.FeedEntryText!
+NetPress.Sites.FeedEntryText.Body.get -> string?
+NetPress.Sites.FeedEntryText.Body.init -> void
+NetPress.Sites.FeedEntryText.Deconstruct(out string? Summary, out string? Body) -> void
+NetPress.Sites.FeedEntryText.Equals(NetPress.Sites.FeedEntryText? other) -> bool
+NetPress.Sites.FeedEntryText.FeedEntryText(string? Summary, string? Body) -> void
+NetPress.Sites.FeedEntryText.Summary.get -> string?
+NetPress.Sites.FeedEntryText.Summary.init -> void
+NetPress.Sites.FeedEntryText.SummaryIsHtml.get -> bool
+NetPress.Sites.FeedEntryText.SummaryIsHtml.init -> void
+NetPress.Sites.FeedHooks
+override NetPress.Rendering.ContentEditorPanel.Equals(object? obj) -> bool
+override NetPress.Rendering.ContentEditorPanel.GetHashCode() -> int
+override NetPress.Rendering.ContentEditorPanel.ToString() -> string!
+override NetPress.Rendering.PageMetadata.Equals(object? obj) -> bool
+override NetPress.Rendering.PageMetadata.GetHashCode() -> int
+override NetPress.Rendering.PageMetadata.ToString() -> string!
+override NetPress.Rendering.PageMetadataArgs.Equals(object? obj) -> bool
+override NetPress.Rendering.PageMetadataArgs.GetHashCode() -> int
+override NetPress.Rendering.PageMetadataArgs.ToString() -> string!
+override NetPress.Sites.FeedEntryArgs.Equals(object? obj) -> bool
+override NetPress.Sites.FeedEntryArgs.GetHashCode() -> int
+override NetPress.Sites.FeedEntryArgs.ToString() -> string!
+override NetPress.Sites.FeedEntryText.Equals(object? obj) -> bool
+override NetPress.Sites.FeedEntryText.GetHashCode() -> int
+override NetPress.Sites.FeedEntryText.ToString() -> string!
+static NetPress.Rendering.ContentEditorPanel.operator !=(NetPress.Rendering.ContentEditorPanel? left, NetPress.Rendering.ContentEditorPanel? right) -> bool
+static NetPress.Rendering.ContentEditorPanel.operator ==(NetPress.Rendering.ContentEditorPanel? left, NetPress.Rendering.ContentEditorPanel? right) -> bool
+static NetPress.Rendering.PageMetadata.operator !=(NetPress.Rendering.PageMetadata? left, NetPress.Rendering.PageMetadata? right) -> bool
+static NetPress.Rendering.PageMetadata.operator ==(NetPress.Rendering.PageMetadata? left, NetPress.Rendering.PageMetadata? right) -> bool
+static NetPress.Rendering.PageMetadataArgs.operator !=(NetPress.Rendering.PageMetadataArgs? left, NetPress.Rendering.PageMetadataArgs? right) -> bool
+static NetPress.Rendering.PageMetadataArgs.operator ==(NetPress.Rendering.PageMetadataArgs? left, NetPress.Rendering.PageMetadataArgs? right) -> bool
+static NetPress.Sites.FeedEntryArgs.operator !=(NetPress.Sites.FeedEntryArgs? left, NetPress.Sites.FeedEntryArgs? right) -> bool
+static NetPress.Sites.FeedEntryArgs.operator ==(NetPress.Sites.FeedEntryArgs? left, NetPress.Sites.FeedEntryArgs? right) -> bool
+static NetPress.Sites.FeedEntryText.operator !=(NetPress.Sites.FeedEntryText? left, NetPress.Sites.FeedEntryText? right) -> bool
+static NetPress.Sites.FeedEntryText.operator ==(NetPress.Sites.FeedEntryText? left, NetPress.Sites.FeedEntryText? right) -> bool
+static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentEditorPanel!>!, NetPress.Contents.ContentTypeDefinition!>!
+static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
+static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
+static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!

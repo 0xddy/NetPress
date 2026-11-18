@@ -249,6 +249,19 @@
       ]
     },
     {
+      "name": "content-editor.panels",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<ContentEditorPanel>",
+      "args": "ContentTypeDefinition",
+      "owner": "ContentEditorHooks",
+      "namespace": "NetPress.Rendering",
+      "field": "Panels",
+      "assembly": "NetPress.Sdk",
+      "summary": "给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。",
+      "wordPress": []
+    },
+    {
       "name": "content.body",
       "kind": "filter",
       "keyed": true,
@@ -403,6 +416,19 @@
       "wordPress": [
         "the_title"
       ]
+    },
+    {
+      "name": "feed.entry",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "FeedEntryText",
+      "args": "FeedEntryArgs",
+      "owner": "FeedHooks",
+      "namespace": "NetPress.Sites",
+      "field": "Entry",
+      "assembly": "NetPress.Sdk",
+      "summary": "变换 RSS、Atom 条目的摘要和全文。受密码保护的内容不调用此钩子。",
+      "wordPress": []
     },
     {
       "name": "localization.locale",
@@ -593,6 +619,19 @@
       ]
     },
     {
+      "name": "render.metadata",
+      "kind": "takeover",
+      "keyed": false,
+      "args": "PageMetadataArgs",
+      "result": "PageMetadata",
+      "owner": "RenderHooks",
+      "namespace": "NetPress.Rendering",
+      "field": "Metadata",
+      "assembly": "NetPress.Sdk",
+      "summary": "生成整个页面 SEO 元数据。可在默认 SEO 生成器之前接管，避免输出重复标签。",
+      "wordPress": []
+    },
+    {
       "name": "render.region",
       "kind": "filter",
       "keyed": true,
@@ -621,6 +660,19 @@
       "wordPress": [
         "pre_get_document_title"
       ]
+    },
+    {
+      "name": "request.attachment-pages",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "ContentRef",
+      "owner": "RequestHooks",
+      "namespace": "NetPress.Routing",
+      "field": "AttachmentPages",
+      "assembly": "NetPress.Sdk",
+      "summary": "决定已通过访问检查的媒体是显示附件页，还是重定向到原文件。",
+      "wordPress": []
     },
     {
       "name": "request.completed",

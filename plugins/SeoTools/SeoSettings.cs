@@ -1,0 +1,97 @@
+using System.Text.Json.Serialization;
+
+namespace NetPress.Plugins.SeoTools;
+
+internal sealed class SeoSettings
+{
+    public int Version { get; set; }
+    public bool SetupComplete { get; set; }
+    public SeoFeatures Features { get; set; } = new();
+    public string Separator { get; set; } = "-";
+    public string SiteName { get; set; } = "";
+    public string AlternateName { get; set; } = "";
+    public string Representation { get; set; } = "organization";
+    public string DisplayName { get; set; } = "";
+    public string Logo { get; set; } = "";
+    public string DefaultImage { get; set; } = "";
+    public string TwitterSite { get; set; } = "";
+    public string[] Profiles { get; set; } = [];
+    public Dictionary<string, string> Verification { get; set; } = new(StringComparer.Ordinal);
+    public SeoRule Home { get; set; } = new() { Title = "%%sitename%% %%page%% %%sep%% %%sitedesc%%" };
+    public Dictionary<string, SeoRule> ContentTypes { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, SeoRule> Taxonomies { get; set; } = new(StringComparer.Ordinal);
+    public SeoRule Author { get; set; } = new() { Title = "%%title%% %%page%% %%sep%% %%sitename%%" };
+    public SeoRule Date { get; set; } = new() { Index = false, PageType = "CollectionPage" };
+    public SeoRule Search { get; set; } = new() { Title = "", Index = false, PageType = "SearchResultsPage" };
+    public SeoRule NotFound { get; set; } = new() { Title = "", Index = false };
+    public SeoRule Media { get; set; } = new() { Index = false };
+    public bool AuthorArchive { get; set; } = true;
+    public bool DateArchive { get; set; } = true;
+    public bool MediaPages { get; set; }
+    public bool RestrictAdvanced { get; set; } = true;
+    public bool NoIndexPaged { get; set; }
+    public string BreadcrumbHome { get; set; } = "";
+    public string BreadcrumbSeparator { get; set; } = "›";
+    public bool BreadcrumbBoldLast { get; set; }
+    public string BreadcrumbTaxonomy { get; set; } = "category";
+    public string RssBefore { get; set; } = "";
+    public string RssAfter { get; set; } = "%%POSTLINK%% — %%BLOGLINK%%";
+    public string LlmsMode { get; set; } = "off";
+    public long[] LlmsPages { get; set; } = [];
+    public string RobotsRules { get; set; } = "";
+    public bool DisableSearchFeeds { get; set; }
+
+    public SeoRule ForType(string type) => ContentTypes.GetValueOrDefault(type) ?? new SeoRule { ArticleType = type == "post" ? "Article" : "None" };
+
+    public SeoRule ForTaxonomy(string taxonomy) => Taxonomies.GetValueOrDefault(taxonomy) ?? new SeoRule
+    {
+        Title = "%%term_title%% %%page%% %%sep%% %%sitename%%",
+        Index = taxonomy != "post_format",
+        PageType = "CollectionPage",
+    };
+}
+
+internal sealed class SeoFeatures
+{
+    public bool SeoAnalysis { get; set; } = true;
+    public bool Readability { get; set; } = true;
+    public bool InclusiveLanguage { get; set; }
+    public bool OpenGraph { get; set; } = true;
+    public bool Twitter { get; set; } = true;
+    public bool Schema { get; set; } = true;
+    public bool Sitemap { get; set; } = true;
+    public bool MetadataApi { get; set; } = true;
+    public bool Breadcrumbs { get; set; } = true;
+}
+
+internal sealed class SeoRule
+{
+    public string Title { get; set; } = "%%title%% %%page%% %%sep%% %%sitename%%";
+    public string Description { get; set; } = "";
+    public bool Index { get; set; } = true;
+    public bool Controls { get; set; } = true;
+    public string PageType { get; set; } = "WebPage";
+    public string ArticleType { get; set; } = "None";
+    public string SocialTitle { get; set; } = "";
+    public string SocialDescription { get; set; } = "";
+    public string SocialImage { get; set; } = "";
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(SeoSettings))]
+[JsonSerializable(typeof(SeoEditorData))]
+[JsonSerializable(typeof(SeoBulkRequest))]
+[JsonSerializable(typeof(SeoImportRequest))]
+internal sealed partial class SeoJson : JsonSerializerContext;
+
+internal sealed class SeoEditorData
+{
+    public SeoFeatures Features { get; set; } = new();
+    public SeoRule Rule { get; set; } = new();
+    public string Separator { get; set; } = "-";
+    public string SiteName { get; set; } = "";
+    public string SiteDescription { get; set; } = "";
+    public string DefaultImage { get; set; } = "";
+    public bool AllowAdvanced { get; set; }
+    public bool SiteIndexable { get; set; } = true;
+}

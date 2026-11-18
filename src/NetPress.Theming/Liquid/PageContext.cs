@@ -22,7 +22,7 @@ public sealed class PageContext
     public string? Description { get; init; }
 
     /// <summary>canonical URL。</summary>
-    public required string Canonical { get; init; }
+    public required string? Canonical { get; init; }
 
     /// <summary>令牌 CSS（<c>:root { --np-… }</c>）；没有为 <see langword="null"/>。</summary>
     public string? TokensCss { get; init; }

@@ -260,6 +260,7 @@ internal static class FeedHandler
         var authors = await services.GetRequiredService<IUserDirectory>().ForIdsAsync(contents.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct().ToList(), cancellationToken);
         var terms = await services.GetRequiredService<ITermStore>().ForContentsAsync(contents.Select(static c => c.Id).ToList(), cancellationToken);
         var passwordGate = services.GetService<IContentPasswordGate>();
+        var hooks = services.GetRequiredService<IHooks>();
         var blocks = fullText ? services.GetRequiredService<IBlockRenderer>() : null;
         var items = new List<FeedItem>(contents.Count);
         foreach (var content in contents)
@@ -283,7 +284,13 @@ internal static class FeedHandler
                 body = (await blocks.RenderAsync(content.Body, options, cancellationToken: cancellationToken)).Value;
             }
 
-            items.Add(new FeedItem(content.Title, link, content.PublishedAt ?? content.CreatedAt, content.UpdatedAt, author, categories, summary, string.IsNullOrWhiteSpace(body) ? null : body));
+            var text = new FeedEntryText(summary, string.IsNullOrWhiteSpace(body) ? null : body);
+            if (!content.IsProtected)
+                text = await hooks.ApplyAsync(FeedHooks.Entry, text, new FeedEntryArgs(content, link, author), cancellationToken);
+            items.Add(new FeedItem(content.Title, link, content.PublishedAt ?? content.CreatedAt, content.UpdatedAt, author, categories, text.Summary, text.Body)
+            {
+                SummaryIsHtml = text.SummaryIsHtml,
+            });
         }
 
         return items;

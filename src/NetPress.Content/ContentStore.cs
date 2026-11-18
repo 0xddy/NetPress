@@ -197,7 +197,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             throw new ContentException($"slug「{draft.Slug}」不合法：不能为空，不能含空白、斜杠、?、#、%");
         }
 
-        var validation = _fields.Validate(type, draft.Fields);
+        var validation = _fields.Validate(type, draft.Fields, before?.Fields);
         var (customFields, customFieldErrors) = NormalizeCustomFields(type, draft.CustomFields);
         var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, draft.Format, cancellationToken);
         var featuredErrors = new List<string>();

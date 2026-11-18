@@ -9,6 +9,7 @@
 @inherits AdminPage
 @using System.Globalization
 @using NetPress.Contents.Taxonomies
+@using NetPress.Rendering
 @inject IContentTypeRegistry Types
 @inject IContentStore Contents
 @inject ContentEditService Edit
@@ -21,6 +22,8 @@
 @inject WritingSettingsService Formats
 @inject NetPress.Settings.ISiteOptions SiteOptions
 @inject ContentTemplatePreferences TemplatePreferences
+@inject NetPress.Hooks.IHooks Hooks
+@inject IReadOnlyList<PluginContext> Plugins
 @if (_definition is null)
 {
   return;
@@ -90,6 +93,8 @@
     };
 
     private ContentTypeDefinition? _definition;
+    private IReadOnlySet<string> _hiddenEditorFields = new HashSet<string>(StringComparer.Ordinal);
+    private IReadOnlyList<ContentEditorPanel> _editorPanels = [];
     private string _editorContext = "{}";
     private string _editorData = "{}";
     private string? _siteEditorReturn;
@@ -192,6 +197,8 @@
         // 区块编辑器模块的上下文（与 JS 应用页同一份形状）
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
         _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
+        _editorPanels = await Hooks.ApplyAsync(ContentEditorHooks.Panels, (IReadOnlyList<ContentEditorPanel>)[], model.Type, cancellationToken);
+        _hiddenEditorFields = _editorPanels.SelectMany(static panel => panel.HiddenFields).ToHashSet(StringComparer.Ordinal);
 
         if (model.Input.Mode == ContentEditService.Modes.Blocks)
         {
@@ -224,6 +231,8 @@
                 ? await TemplatePreferences.ReadAsync(theme, model.Type.Name, cancellationToken) : null,
             PostsPage = model.Existing is { Type: "page", IsPublished: true } page &&
                 reading.FrontPage == NetPress.Settings.FrontPageMode.Page && reading.PostsPageId == page.Id,
+            EditorPanels = BlockEditorPage.Panels(_editorPanels, model.Type, Plugins, Admin),
+            HasMetaBoxFields = BlockEditorPage.MetaBoxFields(model.Type, model.Existing is not null).Any(field => !_hiddenEditorFields.Contains(field.Name)),
         }, T, Admin);
     }
 
@@ -444,7 +453,8 @@
           @if (_definition.Fields.Count > 0)
           {
             <NpPostbox Id="postcustom" hidden="@IsHidden("postcustom")" Title="@T["AuditWriter.Field"].Value">
-              <FieldPanel PluginId="@_definition.PluginId" Fields="_definition.Fields" Values="input.Fields" Errors="m.FieldErrors" Disabled="@locked" />
+              <FieldPanel PluginId="@_definition.PluginId" Fields="VisibleFields(_definition.Fields)" Values="input.Fields" Errors="m.FieldErrors" Disabled="@locked" />
+              @HiddenBooleanFields(_definition.Fields, input.Fields)
             </NpPostbox>
           }
           @if (_definition.Supports.HasFlag(ContentFeature.Comments))
@@ -790,7 +800,7 @@
         </noscript>
       </div>
       <script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
-      @{ var fields = BlockEditorPage.MetaBoxFields(_definition, _existing is not null); }
+      @{ var allFields = BlockEditorPage.MetaBoxFields(_definition, _existing is not null); var fields = VisibleFields(allFields); }
       @if (fields.Count > 0)
       {
         <form id="@BlockEditorPage.MetaBoxesId" class="pg-meta-boxes" method="post" action="@Endpoints.ContentEditEndpoints.FieldsPath" hidden data-enhance="false">
@@ -801,9 +811,22 @@
             <input type="hidden" name="id" value="@_existing.Id" />
           }
           <FieldPanel PluginId="@_definition.PluginId" Fields="fields" Values="m.Input.Fields" Errors="m.FieldErrors" />
+          @HiddenBooleanFields(allFields, m.Input.Fields)
         </form>
       }
       </text>
+    };
+
+    private IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> VisibleFields(IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> fields) =>
+        _hiddenEditorFields.Count == 0 ? fields : [.. fields.Where(field => !_hiddenEditorFields.Contains(field.Name))];
+
+    private RenderFragment HiddenBooleanFields(IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> fields,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> values) => __builder =>
+    {
+        @foreach (var field in fields.Where(field => _hiddenEditorFields.Contains(field.Name) && field.Type == NetPress.Contents.Fields.FieldTypes.Boolean))
+        {
+          <input type="hidden" name="@AdminFieldForm.NameOf(field)" value="@(values.GetBoolean(field.Name) == true ? "true" : "false")" />
+        }
     };
 
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;

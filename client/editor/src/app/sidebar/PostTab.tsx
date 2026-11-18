@@ -4,12 +4,14 @@
  */
 import { PostSummary } from "./post/PostSummary";
 import { TaxonomyPanels } from "./post/Taxonomies";
+import { DocumentPanels } from "./DocumentPanels";
 
 /** 文章标签。 */
 export function PostTab() {
   return (
     <div class="npe-post-tab">
       <PostSummary />
+      <DocumentPanels />
       <TaxonomyPanels />
     </div>
   );
