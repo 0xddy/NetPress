@@ -100,6 +100,7 @@ public static class ServiceCollectionExtensions
     /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。其他子系统的端点（后台页面）经 <see cref="IShellEndpointContributor"/> 映射进同一张端点表。</summary>
     private sealed class ApiPipeline(IEnumerable<IShellEndpointContributor> endpointContributors) : IShellPipelineContributor
     {
+        private static readonly ActivitySource Activities = new("NetPress.Api");
         private readonly IReadOnlyList<IShellEndpointContributor> _endpointContributors = [.. endpointContributors.OrderBy(static c => c.Order)];
 
         public int Order => 0;
@@ -109,6 +110,20 @@ public static class ServiceCollectionExtensions
             var options = app.ApplicationServices.GetRequiredService<ApiOptions>();
             var registry = app.ApplicationServices.GetRequiredService<IApiRegistry>();
             var commentsEnabled = context.Descriptor.Plugins.Any(static p => p.Id == CommentsModuleId);
+            app.Use(static async (http, next) =>
+            {
+                try
+                {
+                    await next(http);
+                }
+                catch (Exception error) when (error is not OperationCanceledException && Activities.HasListeners())
+                {
+                    using var activity = Activities.StartActivity("request.error");
+                    activity?.SetTag("error.type", error.GetType().FullName);
+                    activity?.SetTag("code.function.name", error.TargetSite?.Name);
+                    throw;
+                }
+            });
             app.UseRouting();
             app.UseAuthorization();
             app.UseAntiforgery();

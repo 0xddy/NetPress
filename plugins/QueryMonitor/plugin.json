@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.query-monitor",
+  "name": "Query Monitor",
+  "version": "0.0.0",
+  "description": "开发者请求面板，查看 SQL、钩子、HTTP 调用、区块、模板和缓存。",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.769" },
+  "assembly": "NetPress.Plugins.QueryMonitor.dll",
+  "category": "tools"
+}

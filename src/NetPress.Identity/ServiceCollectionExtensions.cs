@@ -11,8 +11,11 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Hooks;
+using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
+using NetPress.Routing;
 using NetPress.Users;
 using OpenIddict.Server;
 using OpenIddict.Validation;
@@ -171,6 +174,15 @@ public static class ServiceCollectionExtensions
                 validation.Clear();
             };
             app.UseAuthentication();
+            if (app.ApplicationServices.GetRequiredService<HookTable>().HasHandlers(RequestHooks.Authenticated))
+            {
+                app.Use(static async (http, next) =>
+                {
+                    var hooks = http.RequestServices.GetRequiredService<IHooks>();
+                    await hooks.DoAsync(RequestHooks.Authenticated, http, http.RequestAborted);
+                    await next(http);
+                });
+            }
         }
     }
 }

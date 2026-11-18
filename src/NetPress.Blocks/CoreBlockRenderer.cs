@@ -28,6 +28,8 @@ namespace NetPress.Blocks;
 /// </remarks>
 public sealed partial class CoreBlockRenderer : IBlockRenderer
 {
+    private static readonly System.Diagnostics.ActivitySource Activities = new("NetPress.Blocks");
+
     // 树中的稳定位置：没有持久 ID 的旧区块也能区分分页参数；循环重复渲染不会改变兄弟位置。
     internal const string RenderPathKey = "netpress.renderPath";
 
@@ -255,6 +257,15 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
             {
                 var fallback = await RenderUnknownAsync(block, context, parentStyles ?? Styles).ConfigureAwait(false);
                 return _hooks is null ? fallback : _hooks.Apply(BlockHooks.Unknown, fallback, new BlockUnknownArgs(block, Options));
+            }
+
+            using var activity = Activities.StartActivity("block.render");
+            if (activity?.IsAllDataRequested == true)
+            {
+                activity.SetTag("netpress.block.type", definition.Name);
+                activity.SetTag("netpress.plugin.id", definition.PluginId);
+                if (block.Attrs is { ValueKind: JsonValueKind.Object } attributes)
+                    activity.SetTag("netpress.block.attributes", string.Join(", ", attributes.EnumerateObject().Take(32).Select(static a => a.Name)));
             }
 
             // 2. 属性：迁移、缺省值、Blocks.Attributes
