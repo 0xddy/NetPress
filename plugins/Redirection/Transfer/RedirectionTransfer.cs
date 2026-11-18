@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace NetPress.Plugins.Redirection.Transfer;
@@ -55,6 +56,8 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         foreach (var notice in bundle.Warnings)
             warnings.Add(notice);
         var format = request.Format?.ToLowerInvariant();
+        if (request.Query.GroupBy.Length > 0 && sections.Count == 1 && (sections.Contains("logs") || sections.Contains("errors_404")))
+            return WriteLogSummary(bundle, request, now, sections, format, warnings);
         var content = format switch
         {
             "json" => WriteJson(bundle, sections, now, warnings),
@@ -67,6 +70,32 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         var filename = format == "redirects" ? "_redirects" : $"redirection-{now.UtcDateTime:yyyyMMdd-HHmmss}.{extension}";
         var contentType = format switch { "json" => "application/json; charset=utf-8", "csv" => "text/csv; charset=utf-8", _ => "text/plain; charset=utf-8" };
         return new ExportFile(filename, contentType, content, warnings.Values);
+    }
+
+    private static ExportFile WriteLogSummary(TransferBundle bundle, ExportRequest request, DateTimeOffset now, HashSet<string> sections, string? format, Notices warnings)
+    {
+        var key = request.Query.GroupBy;
+        if (key is not ("url" or "agent" or "ip") || format is not ("json" or "csv"))
+            throw Invalid("format", "Log summaries support JSON or CSV and a valid grouping.");
+        var logs = sections.Contains("logs") ? bundle.Logs : bundle.Errors404;
+        var grouped = logs.GroupBy(log => key == "url" ? log.Url : key == "agent" ? log.Agent : log.Ip, StringComparer.Ordinal)
+            .OrderBy(static group => group.Key, StringComparer.Ordinal).ToArray();
+        string content;
+        if (format == "csv")
+        {
+            var output = new StringBuilder();
+            CsvLine(output, [key, "count"]);
+            foreach (var group in grouped)
+                CsvLine(output, [group.Key, Number(group.Count())]);
+            content = output.ToString();
+        }
+        else
+        {
+            var items = new JsonArray([.. grouped.Select(group => (JsonNode)new JsonObject { [key] = group.Key, ["count"] = group.Count() })]);
+            content = new JsonObject { ["groupBy"] = key, ["items"] = items }.ToJsonString(PrettyJson);
+        }
+        EnsureSize(content);
+        return new ExportFile($"redirection-log-summary-{now.UtcDateTime:yyyyMMdd-HHmmss}.{format}", format == "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8", content, warnings.Values);
     }
 
     private static HashSet<string> Sections(IReadOnlyList<string>? values)

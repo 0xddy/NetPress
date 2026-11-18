@@ -119,6 +119,9 @@ public sealed class RedirectLog
     public string Agent { get; set; } = "";
     public string Referrer { get; set; } = "";
     public string Ip { get; set; } = "";
+    public bool? IpAnonymized { get; set; }
+    public string Domain { get; set; } = "";
+    public string RedirectBy { get; set; } = "";
     public IReadOnlyDictionary<string, string> Headers { get; set; } = new Dictionary<string, string>();
     public long Count { get; set; } = 1;
 }
@@ -130,11 +133,19 @@ public sealed class TableQuery
     public int PageSize { get; set; } = 25;
     public string Search { get; set; } = "";
     public string SearchBy { get; set; } = "url";
+    public bool SearchExact { get; set; }
     public string Sort { get; set; } = "id";
     public bool Descending { get; set; } = true;
     public long? GroupId { get; set; }
     public long? RuleId { get; set; }
     public bool? Enabled { get; set; }
+    public bool? Regex { get; set; }
+    public string Match { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string LastAccess { get; set; } = "";
+    public int? Module { get; set; }
+    public string Method { get; set; } = "";
+    public string RedirectBy { get; set; } = "";
     public int? Code { get; set; }
     public string GroupBy { get; set; } = "";
     public DateTime? From { get; set; }

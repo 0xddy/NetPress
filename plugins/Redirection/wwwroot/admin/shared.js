@@ -85,8 +85,9 @@ export function queryString(query) {
 /** 查询串可以留空；JSON 写请求中的可空数字、布尔和日期必须使用实际类型。 */
 export function queryBody(query) {
   const body = { ...query };
-  for (const key of ["groupId", "ruleId", "code"]) body[key] = body[key] === "" || body[key] == null ? null : Number(body[key]);
-  body.enabled = body.enabled === "" || body.enabled == null ? null : body.enabled === true || body.enabled === "true";
+  for (const key of ["groupId", "ruleId", "code", "module"]) body[key] = body[key] === "" || body[key] == null ? null : Number(body[key]);
+  for (const key of ["enabled", "regex"]) body[key] = body[key] === "" || body[key] == null ? null : body[key] === true || body[key] === "true";
+  body.searchExact = body.searchExact === true || body.searchExact === "true";
   for (const key of ["from", "to"]) body[key] = body[key] || null;
   return body;
 }
@@ -145,10 +146,10 @@ export function clearErrors(form, host) {
     delete control.dataset.rdError;
   }
 }
-export function bindForm(app, form, host, action) {
+export function bindForm(app, form, host, action, options = {}) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (form.dataset.busy || !form.reportValidity()) return;
+    if (form.dataset.busy || (options.canSubmit && !options.canSubmit()) || !form.reportValidity()) return;
     clearErrors(form, host);
     form.dataset.busy = "true";
     form.setAttribute("aria-busy", "true");
@@ -159,7 +160,7 @@ export function bindForm(app, form, host, action) {
     finally {
       delete form.dataset.busy;
       form.removeAttribute("aria-busy");
-      submits.forEach((item) => { item.disabled = false; });
+      submits.forEach((item) => { item.disabled = options.canSubmit ? !options.canSubmit() : false; });
     }
   });
 }
@@ -203,7 +204,7 @@ export function createApp(el, ctx) {
   const abort = new AbortController();
   const timers = new Set();
   const app = {
-    el, ctx, disposed: false, data: null, urls: new Set(),
+    el, ctx, signal: abort.signal, disposed: false, data: null, urls: new Set(),
     can: (capability) => ctx.user.capabilities.includes(`redirection:${capability}`),
     defer(callback, delay) { const id = setTimeout(() => { timers.delete(id); if (!app.disposed) callback(); }, delay); timers.add(id); return id; },
     cancelTimer(id) { clearTimeout(id); timers.delete(id); },

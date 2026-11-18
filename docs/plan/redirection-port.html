@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Redirection 插件复刻台账 · NetPress</title><link rel="stylesheet" href="../assets/style.css"><script src="../assets/site.js" defer></script></head>
 <body data-page="plan/redirection-port.html" data-root="../"><main class="main"><article class="page">
 <p class="eyebrow">插件 · Redirection</p><h1>Redirection 功能与界面复刻</h1>
-<p class="lead">参考 Redirection 5.10.1，在 NetPress SDK 上独立实现。范围 R-01—R-14 已实施并完成专项验收；统一门禁结果见下文。</p>
+<p class="lead">参考 Redirection 5.10.1，在 NetPress SDK 上独立实现。范围 R-01—R-21 已实施并完成验收；九页复核、视觉检查与统一门禁结果见下文。</p>
 <p>参考：<a href="https://cn.wordpress.org/plugins/redirection/">官方插件页</a>、<a href="https://redirection.me/support/">官方帮助</a>。本机 WordPress 7.1.3 实际打开九个标签页、十二类条件编辑器、站点编辑和导出选项；实际新增 301 规则并核对重定向日志、触发真实 WordPress 404 并核对日志。截图存于外置构建目录的 <code>redirection-reference</code>，认证状态和含令牌的 HTML 不进入仓库。</p>
 <p>2026-11-18：按用户要求，等待 MySQL、架构审查、异常处理三个并行任务全部验收后开始实施。框架基线为 <code>922b8525</code> 加已验收的工作区改动；这些既有改动另存基线，不归入插件提交。</p>
 <div class="tbl-wrap"><table><thead><tr><th>编号</th><th>冻结范围</th><th>原生适配及验收</th><th>状态</th></tr></thead><tbody>
@@ -22,10 +22,26 @@
 <tr><td>R-13</td><td>九个标签页、中英文、窄屏、键盘、失败重试</td><td>共享 JS 模块页、np-* 标准样式和 PO 翻译；双语言 × 1440/390 像素，共 36 页；409 保留输入，503 读取失败键盘重试</td><td>已完成</td></tr>
 <tr><td>R-14</td><td>插件列表中的「设置」快捷入口</td><td>对照 WordPress 的「Settings | Deactivate」，直接进入选项页；SDK 模块页可声明入口，复用标准行内操作与目标页权限，停用后隐藏</td><td>已完成</td></tr>
 </tbody></table></div>
+<h2 id="followup-audit">九页复核 · 2026-11-18</h2>
+<p>基线 ff360578；重新检查九页入口、展开状态和真实操作。发现阶段覆盖中英文 × 1440/390 像素共 36 个基础页面，补充编辑、弹窗、筛选及失败状态共 56 张截图。冻结后集中实施，最终逐张检查 89 张页面与展开状态截图，并对布局修正补拍 20 张；以下清单全部闭合，详细证据见外置目录 redirection-evidence/followup-audit。</p>
+<div class="tbl-wrap"><table><thead><tr><th>编号</th><th>范围</th><th>冻结修复项</th><th>状态</th></tr></thead><tbody>
+<tr><td>R-15</td><td>筛选及日志信息</td><td>补齐正则/匹配/动作/访问时间、组模块、日志方法/来源/域名；过滤、批量、导出一致</td><td>已完成</td></tr>
+<tr><td>R-16</td><td>日志分组语义</td><td>精确下钻含空键；仅显示组键/计数；IP/UA 条件建规则与 IP 阻断；匿名网段须说明；聚合导出</td><td>已完成</td></tr>
+<tr><td>R-17</td><td>关联操作入口</td><td>顶部新增、规则检查、日志返回规则、404 同 URL 请求、安全打开 URL</td><td>已完成</td></tr>
+<tr><td>R-18</td><td>显示与查询恢复</td><td>标准/紧凑/全部列、页大小持久化、URL及前进后退、调整列不丢编辑草稿；复用宿主应用历史事件避免重复挂载</td><td>已完成</td></tr>
+<tr><td>R-19</td><td>导入完整性与竞态</td><td>保留文件分组、清除来源、未知 JSON 拒绝、旧文件不得覆盖新粘贴、预览按钮状态</td><td>已完成</td></tr>
+<tr><td>R-20</td><td>设置与帮助</td><td>只选原生监测组、站点目标预览、当前请求 IP 诊断、原版文档与本插件帮助/管理入口</td><td>已完成</td></tr>
+<tr><td>R-21</td><td>视觉一致性</td><td>搜索控件等高、规则字段对齐与等宽、筛选按钮同排、移动列表主列与展开、编辑行适配、标签换行、响应头和检查结果纵排、IPv4 可读性</td><td>已完成</td></tr>
+</tbody></table></div>
+<p>本轮功能与数据升级均在插件内完成，没有新增 SDK 或框架钩子。旧规则的匹配/动作字段按数据库提供程序回填，旧日志未记录 IP 匿名精度时保留未知状态，自动创建 IP 规则前要求手动核对。当前默认不记录 IP 的设置保持不变。</p>
 <h2>SDK 变更依据</h2><p>原有前台拦截发生在主查询后，且内置旧链接跳转先于插件。增加路由前接管入口，将已有拦截放在内置跳转之前，并提供在原身份下重新分派公开页面的接口，以支撑早期跳转与 404 条件透传。内部重写最多八层，只发送一次请求收尾事件。宿主已有分布式锁服务转发到插件 Shell，供内容钩子与后台任务共用；业务规则仍留在插件。后台模块本就支持普通 ES 模块，因此翻译收集补充 .js/.jsx，模块上下文语言使用当前请求界面语言。</p>
 <p>R-14：原插件列表仅能推断声明式设置表单，JS 模块页缺少声明入口。沿用现有页面注册增加 <code>AdminModulePage.IsPluginSettings</code>，优先取首个有访问权限的标记页，否则回退到可访问的声明式表单；仅在对应插件启用时显示。Redirection 将选项页标记为入口，框架不包含插件专用分支，也不增加通用动作钩子。</p>
 <h2>验收记录</h2>
 <ul>
+<li id="followup-gates">R-15—R-21：Release 全解决方案构建 0 警告、0 错误；Debug 与 Release 各 920 项通过、62 项按既有环境条件跳过、0 失败。新增 SQLite/MySQL/PostgreSQL 三库场景实际验证旧表升级、筛选/批量/导出同范围、精确下钻、IP/UA 规则及权限。作用域内格式校验通过，8 个 JS 模块语法与 CSS 规则检查通过；安装包 11 份前端/翻译资源与源码一致，无 AppleDouble 元数据。</li>
+<li>R-15—R-20 浏览器：列表与日志 7 组场景、导入导出与设置 13 项通过，包含真实跨页 20 条筛选导出/禁用、URL 与空键精确下钻、网段阻断确认、规则关联入口、文件/剪贴板/预览竞态、站点设置与 390px 响应头增改删。刷新、前进后退及跨页返回实跑通过。CSV 无组条件仅在浏览器 bootstrap 使用空组夹具，预览、提交和数据回读使用真实后端。</li>
+<li>R-21 视觉：九页中英文、1440/390 像素及展开状态共 89 张截图逐张检查；修正手机源网址宽度、筛选按钮、检查结果表与 IPv4 可读性后，20 张定向截图及 50 条断言全部通过。手机新增表单源/目标框均为 368px，行内编辑均为 346px；检查结果五项全部可见，无横向滚动。零页面溢出、零脚本异常；使用 NetPress 标准组件和插件范围布局。两份 PO 各 704 条，新增 86 条，既有翻译保留。</li>
+<li>本地试用站：5518 已安装最终 1.0.0-preview.0.760 包，运行本轮最新框架与 SDK 的独立 Release 副本。备份后切换插件绑定版本；九页、插件设置入口、原有 audit 登录及演示 302 均通过，语言保持 zh-CN。内容、修订、分类、用户、媒体记录、原分组与规则数量同升级前一致，上传目录保留。</li>
 <li>专项场景：11 项通过，覆盖 SDK 重新分派、12 类条件、5 类动作、查询/正则、权限/CSRF、导入原子失败、乐观并发、内容 URL 监测与日志；SQLite/MySQL/PostgreSQL 均实际运行。</li>
 <li>真实安装包宿主：完成三步引导；通过 UI 新建 301、CSV 导入 308、真实 409 保留输入、分组创建、启停、选中行 JSON 下载、按组完整备份、选项和 RSS 轮换、12 类编辑器及规则检查。</li>
 <li>界面：九页 × 中英文 × 1440/390 像素共 36 页，零脚本异常、零页面横向溢出；503 读取失败通过键盘 Retry 恢复。沿用 NetPress 标准表格、按钮、通知和表单；两份 PO 各 618 条。</li>
@@ -34,7 +50,7 @@
 <li>外部透传：公共 HTTPS 文档取得 200，回环地址返回 502。验收环境将普通域名解析到 198.18.0.0/15 Fake-IP 段，此类目标按限制返回 502；通过真实公网 IP 完成网络读取验证。</li>
 <li id="full-gates">R-14 统一门禁：Release 全解决方案构建 0 警告、0 错误；Release 全套 917 通过、62 条件跳过。Debug 全套 916 通过、62 条件跳过，唯一失败为翻译模板的源码行号未同步；更新引用后，相关 2 项复验通过，合计 917 项通过。插件列表、模块页与 Redirection 后台专项 6 项通过。条件跳过为既有浏览器 E2E、性能与 S3 专用环境场景；本插件浏览器验收单独实跑。作用域内 dotnet format --verify-no-changes、CLI 重新安装插件包及真实宿主验收通过。客户端资源未变更，沿用 R-01—R-13 的生产构建与包内容检查结果。</li>
 </ul>
-<p>证据位于外置构建目录 <code>/Volumes/NetPress-Mac/docker-tt5/redirection-evidence</code>：构建/测试/格式日志、TRX、安装包、生命周期结果及 browser 截图/结果。首轮浏览器测试使用隔离的 5520 宿主；之后按用户要求将插件安装到 5518 本地测试站，保留数据、用户和上传文件。R-14 的对照截图、浏览器结果与门禁位于 <code>settings-link</code>；宿主从其中的 <code>runtime-after</code> 运行，后续编译不会覆盖在用程序集。数据库容器与命名卷继续复用；认证文件不进入仓库或交付包。</p>
+<p>证据位于外置构建目录 <code>/Volumes/NetPress-Mac/docker-tt5/redirection-evidence</code>：构建/测试/格式日志、TRX、安装包、生命周期结果及 browser 截图/结果。首轮和本轮浏览器测试均使用独立 5520 数据，再按用户要求更新 5518 本地测试站。R-14 证据保留于 <code>settings-link</code>；当前 R-15—R-21 证据及在用宿主位于 <code>followup-audit</code>，其中 <code>runtime-after</code> 与构建目录分离。数据库容器与命名卷继续复用；认证文件不进入仓库或交付包。</p>
 <h2>明确的平台适配</h2>
 <p>不复制 PHP、WordPress 数据库或服务器写配置流程。自定义条件使用插件 Contracts 强类型钩子，WP-CLI 自动化改用原生 CLI/REST/队列，迁移由插件生命周期完成；不存在对应数据库的数据导入入口不显示。PCRE 与 .NET 不兼容表达式明确报错，不支持的文本规则在预览中提示。关联路径支持指定 feed/amp 后缀，也可扩展到全部后代路径；回收站监测生成有效 410。管理/API/登录/预览/静态资源保持宿主边界，站点和规则仅作用于公开前台。</p>
 </article></main></body></html>

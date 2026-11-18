@@ -2478,3 +2478,347 @@ msgstr "Import redirection data"
 #: RedirectionPlugin.cs
 msgid "导出重定向数据"
 msgstr "Export redirection data"
+
+#: wwwroot/admin/tables.js:276 wwwroot/admin/tables.js:445
+msgid "A non-empty value is required to create a rule."
+msgstr "A non-empty value is required to create a rule."
+
+#: wwwroot/admin/tables.js:276 wwwroot/admin/tables.js:445
+msgid "A recorded IP address with known precision is required. Check this entry before creating a rule."
+msgstr "A recorded IP address with known precision is required. Check this entry before creating a rule."
+
+#: wwwroot/admin/tables.js:104
+msgid "Action type"
+msgstr "Action type"
+
+#: wwwroot/admin/support.js:88
+msgid "Administration and sign-in keep their normal routing. Open Site and clear or replace the relocation address, then save. Clearing it restores editing of the preserved aliases, canonical settings and permalink patterns."
+msgstr "Administration and sign-in keep their normal routing. Open Site and clear or replace the relocation address, then save. Clearing it restores editing of the preserved aliases, canonical settings and permalink patterns."
+
+#: wwwroot/admin/tables.js:102
+msgid "All URL matches"
+msgstr "All URL matches"
+
+#: wwwroot/admin/tables.js:104
+msgid "All actions"
+msgstr "All actions"
+
+#: wwwroot/admin/tables.js:103
+msgid "All match types"
+msgstr "All match types"
+
+#: wwwroot/admin/tables.js:110
+msgid "All methods"
+msgstr "All methods"
+
+#: wwwroot/admin/tables.js:108
+msgid "All modules"
+msgstr "All modules"
+
+#: wwwroot/admin/tables.js:111
+msgid "All sources"
+msgstr "All sources"
+
+#: wwwroot/admin/tables.js:444
+msgid "Anonymized IP entries create rules for an entire IPv4 /24 or IPv6 /64 network. These rules affect all visitors in that network, on every URL."
+msgstr "Anonymized IP entries create rules for an entire IPv4 /24 or IPv6 /64 network. These rules affect all visitors in that network, on every URL."
+
+#: wwwroot/admin/tables.js:105
+msgid "Any access time"
+msgstr "Any access time"
+
+#: wwwroot/admin/tables.js:284 wwwroot/admin/tables.js:382 wwwroot/admin/tables.js:451
+msgid "Block IP"
+msgstr "Block IP"
+
+#: wwwroot/admin/support.js:85
+msgid "Check that the rule and its group are enabled, and that the group uses NetPress. Review the source query settings, matching condition and rule order. Apache and Nginx groups are for exported server configuration. Rules apply to public pages, not administration or API requests."
+msgstr "Check that the rule and its group are enabled, and that the group uses NetPress. Review the source query settings, matching condition and rule order. Apache and Nginx groups are for exported server configuration. Rules apply to public pages, not administration or API requests."
+
+#: wwwroot/admin/settings.js:176
+msgid "Choose a native group"
+msgstr "Choose a native group"
+
+#: RedirectionStore.cs:545
+msgid "Choose a valid last access filter."
+msgstr "Choose a valid last access filter."
+
+#: RedirectionStore.cs:334
+msgid "Choose logs with a valid IP address."
+msgstr "Choose logs with a valid IP address."
+
+#: RedirectionStore.cs:547
+msgid "Choose valid table filters."
+msgstr "Choose valid table filters."
+
+#: wwwroot/admin/transfer.js:23
+msgid "Clear file"
+msgstr "Clear file"
+
+#: wwwroot/admin/transfer.js:24
+msgid "Clear pasted content"
+msgstr "Clear pasted content"
+
+#: wwwroot/admin/tables.js:60
+msgid "Compact display"
+msgstr "Compact display"
+
+#: wwwroot/admin/support.js:27
+msgid "Connection IP address"
+msgstr "Connection IP address"
+
+#: wwwroot/admin/support.js:89
+msgid "Copy diagnostics and the redirect test result, and describe the steps, expected behavior and actual result to your site's maintainer. Include the relevant rule settings and request method so the problem can be reproduced."
+msgstr "Copy diagnostics and the redirect test result, and describe the steps, expected behavior and actual result to your site's maintainer. Include the relevant rule settings and request method so the problem can be reproduced."
+
+#: wwwroot/admin/support.js:73
+msgid "Copy test result"
+msgstr "Copy test result"
+
+#: wwwroot/admin/tables.js:440
+msgid "Create IP conditions that redirect every URL to the target. The log entries are kept."
+msgstr "Create IP conditions that redirect every URL to the target. The log entries are kept."
+
+#: wwwroot/admin/tables.js:440
+msgid "Create IP conditions that return HTTP 403 for every URL. The log entries are kept."
+msgstr "Create IP conditions that return HTTP 403 for every URL. The log entries are kept."
+
+#: wwwroot/admin/tables.js:441
+msgid "Create a user-agent condition for every URL. The log entries are kept."
+msgstr "Create a user-agent condition for every URL. The log entries are kept."
+
+#: wwwroot/admin/tables.js:60
+msgid "Custom display"
+msgstr "Custom display"
+
+#: wwwroot/admin/support.js:27
+msgid "Detected client IP address"
+msgstr "Detected client IP address"
+
+#: wwwroot/admin/tables.js:60
+msgid "Display all"
+msgstr "Display all"
+
+#: wwwroot/admin/tables.js:61 wwwroot/admin/tables.js:81
+msgid "Display preset"
+msgstr "Display preset"
+
+#: wwwroot/admin/tables.js:42 wwwroot/admin/tables.js:84 wwwroot/admin/tables.js:506
+msgid "Domain"
+msgstr "Domain"
+
+#: RedirectionStore.cs:327
+msgid "Empty IP addresses or user agents cannot create a condition."
+msgstr "Empty IP addresses or user agents cannot create a condition."
+
+#: wwwroot/admin/settings.js:51
+msgid "Enter a complete HTTP or HTTPS address to preview the relocation."
+msgstr "Enter a complete HTTP or HTTPS address to preview the relocation."
+
+#: wwwroot/admin/tables.js:84
+msgid "Exact source URL"
+msgstr "Exact source URL"
+
+#: wwwroot/admin/support.js:87
+msgid "Export the needed sections as JSON. On Import, choose Use groups in file and include the Groups section to restore group assignments. Review the preview and duplicate policy before confirming. CSV and server formats include only the data they can represent."
+msgstr "Export the needed sections as JSON. On Import, choose Use groups in file and include the Groups section to restore group assignments. Review the preview and duplicate policy before confirming. CSV and server formats include only the data they can represent."
+
+#: wwwroot/admin/support.js:83
+msgid "Help and frequently asked questions"
+msgstr "Help and frequently asked questions"
+
+#: wwwroot/admin/support.js:88
+msgid "How do I change a site relocation?"
+msgstr "How do I change a site relocation?"
+
+#: wwwroot/admin/support.js:84
+msgid "How do I create and test a redirect?"
+msgstr "How do I create and test a redirect?"
+
+#: wwwroot/admin/support.js:89
+msgid "How do I report a problem?"
+msgstr "How do I report a problem?"
+
+#: wwwroot/admin/support.js:87
+msgid "How do I restore a backup with its groups?"
+msgstr "How do I restore a backup with its groups?"
+
+#: wwwroot/admin/tables.js:448
+msgid "I understand the scope of these IP rules."
+msgstr "I understand the scope of these IP rules."
+
+#: wwwroot/admin/support.js:24
+msgid "IP address diagnostics"
+msgstr "IP address diagnostics"
+
+#: wwwroot/admin/support.js:86
+msgid "In Options, enable redirect or 404 logging and choose a retention period. Only new requests are recorded. IP logging is off by default; choose the appropriate IP mode and configure trusted proxies when using a forwarded address header."
+msgstr "In Options, enable redirect or 404 logging and choose a retention period. Only new requests are recorded. IP logging is off by default; choose the appropriate IP mode and configure trusted proxies when using a forwarded address header."
+
+#: wwwroot/admin/tables.js:105
+msgid "Last accessed"
+msgstr "Last accessed"
+
+#: Transfer/RedirectionTransfer.cs:79
+msgid "Log summaries support JSON or CSV and a valid grouping."
+msgstr "Log summaries support JSON or CSV and a valid grouping."
+
+#: wwwroot/admin/settings.js:217 wwwroot/admin/support.js:93
+msgid "Manage plugins"
+msgstr "Manage plugins"
+
+#: wwwroot/admin/tables.js:103
+msgid "Match type"
+msgstr "Match type"
+
+#: wwwroot/admin/tables.js:105
+msgid "Never accessed"
+msgstr "Never accessed"
+
+#: wwwroot/admin/tables.js:105
+msgid "Not accessed in the last month"
+msgstr "Not accessed in the last month"
+
+#: wwwroot/admin/tables.js:105
+msgid "Not accessed in the last year"
+msgstr "Not accessed in the last year"
+
+#: wwwroot/admin/support.js:84
+msgid "Open Redirects and choose Add redirect. Enter a source path such as /old-page and a target path or complete HTTP(S) URL, select a group and save. Use Check redirect to inspect the matching rule, then open the source URL to verify the actual response."
+msgstr "Open Redirects and choose Add redirect. Enter a source path such as /old-page and a target path or complete HTTP(S) URL, select a group and save. Use Check redirect to inspect the matching rule, then open the source URL to verify the actual response."
+
+#: wwwroot/admin/tables.js:281 wwwroot/admin/tables.js:328
+msgid "Open source URL"
+msgstr "Open source URL"
+
+#: wwwroot/admin/tables.js:282 wwwroot/admin/tables.js:329
+msgid "Open target URL"
+msgstr "Open target URL"
+
+#: wwwroot/admin/support.js:90
+msgid "Original Redirection documentation"
+msgstr "Original Redirection documentation"
+
+#: wwwroot/admin/tables.js:111
+msgid "Other sources"
+msgstr "Other sources"
+
+#: wwwroot/admin/tables.js:102
+msgid "Plain URL"
+msgstr "Plain URL"
+
+#: wwwroot/admin/settings.js:57
+msgid "Previews use the current domain. URL paths and query parameters are preserved."
+msgstr "Previews use the current domain. URL paths and query parameters are preserved."
+
+#: wwwroot/admin/support.js:92
+msgid "Read the original Redirection documentation"
+msgstr "Read the original Redirection documentation"
+
+#: wwwroot/admin/tables.js:42 wwwroot/admin/tables.js:84 wwwroot/admin/tables.js:111 wwwroot/admin/tables.js:507
+msgid "Redirect by"
+msgstr "Redirect by"
+
+#: wwwroot/admin/tables.js:381
+msgid "Redirect selected IPs"
+msgstr "Redirect selected IPs"
+
+#: wwwroot/admin/settings.js:24
+msgid "Redirect this site's public URLs to another domain. Relocation takes precedence over aliases, canonical settings and permalink migration."
+msgstr "Redirect this site's public URLs to another domain. Relocation takes precedence over aliases, canonical settings and permalink migration."
+
+#: wwwroot/admin/tables.js:111 wwwroot/admin/tables.js:268
+msgid "Redirection"
+msgstr "Redirection"
+
+#: wwwroot/admin/settings.js:34
+msgid "Relocation is enabled. Existing aliases, canonical settings and permalink patterns are preserved but inactive. Clear the relocation address to edit them."
+msgstr "Relocation is enabled. Existing aliases, canonical settings and permalink patterns are preserved but inactive. Clear the relocation address to edit them."
+
+#: wwwroot/admin/support.js:36
+msgid "Rules are evaluated in rule order. Disabled rules and groups are skipped, and only NetPress groups run here. A matching conditional rule can send matched and unmatched requests to different targets."
+msgstr "Rules are evaluated in rule order. Disabled rules and groups are skipped, and only NetPress groups run here. A matching conditional rule can send matched and unmatched requests to different targets."
+
+#: RedirectionStore.cs:322
+msgid "Select no more than 10000 conditions."
+msgstr "Select no more than 10000 conditions."
+
+#: wwwroot/admin/tables.js:279
+msgid "Show all requests for this URL"
+msgstr "Show all requests for this URL"
+
+#: wwwroot/admin/tables.js:352
+msgid "Show or hide details for {0}"
+msgstr "Show or hide details for {0}"
+
+#: wwwroot/admin/tables.js:87
+msgid "Showing an exact match. Submit a new search to change the search mode."
+msgstr "Showing an exact match. Submit a new search to change the search mode."
+
+#: wwwroot/admin/tables.js:60
+msgid "Standard display"
+msgstr "Standard display"
+
+#: wwwroot/admin/settings.js:40
+msgid "The current domain is unchanged: {0}"
+msgstr "The current domain is unchanged: {0}"
+
+#: wwwroot/admin/support.js:91
+msgid "The original documentation explains URL matching, regular expressions and common redirect behavior. WordPress-specific administration, database and server instructions differ from this NetPress plugin."
+msgstr "The original documentation explains URL matching, regular expressions and common redirect behavior. WordPress-specific administration, database and server instructions differ from this NetPress plugin."
+
+#: wwwroot/admin/settings.js:177
+msgid "The saved monitoring group is unavailable or is not a native group. Choose an available native group or Automatic before saving."
+msgstr "The saved monitoring group is unavailable or is not a native group. Choose an available native group or Automatic before saving."
+
+#: wwwroot/admin/tables.js:209
+msgid "The selected groups contain {0} requests."
+msgstr "The selected groups contain {0} requests."
+
+#: wwwroot/admin/support.js:25
+msgid "These addresses describe this diagnostics request. The IP logging option determines whether addresses are saved with future logs."
+msgstr "These addresses describe this diagnostics request. The IP logging option determines whether addresses are saved with future logs."
+
+#: RedirectionStore.cs:332
+msgid "These logs do not record whether the IP was anonymized. Review the address and create an IP rule manually."
+msgstr "These logs do not record whether the IP was anonymized. Review the address and create an IP rule manually."
+
+#: Transfer/RedirectionTransfer.Json.cs:16
+msgid "This JSON does not contain Redirection data sections."
+msgstr "This JSON does not contain Redirection data sections."
+
+#: wwwroot/admin/tables.js:446
+msgid "This action applies to all {0} matching items."
+msgstr "This action applies to all {0} matching items."
+
+#: wwwroot/admin/tables.js:102
+msgid "URL match"
+msgstr "URL match"
+
+#: wwwroot/admin/tables.js:268 wwwroot/admin/support.js:26
+msgid "Unknown"
+msgstr "Unknown"
+
+#: wwwroot/admin/transfer.js:11 wwwroot/admin/transfer.js:39
+msgid "Use groups in file"
+msgstr "Use groups in file"
+
+#: wwwroot/admin/support.js:37
+msgid "Use the redirect and 404 logs to inspect real traffic. The tester simulates matching as your current user and does not send an external HTTP request."
+msgstr "Use the redirect and 404 logs to inspect real traffic. The tester simulates matching as your current user and does not send an external HTTP request."
+
+#: wwwroot/admin/tables.js:280
+msgid "View redirect"
+msgstr "View redirect"
+
+#: wwwroot/admin/support.js:86
+msgid "Why are logs or IP addresses missing?"
+msgstr "Why are logs or IP addresses missing?"
+
+#: wwwroot/admin/support.js:85
+msgid "Why does a saved redirect not run?"
+msgstr "Why does a saved redirect not run?"
+
+#: wwwroot/admin/settings.js:28 wwwroot/admin/settings.js:40 wwwroot/admin/settings.js:50
+msgid "{0} → {1}"
+msgstr "{0} → {1}"

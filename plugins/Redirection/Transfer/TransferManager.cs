@@ -128,6 +128,9 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
                 Agent = imported.Agent,
                 Referrer = imported.Referrer,
                 Ip = imported.Ip,
+                IpAnonymized = imported.IpAnonymized,
+                Domain = imported.Domain,
+                RedirectBy = imported.RedirectBy,
                 Headers = JsonSerializer.Serialize(imported.Headers.Where(static header => !RedirectionRuntime.SensitiveHeader(header.Key)).ToDictionary(), RedirectionJson.Default.DictionaryStringString),
             });
         }
@@ -209,6 +212,7 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
         if (log.Kind is not ("redirect" or "404") || log.Url is null || log.Url.Length > 4096 || log.Target is null || log.Target.Length > 4096 ||
             log.Agent is null || log.Agent.Length > 1000 || log.Referrer is null || log.Referrer.Length > 4096 || log.Ip is null || log.Ip.Length > 64 ||
             log.Method is null || log.Method.Length > 16 || log.Headers is null || log.Headers.Count > 100 || log.Headers.Any(static pair => pair.Key.Length > 200 || pair.Value is null || pair.Value.Length > 4096) ||
+            log.Domain is null || log.Domain.Length > 512 || log.RedirectBy is null || log.RedirectBy.Length > 200 ||
             (log.CreatedAt != default && log.CreatedAt.Year < 1970))
         {
             RuleValidation.Invalid("logs", "The imported log entry is invalid or too large.");

@@ -1,3 +1,17 @@
+# Redirection 九页交互与视觉复核闭合 · 2026-11-18
+
+- 用户要求继续对照 WordPress Redirection，检查其余页面、入口、交互及组件错位。本轮先集中复核九页，再按冻结清单实施；[复刻台账](redirection-port.html) R-15—R-21 全部完成，无本批待实施项。
+- 功能：补齐规则/分组/日志筛选及域名、来源；批量与导出保持筛选范围；分组精确下钻包含空键，导出键与计数；IP/UA 条件建规则及 IP 阻断；补入口、URL/前进后退恢复、列预设和草稿保留。JSON 默认保留文件组和模块，清除/重选来源及异步竞态修复；补原生监测组、站点预览、IP 诊断与帮助。业务、迁移均在插件内，本轮未增加 SDK 或框架钩子。
+- 数据：QueryDetails 升级回填旧规则 match/action 并新增日志 domain/redirectBy/IP 精度；SQLite/MySQL/PostgreSQL 实跑。匿名 IPv4/IPv6 条件明确覆盖 /24 或 /64 网段；旧记录精度未知时不自动猜测，须手动核对。
+- 视觉：NetPress 标准 np-* 组件，九页 en-US/zh-CN、1440/390 像素，89 张全量＋20 张定向截图逐张查看，316＋50 条布局检查通过。修复搜索等高、源目标对齐等宽、筛选按钮、移动主列展开/编辑、标签换行、响应头和检查结果纵排。零页面错误和遗留错位。两份 PO 各 704 条，新增 86 条，原翻译保留。
+- 验证：Release 全方案构建 0 警告/0 错误；Debug 与 Release 全套各 920 通过、62 条件跳过、0 失败。作用域格式、8 个 JS 语法、CSS 规则与包资源检查通过；真实浏览器列表/日志 7 组、导入/设置 13 项通过。首次后退触发宿主重复挂载，已复用现有 np:app-popstate 修复，最终包验证刷新、前进后退及跨页返回。
+- 5518 试用站：最终包 netpress.redirection 1.0.0-preview.0.760；http://127.0.0.1:5518/admin/redirection。最新框架与 SDK 的独立 Release 宿主为容器 /lab/redirection-evidence/followup-audit/runtime-after/NetPress.Host.dll，数据仍为 /tmp/netpress-w234-editor-optimization；audit 原凭据、zh-CN 保持。九页、插件设置入口、演示 /redirection-demo → / 的 302 均通过；原用户/内容/修订/分类/媒体/分组/规则数量及上传目录保留。PID /lab/accept-host.pid，日志 followup-audit/host-5518.log。
+- 部署注意：plugin install --enable 对已启用插件不会切换绑定版本；本轮先停宿主、备份，再 plugin disable 和明确新包 install --enable，最后启动并核对真实 HTTP 资源与源码一致。备份位于 followup-audit/backup-5518；勿把“安装成功”当成新版本已加载。
+- Git：接续 codex/redirection 的 ff360578，只提交本轮 Redirection、场景测试与文档；context-handoff 仅暂存本节增量，其他任务已验收的框架工作区改动仍作为构建基线保留，不得整体暂存。
+- 证据：/Volumes/NetPress-Mac/docker-tt5/redirection-evidence/followup-audit；含冻结/基线、构建与 TRX、tables-accept、settings-*-results、visual-after/conclusion.md、包及 local-site-results.json、data-preservation.json。认证文件、SQLite 备份、临时脚本、截图和 ._* 元数据不进仓库。临时 5520 已停止，测试数据清理前存为权限 600 的 review-final.db；共享 MySQL/PostgreSQL 容器和卷继续保留。
+
+---
+
 # 插件列表设置快捷入口与本地试用站 · 2026-11-18
 
 - 用户补充：对照 WordPress，第三方插件应在启停操作旁提供「设置」快捷入口。实测 Redirection 的顺序是 Settings | Deactivate，设置直达选项页，而非默认规则页。R-14 已在 [复刻台账](redirection-port.html) 关闭。

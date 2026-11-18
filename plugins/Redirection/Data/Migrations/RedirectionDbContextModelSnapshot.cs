@@ -97,6 +97,10 @@ namespace NetPress.Plugins.Redirection.Data.Migrations
 
             modelBuilder.Entity("NetPress.Plugins.Redirection.Data.LogRow", b =>
                 {
+                    b.Property<string>("Domain").IsRequired().HasMaxLength(512).HasColumnName("domain");
+                    b.Property<string>("RedirectBy").IsRequired().HasMaxLength(200).HasColumnName("redirect_by");
+                    b.Property<bool?>("IpAnonymized").HasColumnName("ip_anonymized");
+
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnName("id");
@@ -171,6 +175,9 @@ namespace NetPress.Plugins.Redirection.Data.Migrations
 
             modelBuilder.Entity("NetPress.Plugins.Redirection.Data.RuleRow", b =>
                 {
+                    b.Property<string>("MatchType").IsRequired().HasMaxLength(32).HasColumnName("match_type");
+                    b.Property<string>("ActionType").IsRequired().HasMaxLength(32).HasColumnName("action_type");
+
                     b.Property<long?>("ManagedContentId").HasColumnName("managed_content_id");
                     b.Property<string>("ManagedSuffix").IsRequired().HasMaxLength(500).HasColumnName("managed_suffix");
                     b.HasIndex("ManagedContentId").HasDatabaseName("ix_netpress_redirection_rules_content");

@@ -1,4 +1,4 @@
-import { t, node, row, stack, button, input, select, textarea, check, field, setting, heading, help, notice, statusHost, showError, bindForm, confirm, copyText, groupOptions, queryOptions, lines, value, number, checked } from "./shared.js";
+import { t, node, row, stack, button, input, select, textarea, check, field, setting, heading, help, notice, statusHost, showError, bindForm, confirm, copyText, queryOptions, lines, value, number, checked } from "./shared.js";
 import { rssPanel } from "./tables.js";
 
 async function saveSettings(app, payload, host) {
@@ -18,21 +18,46 @@ export function sitePage(app) {
   const root = node("form", { class: "rd-stack rd-site-form" });
   const host = statusHost();
   const relocate = input("site.relocate", site.relocate, { placeholder: "https://example.com" });
+  const origin = window.location.origin;
+  const relocationPreview = node("p", { class: "np-help rd-site-preview", "aria-live": "polite" });
   root.append(host, notice(t("Site rules apply to public pages. Administration, sign-in, API and static resources keep their normal routing.")),
-    heading(t("Relocate site")), help(t("Redirect this site's public URLs to another domain. Relocation takes precedence over aliases and canonical settings.")),
-    setting(t("Relocate to domain"), relocate), heading(t("Site aliases")),
-    help(t("Redirect another domain to this site. Configure DNS and your server so requests for that domain reach this installation.")));
-  const aliases = editableList(app, "site.aliases", site.aliases, t("Aliased domain"), t("No aliases"), t("Add alias"), "old.example.com");
-  root.append(aliases.element, heading(t("Canonical settings")));
+    heading(t("Relocate site")), help(t("Redirect this site's public URLs to another domain. Relocation takes precedence over aliases, canonical settings and permalink migration.")),
+    setting(t("Relocate to domain"), stack(relocate, relocationPreview)));
+  const alternatives = node("fieldset", { class: "np-fieldset rd-stack" });
+  const aliases = editableList(app, "site.aliases", site.aliases, t("Aliased domain"), t("No aliases"), t("Add alias"), "old.example.com",
+    (value) => value ? t("{0} → {1}", value, origin) : "");
+  const forceHttps = check("site.forceHttps", t("Force a redirect from HTTP to HTTPS"), site.forceHttps);
+  const preferredDomain = select("site.preferredDomain", site.preferredDomain, [["none", t("Do not set a preferred domain")], ["remove", t("Remove www from the domain")], ["add", t("Add www to the domain")]]);
+  const canonicalPreview = node("p", { class: "np-help rd-site-preview", "aria-live": "polite" });
   const canonical = node("fieldset", { class: "np-fieldset rd-stack" },
-    check("site.forceHttps", t("Force a redirect from HTTP to HTTPS"), site.forceHttps),
-    field(t("Preferred domain"), select("site.preferredDomain", site.preferredDomain, [["none", t("Do not set a preferred domain")], ["remove", t("Remove www from the domain")], ["add", t("Add www to the domain")]])));
-  const aliasAndCanonicalNote = notice(t("Relocation is enabled. Aliases and canonical settings are saved but do not take effect until relocation is cleared."));
-  const syncRelocate = () => { aliasAndCanonicalNote.hidden = !relocate.value.trim(); };
-  relocate.addEventListener("input", syncRelocate); syncRelocate();
-  root.append(canonical, aliasAndCanonicalNote, heading(t("Permalink migration")), help(t("Add previous permalink structures to redirect published content to its current URL.")));
+    forceHttps, field(t("Preferred domain"), preferredDomain), canonicalPreview);
+  const relocationNote = notice(t("Relocation is enabled. Existing aliases, canonical settings and permalink patterns are preserved but inactive. Clear the relocation address to edit them."));
+  const syncCanonical = () => {
+    const target = new URL(origin);
+    if (forceHttps.control.checked) target.protocol = "https:";
+    if (preferredDomain.value === "remove") target.hostname = target.hostname.replace(/^www\./i, "");
+    else if (preferredDomain.value === "add" && !/^www\./i.test(target.hostname) && !/^[\d.]+$/.test(target.hostname) && !target.hostname.includes(":")) target.hostname = `www.${target.hostname}`;
+    canonicalPreview.textContent = target.origin === origin ? t("The current domain is unchanged: {0}", origin) : t("{0} → {1}", origin, target.origin);
+  };
+  const syncRelocate = () => {
+    const destination = relocate.value.trim();
+    alternatives.hidden = Boolean(destination); alternatives.disabled = Boolean(destination); relocationNote.hidden = !destination;
+    relocationPreview.replaceChildren();
+    if (!destination) return;
+    try {
+      const url = new URL(destination);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
+      relocationPreview.textContent = t("{0} → {1}", `${origin}/`, `${url.href.replace(/\/$/, "")}/`);
+    } catch { relocationPreview.textContent = t("Enter a complete HTTP or HTTPS address to preview the relocation."); }
+  };
+  relocate.addEventListener("input", syncRelocate);
+  forceHttps.control.addEventListener("change", syncCanonical); preferredDomain.addEventListener("change", syncCanonical);
   const permalinks = editableList(app, "site.oldPermalinks", site.oldPermalinks, t("Permalink structure"), t("No migrated permalinks"), t("Add permalink"), "/%year%/%monthnum%/%postname%/");
-  root.append(permalinks.element, heading(t("HTTP headers")), help(t("Choose whether a response header is added to public pages, redirects, or both. Some headers are controlled by the host server.")));
+  alternatives.append(heading(t("Site aliases")), help(t("Redirect another domain to this site. Configure DNS and your server so requests for that domain reach this installation.")),
+    aliases.element, heading(t("Canonical settings")), canonical, help(t("Previews use the current domain. URL paths and query parameters are preserved.")),
+    heading(t("Permalink migration")), help(t("Add previous permalink structures to redirect published content to its current URL.")), permalinks.element);
+  root.append(relocationNote, alternatives, heading(t("HTTP headers")), help(t("Choose whether a response header is added to public pages, redirects, or both. Some headers are controlled by the host server.")));
+  syncCanonical(); syncRelocate();
   const headers = headersEditor(app, site.headers);
   root.append(headers.element, button(t("Save site settings"), undefined, "primary", { type: "submit" }));
   bindForm(app, root, host, async () => {
@@ -45,7 +70,7 @@ export function sitePage(app) {
   return root;
 }
 
-function editableList(app, name, initial, label, empty, addLabel, placeholder) {
+function editableList(app, name, initial, label, empty, addLabel, placeholder, preview) {
   const entries = [];
   const body = node("tbody");
   const table = node("table", { class: "np-table np-table--middle" }, node("thead", {}, node("tr", {}, node("th", { scope: "col" }, label), node("th", { scope: "col" }, t("Actions")))), body);
@@ -53,7 +78,12 @@ function editableList(app, name, initial, label, empty, addLabel, placeholder) {
   const add = (text = "", focus = true) => {
     if (!entries.length) body.replaceChildren();
     const entry = { control: input(`${name}[${entries.length}]`, text, { placeholder, "aria-label": label, required: true }) };
-    entry.row = node("tr", {}, node("td", {}, entry.control), node("td", { class: "np-col-actions" }, button(t("Remove"), () => {
+    const previewHost = preview ? node("p", { class: "np-help rd-site-preview", "aria-live": "polite" }) : null;
+    if (previewHost) {
+      const update = () => { previewHost.textContent = preview(entry.control.value.trim()); previewHost.hidden = !previewHost.textContent; };
+      entry.control.addEventListener("input", update); update();
+    }
+    entry.row = node("tr", {}, node("td", {}, entry.control, previewHost), node("td", { class: "np-col-actions" }, button(t("Remove"), () => {
       entries.splice(entries.indexOf(entry), 1); entry.row.remove(); entries.forEach((item, index) => { item.control.name = `${name}[${index}]`; }); emptyRow();
     })));
     entries.push(entry); body.append(entry.row); if (focus) entry.control.focus();
@@ -92,7 +122,8 @@ function headersEditor(app, initial) {
       name: input("", header.name || "", { required: true, "aria-label": t("Header name"), pattern: "[!#$%&'*+.^_`|~0-9A-Za-z-]+" }),
       value: input("", header.value || "", { "aria-label": t("Header value") }),
     };
-    const tr = node("tr", {}, node("td", {}, entry.location), node("td", {}, entry.name), node("td", {}, entry.value), node("td", {}, button(t("Remove"), () => { entries.splice(entries.indexOf(entry), 1); tr.remove(); reindex(); emptyRow(); })));
+    const tr = node("tr", {}, node("td", { "data-np-column-label": t("Location") }, entry.location), node("td", { "data-np-column-label": t("Header") }, entry.name),
+      node("td", { "data-np-column-label": t("Value") }, entry.value), node("td", { "data-np-column-label": t("Actions") }, button(t("Remove"), () => { entries.splice(entries.indexOf(entry), 1); tr.remove(); reindex(); emptyRow(); })));
     entries.push(entry); reindex(); body.append(tr); if (focus) entry.name.focus();
   };
   initial.forEach((header) => add(header, false)); emptyRow();
@@ -139,9 +170,17 @@ export function optionsPage(app) {
   const monitors = stack(...app.data.contentTypes.map((type) => check("monitorTypes", type.label || type.name, original.monitorTypes.includes(type.name), { value: type.name })),
     check("monitorTrash", t("Monitor changes to trash"), original.monitorTrash), associated,
     field(t("Associated path"), associatedPath, t("Leave empty to monitor all descendant paths. Enter a relative suffix such as feed or amp to monitor only that path.")));
+  const nativeGroups = app.data.groups.filter((group) => group.module === 1);
+  const invalidMonitor = original.monitorGroupId !== 0 && !nativeGroups.some((group) => group.id === original.monitorGroupId);
+  const monitorGroup = select("monitorGroupId", invalidMonitor ? "" : original.monitorGroupId,
+    [...(invalidMonitor ? [["", t("Choose a native group")]] : []), [0, t("Automatic")], ...nativeGroups.map((group) => [group.id, group.name])], { required: true });
+  const monitorWarning = notice(t("The saved monitoring group is unavailable or is not a native group. Choose an available native group or Automatic before saving."), "warning");
+  monitorWarning.hidden = !invalidMonitor;
+  if (invalidMonitor) monitorGroup.options[0].disabled = true;
+  monitorGroup.addEventListener("change", () => { monitorWarning.hidden = monitorGroup.value !== ""; });
   form.append(node("div", { class: "np-settings" },
     setting(t("URL monitor"), monitors, t("Automatically create a redirect when a monitored published item's URL changes.")),
-    setting(t("Monitor group"), select("monitorGroupId", original.monitorGroupId, [[0, t("Automatic")], ...groupOptions(app)])),
+    setting(t("Monitor group"), stack(monitorGroup, monitorWarning)),
     setting(t("Default URL settings"), stack(check("defaultIgnoreCase", t("Case-insensitive matching"), original.defaultIgnoreCase), check("defaultIgnoreSlash", t("Ignore trailing slashes"), original.defaultIgnoreSlash))),
     setting(t("Default query matching"), select("defaultQuery", original.defaultQuery, queryOptions()), t("Exact requires the source parameters in any order. Ignore allows extra parameters. Pass also copies parameters not already defined by the target.")),
     setting(t("Auto-generate source URL"), input("autoTarget", original.autoTarget), t("Used when a new source URL is empty. Use $dec$ or $hex$ for a unique identifier. Leave empty to disable automatic generation.")),
@@ -175,6 +214,7 @@ export function optionsPage(app) {
       if (!app.disposed) advancedHost.replaceChildren(notice(t("Maintenance queued."), "success"));
     })),
     help(t("Plugin database upgrades and data removal are managed by the NetPress plugin lifecycle. Server rules can be downloaded from Export.")));
+  if (app.ctx.user.capabilities.includes("site:plugins")) advanced.append(node("a", { class: "np-btn", href: "/admin/plugins" }, t("Manage plugins")));
   return stack(form, advanced);
 }
 

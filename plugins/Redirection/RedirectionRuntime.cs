@@ -246,6 +246,9 @@ internal sealed partial class RedirectionRuntime(
                 Agent = Limit(_http.Request.Headers.UserAgent.ToString(), 1000),
                 Referrer = Limit(_http.Request.Headers.Referer.ToString(), 4096),
                 Ip = _settings.IpLogging == "none" || ip is null ? "" : _settings.IpLogging == "anonymize" ? Anonymize(ip) : ip.ToString(),
+                IpAnonymized = _settings.IpLogging == "anonymize",
+                Domain = Limit(_http.Request.Scheme + "://" + _http.Request.Host, 512),
+                RedirectBy = own is not null ? "redirection" : is404 ? "" : Limit(_http.Response.Headers["X-Redirect-By"].ToString().ToLowerInvariant() is { Length: > 0 } source ? source : "netpress", 200),
                 Headers = JsonSerializer.Serialize(headers, RedirectionJson.Default.DictionaryStringString),
             }, _settings, ct);
         }

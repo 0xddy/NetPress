@@ -14,7 +14,7 @@ dotnet pack plugins/Redirection/NetPress.Plugins.Redirection.csproj -c Release -
 dotnet artifacts/bin/NetPress.Cli/release/netpress.dll plugin install <插件包.nupkg> --enable
 ```
 
-安装后在「工具 → 重定向」完成初次设置。自定义站点数据目录使用 CLI 的全局 `--data-directory <目录>` 参数。停用使用 `plugin disable netpress.redirection`；停用后执行 `plugin uninstall netpress.redirection` 保留数据，明确添加 `--delete-data` 才删除插件表、迁移历史与排队任务。再次安装会恢复保留的规则。
+安装后在「工具 → 重定向」完成初次设置。已启用的本地开发包需要先执行 `plugin disable netpress.redirection`，再安装新包并加 `--enable`，以明确切换站点绑定版本；仅重复安装不会切换已经启用的旧版本。自定义站点数据目录使用 CLI 的全局 `--data-directory <目录>` 参数。停用使用 `plugin disable netpress.redirection`；停用后执行 `plugin uninstall netpress.redirection` 保留数据，明确添加 `--delete-data` 才删除插件表、迁移历史与排队任务。再次安装会恢复保留的规则。
 
 启用后，插件列表中的「设置」快捷入口直接打开 Redirection 的「选项」页，与 WordPress 一致。拥有设置权限时显示，停用后隐藏。模块页通过 SDK 的 `AdminModulePage.IsPluginSettings` 声明该入口，其他第三方插件也可使用；未声明时继续沿用已有的声明式设置表单。
 
@@ -41,7 +41,7 @@ dotnet artifacts/bin/NetPress.Cli/release/netpress.dll plugin install <插件包
 | PUT `/groups/{id}` | `RedirectGroup` | 更新后分组；edit |
 | POST `/groups/bulk` | `BulkRequest`，action=delete/enable/disable | `{ affected }`；edit；删除组同时删除规则，保留历史日志 |
 | GET `/logs/{kind}` | kind=redirect/404，`TableQuery` | `TablePage<RedirectLog>`；logs；groupBy=url/agent/ip 或空 |
-| POST `/logs/{kind}/bulk` | action=delete/ignore/redirect | `{ affected }`；logs；后两项还要求 edit，使用 groupId/target |
+| POST `/logs/{kind}/bulk` | action=delete/ignore/redirect/block | `{ affected }`；logs；创建规则还要求 edit，使用 groupId/target；block 仅支持按 IP 分组的 404 日志 |
 | GET `/settings` | 无 | `RedirectionSettings`；settings |
 | PUT `/settings` | 完整 `RedirectionSettings` | 更新后设置；settings；setupComplete=true 完成引导 |
 | GET `/rss-link` | 无 | `{ url }`；logs；首次创建随机令牌 |
@@ -51,22 +51,24 @@ dotnet artifacts/bin/NetPress.Cli/release/netpress.dll plugin install <插件包
 | POST `/import` | 与预览相同的 `ImportRequest` | `ImportReport`；import；原子提交 |
 | POST `/export/preview` | `ExportRequest` | `ExportFile` 文本预览；export；日志另需 logs，settings 分区另需 settings |
 | POST `/export` | `ExportRequest` | 文件下载；同上 |
-| GET `/diagnostics` | 无 | `{ healthy, checks:[{name,ok,detail}], counts:{rules,groups,redirectLogs,notFoundLogs}, version, schemaVersion }`；view |
+| GET `/diagnostics` | 无 | `{ healthy, checks:[{name,ok,detail}], counts:{rules,groups,redirectLogs,notFoundLogs}, ip:{source,logging,peer,client}, version, schemaVersion }`；view；IP 仅来自当前诊断请求 |
 | POST `/check` | `CheckRequest` | `{ matched, ruleId, action, code, target, chain:[{url,ruleId,action,code,target}], loop }`；view；按当前用户模拟，不发起外部请求 |
 | POST `/maintenance` | 空对象 | `{ queued:true }`；settings；排队清理日志及校准内容 URL |
 | GET `/suggest` | search | `[{id,title,url}]`；view；仅公开已发布内容 |
 
-`TableQuery`：page/pageSize/search/searchBy/sort/descending/groupId/ruleId/enabled/code/groupBy/from/to；pageSize 1–200。`sort` 支持 id/url/title/position/hits/lastAccess（规则）、id/name/position（分组）、id/createdAt/url/agent/ip/count（日志）。日期使用 UTC ISO 8601。
+`TableQuery`：page/pageSize/search/searchBy/searchExact/sort/descending/groupId/ruleId/enabled/code/groupBy/from/to，以及规则的 regex/match/action/lastAccess、分组的 module、日志的 method/redirectBy；pageSize 1–200。`lastAccess` 为 never/month/year，月份与年份使用日历边界。日志 searchBy 另支持 domain/redirectBy；searchExact=true 时对空值也精确匹配。`sort` 支持 id/url/title/position/hits/lastAccess（规则）、id/name/position（分组）、id/createdAt/url/agent/ip/count（日志）。日期使用 UTC ISO 8601。列表、全部匹配项批量操作与导出使用相同筛选范围。
 
 规则的 `match` 为 url/login/role/referrer/agent/cookie/ip/server/header/custom/page/language，`action` 为 url/random/pass/error/nothing，`query` 为 exact/ignore/pass。`condition.name` 为 Cookie/请求头/自定义过滤器名；`condition.value` 为角色或能力、IP/CIDR 列表、语言列表或匹配值。`page` 表示仅 404；有条件的规则使用 target/unmatchedTarget 两个分支，空目标表示该分支不接管。
 
-导入格式 json/csv/apache/redirects；导出另支持 nginx。分区 redirects/groups/logs/errors_404/settings。重复策略 new/ignore/update，按组与源规则身份判断。转换器实现 `Transfer.IRedirectionTransfer`，必须无数据库及网络副作用，不能自行更改 DTO 或 API 契约。
+导入格式 json/csv/apache/redirects；导出另支持 nginx。分区 redirects/groups/logs/errors_404/settings。JSON 默认保留文件内分组和模块，可显式指定目标分组；无已知分区的 JSON 会被拒绝。重复策略 new/ignore/update，按组与源规则身份判断。日志按 URL、IP 或浏览器分组时，表格导出为键和请求数的 JSON/CSV 汇总；普通日志导出仍保留每条请求及域名、来源与 IP 精度。汇总文件不是完整备份，不能作为日志导入。转换器实现 `Transfer.IRedirectionTransfer`，必须无数据库及网络副作用，不能自行更改 DTO 或 API 契约。
+
+按 IP 或浏览器分组的 404 日志可以创建相应条件的全路径规则；按 IP 分组还支持返回 403。已知匿名化 IP 转为 IPv4 /24 或 IPv6 /64 网段，界面要求确认作用范围。旧日志未记录匿名化精度时须手动检查后创建 IP 规则，不根据地址尾部猜测精度。
 
 ## 界面契约
 
 模块 `/admin/redirection` 及 groups/site/log/404s/import/export/options/support 子路径共用 `wwwroot/admin/redirection.js`；默认导出 `mount(el,ctx)` 并返回 `unmount()`。外壳已经提供本地化页面标题。只在挂载点内操作 DOM，使用原生 np-* 表格、按钮、表单、通知样式与共享 `@netpress/editor-sdk` 翻译/错误解析。九页布局对照本机参考截图；不提供未实现的入口。
 
-UI 支持 source/target 自动补全、内联编辑、扩展条件、批量选择与导出、表格列选择、各页搜索筛选分页、导入预览与警告确认、导出分区预览、初次设置引导、站点响应头预设、日志详情和规则创建、支持诊断。中文与英文资源放 `languages/netpress.redirection-{locale}.po`；普通 JS 文件的 PO 引用也会发送到客户端。
+UI 支持 source/target 自动补全、内联编辑、扩展条件、批量选择与导出、表格列选择与显示预设、各页搜索筛选分页、导入预览与警告确认、导出分区预览、初次设置引导、站点响应头预设、日志详情和规则创建、支持诊断。列表查询可通过 URL 恢复，浏览器前进/后退保留筛选；切换列与显示预设保留正在编辑的草稿。规则行提供检查跳转入口，日志可定位对应规则或精确下钻请求；手机宽度使用可展开的标准表格行。中文与英文资源放 `languages/netpress.redirection-{locale}.po`；普通 JS 文件的 PO 引用也会发送到客户端。
 
 ## 平台差异
 

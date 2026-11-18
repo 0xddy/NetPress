@@ -79,7 +79,7 @@ internal static class RedirectionApi
             ["contentTypes"] = new JsonArray([.. types.All.Where(static type => type.IsPublic && type.Permalink is not null).Select(type => (JsonNode)new JsonObject
             { ["name"] = type.Name, ["label"] = translators.Create(type.PluginId, "")[type.Label].Value })]),
             ["version"] = Version,
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = 2,
         });
     }
 
@@ -171,8 +171,15 @@ internal static class RedirectionApi
         {
             ["healthy"] = groupCount > 0 && monitor,
             ["checks"] = checks,
+            ["ip"] = new JsonObject
+            {
+                ["source"] = settings.IpSource,
+                ["logging"] = settings.IpLogging,
+                ["peer"] = http.Connection.RemoteIpAddress?.ToString() ?? "",
+                ["client"] = RedirectionRuntime.ClientIp(http, settings)?.ToString() ?? "",
+            },
             ["version"] = Version,
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = 2,
             ["counts"] = new JsonObject { ["rules"] = ruleCount, ["groups"] = groupCount, ["redirectLogs"] = await db.Logs.CountAsync(static log => log.Kind == "redirect", ct), ["notFoundLogs"] = await db.Logs.CountAsync(static log => log.Kind == "404", ct) },
         });
     }
@@ -266,11 +273,19 @@ internal static class RedirectionApi
             PageSize = int.TryParse(query["pageSize"], CultureInfo.InvariantCulture, out var size) ? size : 25,
             Search = query["search"].ToString(),
             SearchBy = query["searchBy"].ToString(),
+            SearchExact = bool.TryParse(query["searchExact"], out var exact) && exact,
             Sort = query["sort"].ToString(),
             Descending = !bool.TryParse(query["descending"], out var desc) || desc,
             GroupId = long.TryParse(query["groupId"], CultureInfo.InvariantCulture, out var group) ? group : null,
             RuleId = long.TryParse(query["ruleId"], CultureInfo.InvariantCulture, out var rule) ? rule : null,
             Enabled = bool.TryParse(query["enabled"], out var enabled) ? enabled : null,
+            Regex = bool.TryParse(query["regex"], out var regex) ? regex : null,
+            Match = query["match"].ToString(),
+            Action = query["action"].ToString(),
+            LastAccess = query["lastAccess"].ToString(),
+            Module = int.TryParse(query["module"], CultureInfo.InvariantCulture, out var module) ? module : null,
+            Method = query["method"].ToString(),
+            RedirectBy = query["redirectBy"].ToString(),
             Code = int.TryParse(query["code"], CultureInfo.InvariantCulture, out var code) ? code : null,
             GroupBy = query["groupBy"].ToString(),
             From = DateTime.TryParse(query["from"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var from) ? from : null,

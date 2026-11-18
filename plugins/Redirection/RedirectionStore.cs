@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         var settings = JsonSerializer.Deserialize(row.Value, RedirectionJson.Default.RedirectionSettings) ?? new();
         settings.Version = row.Version;
         if (settings.MonitorGroupId == 0)
-            settings.MonitorGroupId = await db.Groups.OrderByDescending(static x => x.Name == "Modified Posts").ThenBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
+            settings.MonitorGroupId = await db.Groups.Where(static x => x.Module == 1).OrderByDescending(static x => x.Name == "Modified Posts").ThenBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
         return settings;
     }
 
@@ -106,6 +107,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         row.Targets = rule.Target + "\n" + rule.UnmatchedTarget;
         row.Code = rule.Code;
         row.IsRegex = rule.Regex;
+        row.MatchType = rule.Match;
+        row.ActionType = rule.Action;
         row.SourceKey = RuleValidation.SourceKey(rule.Url);
         row.GroupId = rule.GroupId;
         row.ManagedContentId = managedContentId;
@@ -278,8 +281,13 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         }
         if (request.Action == "delete")
             return await rows.ExecuteDeleteAsync(ct);
-        if (request.Action is not ("ignore" or "redirect") || kind != "404")
+        if (request.Action is not ("ignore" or "redirect" or "block") || kind != "404" ||
+            request.Action == "block" && request.Query.GroupBy != "ip" || request.Action == "ignore" && request.Query.GroupBy is "ip" or "agent")
+        {
             throw new RedirectionException("redirection.action", "Choose a valid bulk action.");
+        }
+        if (request.Query.GroupBy is "ip" or "agent")
+            return await CreateConditionalRulesAsync(rows, request, ct);
         var urls = await rows.Select(static x => x.Url).Distinct().Take(10001).ToListAsync(ct);
         if (urls.Count > 10000)
             RuleValidation.Invalid("ids", "Select no more than 10000 URLs.");
@@ -302,6 +310,51 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         await transaction.CommitAsync(ct);
         Invalidate();
         return urls.Count;
+    }
+
+    private async Task<int> CreateConditionalRulesAsync(IQueryable<LogRow> rows, BulkRequest request, CancellationToken ct)
+    {
+        var ip = request.Query.GroupBy == "ip";
+        var selected = ip
+            ? await rows.Select(static x => new { Value = x.Ip, x.IpAnonymized }).Distinct().Take(10001).ToListAsync(ct)
+            : await rows.Select(static x => new { Value = x.Agent, IpAnonymized = (bool?)false }).Distinct().Take(10001).ToListAsync(ct);
+        if (selected.Count > 10000)
+            RuleValidation.Invalid("ids", "Select no more than 10000 conditions.");
+        var conditions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in selected)
+        {
+            if (string.IsNullOrWhiteSpace(item.Value))
+                RuleValidation.Invalid("ids", "Empty IP addresses or user agents cannot create a condition.");
+            var condition = item.Value;
+            if (ip)
+            {
+                if (item.IpAnonymized is null)
+                    RuleValidation.Invalid("ids", "These logs do not record whether the IP was anonymized. Review the address and create an IP rule manually.");
+                if (!IPAddress.TryParse(item.Value, out var address))
+                    RuleValidation.Invalid("ids", "Choose logs with a valid IP address.");
+                condition = address!.ToString();
+                if (item.IpAnonymized == true)
+                    condition += address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? "/24" : "/64";
+            }
+            conditions.Add(condition);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var condition in conditions)
+        {
+            await SaveRuleAsync(new RedirectRule
+            {
+                Url = "^/.*$",
+                Regex = true,
+                Match = ip ? "ip" : "agent",
+                Condition = new RuleCondition { Value = condition },
+                Target = request.Action == "block" ? "" : request.Target,
+                Action = request.Action == "block" ? "error" : "url",
+                Code = request.Action == "block" ? 403 : 301,
+                GroupId = request.GroupId ?? 0,
+            }, 0, ct);
+        }
+        await transaction.CommitAsync(ct);
+        return conditions.Count;
     }
 
     public async Task RecordAsync(RedirectRule? rule, LogRow? log, RedirectionSettings settings, CancellationToken ct)
@@ -363,6 +416,22 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             rows = rows.Where(x => x.Id == id);
         if (query.Code is { } code)
             rows = rows.Where(x => x.Code == code);
+        if (query.Regex is { } regex)
+            rows = rows.Where(x => x.IsRegex == regex);
+        if (query.Match.Length > 0)
+            rows = rows.Where(x => x.MatchType == query.Match);
+        if (query.Action.Length > 0)
+            rows = rows.Where(x => x.ActionType == query.Action);
+        if (query.LastAccess == "never")
+        {
+            rows = rows.Where(static x => x.LastAccess == null);
+        }
+        else if (query.LastAccess.Length > 0)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            var cutoff = query.LastAccess == "month" ? now.AddMonths(-1) : now.AddYears(-1);
+            rows = rows.Where(x => x.LastAccess == null || x.LastAccess < cutoff);
+        }
         if (query.Search.Length > 0)
         {
             var text = query.Search.ToLowerInvariant();
@@ -377,6 +446,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         var rows = db.Groups.AsNoTracking();
         if (query.Enabled is { } enabled)
             rows = rows.Where(x => x.Enabled == enabled);
+        if (query.Module is { } module)
+            rows = rows.Where(x => x.Module == module);
         if (query.Search.Length > 0)
         {
             var text = query.Search.ToLowerInvariant();
@@ -400,11 +471,30 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             rows = rows.Where(x => x.RuleId == rule);
         if (query.Code is { } code)
             rows = rows.Where(x => x.Code == code);
+        if (query.Method.Length > 0)
+            rows = rows.Where(x => x.Method == query.Method);
+        if (query.RedirectBy == "other")
+            rows = rows.Where(static x => x.RedirectBy != "" && x.RedirectBy != "redirection" && x.RedirectBy != "netpress");
+        else if (query.RedirectBy.Length > 0)
+            rows = rows.Where(x => x.RedirectBy == query.RedirectBy);
         if (query.From is { } from)
             rows = rows.Where(x => x.CreatedAt >= from.ToUniversalTime());
         if (query.To is { } to)
             rows = rows.Where(x => x.CreatedAt <= to.ToUniversalTime());
-        if (query.Search.Length > 0)
+        if (query.SearchExact)
+        {
+            rows = query.SearchBy switch
+            {
+                "agent" => rows.Where(x => x.Agent == query.Search),
+                "ip" => rows.Where(x => x.Ip == query.Search),
+                "target" => rows.Where(x => x.Target == query.Search),
+                "referrer" => rows.Where(x => x.Referrer == query.Search),
+                "domain" => rows.Where(x => x.Domain == query.Search),
+                "redirectBy" => rows.Where(x => x.RedirectBy == query.Search),
+                _ => rows.Where(x => x.Url == query.Search),
+            };
+        }
+        else if (query.Search.Length > 0)
         {
             var text = query.Search.ToLowerInvariant();
             rows = query.SearchBy switch
@@ -413,6 +503,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
                 "ip" => rows.Where(x => x.Ip.ToLower().Contains(text)),
                 "target" => rows.Where(x => x.Target.ToLower().Contains(text)),
                 "referrer" => rows.Where(x => x.Referrer.ToLower().Contains(text)),
+                "domain" => rows.Where(x => x.Domain.ToLower().Contains(text)),
+                "redirectBy" => rows.Where(x => x.RedirectBy.ToLower().Contains(text)),
                 _ => rows.Where(x => x.Url.ToLower().Contains(text)),
             };
         }
@@ -440,10 +532,19 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         query.PageSize = Math.Clamp(query.PageSize, 1, 200);
         query.Search ??= "";
         query.GroupBy ??= "";
+        query.Match ??= "";
+        query.Action ??= "";
+        query.LastAccess ??= "";
+        query.Method ??= "";
+        query.RedirectBy ??= "";
         if (query.Search.Length > 4096)
             RuleValidation.Invalid("search", "The search text is too long.");
         if (query.GroupBy is not ("" or "url" or "agent" or "ip"))
             RuleValidation.Invalid("groupBy", "Choose a valid log grouping.");
+        if (query.LastAccess is not ("" or "never" or "month" or "year"))
+            RuleValidation.Invalid("lastAccess", "Choose a valid last access filter.");
+        if (query.Match.Length > 32 || query.Action.Length > 32 || query.Method.Length > 16 || query.RedirectBy.Length > 200 || query.Module is < 1 or > 3)
+            RuleValidation.Invalid("filters", "Choose valid table filters.");
     }
 
     public async Task SaveAsync(CancellationToken ct)
@@ -482,6 +583,9 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         Agent = row.Agent,
         Referrer = row.Referrer,
         Ip = row.Ip,
+        IpAnonymized = row.IpAnonymized,
+        Domain = row.Domain,
+        RedirectBy = row.RedirectBy,
         Headers = JsonSerializer.Deserialize(row.Headers, RedirectionJson.Default.DictionaryStringString) ?? new(),
     };
 

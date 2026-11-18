@@ -12,6 +12,8 @@ public sealed partial class RedirectionTransfer
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             throw Invalid("content", "The JSON file must contain an object with data sections.");
+        if (!SectionNames.Any(name => Has(root, name)) && !Has(root, "errors404"))
+            throw Invalid("content", "This JSON does not contain Redirection data sections.");
         var result = new TransferBundle();
         if (sections.Contains("redirects"))
         {
@@ -189,6 +191,9 @@ public sealed partial class RedirectionTransfer
                 Agent = Text(data, "agent"),
                 Referrer = Text(data, "referrer"),
                 Ip = Text(data, "ip"),
+                IpAnonymized = Has(data, "ip_anonymized") ? Property(data, "ip_anonymized").ValueKind == JsonValueKind.Null ? null : Boolean(data, "ip_anonymized") : Has(data, "ipAnonymized") ? Property(data, "ipAnonymized").ValueKind == JsonValueKind.Null ? null : Boolean(data, "ipAnonymized") : null,
+                Domain = Text(data, "domain"),
+                RedirectBy = Text(data, "redirect_by_slug", Text(data, "redirect_by", Text(data, "redirectBy"))).ToLowerInvariant(),
                 RuleId = ruleId == 0 ? null : ruleId,
                 Count = Integer(data, "count", 1),
                 Headers = headers,
@@ -399,6 +404,9 @@ public sealed partial class RedirectionTransfer
                 ["agent"] = log.Agent,
                 ["referrer"] = log.Referrer,
                 ["ip"] = log.Ip,
+                ["ip_anonymized"] = log.IpAnonymized,
+                ["domain"] = log.Domain,
+                ["redirect_by"] = log.RedirectBy,
                 ["redirection_id"] = log.RuleId,
                 ["count"] = log.Count,
                 ["request_data"] = headers,

@@ -90,6 +90,9 @@ public sealed partial class RedirectionTransfer
                     CreatedAt = date.Value,
                     Url = Cell(row, headers, "url"),
                     Ip = Cell(row, headers, "ip"),
+                    IpAnonymized = Cell(row, headers, "ip_anonymized") is { Length: > 0 } masked ? CsvBool(masked, false) : null,
+                    Domain = Cell(row, headers, "domain"),
+                    RedirectBy = Cell(row, headers, "redirect_by").ToLowerInvariant(),
                     Target = Cell(row, headers, "sent_to"),
                     Agent = Cell(row, headers, "agent"),
                     Referrer = Cell(row, headers, "referrer"),
@@ -174,7 +177,7 @@ public sealed partial class RedirectionTransfer
         }
         else
         {
-            string[] names = ["id", "created", "url", "ip", "agent", "referrer", "http_code", "request_method", "redirection_id", "sent_to", "count", "request_data", "kind"];
+            string[] names = ["id", "created", "url", "ip", "agent", "referrer", "http_code", "request_method", "redirection_id", "sent_to", "count", "request_data", "kind", "domain", "redirect_by", "ip_anonymized"];
             CsvLine(output, names);
             var logs = sections.Contains("logs") ? bundle.Logs : bundle.Errors404;
             foreach (var row in WriteLogs(logs, warnings))

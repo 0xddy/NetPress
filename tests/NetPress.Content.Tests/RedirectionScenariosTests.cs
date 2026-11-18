@@ -24,7 +24,7 @@ using Npgsql;
 namespace NetPress.Contents.Tests;
 
 /// <summary>管理员经公开 API 配置真实插件，前台请求、数据库及后台任务共同验证站点行为。</summary>
-public sealed class RedirectionScenariosTests
+public sealed partial class RedirectionScenariosTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static TypePluginSource.Entry Redirection => new(typeof(RedirectionPlugin), Origin: PluginOrigin.Development);

@@ -93,7 +93,7 @@ export function ruleEditor(app, rule, onSaved, onCancel) {
   const unmatched = input("unmatchedTarget", rule.unmatchedTarget, { placeholder: t("Target when the condition does not match; leave empty to ignore") });
   const targetSuggest = suggestions(app, target);
   const unmatchedSuggest = suggestions(app, unmatched);
-  const targets = node("div", { class: "rd-stack" });
+  const targets = node("div", { class: "rd-stack rd-targets" });
   function renderTargets() {
     targets.replaceChildren();
     if (!["url", "pass"].includes(action.value)) return;

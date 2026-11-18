@@ -14,6 +14,8 @@ public sealed class RuleRow
     public int Code { get; set; }
     public string SourceKey { get; set; } = "";
     public bool IsRegex { get; set; }
+    public string MatchType { get; set; } = "url";
+    public string ActionType { get; set; } = "url";
     public long GroupId { get; set; }
     public long? ManagedContentId { get; set; }
     public string ManagedSuffix { get; set; } = "";
@@ -48,6 +50,9 @@ public sealed class LogRow
     public string Agent { get; set; } = "";
     public string Referrer { get; set; } = "";
     public string Ip { get; set; } = "";
+    public bool? IpAnonymized { get; set; }
+    public string Domain { get; set; } = "";
+    public string RedirectBy { get; set; } = "";
     public string Headers { get; set; } = "{}";
 }
 
@@ -94,6 +99,8 @@ public sealed class RedirectionDbContext(DbContextOptions<RedirectionDbContext> 
         rules.Property(static x => x.Title).HasMaxLength(500).IsRequired();
         rules.Property(static x => x.Targets).HasMaxLength(8193).IsRequired();
         rules.Property(static x => x.SourceKey).HasMaxLength(64).IsRequired();
+        rules.Property(static x => x.MatchType).HasMaxLength(32).IsRequired();
+        rules.Property(static x => x.ActionType).HasMaxLength(32).IsRequired();
         rules.Property(static x => x.ManagedSuffix).HasMaxLength(500).IsRequired();
         rules.Property(static x => x.Definition).HasColumnType(PluginColumnTypes.JsonColumnType(this)).IsRequired();
         rules.HasOne<GroupRow>().WithMany().HasForeignKey(static x => x.GroupId).OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_netpress_redirection_rules_groups");
@@ -112,6 +119,8 @@ public sealed class RedirectionDbContext(DbContextOptions<RedirectionDbContext> 
         logs.Property(static x => x.Agent).HasMaxLength(1000).IsRequired();
         logs.Property(static x => x.Referrer).HasMaxLength(4096).IsRequired();
         logs.Property(static x => x.Ip).HasMaxLength(64).IsRequired();
+        logs.Property(static x => x.Domain).HasMaxLength(512).IsRequired();
+        logs.Property(static x => x.RedirectBy).HasMaxLength(200).IsRequired();
         logs.Property(static x => x.Headers).HasColumnType(PluginColumnTypes.JsonColumnType(this)).IsRequired();
         logs.HasIndex(static x => new { x.Kind, x.CreatedAt }).HasDatabaseName("ix_netpress_redirection_logs_kind_date");
         logs.HasIndex(static x => x.RuleId).HasDatabaseName("ix_netpress_redirection_logs_rule");

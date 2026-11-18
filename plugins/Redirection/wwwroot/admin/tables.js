@@ -1,5 +1,6 @@
 import { t, serverMessage, node, row, stack, button, input, select, check, field, heading, help, notice, statusHost, showError, bindForm, dialog, confirm, copyText, download, queryString, queryBody, groupOptions, moduleOptions, dateText, suggestions, value, number, checked } from "./shared.js";
 import { newRule, ruleEditor, matchOptions, actionOptions } from "./rule-editor.js";
+import { redirectChecker } from "./support.js";
 
 /** 规则、分组与两类日志共用原生列表布局；查询与排序始终由服务端执行。 */
 export function tablePage(app, page) {
@@ -20,12 +21,16 @@ export function tablePage(app, page) {
   const top = node("div", { class: "np-toolbar" });
   const bottom = node("div", { class: "np-toolbar" });
   const addHost = node("section", { class: "rd-add" });
-  const query = { page: 1, pageSize: 25, search: "", searchBy: groups ? "name" : "url", sort: logs ? "createdAt" : groups ? "name" : "id", descending: !groups, groupId: "", ruleId: "", enabled: "", code: "", groupBy: "", from: "", to: "" };
-  const urlParams = new URLSearchParams(window.location.search);
-  for (const key of ["groupId", "ruleId", "search", "searchBy"]) if (urlParams.has(key)) query[key] = urlParams.get(key);
+  const defaults = { page: 1, pageSize: 25, search: "", searchBy: groups ? "name" : "url", searchExact: false, sort: logs ? "createdAt" : groups ? "name" : "id", descending: !groups,
+    groupId: "", ruleId: "", enabled: "", regex: "", match: "", action: "", lastAccess: "", module: "", method: "", redirectBy: "", code: "", groupBy: "", from: "", to: "" };
+  const pageSizes = [10, 25, 50, 100, 200];
+  const storageKey = `netpress.redirection.${page}`;
+  const route = window.location.pathname;
+  const query = { ...defaults };
+  readQuery();
   let result = { items: [], total: 0, page: 1, pageSize: query.pageSize };
   let selected = new Set(); let allMatching = false; let lastSelected = -1; let request; let revision = 0;
-  let activeEdit = null; let writing = false; let loadFailed = false;
+  let activeEdit = null; let activeEditId = null; let editReturnFocus = null; let writing = false; let loadFailed = false; let loading = true;
   const columns = rules ? [
     ["url", t("URL"), "url"], ["code", t("Code")], ["hits", t("Hits"), "hits"], ["lastAccess", t("Last access"), "lastAccess"],
     ["title", t("Title"), "title"], ["groupId", t("Group")], ["position", t("Position"), "position"], ["enabled", t("Status")], ["match", t("Match")], ["action", t("Action")], ["id", t("ID"), "id"],
@@ -34,36 +39,57 @@ export function tablePage(app, page) {
   ] : [
     ["createdAt", t("Date"), "createdAt"], ["url", t("Source URL"), "url"], ...(kind === "redirect" ? [["target", t("Target URL")]] : []),
     ["agent", t("User agent"), "agent"], ["ip", t("IP"), "ip"], ["count", t("Count"), "count"], ["code", t("Code")],
-    ["method", t("Method")], ["referrer", t("Referrer")], ["ruleId", t("Rule ID")], ["id", t("ID"), "id"],
+    ["method", t("Method")], ["domain", t("Domain")], ...(kind === "redirect" ? [["redirectBy", t("Redirect by")]] : []),
+    ["referrer", t("Referrer")], ["ruleId", t("Rule ID")], ["id", t("ID"), "id"],
   ];
-  const primaryColumn = rules ? "url" : groups ? "name" : "url";
+  const normalPrimaryColumn = groups ? "name" : "url";
+  const primaryColumn = () => logs && query.groupBy ? query.groupBy : normalPrimaryColumn;
   const defaultColumns = rules ? ["url", "code", "hits", "lastAccess"] : groups ? ["name", "count", "module"] : ["createdAt", "url", ...(kind === "redirect" ? ["target"] : []), "agent", "ip"];
+  const compactColumns = rules ? ["url", "hits", "lastAccess"] : groups ? ["name"] : ["createdAt", "url"];
   let visible = new Set(defaultColumns);
   try {
     const stored = JSON.parse(localStorage.getItem(`netpress.redirection.columns.${page}`));
     if (Array.isArray(stored)) visible = new Set(stored.filter((name) => columns.some(([id]) => id === name)));
   } catch { /* 无存储访问时使用默认列。 */ }
-  visible.add(primaryColumn);
+  visible.add(normalPrimaryColumn);
+  const shownColumns = () => logs && query.groupBy
+    ? [columns.find(([id]) => id === query.groupBy), columns.find(([id]) => id === "count")]
+    : columns.filter(([id]) => visible.has(id));
   const screenOptions = node("details", { class: "rd-screen-options" }, node("summary", {}, t("Display options")));
   const columnOptions = node("div", { class: "rd-column-options" });
+  const displayPreset = select("displayPreset", "standard", [["standard", t("Standard display")], ["compact", t("Compact display")], ["all", t("Display all")], ["custom", t("Custom display")]], {
+    "aria-label": t("Display preset"), onChange: () => {
+      if (displayPreset.value === "custom") return;
+      visible = new Set(displayPreset.value === "all" ? columns.map(([id]) => id) : displayPreset.value === "compact" ? compactColumns : defaultColumns);
+      saveColumns(); syncDisplay(); renderTable();
+    },
+  });
   for (const [id, label] of columns) columnOptions.append(check(`column-${id}`, label, visible.has(id), {
-    disabled: id === primaryColumn,
+    disabled: id === normalPrimaryColumn,
     onChange: (event) => {
       if (event.target.checked) visible.add(id); else visible.delete(id);
-      try { localStorage.setItem(`netpress.redirection.columns.${page}`, JSON.stringify([...visible])); } catch { /* 仅影响显示偏好。 */ }
-      renderTable();
+      saveColumns(); syncDisplay(); renderTable();
     },
   }));
-  const pageSize = select("pageSize", query.pageSize, [10, 25, 50, 100, 200].map((size) => [size, String(size)]), {
-    onChange: () => { query.pageSize = Number(pageSize.value); query.page = 1; void load(); },
+  const pageSize = select("pageSize", query.pageSize, pageSizes.map((size) => [size, String(size)]), {
+    onChange: () => {
+      query.pageSize = Number(pageSize.value);
+      try { localStorage.setItem(`${storageKey}.pageSize`, String(query.pageSize)); } catch { /* 无存储权限时仍可使用当前设置。 */ }
+      changeQuery({ page: 1 });
+    },
   });
-  screenOptions.append(columnOptions, field(t("Items per page"), pageSize));
+  screenOptions.append(field(t("Display preset"), displayPreset), columnOptions, field(t("Items per page"), pageSize));
 
-  const searchByOptions = groups ? [["name", t("Name")]] : rules ? [["url", t("Source URL")], ["target", t("Target URL")], ["title", t("Title")]] : [["url", t("Source URL")], ["target", t("Target URL")], ["agent", t("User agent")], ["ip", t("IP")], ["referrer", t("Referrer")]];
-  const searchBy = select("searchBy", query.searchBy, searchByOptions, { "aria-label": t("Search field") });
+  const searchByOptions = groups ? [["name", t("Name")]] : rules ? [["url", t("Source URL")], ["target", t("Target URL")], ["title", t("Title")]]
+    : [["url", t("Source URL")], ["url-exact", t("Exact source URL")], ...(kind === "redirect" ? [["target", t("Target URL")], ["redirectBy", t("Redirect by")]] : []), ["agent", t("User agent")], ["ip", t("IP")], ["referrer", t("Referrer")], ["domain", t("Domain")]];
+  const searchBy = select("searchBy", query.searchBy, searchByOptions, { class: "np-select np-select--sm", "aria-label": t("Search field") });
   const search = input("search", query.search, { type: "search", "aria-label": t("Search"), placeholder: t("Search") });
+  const searchMode = help(t("Showing an exact match. Submit a new search to change the search mode."));
   const searchForm = node("form", { class: "np-search-box rd-search" }, searchBy, search, button(t("Search"), undefined, "", { type: "submit" }));
-  searchForm.addEventListener("submit", (event) => { event.preventDefault(); query.search = search.value; query.searchBy = searchBy.value; query.page = 1; void load(); });
+  searchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    changeQuery({ search: search.value, searchBy: searchBy.value === "url-exact" ? "url" : searchBy.value, searchExact: searchBy.value === "url-exact", page: 1 });
+  });
   const listHead = node("div", { class: "np-list-head rd-list-head" }, screenOptions, searchForm);
   const filters = node("details", { class: "rd-filters" }, node("summary", {}, t("Filters")));
   const filterForm = node("form", { class: "rd-filter-grid" });
@@ -72,29 +98,100 @@ export function tablePage(app, page) {
   if (rules || logs) addFilter("groupId", t("Group"), select("groupId", query.groupId, groupOptions(app, true)));
   if (!logs) addFilter("enabled", t("Status"), select("enabled", "", [["", t("All statuses")], ["true", t("Enabled")], ["false", t("Disabled")]]));
   if (rules || logs) addFilter("code", t("HTTP code"), input("code", "", { type: "number", min: 100, max: 599, placeholder: t("Any code") }));
+  if (rules) {
+    addFilter("regex", t("URL match"), select("regex", "", [["", t("All URL matches")], ["true", t("Regular expression")], ["false", t("Plain URL")]]));
+    addFilter("match", t("Match type"), select("match", "", [["", t("All match types")], ...matchOptions()]));
+    addFilter("action", t("Action type"), select("action", "", [["", t("All actions")], ...actionOptions()]));
+    addFilter("lastAccess", t("Last accessed"), select("lastAccess", "", [["", t("Any access time")], ["never", t("Never accessed")], ["month", t("Not accessed in the last month")], ["year", t("Not accessed in the last year")]]));
+    addFilter("ruleId", t("Rule ID"), input("ruleId", query.ruleId, { type: "number", min: 1 }));
+  }
+  if (groups) addFilter("module", t("Module"), select("module", "", [["", t("All modules")], ...moduleOptions()]));
   if (logs) {
+    addFilter("method", t("Method"), select("method", "", [["", t("All methods")], ...["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map((method) => [method, method])]));
+    if (kind === "redirect") addFilter("redirectBy", t("Redirect by"), select("redirectBy", "", [["", t("All sources")], ["redirection", t("Redirection")], ["netpress", t("NetPress")], ["other", t("Other sources")]]));
     addFilter("ruleId", t("Rule ID"), input("ruleId", query.ruleId, { type: "number", min: 1 }));
     addFilter("from", t("From"), input("from", "", { type: "datetime-local" }));
     addFilter("to", t("To"), input("to", "", { type: "datetime-local" }));
   }
   filterForm.append(row(button(t("Apply filters"), undefined, "", { type: "submit" }), button(t("Clear filters"), () => {
     for (const [name, control] of Object.entries(filterControls)) { control.value = ""; query[name] = ""; }
-    query.search = ""; search.value = ""; query.page = 1; void load();
+    changeQuery({ search: "", searchExact: false, page: 1 });
   })));
   filterForm.addEventListener("submit", (event) => {
     event.preventDefault(); if (!filterForm.reportValidity()) return;
     for (const [name, control] of Object.entries(filterControls)) query[name] = ["from", "to"].includes(name) && control.value ? new Date(control.value).toISOString() : control.value;
-    query.page = 1; void load();
+    changeQuery({ page: 1 });
   });
   filters.append(filterForm);
-  const grouping = logs ? select("groupBy", "", [["", t("No grouping")], ["url", t("Group by URL")], ["agent", t("Group by user agent")], ["ip", t("Group by IP")]], {
-    "aria-label": t("Group logs"), onChange: (event) => { query.groupBy = event.target.value; if (query.groupBy) visible.add("count"); query.page = 1; void load(); },
+  const grouping = logs ? select("groupBy", query.groupBy, [["", t("No grouping")], ["url", t("Group by URL")], ["agent", t("Group by user agent")], ["ip", t("Group by IP")]], {
+    "aria-label": t("Group logs"), onChange: (event) => changeQuery({ groupBy: event.target.value, sort: event.target.value ? "count" : "createdAt", descending: true, page: 1 }),
   }) : null;
   const tools = row(filters, grouping);
   if (logs) tools.append(button(t("RSS feed"), () => void rssPanel(app, kind, host)));
-  tableHost.append(listHead, tools, top, selectedHost, tableArea, bottom);
+  if (!logs && canEdit) tools.prepend(button(rules ? t("Add redirect") : t("Add group"), () => {
+    addHost.scrollIntoView({ block: "start", behavior: "smooth" }); addHost.querySelector("input")?.focus({ preventScroll: true });
+  }, "primary"));
+  tableHost.append(listHead, searchMode, tools, top, selectedHost, tableArea, bottom);
   root.append(host, tableHost);
   if (!logs && canEdit) { root.append(addHost); renderAdd(); }
+  syncControls();
+  // 同页历史由宿主的应用导航入口接管，避免增强导航再次替换整个挂载点。
+  window.addEventListener("np:app-popstate", (event) => {
+    if (app.disposed || !root.isConnected || window.location.pathname !== route || event.detail?.state?.npRedirectionRoute !== route) return;
+    event.preventDefault();
+    readQuery(); syncControls(); void load("none");
+  }, { signal: app.signal });
+
+  /** 查询仅写入本模块拥有的参数；保留宿主历史状态及其他查询参数。 */
+  function readQuery() {
+    Object.assign(query, defaults);
+    try {
+      const stored = Number(localStorage.getItem(`${storageKey}.pageSize`));
+      if (pageSizes.includes(stored)) query.pageSize = stored;
+    } catch { /* 无存储访问时使用默认页大小。 */ }
+    const params = new URLSearchParams(window.location.search);
+    for (const key of Object.keys(defaults)) if (params.has(key)) query[key] = params.get(key);
+    query.page = Math.max(1, Math.min(1000000, Math.trunc(Number(query.page)) || 1));
+    query.pageSize = pageSizes.includes(Number(query.pageSize)) ? Number(query.pageSize) : defaults.pageSize;
+    for (const key of ["searchExact", "descending"]) query[key] = query[key] === true || query[key] === "true";
+    if (!logs || !["", "url", "agent", "ip"].includes(query.groupBy)) query.groupBy = "";
+  }
+  function syncUrl(mode) {
+    if (mode === "none") return;
+    const url = new URL(window.location.href);
+    for (const key of Object.keys(defaults)) {
+      url.searchParams.delete(key);
+      if (key === "pageSize" || (query[key] !== "" && String(query[key]) !== String(defaults[key]))) url.searchParams.set(key, String(query[key]));
+    }
+    const state = { ...history.state, npRedirectionRoute: route };
+    if (url.href !== window.location.href) history[mode === "push" ? "pushState" : "replaceState"](state, "", url);
+    else if (history.state?.npRedirectionRoute !== route) history.replaceState(state, "", url);
+  }
+  function changeQuery(values) { Object.assign(query, values); syncControls(); void load("push"); }
+  function syncControls() {
+    pageSize.value = String(query.pageSize);
+    search.value = query.search;
+    searchBy.value = query.searchExact && query.searchBy === "url" && logs ? "url-exact" : query.searchBy;
+    searchMode.hidden = !query.searchExact;
+    for (const [key, control] of Object.entries(filterControls)) {
+      const date = ["from", "to"].includes(key) && query[key] ? new Date(query[key]) : null;
+      control.value = date && !Number.isNaN(date.getTime()) ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : String(query[key] ?? "");
+    }
+    if (Object.keys(filterControls).some((key) => query[key] !== "")) filters.open = true;
+    if (grouping) grouping.value = query.groupBy;
+    syncDisplay();
+  }
+  function saveColumns() {
+    visible.add(normalPrimaryColumn);
+    try { localStorage.setItem(`netpress.redirection.columns.${page}`, JSON.stringify([...visible])); } catch { /* 仅影响显示偏好。 */ }
+  }
+  function syncDisplay() {
+    const same = (items) => visible.size === items.length && items.every((id) => visible.has(id));
+    displayPreset.value = same(defaultColumns) ? "standard" : same(compactColumns) ? "compact" : same(columns.map(([id]) => id)) ? "all" : "custom";
+    displayPreset.disabled = Boolean(query.groupBy);
+    columnOptions.hidden = Boolean(query.groupBy);
+    for (const control of columnOptions.querySelectorAll("input")) control.checked = visible.has(control.name.slice("column-".length));
+  }
 
   function renderAdd() {
     addHost.replaceChildren(heading(rules ? t("Add redirect") : t("Add group")));
@@ -113,9 +210,9 @@ export function tablePage(app, page) {
     selectedHost.replaceChildren();
     if (!chosenCount()) return;
     selectedHost.append(node("span", {}, t("{0} selected", chosenCount())));
-    if (logs && query.groupBy) selectedHost.append(help(allMatching ? t("All matching log groups are selected.") : t("The selected groups contain {0} requests. Actions apply to every request in these groups.", result.items.filter((item) => selected.has(item.id)).reduce((sum, item) => sum + item.count, 0))));
+    if (logs && query.groupBy) selectedHost.append(help(allMatching ? t("All matching log groups are selected.") : t("The selected groups contain {0} requests.", result.items.filter((item) => selected.has(item.id)).reduce((sum, item) => sum + item.count, 0))));
     if (!allMatching && selected.size === result.items.length && result.total > selected.size) selectedHost.append(button(t("Select all {0} matching items", result.total), () => { allMatching = true; renderSelection(); renderBars(); }));
-    selectedHost.append(button(t("Clear selection"), () => { selected.clear(); allMatching = false; renderTable(); renderBars(); }));
+    selectedHost.append(button(t("Clear selection"), () => { selected.clear(); allMatching = false; updateSelection(); }));
   }
   function updateSelection() {
     for (const control of tableArea.querySelectorAll("[data-rd-row]")) {
@@ -130,15 +227,16 @@ export function tablePage(app, page) {
     renderSelection(); renderBars();
   }
   function selectAll() {
+    if (loading || loadFailed || writing) return;
     const checked = selected.size !== result.items.length;
     selected = new Set(checked ? result.items.map((item) => item.id) : []); allMatching = false; updateSelection();
   }
   function header() {
     const tr = node("tr");
-    if (selectable()) tr.append(node("td", { class: "np-col-check" }, input("selectPage", "", { type: "checkbox", class: "", "data-rd-all": "", "aria-label": t("Select all items on this page"), onChange: selectAll })));
-    for (const [id, label, sort] of columns.filter(([name]) => visible.has(name))) {
-      const th = node("th", { scope: "col", class: sort ? "np-th-sortable" : "", "aria-sort": sort === query.sort ? query.descending ? "descending" : "ascending" : null });
-      if (sort) th.append(node("button", { type: "button", class: `np-th-sort${sort === query.sort ? query.descending ? " is-desc" : " is-asc" : ""}`, onClick: () => { query.descending = sort === query.sort ? !query.descending : false; query.sort = sort; query.page = 1; void load(); } }, label, node("span", { class: "np-th-sort__ind", "aria-hidden": "true" })));
+    if (selectable()) tr.append(node("td", { class: "np-col-check" }, input("selectPage", "", { type: "checkbox", class: "", "data-rd-all": "", disabled: loading || loadFailed || writing, "aria-label": t("Select all items on this page"), onChange: selectAll })));
+    for (const [id, label, sort] of shownColumns()) {
+      const th = node("th", { scope: "col", "data-np-col": id !== primaryColumn() ? id : null, class: sort ? "np-th-sortable" : "", "aria-sort": sort === query.sort ? query.descending ? "descending" : "ascending" : null });
+      if (sort) th.append(node("button", { type: "button", class: `np-th-sort${sort === query.sort ? query.descending ? " is-desc" : " is-asc" : ""}`, onClick: () => changeQuery({ descending: sort === query.sort ? !query.descending : false, sort, page: 1 }) }, label, node("span", { class: "np-th-sort__ind", "aria-hidden": "true" })));
       else th.append(label);
       tr.append(th);
     }
@@ -147,18 +245,68 @@ export function tablePage(app, page) {
   function rowActions(actions) {
     return node("div", { class: "np-row-actions" }, actions.filter(Boolean).map((action) => node("span", {}, action)));
   }
-  function actionLink(label, callback, danger = false) { return node("button", { type: "button", class: danger ? "is-danger" : "", onClick: callback }, label); }
+  function actionLink(label, callback, danger = false, attrs = {}) { return node("button", { type: "button", class: danger ? "is-danger" : "", onClick: callback, ...attrs }, label); }
+  /** 仅为可实际访问的地址创建链接，不把正则或动态替换片段当成 URL。 */
+  function visitLink(label, address, origin = window.location.origin) {
+    const href = safeUrl(address, origin);
+    return href ? node("a", { href, target: "_blank", rel: "noopener noreferrer" }, label) : null;
+  }
+  function safeUrl(address, origin = window.location.origin) {
+    if (typeof address !== "string" || !address.trim() || /[\u0000-\u0020\\{}]|\$[0-9&`'+_]|%(?:userid|userlogin)%|\[(?:userid|userlogin|unixtime|upper|lower|dashes|underscores|md5)\]/i.test(address)) return null;
+    try {
+      const base = new URL(origin || window.location.origin);
+      const url = new URL(address, `${base.origin}/`);
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+    } catch { return null; }
+  }
+  function sourceUrl(item) {
+    if (item.regex) return null;
+    let origin = window.location.origin;
+    if (item.match === "server") {
+      if (item.condition?.regex || !item.condition?.value?.trim()) return null;
+      const server = item.condition.value.trim();
+      origin = safeUrl(/^[a-z][a-z0-9+.-]*:\/\//i.test(server) ? server : `${window.location.protocol}//${server}`);
+    }
+    return origin ? safeUrl(item.url, origin) : null;
+  }
+  function sourceLabel(source) { return ({ redirection: t("Redirection"), netpress: t("NetPress") })[source] || source || t("Unknown"); }
+  function canRedirectLog(item) {
+    if (query.groupBy === "ip") return Boolean(item.ip?.trim()) && typeof item.ipAnonymized === "boolean";
+    if (query.groupBy === "agent") return Boolean(item.agent?.trim());
+    return Boolean(item.url);
+  }
+  function logActions(item) {
+    const canCreate = canRedirectLog(item);
+    const unavailable = query.groupBy === "ip" ? t("A recorded IP address with known precision is required. Check this entry before creating a rule.") : t("A non-empty value is required to create a rule.");
+    return rowActions([
+      actionLink(t("Details"), () => logDetails(item)),
+      (query.groupBy || kind === "404") && actionLink(query.groupBy ? t("View requests") : t("Show all requests for this URL"), () => drillDown(item)),
+      !query.groupBy && kind === "redirect" && item.ruleId > 0 && app.can("view") && node("a", { href: `/admin/redirection?ruleId=${item.ruleId}` }, t("View redirect")),
+      !query.groupBy && visitLink(t("Open source URL"), item.url, item.domain || window.location.origin),
+      !query.groupBy && visitLink(t("Open target URL"), item.target, item.domain || window.location.origin),
+      kind === "404" && canEdit && actionLink(t("Add redirect"), () => redirectLogs([item.id]), false, { disabled: !canCreate, title: !canCreate ? unavailable : null }),
+      kind === "404" && canEdit && query.groupBy === "ip" && actionLink(t("Block IP"), () => requestBulk("block", [item.id]), true, { disabled: !canCreate, title: !canCreate ? unavailable : null }),
+      kind === "404" && canEdit && ["", "url"].includes(query.groupBy) && actionLink(t("Ignore URL"), () => requestBulk("ignore", [item.id])),
+      actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
+    ]);
+  }
   function renderTable() {
-    activeEdit = null;
+    const focused = activeEdit?.contains(document.activeElement) ? document.activeElement : null;
+    const expanded = new Set([...tableArea.querySelectorAll('tr[data-rd-id]:has([data-np-row-toggle][aria-expanded="true"])')].map((item) => item.dataset.rdId));
+    // 列设置仅重建列表，复用正在编辑的整段 DOM，避免丢失草稿与字段状态。
+    const edit = activeEdit;
+    edit?.remove();
     const table = node("table", { class: "np-table rd-table" }, node("caption", { class: "np-sr" }, title), node("thead", {}, header()));
     const body = node("tbody");
-    const count = columns.filter(([id]) => visible.has(id)).length + (selectable() ? 1 : 0);
+    const shown = shownColumns();
+    const count = shown.length + (selectable() ? 1 : 0);
     if (!result.items.length) body.append(node("tr", { class: "np-table__empty" }, node("td", { colSpan: count }, t("Nothing to display."))));
     result.items.forEach((item, index) => {
-      const tr = node("tr", { class: item.enabled === false ? "is-dim" : "" });
+      const tr = node("tr", { class: item.enabled === false ? "is-dim" : "", "data-rd-id": item.id });
       if (selectable()) tr.append(node("td", { class: "np-col-check" }, input(`select-${item.id}`, "", {
-        type: "checkbox", class: "", "data-rd-row": item.id, "aria-label": t("Select {0}", item.name || item.url || item.id),
+        type: "checkbox", class: "", "data-rd-row": item.id, disabled: loading || loadFailed || writing, "aria-label": t("Select {0}", item.name || item[primaryColumn()] || item.id),
         onClick: (event) => {
+          if (loading || loadFailed || writing) return;
           const on = event.target.checked;
           if (event.shiftKey && lastSelected >= 0) for (let i = Math.min(lastSelected, index); i <= Math.max(lastSelected, index); i++) {
             if (on) selected.add(result.items[i].id); else selected.delete(result.items[i].id);
@@ -167,55 +315,61 @@ export function tablePage(app, page) {
           allMatching = false; lastSelected = index; updateSelection();
         },
       })));
-      for (const [id] of columns.filter(([name]) => visible.has(name))) {
-        const td = node("td", { class: id === primaryColumn ? "rd-primary-cell" : "" });
+      for (const [id, label] of shown) {
+        const primary = id === primaryColumn();
+        const td = node("td", { class: primary ? "rd-primary-cell" : "", "data-np-col-primary": primary ? "" : null,
+          "data-np-col": primary ? null : id, "data-np-column-label": primary ? null : label });
         if (rules && id === "url") {
-          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => editRule(item, tr, count) }, item.url) : node("strong", {}, item.url),
+          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", "data-rd-edit": "", onClick: () => editRule(item, tr, count) }, item.url) : node("strong", {}, item.url),
             node("span", { class: "np-cell-sub rd-url" }, item.target || actionOptions().find(([value]) => value === item.action)?.[1] || item.action));
           if (item.title) td.append(node("span", { class: "np-cell-sub" }, item.title));
           td.append(rowActions([
             canEdit && actionLink(t("Edit"), () => editRule(item, tr, count)),
             canEdit && actionLink(item.enabled ? t("Disable") : t("Enable"), () => void runBulk(item.enabled ? "disable" : "enable", [item.id])),
             canEdit && actionLink(t("Duplicate"), () => void runBulk("duplicate", [item.id])),
+            item.enabled && !item.regex && item.action === "url" && ["url", "server"].includes(item.match) && sourceUrl(item) && app.can("view")
+              && actionLink(t("Check redirect"), () => dialog(app, t("Check redirect"), redirectChecker(app, { url: sourceUrl(item) }))),
+            !item.regex && visitLink(t("Open source URL"), sourceUrl(item)),
+            ["url", "pass"].includes(item.action) && visitLink(t("Open target URL"), item.target),
             app.can("logs") && node("a", { href: `/admin/redirection/log?ruleId=${item.id}` }, t("View logs")),
             canEdit && actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
           ]));
         } else if (groups && id === "name") {
-          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => editGroup(item, tr, count) }, item.name) : node("strong", {}, item.name), rowActions([
+          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", "data-rd-edit": "", onClick: () => editGroup(item, tr, count) }, item.name) : node("strong", {}, item.name), rowActions([
             canEdit && actionLink(t("Edit"), () => editGroup(item, tr, count)),
             node("a", { href: `/admin/redirection?groupId=${item.id}` }, t("View redirects")),
             canEdit && actionLink(item.enabled ? t("Disable") : t("Enable"), () => void runBulk(item.enabled ? "disable" : "enable", [item.id])),
             canExport && actionLink(t("Export"), () => exportSelection("json", "view", { format: "json", sections: ["redirects"], ids: [], query: { groupId: item.id } })),
             canEdit && actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
           ]));
-        } else if (logs && id === "url") {
-          td.append(node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => logDetails(item) }, item.url || t("Empty value")), rowActions([
-            actionLink(t("Details"), () => logDetails(item)),
-            query.groupBy && actionLink(t("View requests"), () => drillDown(item)),
-            kind === "404" && canEdit && actionLink(t("Add redirect"), () => redirectLogs([item.id])),
-            kind === "404" && canEdit && actionLink(t("Ignore URL"), () => requestBulk("ignore", [item.id])),
-            actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
-          ]));
+        } else if (logs && primary) {
+          td.append(node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => logDetails(item) }, item[id] || t("Empty value")), logActions(item));
         } else if (["lastAccess", "createdAt"].includes(id)) td.append(dateText(item[id], app.ctx.locale));
         else if (id === "groupId") td.append(app.data.groups.find((group) => group.id === item.groupId)?.name || String(item.groupId));
         else if (id === "module") td.append(moduleOptions().find(([id]) => id === item.module)?.[1] || String(item.module));
         else if (id === "enabled") td.append(node("span", { class: `np-badge${item.enabled ? " np-badge--success" : ""}` }, item.enabled ? t("Enabled") : t("Disabled")));
         else if (id === "match") td.append(matchOptions().find(([value]) => value === item.match)?.[1] || item.match);
         else if (id === "action") td.append(actionOptions().find(([value]) => value === item.action)?.[1] || item.action);
+        else if (id === "redirectBy") td.append(sourceLabel(item.redirectBy));
         else td.append(String(item[id] ?? "—"));
+        if (primary) td.append(node("button", { type: "button", class: "rd-row-toggle", "data-np-row-toggle": "", "aria-expanded": String(expanded.has(String(item.id))),
+          "aria-label": t("Show or hide details for {0}", item.name || item[id] || item.id) }, node("span", { "aria-hidden": "true" }, "▾")));
         tr.append(td);
       }
       body.append(tr);
+      if (edit && activeEditId === item.id) { edit.firstElementChild.colSpan = count; body.append(edit); }
     });
     table.append(body, node("tfoot", {}, header()));
     tableArea.replaceChildren(node("div", { class: "np-table-wrap" }, table));
+    if (edit && !edit.isConnected) { activeEdit = null; activeEditId = null; editReturnFocus = null; }
+    if (focused?.isConnected) focused.focus({ preventScroll: true });
     updateSelection();
   }
   function pager() {
     const pages = Math.max(1, Math.ceil(result.total / query.pageSize));
     const current = input("page", query.page, { type: "number", class: "np-input np-pager__current", min: 1, max: pages, "aria-label": t("Current page") });
-    current.addEventListener("change", () => { query.page = Math.min(pages, Math.max(1, Number(current.value) || 1)); void load(); });
-    const go = (label, symbol, page, disabled) => button(symbol, () => { query.page = page; void load(); }, "", { class: "np-pager__btn", disabled, "aria-label": label, "aria-disabled": String(disabled) });
+    current.addEventListener("change", () => changeQuery({ page: Math.min(pages, Math.max(1, Math.trunc(Number(current.value)) || 1)) }));
+    const go = (label, symbol, page, disabled) => button(symbol, () => changeQuery({ page }), "", { class: "np-pager__btn", disabled, "aria-label": label, "aria-disabled": String(disabled) });
     return node("div", { class: `np-pager${pages === 1 ? " np-pager--one" : ""}` }, node("span", { class: "np-pager__total" }, t("{0} items", result.total)),
       node("div", { class: "np-pager__nav" }, go(t("First page"), "«", 1, query.page === 1), go(t("Previous page"), "‹", query.page - 1, query.page === 1),
         node("label", { class: "np-pager__input" }, current, t("of {0}", pages)), go(t("Next page"), "›", query.page + 1, query.page >= pages), go(t("Last page"), "»", pages, query.page >= pages)));
@@ -227,21 +381,27 @@ export function tablePage(app, page) {
       if (canEdit && !logs) actions.push(["delete", t("Delete")], ["enable", t("Enable")], ["disable", t("Disable")]);
       if (canEdit && rules) actions.push(["reset", t("Reset hits")], ["move", t("Move to group")], ["duplicate", t("Duplicate")]);
       if (logs) actions.push(["delete", t("Delete")]);
-      if (logs && kind === "404" && canEdit) actions.push(["redirect", t("Redirect selected URLs")], ["ignore", t("Ignore URL")]);
+      if (logs && kind === "404" && canEdit) {
+        if (query.groupBy !== "agent") actions.push(["redirect", query.groupBy === "ip" ? t("Redirect selected IPs") : t("Redirect selected URLs")]);
+        if (query.groupBy === "ip") actions.push(["block", t("Block IP")]);
+        else if (!query.groupBy || query.groupBy === "url") actions.push(["ignore", t("Ignore URL")]);
+      }
       if (canExport) actions.push(["export-csv", t("Export as CSV")], ["export-json", t("Export as JSON")], ["copy-csv", t("Copy CSV")], ["copy-json", t("Copy JSON")]);
       if (actions.length > 1) {
-        const operation = select("bulkAction", "", actions, { "aria-label": t("Bulk action"), disabled: chosenCount() === 0 });
-        bar.append(node("div", { class: "np-bulk" }, operation, button(t("Apply"), () => { if (operation.value) requestBulk(operation.value); }, "", { disabled: chosenCount() === 0 })));
+        const disabled = chosenCount() === 0 || loading || loadFailed || writing;
+        const operation = select("bulkAction", "", actions, { "aria-label": t("Bulk action"), disabled });
+        bar.append(node("div", { class: "np-bulk" }, operation, button(t("Apply"), () => { if (operation.value) requestBulk(operation.value); }, "", { disabled })));
       }
       bar.append(node("div", { class: "np-toolbar__end" }, pager()));
     }
   }
   function requestBulk(action, ids) {
+    if (loading || loadFailed || writing) return;
     if (!ids && !chosenCount()) return;
     if (action.startsWith("export-") || action.startsWith("copy-")) {
       const [mode, format] = action.split("-"); void exportSelection(format, mode === "copy" ? "copy" : "download"); return;
     }
-    if (["move", "redirect", "ignore"].includes(action)) { redirectLogs(ids, action); return; }
+    if (["move", "redirect", "ignore", "block"].includes(action)) { redirectLogs(ids, action); return; }
     if (["delete", "reset", "ignore"].includes(action) || allMatching) {
       const description = groups && action === "delete" ? t("Delete {0} groups and every redirect in them? Historical logs will be kept.", ids?.length || chosenCount())
         : action === "delete" ? t("Permanently delete {0} selected items?", ids?.length || chosenCount())
@@ -252,8 +412,9 @@ export function tablePage(app, page) {
     } else void runBulk(action, ids);
   }
   async function runBulk(action, ids, propagate = false, extra = {}) {
-    if (writing) return;
+    if (writing || loading || loadFailed) return;
     writing = true;
+    tableArea.inert = true; renderBars();
     try {
       const report = await app.request(`${resource}/bulk`, { method: "POST", body: { ...payload(action, ids), ...extra } });
       if (app.disposed) return;
@@ -264,21 +425,34 @@ export function tablePage(app, page) {
     } catch (error) {
       if (propagate) throw error;
       if (!app.disposed) showError(host, error, () => requestBulk(action, ids));
-    } finally { writing = false; }
+    } finally { writing = false; tableArea.inert = loading || loadFailed; renderBars(); }
   }
   async function refreshGroupsAfterWrite() {
     try { await app.refreshGroups(); }
     catch (error) { if (!app.disposed) showError(host, error, refreshGroupsAfterWrite); }
   }
   function redirectLogs(ids, action = "redirect") {
+    if (loading || loadFailed || writing) return;
     const errors = statusHost();
     const form = node("form", { class: "rd-stack" });
     const target = input("target", "", { required: action === "redirect", placeholder: t("Target URL") });
-    form.append(help(action === "move" ? t("Choose the destination group for the selected redirects.") : action === "ignore" ? t("Create ignore rules for the selected URLs in this group. The log entries are kept.") : t("Create a redirect for each selected URL. The log entries are kept.")),
+    const ip = logs && query.groupBy === "ip";
+    const agent = logs && query.groupBy === "agent";
+    const selectedRows = ids ? result.items.filter((item) => ids.includes(item.id)) : allMatching ? null : result.items.filter((item) => selected.has(item.id));
+    const invalid = logs && selectedRows?.some((item) => !canRedirectLog(item));
+    form.append(help(action === "move" ? t("Choose the destination group for the selected redirects.")
+      : ip ? action === "block" ? t("Create IP conditions that return HTTP 403 for every URL. The log entries are kept.") : t("Create IP conditions that redirect every URL to the target. The log entries are kept.")
+        : agent ? t("Create a user-agent condition for every URL. The log entries are kept.")
+          : action === "ignore" ? t("Create ignore rules for the selected URLs in this group. The log entries are kept.") : t("Create a redirect for each selected URL. The log entries are kept.")),
       field(t("Group"), select("groupId", app.data.groups.find((item) => item.module === 1 && item.enabled)?.id, groupOptions(app))));
+    if (ip) form.append(notice(t("Anonymized IP entries create rules for an entire IPv4 /24 or IPv6 /64 network. These rules affect all visitors in that network, on every URL."), "warning"));
+    if (invalid) form.append(notice(ip ? t("A recorded IP address with known precision is required. Check this entry before creating a rule.") : t("A non-empty value is required to create a rule."), "warning"));
+    if (allMatching && !ids) form.append(help(t("This action applies to all {0} matching items.", result.total)));
     if (action === "redirect") form.append(field(t("Target URL"), suggestions(app, target)));
-    form.append(errors, button(t("Apply"), undefined, "primary", { type: "submit" }));
-    const panel = dialog(app, action === "move" ? t("Move to group") : action === "ignore" ? t("Ignore URL") : t("Add redirect"), form);
+    const acknowledgement = ip ? check("confirmIpScope", t("I understand the scope of these IP rules."), false, { required: true }) : null;
+    if (acknowledgement) form.append(acknowledgement);
+    form.append(errors, button(t("Apply"), undefined, "primary", { type: "submit", disabled: Boolean(invalid) }));
+    const panel = dialog(app, action === "move" ? t("Move to group") : action === "ignore" ? t("Ignore URL") : action === "block" ? t("Block IP") : t("Add redirect"), form);
     bindForm(app, form, errors, async () => { await runBulk(action, ids, true, { groupId: number(form, "groupId"), target: target.value }); panel.close(); });
   }
   async function exportSelection(format, mode, customRequest) {
@@ -299,46 +473,63 @@ export function tablePage(app, page) {
       if (mode === "copy") await copyText(app, file.content, copyStatus);
     } catch (error) { if (!app.disposed) showError(host, error, () => void exportSelection(format, mode, requestBody)); }
   }
-  function clearEdit() { activeEdit?.remove(); activeEdit = null; }
+  function clearEdit(restoreFocus = true) {
+    const id = activeEditId;
+    const previous = editReturnFocus;
+    activeEdit?.remove(); activeEdit = null; activeEditId = null; editReturnFocus = null;
+    if (restoreFocus) {
+      const target = previous?.isConnected ? previous : tableArea.querySelector(`tr[data-rd-id="${id}"] [data-rd-edit]`);
+      target?.focus({ preventScroll: true });
+    }
+  }
   function editRule(item, tr, count) {
-    clearEdit();
+    clearEdit(false);
+    activeEditId = item.id; editReturnFocus = document.activeElement;
+    tr.querySelector("[data-np-row-toggle]")?.setAttribute("aria-expanded", "true");
     const cell = node("td", { colSpan: count });
     activeEdit = node("tr", { class: "np-table__detail" }, cell); tr.after(activeEdit);
     cell.append(ruleEditor(app, item, async () => { host.replaceChildren(notice(t("Redirect saved."), "success")); await load(); }, clearEdit));
     cell.querySelector("input")?.focus();
   }
   function editGroup(item, tr, count) {
-    clearEdit();
+    clearEdit(false);
+    activeEditId = item.id; editReturnFocus = document.activeElement;
+    tr.querySelector("[data-np-row-toggle]")?.setAttribute("aria-expanded", "true");
     const cell = node("td", { colSpan: count });
     activeEdit = node("tr", { class: "np-table__detail" }, cell); tr.after(activeEdit);
     cell.append(groupEditor(app, item, async () => { host.replaceChildren(notice(t("Group saved."), "success")); await refreshGroupsAfterWrite(); await load(); }, clearEdit));
     cell.querySelector("input")?.focus();
   }
   function drillDown(item) {
-    query.searchBy = query.groupBy; query.search = item[query.groupBy] || ""; query.groupBy = ""; query.page = 1;
-    search.value = query.search; searchBy.value = query.searchBy; grouping.value = ""; void load();
+    const key = query.groupBy || "url";
+    changeQuery({ searchBy: key, search: item[key] || "", searchExact: true, groupBy: "", page: 1, sort: "createdAt", descending: true });
   }
   function logDetails(item) {
     const details = node("dl", { class: "rd-descriptions" });
-    const labels = [[t("Date"), dateText(item.createdAt, app.ctx.locale)], [t("Source URL"), item.url], [t("Target URL"), item.target], [t("Code"), item.code], [t("Method"), item.method], [t("User agent"), item.agent], [t("Referrer"), item.referrer], [t("IP"), item.ip], [t("Rule ID"), item.ruleId], [t("Count"), item.count]];
+    const labels = query.groupBy ? [[columns.find(([id]) => id === query.groupBy)[1], item[query.groupBy] || t("Empty value")], [t("Count"), item.count]]
+      : [[t("Date"), dateText(item.createdAt, app.ctx.locale)], [t("Domain"), item.domain], [t("Source URL"), item.url], [t("Target URL"), item.target],
+        ...(kind === "redirect" ? [[t("Redirect by"), sourceLabel(item.redirectBy)]] : []), [t("Code"), item.code], [t("Method"), item.method], [t("User agent"), item.agent], [t("Referrer"), item.referrer], [t("IP"), item.ip], [t("Rule ID"), item.ruleId], [t("Count"), item.count]];
     for (const [label, text] of labels) details.append(node("dt", {}, label), node("dd", {}, String(text ?? "—")));
     const headers = node("pre", { class: "rd-code" }, Object.entries(item.headers || {}).map(([name, value]) => `${name}: ${value}`).join("\n") || t("No captured headers."));
-    const body = stack(details, heading(t("HTTP headers")), headers);
+    const body = query.groupBy ? stack(details) : stack(details, heading(t("HTTP headers")), headers);
     const panel = dialog(app, t("Log details"), body);
-    if (query.groupBy) body.append(button(t("View requests"), () => { panel.close(); drillDown(item); }));
-    if (kind === "404" && canEdit) body.append(button(t("Add redirect"), () => { panel.close(); redirectLogs([item.id]); }, "primary"));
+    if (query.groupBy || kind === "404") body.append(button(t("View requests"), () => { panel.close(); drillDown(item); }));
+    if (kind === "404" && canEdit && canRedirectLog(item)) body.append(button(t("Add redirect"), () => { panel.close(); redirectLogs([item.id]); }, "primary"));
   }
-  async function load() {
+  async function load(historyMode = "replace") {
+    syncUrl(historyMode);
     const current = ++revision; request?.abort(); request = new AbortController();
+    loading = true; selected.clear(); allMatching = false; lastSelected = -1; clearEdit(false);
+    tableArea.inert = true; updateSelection();
     tableHost.setAttribute("aria-busy", "true");
     try {
       const data = await app.request(`${resource}?${queryString(query)}`, { signal: request.signal });
       if (app.disposed || current !== revision) return;
-      if (query.page > 1 && !data.items.length) { query.page = Math.max(1, Math.ceil(data.total / query.pageSize)); await load(); return; }
+      if (query.page > 1 && !data.items.length) { query.page = Math.max(1, Math.ceil(data.total / query.pageSize)); await load("replace"); return; }
       if (loadFailed) { host.replaceChildren(); loadFailed = false; }
-      result = data; selected.clear(); allMatching = false; lastSelected = -1; renderTable();
+      result = data; loading = false; tableArea.inert = writing; renderTable();
     } catch (error) { if (!app.disposed && current === revision) { loadFailed = true; showError(host, error, load); } }
-    finally { if (current === revision) tableHost.removeAttribute("aria-busy"); }
+    finally { if (current === revision) { loading = false; tableArea.inert = loadFailed || writing; renderBars(); tableHost.removeAttribute("aria-busy"); } }
   }
   tableArea.append(notice(t("Loading…")));
   void load();
