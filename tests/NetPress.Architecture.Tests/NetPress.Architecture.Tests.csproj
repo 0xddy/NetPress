@@ -50,7 +50,10 @@
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
     <ProjectReference Include="../../samples/Events/Contracts/NetPress.Samples.Events.Contracts.csproj" />
     <ProjectReference Include="../../samples/EventReminders/NetPress.Samples.EventReminders.csproj" />
+    <ProjectReference Include="../../samples/Forms/NetPress.Samples.Forms.csproj" />
+    <ProjectReference Include="../../samples/Membership/NetPress.Samples.Membership.csproj" />
     <ProjectReference Include="../../samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
+    <ProjectReference Include="../../samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </ItemGroup>
 
 </Project>

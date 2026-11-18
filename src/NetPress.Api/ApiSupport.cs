@@ -518,7 +518,7 @@ public sealed partial class DomainExceptionFilter : IEndpointFilter
                 if (problem.StatusCode is < 400 or > 599 || string.IsNullOrWhiteSpace(problem.Code) ||
                     string.IsNullOrWhiteSpace(problem.Detail) || problem.RetryAfterSeconds is < 0)
                 {
-                    throw new InvalidOperationException("异常映射器返回的 Problem Details 无效。");
+                    throw new InvalidOperationException("The exception problem mapper returned an invalid definition.");
                 }
 
                 if (problem.RetryAfterSeconds is { } retryAfter)
