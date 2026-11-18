@@ -239,6 +239,8 @@ dotnet test tests/NetPress.Admin.Tests -- --report-trx --report-trx-filename adm
 
 ## 写插件
 
+从 WordPress 移植插件时，按[插件复刻与移植手册](docs/guide/wordpress-plugin-porting.md)勘察原版、确定范围并逐项验收。手册附有可复制的功能对照台账。
+
 SDK 从 `1.0.0-preview.1` 起冻结公开 API（`src/NetPress.Sdk/PublicAPI.Shipped.txt`，改动即构建失败），插件只引用 `NetPress.Sdk`，用 `NetPress.Plugin.Sdk` 构建，用 `NetPress.Testing` 一行起站测试：
 
 ```bash

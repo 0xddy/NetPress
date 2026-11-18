@@ -67,6 +67,7 @@
 - `RS0030` 禁用 `DateTimeOffset.UtcNow`，一律用 `TimeProvider`。
 - 子系统之间只经 SDK 交流，内置模块只引用 SDK；`tests/NetPress.Architecture.Tests` 会把关依赖方向。
 - 改动 SDK 公开 API 必须同步 `src/NetPress.Sdk/PublicAPI.Unshipped.txt`。
+- 从 WordPress 复刻或移植插件时，按[插件复刻与移植手册](docs/guide/wordpress-plugin-porting.md)完成原版勘察、范围与核心缺口判断，并按功能台账验收。
 - 源生成 JSON 的 DTO 属性用 `set`。
 - 新测试照「一个站点一条场景」写，不按方法粒度堆用例。
 - 编辑器（`client/editor`）按当前用户要求推进：先查看 WordPress 参考站的对应页面，再复刻现有功能的界面、文案和交互；缺少功能时先补功能再补 UI，不添加无功能支撑的入口。
