@@ -915,10 +915,10 @@ msgstr "{0}; {1}"
 msgid "Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"
 msgstr "Manually deactivated and flagged by an administrator"
 
-#. （覆盖了同版本）
+#. （覆盖了已有插件）
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:373
-msgid "Admin.OverwroteTheSameVersion"
-msgstr "(overwrote the same version)"
+msgid "Admin.OverwroteInstalledPlugin"
+msgstr "(overwrote the existing plugin)"
 
 #. 插件 {0} 没有激活记录（没启用过就没有），不能设自动更新
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:149
@@ -13438,10 +13438,10 @@ msgstr "Plugins extend what NetPress can do. You can install plugins from a plug
 msgid "PluginInstallPage.PluginsFoundD"
 msgstr "Plugins found: %d"
 
-#. 替换了同版本。
+#. 已覆盖已有插件。
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:236
-msgid "PluginInstallPage.ReplacedWithTheSameVersion"
-msgstr "Replaced with the same version."
+msgid "PluginInstallPage.ReplacedExistingPlugin"
+msgstr "Replaced the existing plugin."
 
 #. 搜索插件
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:111
@@ -13846,16 +13846,6 @@ msgstr "{0} entries in the plugin directory could not be loaded."
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:425
 msgid "PluginsPage.FailedTooManyTimesAndWasPausedAutomaticallyClickResume"
 msgstr "{0} failed too many times and was paused automatically{1}{2}. Click “Resume” once it is fixed."
-
-#. 未启用的版本
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:368
-msgid "PluginsPage.InactiveVersions"
-msgstr "Inactive versions"
-
-#. 它还在启用中，先停用再删除。
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:190
-msgid "PluginsPage.ItIsStillActiveDeactivateItBeforeDeletingIt"
-msgstr "It is still active; deactivate it before deleting it."
 
 #. 。
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:432

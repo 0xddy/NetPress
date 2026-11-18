@@ -187,8 +187,9 @@
 <div class="tbl-wrap"><table>
   <tr><th>操作</th><th>内核做什么</th><th>插件回调</th></tr>
   <tr><td>安装</td><td>下载 → 校验签名与哈希 → 解析清单 → 检查宿主版本、依赖、冲突 → 解压到 <code>plugins/{id}/{version}/</code></td><td>无</td></tr>
+  <tr><td>覆盖安装</td><td>以清单中的插件 ID 为准替换已安装的包。插件已启用时先构建并切换到候选 Shell，成功后清理旧包。已停用的插件等待启用。设置和业务数据保留。</td><td>版本号增长且新版启用时调用 <code>OnUpgradedAsync(from, to)</code></td></tr>
   <tr><td>启用</td><td>检查依赖已启用（可一并启用）→ 用新描述构建候选 Shell（构建流程的第 5 步执行迁移）→ 成功则切换</td><td><code>OnActivatedAsync</code>（首次启用时还会收到“首次”标记）</td></tr>
-  <tr><td>升级</td><td>安装新版本 → 执行新增迁移 → 构建并切换 → 旧版本包保留一份用于回滚</td><td><code>OnUpgradedAsync(from, to)</code></td></tr>
+  <tr><td>检查更新后升级</td><td>装入候选包 → 执行新增迁移 → 构建并切换 → 保留上一版本包供观察期回滚。后台列表按插件 ID 展示，包版本可在详情中查看。</td><td><code>OnUpgradedAsync(from, to)</code></td></tr>
   <tr><td>停用</td><td>检查是否有已启用插件依赖它（提示一并停用）→ 构建不含它的 Shell → 切换</td><td><code>OnDeactivatingAsync</code></td></tr>
   <tr><td>卸载</td><td>停用 → 询问是否删除数据 → 运行卸载逻辑 → 删除包</td><td><code>OnUninstallingAsync(deleteData)</code></td></tr>
   <tr><td>回滚</td><td>切回上一版本的包，重建 Shell（迁移只进不退，见下）</td><td>无</td></tr>
@@ -212,6 +213,7 @@
   <li><strong>只进不退</strong>：不依赖 Down 迁移回滚。升级迁移遵循“先扩后收”：新版本只加列加表，下一个大版本再删旧列。这样回滚到旧版本代码时数据库仍兼容。</li>
   <li><strong>EF Core 的坑</strong>：EF 默认把内部服务容器缓存在静态区，会抓住插件类型导致无法卸载。插件 DbContext 统一关闭这个缓存并使用 Shell 提供的内部服务容器。</li>
 </ul>
+<p>WordPress 的包更新和上传覆盖会发出升级事件。插件可在 <code>plugins_loaded</code> 检查数据库版本并调用 <code>dbDelta</code>。NetPress 插件通过 <code>AddPluginDbContext</code> 声明迁移，宿主在候选 Shell 发布前用新版程序集执行待应用迁移。迁移失败会阻止候选发布。<code>OnUpgradedAsync</code> 在发布后运行，适合版本变更后的业务处理。<a href="https://developer.wordpress.org/reference/hooks/upgrader_process_complete/">WordPress 升级钩子</a> · <a href="https://developer.wordpress.org/plugins/creating-tables-with-plugins/#adding-an-upgrade-function">WordPress 数据表迁移手册</a></p>
 
 <h2>卸载程序集与重启</h2>
 <p>.NET 的可回收加载上下文可以卸载，但前提是没有任何地方还引用着插件的类型（静态缓存、事件订阅、线程、序列化缓存……）。NetPress 的策略是诚实的“尽力而为”：</p>

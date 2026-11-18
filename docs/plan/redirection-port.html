@@ -73,7 +73,9 @@
 <p>R-22—R-29 未新增 SDK 钩子：现有公开请求、渲染、内容、用户、任务和插件数据契约已足够。未为 PHP 调用栈、任写服务器配置或绕过宿主生命周期新增假等价入口。</p>
 <h2>验收记录</h2>
 <ul>
-<li>当前试用站：<a href="http://127.0.0.1:5518/admin/redirection">5518 Redirection</a> 已安装 <code>1.0.0-preview.0.761</code>，使用当前工作区框架/SDK 的独立 Release 发布副本。九页、设置快捷入口、原 audit 登录与演示 302 均通过，语言 zh-CN；升级前后 15 张业务/配置表哈希一致（排除演示请求自然增长的命中/访问统计），上传目录不变。数据备份位于 <code>remaining-audit/backup-5518</code>。</li>
+<li>当前试用站已覆盖安装 <code>1.0.0-preview.0.762</code>。<a href="http://127.0.0.1:5518/admin/redirection/import">导入文件</a>使用 NetPress 拖放控件，中英文各通过 1440、390、320 像素布局检查。真实预览通过，共核对 10 项交互。<a href="http://127.0.0.1:5518/admin/plugins">插件列表</a>和安装目录均只有一个 Redirection。原设置快捷入口和演示 302 可用，15 张业务／配置表一致（统计字段除外）。</li>
+<li>覆盖安装场景使用带旧表结构和 .759 插件的隔离站。上传 .762 后，宿主应用 <code>20261118050000_QueryDetails</code> 并回填字段，保留原规则和启用状态。失败场景验证同版本候选构建失败时恢复原包。包文件、日志和浏览器证据位于 <code>redirection-evidence/import-and-list</code>。</li>
+<li>R-22—R-29 当时的试用站使用 <code>1.0.0-preview.0.761</code>。九页、设置快捷入口、原 audit 登录与演示 302 均通过，语言 zh-CN。该次升级备份位于 <code>remaining-audit/backup-5518</code>。</li>
 <li id="remaining-gates">R-22—R-29：Release 全解决方案构建 0 警告、0 错误；Debug 和 Release 各 927 通过、62 按既有环境条件跳过、0 失败。Redirection 18 项全部通过，包含 SQLite/MySQL/PostgreSQL。18 个作用域 C# 文件格式检查、8 个 JS 语法与 CSS 规则检查通过；最终安装包的 11 份前端/翻译资源及 2 个程序集与已验证产物一致，无 AppleDouble 元数据。</li>
 <li>R-22—R-28 功能：设置/支持 49 项、列表/日志 6 组、导入导出 9 组浏览器场景通过。实际 HTTP 10 项通过，覆盖匿名 GET/HEAD、状态和目标对比、终点 404、登录身份区分、闭环和八跳超限、逐跳私网限制、主题错误正文及真实 POST/迁移诊断。外部 UA 解析只用模拟响应测试，不宣称已验证第三方服务可用性。</li>
 <li>R-22—R-29 边界修正：空 Cookie 与不存在分开；源域约束及正则替换与原版差分；监测回收站改为停用 301；部分设置与撞号导入分组互不干扰；第八跳已知闭环准确报告；损坏配置 JSON/缺配置行显示只读故障。相应自动场景与 HTTP 检查已覆盖。</li>

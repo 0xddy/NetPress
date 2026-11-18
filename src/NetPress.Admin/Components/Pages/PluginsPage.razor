@@ -110,8 +110,8 @@
         var id = row.Plugin.Id;
         var name = row.Plugin.Manifest.Name;
         var notices = Notices(row);
-        <tr class="@RowClass(row, notices.Count > 0)" data-plugin="@id" data-name="@name" data-views="@ViewKeys(row)" data-plugin-other="@(row.OtherVersion ? "" : null)">
-          <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-plugin-actions" aria-label="@T["BlockTools.Select", name].Value" disabled="@row.OtherVersion" /></th>
+        <tr class="@RowClass(row, notices.Count > 0)" data-plugin="@id" data-name="@name" data-views="@ViewKeys(row)">
+          <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@id" form="np-plugin-actions" aria-label="@T["BlockTools.Select", name].Value" /></th>
           <td class="pg-plugins__title">
             <strong>@name</strong>
             <div class="np-row-actions is-visible">@RowActions(row)</div>
@@ -186,24 +186,13 @@
     <div class="pg-scrim">
       <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["PluginDetailPage.Delete", uninstall.Name].Value" Sub="@uninstall.Id">
         <ChildContent>
-          @if (uninstall.Enabled)
-          {
-            <NpAlert Tone="NpTone.Warning">@T["PluginsPage.ItIsStillActiveDeactivateItBeforeDeletingIt"].Value</NpAlert>
-          }
-          @if (uninstall.Versions.Count > 1)
-          {
-            <NpSelect Id="np-plugin-uninstall-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Options="@([.. uninstall.Versions.Select(static v => new NpOption(v, v)), new NpOption("all", T["PluginDetailPage.AllVersions"].Value)])" />
-          }
-          else if (uninstall.Versions.Count == 1)
-          {
-            <input type="hidden" name="version" value="@uninstall.Versions[0]" />
-          }
+          <p>@T["PluginDetailPage.AllVersions"].Value</p>
           <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["PluginDetailPage.DeleteItsDataAsWell"].Value" Help="@T["PluginsPage.DocumentStorageSettingsAndActivationStateThePluginSOwn"].Value" />
           <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
         <Footer>
           <a class="np-btn" href="@returnUrl">@T["Common.Cancel"].Value</a>
-          <NpButton Type="submit" Variant="NpVariant.Danger" Disabled="@uninstall.Enabled">@T["Common.Delete"].Value</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">@T["Common.Delete"].Value</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -235,7 +224,7 @@
     private static string ViewKeys(PluginListRow row) => string.Join(' ', new[]
     {
         row.Enabled ? PluginListService.Filters.Enabled : null,
-        !row.Enabled && !row.OtherVersion ? PluginListService.Filters.Disabled : null,
+        !row.Enabled ? PluginListService.Filters.Disabled : null,
         row.IsBuiltIn ? PluginListService.Filters.BuiltIn : null,
         row.IsInstalled ? PluginListService.Filters.Installed : null,
         row.IsDevelopment ? PluginListService.Filters.Development : null,
@@ -245,19 +234,17 @@
 
     /// <summary>
     /// 「删除」：没有脚本时去 ?uninstall={id} 的确认对话框；有脚本时照 WordPress 先 confirm 再 Ajax 删。
-    /// 只装了这一个版本时连数据一起删（「您确定要删除 X 及其数据吗？」）；同一个插件还有别的版本行时只删这一行的版本、不动数据。
+    /// 列表删除整个插件。只移除某个包版本时使用插件详情的版本表。
     /// </summary>
     private RenderFragment DeleteLink(PluginListRow row, string uninstallUrl) => __builder =>
     {
         var id = row.Plugin.Id;
         var name = row.Plugin.Manifest.Name;
-        var single = _model!.Rows.Count(r => r.Plugin.Id == id) <= 1;
-        <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["PluginsPage.Delete", name].Value" data-np-plugin-delete="@id" data-name="@(single ? name : name + " " + row.Version)" data-np-delete-data="@(single ? "1" : "0")" data-np-version="@(single ? null : row.Version)">@T["Common.Delete"].Value</a></span>
+        <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["PluginsPage.Delete", name].Value" data-np-plugin-delete="@id" data-name="@name" data-np-delete-data="1">@T["Common.Delete"].Value</a></span>
     };
 
     private static string? RowClass(PluginListRow row, bool hasNotice) => NpClasses.Join(
         row.Suspended ? "is-paused" : row.Enabled ? "is-active" : "is-inactive",
-        row.OtherVersion ? "is-dim" : null,
         hasNotice ? "has-notice" : null);
 
     /// <summary>表头一行（thead 与 tfoot 各一份）。</summary>
@@ -318,14 +305,7 @@
         var id = row.Plugin.Id;
         var name = row.Plugin.Manifest.Name;
         var uninstallUrl = m.Query.With("uninstall", id, resetPage: false);
-        if (row.OtherVersion)
-        {
-            if (!m.Immutable)
-            {
-                <span><a class="is-danger" href="@uninstallUrl" aria-label="@T["Plugins.DeleteVersion", name, row.Version].Value" data-np-plugin-delete="@id" data-name="@(name + " " + row.Version)" data-np-version="@row.Version" data-np-delete-data="0">@T["Common.Delete"].Value</a></span>
-            }
-        }
-        else if (row.Suspended)
+        if (row.Suspended)
         {
             <span><button type="submit" form="np-plugin-actions" name="action" value="@("resume:" + id)" class="is-danger" aria-label="@T["PluginsPage.Restore", name].Value" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["DiagnosticsPage.Restore"].Value</button></span>
             @if (row.IsInstalled && !m.Immutable)
@@ -364,10 +344,6 @@
         {
             <span>@T[row.OriginLabel].Value</span>
         }
-        @if (row.OtherVersion)
-        {
-            <span>@T["PluginsPage.InactiveVersions"].Value</span>
-        }
         @if (manifest.Authors.Count > 0)
         {
             <span>@T["ExportPage.Author"].Value@if (manifest.Homepage is { Length: > 0 } homepage)
@@ -379,10 +355,7 @@
                 @string.Join(T["InserterLibrary.Label"].Value, manifest.Authors)
               }</span>
         }
-        @if (!row.OtherVersion)
-        {
-            <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", manifest.Name].Value" data-np-plugin-modal data-title="@manifest.Name">@T["PluginsPage.ViewDetails"].Value</a></span>
-        }
+        <span><a href="@AdminPaths.PluginDetail(row.Plugin.Id)" aria-label="@T["PluginInstallPage.MoreInformationAbout", manifest.Name].Value" data-np-plugin-modal data-title="@manifest.Name">@T["PluginsPage.ViewDetails"].Value</a></span>
     };
 
     /// <summary>行下面要跟的提示（WordPress .plugin-update-tr）：被暂停、有更新、观察期。</summary>

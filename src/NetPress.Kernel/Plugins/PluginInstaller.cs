@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
+using NetPress.Shells;
 using NuGet.Versioning;
 
 namespace NetPress.Kernel.Plugins;
@@ -50,6 +51,9 @@ public sealed class PluginInstallOptions
 
     /// <summary>从插件源安装时只用这个源（名字）；空为全部源。</summary>
     public string? Source { get; set; }
+
+    /// <summary>更新器先落盘候选版本，保留回滚包；普通安装按插件 ID 覆盖。</summary>
+    internal bool KeepPreviousVersions { get; init; }
 }
 
 /// <summary>安装结果。</summary>
@@ -60,9 +64,12 @@ public sealed class PluginInstallOptions
 /// <param name="Sha256">包文件的 SHA-256。</param>
 /// <param name="Signature">签名信息；未签名为 <see langword="null"/>。</param>
 /// <param name="Findings">审计发现（成功时也可能有警告）。</param>
-/// <param name="Replaced">同版本原来已装着，被覆盖了。</param>
+/// <param name="Replaced">同 ID 的已安装插件包被覆盖了。</param>
 public sealed record PluginInstallResult(bool Succeeded, string? Id, SemanticVersion? Version, string? Directory, string? Sha256, PluginSignatureInfo? Signature, IReadOnlyList<PluginAuditFinding> Findings, bool Replaced)
 {
+    /// <summary>覆盖已启用的插件时切换站点运行时的结果。</summary>
+    public ShellChangeResult? Switched { get; init; }
+
     /// <summary>错误级的发现。</summary>
     public IEnumerable<PluginAuditFinding> Errors => Findings.Where(static f => f.Severity == PluginAuditSeverity.Error);
 }
@@ -122,7 +129,7 @@ internal sealed partial class InstalledPackageJsonContext : JsonSerializerContex
 /// <summary>
 /// 插件包安装器：上传、从插件源或从地址取 nupkg → 哈希与签名 → 清单 → 审计（宿主版本、依赖、冲突、SDK 版本、共享程序集副本、漏洞库）→
 /// 解包到 <c>{Plugins:InstallDirectory}/{id}/{version}/</c>（主程序集与私有依赖平铺在根，<c>wwwroot</c> 等原样）→ 刷新插件目录。
-/// 安装不等于启用：启用走站点描述（<c>plugin enable</c> / 管理 API）。
+/// 普通安装覆盖同 ID 的包。已启用插件成功切换到新包后再清理旧包；新装或已停用的插件可另行启用。
 /// 落盘、取包、签名、程序集审计与解包走共用的 <see cref="PackagePipeline"/>；多实例同步（<see cref="IPackageSynchronizer.SyncAsync"/>）只认合法插件 ID 的行（主题包共用 <c>plugin_packages</c>）。
 /// </summary>
 public interface IPluginInstaller : IPackageSynchronizer
@@ -187,9 +194,10 @@ public interface IPluginInstaller : IPackageSynchronizer
 }
 
 /// <inheritdoc cref="IPluginInstaller"/>
-public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger, PluginLoader loader, ShellHost shells, IEnumerable<IPluginDataEraser> erasers, PackagePipeline pipeline, IPluginPackageStore? packages = null) : IPluginInstaller
+public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCatalog catalog, IShellDescriptorStore descriptors, TimeProvider time, ILogger<PluginInstaller> logger, PluginLoader loader, ShellHost shells, IEnumerable<IPluginDataEraser> erasers, PackagePipeline pipeline, IDistributedLock packageLock, IPluginPackageStore? packages = null) : IPluginInstaller
 {
     private const string ManifestEntry = "plugin.json";
+    internal const string LockPrefix = "plugin-package:";
     /// <inheritdoc />
     public async Task<PluginInstallResult> InstallAsync(Stream package, PluginInstallOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -252,6 +260,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             return new PluginUninstallResult(false, "没有配置安装目录（Plugins:InstallDirectory）", "install-directory");
         }
 
+        await using var mutation = await packageLock.AcquireAsync(LockPrefix + pluginId, cancellationToken);
         var pluginDirectory = Path.Combine(root, pluginId);
         var target = version is null ? pluginDirectory : Path.Combine(pluginDirectory, version.ToNormalizedString());
         if (!Directory.Exists(target))
@@ -366,14 +375,15 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
                 continue;
             }
 
-            var directory = Path.Combine(root, info.Id, info.Version);
-            if (File.Exists(Path.Combine(directory, PackagePipeline.MetadataFileName)))
-            {
-                continue;
-            }
-
             try
             {
+                await using var mutation = await packageLock.AcquireAsync(LockPrefix + info.Id, cancellationToken);
+                var directory = Path.Combine(root, info.Id, info.Version);
+                if (string.Equals(pipeline.ReadMetadata(directory)?.Sha256, info.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 await using var content = await packages.OpenAsync(info.Id, info.Version, cancellationToken);
                 if (content is null)
                 {
@@ -501,6 +511,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         }
 
         // 4. 审计
+        await using var mutation = fromStore ? null : await packageLock.AcquireAsync(LockPrefix + manifest.Id, cancellationToken);
         var sharedCopies = new HashSet<string>(StringComparer.Ordinal);
         await AuditAsync(temp, manifest, libEntries, install, findings, sharedCopies, cancellationToken);
         if (!install.Force && findings.Any(static f => f.Severity == PluginAuditSeverity.Error))
@@ -521,19 +532,41 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             Fingerprint = signature?.Fingerprint,
             PackageId = packageId,
         };
-        var extracted = await pipeline.ExtractAsync(temp, target, new PackageExtractOptions { LibPrefix = libPrefix, Excluded = sharedCopies, Metadata = metadata }, cancellationToken);
+        var overwrite = !fromStore && !install.KeepPreviousVersions;
+        var candidates = overwrite ? catalog.Find(manifest.Id) : [];
+        var oldPackages = candidates.Where(static p => p.Origin == PluginOrigin.Installed).ToList();
+        var store = !fromStore && settings.SyncPackages ? packages : null;
+        var persisted = overwrite ? await descriptors.LoadAsync(cancellationToken) : null;
+        var current = persisted ?? (overwrite && shells.IsReady ? shells.Current.Descriptor : null);
+        var active = current?.Plugins.FirstOrDefault(p => p.Id == manifest.Id);
+        var activePackage = active is { Id: not null } selected && candidates.Count > 0
+            ? candidates.FirstOrDefault(p => p.Version == selected.Version) ?? candidates[0]
+            : null;
+        var replacesActive = active is { Id: not null } && activePackage is not { Origin: not PluginOrigin.Installed };
+        ShellChangeResult? switched = null;
+        IReadOnlyList<StoredPackageInfo> stored = [];
+        var extracted = await pipeline.ExtractAsync(temp, target, new PackageExtractOptions
+        {
+            LibPrefix = libPrefix,
+            Excluded = sharedCopies,
+            Metadata = metadata,
+            Apply = overwrite ? ApplyOverwriteAsync : null,
+        }, cancellationToken);
         if (!extracted.Succeeded)
         {
-            return new PluginInstallResult(false, manifest.Id, version, null, sha256, signature, [.. findings, extracted.Error!], false);
+            await catalog.RefreshAsync(CancellationToken.None);
+            return new PluginInstallResult(false, manifest.Id, version, null, sha256, signature, [.. findings, extracted.Error!], false) { Switched = switched };
         }
 
-        // 多实例：包存一份到共享存储，别的节点同步
-        if (packages is not null && !fromStore && settings.SyncPackages)
+        if (overwrite)
+        {
+            await RemoveSupersededAsync(metadata, oldPackages, store, stored, findings);
+        }
+        else if (store is not null)
         {
             try
             {
-                await using var stored = spooled.OpenRead();
-                await packages.SaveAsync(new StoredPackageInfo(metadata.Id, metadata.Version, sha256, sourceName, metadata.Signer, metadata.Fingerprint, metadata.InstalledAt, stored.Length), stored, cancellationToken);
+                await SaveToStoreAsync(store, spooled, metadata, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -541,11 +574,152 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
             }
         }
 
-        await catalog.RefreshAsync(cancellationToken);
+        await catalog.RefreshAsync(CancellationToken.None);
         var warnings = findings.Count(static f => f.Severity == PluginAuditSeverity.Warning);
         var installedVersion = version.ToNormalizedString();
         PluginLog.PluginInstalled(logger, manifest.Id, installedVersion, sourceName, warnings);
-        return new PluginInstallResult(true, manifest.Id, version, target, sha256, signature, findings, extracted.Replaced);
+        return new PluginInstallResult(true, manifest.Id, version, target, sha256, signature, findings, extracted.Replaced || oldPackages.Count > 0 || stored.Any(p => p.Id == manifest.Id)) { Switched = switched };
+
+        async Task<PluginAuditFinding?> ApplyOverwriteAsync()
+        {
+            if (store is not null)
+            {
+                try
+                {
+                    stored = await store.ListAsync(cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException && !replacesActive && persisted is null)
+                {
+                    // 新装时数据层可能还没有建表，仍允许在建站前预置包。
+                    PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                    return null;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                    return new PluginAuditFinding(PluginAuditSeverity.Error, "package-store", ex.Message);
+                }
+            }
+
+            var previous = replacesActive ? stored.FirstOrDefault(p => p.Id == metadata.Id && p.Version == metadata.Version) : null;
+            Stream? backup = null;
+            if (previous is not null)
+            {
+                try
+                {
+                    backup = await store!.OpenAsync(previous.Id, previous.Version, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                    return new PluginAuditFinding(PluginAuditSeverity.Error, "package-store", ex.Message);
+                }
+            }
+
+            await using var previousContent = backup;
+            if (previous is not null && previousContent is null)
+            {
+                return new PluginAuditFinding(PluginAuditSeverity.Error, "package-store", $"无法读取当前保存的插件包 {metadata.Id} {metadata.Version}");
+            }
+
+            var saved = false;
+            var applied = false;
+            try
+            {
+                if (store is not null)
+                {
+                    try
+                    {
+                        await SaveToStoreAsync(store, spooled, metadata, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                        return new PluginAuditFinding(PluginAuditSeverity.Error, "package-store", ex.Message);
+                    }
+
+                    saved = true;
+                }
+
+                if (replacesActive)
+                {
+                    var next = current! with
+                    {
+                        Version = current.Version + 1,
+                        Plugins = [.. current.Plugins.Select(p => p.Id == manifest.Id ? new PluginRef(p.Id, version) : p)],
+                    };
+                    // 当前包仍在，候选 Shell 用新版运行插件迁移。成功后才持久化并发布。
+                    switched = await ShellSwitch.ApplyAsync(shells, persisted is not null ? descriptors : null, next, cancellationToken);
+                    if (!switched.Succeeded)
+                    {
+                        return new PluginAuditFinding(PluginAuditSeverity.Error, "activation", $"无法切换到 {metadata.Id} {metadata.Version}（{switched.Step ?? switched.Kind.ToString()}）：{switched.Message}");
+                    }
+                }
+
+                applied = true;
+                return null;
+            }
+            finally
+            {
+                if (saved && !applied)
+                {
+                    await RestoreStoreAsync(store!, metadata, previous, previousContent);
+                }
+            }
+        }
+    }
+
+    private static async Task SaveToStoreAsync(IPluginPackageStore store, SpooledPackage spooled, InstalledPackageInfo metadata, CancellationToken cancellationToken)
+    {
+        await using var content = spooled.OpenRead();
+        await store.SaveAsync(new StoredPackageInfo(metadata.Id, metadata.Version, metadata.Sha256, metadata.Source, metadata.Signer, metadata.Fingerprint, metadata.InstalledAt, content.Length), content, cancellationToken);
+    }
+
+    private async Task RestoreStoreAsync(IPluginPackageStore store, InstalledPackageInfo metadata, StoredPackageInfo? previous, Stream? previousContent)
+    {
+        try
+        {
+            if (previous is not null && previousContent is not null)
+            {
+                await store.SaveAsync(previous, previousContent, CancellationToken.None);
+            }
+            else
+            {
+                await store.RemoveAsync(metadata.Id, metadata.Version, CancellationToken.None);
+            }
+        }
+        catch (Exception ex)
+        {
+            PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+        }
+    }
+
+    /// <summary>覆盖只清理旧包。插件数据、激活记录与卸载回调不参与。</summary>
+    private async Task RemoveSupersededAsync(InstalledPackageInfo metadata, IReadOnlyList<PluginDescriptor> oldPackages, IPluginPackageStore? store, IReadOnlyList<StoredPackageInfo> stored, List<PluginAuditFinding> findings)
+    {
+        if (store is not null)
+        {
+            foreach (var old in stored.Where(p => p.Id == metadata.Id && p.Version != metadata.Version))
+            {
+                try
+                {
+                    await store.RemoveAsync(metadata.Id, old.Version, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    PluginLog.PackageStoreFailed(logger, metadata.Id, ex.Message);
+                    findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "package-store", $"无法清理共享存储中的旧包 {old.Version}：{ex.Message}"));
+                }
+            }
+        }
+
+        foreach (var old in oldPackages.Where(p => p.Version.ToNormalizedString() != metadata.Version))
+        {
+            if (!pipeline.TryDeleteDirectory(old.Directory))
+            {
+                findings.Add(new PluginAuditFinding(PluginAuditSeverity.Warning, "locked", $"暂时无法清理旧包 {old.Key}"));
+            }
+        }
     }
 
     /// <summary>插件专有的审计（宿主版本、依赖、冲突、导出），再走通用的程序集审计（共享副本、SDK 版本、漏洞库）。</summary>

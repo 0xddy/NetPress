@@ -699,9 +699,9 @@ msgstr "Do nothing (ignore)"
 msgid "Download"
 msgstr "Download"
 
-#: wwwroot/admin/transfer.js:64
-msgid "Drop a file here or choose one from your device."
-msgstr "Drop a file here or choose one from your device."
+#: wwwroot/admin/transfer.js:11
+msgid "Drop a file here"
+msgstr "Drop a file here"
 
 #: wwwroot/admin/tables.js:179 wwwroot/admin/tables.js:228
 msgid "Duplicate"
@@ -1507,9 +1507,9 @@ msgstr "RSS feed URL"
 msgid "RSS token rotated."
 msgstr "RSS token rotated."
 
-#: wwwroot/admin/transfer.js:41
-msgid "Reading file…"
-msgstr "Reading file…"
+#: wwwroot/admin/transfer.js:120
+msgid "Reading {0}…"
+msgstr "Reading {0}…"
 
 #: wwwroot/admin/tables.js:102
 msgid "Redirect added."
@@ -2542,6 +2542,10 @@ msgstr "Choose a native group"
 #: RedirectionStore.cs:545
 msgid "Choose a valid last access filter."
 msgstr "Choose a valid last access filter."
+
+#: wwwroot/admin/transfer.js:12
+msgid "Choose file"
+msgstr "Choose file"
 
 #: RedirectionStore.cs:334
 msgid "Choose logs with a valid IP address."

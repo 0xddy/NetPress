@@ -2,7 +2,7 @@
    灰色标题栏（插件名）+ 灰底标签条（描述 / 依赖关系 / 权限 / 版本 / 运行状态，?section= 切换）+ 左侧正文、右侧 217 宽的灰底信息栏（.fyi：
    版本、状态、来源、作者、需要的 NetPress 版本、许可证…、自动更新、依赖它的插件）+ 底部灰条（左边「删除」，右边主操作）。
    写操作全部提交到 POST /admin/_actions/plugins：按钮挂 form="np-plugin-actions"（action 由按钮的 name / value 给），
-   自动更新自己的小隐藏表单（固定 action），删除（卸载）走独立的确认表单（?uninstall=1）。
+   自动更新自己的小隐藏表单（固定 action），删除（卸载）走独立的确认表单（?uninstall=1 或 ?section=versions&uninstall=版本号）。
    /admin/plugins/add 是另一个页面：这里按插件 ID 查不到就 404，天然不会把 add 当插件 ID。
    五个标签的内容都渲染出来（非当前的 hidden）：有脚本时点标签就地切换（plugin-install.js），没有脚本时 ?section= 链接照常。
    插件列表与安装页上的「查看详情」「更多详情」用 npui 的 plugin-modal.ts 把 [data-np-modal-content] 这一块搬进 772 宽的详情窗（WordPress 的 thickbox）。 *@
@@ -205,9 +205,9 @@
       {
         <span class="pg-pinfo__note">@T["PluginDetailPage.ItMustBeDeactivatedBeforeItCanBeDeleted"].Value</span>
       }
-      else
+      else if (m.CanUninstallPackages)
       {
-        <a class="pg-pinfo__delete" href="@(SectionUrl(_section) + (SectionUrl(_section).Contains('?') ? "&" : "?") + "uninstall=1")">@T["Common.Delete"].Value</a>
+        <a class="pg-pinfo__delete" href="@UninstallUrl(_section, "1")">@T["Common.Delete"].Value</a>
       }
     </div>
     @if (m.Suspended)
@@ -235,20 +235,24 @@
   <form method="post" action="@ActionsPath">
     <AntiforgeryToken />
     <input type="hidden" name="action" value="@("uninstall:" + Id)" />
-    <input type="hidden" name="returnUrl" value="@AdminPaths.Plugins" />
+    <input type="hidden" name="returnUrl" value="@(_uninstallVersion is null ? AdminPaths.Plugins : SectionUrl("versions"))" />
     <div class="pg-scrim">
-      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["PluginDetailPage.Delete", m.Name].Value" Sub="@m.Id">
+      <NpDialog Id="np-plugin-uninstall" Open Danger Title="@T["PluginDetailPage.Delete", m.Name].Value" Sub="@(_uninstallVersion?.Version ?? m.Id)">
         <ChildContent>
-          @if (m.AvailableVersions.Count > 1)
+          @if (_uninstallVersion is { } version)
           {
-            <NpSelect Id="np-plugin-un-version" Name="version" Label="@T["PluginDetailPage.Version"].Value" Placeholder="@T["PluginDetailPage.AllVersions"].Value" Options="_versionOptions" />
+            <input type="hidden" name="version" value="@version.Version" />
           }
-          <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["PluginDetailPage.DeleteItsDataAsWell"].Value" Help="@T["PluginDetailPage.ItsOwnDocumentStoreSettingsAndActivationStateWillAll"].Value" />
+          else
+          {
+            <p>@T["PluginDetailPage.AllVersions"].Value</p>
+            <NpCheckbox Name="deleteData" SubmitValue="1" Text="@T["PluginDetailPage.DeleteItsDataAsWell"].Value" Help="@T["PluginDetailPage.ItsOwnDocumentStoreSettingsAndActivationStateWillAll"].Value" />
+          }
           <NpCheckbox Name="confirm" SubmitValue="1" Text="@T["PluginDetailPage.IUnderstandThisCannotBeUndone"].Value" Required />
         </ChildContent>
         <Footer>
           <NpButton Href="@SectionUrl(_section)">@T["Common.Cancel"].Value</NpButton>
-          <NpButton Type="submit" Variant="NpVariant.Danger">@T["PluginDetailPage.DeletePlugin"].Value</NpButton>
+          <NpButton Type="submit" Variant="NpVariant.Danger">@(_uninstallVersion is null ? T["PluginDetailPage.DeletePlugin"].Value : T["Common.Delete"].Value)</NpButton>
         </Footer>
       </NpDialog>
     </div>
@@ -294,9 +298,9 @@
 
     private PluginDetailModel? _model;
     private bool _uninstalling;
+    private PluginDetailVersion? _uninstallVersion;
     private bool _disableBlocked;
     private string _section = DefaultSection;
-    private IReadOnlyList<NpOption> _versionOptions = [];
 
     /// <summary>插件 ID（路径段）；<c>add</c> 不是插件 ID，按 404 处理。</summary>
     [Parameter]
@@ -310,7 +314,7 @@
     [SupplyParameterFromQuery(Name = "section")]
     public string? Section { get; set; }
 
-    /// <summary>打开删除（卸载）确认。</summary>
+    /// <summary>打开卸载确认：<c>1</c> 为整个插件，版本号为单个未启用的包。</summary>
     [SupplyParameterFromQuery(Name = "uninstall")]
     public string? Uninstall { get; set; }
 
@@ -364,9 +368,11 @@
         }
 
         _section = Array.Exists(Sections, s => s.Key == Section) ? Section! : DefaultSection;
-        _uninstalling = !_model.IsBuiltIn && !_model.Enabled && Uninstall == "1";
+        _uninstallVersion = _section == "versions" && Uninstall is not null
+            ? _model.Installed.FirstOrDefault(version => CanRemoveVersion(_model, version) && version.Version == Uninstall)
+            : null;
+        _uninstalling = _uninstallVersion is not null || (_model.CanUninstallPackages && !_model.IsBuiltIn && !_model.Enabled && Uninstall == "1");
         _disableBlocked = _model.Enabled && _model.Dependents.Count > 0 && string.Equals(Disable, Id, StringComparison.Ordinal);
-        _versionOptions = [.. _model.AvailableVersions.Select(v => new NpOption(v, v))];
     }
 
     /// <summary>某个标签的地址；看着别的版本时带上 version。</summary>
@@ -385,6 +391,15 @@
 
         return AdminPaths.PluginDetail(Id) + (parts.Count > 0 ? "?" + string.Join('&', parts) : "");
     }
+
+    private string UninstallUrl(string section, string version)
+    {
+        var url = SectionUrl(section);
+        return url + (url.Contains('?') ? "&" : "?") + "uninstall=" + Uri.EscapeDataString(version);
+    }
+
+    private static bool CanRemoveVersion(PluginDetailModel model, PluginDetailVersion version) =>
+        model.CanUninstallPackages && model.Installed.Count > 1 && !version.IsEnabled && version.Version != model.ObservationFrom;
 
     private static string PermissionText(string permission) => KnownPermissions.GetValueOrDefault(permission, permission);
 
@@ -516,7 +531,13 @@
               @foreach (var version in model.Installed)
               {
                 <tr>
-                  <td>@version.Version@(version.IsEnabled ? T["Plugins.ActiveAnnotation"].Value : "")</td>
+                  <td>
+                    @version.Version@(version.IsEnabled ? T["Plugins.ActiveAnnotation"].Value : "")
+                    @if (CanRemoveVersion(model, version))
+                    {
+                      <div class="np-row-actions is-visible"><span><a class="is-danger" href="@UninstallUrl("versions", version.Version)" aria-label="@T["Plugins.DeleteVersion", model.Name, version.Version].Value">@T["Common.Delete"].Value</a></span></div>
+                    }
+                  </td>
                   <td><time datetime="@version.InstalledAt.ToString("O")" title="@Clock.Full(version.InstalledAt)">@Clock.Brief(version.InstalledAt)</time></td>
                   <td>@version.Source</td>
                   <td><code title="@version.Sha256">@Short(version.Sha256)</code></td>

@@ -233,7 +233,7 @@
   <div class="pg-scrim">
     @if (outcome.Succeeded)
     {
-      <NpDialog Id="np-install-done" Open Tone="NpTone.Success" Icon="success" Size="NpDialog.DialogSize.Lg" Title="@T["PluginInstallPage.Installed", packageId].Value" Sub="@(outcome.Replaced ? T["PluginInstallPage.ReplacedWithTheSameVersion"].Value : null)">
+      <NpDialog Id="np-install-done" Open Tone="NpTone.Success" Icon="success" Size="NpDialog.DialogSize.Lg" Title="@T["PluginInstallPage.Installed", packageId].Value" Sub="@(outcome.Replaced ? T["PluginInstallPage.ReplacedExistingPlugin"].Value : null)">
         <ChildContent>
           <NpDescriptions>
             <NpDescription Term="@T["PluginsPanel.Plugins"].Value"><span class="np-mono">@packageId</span> <span class="np-num">@outcome.Version</span></NpDescription>

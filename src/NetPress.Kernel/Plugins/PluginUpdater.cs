@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
+using NetPress.Plugins;
 using NetPress.Shells;
 using NuGet.Versioning;
 
@@ -76,14 +77,21 @@ public interface IPluginUpdater
 }
 
 /// <summary><see cref="IPluginUpdater"/> 的实现（宿主单例）。</summary>
-public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog catalog, ShellHost shells, IPluginStateStore states, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginUpdater> logger, IShellDescriptorStore? descriptors = null) : IPluginUpdater, IDisposable
+public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog catalog, ShellHost shells, IPluginStateStore states, IOptions<PluginOptions> options, TimeProvider time, ILogger<PluginUpdater> logger, IShellDescriptorStore? descriptors = null, IDistributedLock? packageLock = null) : IPluginUpdater, IDisposable
 {
     private readonly ConcurrentDictionary<string, PluginUpdateInfo> _available = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PluginUpdateObservation> _observations = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _switching = new(1, 1);
 
     /// <inheritdoc />
-    public IReadOnlyList<PluginUpdateInfo> Available => [.. _available.Values.OrderBy(static u => u.Id, StringComparer.Ordinal)];
+    public IReadOnlyList<PluginUpdateInfo> Available
+    {
+        get
+        {
+            var current = VersionsInUse();
+            return [.. _available.Values.Where(u => current.GetValueOrDefault(u.Id) == u.Current).OrderBy(static u => u.Id, StringComparer.Ordinal)];
+        }
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<PluginUpdateObservation> Observations
@@ -160,7 +168,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         }
 
         // 包 ID 以已安装记录为准（SDK 打的包两者相同；手工打的可能不同）
-        var install = await installer.InstallAsync(PackageIdOf(pluginId, current.Version), version, new PluginInstallOptions(), cancellationToken);
+        var install = await installer.InstallAsync(PackageIdOf(pluginId, current.Version), version, new PluginInstallOptions { KeepPreviousVersions = true }, cancellationToken);
         if (!install.Succeeded || install.Version is null)
         {
             return new PluginUpdateResult(false, install.Findings.Count > 0 ? install.Findings[^1].Message : $"没有装上 {pluginId} 的新版本", current.Version, Code: "install-failed");
@@ -204,7 +212,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
         }
 
         var state = (await states.LoadAsync(cancellationToken)).GetValueOrDefault(pluginId);
-        var previous = _observations.GetValueOrDefault(pluginId)?.From ?? state?.PreviousVersion;
+        var previous = FindObservation(pluginId)?.From ?? state?.PreviousVersion;
         if (previous is null)
         {
             return new PluginUpdateResult(false, $"插件 {pluginId} 没有记录上一版本，没法回滚", current.Version, Code: "no-previous");
@@ -257,10 +265,16 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     /// <summary>把站点描述里的版本换掉并重建 Shell（<see cref="ShellSwitch"/>）；构建失败则描述不动（旧 Shell 照常服务），保存冲突则这次切换不算数（码 <c>conflict</c>）。</summary>
     private async Task<PluginUpdateResult> SwitchAsync(string pluginId, SemanticVersion from, SemanticVersion to, CancellationToken cancellationToken)
     {
+        await using var packageMutation = packageLock is null ? null : await packageLock.AcquireAsync(PluginInstaller.LockPrefix + pluginId, cancellationToken);
         await _switching.WaitAsync(cancellationToken);
         try
         {
             var descriptor = shells.Current.Descriptor;
+            if (descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version != from)
+            {
+                return new PluginUpdateResult(false, "站点已切换该插件，请按当前版本重试", Code: "superseded");
+            }
+
             var plugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, to) : p).ToList();
             var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
             var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
@@ -283,11 +297,18 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     private void Expire()
     {
         var now = time.GetUtcNow();
-        foreach (var expired in _observations.Values.Where(o => o.Until <= now).ToList())
+        var current = VersionsInUse();
+        foreach (var (id, observation) in _observations)
         {
-            _observations.TryRemove(expired.Id, out _);
+            if (observation.Until <= now || current.GetValueOrDefault(id) != observation.To)
+            {
+                _observations.TryRemove(new KeyValuePair<string, PluginUpdateObservation>(id, observation));
+            }
         }
     }
+
+    private Dictionary<string, SemanticVersion> VersionsInUse() =>
+        (shells.IsReady ? shells.Current.Descriptor.Plugins : []).ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
 }
 
 /// <summary>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
@@ -126,6 +127,9 @@ public sealed record PluginDetailModel
     /// <summary>已安装的各版本（装了不等于启用）。</summary>
     public IReadOnlyList<PluginDetailVersion> Installed { get; init; } = [];
 
+    /// <summary>当前部署允许卸载该插件的包。</summary>
+    public bool CanUninstallPackages { get; init; }
+
     /// <summary>插件目录里能切换查看的各版本（给头部的版本选择器）。</summary>
     public IReadOnlyList<string> AvailableVersions { get; init; } = [];
 }
@@ -135,7 +139,7 @@ public sealed record PluginDetailModel
 /// <see cref="IPluginUpdater"/>（可用更新 / 观察期）、<see cref="IPluginInstaller"/>（已安装版本表）与站点描述（是否启用、依赖它的插件）。
 /// 请求作用域；不碰站点描述与插件状态（只读，写操作都走 <c>POST /admin/_actions/plugins</c>）。
 /// </summary>
-public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, IPluginInstaller installer, ShellBuildContext context)
+public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, IPluginInstaller installer, ShellBuildContext context, IOptions<PluginOptions> options)
 {
     /// <summary>加载详情；<paramref name="version"/> 给了且是已安装的版本就按它显示清单，否则按启用的版本，都没有就取目录给出的第一个。</summary>
     /// <param name="id">插件 ID。</param>
@@ -166,6 +170,7 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
         var state = all.GetValueOrDefault(id);
         var update = updater.Available.FirstOrDefault(u => u.Id == id);
         var observation = updater.FindObservation(id);
+        var previous = observation?.From ?? state?.PreviousVersion;
         var installed = installer.Installed().Where(p => p.Id == id).OrderByDescending(static p => p.InstalledAt).ToList();
 
         return new PluginDetailModel
@@ -186,7 +191,7 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
             UpdateCheckedAt = update?.CheckedAt,
             ObservationUntil = observation?.Until,
             ObservationFrom = observation?.From.ToNormalizedString(),
-            RollbackTarget = observation?.From.ToNormalizedString() ?? state?.PreviousVersion?.ToNormalizedString(),
+            RollbackTarget = isEnabled && previous is not null && previous != enabledRef.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
             Authors = manifest.Authors,
             License = manifest.License,
             Homepage = manifest.Homepage,
@@ -202,6 +207,7 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
             Replaces = manifest.Replaces,
             Permissions = manifest.Permissions,
             Installed = [.. installed.Select(p => new PluginDetailVersion(p.Version, p.InstalledAt, p.Source, p.Sha256, p.Signer, isEnabled && p.Version == enabledVersion))],
+            CanUninstallPackages = options.Value.AllowRuntimeInstall && installed.Count > 0,
             AvailableVersions = [.. candidates.Select(static c => c.Version.ToNormalizedString()).Distinct(StringComparer.Ordinal)],
         };
     }

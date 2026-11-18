@@ -1,3 +1,15 @@
+# Redirection 导入控件与插件覆盖安装 · 2026-11-18
+
+- 本批完成导入控件、插件列表与安装语义三项。导入页使用 NetPress 的拖放区、文件选择按钮和焦点样式。中英各验 1440、390、320 像素。Playwright 10 项通过，文件选择器和预览用真实浏览器及 HTTP。取消、拖放、剪贴板和读取失败用模拟输入。
+- 插件列表按 ID 计数。上传、源、地址和 CLI 的安装共用内核覆盖流程。已启用时构建候选 Shell 并执行迁移，成功切换后清理旧包。候选失败会恢复原目录。设置与业务数据保留。检查更新的入口继续保留回滚包，可在详情的版本表查看。
+- WordPress 的更新完成与覆盖事件已按官方文档核实。插件可在 `plugins_loaded` 按库版本执行 `dbDelta`。NetPress 沿用 `AddPluginDbContext` 自动迁移和发布后的 `OnUpgradedAsync`。隔离站从 .759 的旧表结构上传 .762 后，新增迁移回填成功，规则不变，原重定向仍返回 302。
+- 试用站仍使用 [5518 导入页](http://127.0.0.1:5518/admin/redirection/import)，`netpress.redirection` 当前为 `1.0.0-preview.0.762`。后台和安装目录各核对一条，设置快捷入口可达。CLI 直接覆盖并保持启用。升级前后 15 张业务与配置表一致，统计字段排除。继续使用原 SQLite 数据和上传目录。
+- Release 全解决方案构建零警告。Debug、Release 各 928 通过、62 条按条件跳过、0 失败，作用域格式检查通过。首轮 MySQL 并行回归遇到 EF 全局迁移锁，处理本批测试连接后以关闭测试连接池的配置重跑受影响套件。Release 汇总保留首轮正常通过的六个项目和重跑的两个项目。
+- 主会话负责覆盖契约、框架实现、接线、门禁和部署。独立导入控件与浏览器验收由 GPT-6.2 Sol 中档子代理完成，WordPress 生命周期核对由同模型低档子代理完成。一起验收时沿用同一个隔离站和已有 NetPress 上传控件。
+- 证据和当前宿主位于外置目录 `redirection-evidence/import-and-list`，入口分别为 `ui/results.json`、`overwrite-results.json`、`live-site-results.json`、`test-summary.json`。5518 使用 `release-runtime` 下的宿主，PID 见 `/lab/accept-host.pid`，站点备份在 `backup-5518`。5520 和临时库已清理。部署使用当前框架工作区，仅提交本批增量。
+
+---
+
 # Redirection 剩余差异补齐与验收 · 2026-11-18
 
 - 用户要求：列清与 WordPress 原版 Redirection 的剩余功能/UI 差异和跳过原因，继续补齐可实现项。对照本地 WordPress 7.1.3 / Redirection 5.10.1，先完成九页、引导/生命周期、运行时/文件传输集中审计及 22 组纯函数差分，再冻结 R-22—R-29；现均已验收。完整台账 [redirection-port.html](redirection-port.html)，其中 19 类保留差异单列，不宣称一比一。

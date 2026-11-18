@@ -375,7 +375,7 @@ public static class AdminEndpoints
                 ObjectType = AuditObjectTypes.Plugin,
                 ObjectId = installedId,
                 ObjectTitle = installedId,
-                Summary = translator["Admin.InstalledPluginPackage", installedId, version, result.Replaced ? translator["Admin.OverwroteTheSameVersion"] : ""],
+                Summary = translator["Admin.InstalledPluginPackage", installedId, version, result.Replaced ? translator["Admin.OverwroteInstalledPlugin"] : ""],
                 Details = PackageAudit.Details(("version", version), ("sha256", result.Sha256), ("replaced", result.Replaced ? "true" : null)),
             });
         }
@@ -393,6 +393,11 @@ public static class AdminEndpoints
             }
 
             return Results.Json(response, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+
+        if (result.Switched?.Descriptor is { } switched)
+        {
+            return Results.Ok(response with { Descriptor = Describe(switched) });
         }
 
         if (!enable)

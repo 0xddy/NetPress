@@ -547,7 +547,8 @@ public sealed class CliTests : IDisposable
 
             var again = await RunAsync("plugin", "install", SamplePackageId);
             Assert.Equal(0, again.ExitCode);
-            Assert.Contains("（覆盖了同版本）", again.Output, StringComparison.Ordinal);
+            Assert.Contains("（覆盖了已有插件）", again.Output, StringComparison.Ordinal);
+            Assert.Contains("继续保持启用", again.Output, StringComparison.Ordinal);
 
             var unknown = await RunAsync("plugin", "install", "Acme.Missing");
             Assert.Equal(1, unknown.ExitCode);

@@ -61,7 +61,7 @@ public sealed class PluginInstallOutcome
     /// <summary>审计发现（成功时也可能有警告）。</summary>
     public IReadOnlyList<PluginAuditFinding> Findings { get; init; } = [];
 
-    /// <summary>覆盖了同版本原来装着的包。</summary>
+    /// <summary>覆盖了同 ID 已安装的插件。</summary>
     public bool Replaced { get; init; }
 
     /// <summary>不可变部署模式：没有安装，页面出 403。</summary>
@@ -303,7 +303,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
             await audit.WriteAsync(PluginAudit.Installed(installedId, result.Version?.ToNormalizedString(), source, result.Sha256), CancellationToken.None);
         }
 
-        var enabled = input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null;
+        var enabled = result.Switched ?? (input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null);
         return new PluginInstallOutcome
         {
             Succeeded = true,

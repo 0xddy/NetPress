@@ -98,6 +98,9 @@ public sealed class PackageExtractOptions
 
     /// <summary>给了就在换上之前往暂存目录里写包副本（<c>package.nupkg</c>）与 <c>install.json</c>，换上的目录一出现就是完整的。</summary>
     public InstalledPackageInfo? Metadata { get; init; }
+
+    /// <summary>目标目录就绪后验证并提交。返回失败或抛异常时把上一份目录放回。</summary>
+    internal Func<Task<PluginAuditFinding?>>? Apply { get; init; }
 }
 
 /// <summary>解包结果。</summary>
@@ -964,6 +967,27 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
             }
 
             staging = null;
+            if (extract.Apply is { } apply)
+            {
+                var applied = false;
+                try
+                {
+                    if (await apply() is { } error)
+                    {
+                        return new PackageExtractResult(false, target, false, 0, error);
+                    }
+
+                    applied = true;
+                }
+                finally
+                {
+                    if (!applied)
+                    {
+                        RestoreDirectory(target, old);
+                    }
+                }
+            }
+
             if (old is not null)
             {
                 TryDeleteDirectory(old);
@@ -979,6 +1003,19 @@ public sealed class PackagePipeline(IOptions<PluginOptions> options, ILogger<Pac
                 TryDeleteDirectory(staging);
             }
         }
+    }
+
+    /// <summary>丢弃未提交的包，把解包前的版本目录恢复到正式路径。</summary>
+    private void RestoreDirectory(string target, string? old)
+    {
+        var rejected = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.rejected-{Guid.NewGuid():N}");
+        Directory.Move(target, rejected);
+        if (old is not null)
+        {
+            Directory.Move(old, target);
+        }
+
+        TryDeleteDirectory(rejected);
     }
 
     /// <summary>往解包目录里写包副本（<c>package.nupkg</c>）与安装元数据（<c>install.json</c>）。</summary>

@@ -915,10 +915,10 @@ msgstr "{0}；{1}"
 msgid "Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"
 msgstr "管理员手动停用并标记"
 
-#. （覆盖了同版本）
+#. （覆盖了已有插件）
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:373
-msgid "Admin.OverwroteTheSameVersion"
-msgstr "（覆盖了同版本）"
+msgid "Admin.OverwroteInstalledPlugin"
+msgstr "（覆盖了已有插件）"
 
 #. 插件 {0} 没有激活记录（没启用过就没有），不能设自动更新
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:149
@@ -13438,10 +13438,10 @@ msgstr "插件可以扩展 NetPress 的功能。可以在这里从插件源安�
 msgid "PluginInstallPage.PluginsFoundD"
 msgstr "找到的插件数：%d"
 
-#. 替换了同版本。
+#. 已覆盖已有插件。
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:236
-msgid "PluginInstallPage.ReplacedWithTheSameVersion"
-msgstr "替换了同版本。"
+msgid "PluginInstallPage.ReplacedExistingPlugin"
+msgstr "已覆盖已有插件。"
 
 #. 搜索插件
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:111
@@ -13846,16 +13846,6 @@ msgstr "插件目录里有 {0} 个条目没能加载。"
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:425
 msgid "PluginsPage.FailedTooManyTimesAndWasPausedAutomaticallyClickResume"
 msgstr "{0} 出错太多，已自动暂停{1}{2}。修好后点「恢复」。"
-
-#. 未启用的版本
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:368
-msgid "PluginsPage.InactiveVersions"
-msgstr "未启用的版本"
-
-#. 它还在启用中，先停用再删除。
-#: src/NetPress.Admin/Components/Pages/PluginsPage.razor:190
-msgid "PluginsPage.ItIsStillActiveDeactivateItBeforeDeletingIt"
-msgstr "它还在启用中，先停用再删除。"
 
 #. 。
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:432

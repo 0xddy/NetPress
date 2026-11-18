@@ -699,9 +699,9 @@ msgstr "不执行动作（忽略）"
 msgid "Download"
 msgstr "下载"
 
-#: wwwroot/admin/transfer.js:64
-msgid "Drop a file here or choose one from your device."
-msgstr "将文件拖到此处，或从设备中选择文件。"
+#: wwwroot/admin/transfer.js:11
+msgid "Drop a file here"
+msgstr "将文件拖到此处"
 
 #: wwwroot/admin/tables.js:179 wwwroot/admin/tables.js:228
 msgid "Duplicate"
@@ -1507,9 +1507,9 @@ msgstr "RSS 订阅链接"
 msgid "RSS token rotated."
 msgstr "已轮换 RSS 令牌。"
 
-#: wwwroot/admin/transfer.js:41
-msgid "Reading file…"
-msgstr "正在读取文件…"
+#: wwwroot/admin/transfer.js:120
+msgid "Reading {0}…"
+msgstr "正在读取 {0}…"
 
 #: wwwroot/admin/tables.js:102
 msgid "Redirect added."
@@ -2542,6 +2542,10 @@ msgstr "选择 NetPress 分组"
 #: RedirectionStore.cs:545
 msgid "Choose a valid last access filter."
 msgstr "请选择有效的最后访问时间筛选条件。"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Choose file"
+msgstr "选择文件"
 
 #: RedirectionStore.cs:334
 msgid "Choose logs with a valid IP address."

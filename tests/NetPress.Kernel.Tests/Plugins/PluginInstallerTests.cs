@@ -75,6 +75,16 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
 
             Assert.True(again.Succeeded, Why(again));
             Assert.True(again.Replaced, "同一版本重复安装应当覆盖");
+
+            // 强制越过审计仍要构建候选。候选失败后，同版本原目录和当前运行时都要恢复。
+            var running = site.ShellHost.Current;
+            var broken = TestPackages.Build(Manifest("\"dependencies\": { \"netpress.missing\": \"*\" }"));
+            var rejected = await InstallAsync(installer, broken, new PluginInstallOptions { Force = true });
+            Assert.False(rejected.Succeeded);
+            Assert.Contains(rejected.Errors, static f => f.Code == "activation");
+            Assert.Same(running, site.ShellHost.Current);
+            Assert.Equal(TestPackages.Sha256(package), Assert.Single(installer.Installed()).Sha256);
+            Assert.Equal(package, await File.ReadAllBytesAsync(Path.Combine(directory, "package.nupkg"), Ct));
         }
         finally
         {

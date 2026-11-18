@@ -5,7 +5,11 @@ export function importPage(app) {
   const form = node("form", { class: "rd-stack" });
   const errors = statusHost();
   const fileStatus = statusHost();
-  const file = input("file", "", { type: "file", accept: ".json,.csv,.htaccess,.conf,.txt,_redirects", "aria-label": t("Import file") });
+  fileStatus.classList.add("rd-import-file-status");
+  const file = input("file", "", { class: "np-sr np-dropzone__input", type: "file", accept: ".json,.csv,.htaccess,.conf,.txt,_redirects" });
+  const dropzone = node("div", { class: "np-dropzone rd-import-dropzone" },
+    node("p", { class: "np-dropzone__title" }, t("Drop a file here")), file,
+    node("label", { class: "np-btn", htmlFor: file.id }, t("Choose file")));
   const content = textarea("content", "", { rows: 10, class: "np-textarea rd-code", placeholder: t("Paste redirects or a Redirection export here"), required: true });
   const format = select("format", "json", formatOptions().filter(([id]) => id !== "nginx"));
   const group = select("groupId", 0, [[0, t("Use groups in file")], ...groupOptions(app)], { required: true });
@@ -23,8 +27,8 @@ export function importPage(app) {
   const approval = check("reviewed", t("I reviewed the preview and warnings and want to import this data."), false, { required: true });
   const importButton = button(t("Import"), undefined, "primary", { type: "submit", disabled: true });
   const previewButton = button(t("Preview import"), undefined, "", { type: "submit", disabled: true });
-  const clearFile = button(t("Clear file"), () => clearSource(), "", { disabled: true });
-  const clearPaste = button(t("Clear pasted content"), () => clearSource(), "", { disabled: true });
+  const clearFile = button(t("Clear file"), () => clearSource(file), "", { hidden: true });
+  const clearPaste = button(t("Clear pasted content"), () => clearSource(content), "", { disabled: true });
   const commitForm = node("form", { class: "rd-stack", hidden: true }, previewHost, approval, commitErrors, importButton);
   const selectedSections = () => format.value === "json" ? sections.filter((item) => !item.hidden && item.control.checked).map((item) => item.control.value) : format.value === "csv" ? [csvSection.value] : ["redirects"];
   const currentRequest = () => ({
@@ -35,7 +39,7 @@ export function importPage(app) {
   const canImport = () => !pendingSource && !committed && previewRequest !== null && approval.control.checked && previewSignature === JSON.stringify(currentRequest());
   const syncSource = () => {
     previewButton.disabled = Boolean(form.dataset.busy) || !canPreview();
-    clearFile.disabled = source !== "file";
+    clearFile.hidden = source !== "file";
     clearPaste.disabled = source !== "paste" || (!content.value && !pendingSource);
   };
   const syncGroups = (reset = false) => {
@@ -55,10 +59,10 @@ export function importPage(app) {
     duplicateMatchField.hidden = duplicates.value === "new";
   };
   /** 文件和粘贴共用一个来源版本；切换或清除后，旧的异步读取不能覆盖新内容。 */
-  function clearSource() {
-    reading++; pendingSource = false; source = ""; file.value = ""; content.value = "";
+  function clearSource(focusTarget) {
+    reading++; pendingSource = false; source = ""; content.value = "";
     fileStatus.replaceChildren(); errors.replaceChildren(); commitErrors.replaceChildren(); previewHost.replaceChildren();
-    invalidate(); content.focus();
+    invalidate(); focusTarget.focus();
   }
   const inferFormat = (name, text) => {
     if (/\.json$/i.test(name) || /^[\s\uFEFF]*[\[{]/.test(text)) return "json";
@@ -111,21 +115,39 @@ export function importPage(app) {
   const readFile = async (selectedFile) => {
     if (!selectedFile) return;
     const current = ++reading;
+    file.value = "";
     pendingSource = true; source = "file"; content.value = ""; errors.replaceChildren();
-    fileStatus.replaceChildren(notice(t("Reading file…"))); invalidate();
+    fileStatus.replaceChildren(notice(t("Reading {0}…", selectedFile.name))); invalidate();
     try {
       const text = await selectedFile.text();
       if (app.disposed || current !== reading) return;
       pendingSource = false; content.value = text; detectSource(selectedFile.name); invalidate();
       fileStatus.replaceChildren(notice(t("Loaded {0} ({1} bytes).", selectedFile.name, selectedFile.size), "success"));
-    } catch (error) { if (!app.disposed && current === reading) { pendingSource = false; syncSource(); showError(fileStatus, error, () => void readFile(selectedFile)); } }
+    } catch (error) {
+      if (app.disposed || current !== reading) return;
+      pendingSource = false; syncSource();
+      showError(fileStatus, error, () => { file.focus(); void readFile(selectedFile); });
+      fileStatus.prepend(node("strong", {}, selectedFile.name));
+    }
   };
-  file.addEventListener("change", () => { if (file.files?.[0]) void readFile(file.files[0]); else clearSource(); });
-  root.addEventListener("dragover", (event) => { if (event.dataTransfer?.types.includes("Files")) { event.preventDefault(); root.classList.add("rd-drop-active"); } });
-  root.addEventListener("dragleave", (event) => { if (!root.contains(event.relatedTarget)) root.classList.remove("rd-drop-active"); });
-  root.addEventListener("drop", (event) => { event.preventDefault(); root.classList.remove("rd-drop-active"); if (event.dataTransfer?.files.length) { file.value = ""; void readFile(event.dataTransfer.files[0]); } });
+  file.addEventListener("change", () => void readFile(file.files?.[0]));
+  root.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    dropzone.classList.add("is-over");
+  });
+  root.addEventListener("dragleave", (event) => {
+    if (!root.contains(event.relatedTarget)) dropzone.classList.remove("is-over");
+  });
+  root.addEventListener("drop", (event) => {
+    dropzone.classList.remove("is-over");
+    const droppedFile = event.dataTransfer?.files[0];
+    if (!droppedFile) return;
+    event.preventDefault();
+    void readFile(droppedFile);
+  });
   form.addEventListener("input", (event) => {
-    if (event.target === content) { reading++; pendingSource = false; source = content.value ? "paste" : ""; file.value = ""; fileStatus.replaceChildren(); detectSource(); }
+    if (event.target === content) { reading++; pendingSource = false; source = content.value ? "paste" : ""; fileStatus.replaceChildren(); detectSource(); }
     invalidate();
   });
   form.addEventListener("change", invalidate);
@@ -134,7 +156,7 @@ export function importPage(app) {
   approval.control.addEventListener("change", () => { importButton.disabled = Boolean(commitForm.dataset.busy) || !canImport(); });
   const paste = button(t("Paste from clipboard"), async () => {
     const current = ++reading;
-    pendingSource = true; source = "paste"; file.value = ""; fileStatus.replaceChildren(); invalidate();
+    pendingSource = true; source = "paste"; fileStatus.replaceChildren(); invalidate();
     try {
       if (!navigator.clipboard?.readText) throw new Error(t("Paste into the text area with your keyboard."));
       const text = await navigator.clipboard.readText();
@@ -145,7 +167,7 @@ export function importPage(app) {
   form.append(help(t("Import from a file or paste exported data. You can also drop a file onto this page.")),
     notice(t("CSV redirects use source URL and target URL, optionally followed by regex and HTTP code. Use JSON for complete data and settings.")),
     node("div", { class: "rd-transfer-sources" },
-      card(t("Import file"), help(t("Supported formats: CSV, JSON, .htaccess and _redirects.")), file, fileStatus, help(t("Drop a file here or choose one from your device.")), clearFile),
+      card(t("Import file"), help(t("Supported formats: CSV, JSON, .htaccess and _redirects.")), dropzone, fileStatus, clearFile),
       card(t("Copy and paste"), field(t("Import content"), content), row(paste, clearPaste))),
     sourceInfo, heading(t("Import options")), node("div", { class: "rd-filter-grid rd-import-options" }, field(t("Format"), format), field(t("Destination group"), group), field(t("Duplicate handling"), duplicates), duplicateMatchField),
     sectionFields, csvField, errors, previewButton);
