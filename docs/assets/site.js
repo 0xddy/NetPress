@@ -50,6 +50,7 @@
       { href: "plan/46-page-parity-audit.html", num: "46", title: "后台侧边导航逐页对照" },
       { href: "plan/47-twentytwentyfive.html", num: "47", title: "Twenty Twenty-Five 默认主题移植" },
       { href: "plan/total-cache-port.html", num: "", title: "Total Cache 独立插件开发计划" },
+      { href: "plan/total-cache-reference.html", num: "", title: "Total Cache 2.11.0 参考站核对" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },
