@@ -718,7 +718,7 @@ msgstr ""
 msgid "Actions.ViewPreview"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:120
+#: src/NetPress.Api/ApiSupport.cs:123
 msgid "Admin.ActivationFailed"
 msgstr ""
 
@@ -1277,11 +1277,11 @@ msgstr ""
 msgid "Api.YouDoNotHavePermissionOrYourSessionHasExpired"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:494
+#: src/NetPress.Api/ApiSupport.cs:542
 msgid "ApiSupport.TheRequestBodyIsNotValidJSON"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:70
+#: src/NetPress.Api/ApiSupport.cs:73
 msgid "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent"
 msgstr ""
 
@@ -9009,18 +9009,18 @@ msgstr ""
 msgid "EmbedResolver.YouTubeVideo"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:56
-#: src/NetPress.Api/ApiSupport.cs:60
-#: src/NetPress.Api/ApiSupport.cs:73
-#: src/NetPress.Api/ApiSupport.cs:77
-#: src/NetPress.Api/ApiSupport.cs:87
+#: src/NetPress.Api/ApiSupport.cs:59
+#: src/NetPress.Api/ApiSupport.cs:63
+#: src/NetPress.Api/ApiSupport.cs:76
+#: src/NetPress.Api/ApiSupport.cs:80
+#: src/NetPress.Api/ApiSupport.cs:90
 msgid "Errors.BadRequest"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:444
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:461
-#: src/NetPress.Api/ApiSupport.cs:67
-#: src/NetPress.Api/ApiSupport.cs:84
+#: src/NetPress.Api/ApiSupport.cs:70
+#: src/NetPress.Api/ApiSupport.cs:87
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:216
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:218
 msgid "Errors.Conflict"
@@ -9030,18 +9030,18 @@ msgstr ""
 msgid "Errors.InstallFailedWithReason"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:64
-#: src/NetPress.Api/ApiSupport.cs:81
+#: src/NetPress.Api/ApiSupport.cs:67
+#: src/NetPress.Api/ApiSupport.cs:84
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:215
 msgid "Errors.NotFound"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:70
+#: src/NetPress.Api/ApiSupport.cs:73
 msgid "Errors.PreconditionFailed"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:93
-#: src/NetPress.Api/ApiSupport.cs:101
+#: src/NetPress.Api/ApiSupport.cs:96
+#: src/NetPress.Api/ApiSupport.cs:104
 msgid "Errors.Rejected"
 msgstr ""
 
@@ -19831,7 +19831,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:228
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:425
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:450
-#: src/NetPress.Api/ApiSupport.cs:93
+#: src/NetPress.Api/ApiSupport.cs:96
 msgid "Punctuation.Semicolon"
 msgstr ""
 
