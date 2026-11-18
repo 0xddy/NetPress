@@ -29,6 +29,7 @@
       { href: "design/18-blocks-editor.html", num: "18", title: "区块与编辑器" },
       { href: "design/19-admin-api.html", num: "19", title: "后台、API 与权限" },
       { href: "design/20-crosscutting.html", num: "20", title: "横切关注点" },
+      { href: "design/21-object-cache.html", num: "21", title: "对象缓存" },
     ]},
     { group: "三、实施", items: [
       { href: "plan/30-roadmap.html", num: "30", title: "分步路线图" },

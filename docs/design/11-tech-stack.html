@@ -25,7 +25,7 @@
   <tr><td>后台 UI</td><td>Blazor（静态 SSR + 交互式服务端）</td><td>插件程序集直接带后台组件 <span class="tag change">组件库待定</span></td></tr>
   <tr><td>区块编辑器</td><td>TypeScript + React + Vite</td><td>富文本编辑生态在 JS 侧 <span class="tag change">编辑内核待定</span></td></tr>
   <tr><td>插件加载</td><td><code>AssemblyLoadContext</code> + nupkg 包格式 + NuGet 客户端库</td><td>私有依赖隔离；复用 NuGet 的打包、版本、源协议</td></tr>
-  <tr><td>缓存</td><td>HybridCache（L1 内存 + 可选 L2 Redis）+ 输出缓存</td><td>官方、两级、标签失效</td></tr>
+  <tr><td>缓存</td><td>Shell 内对象缓存与匿名输出缓存。<a href="21-object-cache.html">分组对象缓存设计</a>采用 HybridCache 和可选 Redis。</td><td>类型化分组、依赖标签、事务版本</td></tr>
   <tr><td>后台任务</td><td>自研数据库任务队列 + <code>BackgroundService</code></td><td>需要插件作用域、SQLite 单机可用</td></tr>
   <tr><td>图像</td><td>NetVips</td><td>快、省内存、许可友好</td></tr>
   <tr><td>HTML 处理</td><td>AngleSharp + HtmlSanitizer；Markdig</td><td>解析、清洗、Markdown</td></tr>
@@ -102,7 +102,7 @@
 
 <h2>缓存与任务</h2>
 <ul>
-  <li><strong>HybridCache</strong>：L1 进程内存 + 可选 L2（Redis），防缓存击穿，按标签失效（<code>RemoveByTagAsync</code>）。对象缓存、查询缓存、片段缓存都走它。</li>
+  <li><strong>对象缓存。</strong> 已有 <code>IObjectCache</code> 提供 Shell 内读穿和标签失效。分组设计用 HybridCache 合并同进程的加载，以 <code>IDistributedCache</code> 接入可选 Redis。各数据组在迁入前验证依赖覆盖和跨节点读写。<a href="21-object-cache.html">对象缓存设计</a></li>
   <li><strong>输出缓存中间件</strong>：整页缓存，按标签失效，多实例时可用 Redis 存储。</li>
   <li><strong>任务队列</strong>：候选 Quartz.NET（Apache-2.0，偏重定时）、Hangfire（核心 LGPL，高级功能收费）、Coravel（MIT，轻量）。结论是自研一个小而专的持久化队列（任务表 + 租约 + 重试 + Cron 表达式解析用 Cronos），理由：任务处理器要属于插件、随 Shell 生灭，要感知租户，SQLite 单进程也要能跑。接口留好，需要时可由插件换成 Quartz / Hangfire。</li>
 </ul>

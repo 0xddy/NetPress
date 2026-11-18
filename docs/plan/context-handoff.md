@@ -1,3 +1,12 @@
+# Redirection SDK 依赖与对象缓存设计 · 2026-11-18
+
+- 独立修复分支为 `codex/redirection-sdk-fix`，提交 `bad932e` 和 `394f17d`。现有 REST 过滤器接入通用异常映射，拒绝非法映射并保留字段及请求编号。通用内容事务参与者与内容、术语计数及任务共同提交，事务回滚时可在同一作用域重试。架构测试同步登记解决方案中已有的三个示例插件。
+- `codex/total-cache` 的产品提交 `5f8ed1f` 从独立 Git 检出完成整库验证。前端 lint、类型和构建通过。Debug 和 Release 构建均为零警告，测试各通过 927 项、按条件跳过 62 项、失败 0 项。Redirection 每个配置运行 15 个场景，覆盖 SQLite、MySQL 和 PostgreSQL。整库打出并核验 44 个 `1.0.0-preview.0.772` NuGet 包，插件和主题模板门禁通过。
+- 使用校验过的 CLI 包安装两个插件并启动同版本发布宿主。17 步 HTTP 验收通过。包括 401 请求编号、规则字段错误 400、设置冲突 409、磁盘缓存命中、改名后旧地址返回 301 与自动生成的规则。夹具使用可确定复用的独立主题模板。日志、TRX、包和 SHA-256 清单位于 `/Volumes/NetPress-TotalCache/redirection-sdk-evidence/verified-solution`。
+- GPT-6.2 Astra（极高）完成 C# 后端和一致性评审。[对象缓存设计](../design/21-object-cache.html) 推荐 HybridCache、具名 `IDistributedCache`、公开 DTO 和基于主库事务版本的失效。.NET 探针用两个独立 DI 容器及真实 Redis 验证七项库行为。对象缓存交付至设计和验收计划阶段，下一产品批次从通用 SDK 分组及单个公开投影试点开始。
+
+---
+
 # 站点 SEO 插件 · Yoast SEO 免费版 28.9 · 2026-11-18
 
 - 用户要求对照 Yoast SEO 免费版的业务、操作与界面，沿用 NetPress 标准组件，完成视觉和源码复核。范围、源码入口、跳过原因与验收详见 [站点 SEO 对照台账](seo-tools-port.md)。

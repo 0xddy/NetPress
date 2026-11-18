@@ -18,7 +18,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>层</th><th>实现</th><th>存什么</th><th>失效</th></tr>
   <tr><td>请求内</td><td>请求作用域字典</td><td>同一请求里重复读取的对象、权限判断</td><td>请求结束</td></tr>
-  <tr><td>对象缓存</td><td><code>IObjectCache</code>：每个 Shell 一份的进程内实现（阶段 3 第 5 周，随 Shell 丢弃）；分布式 L2（HybridCache / Redis）随多节点部署加入，接口不变</td><td>查询结果、术语解析（已做）；内容、术语、菜单、渲染好的区块、设置（随各自功能）</td><td>标签</td></tr>
+  <tr><td>对象缓存</td><td><code>IObjectCache</code> 每个 Shell 一份，随 Shell 回收。<a href="21-object-cache.html">分组对象缓存设计</a>为共享投影增加可选 Redis。</td><td>查询、术语解析和可重建的对象</td><td>本地标签。共享组使用版本键。</td></tr>
   <tr><td>整页缓存</td><td>ASP.NET Core 输出缓存（可选 Redis 存储）</td><td>匿名访客看到的完整 HTML</td><td>标签</td></tr>
   <tr><td>边缘缓存</td><td>CDN / 反向代理</td><td>静态资源（带版本，长期缓存）、可选整页</td><td><code>Cache-Control</code>、可选按代理键清除（插件）</td></tr>
 </table></div>
@@ -28,7 +28,7 @@
   <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
   <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
   <li><strong>整页缓存的键按需包含主机名</strong>：默认 <code>site.url</code> 固定为主域名，各域名渲染结果相同，键里不放主机名；打开 <code>NetPress:Site:UrlFromRequest</code> 后页面里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），键才包含主机名，各域名各存一份。</li>
-  <li>WordPress 的“瞬态”直接对应 <code>HybridCache.GetOrCreateAsync</code>，不再往设置表里塞缓存。</li>
+  <li>可重建的临时对象通过 <code>GetOrCreateAsync</code> 回源。需要跨缓存中断保留的业务值使用持久数据服务。<a href="21-object-cache.html#sdk">调用契约</a></li>
 </ul>
 
 <h3 id="public-page-cache">匿名页面缓存配置</h3>
@@ -37,7 +37,7 @@
 <p>扩展可以在 Shell 中注册 <code>IPublicPageCachePolicy</code>。宿主按注册顺序调用 <code>EvaluateAsync</code>，传入当前匿名请求和取消令牌。返回 <code>null</code> 表示此策略未选择该请求，非正寿命否决共享。命中多条允许规则时，宿主采用最短寿命，把每条规则的稳定分区加入键。启动配置中的显式路径也参与判断，寿命为一分钟。空策略集合沿用启动配置。策略异常与取消按请求管线传播。身份、权限、CSP 与最终响应条件继续由宿主验证。</p>
 <p>共享策略可在 <code>PublicPageCacheRule.StoreKey</code> 选择 Shell 中具名的 <code>IOutputCacheStore</code>。默认存储沿用 Shell 内存。不同有效策略指定不同存储时，正常渲染页面。宿主提供 <code>disk</code>。配置 <code>ConnectionStrings:redis</code> 后提供 <code>redis</code>，复用 ASP.NET Core Redis 输出存储。磁盘使用 <code>Caching:Pages:DiskPath</code>，缺省在站点数据目录的 <code>cache/pages/</code>。后端读取故障回源。匿名页面实际复用缓存时，响应带 <code>Cache-Status: NetPress; hit</code>。</p>
 <p>SQLite、PostgreSQL 和 MySQL 的核心及插件迁移为业务表设置事务内版本跟踪。首次实际使用公开页面缓存才激活版本计数。站点 UUID、Shell 描述版本、已提交的数据库版本、路径及区域性共同限定输出，使用共享后端时，同站节点可以读取相同条目。后台任务与审计日志写入不推进公开版本。依赖这些表、外部服务、时间或用户位置的页面应调用 <code>Exclude()</code>，或提供能区分输出的有效分区。渲染回填会复查版本并回收跨过失效的旧代写入。</p>
-<p><code>Caching:TrackDatabaseWrites</code> 可独立开启对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。<a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
+<p><code>Caching:TrackDatabaseWrites</code> 可开启本地对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。本地观察代数按 Shell 生成。<a href="21-object-cache.html#versioning">共享版本设计</a> · <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
 
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
