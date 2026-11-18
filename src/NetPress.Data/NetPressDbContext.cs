@@ -32,9 +32,17 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             {
                 var outcome = await save(cancellationToken);
                 if (!outcome.Commit)
+                {
+                    ChangeTracker.Clear();
                     return outcome.Result;
+                }
                 await transaction.CommitAsync(cancellationToken);
                 result = outcome.Result;
+            }
+            catch
+            {
+                ChangeTracker.Clear();
+                throw;
             }
             finally
             {

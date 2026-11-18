@@ -3729,3 +3729,28 @@ static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.A
 static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
 static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
 static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!
+NetPress.Contents.IContentCommitParticipant
+NetPress.Contents.IContentCommitParticipant.PrepareSaveAsync(NetPress.Contents.ContentSaved! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Contents.IContentCommitParticipant.PrepareDeleteAsync(NetPress.Contents.ContentRef content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Api.ExceptionProblem
+NetPress.Api.ExceptionProblem.<Clone>$() -> NetPress.Api.ExceptionProblem!
+NetPress.Api.ExceptionProblem.Code.get -> string!
+NetPress.Api.ExceptionProblem.Code.init -> void
+NetPress.Api.ExceptionProblem.Deconstruct(out int StatusCode, out string! Code, out string! Detail) -> void
+NetPress.Api.ExceptionProblem.Detail.get -> string!
+NetPress.Api.ExceptionProblem.Detail.init -> void
+NetPress.Api.ExceptionProblem.Equals(NetPress.Api.ExceptionProblem? other) -> bool
+NetPress.Api.ExceptionProblem.ExceptionProblem(int StatusCode, string! Code, string! Detail) -> void
+NetPress.Api.ExceptionProblem.FieldErrors.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string![]!>?
+NetPress.Api.ExceptionProblem.FieldErrors.init -> void
+NetPress.Api.ExceptionProblem.RetryAfterSeconds.get -> int?
+NetPress.Api.ExceptionProblem.RetryAfterSeconds.init -> void
+NetPress.Api.ExceptionProblem.StatusCode.get -> int
+NetPress.Api.ExceptionProblem.StatusCode.init -> void
+NetPress.Api.IExceptionProblemMapper
+NetPress.Api.IExceptionProblemMapper.Map(System.Exception! exception) -> NetPress.Api.ExceptionProblem?
+override NetPress.Api.ExceptionProblem.Equals(object? obj) -> bool
+override NetPress.Api.ExceptionProblem.GetHashCode() -> int
+override NetPress.Api.ExceptionProblem.ToString() -> string!
+static NetPress.Api.ExceptionProblem.operator !=(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
+static NetPress.Api.ExceptionProblem.operator ==(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
