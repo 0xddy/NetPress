@@ -1,3 +1,12 @@
+# 通用分组对象缓存 · 2026-11-18
+
+- 接续 `codex/total-cache` 的 `33b900c`，冻结产品提交 `99e4d22`。`IGroupedObjectCache` 提供强类型分组、请求和 Shell 隔离、站点共享、单条 TTL、逐键删除与整组失效。宿主复用 HybridCache 和具名 `IDistributedCache`，通过 `ObjectCache__Provider=core.redis` 与 `ConnectionStrings__redis` 启用内置 Redis 后端。第三方后端通过插件现有 DI 注册。[对象缓存设计](../design/21-object-cache.html)
+- WordPress.tv 的公开视频元数据按 TTL 共享。公开分类法的祖先路径复用同事务提交的数据版本。两个入口各自判断共享条件，业务继续负责权限、预览、当前事务和缓存失效范围。SDK 契约与一致性评审交给两个 Astra 子任务，视频接入及发布宿主夹具分别验收。主会话完成缓存内核、站点接线、祖先路径试点、合并与整库门禁。
+- 发布宿主连接真实 PostgreSQL 和 Redis，51 个 HTTP 请求全部通过。同站节点 B 首次读取节点 A 填充的祖先路径，递归查询为 0。节点 A 改名和换父后，B 读取新路径。验收还覆盖逐键删除、清组、站点隔离、TTL 及 Redis 不可用时回源。证据位于 `/Volumes/NetPress-TotalCache/object-cache-evidence/live/run.YSD5Yc/result.json`。
+- 在干净检出验证 `.NET 10.0.402` 的 Debug 和 Release 构建，两个配置均为零警告。每个配置通过 929 项测试，按条件跳过 62 项。 前端 lint、类型检查和构建、格式、CLI 安装和模板验收通过。核对了 `1.0.0-preview.0.775` 的 44 个包。MySQL 回环测试使用 CI 的关闭 TLS 配置。Debug 的数据库测试模块串行使用本轮专用 MySQL。 报告、TRX 和包位于 `/Volumes/NetPress-TotalCache/object-cache-evidence/verified-solution`。
+
+---
+
 # Redirection SDK 依赖与对象缓存设计 · 2026-11-18
 
 - 独立修复分支为 `codex/redirection-sdk-fix`，提交 `bad932e` 和 `394f17d`。现有 REST 过滤器接入通用异常映射，拒绝非法映射并保留字段及请求编号。通用内容事务参与者与内容、术语计数及任务共同提交，事务回滚时可在同一作用域重试。架构测试同步登记解决方案中已有的三个示例插件。
