@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
@@ -30,6 +31,8 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
     private readonly IObjectCache _cache;
+    private readonly IGroupedObjectCache? _groupedCache;
+    private readonly IHttpContextAccessor? _http;
     private readonly ILogger<TermStore> _logger;
     private readonly ISettingStore? _settings;
 
@@ -59,6 +62,15 @@ public sealed partial class TermStore : ITermStore, ITermAncestryStore
         _cache = cache;
         _logger = logger;
         _settings = settings;
+    }
+
+    /// <summary>创建支持共享祖先路径的术语存储。</summary>
+    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks,
+        IObjectCache cache, ILogger<TermStore> logger, ISettingStore? settings, IGroupedObjectCache groupedCache, IHttpContextAccessor? http = null)
+        : this(db, taxonomies, fields, slugs, hooks, cache, logger, settings)
+    {
+        _groupedCache = groupedCache;
+        _http = http;
     }
 
     /// <inheritdoc />

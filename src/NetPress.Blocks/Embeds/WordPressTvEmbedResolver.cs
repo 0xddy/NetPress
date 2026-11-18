@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Caching;
 using NetPress.Localization;
@@ -11,11 +12,15 @@ namespace NetPress.Blocks;
 /// <summary>把 WordPress.tv 公开文章映射到已验证的 VideoPress 视频编号。</summary>
 internal sealed partial class WordPressTvEmbedResolver : IDisposable
 {
+    internal static ObjectCacheGroup<Video> VideoGroup { get; } =
+        new("netpress.blocks", "wordpress-tv", ObjectCacheScope.SiteShared, TimeSpan.FromMinutes(30));
+
     private readonly IObjectCache _cache;
     private readonly HttpClient _client;
     private readonly IStringLocalizer _localizer;
+    private readonly IServiceScopeFactory? _scopes;
 
-    public WordPressTvEmbedResolver(IObjectCache cache, IStringLocalizer? translator = null)
+    public WordPressTvEmbedResolver(IObjectCache cache, IStringLocalizer? translator = null, IServiceScopeFactory? scopes = null)
         : this(cache, new HttpClient(new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
@@ -23,15 +28,16 @@ internal sealed partial class WordPressTvEmbedResolver : IDisposable
             AutomaticDecompression = DecompressionMethods.All,
             MaxResponseHeadersLength = 16,
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-        }), translator)
+        }), translator, scopes)
     {
     }
 
-    internal WordPressTvEmbedResolver(IObjectCache cache, HttpClient client, IStringLocalizer? translator = null)
+    internal WordPressTvEmbedResolver(IObjectCache cache, HttpClient client, IStringLocalizer? translator = null, IServiceScopeFactory? scopes = null)
     {
         _cache = cache;
         _client = client;
         _localizer = translator ?? I18n.Source;
+        _scopes = scopes;
     }
 
     internal async ValueTask<EmbedResult?> ResolveAsync(string url, CancellationToken cancellationToken)
@@ -60,8 +66,22 @@ internal sealed partial class WordPressTvEmbedResolver : IDisposable
     {
         try
         {
+            if (_scopes is not null)
+            {
+                await using var scope = _scopes.CreateAsyncScope();
+                if (scope.ServiceProvider.GetService<IGroupedObjectCache>() is { SharedEnabled: true } shared)
+                {
+                    var video = await shared.GetOrCreateAsync(VideoGroup, address, cancellationToken).ConfigureAwait(false);
+                    if (video.Id is not { Length: 8 } id || !id.All(char.IsAsciiLetterOrDigit) ||
+                        video.Width is < 1 or > 4096 || video.Height is < 1 or > 4096)
+                    {
+                        return default;
+                    }
+                    return video;
+                }
+            }
             return await _cache.GetOrCreateAsync("wordpress-tv:" + address, token => FetchAsync(address, token), [],
-                TimeSpan.FromMinutes(30), cancellationToken).ConfigureAwait(false);
+                VideoGroup.DefaultTtl, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -118,7 +138,14 @@ internal sealed partial class WordPressTvEmbedResolver : IDisposable
 
     public void Dispose() => _client.Dispose();
 
-    private readonly record struct Video(string? Id, int Width, int Height);
+    internal readonly record struct Video(string? Id, int Width, int Height);
+
+    /// <summary>使用当前 Shell 的 HTTP 客户端读取公开文章的播放器编号与尺寸。</summary>
+    internal sealed class VideoLoader(WordPressTvEmbedResolver resolver) : IObjectCacheLoader<Video>
+    {
+        public ValueTask<Video> LoadAsync(string key, CancellationToken cancellationToken) =>
+            Canonical(key) is { } address ? resolver.FetchAsync(address, cancellationToken) : ValueTask.FromResult(default(Video));
+    }
 
     [GeneratedRegex(@"\A/[0-9]{4}/[0-9]{2}/[0-9]{2}/(?:[a-z0-9_-]|%[0-9a-f]{2}){1,200}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ArticlePath();

@@ -296,14 +296,21 @@ public sealed class ShellBuilder : IShellContextBuilder
                 }
             }
 
-            ServiceProvider provider;
+            ServiceProvider? provider = null;
             try
             {
                 provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+                provider.GetService<IStartupValidator>()?.Validate();
             }
-            catch (AggregateException ex)
+            catch (Exception ex)
             {
-                var messages = string.Join(" ", ex.InnerExceptions.Select(static e => e.Message));
+                if (provider is not null)
+                    await provider.DisposeAsync();
+                if (ex is OperationCanceledException)
+                    throw;
+                var messages = ex is AggregateException aggregate
+                    ? string.Join(" ", aggregate.InnerExceptions.Select(static e => e.Message))
+                    : ex.Message;
                 throw new ShellBuildException(ShellBuildStep.Freeze, GuessPlugin(messages, plugins), $"Shell 容器校验失败：{messages}", ex);
             }
 

@@ -27,11 +27,13 @@
 </table></div>
 
 <h2 id="sdk">C# 调用契约</h2>
-<p>为显式登记的组增加 <code>IGroupedObjectCache</code>，与原 <code>IObjectCache</code> 一起发布。后者的同步清理及 <code>Count</code> 继续面向原 Shell 内存。组句柄在 Shell 构建时由登记产生，绑定所属插件、稳定组名、值类型、契约版本、作用域、默认 TTL 和上限。共享组还可选择数据版本策略。业务代码通过依赖注入取得组句柄。</p>
-<pre data-title="拟议的 SDK 签名"><code class="csharp">public readonly record struct CacheLookup&lt;T&gt;(bool Found, T? Value);
+<p>为显式登记的组增加 <code>IGroupedObjectCache</code>，与原 <code>IObjectCache</code> 一起发布。后者的同步清理及 <code>Count</code> 继续面向原 Shell 内存。组句柄在 Shell 构建时由登记产生，绑定所属插件、稳定组名、值类型、契约版本、作用域、默认 TTL 和上限。共享组还可选择数据版本策略。通过 <code>AddObjectCacheGroup&lt;T, TLoader&gt;</code> 登记，业务代码从依赖注入取得同一个组句柄。</p>
+<pre data-title="SDK 调用签名"><code class="csharp">public readonly record struct CacheLookup&lt;T&gt;(bool Found, T? Value);
 
 public interface IGroupedObjectCache
 {
+    bool SharedEnabled { get; }
+
     ValueTask&lt;CacheLookup&lt;T&gt;&gt; TryGetAsync&lt;T&gt;(
         ObjectCacheGroup&lt;T&gt; group, string key,
         CancellationToken cancellationToken = default);
@@ -60,7 +62,7 @@ public interface IObjectCacheLoader&lt;T&gt;
 }</code></pre>
 <ul>
   <li><code>TryGetAsync</code> 纯读，以 <code>Found</code> 区分缺失和已缓存的 <code>null</code>、<code>false</code> 或 <code>0</code>。<code>GetOrCreateAsync</code> 缺失或缓存不可用时调用已登记的加载器。合并加载由宿主创建独立 Shell 作用域，并在完成后释放。</li>
-  <li><code>SetAsync</code> 写入已经计算好的值，可在组上限内为单个条目指定 TTL。省略 TTL 时使用组默认值。<code>RemoveAsync</code> 删除当前版本中的一个键，同组其它键仍可命中。<code>InvalidateGroupAsync</code> 切换整个组的缓存版本。<a href="https://developer.wordpress.org/reference/functions/wp_cache_set/">WordPress 写入契约</a> · <a href="https://developer.wordpress.org/reference/functions/wp_cache_delete/">逐键删除契约</a></li>
+  <li><code>SetAsync</code> 写入已经计算好的值，可在组上限内为单个条目指定 TTL。省略 TTL 时使用组默认值。共享写入沿用 HybridCache 的尽力写入语义，业务数据由来源提交。<code>RemoveAsync</code> 删除当前版本中的一个键，同组其它键仍可命中。<code>InvalidateGroupAsync</code> 切换整个组的缓存版本。<a href="https://developer.wordpress.org/reference/functions/wp_cache_set/">WordPress 写入契约</a> · <a href="https://developer.wordpress.org/reference/functions/wp_cache_delete/">逐键删除契约</a></li>
   <li>缓存层负责组与站点隔离、序列化、过期、存取和失效。业务调用方决定缓存什么、是否共享、用哪个业务键、何时回源。权限检查和事务或预览视图的选择也由业务负责。参与页面渲染的调用方可通过现有 <code>IPageCacheFeature.AddTag</code> 登记页面依赖。</li>
 </ul>
 <div class="tbl-wrap"><table>
@@ -83,7 +85,7 @@ services.AddHybridCache(options =&gt;
 <p>示例中的 Redis 配置由宿主读取。生产实现让连接由 DI 管理，按端点复用并按所有者释放。业务插件仍可注册其它具名后端，Shell 只实例化选中的后端。插件包通过宿主共享的 Microsoft 扩展程序集交换接口。组描述、加载器与序列化配置随 Shell 生命周期回收。启停、替换和后端选型沿用构建并交换 Shell 的流程。</p>
 
 <h2 id="versioning">共享缓存的失效方式</h2>
-<p>两种方式共用同一套 SDK 和存储后端，组登记时选择。共享键包含部署实例、站点、组、契约版本与业务键。同站节点共用实例标识，恢复数据库时切换标识。清组在缓存后端切换本组的命名空间，由 TTL 回收旧条目。组版本记录缺失时使用新值，避免重新使用仍有条目的命名空间。</p>
+<p>两种方式共用同一套 SDK 和存储后端，组登记时选择。共享键包含部署实例、站点、组、契约版本与业务键。同站节点共用 <code>ObjectCache:Instance</code>，缺省为 <code>default</code>。恢复数据库时切换标识。清组在缓存后端切换本组的命名空间，由 TTL 回收旧条目。组版本记录缺失时使用新值，避免重新使用仍有条目的命名空间。</p>
 
 <h3>按 TTL 过期</h3>
 <p>共享组的默认方式。读取直接访问缓存后端，适用于 RSS、外部 API 响应等允许短暂陈旧的数据。写入覆盖当前键，删除后同键可重新回填。与写入或删除重叠的加载结果按 TTL 过期，需要在业务提交后立即淘汰旧值的组可选择数据版本。</p>
@@ -92,10 +94,10 @@ services.AddHybridCache(options =&gt;
 <p>组从业务登记的数据源取得已提交版本。缓存层在读取和回填时使用同一次取得的版本。预计算后的 <code>SetAsync</code> 须带上计算该值时的 <code>sourceVersion</code>。业务提交新版后开始的读会取得新版本，较早开始的加载仍写入旧版本的键。</p>
 <p>首个试点可复用 <code>DatabaseCacheRevision.ForPublicPages</code> 的事务计数。计数与其跟踪的业务写入一起提交或回滚。使用这个版本源的组承担主库读取成本。<a href="https://github.com/dotnet/extensions/blob/v10.11.0/src/Libraries/Microsoft.Extensions.Caching.Hybrid/Internal/DefaultHybridCache.StampedeStateT.cs">HybridCache 回填实现</a></p>
 
-<h2 id="delivery">分批实施与验收</h2>
+<h2 id="delivery">试点与验收</h2>
 <ol>
-  <li><strong>SDK 与后端。</strong> 在冻结分组契约前纳入显式写入、逐键删除和按 TTL 共享。验证同一个业务插件通过宿主配置切换具名后端，并保留旧 <code>IObjectCache</code> 的本地语义。</li>
-  <li><strong>两个共享试点。</strong> 用可重复的外部数据验证 TTL 共享，用公开分类法的祖先路径验证事务版本。在 SQLite、MySQL 和 PostgreSQL 核对事务版本，再以两个 NetPress 宿主连接同一 Redis，比较回源次数、主库读取开销和延迟。</li>
+  <li><strong>启用共享。</strong> 同站各个宿主设置 <code>ObjectCache__Provider=core.redis</code> 和 <code>ConnectionStrings__redis</code>。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
+  <li><strong>共享试点。</strong> WordPress.tv 的公开视频 ID 和尺寸按 TTL 共享。公开分类法的祖先路径按事务版本失效，术语存储负责判断是否直接读取当前事务。可在 SQLite、MySQL 和 PostgreSQL 核对版本，再用两个宿主连接同一 Redis 验证写入、失效、回源和站点隔离。</li>
 </ol>
 <div class="tbl-wrap"><table>
   <thead><tr><th scope="col">场景</th><th scope="col">通过条件</th></tr></thead>

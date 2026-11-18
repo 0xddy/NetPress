@@ -23,8 +23,10 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<IShellRegistryContributor, ContentRegistryContributor>();
-        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, context) =>
         {
+            ObjectCacheRegistration.Register(shell, context);
+            shell.AddObjectCacheGroup<TermAncestorPath, TermStore.AncestorsLoader>(TermStore.AncestorsCache);
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
             shell.AddSingleton<FieldValidator>();
             shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>(),

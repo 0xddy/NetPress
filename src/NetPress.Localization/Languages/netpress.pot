@@ -8972,7 +8972,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:53
 #: client/editor/src/schema/definitions.ts:1094
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:447
-#: src/NetPress.Blocks/Embeds/WordPressTvEmbedResolver.cs:42
+#: src/NetPress.Blocks/Embeds/WordPressTvEmbedResolver.cs:48
 msgid "Embed.WordPressTvTitle"
 msgstr ""
 

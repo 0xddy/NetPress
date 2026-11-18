@@ -3772,3 +3772,41 @@ override NetPress.Api.ExceptionProblem.GetHashCode() -> int
 override NetPress.Api.ExceptionProblem.ToString() -> string!
 static NetPress.Api.ExceptionProblem.operator !=(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
 static NetPress.Api.ExceptionProblem.operator ==(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
+NetPress.Caching.CacheLookup<T>
+NetPress.Caching.CacheLookup<T>.CacheLookup() -> void
+NetPress.Caching.CacheLookup<T>.CacheLookup(bool Found, T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Deconstruct(out bool Found, out T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Equals(NetPress.Caching.CacheLookup<T> other) -> bool
+NetPress.Caching.CacheLookup<T>.Found.get -> bool
+NetPress.Caching.CacheLookup<T>.Found.init -> void
+NetPress.Caching.CacheLookup<T>.Value.get -> T?
+NetPress.Caching.CacheLookup<T>.Value.init -> void
+NetPress.Caching.IGroupedObjectCache
+NetPress.Caching.IGroupedObjectCache.GetOrCreateAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.IGroupedObjectCache.InvalidateGroupAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.RemoveAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, T value, System.TimeSpan? ttl = null, string? sourceVersion = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SharedEnabled.get -> bool
+NetPress.Caching.IGroupedObjectCache.TryGetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.CacheLookup<T>>
+NetPress.Caching.IObjectCacheLoader<T>
+NetPress.Caching.IObjectCacheLoader<T>.LoadAsync(string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.ObjectCacheGroup<T>
+NetPress.Caching.ObjectCacheGroup<T>.ContractVersion.get -> int
+NetPress.Caching.ObjectCacheGroup<T>.DefaultTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.Id.get -> string!
+NetPress.Caching.ObjectCacheGroup<T>.MaximumTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.ObjectCacheGroup(string! owner, string! name, NetPress.Caching.ObjectCacheScope scope, System.TimeSpan defaultTtl, System.TimeSpan? maximumTtl = null, int contractVersion = 1) -> void
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string?>>?
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.init -> void
+NetPress.Caching.ObjectCacheGroup<T>.Scope.get -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Request = 0 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Shell = 1 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.SiteShared = 2 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheServiceExtensions
+override NetPress.Caching.CacheLookup<T>.GetHashCode() -> int
+static NetPress.Caching.CacheLookup<T>.operator !=(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.CacheLookup<T>.operator ==(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.ObjectCacheServiceExtensions.AddObjectCacheGroup<T, TLoader>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.Caching.ObjectCacheGroup<T>! group) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~override NetPress.Caching.CacheLookup<T>.Equals(object obj) -> bool
+~override NetPress.Caching.CacheLookup<T>.ToString() -> string
