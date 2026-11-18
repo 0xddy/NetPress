@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Caching;
 using NetPress.Plugins.Redirection.Data;
+using NetPress.Sites;
 
 namespace NetPress.Plugins.Redirection;
 
@@ -12,7 +13,7 @@ namespace NetPress.Plugins.Redirection;
 internal sealed record RuleIndex(string SettingsJson, long SettingsVersion, ImmutableDictionary<string, ImmutableArray<string>> Exact, ImmutableArray<string> Regex);
 
 /// <summary>规则管理、分页与原子统计；不引用任何宿主实现程序集。</summary>
-internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, TimeProvider clock)
+internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cache, TimeProvider clock, ISiteInfo site)
 {
     private const string CacheKey = "netpress.redirection:index";
     public void Invalidate() => cache.Remove(CacheKey);
@@ -79,7 +80,7 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         return new((await sorted.ThenBy(static x => x.Id).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct)).Select(ToRule).ToArray(), total, query.Page, query.PageSize);
     }
 
-    public async Task<RedirectRule> SaveRuleAsync(RedirectRule rule, long id, CancellationToken ct, long? managedContentId = null, string managedSuffix = "")
+    public async Task<RedirectRule> SaveRuleAsync(RedirectRule rule, long id, CancellationToken ct, long? managedContentId = null, string managedSuffix = "", string? sourceHost = null)
     {
         if (id == 0 && string.IsNullOrWhiteSpace(rule.Url))
         {
@@ -90,7 +91,7 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             if (await db.Rules.AnyAsync(row => row.Url == rule.Url, ct))
                 RuleValidation.Invalid("url", "The generated source URL already exists. Use $dec$ or $hex$ in the automatic source URL.");
         }
-        RuleValidation.Rule(rule);
+        RuleValidation.Rule(rule, sourceHost ?? (Uri.TryCreate(site.Current.Url, UriKind.Absolute, out var origin) ? origin.Host : null));
         if (rule.GroupId == 0)
             rule.GroupId = await db.Groups.OrderBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
         if (!await db.Groups.AnyAsync(x => x.Id == rule.GroupId, ct))
@@ -295,18 +296,25 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         var settings = await SettingsAsync(ct);
         foreach (var url in urls)
         {
-            await SaveRuleAsync(new RedirectRule
+            var rule = request.Rule is null ? new RedirectRule
             {
-                Url = url,
                 Target = request.Target,
                 GroupId = request.GroupId ?? 0,
-                Action = request.Action == "ignore" ? "nothing" : "url",
-                ExcludeLogs = request.Action == "ignore",
+                Regex = settings.DefaultRegex,
                 IgnoreCase = settings.DefaultIgnoreCase,
                 IgnoreSlash = settings.DefaultIgnoreSlash,
                 Query = settings.DefaultQuery,
-            }, 0, ct);
+            } : CloneRule(request.Rule);
+            rule.Url = urls.Count == 1 && rule.Url.Length > 0 ? rule.Url : url;
+            if (request.Action == "ignore")
+            {
+                rule.Action = "nothing";
+                rule.ExcludeLogs = true;
+            }
+            await SaveRuleAsync(rule, 0, ct);
         }
+        if (request.DeleteLogs)
+            await rows.ExecuteDeleteAsync(ct);
         await transaction.CommitAsync(ct);
         Invalidate();
         return urls.Count;
@@ -341,21 +349,26 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         foreach (var condition in conditions)
         {
-            await SaveRuleAsync(new RedirectRule
+            var rule = request.Rule is null ? new RedirectRule { Target = request.Target, GroupId = request.GroupId ?? 0 } : CloneRule(request.Rule);
+            rule.Url = "^/.*$";
+            rule.Regex = true;
+            rule.Match = ip ? "ip" : "agent";
+            rule.Condition = new RuleCondition { Value = condition };
+            if (request.Action == "block")
             {
-                Url = "^/.*$",
-                Regex = true,
-                Match = ip ? "ip" : "agent",
-                Condition = new RuleCondition { Value = condition },
-                Target = request.Action == "block" ? "" : request.Target,
-                Action = request.Action == "block" ? "error" : "url",
-                Code = request.Action == "block" ? 403 : 301,
-                GroupId = request.GroupId ?? 0,
-            }, 0, ct);
+                rule.Target = "";
+                rule.Action = "error";
+                rule.Code = 403;
+            }
+            await SaveRuleAsync(rule, 0, ct);
         }
+        if (request.DeleteLogs)
+            await rows.ExecuteDeleteAsync(ct);
         await transaction.CommitAsync(ct);
         return conditions.Count;
     }
+
+    private static RedirectRule CloneRule(RedirectRule rule) => JsonSerializer.Deserialize(JsonSerializer.Serialize(rule, RedirectionJson.Default.RedirectRule), RedirectionJson.Default.RedirectRule)!;
 
     public async Task RecordAsync(RedirectRule? rule, LogRow? log, RedirectionSettings settings, CancellationToken ct)
     {
@@ -402,6 +415,16 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
         return await db.Configuration.AsNoTracking().Select(static row => row.RssToken).SingleAsync(ct);
     }
 
+    public async Task<string> SetRssTokenAsync(string token, CancellationToken ct)
+    {
+        if (token.Length == 0)
+            return await RssTokenAsync(true, ct);
+        if (token.Length is < 16 or > 64 || token.Any(static value => !char.IsAsciiLetterOrDigit(value) && value is not ('-' or '_')))
+            RuleValidation.Invalid("token", "Use 16 to 64 letters, digits, hyphens or underscores for the private RSS token, or leave it empty to generate one.");
+        await db.Configuration.Where(static row => row.Id == 1).ExecuteUpdateAsync(set => set.SetProperty(static row => row.RssToken, token), ct);
+        return token;
+    }
+
     // 以下表达式翻译为数据库 LOWER/LIKE；带 CultureInfo 或 StringComparison 的重载不能跨三个提供者翻译。
 #pragma warning disable CA1304, CA1311, CA1862
     public IQueryable<RuleRow> FilterRules(TableQuery query)
@@ -437,6 +460,8 @@ internal sealed class RedirectionStore(RedirectionDbContext db, IObjectCache cac
             var text = query.Search.ToLowerInvariant();
             rows = query.SearchBy == "title" ? rows.Where(x => x.Title.ToLower().Contains(text)) : query.SearchBy == "target" ? rows.Where(x => x.Targets.ToLower().Contains(text)) : rows.Where(x => x.Url.ToLower().Contains(text));
         }
+        if (query.Module is { } module)
+            rows = rows.Where(row => db.Groups.Any(group => group.Id == row.GroupId && group.Module == module));
         return rows;
     }
 

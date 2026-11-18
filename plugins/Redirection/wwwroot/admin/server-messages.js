@@ -3,6 +3,13 @@ export function translateServerMessage(message, translate) {
   if (typeof message !== "string") return String(message ?? "");
   const direct = translate(message);
   if (direct !== message) return direct;
+  const compatibility = /^Redirect (-?\d+) \((.*)\): (.+)\. The complete rule is preserved in the NetPress extension\.$/.exec(message);
+  if (compatibility) {
+    const reasons = compatibility[3].split("; ").map(reason => translate(reason)).join("; ");
+    return translate("Redirect {0} ({1}): {2}. The complete rule is preserved in the NetPress extension.", compatibility[1], compatibility[2], reasons);
+  }
+  const header = /^Response header ([^:]+): (.+)$/.exec(message);
+  if (header) return translate("Response header {0}: {1}", header[1], translate(header[2]));
   const entry = /^(Redirect|Group|Log|CSV row|Apache line|_redirects line|logs row|errors_404 row|errors404 row) (-?\d+)(?:: (.+)| must be an object\.)$/.exec(message);
   if (!entry) return direct;
   const [, kind, number, detail] = entry;

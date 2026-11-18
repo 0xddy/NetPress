@@ -6,9 +6,11 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Plugins.Redirection.Contracts;
 using NetPress.Plugins.Redirection.Data;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Sites;
 using NetPress.Users;
@@ -21,7 +23,7 @@ internal sealed record RedirectDecision(RedirectRule? Rule, string Action, int C
 internal sealed partial class RedirectionRuntime(
     RedirectionStore store, IHooks hooks, ICurrentUser user, ICapabilityChecker capabilities,
     IContentStore contents, IPermalinkRouter router, IPublicRequestDispatcher dispatcher, ISiteInfo site,
-    TimeProvider clock, RemotePassThrough remote, ILogger<RedirectionRuntime> logger)
+    TimeProvider clock, RemotePassThrough remote, IPageRenderer renderer, ITermStore terms, IUserDirectory users, ILogger<RedirectionRuntime> logger)
 {
     private HttpContext? _http;
     private RuleIndex? _index;
@@ -77,8 +79,10 @@ internal sealed partial class RedirectionRuntime(
     {
         _index ??= await store.IndexAsync(ct);
         _settings ??= JsonSerializer.Deserialize(_index.SettingsJson, RedirectionJson.Default.RedirectionSettings) ?? new();
-        if (is404 is null && await SiteRedirectAsync(http, _settings.Site, ct) is { } siteTarget)
+        if (is404 is null && SiteRedirect(http, _settings.Site) is { } siteTarget)
             return new(null, "url", 301, siteTarget);
+        if (is404 == true && await MigratedPermalinkAsync(http, _settings.Site, ct) is { } migrated)
+            return new(null, "url", 301, migrated);
         var path = http.Request.Path.Value ?? "/";
         var query = http.Request.QueryString.Value ?? "";
         var key = RuleValidation.SourceKey(path);
@@ -92,15 +96,22 @@ internal sealed partial class RedirectionRuntime(
             {
                 if (!UrlMatching.Match(rule, path, query, out var captures))
                     continue;
-                // 较早的 404 条件尚不确定时，把整个优先级判断延后，不能先执行后面的普通规则。
-                if (rule.Match == "page" && is404 is null)
-                    return null;
+                // 与原版两阶段一致：普通规则先执行，404 条件仅在路由确认后执行。
+                if ((rule.Match == "page") != (is404 is not null))
+                    continue;
                 var matched = await ConditionAsync(rule, http, is404 == true, ct);
                 var target = matched ? rule.Target : rule.UnmatchedTarget;
                 if (rule.Action is "url" or "pass")
                 {
                     if (target.Length == 0)
                         continue;
+                    if (RuleValidation.ContentTarget(target))
+                    {
+                        var targetContent = await contents.QueryAsync(new ContentQuery { Ids = [long.Parse(target, CultureInfo.InvariantCulture)], Statuses = [ContentStatus.Published], VisitorVisibility = true, PageSize = 1 }, ct);
+                        target = targetContent.Items.Count == 1 ? router.PermalinkFor(targetContent.Items[0]) ?? "" : "";
+                        if (target.Length == 0)
+                            continue;
+                    }
                     target = UrlMatching.Target(rule, target, captures, http, clock);
                     if (!RuleValidation.SafeTarget(target))
                     {
@@ -164,6 +175,11 @@ internal sealed partial class RedirectionRuntime(
             case "custom":
                 return await hooks.ApplyAsync(RedirectionHooks.Condition.For(condition.Name), false, new ConditionContext(rule.Id, http, expected), ct);
             default:
+                if (rule.Match == "cookie" && !HasCookie(http.Request, condition.Name) ||
+                    rule.Match == "header" && !http.Request.Headers.ContainsKey(condition.Name))
+                {
+                    return false;
+                }
                 var actual = rule.Match switch
                 {
                     "referrer" => http.Request.Headers.Referer.ToString(),
@@ -172,7 +188,7 @@ internal sealed partial class RedirectionRuntime(
                     "header" => http.Request.Headers[condition.Name].ToString(),
                     _ => "",
                 };
-                return condition.Regex ? Regex.IsMatch(actual, expected, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50)) : string.Equals(actual, expected, StringComparison.Ordinal);
+                return condition.Regex ? Regex.IsMatch(actual, Uri.UnescapeDataString(expected), RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(50)) : string.Equals(actual, expected, StringComparison.Ordinal);
         }
     }
 
@@ -182,6 +198,7 @@ internal sealed partial class RedirectionRuntime(
         {
             http.Response.StatusCode = decision.Code;
             http.Response.Headers.CacheControl = "no-store";
+            await renderer.RenderPageAsync(http, "404", new Dictionary<string, object?>(), decision.Code, http.RequestAborted);
             return;
         }
         if (decision.Action == "pass")
@@ -196,10 +213,11 @@ internal sealed partial class RedirectionRuntime(
             return;
         }
         http.Response.StatusCode = decision.Code;
+        http.Response.Headers["X-Redirect-By"] = "NetPress Redirection";
         // URI 编码后再写响应头，中文路径与查询仍可在真实 Kestrel 中跳转。
         var destination = Absolute(http, decision.Target);
         http.Response.Headers.Location = decision.Target.StartsWith('/') ? destination.PathAndQuery + destination.Fragment : destination.AbsoluteUri;
-        if (decision.Rule is { Match: not "url" } || (decision.Rule?.Target.Contains("[user", StringComparison.Ordinal) ?? false) ||
+        if (decision.Code == 307 || decision.Rule is { Match: not "url" } || (decision.Rule?.Target.Contains("[user", StringComparison.Ordinal) ?? false) ||
             (decision.Rule?.UnmatchedTarget.Contains("[user", StringComparison.Ordinal) ?? false) || http.User.Identity?.IsAuthenticated == true || _settings!.HttpCacheSeconds == -1)
         {
             http.Response.Headers.CacheControl = "private, no-store";
@@ -261,7 +279,7 @@ internal sealed partial class RedirectionRuntime(
 
     private void ApplyHeaders(HttpContext http)
     {
-        foreach (var header in _settings!.Site.Headers)
+        foreach (var header in _settings!.Site.Headers.OrderBy(static header => header.Location == "redirect" ? 1 : 0))
         {
             var redirect = http.Response.StatusCode is >= 300 and < 400;
             if (header.Location == "all" || (header.Location == "redirect" && redirect) || (header.Location == "site" && !redirect))
@@ -280,7 +298,7 @@ internal sealed partial class RedirectionRuntime(
         return selected.Items.Count > 0 ? router.PermalinkFor(selected.Items[0]) : null;
     }
 
-    private async Task<string?> SiteRedirectAsync(HttpContext http, SiteRules rules, CancellationToken ct)
+    private string? SiteRedirect(HttpContext http, SiteRules rules)
     {
         var request = http.Request;
         var suffix = request.PathBase + request.Path + request.QueryString;
@@ -303,26 +321,81 @@ internal sealed partial class RedirectionRuntime(
         var canonical = scheme + "://" + host + suffix;
         if (!SameUrl(http, canonical))
             return canonical;
+        return null;
+    }
+
+    private async Task<string?> MigratedPermalinkAsync(HttpContext http, SiteRules rules, CancellationToken ct)
+    {
+        var request = http.Request;
         foreach (var pattern in rules.OldPermalinks)
         {
             var expression = Regex.Escape(pattern);
             foreach (var (token, replacement) in PermalinkTokens)
                 expression = expression.Replace(Regex.Escape(token), replacement, StringComparison.Ordinal);
-            var match = Regex.Match(request.Path.Value ?? "/", "^" + expression.TrimEnd('/') + "/?$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+            var match = Regex.Match(UrlMatching.Path(request.Path.Value ?? "/"), "^" + expression.TrimEnd('/') + "/?$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
             if (!match.Success)
                 continue;
             var query = new ContentQuery { Types = ["post"], Statuses = [ContentStatus.Published], VisitorVisibility = true, PageSize = 2 };
             if (long.TryParse(match.Groups["id"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 query = query with { Ids = [id] };
-            else if (match.Groups["slug"].Success)
-                query = query with { Slug = Uri.UnescapeDataString(match.Groups["slug"].Value) };
-            else
+            if (match.Groups["slug"].Success)
+                query = query with { Slug = match.Groups["slug"].Value };
+            if (query.Ids.Count == 0 && query.Slug is null)
                 continue;
             var found = await contents.QueryAsync(query, ct);
-            if (found.Items.Count == 1 && router.PermalinkFor(found.Items[0]) is { } target && !SameUrl(http, target + request.QueryString))
+            if (found.Items.Count != 1 || !await PermalinkValuesMatchAsync(found.Items[0], match, ct))
+                continue;
+            if (router.PermalinkFor(found.Items[0]) is { } target && !SameUrl(http, target + request.QueryString))
                 return target + request.QueryString;
         }
         return null;
+    }
+
+    private async Task<bool> PermalinkValuesMatchAsync(Content content, Match match, CancellationToken ct)
+    {
+        var date = TimeZoneInfo.ConvertTime(content.PublishedAt ?? content.CreatedAt, TimeZoneInfo.FindSystemTimeZoneById(site.Current.TimeZone));
+        foreach (var (name, value) in new[] { ("year", date.Year), ("month", date.Month), ("day", date.Day), ("hour", date.Hour), ("minute", date.Minute), ("second", date.Second) })
+        {
+            if (match.Groups[name].Success && (!int.TryParse(match.Groups[name].Value, CultureInfo.InvariantCulture, out var expected) || expected != value))
+                return false;
+        }
+        if (match.Groups["author"].Success && (content.AuthorId is not { } author || await users.GetAsync(author, ct) is not { } profile || !string.Equals(profile.Slug, match.Groups["author"].Value, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        if (match.Groups["category"].Success)
+        {
+            var expected = match.Groups["category"].Value;
+            var matched = false;
+            foreach (var termId in content.Terms.GetValueOrDefault("category", []))
+            {
+                var term = await terms.GetAsync(termId, ct);
+                var segments = new List<string>();
+                var seen = new HashSet<long>();
+                while (term is not null && seen.Add(term.Id) && segments.Count < 64)
+                {
+                    segments.Insert(0, term.Slug);
+                    term = term.ParentId is { } parent ? await terms.GetAsync(parent, ct) : null;
+                }
+                if (string.Equals(string.Join('/', segments), expected, StringComparison.OrdinalIgnoreCase))
+                    matched = true;
+            }
+            if (!matched)
+                return false;
+        }
+        return true;
+    }
+
+    // ASP.NET 的集合会省略空值 Cookie；原版仍区分显式空值与请求中不存在。
+    private static bool HasCookie(HttpRequest request, string name)
+    {
+        if (request.Cookies.ContainsKey(name))
+            return true;
+        foreach (var part in request.Headers.Cookie.ToString().Split(';'))
+        {
+            var marker = part.IndexOf('=');
+            if (marker >= 0 && part[..marker].Trim().Equals(name, StringComparison.Ordinal) && part[(marker + 1)..].Trim() is "" or "\"\"")
+                return true;
+        }
+        return false;
     }
 
     public static IPAddress? ClientIp(HttpContext http, RedirectionSettings settings)
@@ -334,14 +407,22 @@ internal sealed partial class RedirectionRuntime(
             address = address.MapToIPv4();
         if (settings.IpSource == "REMOTE_ADDR" || !settings.TrustedProxies.Any(range => IpRanges.Contains(range, address)))
             return address;
-        var candidates = http.Request.Headers[settings.IpSource].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        for (var index = candidates.Length - 1; index >= 0; index--)
+        foreach (var source in settings.IpSources.Count > 0 ? settings.IpSources : [settings.IpSource])
         {
-            if (!IPAddress.TryParse(candidates[index], out var candidate))
+            if (source == "REMOTE_ADDR")
                 return address;
-            address = candidate.IsIPv4MappedToIPv6 ? candidate.MapToIPv4() : candidate;
-            if (!settings.TrustedProxies.Any(range => IpRanges.Contains(range, address)))
-                break;
+            var candidates = http.Request.Headers[source].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (candidates.Length == 0 || candidates.Any(static value => !IPAddress.TryParse(value, out _)))
+                continue;
+            var selected = address;
+            for (var index = candidates.Length - 1; index >= 0; index--)
+            {
+                var candidate = IPAddress.Parse(candidates[index]);
+                selected = candidate.IsIPv4MappedToIPv6 ? candidate.MapToIPv4() : candidate;
+                if (!settings.TrustedProxies.Any(range => IpRanges.Contains(range, selected)))
+                    return selected;
+            }
+            return selected;
         }
         return address;
     }
@@ -362,8 +443,9 @@ internal sealed partial class RedirectionRuntime(
     private static readonly (string Token, string Pattern)[] PermalinkTokens =
     [
         ("%postname%", "(?<slug>[^/]+)"), ("{slug}", "(?<slug>[^/]+)"), ("%post_id%", "(?<id>[0-9]+)"), ("{id}", "(?<id>[0-9]+)"),
-        ("%year%", "[0-9]{4}"), ("{year}", "[0-9]{4}"), ("%monthnum%", "[0-9]{1,2}"), ("{month}", "[0-9]{1,2}"),
-        ("%day%", "[0-9]{1,2}"), ("{day}", "[0-9]{1,2}"), ("%category%", ".+?"), ("%author%", "[^/]+"),
+        ("%year%", "(?<year>[0-9]{4})"), ("{year}", "(?<year>[0-9]{4})"), ("%monthnum%", "(?<month>[0-9]{1,2})"), ("{month}", "(?<month>[0-9]{1,2})"),
+        ("%day%", "(?<day>[0-9]{1,2})"), ("{day}", "(?<day>[0-9]{1,2})"), ("%category%", "(?<category>.+?)"), ("%author%", "(?<author>[^/]+)"),
+        ("%hour%", "(?<hour>[0-9]{1,2})"), ("%minute%", "(?<minute>[0-9]{1,2})"), ("%second%", "(?<second>[0-9]{1,2})"),
     ];
 
     private sealed class DecisionResult(RedirectionRuntime runtime, RedirectDecision decision) : IResult

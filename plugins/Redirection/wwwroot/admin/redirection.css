@@ -15,6 +15,9 @@
 .rd-admin .rd-field { min-width: 0; }
 .rd-admin .rd-suggest > .np-input { width: 100%; }
 .rd-admin .rd-rule-form { padding: 12px 0; max-width: 1100px; }
+.rd-admin .rd-rule-warnings:empty { display: none; }
+.rd-admin .rd-rule-warnings ul { margin: 0; padding-left: 1.5em; }
+.rd-admin .rd-rule-warnings li + li { margin-top: 6px; }
 .rd-admin .rd-rule-form > .rd-field, .rd-admin .rd-targets > .rd-field { display: grid; grid-template-columns: 150px minmax(0,1fr); align-items: start; gap: 4px 16px; }
 .rd-admin .rd-rule-form > .rd-field > .np-label, .rd-admin .rd-targets > .rd-field > .np-label { align-self: start; padding-top: 10px; }
 .rd-admin .rd-rule-form > .rd-field > .np-help, .rd-admin .rd-targets > .rd-field > .np-help { grid-column: 2; }
@@ -46,6 +49,7 @@
 .rd-admin .rd-filters[open] { width: 100%; }
 .rd-admin .rd-filter-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); align-items: end; gap: 12px 16px; padding: 10px 0; }
 .rd-admin .rd-filter-grid > .rd-row { align-self: end; }
+.rd-admin .rd-import-options { align-items: start; }
 .rd-admin .rd-filters .rd-filter-grid > .rd-row { grid-column: 1 / -1; }
 .rd-admin .rd-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 6px 0; padding: 8px 12px; background: var(--npa-surface); border-left: 4px solid var(--npa-accent); }
 .rd-admin .rd-group-form { max-width: 650px; padding: 8px 0; }
@@ -98,7 +102,7 @@
   .rd-admin .rd-table :is(thead,tfoot) [data-np-col] { display: none; }
   .rd-admin .rd-table :is(thead,tfoot) th:not([data-np-col]), .rd-admin .rd-table .rd-primary-cell { position: relative; flex: 1; order: 1; width: auto; min-width: 0; max-width: none; }
   .rd-admin .rd-table .rd-primary-cell { padding-right: 44px; }
-  .rd-admin .rd-table tbody td[data-np-col] { box-sizing: border-box; position: relative; flex: 0 0 100%; order: 2; width: 100%; max-width: none; padding: 6px 10px 6px 35%; }
+  .rd-admin .rd-table tbody td[data-np-col] { box-sizing: border-box; position: relative; flex: 0 0 100%; order: 2; width: 100%; min-height: 36px; max-width: none; padding: 6px 10px 6px 35%; }
   .rd-admin .rd-table td[data-np-column-label]::before { content: attr(data-np-column-label); position: absolute; left: 10px; width: 30%; font-weight: var(--npa-fw-semibold); }
   .rd-admin .rd-table tr:has(.rd-row-toggle[aria-expanded="false"]) :is(td[data-np-col],.np-row-actions) { display: none; }
   .rd-admin .rd-row-toggle { display: inline-grid; place-items: center; position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--npa-text-2); cursor: pointer; }

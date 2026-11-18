@@ -1,4 +1,4 @@
-import { t, serverMessage, node, row, stack, button, input, select, check, field, heading, help, notice, statusHost, showError, bindForm, dialog, confirm, copyText, download, queryString, queryBody, groupOptions, moduleOptions, dateText, suggestions, value, number, checked } from "./shared.js";
+import { t, serverMessage, node, row, stack, button, input, select, check, field, heading, help, notice, statusHost, showError, bindForm, dialog, confirm, copyText, download, queryString, queryBody, groupOptions, moduleOptions, queryOptions, dateText, value, number, checked } from "./shared.js";
 import { newRule, ruleEditor, matchOptions, actionOptions } from "./rule-editor.js";
 import { redirectChecker } from "./support.js";
 
@@ -13,6 +13,7 @@ export function tablePage(app, page) {
   const title = rules ? t("Redirects") : groups ? t("Groups") : kind === "404" ? t("404 logs") : t("Redirect logs");
   const canEdit = app.can("edit");
   const canExport = app.can("export");
+  const canDeleteLogs = app.can("logs-delete");
   const root = node("div", { class: "rd-stack" });
   const host = statusHost();
   const tableHost = node("div", { class: "np-dataview" });
@@ -31,9 +32,11 @@ export function tablePage(app, page) {
   let result = { items: [], total: 0, page: 1, pageSize: query.pageSize };
   let selected = new Set(); let allMatching = false; let lastSelected = -1; let request; let revision = 0;
   let activeEdit = null; let activeEditId = null; let editReturnFocus = null; let writing = false; let loadFailed = false; let loading = true;
+  let addGroupId = query.groupId ? Number(query.groupId) : null;
   const columns = rules ? [
-    ["url", t("URL"), "url"], ["code", t("Code")], ["hits", t("Hits"), "hits"], ["lastAccess", t("Last access"), "lastAccess"],
-    ["title", t("Title"), "title"], ["groupId", t("Group")], ["position", t("Position"), "position"], ["enabled", t("Status")], ["match", t("Match")], ["action", t("Action")], ["id", t("ID"), "id"],
+    ["url", t("URL"), "url"], ["target", t("Target URL")], ["title", t("Title")], ["urlFlags", t("URL options")], ["query", t("Query parameters")],
+    ["code", t("Code")], ["hits", t("Hits"), "hits"], ["lastAccess", t("Last access"), "lastAccess"],
+    ["groupId", t("Group")], ["position", t("Position"), "position"], ["enabled", t("Status")], ["match", t("Match")], ["action", t("Action")], ["id", t("ID"), "id"],
   ] : groups ? [
     ["name", t("Name"), "name"], ["count", t("Redirects")], ["module", t("Module")], ["position", t("Position"), "position"], ["enabled", t("Status")], ["id", t("ID"), "id"],
   ] : [
@@ -44,17 +47,26 @@ export function tablePage(app, page) {
   ];
   const normalPrimaryColumn = groups ? "name" : "url";
   const primaryColumn = () => logs && query.groupBy ? query.groupBy : normalPrimaryColumn;
-  const defaultColumns = rules ? ["url", "code", "hits", "lastAccess"] : groups ? ["name", "count", "module"] : ["createdAt", "url", ...(kind === "redirect" ? ["target"] : []), "agent", "ip"];
-  const compactColumns = rules ? ["url", "hits", "lastAccess"] : groups ? ["name"] : ["createdAt", "url"];
+  const inlineColumns = new Set(rules ? ["target", "title", "urlFlags", "query"] : []);
+  const defaultColumns = rules ? ["url", "target", "title", "code", "hits", "lastAccess"] : groups ? ["name", "count", "module"] : ["createdAt", "url", ...(kind === "redirect" ? ["target"] : []), "agent", "ip"];
+  const compactColumns = rules ? ["url", "target", "hits", "lastAccess"] : groups ? ["name"] : ["createdAt", "url"];
   let visible = new Set(defaultColumns);
   try {
     const stored = JSON.parse(localStorage.getItem(`netpress.redirection.columns.${page}`));
-    if (Array.isArray(stored)) visible = new Set(stored.filter((name) => columns.some(([id]) => id === name)));
+    if (Array.isArray(stored)) {
+      visible = new Set(stored.filter((name) => columns.some(([id]) => id === name)));
+      // 旧版始终显示内嵌目标与标题；迁移时保留实际显示效果，再由新开关管理。
+      if (rules && localStorage.getItem(`${storageKey}.columnsVersion`) !== "2") {
+        visible.add("target"); visible.add("title");
+        localStorage.setItem(`netpress.redirection.columns.${page}`, JSON.stringify([...visible]));
+        localStorage.setItem(`${storageKey}.columnsVersion`, "2");
+      }
+    }
   } catch { /* 无存储访问时使用默认列。 */ }
   visible.add(normalPrimaryColumn);
   const shownColumns = () => logs && query.groupBy
     ? [columns.find(([id]) => id === query.groupBy), columns.find(([id]) => id === "count")]
-    : columns.filter(([id]) => visible.has(id));
+    : columns.filter(([id]) => visible.has(id) && !inlineColumns.has(id));
   const screenOptions = node("details", { class: "rd-screen-options" }, node("summary", {}, t("Display options")));
   const columnOptions = node("div", { class: "rd-column-options" });
   const displayPreset = select("displayPreset", "standard", [["standard", t("Standard display")], ["compact", t("Compact display")], ["all", t("Display all")], ["custom", t("Custom display")]], {
@@ -183,7 +195,10 @@ export function tablePage(app, page) {
   }
   function saveColumns() {
     visible.add(normalPrimaryColumn);
-    try { localStorage.setItem(`netpress.redirection.columns.${page}`, JSON.stringify([...visible])); } catch { /* 仅影响显示偏好。 */ }
+    try {
+      localStorage.setItem(`netpress.redirection.columns.${page}`, JSON.stringify([...visible]));
+      if (rules) localStorage.setItem(`${storageKey}.columnsVersion`, "2");
+    } catch { /* 仅影响显示偏好。 */ }
   }
   function syncDisplay() {
     const same = (items) => visible.size === items.length && items.every((id) => visible.has(id));
@@ -195,7 +210,8 @@ export function tablePage(app, page) {
 
   function renderAdd() {
     addHost.replaceChildren(heading(rules ? t("Add redirect") : t("Add group")));
-    if (rules) addHost.append(ruleEditor(app, newRule(app, query.groupId ? { groupId: Number(query.groupId) } : {}), async () => {
+    if (rules) addHost.append(ruleEditor(app, newRule(app, addGroupId && app.data.groups.some(group => group.id === addGroupId) ? { groupId: addGroupId } : {}), async (saved) => {
+      addGroupId = saved.groupId;
       host.replaceChildren(notice(t("Redirect added."), "success")); renderAdd(); await load();
     }));
     else addHost.append(help(t("Groups organise redirects. NetPress groups run on this site; Apache and Nginx groups are intended for server exports.")), groupEditor(app, null, async () => {
@@ -204,7 +220,7 @@ export function tablePage(app, page) {
   }
 
   function chosenCount() { return allMatching ? result.total : selected.size; }
-  function selectable() { return logs || canEdit || canExport; }
+  function selectable() { return logs ? canDeleteLogs || canExport || kind === "404" && canEdit : canEdit || canExport; }
   function payload(action, ids) { return { action, ids: ids || [...selected], allMatching: ids ? false : allMatching, query: queryBody(query) }; }
   function renderSelection() {
     selectedHost.replaceChildren();
@@ -270,6 +286,9 @@ export function tablePage(app, page) {
     return origin ? safeUrl(item.url, origin) : null;
   }
   function sourceLabel(source) { return ({ redirection: t("Redirection"), netpress: t("NetPress") })[source] || source || t("Unknown"); }
+  function ipLink(ip) {
+    return ip ? node("a", { href: `https://redirect.li/ip/?ip=${encodeURIComponent(ip)}`, target: "_blank", rel: "noopener noreferrer", referrerPolicy: "no-referrer", title: t("View IP information on redirect.li") }, ip) : node("span", {}, t("Empty value"));
+  }
   function canRedirectLog(item) {
     if (query.groupBy === "ip") return Boolean(item.ip?.trim()) && typeof item.ipAnonymized === "boolean";
     if (query.groupBy === "agent") return Boolean(item.agent?.trim());
@@ -280,6 +299,7 @@ export function tablePage(app, page) {
     const unavailable = query.groupBy === "ip" ? t("A recorded IP address with known precision is required. Check this entry before creating a rule.") : t("A non-empty value is required to create a rule.");
     return rowActions([
       actionLink(t("Details"), () => logDetails(item)),
+      (!query.groupBy || query.groupBy === "agent") && item.agent?.trim() && actionLink(t("Agent Info"), () => agentInfo(app, item.agent)),
       (query.groupBy || kind === "404") && actionLink(query.groupBy ? t("View requests") : t("Show all requests for this URL"), () => drillDown(item)),
       !query.groupBy && kind === "redirect" && item.ruleId > 0 && app.can("view") && node("a", { href: `/admin/redirection?ruleId=${item.ruleId}` }, t("View redirect")),
       !query.groupBy && visitLink(t("Open source URL"), item.url, item.domain || window.location.origin),
@@ -287,7 +307,7 @@ export function tablePage(app, page) {
       kind === "404" && canEdit && actionLink(t("Add redirect"), () => redirectLogs([item.id]), false, { disabled: !canCreate, title: !canCreate ? unavailable : null }),
       kind === "404" && canEdit && query.groupBy === "ip" && actionLink(t("Block IP"), () => requestBulk("block", [item.id]), true, { disabled: !canCreate, title: !canCreate ? unavailable : null }),
       kind === "404" && canEdit && ["", "url"].includes(query.groupBy) && actionLink(t("Ignore URL"), () => requestBulk("ignore", [item.id])),
-      actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
+      canDeleteLogs && actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
     ]);
   }
   function renderTable() {
@@ -320,15 +340,21 @@ export function tablePage(app, page) {
         const td = node("td", { class: primary ? "rd-primary-cell" : "", "data-np-col-primary": primary ? "" : null,
           "data-np-col": primary ? null : id, "data-np-column-label": primary ? null : label });
         if (rules && id === "url") {
-          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", "data-rd-edit": "", onClick: () => editRule(item, tr, count) }, item.url) : node("strong", {}, item.url),
-            node("span", { class: "np-cell-sub rd-url" }, item.target || actionOptions().find(([value]) => value === item.action)?.[1] || item.action));
-          if (item.title) td.append(node("span", { class: "np-cell-sub" }, item.title));
+          td.append(canEdit ? node("button", { type: "button", class: "rd-title-link np-cell-title", "data-rd-edit": "", onClick: () => editRule(item, tr, count) }, item.url) : node("strong", {}, item.url));
+          if (visible.has("target")) td.append(node("span", { class: "np-cell-sub rd-url" }, item.target || actionOptions().find(([value]) => value === item.action)?.[1] || item.action));
+          if (visible.has("title") && item.title) td.append(node("span", { class: "np-cell-sub rd-rule-title" }, item.title));
+          if (visible.has("urlFlags")) td.append(row(...[
+            item.regex ? t("Regular expression") : t("Plain URL"),
+            item.ignoreCase ? t("Ignore case") : t("Case sensitive"),
+            ...(!item.regex ? [item.ignoreSlash ? t("Ignore trailing slash") : t("Match trailing slash")] : []),
+          ].map(label => node("span", { class: "np-badge" }, label))));
+          if (visible.has("query") && !item.regex) td.append(node("span", { class: "np-cell-sub rd-query-mode" }, queryOptions().find(([value]) => value === item.query)?.[1] || item.query));
           td.append(rowActions([
             canEdit && actionLink(t("Edit"), () => editRule(item, tr, count)),
             canEdit && actionLink(item.enabled ? t("Disable") : t("Enable"), () => void runBulk(item.enabled ? "disable" : "enable", [item.id])),
             canEdit && actionLink(t("Duplicate"), () => void runBulk("duplicate", [item.id])),
             item.enabled && !item.regex && item.action === "url" && ["url", "server"].includes(item.match) && sourceUrl(item) && app.can("view")
-              && actionLink(t("Check redirect"), () => dialog(app, t("Check redirect"), redirectChecker(app, { url: sourceUrl(item) }))),
+              && actionLink(t("Check redirect"), () => dialog(app, t("Check redirect"), redirectChecker(app, { url: sourceUrl(item), expectedCode: item.code, expectedTarget: item.target, expectedRuleId: item.id }))),
             !item.regex && visitLink(t("Open source URL"), sourceUrl(item)),
             ["url", "pass"].includes(item.action) && visitLink(t("Open target URL"), item.target),
             app.can("logs") && node("a", { href: `/admin/redirection/log?ruleId=${item.id}` }, t("View logs")),
@@ -343,14 +369,18 @@ export function tablePage(app, page) {
             canEdit && actionLink(t("Delete"), () => requestBulk("delete", [item.id]), true),
           ]));
         } else if (logs && primary) {
-          td.append(node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => logDetails(item) }, item[id] || t("Empty value")), logActions(item));
+          td.append(id === "ip" ? ipLink(item.ip) : node("button", { type: "button", class: "rd-title-link np-cell-title", onClick: () => logDetails(item) }, item[id] || t("Empty value")), logActions(item));
         } else if (["lastAccess", "createdAt"].includes(id)) td.append(dateText(item[id], app.ctx.locale));
-        else if (id === "groupId") td.append(app.data.groups.find((group) => group.id === item.groupId)?.name || String(item.groupId));
+        else if (id === "groupId") td.append(groupOptions(app).find(([id]) => id === item.groupId)?.[1] || String(item.groupId));
         else if (id === "module") td.append(moduleOptions().find(([id]) => id === item.module)?.[1] || String(item.module));
         else if (id === "enabled") td.append(node("span", { class: `np-badge${item.enabled ? " np-badge--success" : ""}` }, item.enabled ? t("Enabled") : t("Disabled")));
         else if (id === "match") td.append(matchOptions().find(([value]) => value === item.match)?.[1] || item.match);
         else if (id === "action") td.append(actionOptions().find(([value]) => value === item.action)?.[1] || item.action);
         else if (id === "redirectBy") td.append(sourceLabel(item.redirectBy));
+        else if (logs && id === "ip") {
+          td.append(ipLink(item.ip));
+          if (item.ip && !query.groupBy) td.append(rowActions([actionLink(t("Filter by IP"), () => changeQuery({ searchBy: "ip", search: item.ip, searchExact: true, groupBy: "", page: 1, sort: "createdAt", descending: true }))]));
+        }
         else td.append(String(item[id] ?? "—"));
         if (primary) td.append(node("button", { type: "button", class: "rd-row-toggle", "data-np-row-toggle": "", "aria-expanded": String(expanded.has(String(item.id))),
           "aria-label": t("Show or hide details for {0}", item.name || item[id] || item.id) }, node("span", { "aria-hidden": "true" }, "▾")));
@@ -380,7 +410,7 @@ export function tablePage(app, page) {
       const actions = [["", t("Bulk actions")]];
       if (canEdit && !logs) actions.push(["delete", t("Delete")], ["enable", t("Enable")], ["disable", t("Disable")]);
       if (canEdit && rules) actions.push(["reset", t("Reset hits")], ["move", t("Move to group")], ["duplicate", t("Duplicate")]);
-      if (logs) actions.push(["delete", t("Delete")]);
+      if (logs && canDeleteLogs) actions.push(["delete", t("Delete")]);
       if (logs && kind === "404" && canEdit) {
         if (query.groupBy !== "agent") actions.push(["redirect", query.groupBy === "ip" ? t("Redirect selected IPs") : t("Redirect selected URLs")]);
         if (query.groupBy === "ip") actions.push(["block", t("Block IP")]);
@@ -397,6 +427,7 @@ export function tablePage(app, page) {
   }
   function requestBulk(action, ids) {
     if (loading || loadFailed || writing) return;
+    if (logs && action === "delete" && !canDeleteLogs) return;
     if (!ids && !chosenCount()) return;
     if (action.startsWith("export-") || action.startsWith("copy-")) {
       const [mode, format] = action.split("-"); void exportSelection(format, mode === "copy" ? "copy" : "download"); return;
@@ -433,30 +464,55 @@ export function tablePage(app, page) {
   }
   function redirectLogs(ids, action = "redirect") {
     if (loading || loadFailed || writing) return;
-    const errors = statusHost();
-    const form = node("form", { class: "rd-stack" });
-    const target = input("target", "", { required: action === "redirect", placeholder: t("Target URL") });
+    // 弹窗保留打开时的筛选与选择，浏览器历史变化不能扩大创建或清理日志的范围。
+    const selection = payload(action, ids);
+    if (action === "move") {
+      const errors = statusHost();
+      const form = node("form", { class: "rd-stack" }, help(t("Choose the destination group for the selected redirects.")),
+        field(t("Group"), select("groupId", app.data.groups[0]?.id, groupOptions(app))), errors,
+        button(t("Apply"), undefined, "primary", { type: "submit" }));
+      const panel = dialog(app, t("Move to group"), form);
+      bindForm(app, form, errors, async () => { await runBulk(action, ids, true, { ...selection, groupId: number(form, "groupId") }); panel.close(); });
+      return;
+    }
     const ip = logs && query.groupBy === "ip";
     const agent = logs && query.groupBy === "agent";
     const selectedRows = ids ? result.items.filter((item) => ids.includes(item.id)) : allMatching ? null : result.items.filter((item) => selected.has(item.id));
     const invalid = logs && selectedRows?.some((item) => !canRedirectLog(item));
-    form.append(help(action === "move" ? t("Choose the destination group for the selected redirects.")
-      : ip ? action === "block" ? t("Create IP conditions that return HTTP 403 for every URL. The log entries are kept.") : t("Create IP conditions that redirect every URL to the target. The log entries are kept.")
-        : agent ? t("Create a user-agent condition for every URL. The log entries are kept.")
-          : action === "ignore" ? t("Create ignore rules for the selected URLs in this group. The log entries are kept.") : t("Create a redirect for each selected URL. The log entries are kept.")),
-      field(t("Group"), select("groupId", app.data.groups.find((item) => item.module === 1 && item.enabled)?.id, groupOptions(app))));
-    if (ip) form.append(notice(t("Anonymized IP entries create rules for an entire IPv4 /24 or IPv6 /64 network. These rules affect all visitors in that network, on every URL."), "warning"));
-    if (invalid) form.append(notice(ip ? t("A recorded IP address with known precision is required. Check this entry before creating a rule.") : t("A non-empty value is required to create a rule."), "warning"));
-    if (allMatching && !ids) form.append(help(t("This action applies to all {0} matching items.", result.total)));
-    if (action === "redirect") form.append(field(t("Target URL"), suggestions(app, target)));
-    const acknowledgement = ip ? check("confirmIpScope", t("I understand the scope of these IP rules."), false, { required: true }) : null;
-    if (acknowledgement) form.append(acknowledgement);
-    form.append(errors, button(t("Apply"), undefined, "primary", { type: "submit", disabled: Boolean(invalid) }));
-    const panel = dialog(app, action === "move" ? t("Move to group") : action === "ignore" ? t("Ignore URL") : action === "block" ? t("Block IP") : t("Add redirect"), form);
-    bindForm(app, form, errors, async () => { await runBulk(action, ids, true, { groupId: number(form, "groupId"), target: target.value }); panel.close(); });
+    const urls = [...new Set((selectedRows || []).map(item => item.url))];
+    const singleSource = !ip && !agent && selectedRows && urls.length === 1;
+    const template = newRule(app, {
+      url: ip || agent ? "^/.*$" : singleSource ? urls[0] : "",
+      match: ip ? "ip" : agent ? "agent" : "url",
+      ...(ip || agent ? { regex: true, condition: { name: "", value: [...new Set((selectedRows || []).map(item => ip ? item.ip + (item.ipAnonymized === true ? item.ip.includes(":") ? "/64" : "/24" : "") : item.agent))].join("\n"), regex: false } } : {}),
+      ...(action === "block" ? { action: "error", code: 403 } : action === "ignore" ? { action: "nothing", excludeLogs: true } : {}),
+    });
+    const footer = stack(help(ip || agent ? t("A separate condition rule will be created for each selected value, matching every URL.")
+      : singleSource ? t("You can edit the source and all rule options before creating this redirect.")
+        : t("The same rule options will be applied to every selected source URL.")));
+    if (allMatching && !ids) footer.append(help(t("This action applies to all {0} matching items.", result.total)));
+    if (invalid) footer.append(notice(ip ? t("A recorded IP address with known precision is required. Check this entry before creating a rule.") : t("A non-empty value is required to create a rule."), "warning"));
+    if (ip) footer.append(notice(t("Anonymized IP entries create rules for an entire IPv4 /24 or IPv6 /64 network. These rules affect all visitors in that network, on every URL."), "warning"),
+      check("confirmIpScope", t("I understand the scope of these IP rules."), false, { required: true }));
+    if (canDeleteLogs) footer.append(check("deleteLogs", t("Delete selected log entries after creating the rules")),
+      help(t("Only the selected requests or groups within the current filters will be deleted. Other requests for the same URL are kept. If rule creation fails, the logs are kept.")));
+    else footer.append(help(t("The log entries will be kept.")));
+    const lockedFields = [
+      ...(ip || agent ? ["url", "regex", "match", "condition.name", "condition.value", "condition.regex"] : []),
+      ...(action === "block" ? ["action", "code"] : action === "ignore" ? ["action", "excludeLogs"] : []),
+    ];
+    let panel;
+    const form = ruleEditor(app, template, () => panel.close(), () => panel.close(), {
+      saveLabel: action === "block" ? t("Block IP") : action === "ignore" ? t("Ignore URL") : t("Add redirect"),
+      requireSource: Boolean(singleSource),
+      ...(!ip && !agent && !singleSource ? { sourceValues: urls } : {}),
+      lockedFields, footer, canSubmit: () => !invalid,
+      save: (rule, form) => runBulk(action, ids, true, { ...selection, rule, deleteLogs: canDeleteLogs && checked(form, "deleteLogs") }),
+    });
+    panel = dialog(app, action === "ignore" ? t("Ignore URL") : action === "block" ? t("Block IP") : t("Add redirect"), form);
   }
   async function exportSelection(format, mode, customRequest) {
-    const requestBody = customRequest || { format, sections: [section], ids: allMatching ? [] : [...selected], query: queryBody(query) };
+    const requestBody = customRequest || { format, sections: [section], ids: allMatching ? [] : [...selected], query: queryBody(query), columns: logs && !query.groupBy ? shownColumns().map(([id]) => id) : [] };
     try {
       if (mode === "download") {
         const response = await app.request("/export", { method: "POST", body: requestBody, raw: true });
@@ -513,6 +569,7 @@ export function tablePage(app, page) {
     const headers = node("pre", { class: "rd-code" }, Object.entries(item.headers || {}).map(([name, value]) => `${name}: ${value}`).join("\n") || t("No captured headers."));
     const body = query.groupBy ? stack(details) : stack(details, heading(t("HTTP headers")), headers);
     const panel = dialog(app, t("Log details"), body);
+    if ((!query.groupBy || query.groupBy === "agent") && item.agent?.trim()) body.append(button(t("Agent Info"), () => { panel.close(); agentInfo(app, item.agent); }));
     if (query.groupBy || kind === "404") body.append(button(t("View requests"), () => { panel.close(); drillDown(item); }));
     if (kind === "404" && canEdit && canRedirectLog(item)) body.append(button(t("Add redirect"), () => { panel.close(); redirectLogs([item.id]); }, "primary"));
   }
@@ -551,14 +608,51 @@ function groupEditor(app, group, onSaved, onCancel) {
   return form;
 }
 
+/** 外部解析只在用户看过发送说明并点击加载后执行；关闭弹窗即取消请求。 */
+function agentInfo(app, agent) {
+  let pending;
+  const output = statusHost();
+  const load = button(t("Load agent information"), async () => {
+    pending?.abort(); pending = new AbortController(); load.disabled = true;
+    output.replaceChildren(notice(t("Loading…")));
+    try {
+      const response = await fetch(`https://api.redirect.li/v1/useragent/${encodeURIComponent(agent)}`, {
+        method: "GET", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.any([app.signal, pending.signal]),
+      });
+      if (!response.ok) throw new Error(t("Agent information could not be loaded (HTTP {0}).", response.status));
+      const data = await response.json();
+      if (app.disposed || !output.isConnected) return;
+      const text = item => typeof item === "string" ? item.slice(0, 1000) : "";
+      const version = item => [text(item?.name), text(item?.version)].filter(Boolean).join(" ");
+      const values = [[t("Device type"), text(data?.device?.type)], [t("Device"), [text(data?.device?.vendor), text(data?.device?.name)].filter(Boolean).join(" ")],
+        [t("Operating system"), version(data?.os)], [t("Browser"), version(data?.browser)], [t("Engine"), version(data?.engine)]].filter(([, value]) => value);
+      if (!values.length) output.replaceChildren(notice(t("This user agent could not be identified.")));
+      else output.replaceChildren(node("dl", { class: "rd-descriptions" }, values.map(([label, value]) => [node("dt", {}, label), node("dd", {}, value)])));
+    } catch (error) {
+      if (!app.disposed && output.isConnected && !pending.signal.aborted) showError(output, error);
+    } finally { if (load.isConnected) load.disabled = false; }
+  });
+  dialog(app, t("Agent Info"), stack(help(t("Loading this information sends the user agent below to api.redirect.li.")),
+    node("pre", { class: "rd-code" }, agent), load, output), { onClose: () => pending?.abort() });
+}
+
 export async function rssPanel(app, kind, host) {
   try {
     const link = await app.request("/rss-link");
     if (app.disposed) return;
-    const rss = new URL(link.url, window.location.origin); rss.searchParams.set("kind", kind);
+    const rss = new URL(link.url, window.location.origin);
+    rss.searchParams.delete("kind");
     const copyHost = statusHost();
     const text = input("rss", rss.href, { readOnly: true, "aria-label": t("RSS feed URL") });
-    dialog(app, t("RSS feed"), stack(help(t("Anyone with this private link can read these logs. Keep it private; rotating the token invalidates old links.")), text, copyHost,
+    const type = select("rssKind", "rules", [["rules", t("Rule activity")], ["redirect", t("Redirect events")], ["404", t("404 events")]], {
+      onChange: () => {
+        rss.searchParams.delete("kind");
+        if (type.value !== "rules") rss.searchParams.set("kind", type.value);
+        text.value = rss.href; copyHost.replaceChildren();
+      },
+    });
+    dialog(app, t("RSS feed"), stack(help(t("Anyone with this private link can read the selected feed. Keep it private; rotating the token invalidates old links.")),
+      field(t("Feed type"), type), help(t("Rule activity lists enabled native rules and their last access. Event feeds list individual redirect or 404 requests.")), text, copyHost,
       button(t("Copy feed URL"), () => void copyText(app, text.value, copyHost))));
   } catch (error) { if (!app.disposed) showError(host, error, () => void rssPanel(app, kind, host)); }
 }

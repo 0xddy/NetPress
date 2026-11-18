@@ -12,6 +12,8 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
     {
         if (request.Duplicates is not ("new" or "ignore" or "update"))
             RuleValidation.Invalid("duplicates", "Choose a valid duplicate policy.");
+        if (request.DuplicateMatch is not ("source" or "definition"))
+            RuleValidation.Invalid("duplicateMatch", "Choose a valid duplicate matching mode.");
         var sections = Sections(request.Sections);
         var bundle = transfer.Parse(request);
         var rules = sections.Contains("redirects") ? bundle.Redirects : [];
@@ -31,13 +33,45 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
         foreach (var log in logs)
             ValidateLog(log);
         if (settings is not null)
+        {
+            settings = MergeSettings(await store.SettingsAsync(ct), settings, bundle.SettingsFields);
             RuleValidation.Settings(settings);
+        }
         var existingGroups = await db.Groups.AsNoTracking().ToListAsync(ct);
         if (request.GroupId != 0 && !existingGroups.Any(group => group.Id == request.GroupId))
             RuleValidation.Invalid("groupId", "Choose an existing group.");
         if (rules.Count > 0 && existingGroups.Count == 0 && groups.Count == 0)
             RuleValidation.Invalid("groupId", "Create a group before importing rules.");
 
+        var groupCreated = groups.Count(group => request.Duplicates == "new" || !existingGroups.Any(item => item.Name == group.Name && item.Module == group.Module));
+        var groupUpdated = request.Duplicates == "update" ? groups.Count - groupCreated : 0;
+        var groupSkipped = request.Duplicates == "ignore" ? groups.Count - groupCreated : 0;
+        var samples = new List<ImportPreviewRow>();
+        void Sample(RedirectRule rule, string outcome, long? id)
+        {
+            if (samples.Count == 20)
+                return;
+            samples.Add(new ImportPreviewRow
+            {
+                Url = rule.Url,
+                Target = rule.Target,
+                Code = rule.Code,
+                Regex = rule.Regex,
+                GroupId = rule.GroupId,
+                GroupName = existingGroups.Find(group => group.Id == rule.GroupId)?.Name ?? groups.FirstOrDefault(group => group.Id == rule.GroupId)?.Name ?? "",
+                Result = outcome,
+                Id = id
+            });
+        }
+        ImportReport Report(int created, int updated, int skipped) => new(created, updated, skipped, groups.Count, logs.Length, settings is not null, bundle.Warnings)
+        {
+            Items = samples,
+            RedirectLogs = logs.Count(static log => log.Kind == "redirect"),
+            NotFoundLogs = logs.Count(static log => log.Kind == "404"),
+            GroupsCreated = groupCreated,
+            GroupsUpdated = groupUpdated,
+            GroupsSkipped = groupSkipped,
+        };
         if (preview)
         {
             var map = new Dictionary<long, long>();
@@ -51,7 +85,7 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
             var fallback = existingGroups.OrderBy(static x => x.Position).Select(static x => x.Id).FirstOrDefault();
             if (fallback == 0)
                 fallback = map.Values.FirstOrDefault();
-            var existing = (await db.Rules.AsNoTracking().ToListAsync(ct)).Select(RedirectionStore.ToRule).Select(Identity).ToHashSet(StringComparer.Ordinal);
+            var existing = (await db.Rules.AsNoTracking().ToListAsync(ct)).Select(RedirectionStore.ToRule).GroupBy(rule => Identity(rule, request.DuplicateMatch), StringComparer.Ordinal).ToDictionary(static group => group.Key, static group => group.First().Id, StringComparer.Ordinal);
             var created = 0;
             var updated = 0;
             var skipped = 0;
@@ -59,7 +93,13 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
             {
                 var rule = Clone(original);
                 rule.GroupId = DestinationGroup(request.GroupId, rule.GroupId, map, fallback);
-                var duplicate = !existing.Add(Identity(rule));
+                var key = Identity(rule, request.DuplicateMatch);
+                var duplicate = existing.TryGetValue(key, out var existingId);
+                existing.TryAdd(key, 0);
+                var sampleCount = samples.Count;
+                Sample(rule, !duplicate || request.Duplicates == "new" ? "created" : request.Duplicates == "update" ? "updated" : "skipped", duplicate && existingId > 0 && request.Duplicates != "new" ? existingId : null);
+                if (samples.Count > sampleCount && rule.GroupId < 0)
+                    samples[^1].GroupName = groups.FirstOrDefault(group => map.GetValueOrDefault(group.Id) == rule.GroupId)?.Name ?? "";
                 if (!duplicate || request.Duplicates == "new")
                     created++;
                 else if (request.Duplicates == "update")
@@ -67,7 +107,7 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
                 else
                     skipped++;
             }
-            return new(created, updated, skipped, groups.Count, logs.Length, settings is not null, bundle.Warnings);
+            return Report(created, updated, skipped);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -81,7 +121,7 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
                 groupMap[imported.Id] = saved.Id;
         }
         var defaultGroup = await db.Groups.OrderBy(static x => x.Position).Select(static x => x.Id).FirstOrDefaultAsync(ct);
-        var known = (await db.Rules.AsNoTracking().ToListAsync(ct)).Select(RedirectionStore.ToRule).GroupBy(Identity, StringComparer.Ordinal)
+        var known = (await db.Rules.AsNoTracking().ToListAsync(ct)).Select(RedirectionStore.ToRule).GroupBy(rule => Identity(rule, request.DuplicateMatch), StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
         var ruleMap = new Dictionary<long, long>();
         var added = 0;
@@ -91,11 +131,12 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
         {
             var rule = Clone(imported);
             rule.GroupId = DestinationGroup(request.GroupId, rule.GroupId, groupMap, defaultGroup);
-            var key = Identity(rule);
+            var key = Identity(rule, request.DuplicateMatch);
             var found = request.Duplicates == "new" ? null : known.GetValueOrDefault(key);
             if (found is not null && request.Duplicates == "ignore")
             {
                 ignored++;
+                Sample(rule, "skipped", found.Id);
                 if (imported.Id != 0)
                     ruleMap[imported.Id] = found.Id;
                 continue;
@@ -103,6 +144,7 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
             rule.Version = found?.Version ?? 0;
             var saved = await store.SaveRuleAsync(rule, found?.Id ?? 0, ct);
             known[key] = saved;
+            Sample(saved, found is null ? "created" : "updated", saved.Id);
             if (imported.Id != 0)
                 ruleMap[imported.Id] = saved.Id;
             if (found is null)
@@ -137,15 +179,17 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
         if (settings is not null)
         {
             var current = await store.SettingsAsync(ct);
+            settings = MergeSettings(current, bundle.Settings!, bundle.SettingsFields);
             settings.Version = current.Version;
             settings.SetupComplete = current.SetupComplete;
-            settings.MonitorGroupId = groupMap.GetValueOrDefault(settings.MonitorGroupId, current.MonitorGroupId);
+            if (bundle.SettingsFields is null || bundle.SettingsFields.Contains("monitorGroupId", StringComparer.Ordinal))
+                settings.MonitorGroupId = groupMap.GetValueOrDefault(settings.MonitorGroupId, settings.MonitorGroupId == 0 || existingGroups.Any(group => group.Id == settings.MonitorGroupId && group.Module == 1) ? settings.MonitorGroupId : current.MonitorGroupId);
             await store.SaveSettingsAsync(settings, ct);
         }
         await store.SaveAsync(ct);
         await transaction.CommitAsync(ct);
         store.Invalidate();
-        return new(added, changed, ignored, groups.Count, logs.Length, settings is not null, bundle.Warnings);
+        return Report(added, changed, ignored);
     }
 
     public async Task<ExportFile> ExportAsync(ExportRequest request, CancellationToken ct)
@@ -227,7 +271,26 @@ internal sealed class TransferManager(IRedirectionTransfer transfer, Redirection
 
     private static long DestinationGroup(long selected, long source, Dictionary<long, long> map, long fallback) => selected != 0 ? selected : map.GetValueOrDefault(source, fallback);
     private static RedirectRule Clone(RedirectRule rule) => JsonSerializer.Deserialize(JsonSerializer.Serialize(rule, RedirectionJson.Default.RedirectRule), RedirectionJson.Default.RedirectRule)!;
-    private static string Identity(RedirectRule rule) => JsonSerializer.Serialize(new[]
+    private static RedirectionSettings MergeSettings(RedirectionSettings current, RedirectionSettings incoming, IReadOnlyList<string>? fields)
+    {
+        if (fields is null)
+            return incoming;
+        var target = JsonSerializer.SerializeToNode(current, RedirectionJson.Default.RedirectionSettings)!;
+        var source = JsonSerializer.SerializeToNode(incoming, RedirectionJson.Default.RedirectionSettings)!;
+        foreach (var field in fields)
+        {
+            var parts = field.Split('.');
+            if (parts.Length == 1 && source.AsObject().ContainsKey(field))
+                target[field] = source[field]?.DeepClone();
+            else if (parts.Length == 2 && parts[0] == "site" && source["site"]!.AsObject().ContainsKey(parts[1]))
+                target["site"]![parts[1]] = source["site"]![parts[1]]?.DeepClone();
+        }
+        return target.Deserialize(RedirectionJson.Default.RedirectionSettings)!;
+    }
+
+    private static string Identity(RedirectRule rule, string mode) => mode == "source"
+        ? JsonSerializer.Serialize(new[] { rule.Url, rule.Regex.ToString() }, RedirectionJson.Default.StringArray)
+        : JsonSerializer.Serialize(new[]
     {
         rule.GroupId.ToString(System.Globalization.CultureInfo.InvariantCulture), rule.Url, rule.Regex.ToString(), rule.IgnoreCase.ToString(), rule.IgnoreSlash.ToString(),
         rule.Query, rule.Match, rule.Condition.Name, rule.Condition.Value, rule.Condition.Regex.ToString(),

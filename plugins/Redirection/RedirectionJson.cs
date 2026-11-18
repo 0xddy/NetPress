@@ -19,6 +19,8 @@ namespace NetPress.Plugins.Redirection;
 [JsonSerializable(typeof(ExportFile))]
 [JsonSerializable(typeof(TransferBundle))]
 [JsonSerializable(typeof(CheckRequest))]
+[JsonSerializable(typeof(RssTokenRequest))]
+[JsonSerializable(typeof(ImportPreviewRow))]
 [JsonSerializable(typeof(UrlChangeJob))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(Dictionary<string, string>))]

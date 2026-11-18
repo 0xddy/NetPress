@@ -63,7 +63,8 @@ public sealed partial class RedirectionTransfer
         {
             if (settings.ValueKind != JsonValueKind.Object)
                 throw Invalid("content", "The settings section must be an object.");
-            result.Settings = ReadSettings(settings, warnings);
+            result.Settings = ReadSettings(settings, warnings, out var fields);
+            result.SettingsFields = fields;
         }
         return result;
     }
@@ -168,6 +169,18 @@ public sealed partial class RedirectionTransfer
                     warnings.Add($"{section} row {count}: invalid request headers were omitted.");
                 }
             }
+            var source = Property(headerData, "source");
+            if (source.ValueKind switch
+            {
+                JsonValueKind.Array => source.GetArrayLength() > 0,
+                JsonValueKind.Object => source.EnumerateObject().Any(),
+                JsonValueKind.String => !string.IsNullOrWhiteSpace(source.GetString()),
+                JsonValueKind.Null or JsonValueKind.Undefined => false,
+                _ => true,
+            })
+            {
+                warnings.Add($"{section} row {count}: WordPress PHP request source call stacks were omitted because NetPress does not record PHP execution stacks.");
+            }
             if (Property(headerData, "headers") is { ValueKind: JsonValueKind.Object } nestedHeaders)
                 headerData = nestedHeaders;
             if (headerData.ValueKind == JsonValueKind.Object)
@@ -202,44 +215,91 @@ public sealed partial class RedirectionTransfer
         return logs;
     }
 
-    private static RedirectionSettings? ReadSettings(JsonElement item, Notices warnings)
+    private static RedirectionSettings? ReadSettings(JsonElement item, Notices warnings, out IReadOnlyList<string> fields)
     {
         var extension = Property(item, "netpress");
         var native = extension.ValueKind == JsonValueKind.Object ? extension : item;
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        void Field(string name, string? original = null)
+        {
+            if (Has(native, name) || original is not null && Has(item, original))
+                present.Add(name);
+        }
+        foreach (var (name, original) in new (string, string?)[]
+        {
+            ("redirectLogDays", "expire_redirect"), ("notFoundLogDays", "expire_404"), ("ipLogging", "ip_logging"),
+            ("trustedProxies", "ip_proxy"), ("logExternalRedirects", "log_external"), ("logHeaders", "log_header"),
+            ("trackHits", "track_hits"), ("trackLastAccess", "track_hits"), ("monitorTypes", "monitor_types"),
+            ("monitorTrash", "monitor_types"), ("monitorGroupId", "monitor_post"), ("associatedRedirects", "associated_redirect"),
+            ("associatedPath", "associated_redirect"), ("defaultRegex", "flag_regex"), ("defaultIgnoreCase", "flag_case"),
+            ("defaultIgnoreSlash", "flag_trailing"), ("defaultQuery", "flag_query"), ("autoTarget", "auto_target"),
+            ("httpCacheSeconds", "redirect_cache"), ("objectCache", "cache_key"),
+        })
+        {
+            Field(name, original);
+        }
         var query = Text(native, "defaultQuery", Text(item, "flag_query", "exact"));
-        if (query is not ("exact" or "ignore" or "pass"))
+        if (query is not ("exact" or "exactorder" or "ignore" or "pass"))
         {
             warnings.Add("Settings were skipped because the default query mode is not supported.");
+            fields = [];
             return null;
         }
         var hours = Int(item, "redirect_cache");
         if (hours is < -1 or > 8_760)
             throw Invalid("content", "The imported cache duration is invalid.");
         var site = Property(native, "site");
+        var clearSite = site.ValueKind == JsonValueKind.Null;
+        var siteFallback = clearSite ? default : item;
+        foreach (var (name, original) in new[] { ("relocate", "relocate"), ("aliases", "aliases"), ("preferredDomain", "preferred_domain"),
+            ("forceHttps", "https"), ("oldPermalinks", "permalinks"), ("headers", "headers") })
+        {
+            if (clearSite || Has(site, name) || Has(siteFallback, original))
+                present.Add("site." + name);
+        }
         var headers = new List<SiteHeader>();
-        var sourceHeaders = Has(site, "headers") ? Property(site, "headers") : Property(item, "headers");
+        var sourceHeaders = Has(site, "headers") ? Property(site, "headers") : Property(siteFallback, "headers");
         if (sourceHeaders.ValueKind == JsonValueKind.Array)
         {
             foreach (var header in sourceHeaders.EnumerateArray())
             {
-                var name = Text(header, "name");
+                // 原版 site 包括重定向；原生扩展仍保持 name/value 和三种位置的精确语义。
+                var wordpress = Has(header, "headerName");
+                var name = Text(header, wordpress ? "headerName" : "name");
+                var location = Text(header, "location", wordpress ? "site" : "all");
                 if (name.Length > 0 && !SensitiveHeader(name))
-                    headers.Add(new SiteHeader { Name = name, Value = Text(header, "value"), Location = Text(header, "location", "all") });
+                    headers.Add(new SiteHeader { Name = name, Value = Text(header, wordpress ? "headerValue" : "value"), Location = wordpress && location == "site" ? "all" : location });
             }
         }
-        var logging = Text(native, "ipLogging", Int(item, "ip_logging") switch { 1 => "full", 2 => "anonymize", _ => "none" });
-        var proxyHeaders = StringList(Property(item, "ip_headers"));
-        if (proxyHeaders.Count > 1)
-            warnings.Add("Only the first IP source header was imported. NetPress uses one header with an explicit trusted proxy list.");
+        var sources = Has(native, "ipSources") ? StringList(Property(native, "ipSources"))
+            : Has(native, "ipSource") ? new List<string> { Text(native, "ipSource", "REMOTE_ADDR") }
+            : StringList(Property(item, "ip_headers")).Select(FromWordPressIpHeader).ToList();
+        // 兼容旧版原生备份中的单一来源；仅提供空列表时回到连接地址。
+        var legacySource = Text(native, "ipSource", "REMOTE_ADDR");
+        if (Has(native, "ipSources") || Has(native, "ipSource") || Has(item, "ip_headers"))
+        {
+            present.Add("ipSources");
+            present.Add("ipSource");
+        }
+        var proxies = StringList(Has(native, "trustedProxies") ? Property(native, "trustedProxies") : Property(item, "ip_proxy"));
+        if ((sources.Any(static source => source != "REMOTE_ADDR") || sources.Count == 0 && legacySource != "REMOTE_ADDR") && proxies.Count == 0)
+        {
+            warnings.Add("IP sources and trusted proxies were not imported because forwarded IP headers require an explicit trusted proxy list. Existing IP settings are preserved.");
+            present.Remove("ipSource");
+            present.Remove("ipSources");
+            present.Remove("trustedProxies");
+            sources = [];
+            legacySource = "REMOTE_ADDR";
+        }
+        fields = present.Order(StringComparer.Ordinal).ToArray();
         return new RedirectionSettings
         {
-            Version = Integer(native, "version"),
-            SetupComplete = Boolean(native, "setupComplete"),
             RedirectLogDays = Int(native, "redirectLogDays", Retention(Int(item, "expire_redirect", 7))),
             NotFoundLogDays = Int(native, "notFoundLogDays", Retention(Int(item, "expire_404", 7))),
-            IpLogging = logging,
-            IpSource = Text(native, "ipSource", proxyHeaders.FirstOrDefault()?.Replace("HTTP_", "", StringComparison.Ordinal).Replace('_', '-') ?? "REMOTE_ADDR"),
-            TrustedProxies = StringList(Has(native, "trustedProxies") ? Property(native, "trustedProxies") : Property(item, "ip_proxy")),
+            IpLogging = Text(native, "ipLogging", Int(item, "ip_logging") switch { 1 => "full", 2 => "anonymize", _ => "none" }),
+            IpSource = sources.FirstOrDefault() ?? legacySource,
+            IpSources = sources,
+            TrustedProxies = proxies,
             LogExternalRedirects = Boolean(native, "logExternalRedirects", Boolean(item, "log_external")),
             LogHeaders = Boolean(native, "logHeaders", Boolean(item, "log_header")),
             TrackHits = Boolean(native, "trackHits", Boolean(item, "track_hits", true)),
@@ -249,26 +309,33 @@ public sealed partial class RedirectionTransfer
             MonitorGroupId = Integer(native, "monitorGroupId", Integer(item, "monitor_post")),
             AssociatedRedirects = Boolean(native, "associatedRedirects", Text(item, "associated_redirect").Length > 0),
             AssociatedPath = Text(native, "associatedPath", Text(item, "associated_redirect")).Trim('/'),
+            DefaultRegex = Boolean(native, "defaultRegex", Boolean(item, "flag_regex")),
             DefaultIgnoreCase = Boolean(native, "defaultIgnoreCase", Boolean(item, "flag_case", true)),
             DefaultIgnoreSlash = Boolean(native, "defaultIgnoreSlash", Boolean(item, "flag_trailing", true)),
             DefaultQuery = query,
             AutoTarget = Text(native, "autoTarget", Text(item, "auto_target", "/$hex$")),
             HttpCacheSeconds = Int(native, "httpCacheSeconds", hours == -1 ? -1 : hours * 3_600),
-            ObjectCache = Boolean(native, "objectCache", true),
+            ObjectCache = Boolean(native, "objectCache", !Has(item, "cache_key") || Int(item, "cache_key") != 0),
             Site = new SiteRules
             {
-                Relocate = Text(site, "relocate", Text(item, "relocate")),
-                Aliases = StringList(Has(site, "aliases") ? Property(site, "aliases") : Property(item, "aliases"))
+                Relocate = Text(site, "relocate", Text(siteFallback, "relocate")),
+                Aliases = StringList(Has(site, "aliases") ? Property(site, "aliases") : Property(siteFallback, "aliases"))
                     .Select(static alias => Uri.TryCreate(alias, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri.Host : alias).ToArray(),
-                PreferredDomain = Text(site, "preferredDomain", Text(item, "preferred_domain") switch { "www" => "add", "nowww" => "remove", _ => "none" }),
-                ForceHttps = Boolean(site, "forceHttps", Boolean(item, "https")),
-                OldPermalinks = StringList(Has(site, "oldPermalinks") ? Property(site, "oldPermalinks") : Property(item, "permalinks")),
+                PreferredDomain = Text(site, "preferredDomain", Text(siteFallback, "preferred_domain") switch { "www" => "add", "nowww" => "remove", _ => "none" }),
+                ForceHttps = Boolean(site, "forceHttps", Boolean(siteFallback, "https")),
+                OldPermalinks = StringList(Has(site, "oldPermalinks") ? Property(site, "oldPermalinks") : Property(siteFallback, "permalinks")),
                 Headers = headers,
             },
         };
     }
 
-    private static string WriteJson(TransferBundle bundle, HashSet<string> sections, DateTimeOffset now, Notices warnings)
+    private static string FromWordPressIpHeader(string name) => name.Equals("REMOTE_ADDR", StringComparison.OrdinalIgnoreCase) ? "REMOTE_ADDR"
+        : (name.StartsWith("HTTP_", StringComparison.OrdinalIgnoreCase) ? name[5..] : name).Replace('_', '-');
+
+    private static string ToWordPressIpHeader(string name) => name.Equals("REMOTE_ADDR", StringComparison.OrdinalIgnoreCase) ? "REMOTE_ADDR"
+        : "HTTP_" + FromWordPressIpHeader(name).Replace('-', '_').ToUpperInvariant();
+
+    private static string WriteJson(TransferBundle bundle, HashSet<string> sections, DateTimeOffset now, Notices warnings, IReadOnlyList<string> columns)
     {
         var root = new JsonObject
         {
@@ -281,7 +348,10 @@ public sealed partial class RedirectionTransfer
             foreach (var rule in bundle.Redirects)
             {
                 if (ValidateRule(rule, $"Redirect {rule.Id}", warnings))
+                {
+                    WarnWordPressRule(rule, warnings);
                     rules.Add(WriteRule(rule));
+                }
             }
             root["redirects"] = rules;
         }
@@ -304,9 +374,9 @@ public sealed partial class RedirectionTransfer
             root["groups"] = groups;
         }
         if (sections.Contains("logs"))
-            root["logs"] = WriteLogs(bundle.Logs, warnings);
+            root["logs"] = WriteLogs(bundle.Logs, warnings, columns);
         if (sections.Contains("errors_404"))
-            root["errors_404"] = WriteLogs(bundle.Errors404, warnings);
+            root["errors_404"] = WriteLogs(bundle.Errors404, warnings, columns);
         if (sections.Contains("settings") && bundle.Settings is { } settings)
             root["settings"] = WriteSettings(settings, warnings);
         return root.ToJsonString(PrettyJson) + "\n";
@@ -379,7 +449,7 @@ public sealed partial class RedirectionTransfer
         };
     }
 
-    private static JsonArray WriteLogs(IReadOnlyList<RedirectLog> logs, Notices warnings)
+    private static JsonArray WriteLogs(IReadOnlyList<RedirectLog> logs, Notices warnings, IReadOnlyList<string> columns)
     {
         var rows = new JsonArray();
         foreach (var log in logs)
@@ -392,7 +462,7 @@ public sealed partial class RedirectionTransfer
             }
             if (headers.Count != log.Headers.Count)
                 warnings.Add($"Log {log.Id}: sensitive request headers were omitted.");
-            rows.Add(new JsonObject
+            var row = new JsonObject
             {
                 ["id"] = log.Id,
                 ["kind"] = log.Kind,
@@ -410,24 +480,41 @@ public sealed partial class RedirectionTransfer
                 ["redirection_id"] = log.RuleId,
                 ["count"] = log.Count,
                 ["request_data"] = headers,
-            });
+            };
+            rows.Add(columns.Count == 0 ? row : new JsonObject(columns.Select(name => new KeyValuePair<string, JsonNode?>(name, row[name]?.DeepClone()))));
         }
         return rows;
     }
 
     private static JsonObject WriteSettings(RedirectionSettings settings, Notices warnings)
     {
-        var headers = new JsonArray();
+        var nativeHeaders = new JsonArray();
+        var wordpressHeaders = new JsonArray();
         foreach (var header in settings.Site.Headers)
         {
-            if (!SensitiveHeader(header.Name))
-                headers.Add(new JsonObject { ["name"] = header.Name, ["value"] = header.Value, ["location"] = header.Location });
+            if (SensitiveHeader(header.Name))
+                continue;
+            nativeHeaders.Add(new JsonObject { ["name"] = header.Name, ["value"] = header.Value, ["location"] = header.Location });
+            if (header.Location == "site")
+            {
+                warnings.Add($"Response header {header.Name}: page-only scope is stored in the NetPress extension because WordPress site headers also apply to redirects.");
+                continue;
+            }
+            wordpressHeaders.Add(new JsonObject
+            {
+                ["type"] = "Custom",
+                ["headerName"] = header.Name,
+                ["headerValue"] = header.Value,
+                ["location"] = header.Location == "redirect" ? "redirect" : "site",
+                ["headerSettings"] = new JsonObject()
+            });
         }
-        // 完整备份保留公开配置；RSS 密钥从未进入 DTO。敏感响应头仍不导出。
+        // 原生扩展保持精确备份；原版层只写能忠实表示的公开响应头。
         var extension = JsonSerializer.SerializeToNode(settings, RedirectionJson.Default.RedirectionSettings)!.AsObject();
-        extension["site"]!["headers"] = headers.DeepClone();
-        if (headers.Count != settings.Site.Headers.Count)
+        extension["site"]!["headers"] = nativeHeaders;
+        if (nativeHeaders.Count != settings.Site.Headers.Count)
             warnings.Add("Sensitive response headers are not included in settings exports.");
+        var sources = settings.IpSources.Count > 0 ? settings.IpSources : settings.IpSource == "REMOTE_ADDR" ? [] : new[] { settings.IpSource };
         var result = new JsonObject
         {
             ["expire_redirect"] = Retention(settings.RedirectLogDays),
@@ -437,6 +524,7 @@ public sealed partial class RedirectionTransfer
             ["log_header"] = settings.LogHeaders,
             ["track_hits"] = settings.TrackHits,
             ["monitor_types"] = Array(settings.MonitorTrash ? settings.MonitorTypes.Append("trash") : settings.MonitorTypes),
+            ["flag_regex"] = settings.DefaultRegex,
             ["flag_case"] = settings.DefaultIgnoreCase,
             ["flag_trailing"] = settings.DefaultIgnoreSlash,
             ["flag_query"] = settings.DefaultQuery,
@@ -445,19 +533,42 @@ public sealed partial class RedirectionTransfer
             ["monitor_post"] = settings.MonitorGroupId,
             ["associated_redirect"] = settings.AssociatedRedirects ? settings.AssociatedPath : "",
             ["ip_proxy"] = Array(settings.TrustedProxies),
-            ["ip_headers"] = settings.IpSource == "REMOTE_ADDR" ? new JsonArray() : Array([settings.IpSource]),
+            ["ip_headers"] = Array(sources.Select(ToWordPressIpHeader)),
             ["relocate"] = settings.Site.Relocate,
             ["aliases"] = Array(settings.Site.Aliases),
             ["preferred_domain"] = settings.Site.PreferredDomain switch { "add" => "www", "remove" => "nowww", _ => "" },
-            ["headers"] = headers,
+            ["headers"] = wordpressHeaders,
             ["permalinks"] = Array(settings.Site.OldPermalinks),
             ["netpress"] = extension,
         };
+        if (settings.DefaultQuery == "exactorder")
+            warnings.Add("The default exact-order query mode is preserved in the NetPress extension. WordPress currently evaluates this mode without preserving parameter order.");
         if (settings.HttpCacheSeconds is -1 or 0 or 3_600 or 86_400 or 604_800)
             result["redirect_cache"] = settings.HttpCacheSeconds == -1 ? -1 : settings.HttpCacheSeconds / 3_600;
         else
             warnings.Add("The cache duration is stored only in the NetPress extension because Redirection uses a different set of cache modes.");
         return result;
+    }
+
+    private static void WarnWordPressRule(RedirectRule rule, Notices warnings)
+    {
+        var reasons = new List<string>();
+        if (rule.Match == "ip" && rule.Condition.Value.Contains('/', StringComparison.Ordinal))
+            reasons.Add("WordPress does not support IP CIDR ranges");
+        if (rule.Match == "role" && rule.Condition.Value.Split([',', '\r', '\n', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length > 1)
+            reasons.Add("WordPress treats the role value as one role rather than multiple alternatives");
+        if (rule.Match == "language")
+            reasons.Add("WordPress language matching does not preserve NetPress parent-language, wildcard and quality-value behavior");
+        if (rule.Regex && rule.Query != "exact")
+            reasons.Add("WordPress resets regex query matching to exact");
+        if (rule.Query == "exactorder")
+            reasons.Add("WordPress currently ignores parameter order in exact-order mode");
+        if (rule.Match == "custom")
+            reasons.Add("NetPress custom conditions require a corresponding WordPress PHP filter");
+        if (rule.Match == "login" && rule.Action is not ("url" or "pass"))
+            reasons.Add("WordPress login conditions do not support this action");
+        if (reasons.Count > 0)
+            warnings.Add($"Redirect {rule.Id} ({rule.Url}): {string.Join("; ", reasons)}. The complete rule is preserved in the NetPress extension.");
     }
 
     private static JsonArray Array(IEnumerable<string> values)

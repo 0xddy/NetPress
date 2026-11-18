@@ -8,6 +8,7 @@ public static class RedirectionIds
     public const string View = "redirection:view";
     public const string Edit = "redirection:edit";
     public const string Logs = "redirection:logs";
+    public const string DeleteLogs = "redirection:logs-delete";
     public const string Settings = "redirection:settings";
     public const string Import = "redirection:import";
     public const string Export = "redirection:export";
@@ -67,6 +68,7 @@ public sealed class RedirectionSettings
     public int NotFoundLogDays { get; set; } = 7;
     public string IpLogging { get; set; } = "none";
     public string IpSource { get; set; } = "REMOTE_ADDR";
+    public IReadOnlyList<string> IpSources { get; set; } = [];
     public IReadOnlyList<string> TrustedProxies { get; set; } = [];
     public bool LogExternalRedirects { get; set; }
     public bool LogHeaders { get; set; }
@@ -77,6 +79,7 @@ public sealed class RedirectionSettings
     public long MonitorGroupId { get; set; }
     public bool AssociatedRedirects { get; set; }
     public string AssociatedPath { get; set; } = "";
+    public bool DefaultRegex { get; set; }
     public bool DefaultIgnoreCase { get; set; } = true;
     public bool DefaultIgnoreSlash { get; set; } = true;
     public string DefaultQuery { get; set; } = "exact";
@@ -170,6 +173,8 @@ public sealed class BulkRequest
     public TableQuery Query { get; set; } = new();
     public long? GroupId { get; set; }
     public string Target { get; set; } = "";
+    public RedirectRule? Rule { get; set; }
+    public bool DeleteLogs { get; set; }
 }
 
 /// <summary>导入预览和提交使用相同输入；JSON 分区可选。</summary>
@@ -179,6 +184,7 @@ public sealed class ImportRequest
     public string Content { get; set; } = "";
     public long GroupId { get; set; }
     public string Duplicates { get; set; } = "new";
+    public string DuplicateMatch { get; set; } = "source";
     public IReadOnlyList<string> Sections { get; set; } = ["redirects", "groups", "logs", "errors_404", "settings"];
 }
 
@@ -189,6 +195,7 @@ public sealed class ExportRequest
     public IReadOnlyList<string> Sections { get; set; } = ["redirects"];
     public IReadOnlyList<long> Ids { get; set; } = [];
     public TableQuery Query { get; set; } = new();
+    public IReadOnlyList<string> Columns { get; set; } = [];
 }
 
 /// <summary>转换器和存储层之间的独立数据包。</summary>
@@ -199,6 +206,7 @@ public sealed class TransferBundle
     public IReadOnlyList<RedirectLog> Logs { get; set; } = [];
     public IReadOnlyList<RedirectLog> Errors404 { get; set; } = [];
     public RedirectionSettings? Settings { get; set; }
+    public IReadOnlyList<string>? SettingsFields { get; set; }
     public IReadOnlyList<string> Warnings { get; set; } = [];
 }
 
@@ -214,6 +222,12 @@ public sealed class ExportFile(string fileName, string contentType, string conte
 /// <summary>导入数量与警告；预览不写数据。</summary>
 public sealed class ImportReport(int created, int updated, int skipped, int groups, int logs, bool settings, IReadOnlyList<string> warnings)
 {
+    public IReadOnlyList<ImportPreviewRow> Items { get; set; } = [];
+    public int RedirectLogs { get; set; }
+    public int NotFoundLogs { get; set; }
+    public int GroupsCreated { get; set; }
+    public int GroupsUpdated { get; set; }
+    public int GroupsSkipped { get; set; }
     public int Created { get; set; } = created;
     public int Updated { get; set; } = updated;
     public int Skipped { get; set; } = skipped;
@@ -223,10 +237,33 @@ public sealed class ImportReport(int created, int updated, int skipped, int grou
     public IReadOnlyList<string> Warnings { get; set; } = warnings;
 }
 
-/// <summary>规则检查使用模拟 URL/头部，不对外发起探测请求。</summary>
+/// <summary>导入预览的有限样本，结果为 created、updated 或 skipped。</summary>
+public sealed class ImportPreviewRow
+{
+    public string Url { get; set; } = "";
+    public string Target { get; set; } = "";
+    public int Code { get; set; }
+    public bool Regex { get; set; }
+    public long GroupId { get; set; }
+    public string GroupName { get; set; } = "";
+    public long? Id { get; set; }
+    public string Result { get; set; } = "created";
+}
+
+/// <summary>单独保存私密订阅令牌；空值生成新的随机令牌。</summary>
+public sealed class RssTokenRequest
+{
+    public string Token { get; set; } = "";
+}
+
+/// <summary>规则模拟或匿名真实 HTTP 检查；真实请求只允许 GET/HEAD。</summary>
 public sealed class CheckRequest
 {
     public string Url { get; set; } = "/";
+    public string Mode { get; set; } = "simulate";
+    public int? ExpectedCode { get; set; }
+    public string ExpectedTarget { get; set; } = "";
+    public long? ExpectedRuleId { get; set; }
     public string Method { get; set; } = "GET";
     public bool Is404 { get; set; }
     public IReadOnlyDictionary<string, string> Headers { get; set; } = new Dictionary<string, string>();

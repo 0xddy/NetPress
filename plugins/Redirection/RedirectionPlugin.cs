@@ -29,6 +29,7 @@ public sealed class RedirectionPlugin : Plugin
         services.AddScoped<TransferManager>();
         services.AddSingleton<IRedirectionTransfer, RedirectionTransfer>();
         services.AddSingleton<RemotePassThrough>();
+        services.AddSingleton<RedirectProbe>();
         services.AddScoped<RedirectionMaintenance>();
     }
 
@@ -37,7 +38,8 @@ public sealed class RedirectionPlugin : Plugin
         ArgumentNullException.ThrowIfNull(shell);
         shell.Capabilities.Add(RedirectionIds.View, "查看重定向规则", CoreRoles.Administrator);
         shell.Capabilities.Add(RedirectionIds.Edit, "管理重定向规则和分组", CoreRoles.Administrator);
-        shell.Capabilities.Add(RedirectionIds.Logs, "查看和清理重定向日志", CoreRoles.Administrator);
+        shell.Capabilities.Add(RedirectionIds.Logs, "查看重定向日志", CoreRoles.Administrator);
+        shell.Capabilities.Add(RedirectionIds.DeleteLogs, "清理重定向日志", CoreRoles.Administrator);
         shell.Capabilities.Add(RedirectionIds.Settings, "修改重定向设置", CoreRoles.Administrator);
         shell.Capabilities.Add(RedirectionIds.Import, "导入重定向数据", CoreRoles.Administrator);
         shell.Capabilities.Add(RedirectionIds.Export, "导出重定向数据", CoreRoles.Administrator);

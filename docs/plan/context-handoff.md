@@ -1,3 +1,18 @@
+# Redirection 剩余差异补齐与验收 · 2026-11-18
+
+- 用户要求：列清与 WordPress 原版 Redirection 的剩余功能/UI 差异和跳过原因，继续补齐可实现项。对照本地 WordPress 7.1.3 / Redirection 5.10.1，先完成九页、引导/生命周期、运行时/文件传输集中审计及 22 组纯函数差分，再冻结 R-22—R-29；现均已验收。完整台账 [redirection-port.html](redirection-port.html)，其中 19 类保留差异单列，不宣称一比一。
+- 核心：补 exactorder、绝对源域约束、PHP 共同语法的正则替换、缺失/空 Cookie、普通/404 两阶段、307 缓存、数字内容目标和主题错误正文；旧结构迁移只处理有效 404 并校验日期/作者/分类；回收站监测改为停用 301 待编辑。保留原生身份/权限、路径边界和可信代理，无新增 SDK 钩子。
+- 设置/传输：默认 regex、有序 IP 来源、手填/轮换 RSS 令牌、规则活动和两类事件订阅；响应头原版 JSON 映射与覆盖顺序；部分配置按实际字段合并、原版 URL+regex 与完整条件判重、最多20条样本、分项数量、模块/组范围、显示列导出。修正部分设置导入时组 ID 撞号误改监测分组。
+- 交互：404 使用完整规则表单，可原子清理本次选中/筛选范围日志；删除权限独立。新增明确触发的 UA 解析、IP 查询、连续新增保留组、类型化响应头编辑、预期结果比较、GET/POST/迁移/IP诊断。真实 HTTP 检查匿名 GET/HEAD、逐跳公网目标限制、20秒/8跳；第8跳闭环与超限区分；损坏配置仍可显示只读故障。
+- 视觉/语言：九页中英 × 1440/390，加展开和弹窗共120张，定向补拍14张；134张全部实际查看。修复响应头展开后的桌面垂直居中、手机空agent标签覆盖、导入下拉高低错位3项。零页面脚本错误/整体横向溢出；表内滚动保留。两份 PO 各921条，新增217条；703个JS键、182个服务端详情、110组动态消息通过，旧译文保留。
+- 门禁：Release全解决方案0警告/0错误；Debug/Release各927通过、62环境条件跳过、0失败；Redirection18项全过，SQLite/MySQL/PostgreSQL实跑。18个作用域C#格式、8个JS语法、CSS、包内11份资源和2个程序集哈希均通过。浏览器设置49项、列表6组、导入导出9组、真实HTTP10项通过。UA服务用模拟响应，不宣称第三方可用性已验证。
+- 5518试用站：已更新 netpress.redirection 1.0.0-preview.0.761，入口 http://127.0.0.1:5518/admin/redirection；audit 原凭据及zh-CN保持，原演示 /redirection-demo → / 302与九页、设置快捷入口通过。升级前后15张业务/配置表哈希一致（排除自然增长的规则命中/访问统计），上传目录保留。数据仍 /tmp/netpress-w234-editor-optimization，PID /lab/accept-host.pid。
+- 运行/部署：Docker netpress-tt5-dev-1 中 /lab/redirection-evidence/remaining-audit/runtime-after/NetPress.Host.dll；发布副本必须使用自身目录作为 --contentRoot，不能沿用源项目路径，否则公共JS/CSS会404。更新先备份、停宿主、CLI停用旧插件、安装明确新包 --enable --no-audit，再启动；不能只重复 install --enable 就认为已切换。备份 remaining-audit/backup-5518，日志 host-5518.log，精确包哈希见 package-verification.json。
+- Git/协作：基线8accd531、codex/redirection；本批只提交Redirection、相关测试与文档，context-handoff仅暂存本节前缀。其余70个已有框架文件改动逐字比对未变，不得整体暂存。子代理按用户最新要求继承主会话模型；核心由主会话实施。
+- 证据：/Volumes/NetPress-Mac/docker-tt5/redirection-evidence/remaining-audit，freeze.json、verification.json、gates/TRX、各acceptance、visual-final/discovery.md及screenshots/index.json。隔离5520已停止并清理，最终数据库存 review-final.db（0600）；5518及共享数据库容器/卷保留。凭据、备份、截图、临时脚本和 ._* 不入仓库。后续若新增兼容要求，以19类差异台账为入口，不重跑已闭合整轮探查。
+
+---
+
 # Redirection 九页交互与视觉复核闭合 · 2026-11-18
 
 - 用户要求继续对照 WordPress Redirection，检查其余页面、入口、交互及组件错位。本轮先集中复核九页，再按冻结清单实施；[复刻台账](redirection-port.html) R-15—R-21 全部完成，无本批待实施项。

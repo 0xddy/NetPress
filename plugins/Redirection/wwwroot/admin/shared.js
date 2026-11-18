@@ -92,9 +92,10 @@ export function queryBody(query) {
   return body;
 }
 export function groupOptions(app, all = false) {
-  return [...(all ? [["", t("All groups")]] : []), ...app.data.groups.map((group) => [group.id, group.name])];
+  return [...(all ? [["", t("All groups")]] : []), ...app.data.groups.map((group) => [group.id,
+    t("{0} ({1})", group.name, moduleOptions().find(([id]) => id === group.module)?.[1] || String(group.module))])];
 }
-export const queryOptions = () => [["exact", t("Exact match in any order")], ["ignore", t("Ignore extra query parameters")], ["pass", t("Ignore and pass extra parameters to the target")]];
+export const queryOptions = () => [["exactorder", t("Exact match in the same order")], ["exact", t("Exact match in any order")], ["ignore", t("Ignore extra query parameters")], ["pass", t("Ignore and pass extra parameters to the target")]];
 export const moduleOptions = () => [[1, t("NetPress")], [2, t("Apache")], [3, t("Nginx")]];
 export const formatOptions = () => [["json", t("JSON (complete data)")], ["csv", t("CSV")], ["apache", t("Apache .htaccess")], ["nginx", t("Nginx")], ["redirects", t("_redirects")]];
 export const sectionOptions = () => [["redirects", t("Redirects")], ["logs", t("Redirect logs")], ["errors_404", t("404 logs")], ["groups", t("Groups")], ["settings", t("Settings")]];

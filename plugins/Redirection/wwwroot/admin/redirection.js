@@ -43,7 +43,15 @@ export default function mount(el, ctx) {
       const data = await app.request("/bootstrap", { signal: bootstrapRequest.signal });
       if (app.disposed) return;
       app.data = data; render();
-    } catch (error) { if (!app.disposed) { content.replaceChildren(); showError(errors, error, bootstrap); } }
+    } catch (error) {
+      if (!app.disposed) {
+        content.replaceChildren(); showError(errors, error, bootstrap);
+        if (active === "support") {
+          app.data = { settings: { setupComplete: true }, groups: [], contentTypes: [] };
+          content.append(notice(t("Configuration could not be loaded. Read-only diagnostics remain available."), "warning"), supportPage(app));
+        }
+      }
+    }
   };
   void bootstrap();
   return () => app.dispose();

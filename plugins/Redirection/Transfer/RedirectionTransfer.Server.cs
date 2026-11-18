@@ -195,7 +195,7 @@ public sealed partial class RedirectionTransfer
                 value = value[1..];
             if (condition[1].Equals("%{QUERY_STRING}", StringComparison.OrdinalIgnoreCase))
             {
-                if (negative || rule.Query == "exact" || !TryLiteralPattern(value, out var query) || query.Length > 0)
+                if (negative || rule.Query is "exact" or "exactorder" || !TryLiteralPattern(value, out var query) || query.Length > 0)
                     return SkipRule(label, "the query condition cannot be represented without changing its semantics", warnings);
                 if (rule.Regex && rule.Url.EndsWith(PathQuerySuffix, StringComparison.Ordinal))
                     rule.Url = rule.Url[..^PathQuerySuffix.Length] + "$";
@@ -281,6 +281,7 @@ public sealed partial class RedirectionTransfer
         if (format == "apache")
             output.Append("RewriteEngine On\n");
         var index = 0;
+        var exported = 0;
         var disabledGroups = bundle.Groups.Where(static group => !group.Enabled).Select(static group => group.Id).ToHashSet();
         foreach (var rule in bundle.Redirects)
         {
@@ -298,12 +299,18 @@ public sealed partial class RedirectionTransfer
                 _ => WriteNginxRule(rule, index++),
             };
             if (lines is null)
+            {
                 warnings.Add($"Redirect {rule.Id}: skipped because {format} cannot faithfully represent its action, condition, query, flags, or pattern; use JSON.");
+            }
             else
+            {
                 output.Append(lines);
+                exported++;
+            }
             if (output.Length > MaxBytes)
                 throw Invalid("content", "The file must not exceed 32 MB.");
         }
+        output.Append("# Exported redirects: ").Append(Number(exported)).Append('\n');
         if (bundle.Redirects.Any(static rule => rule.ExcludeLogs))
             warnings.Add("Per-rule logging preferences are not represented in server configuration exports.");
         return output.ToString();
@@ -492,7 +499,7 @@ public sealed partial class RedirectionTransfer
         return pattern;
     }
 
-    private static bool RequiresEmptyQuery(RedirectRule rule) => rule.Regex ? !rule.Url.EndsWith(PathQuerySuffix, StringComparison.Ordinal) : rule.Query == "exact";
+    private static bool RequiresEmptyQuery(RedirectRule rule) => rule.Regex ? !rule.Url.EndsWith(PathQuerySuffix, StringComparison.Ordinal) : rule.Query is "exact" or "exactorder";
 
     private static string? RewriteSource(string pattern, out bool regex, out bool ignoreSlash)
     {

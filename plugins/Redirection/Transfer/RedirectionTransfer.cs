@@ -58,10 +58,11 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         var format = request.Format?.ToLowerInvariant();
         if (request.Query.GroupBy.Length > 0 && sections.Count == 1 && (sections.Contains("logs") || sections.Contains("errors_404")))
             return WriteLogSummary(bundle, request, now, sections, format, warnings);
+        var columns = LogColumns(request.Columns, sections);
         var content = format switch
         {
-            "json" => WriteJson(bundle, sections, now, warnings),
-            "csv" => WriteCsv(bundle, sections, warnings),
+            "json" => WriteJson(bundle, sections, now, warnings, columns),
+            "csv" => WriteCsv(bundle, sections, warnings, columns),
             "apache" or "nginx" or "redirects" => WriteServer(bundle, sections, format, now, warnings),
             _ => throw Invalid("format", "The export format is not supported."),
         };
@@ -96,6 +97,38 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         }
         EnsureSize(content);
         return new ExportFile($"redirection-log-summary-{now.UtcDateTime:yyyyMMdd-HHmmss}.{format}", format == "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8", content, warnings.Values);
+    }
+
+    // 显示列使用管理 API 的 camelCase 名称，文件仍沿用原版字段名；空选择为完整备份。
+    private static readonly Dictionary<string, string> LogColumnNames = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["id"] = "id",
+        ["kind"] = "kind",
+        ["createdAt"] = "created",
+        ["url"] = "url",
+        ["target"] = "sent_to",
+        ["code"] = "http_code",
+        ["method"] = "request_method",
+        ["agent"] = "agent",
+        ["referrer"] = "referrer",
+        ["ip"] = "ip",
+        ["ipAnonymized"] = "ip_anonymized",
+        ["domain"] = "domain",
+        ["redirectBy"] = "redirect_by",
+        ["ruleId"] = "redirection_id",
+        ["count"] = "count",
+        ["headers"] = "request_data",
+    };
+
+    private static string[] LogColumns(IReadOnlyList<string>? columns, HashSet<string> sections)
+    {
+        if (columns is null || columns.Count == 0)
+            return [];
+        if (sections.Count != 1 || !sections.Overlaps(["logs", "errors_404"]))
+            throw Invalid("columns", "Column selection is available only for one log section.");
+        if (columns.Count > LogColumnNames.Count || columns.Any(column => column is null || !LogColumnNames.ContainsKey(column)))
+            throw Invalid("columns", "Choose valid log columns to export.");
+        return columns.Distinct(StringComparer.Ordinal).Select(column => LogColumnNames[column]).ToArray();
     }
 
     private static HashSet<string> Sections(IReadOnlyList<string>? values)
@@ -144,7 +177,7 @@ public sealed partial class RedirectionTransfer : IRedirectionTransfer
         {
             reason = "the action type is not supported";
         }
-        else if (rule.Query is not ("exact" or "ignore" or "pass"))
+        else if (rule.Query is not ("exact" or "exactorder" or "ignore" or "pass"))
         {
             reason = "the query matching mode is not supported";
         }

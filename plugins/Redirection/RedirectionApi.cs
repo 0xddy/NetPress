@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,7 +25,8 @@ namespace NetPress.Plugins.Redirection;
 /// <summary>管理边界统一权限、JSON 校验与不缓存策略；写入自动继承宿主 Cookie CSRF 过滤器。</summary>
 internal static class RedirectionApi
 {
-    private static readonly string[] AllCapabilities = [RedirectionIds.View, RedirectionIds.Edit, RedirectionIds.Logs, RedirectionIds.Settings, RedirectionIds.Import, RedirectionIds.Export];
+    private static readonly string[] AllCapabilities = [RedirectionIds.View, RedirectionIds.Edit, RedirectionIds.Logs, RedirectionIds.DeleteLogs, RedirectionIds.Settings, RedirectionIds.Import, RedirectionIds.Export];
+    private static readonly string[] IpHeaders = ["X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "True-Client-IP", "Fastly-Client-IP"];
     private static string Version => typeof(RedirectionPlugin).Assembly.GetName().Version?.ToString() ?? "1.0.0";
 
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -50,12 +52,14 @@ internal static class RedirectionApi
         api.MapPut("/settings", SaveSettingsAsync).RequireCapability(RedirectionIds.Settings);
         api.MapGet("/rss-link", static (HttpContext http, RedirectionStore store, ISiteInfo site) => RssLinkAsync(http, store, site, false)).RequireCapability(RedirectionIds.Logs);
         api.MapPost("/rss-link", static (HttpContext http, RedirectionStore store, ISiteInfo site) => RssLinkAsync(http, store, site, true)).RequireCapability(RedirectionIds.Settings);
+        api.MapPut("/rss-link", SetRssLinkAsync).RequireCapability(RedirectionIds.Settings);
         api.MapGet("/rss", RssAsync);
         api.MapPost("/import/preview", static (HttpContext http, TransferManager manager, ICapabilityChecker checker) => ImportAsync(http, manager, checker, true)).RequireCapability(RedirectionIds.Import);
         api.MapPost("/import", static (HttpContext http, TransferManager manager, ICapabilityChecker checker) => ImportAsync(http, manager, checker, false)).RequireCapability(RedirectionIds.Import);
         api.MapPost("/export/preview", static (HttpContext http, TransferManager manager, ICapabilityChecker checker) => ExportAsync(http, manager, checker, true)).RequireCapability(RedirectionIds.Export);
         api.MapPost("/export", static (HttpContext http, TransferManager manager, ICapabilityChecker checker) => ExportAsync(http, manager, checker, false)).RequireCapability(RedirectionIds.Export);
         api.MapGet("/diagnostics", DiagnosticsAsync).RequireCapability(RedirectionIds.View);
+        api.MapPost("/diagnostics/ping", static () => Results.Json(new JsonObject { ["ok"] = true })).RequireCapability(RedirectionIds.View);
         api.MapPost("/check", CheckAsync).RequireCapability(RedirectionIds.View);
         api.MapPost("/maintenance", static async (HttpContext http, UrlMonitor monitor) =>
         {
@@ -85,7 +89,7 @@ internal static class RedirectionApi
 
     private static async Task<IResult> SaveRuleAsync(long id, HttpContext http, RedirectionStore store)
     {
-        var saved = await store.SaveRuleAsync(await ReadAsync(http, RedirectionJson.Default.RedirectRule), id, http.RequestAborted);
+        var saved = await store.SaveRuleAsync(await ReadAsync(http, RedirectionJson.Default.RedirectRule), id, http.RequestAborted, sourceHost: http.Request.Host.Host);
         return Results.Json(saved, RedirectionJson.Default.RedirectRule, statusCode: id == 0 ? 201 : 200);
     }
 
@@ -95,6 +99,8 @@ internal static class RedirectionApi
     private static async Task<IResult> BulkLogsAsync(string kind, HttpContext http, RedirectionStore store, ICapabilityChecker checker)
     {
         var request = await ReadAsync(http, RedirectionJson.Default.BulkRequest);
+        if ((request.Action == "delete" || request.DeleteLogs) && !await checker.HasAsync(http.User, RedirectionIds.DeleteLogs, http.RequestAborted))
+            return Results.Forbid();
         if (request.Action != "delete" && !await checker.HasAsync(http.User, RedirectionIds.Edit, http.RequestAborted))
             return CapabilityEndpointExtensions.Forbidden([RedirectionIds.Edit]);
         return Affected(await store.BulkLogsAsync(kind, request, http.RequestAborted));
@@ -131,23 +137,47 @@ internal static class RedirectionApi
     private static async Task<IResult> RssLinkAsync(HttpContext http, RedirectionStore store, ISiteInfo site, bool rotate)
     {
         var token = await store.RssTokenAsync(rotate, http.RequestAborted);
-        return Results.Json(new JsonObject { ["url"] = site.Current.Absolute(RedirectionIds.Api + "/rss?token=" + token) });
+        return Results.Json(new JsonObject { ["url"] = site.Current.Absolute(RedirectionIds.Api + "/rss?token=" + token), ["token"] = token });
+    }
+
+    private static async Task<IResult> SetRssLinkAsync(HttpContext http, RedirectionStore store, ISiteInfo site)
+    {
+        var request = await ReadAsync(http, RedirectionJson.Default.RssTokenRequest);
+        var token = await store.SetRssTokenAsync(request.Token ?? "", http.RequestAborted);
+        return Results.Json(new JsonObject { ["url"] = site.Current.Absolute(RedirectionIds.Api + "/rss?token=" + token), ["token"] = token });
     }
 
     private static async Task<IResult> RssAsync(HttpContext http, RedirectionDbContext db, RedirectionStore store, ISiteInfo site)
     {
         var supplied = http.Request.Query["token"].ToString();
         var token = await db.Configuration.AsNoTracking().Select(static row => row.RssToken).SingleAsync(http.RequestAborted);
-        if (token.Length != 64 || supplied.Length != 64 || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(supplied)))
+        if (token.Length is < 16 or > 64 || supplied.Length != token.Length || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(supplied)))
             return Results.Unauthorized();
-        var kind = http.Request.Query["kind"].ToString() is "404" ? "404" : "redirect";
-        var logs = await store.LogsAsync(kind, new TableQuery { PageSize = 100 }, http.RequestAborted);
-        var channel = new XElement("channel", new XElement("title", site.Current.Name + " — Redirection"), new XElement("link", site.Current.Url), new XElement("description", kind == "404" ? "404 logs" : "Redirect logs"));
-        foreach (var log in logs.Items)
+        var kind = http.Request.Query["kind"].ToString();
+        var channel = new XElement("channel", new XElement("title", site.Current.Name + " — Redirection"), new XElement("link", site.Current.Url), new XElement("description", kind is "404" or "redirect" ? "Request logs" : "Redirect activity"));
+        if (kind is "404" or "redirect")
         {
-            channel.Add(new XElement("item", new XElement("title", log.Url), new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(log.Url) ? log.Url : "/")),
-                new XElement("guid", new XAttribute("isPermaLink", "false"), "redirection:" + log.Id.ToString(CultureInfo.InvariantCulture)),
-                new XElement("pubDate", log.CreatedAt.ToString("R", CultureInfo.InvariantCulture)), new XElement("description", log.Code.ToString(CultureInfo.InvariantCulture) + " " + log.Target)));
+            var logs = await store.LogsAsync(kind, new TableQuery { PageSize = 100 }, http.RequestAborted);
+            foreach (var log in logs.Items)
+            {
+                channel.Add(new XElement("item", new XElement("title", log.Url), new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(log.Url) ? log.Url : "/")),
+                    new XElement("guid", new XAttribute("isPermaLink", "false"), "redirection:log:" + log.Id.ToString(CultureInfo.InvariantCulture)),
+                    new XElement("pubDate", log.CreatedAt.ToString("R", CultureInfo.InvariantCulture)), new XElement("description", log.Code.ToString(CultureInfo.InvariantCulture) + " " + log.Target)));
+            }
+        }
+        else
+        {
+            var active = db.Groups.Where(static group => group.Enabled && group.Module == 1).Select(static group => group.Id);
+            var rules = await db.Rules.AsNoTracking().Where(rule => rule.Enabled && active.Contains(rule.GroupId)).OrderByDescending(static rule => rule.LastAccess).ThenByDescending(static rule => rule.Id).Take(100).ToListAsync(http.RequestAborted);
+            foreach (var row in rules)
+            {
+                var rule = RedirectionStore.ToRule(row);
+                channel.Add(new XElement("item", new XElement("title", rule.Title.Length > 0 ? rule.Title : rule.Url),
+                    new XElement("link", site.Current.Absolute(RuleValidation.SafeTarget(rule.Url) ? rule.Url : "/")),
+                    new XElement("guid", new XAttribute("isPermaLink", "false"), "redirection:rule:" + rule.Id.ToString(CultureInfo.InvariantCulture)),
+                    rule.LastAccess is { } last ? new XElement("pubDate", last.ToString("R", CultureInfo.InvariantCulture)) : null,
+                    new XElement("description", rule.Code.ToString(CultureInfo.InvariantCulture) + " " + rule.Target + " (" + rule.Hits.ToString(CultureInfo.InvariantCulture) + ")")));
+            }
         }
         http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         return Results.Text(new XDocument(new XElement("rss", new XAttribute("version", "2.0"), channel)).ToString(), "application/rss+xml; charset=utf-8");
@@ -155,25 +185,49 @@ internal static class RedirectionApi
 
     private static async Task<IResult> DiagnosticsAsync(HttpContext http, RedirectionDbContext db, RedirectionStore store)
     {
+        try
+        { return await ReadDiagnosticsAsync(http, db, store); }
+        catch (Exception exception) when (exception is DbException or InvalidOperationException or JsonException)
+        {
+            return Results.Json(new JsonObject
+            {
+                ["healthy"] = false,
+                ["checks"] = new JsonArray(new JsonObject { ["name"] = "database", ["ok"] = false, ["detail"] = "The plugin database could not be read. Restore a backup or repair migrations through the host before changing plugin data." }),
+                ["counts"] = new JsonObject { ["rules"] = null, ["groups"] = null, ["redirectLogs"] = null, ["notFoundLogs"] = null },
+                ["database"] = new JsonObject { ["unavailable"] = true, ["appliedMigrations"] = new JsonArray(), ["pendingMigrations"] = new JsonArray() },
+                ["version"] = Version,
+                ["schemaVersion"] = 2,
+            });
+        }
+    }
+
+    private static async Task<IResult> ReadDiagnosticsAsync(HttpContext http, RedirectionDbContext db, RedirectionStore store)
+    {
         var ct = http.RequestAborted;
         var settings = await store.SettingsAsync(ct);
         var ruleCount = await db.Rules.CountAsync(ct);
         var groupCount = await db.Groups.CountAsync(ct);
         var monitor = settings.MonitorTypes.Count == 0 || await db.Groups.AnyAsync(group => group.Id == settings.MonitorGroupId && group.Module == 1, ct);
+        var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToArray();
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
+        var orphaned = await db.Rules.CountAsync(rule => !db.Groups.Any(group => group.Id == rule.GroupId), ct);
+        var regexCount = await db.Rules.CountAsync(static rule => rule.IsRegex, ct);
         var checks = new JsonArray
         {
             new JsonObject { ["name"] = "api", ["ok"] = true, ["detail"] = "API connection is working." },
-            new JsonObject { ["name"] = "database", ["ok"] = true, ["detail"] = "Plugin tables and automatic migrations are available." },
+            new JsonObject { ["name"] = "database", ["ok"] = pending.Length == 0 && orphaned == 0, ["detail"] = pending.Length == 0 && orphaned == 0 ? "Plugin tables and automatic migrations are available." : "Database migrations or group references need attention." },
             new JsonObject { ["name"] = "groups", ["ok"] = groupCount > 0, ["detail"] = groupCount > 0 ? "Groups are available." : "Create a group before adding rules." },
             new JsonObject { ["name"] = "monitor", ["ok"] = monitor, ["detail"] = monitor ? "URL monitoring configuration is valid." : "Choose an existing native group for URL monitoring." },
         };
         return Results.Json(new JsonObject
         {
-            ["healthy"] = groupCount > 0 && monitor,
+            ["healthy"] = groupCount > 0 && monitor && pending.Length == 0 && orphaned == 0,
+            ["database"] = new JsonObject { ["appliedMigrations"] = new JsonArray(applied.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray()), ["pendingMigrations"] = new JsonArray(pending.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray()), ["orphanedRules"] = orphaned, ["regexRules"] = regexCount },
             ["checks"] = checks,
             ["ip"] = new JsonObject
             {
-                ["source"] = settings.IpSource,
+                ["source"] = string.Join(", ", settings.IpSources.Count > 0 ? settings.IpSources : [settings.IpSource]),
+                ["candidates"] = new JsonObject(IpHeaders.Select(name => new KeyValuePair<string, JsonNode?>(name, JsonValue.Create(http.Request.Headers[name].ToString())))),
                 ["logging"] = settings.IpLogging,
                 ["peer"] = http.Connection.RemoteIpAddress?.ToString() ?? "",
                 ["client"] = RedirectionRuntime.ClientIp(http, settings)?.ToString() ?? "",
@@ -184,17 +238,23 @@ internal static class RedirectionApi
         });
     }
 
-    private static async Task<IResult> CheckAsync(HttpContext http, RedirectionRuntime runtime)
+    private static async Task<IResult> CheckAsync(HttpContext http, RedirectionRuntime runtime, RedirectProbe probe)
     {
         var request = await ReadAsync(http, RedirectionJson.Default.CheckRequest);
+        request.ExpectedTarget ??= "";
         if (!RuleValidation.SafeTarget(request.Url) || request.Method is null || request.Method.Length > 16 || RuleValidation.HasControls(request.Method) || request.Headers is null || request.Headers.Count > 100)
             RuleValidation.Invalid("url", "Enter a valid URL and request method to check.");
+        if (request.Mode == "http")
+            return Results.Json(await probe.CheckAsync(http, request));
+        if (request.Mode != "simulate")
+            RuleValidation.Invalid("mode", "Choose a valid redirect check mode.");
         var origin = new Uri(http.Request.Scheme + "://" + http.Request.Host + "/");
         var url = new Uri(origin, request.Url);
         var chain = new JsonArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         RedirectDecision? first = null;
         var loop = false;
+        var truncated = false;
         for (var hop = 0; hop < 8; hop++)
         {
             if (!seen.Add(url.AbsoluteUri))
@@ -228,10 +288,14 @@ internal static class RedirectionApi
             if (!next.Host.Equals(origin.Host, StringComparison.OrdinalIgnoreCase) || next.Port != origin.Port)
                 break;
             url = next;
+            if (seen.Contains(url.AbsoluteUri))
+            { loop = true; break; }
             if (hop == 7)
-                loop = true;
+                truncated = true;
         }
-        return Results.Json(new JsonObject { ["matched"] = first is not null, ["ruleId"] = first?.Rule?.Id, ["action"] = first?.Action, ["code"] = first?.Code, ["target"] = first?.Target, ["chain"] = chain, ["loop"] = loop });
+        var result = new JsonObject { ["mode"] = "simulate", ["matched"] = first is not null, ["ruleId"] = first?.Rule?.Id, ["action"] = first?.Action, ["code"] = first?.Code, ["target"] = first?.Target, ["chain"] = chain, ["loop"] = loop, ["truncated"] = truncated };
+        RedirectProbe.Expectations(result, request, new Uri(origin, request.Url));
+        return Results.Json(result);
     }
 
     private static async Task<IResult> SuggestAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types, IPermalinkRouter router)

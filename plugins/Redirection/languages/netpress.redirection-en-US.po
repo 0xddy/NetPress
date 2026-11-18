@@ -2822,3 +2822,871 @@ msgstr "Why does a saved redirect not run?"
 #: wwwroot/admin/settings.js:28 wwwroot/admin/settings.js:40 wwwroot/admin/settings.js:50
 msgid "{0} → {1}"
 msgstr "{0} → {1}"
+
+#: wwwroot/admin/tables.js:647
+msgid "404 events"
+msgstr "404 events"
+
+#: wwwroot/admin/support.js:139
+msgid "A redirect response was received."
+msgstr "A redirect response was received."
+
+#: wwwroot/admin/tables.js:490
+msgid "A separate condition rule will be created for each selected value, matching every URL."
+msgstr "A separate condition rule will be created for each selected value, matching every URL."
+
+#: wwwroot/admin/rule-editor.js:41
+msgid "A separate rule will be created for each source URL. The source list cannot be edited here."
+msgstr "A separate rule will be created for each source URL. The source list cannot be edited here."
+
+#: wwwroot/admin/rule-editor.js:166
+msgid "A source URL should start with / or be an HTTP(S) URL."
+msgstr "A source URL should start with / or be an HTTP(S) URL."
+
+#: wwwroot/admin/settings.js:214
+msgid "A specific origin contains the scheme, host and optional port. The wildcard cannot be used with credentialed CORS responses."
+msgstr "A specific origin contains the scheme, host and optional port. The wildcard cannot be used with credentialed CORS responses."
+
+#: wwwroot/admin/rule-editor.js:171
+msgid "A wildcard is not the same as a regular expression. Use .* to match any sequence."
+msgstr "A wildcard is not the same as a regular expression. Use .* to match any sequence."
+
+#: wwwroot/admin/support.js:24 wwwroot/admin/support.js:51
+msgid "API connectivity"
+msgstr "API connectivity"
+
+#: wwwroot/admin/transfer.js:263
+msgid "Actual export size: {0} bytes; items: {1}"
+msgstr "Actual export size: {0} bytes; items: {1}"
+
+#: wwwroot/admin/settings.js:252
+msgid "Add IP source"
+msgstr "Add IP source"
+
+#: wwwroot/admin/settings.js:171 wwwroot/admin/settings.js:199
+msgid "Additional directives are preserved: {0}"
+msgstr "Additional directives are preserved: {0}"
+
+#: wwwroot/admin/tables.js:302 wwwroot/admin/tables.js:572 wwwroot/admin/tables.js:635
+msgid "Agent Info"
+msgstr "Agent Info"
+
+#: wwwroot/admin/tables.js:622
+msgid "Agent information could not be loaded (HTTP {0})."
+msgstr "Agent information could not be loaded (HTTP {0})."
+
+#: wwwroot/admin/rule-editor.js:40
+msgid "All source URLs in the current filter"
+msgstr "All source URLs in the current filter"
+
+#: wwwroot/admin/settings.js:201
+msgid "Allow frames from the same origin"
+msgstr "Allow frames from the same origin"
+
+#: wwwroot/admin/settings.js:207
+msgid "Allow indexing and following links"
+msgstr "Allow indexing and following links"
+
+#: wwwroot/admin/settings.js:201
+msgid "Allowed framing"
+msgstr "Allowed framing"
+
+#: wwwroot/admin/settings.js:214
+msgid "Allowed origin"
+msgstr "Allowed origin"
+
+#: wwwroot/admin/settings.js:224
+msgid "Allowed request headers"
+msgstr "Allowed request headers"
+
+#: wwwroot/admin/server-messages.js:1 RuleValidation.cs:33
+msgid "An absolute source on another domain cannot be combined with a different match condition. Use a relative source or a server condition."
+msgstr "An absolute source on another domain cannot be combined with a different match condition. Use a relative source or a server condition."
+
+#: wwwroot/admin/settings.js:216
+msgid "Any method (*)"
+msgstr "Any method (*)"
+
+#: wwwroot/admin/settings.js:210
+msgid "Any origin (*)"
+msgstr "Any origin (*)"
+
+#: wwwroot/admin/tables.js:654
+msgid "Anyone with this private link can read the selected feed. Keep it private; rotating the token invalidates old links."
+msgstr "Anyone with this private link can read the selected feed. Keep it private; rotating the token invalidates old links."
+
+#: wwwroot/admin/support.js:46
+msgid "Applied migrations"
+msgstr "Applied migrations"
+
+#: wwwroot/admin/tables.js:628
+msgid "Browser"
+msgstr "Browser"
+
+#: wwwroot/admin/support.js:40
+msgid "Candidate IP headers"
+msgstr "Candidate IP headers"
+
+#: wwwroot/admin/tables.js:348
+msgid "Case sensitive"
+msgstr "Case sensitive"
+
+#: wwwroot/admin/settings.js:363
+msgid "Changing the token invalidates subscriptions that use the previous token. Save this token?"
+msgstr "Changing the token invalidates subscriptions that use the previous token. Save this token?"
+
+#: wwwroot/admin/support.js:102
+msgid "Check mode"
+msgstr "Check mode"
+
+#: wwwroot/admin/transfer.js:256
+msgid "Choose a group to export."
+msgstr "Choose a group to export."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/TransferManager.cs:16
+msgid "Choose a valid duplicate matching mode."
+msgstr "Choose a valid duplicate matching mode."
+
+#: wwwroot/admin/server-messages.js:1 RedirectionApi.cs:250
+msgid "Choose a valid redirect check mode."
+msgstr "Choose a valid redirect check mode."
+
+#: wwwroot/admin/server-messages.js:1 RuleValidation.cs:102
+msgid "Choose up to 20 valid IP source headers."
+msgstr "Choose up to 20 valid IP source headers."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.cs:130
+msgid "Choose valid log columns to export."
+msgstr "Choose valid log columns to export."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.cs:128
+msgid "Column selection is available only for one log section."
+msgstr "Column selection is available only for one log section."
+
+#: wwwroot/admin/support.js:106
+msgid "Compare expectations with the first response or matching rule, before following the chain."
+msgstr "Compare expectations with the first response or matching rule, before following the chain."
+
+#: wwwroot/admin/support.js:158
+msgid "Comparison"
+msgstr "Comparison"
+
+#: wwwroot/admin/redirection.js:51
+msgid "Configuration could not be loaded. Read-only diagnostics remain available."
+msgstr "Configuration could not be loaded. Read-only diagnostics remain available."
+
+#: wwwroot/admin/settings.js:205
+msgid "Content sniffing"
+msgstr "Content sniffing"
+
+#: wwwroot/admin/settings.js:343
+msgid "Current RSS settings loaded."
+msgstr "Current RSS settings loaded."
+
+#: wwwroot/admin/settings.js:155
+msgid "Custom value"
+msgstr "Custom value"
+
+#: wwwroot/admin/support.js:43 wwwroot/admin/support.js:44
+msgid "Database diagnostics"
+msgstr "Database diagnostics"
+
+#: wwwroot/admin/support.js:44
+msgid "Database information is unavailable. Rule counts and migration status could not be checked."
+msgstr "Database information is unavailable. Rule counts and migration status could not be checked."
+
+#: wwwroot/admin/server-messages.js:1 RedirectionApi.cs:218
+msgid "Database migrations or group references need attention."
+msgstr "Database migrations or group references need attention."
+
+#: wwwroot/admin/support.js:77
+msgid "Database schema changes are applied by the NetPress plugin lifecycle. This page cannot repair missing tables or change migration history."
+msgstr "Database schema changes are applied by the NetPress plugin lifecycle. This page cannot repair missing tables or change migration history."
+
+#: wwwroot/admin/tables.js:497
+msgid "Delete selected log entries after creating the rules"
+msgstr "Delete selected log entries after creating the rules"
+
+#: wwwroot/admin/settings.js:201
+msgid "Deny all framing"
+msgstr "Deny all framing"
+
+#: wwwroot/admin/transfer.js:94
+msgid "Detected format: {0}; source size: {1} bytes"
+msgstr "Detected format: {0}; source size: {1} bytes"
+
+#: wwwroot/admin/tables.js:627
+msgid "Device"
+msgstr "Device"
+
+#: wwwroot/admin/tables.js:627
+msgid "Device type"
+msgstr "Device type"
+
+#: wwwroot/admin/settings.js:207
+msgid "Do not follow links"
+msgstr "Do not follow links"
+
+#: wwwroot/admin/settings.js:207
+msgid "Do not index"
+msgstr "Do not index"
+
+#: wwwroot/admin/settings.js:207
+msgid "Do not index or follow links"
+msgstr "Do not index or follow links"
+
+#: wwwroot/admin/settings.js:207
+msgid "Do not show a cached copy"
+msgstr "Do not show a cached copy"
+
+#: wwwroot/admin/settings.js:207
+msgid "Do not show a search snippet"
+msgstr "Do not show a search snippet"
+
+#: wwwroot/admin/settings.js:178
+msgid "Do not store"
+msgstr "Do not store"
+
+#: wwwroot/admin/settings.js:183 wwwroot/admin/settings.js:230
+msgid "Documentation for {0}"
+msgstr "Documentation for {0}"
+
+#: wwwroot/admin/support.js:159
+msgid "Does not match"
+msgstr "Does not match"
+
+#: wwwroot/admin/settings.js:226
+msgid "Edit this policy in the raw value field. Policy syntax is preserved without conversion."
+msgstr "Edit this policy in the raw value field. Policy syntax is preserved without conversion."
+
+#: wwwroot/admin/settings.js:259
+msgid "Enable redirect logging to record redirects created outside this plugin."
+msgstr "Enable redirect logging to record redirects created outside this plugin."
+
+#: wwwroot/admin/tables.js:628
+msgid "Engine"
+msgstr "Engine"
+
+#: wwwroot/admin/support.js:126
+msgid "Enter each request header only once."
+msgstr "Enter each request header only once."
+
+#: wwwroot/admin/rule-editor.js:36
+msgid "Enter the source URL for this log entry."
+msgstr "Enter the source URL for this log entry."
+
+#: wwwroot/admin/rule-editor.js:170
+msgid "Escape a literal question mark as \\? in a regular expression."
+msgstr "Escape a literal question mark as \\? in a regular expression."
+
+#: wwwroot/admin/transfer.js:225
+msgid "Everything"
+msgstr "Everything"
+
+#: wwwroot/admin/shared.js:98
+msgid "Exact match in the same order"
+msgstr "Exact match in the same order"
+
+#: wwwroot/admin/support.js:158
+msgid "Expectation"
+msgstr "Expectation"
+
+#: wwwroot/admin/support.js:106 wwwroot/admin/support.js:156
+msgid "Expected HTTP code"
+msgstr "Expected HTTP code"
+
+#: wwwroot/admin/support.js:105
+msgid "Expected result"
+msgstr "Expected result"
+
+#: wwwroot/admin/support.js:158
+msgid "Expected result comparison"
+msgstr "Expected result comparison"
+
+#: wwwroot/admin/support.js:106 wwwroot/admin/support.js:156
+msgid "Expected rule ID"
+msgstr "Expected rule ID"
+
+#: wwwroot/admin/support.js:161
+msgid "Expected rule ID {0} was not compared because a real HTTP response does not identify the matching rule."
+msgstr "Expected rule ID {0} was not compared because a real HTTP response does not identify the matching rule."
+
+#: wwwroot/admin/support.js:106 wwwroot/admin/support.js:156
+msgid "Expected target URL"
+msgstr "Expected target URL"
+
+#: wwwroot/admin/support.js:158
+msgid "Expected value"
+msgstr "Expected value"
+
+#: wwwroot/admin/tables.js:655
+msgid "Feed type"
+msgstr "Feed type"
+
+#: wwwroot/admin/tables.js:382
+msgid "Filter by IP"
+msgstr "Filter by IP"
+
+#: wwwroot/admin/support.js:143
+msgid "First result: {0}; HTTP code: {1}; target: {2}"
+msgstr "First result: {0}; HTTP code: {1}; target: {2}"
+
+#: wwwroot/admin/rule-editor.js:172
+msgid "For a whole-site redirect, consider the relocation or alias settings on the Site page."
+msgstr "For a whole-site redirect, consider the relocation or alias settings on the Site page."
+
+#: wwwroot/admin/settings.js:270
+msgid "Forwarded sources are used only for requests from these trusted proxies. Every custom or forwarded header requires an explicit trusted proxy list; other peers use their connection address."
+msgstr "Forwarded sources are used only for requests from these trusted proxies. Every custom or forwarded header requires an explicit trusted proxy list; other peers use their connection address."
+
+#: wwwroot/admin/transfer.js:12
+msgid "Full matching definition"
+msgstr "Full matching definition"
+
+#: wwwroot/admin/support.js:22
+msgid "GET connection"
+msgstr "GET connection"
+
+#: wwwroot/admin/transfer.js:197
+msgid "Groups created"
+msgstr "Groups created"
+
+#: wwwroot/admin/transfer.js:197
+msgid "Groups skipped"
+msgstr "Groups skipped"
+
+#: wwwroot/admin/transfer.js:197
+msgid "Groups updated"
+msgstr "Groups updated"
+
+#: wwwroot/admin/support.js:173
+msgid "HTTP response"
+msgstr "HTTP response"
+
+#: wwwroot/admin/settings.js:181 wwwroot/admin/settings.js:231
+msgid "Header options"
+msgstr "Header options"
+
+#: wwwroot/admin/settings.js:269
+msgid "IP address sources"
+msgstr "IP address sources"
+
+#: wwwroot/admin/settings.js:251
+msgid "IP source to add"
+msgstr "IP source to add"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:287
+msgid "IP sources and trusted proxies were not imported because forwarded IP headers require an explicit trusted proxy list. Existing IP settings are preserved."
+msgstr "IP sources and trusted proxies were not imported because forwarded IP headers require an explicit trusted proxy list. Existing IP settings are preserved."
+
+#: wwwroot/admin/support.js:78
+msgid "If diagnostics fail or migrations remain pending, ask the site administrator to back up the database, review host and plugin startup logs, and run the supported plugin upgrade or restore a known-good backup."
+msgstr "If diagnostics fail or migrations remain pending, ask the site administrator to back up the database, review host and plugin startup logs, and run the supported plugin upgrade or restore a known-good backup."
+
+#: wwwroot/admin/settings.js:178
+msgid "Immutable response"
+msgstr "Immutable response"
+
+#: wwwroot/admin/settings.js:177
+msgid "Include subdomains"
+msgstr "Include subdomains"
+
+#: wwwroot/admin/settings.js:207
+msgid "Indexing policy"
+msgstr "Indexing policy"
+
+#: wwwroot/admin/support.js:146
+msgid "Last response URL: {0}; HTTP code: {1}"
+msgstr "Last response URL: {0}; HTTP code: {1}"
+
+#: wwwroot/admin/tables.js:615
+msgid "Load agent information"
+msgstr "Load agent information"
+
+#: wwwroot/admin/settings.js:353
+msgid "Load current RSS settings"
+msgstr "Load current RSS settings"
+
+#: wwwroot/admin/tables.js:635
+msgid "Loading this information sends the user agent below to api.redirect.li."
+msgstr "Loading this information sends the user agent below to api.redirect.li."
+
+#: wwwroot/admin/transfer.js:13
+msgid "Match duplicates by"
+msgstr "Match duplicates by"
+
+#: wwwroot/admin/tables.js:349
+msgid "Match trailing slash"
+msgstr "Match trailing slash"
+
+#: wwwroot/admin/support.js:159
+msgid "Matches"
+msgstr "Matches"
+
+#: wwwroot/admin/settings.js:198
+msgid "Maximum age in seconds"
+msgstr "Maximum age in seconds"
+
+#: wwwroot/admin/server-messages.js:1 RuleValidation.cs:176
+msgid "Mixed named and numbered capture groups have different numbering in PCRE and .NET. Use only numbered groups before importing this expression."
+msgstr "Mixed named and numbered capture groups have different numbering in PCRE and .NET. Use only numbered groups before importing this expression."
+
+#: wwwroot/admin/settings.js:178
+msgid "Must revalidate stale responses"
+msgstr "Must revalidate stale responses"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:567
+msgid "NetPress custom conditions require a corresponding WordPress PHP filter"
+msgstr "NetPress custom conditions require a corresponding WordPress PHP filter"
+
+#: wwwroot/admin/support.js:147
+msgid "Next target was not completed: {0}"
+msgstr "Next target was not completed: {0}"
+
+#: wwwroot/admin/settings.js:207
+msgid "No indexing or link following (none)"
+msgstr "No indexing or link following (none)"
+
+#: wwwroot/admin/support.js:41
+msgid "Not present"
+msgstr "Not present"
+
+#: wwwroot/admin/settings.js:210
+msgid "Null origin"
+msgstr "Null origin"
+
+#: wwwroot/admin/settings.js:224
+msgid "One header name per line. The raw value remains editable."
+msgstr "One header name per line. The raw value remains editable."
+
+#: wwwroot/admin/settings.js:269
+msgid "One source per line, in priority order. The first available valid address is used. Add REMOTE_ADDR last to fall back to the connection address. You can enter a custom header name."
+msgstr "One source per line, in priority order. The first available valid address is used. Add REMOTE_ADDR last to fall back to the connection address. You can enter a custom header name."
+
+#: wwwroot/admin/tables.js:498
+msgid "Only the selected requests or groups within the current filters will be deleted. Other requests for the same URL are kept. If rule creation fails, the logs are kept."
+msgstr "Only the selected requests or groups within the current filters will be deleted. Other requests for the same URL are kept. If rule creation fails, the logs are kept."
+
+#: wwwroot/admin/tables.js:628
+msgid "Operating system"
+msgstr "Operating system"
+
+#: wwwroot/admin/settings.js:214
+msgid "Origin URL"
+msgstr "Origin URL"
+
+#: wwwroot/admin/support.js:23
+msgid "POST connection"
+msgstr "POST connection"
+
+#: wwwroot/admin/support.js:47
+msgid "Pending migrations"
+msgstr "Pending migrations"
+
+#: wwwroot/admin/rule-editor.js:174
+msgid "Permalink patterns belong in the Permalink Migration section of the Site page."
+msgstr "Permalink patterns belong in the Permalink Migration section of the Site page."
+
+#: wwwroot/admin/support.js:22
+msgid "Plugin diagnostics could not be read."
+msgstr "Plugin diagnostics could not be read."
+
+#: wwwroot/admin/support.js:22
+msgid "Plugin diagnostics were received."
+msgstr "Plugin diagnostics were received."
+
+#: wwwroot/admin/settings.js:220
+msgid "Preflight cache duration in seconds"
+msgstr "Preflight cache duration in seconds"
+
+#: wwwroot/admin/settings.js:177
+msgid "Preload directive"
+msgstr "Preload directive"
+
+#: wwwroot/admin/transfer.js:256
+msgid "Preparing export summary…"
+msgstr "Preparing export summary…"
+
+#: wwwroot/admin/settings.js:205
+msgid "Prevent content sniffing"
+msgstr "Prevent content sniffing"
+
+#: wwwroot/admin/settings.js:178
+msgid "Private cache"
+msgstr "Private cache"
+
+#: wwwroot/admin/settings.js:178
+msgid "Public cache"
+msgstr "Public cache"
+
+#: wwwroot/admin/settings.js:356
+msgid "RSS token"
+msgstr "RSS token"
+
+#: wwwroot/admin/settings.js:343
+msgid "RSS token saved. Existing subscriptions using another token are no longer valid."
+msgstr "RSS token saved. Existing subscriptions using another token are no longer valid."
+
+#: wwwroot/admin/support.js:137
+msgid "Real HTTP check result"
+msgstr "Real HTTP check result"
+
+#: wwwroot/admin/support.js:125
+msgid "Real HTTP checks accept only User-Agent and Accept-Language headers."
+msgstr "Real HTTP checks accept only User-Agent and Accept-Language headers."
+
+#: wwwroot/admin/support.js:101
+msgid "Real HTTP checks accept only User-Agent and Accept-Language. Other headers are available only in simulation mode."
+msgstr "Real HTTP checks accept only User-Agent and Accept-Language. Other headers are available only in simulation mode."
+
+#: wwwroot/admin/server-messages.js:1 RedirectProbe.cs:14
+msgid "Real HTTP checks support GET and HEAD only."
+msgstr "Real HTTP checks support GET and HEAD only."
+
+#: wwwroot/admin/support.js:89
+msgid "Real HTTP request"
+msgstr "Real HTTP request"
+
+#: wwwroot/admin/support.js:97
+msgid "Real responses do not expose a rule ID. Rule identity is compared only in simulation mode."
+msgstr "Real responses do not expose a rule ID. Rule identity is compared only in simulation mode."
+
+#: wwwroot/admin/support.js:162
+msgid "Redirect chain"
+msgstr "Redirect chain"
+
+#: wwwroot/admin/tables.js:647
+msgid "Redirect events"
+msgstr "Redirect events"
+
+#: wwwroot/admin/server-messages.js:9
+msgid "Redirect {0} ({1}): {2}. The complete rule is preserved in the NetPress extension."
+msgstr "Redirect {0} ({1}): {2}. The complete rule is preserved in the NetPress extension."
+
+#: wwwroot/admin/support.js:162
+msgid "Redirected by"
+msgstr "Redirected by"
+
+#: wwwroot/admin/support.js:7
+msgid "Redirection uses the NetPress REST API to manage rules and logs. Diagnostics check local plugin data and test GET and POST connectivity without changing settings."
+msgstr "Redirection uses the NetPress REST API to manage rules and logs. Diagnostics check local plugin data and test GET and POST connectivity without changing settings."
+
+#: wwwroot/admin/settings.js:203
+msgid "Referrer policy"
+msgstr "Referrer policy"
+
+#: wwwroot/admin/transfer.js:202
+msgid "Regex"
+msgstr "Regex"
+
+#: wwwroot/admin/support.js:45
+msgid "Regular expression rules"
+msgstr "Regular expression rules"
+
+#: wwwroot/admin/support.js:100
+msgid "Remote checks require public HTTP(S) addresses on ports 80 or 443. This site's own listening address is also allowed. Private remote addresses are not followed."
+msgstr "Remote checks require public HTTP(S) addresses on ports 80 or 443. This site's own listening address is also allowed. Private remote addresses are not followed."
+
+#: wwwroot/admin/settings.js:178
+msgid "Require revalidation"
+msgstr "Require revalidation"
+
+#: wwwroot/admin/server-messages.js:12
+msgid "Response header {0}: {1}"
+msgstr "Response header {0}: {1}"
+
+#: wwwroot/admin/transfer.js:202
+msgid "Result"
+msgstr "Result"
+
+#: wwwroot/admin/tables.js:647
+msgid "Rule activity"
+msgstr "Rule activity"
+
+#: wwwroot/admin/settings.js:332 wwwroot/admin/settings.js:333
+msgid "Rule activity RSS URL"
+msgstr "Rule activity RSS URL"
+
+#: wwwroot/admin/tables.js:655
+msgid "Rule activity lists enabled native rules and their last access. Event feeds list individual redirect or 404 requests."
+msgstr "Rule activity lists enabled native rules and their last access. Event feeds list individual redirect or 404 requests."
+
+#: wwwroot/admin/support.js:89
+msgid "Rule simulation"
+msgstr "Rule simulation"
+
+#: wwwroot/admin/support.js:137
+msgid "Rule simulation result"
+msgstr "Rule simulation result"
+
+#: wwwroot/admin/support.js:45
+msgid "Rules without a group"
+msgstr "Rules without a group"
+
+#: wwwroot/admin/settings.js:349 wwwroot/admin/settings.js:363
+msgid "Save RSS token"
+msgstr "Save RSS token"
+
+#: wwwroot/admin/transfer.js:228
+msgid "Scope"
+msgstr "Scope"
+
+#: wwwroot/admin/settings.js:198
+msgid "Shared cache duration in seconds"
+msgstr "Shared cache duration in seconds"
+
+#: wwwroot/admin/settings.js:330
+msgid "Show token"
+msgstr "Show token"
+
+#: wwwroot/admin/transfer.js:210
+msgid "Showing up to 20 redirects from this import."
+msgstr "Showing up to 20 redirects from this import."
+
+#: wwwroot/admin/support.js:149
+msgid "Simulation does not request target pages, so their final HTTP status has not been checked."
+msgstr "Simulation does not request target pages, so their final HTTP status has not been checked."
+
+#: wwwroot/admin/support.js:142
+msgid "Simulation reached eight steps. Further rules were not evaluated."
+msgstr "Simulation reached eight steps. Further rules were not evaluated."
+
+#: wwwroot/admin/support.js:151
+msgid "Simulation stops before following an external target: {0}"
+msgstr "Simulation stops before following an external target: {0}"
+
+#: wwwroot/admin/transfer.js:12
+msgid "Source URL and regex (WordPress)"
+msgstr "Source URL and regex (WordPress)"
+
+#: wwwroot/admin/rule-editor.js:41
+msgid "Source URLs"
+msgstr "Source URLs"
+
+#: wwwroot/admin/transfer.js:13
+msgid "Source matching updates the same URL and regex across groups. Full definition also compares the group, query settings and condition, preserving distinct conditional rules."
+msgstr "Source matching updates the same URL and regex across groups. Full definition also compares the group, query settings and condition, preserving distinct conditional rules."
+
+#: wwwroot/admin/settings.js:210
+msgid "Specific origin"
+msgstr "Specific origin"
+
+#: wwwroot/admin/rule-editor.js:111
+msgid "Targets can be relative URLs, HTTP(S) addresses, or published content IDs."
+msgstr "Targets can be relative URLs, HTTP(S) addresses, or published content IDs."
+
+#: wwwroot/admin/server-messages.js:1 RuleValidation.cs:64
+msgid "Targets must be site-relative URLs, HTTP(S) URLs without credentials or control characters, or published content IDs."
+msgstr "Targets must be site-relative URLs, HTTP(S) URLs without credentials or control characters, or published content IDs."
+
+#: wwwroot/admin/settings.js:408 wwwroot/admin/support.js:56
+msgid "The API POST connection check did not succeed."
+msgstr "The API POST connection check did not succeed."
+
+#: wwwroot/admin/server-messages.js:1 RedirectProbe.cs:95
+msgid "The HTTP check could not reach this address. Remote checks require a public HTTP(S) address on port 80 or 443."
+msgstr "The HTTP check could not reach this address. Remote checks require a public HTTP(S) address on port 80 or 443."
+
+#: wwwroot/admin/server-messages.js:1 RedirectProbe.cs:93
+msgid "The HTTP check timed out."
+msgstr "The HTTP check timed out."
+
+#: wwwroot/admin/rule-editor.js:169
+msgid "The ^ anchor should be at the start of the regular expression."
+msgstr "The ^ anchor should be at the start of the regular expression."
+
+#: wwwroot/admin/support.js:23
+msgid "The authenticated POST request did not succeed."
+msgstr "The authenticated POST request did not succeed."
+
+#: wwwroot/admin/support.js:23
+msgid "The authenticated POST request succeeded."
+msgstr "The authenticated POST request succeeded."
+
+#: wwwroot/admin/support.js:142
+msgid "The check reached the eight-response limit. The final destination was not checked."
+msgstr "The check reached the eight-response limit. The final destination was not checked."
+
+#: wwwroot/admin/support.js:155
+msgid "The checked expectations match."
+msgstr "The checked expectations match."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:545
+msgid "The default exact-order query mode is preserved in the NetPress extension. WordPress currently evaluates this mode without preserving parameter order."
+msgstr "The default exact-order query mode is preserved in the NetPress extension. WordPress currently evaluates this mode without preserving parameter order."
+
+#: wwwroot/admin/settings.js:358
+msgid "The default feed lists recent rule activity. Redirect and 404 event feeds are available separately. The token is saved separately and is never included in settings backups."
+msgstr "The default feed lists recent rule activity. Redirect and 404 event feeds are available separately. The token is saved separately and is never included in settings backups."
+
+#: wwwroot/admin/support.js:139
+msgid "The first response was not a redirect."
+msgstr "The first response was not a redirect."
+
+#: wwwroot/admin/tables.js:499
+msgid "The log entries will be kept."
+msgstr "The log entries will be kept."
+
+#: wwwroot/admin/server-messages.js:1 RedirectionApi.cs:195
+msgid "The plugin database could not be read. Restore a backup or repair migrations through the host before changing plugin data."
+msgstr "The plugin database could not be read. Restore a backup or repair migrations through the host before changing plugin data."
+
+#: wwwroot/admin/support.js:155
+msgid "The result differs from the expected redirect."
+msgstr "The result differs from the expected redirect."
+
+#: wwwroot/admin/tables.js:492
+msgid "The same rule options will be applied to every selected source URL."
+msgstr "The same rule options will be applied to every selected source URL."
+
+#: wwwroot/admin/rule-editor.js:173
+msgid "The source and target are the same. This can create a redirect loop; leave an unused conditional branch empty."
+msgstr "The source and target are the same. This can create a redirect loop; leave an unused conditional branch empty."
+
+#: wwwroot/admin/rule-editor.js:35
+msgid "The source is fixed by the selected log group."
+msgstr "The source is fixed by the selected log group."
+
+#: wwwroot/admin/support.js:40
+msgid "These are the controlled IP source headers seen on this request. Their presence does not make them trusted."
+msgstr "These are the controlled IP source headers seen on this request. Their presence does not make them trusted."
+
+#: wwwroot/admin/rule-editor.js:176
+msgid "This URL contains what looks like a domain inside its path: {0}. Check whether an absolute URL was intended."
+msgstr "This URL contains what looks like a domain inside its path: {0}. Check whether an absolute URL was intended."
+
+#: wwwroot/admin/rule-editor.js:87
+msgid "This action only runs for signed-in visitors. Signed-out visitors are left unchanged."
+msgstr "This action only runs for signed-in visitors. Signed-out visitors are left unchanged."
+
+#: wwwroot/admin/support.js:99
+msgid "This makes an anonymous GET or HEAD request without your cookies or authentication. It can create logs and update visit statistics. Checks follow at most eight responses within twenty seconds."
+msgstr "This makes an anonymous GET or HEAD request without your cookies or authentication. It can create logs and update visit statistics. Checks follow at most eight responses within twenty seconds."
+
+#: wwwroot/admin/rule-editor.js:167
+msgid "This source looks like a regular expression. Enable the regular expression option if that is intended."
+msgstr "This source looks like a regular expression. Enable the regular expression option if that is intended."
+
+#: wwwroot/admin/rule-editor.js:163
+msgid "This source will become a server condition for {0}. Its path and query string are preserved."
+msgstr "This source will become a server condition for {0}. Its path and query string are preserved."
+
+#: wwwroot/admin/tables.js:629
+msgid "This user agent could not be identified."
+msgstr "This user agent could not be identified."
+
+#: wwwroot/admin/settings.js:182
+msgid "This value contains custom syntax. Edit the raw value to preserve it."
+msgstr "This value contains custom syntax. Edit the raw value to preserve it."
+
+#: wwwroot/admin/rule-editor.js:159
+msgid "URL fragments are not sent to the server and cannot be matched."
+msgstr "URL fragments are not sent to the server and cannot be matched."
+
+#: wwwroot/admin/tables.js:37
+msgid "URL options"
+msgstr "URL options"
+
+#: wwwroot/admin/server-messages.js:1 RedirectionStore.cs:423
+msgid "Use 16 to 64 letters, digits, hyphens or underscores for the private RSS token, or leave it empty to generate one."
+msgstr "Use 16 to 64 letters, digits, hyphens or underscores for the private RSS token, or leave it empty to generate one."
+
+#: wwwroot/admin/settings.js:356
+msgid "Use 16–64 ASCII letters, digits, hyphens or underscores. Leave empty to generate a new token."
+msgstr "Use 16–64 ASCII letters, digits, hyphens or underscores. Leave empty to generate a new token."
+
+#: wwwroot/admin/rule-editor.js:168
+msgid "Use ^ at the start of a regular expression to avoid matching unintended paths."
+msgstr "Use ^ at the start of a regular expression to avoid matching unintended paths."
+
+#: wwwroot/admin/settings.js:292
+msgid "Use regular expressions for new rules"
+msgstr "Use regular expressions for new rules"
+
+#: wwwroot/admin/settings.js:208
+msgid "Use the raw value for crawler-specific rules, combined directives and snippet limits."
+msgstr "Use the raw value for crawler-specific rules, combined directives and snippet limits."
+
+#: wwwroot/admin/support.js:64
+msgid "Use the redirect and 404 logs to inspect real traffic. Rule simulation uses your current user without making a request. Real HTTP checks make anonymous requests and can record visits in logs and statistics."
+msgstr "Use the redirect and 404 logs to inspect real traffic. Rule simulation uses your current user without making a request. Real HTTP checks make anonymous requests and can record visits in logs and statistics."
+
+#: wwwroot/admin/tables.js:290
+msgid "View IP information on redirect.li"
+msgstr "View IP information on redirect.li"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:182
+msgid "WordPress PHP request source call stacks were omitted because NetPress does not record PHP execution stacks"
+msgstr "WordPress PHP request source call stacks were omitted because NetPress does not record PHP execution stacks"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:182
+msgid "WordPress PHP request source call stacks were omitted because NetPress does not record PHP execution stacks."
+msgstr "WordPress PHP request source call stacks were omitted because NetPress does not record PHP execution stacks."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:565
+msgid "WordPress currently ignores parameter order in exact-order mode"
+msgstr "WordPress currently ignores parameter order in exact-order mode"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:557
+msgid "WordPress does not support IP CIDR ranges"
+msgstr "WordPress does not support IP CIDR ranges"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:561
+msgid "WordPress language matching does not preserve NetPress parent-language, wildcard and quality-value behavior"
+msgstr "WordPress language matching does not preserve NetPress parent-language, wildcard and quality-value behavior"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:569
+msgid "WordPress login conditions do not support this action"
+msgstr "WordPress login conditions do not support this action"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:563
+msgid "WordPress resets regex query matching to exact"
+msgstr "WordPress resets regex query matching to exact"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:559
+msgid "WordPress treats the role value as one role rather than multiple alternatives"
+msgstr "WordPress treats the role value as one role rather than multiple alternatives"
+
+#: wwwroot/admin/tables.js:491
+msgid "You can edit the source and all rule options before creating this redirect."
+msgstr "You can edit the source and all rule options before creating this redirect."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Server.cs:106
+msgid "a non-root RewriteBase cannot be imported; following rewrite rules will be skipped"
+msgstr "a non-root RewriteBase cannot be imported; following rewrite rules will be skipped"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Server.cs:290
+msgid "disabled rules or groups are omitted from server configuration"
+msgstr "disabled rules or groups are omitted from server configuration"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:169
+msgid "invalid request headers were omitted"
+msgstr "invalid request headers were omitted"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:500
+msgid "page-only scope is stored in the NetPress extension because WordPress site headers also apply to redirects"
+msgstr "page-only scope is stored in the NetPress extension because WordPress site headers also apply to redirects"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:500
+msgid "page-only scope is stored in the NetPress extension because WordPress site headers also apply to redirects."
+msgstr "page-only scope is stored in the NetPress extension because WordPress site headers also apply to redirects."
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Server.cs:85
+msgid "rules in this configuration section will be skipped"
+msgstr "rules in this configuration section will be skipped"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:464
+msgid "sensitive request headers were omitted"
+msgstr "sensitive request headers were omitted"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Server.cs:119
+msgid "the directive is not supported"
+msgstr "the directive is not supported"
+
+#: wwwroot/admin/server-messages.js:1 Transfer/RedirectionTransfer.Json.cs:88
+msgid "the last access date could not be read and was omitted"
+msgstr "the last access date could not be read and was omitted"
+
+#: wwwroot/admin/shared.js:96 wwwroot/admin/transfer.js:89
+msgid "{0} ({1})"
+msgstr "{0} ({1})"

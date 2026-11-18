@@ -110,15 +110,16 @@ internal sealed class UrlMonitor(RedirectionStore store, RedirectionDbContext db
                     continue;
                 }
                 var rule = RedirectionStore.ToRule(row);
-                rule.Target = target is null ? "" : row.IsRegex ? target.TrimEnd('/') + "$1" : Append(target, row.ManagedSuffix);
-                rule.Action = target is null ? "error" : "url";
-                rule.Code = target is null ? 410 : 301;
+                rule.Target = target is null ? "/" : row.IsRegex ? target.TrimEnd('/') + "$1" : Append(target, row.ManagedSuffix);
+                rule.Action = "url";
+                rule.Enabled = target is not null;
+                rule.Code = 301;
                 await store.SaveRuleAsync(rule, row.Id, ct, change.ContentId, row.ManagedSuffix);
             }
             await store.SaveAsync(ct);
             foreach (var oldUrl in oldUrls)
             {
-                if (!RuleValidation.SafeTarget(oldUrl) || !oldUrl.StartsWith('/'))
+                if (!RuleValidation.SafeTarget(oldUrl) || !oldUrl.StartsWith('/') || oldUrl == "/")
                     continue;
                 if (!await db.Rules.AnyAsync(row => !row.IsRegex && row.Url == oldUrl, ct))
                     await CreateAsync(oldUrl, target, regex: false, change.ContentId, settings, ct);
@@ -157,13 +158,14 @@ internal sealed class UrlMonitor(RedirectionStore store, RedirectionDbContext db
         await store.SaveRuleAsync(new RedirectRule
         {
             Url = source,
-            Target = target is null ? "" : regex ? target.TrimEnd('/') + "$1" : Append(target, suffix),
+            Target = target is null ? "/" : regex ? target.TrimEnd('/') + "$1" : Append(target, suffix),
             Regex = regex,
             IgnoreCase = settings.DefaultIgnoreCase,
             IgnoreSlash = settings.DefaultIgnoreSlash,
             Query = "pass",
-            Action = target is null ? "error" : "url",
-            Code = target is null ? 410 : 301,
+            Action = "url",
+            Enabled = target is not null,
+            Code = 301,
             GroupId = settings.MonitorGroupId,
         }, 0, ct, contentId, suffix);
     }

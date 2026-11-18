@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using NetPress.Plugins.Redirection;
 using NetPress.Plugins.Redirection.Transfer;
@@ -39,7 +40,7 @@ public sealed class RedirectionTransferTests
                 }
                 """,
         });
-        Assert.Empty(source.Warnings);
+        Assert.Contains("source call stacks", Assert.Single(source.Warnings), StringComparison.Ordinal);
         Assert.Equal(12, source.Redirects.Count);
         Assert.Equal(12, source.Redirects.Select(static rule => rule.Match).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(5, source.Redirects.Select(static rule => rule.Action).Distinct(StringComparer.Ordinal).Count());
@@ -72,7 +73,15 @@ public sealed class RedirectionTransferTests
             Assert.Equal(["post", "trash"], backup.RootElement.GetProperty("settings").GetProperty("monitor_types").EnumerateArray().Select(static item => item.GetString()));
         var restored = transfer.Parse(new ImportRequest { Content = json.Content });
         Assert.Empty(restored.Warnings);
-        Assert.Equal(JsonSerializer.Serialize(source, RedirectionJson.Default.TransferBundle), JsonSerializer.Serialize(restored, RedirectionJson.Default.TransferBundle));
+        // 字段存在性与导入警告属于本次来源元数据，不影响完整备份的数据往返。
+        var sourceData = JsonSerializer.SerializeToNode(source, RedirectionJson.Default.TransferBundle)!.AsObject();
+        var restoredData = JsonSerializer.SerializeToNode(restored, RedirectionJson.Default.TransferBundle)!.AsObject();
+        foreach (var data in new[] { sourceData, restoredData })
+        {
+            data.Remove("settingsFields");
+            data.Remove("warnings");
+        }
+        Assert.True(JsonNode.DeepEquals(sourceData, restoredData));
         using (var selected = JsonDocument.Parse(transfer.Write(source, new ExportRequest(), now).Content))
         {
             Assert.False(selected.RootElement.TryGetProperty("groups", out _));
@@ -170,5 +179,127 @@ public sealed class RedirectionTransferTests
         Assert.Throws<RedirectionException>(() => transfer.Parse(new ImportRequest { Format = "csv", Content = "source,target\n\"unclosed,/target" }));
         Assert.Throws<RedirectionException>(() => transfer.Write(source, new ExportRequest { Format = "csv", Sections = ["redirects", "groups"] }, now));
         Assert.Throws<RedirectionException>(() => transfer.Parse(new ImportRequest { Format = "redirects", Content = new string('x', 65_537) }));
+    }
+
+    [Fact]
+    public void 原版部分设置迁移_保留响应头语义和有序IP来源_拒绝削弱代理信任边界()
+    {
+        var transfer = new RedirectionTransfer();
+        var now = new DateTimeOffset(2026, 11, 18, 13, 0, 0, TimeSpan.Zero);
+        var imported = transfer.Parse(new ImportRequest
+        {
+            Content = """
+                {"settings":{"expire_redirect":90,"flag_regex":true,"flag_query":"exactorder",
+                "ip_headers":["HTTP_X_FORWARDED_FOR","HTTP_X_REAL_IP","REMOTE_ADDR"],"ip_proxy":["192.0.2.0/24"],
+                "headers":[{"type":"Custom","headerName":"X-Site","headerValue":"all","location":"site","headerSettings":{}},
+                {"type":"Custom","headerName":"X-Redirect","headerValue":"redirect","location":"redirect","headerSettings":{}}]}}
+                """,
+        });
+        Assert.Empty(imported.Warnings);
+        Assert.Equal(["defaultQuery", "defaultRegex", "ipSource", "ipSources", "redirectLogDays", "site.headers", "trustedProxies"], imported.SettingsFields);
+        var settings = imported.Settings!;
+        Assert.True(settings.DefaultRegex);
+        Assert.Equal("exactorder", settings.DefaultQuery);
+        Assert.Equal(["X-FORWARDED-FOR", "X-REAL-IP", "REMOTE_ADDR"], settings.IpSources);
+        Assert.Equal(settings.IpSources[0], settings.IpSource);
+        Assert.Equal(["all", "redirect"], settings.Site.Headers.Select(static header => header.Location));
+        settings.Site.Headers = [.. settings.Site.Headers, new SiteHeader { Name = "X-Pages", Value = "pages", Location = "site" }];
+        var file = transfer.Write(imported, new ExportRequest { Sections = ["settings"] }, now);
+        Assert.Contains(file.Warnings, static warning => warning.Contains("page-only", StringComparison.Ordinal));
+        Assert.Contains(file.Warnings, static warning => warning.Contains("parameter order", StringComparison.Ordinal));
+        using (var json = JsonDocument.Parse(file.Content))
+        {
+            var original = json.RootElement.GetProperty("settings");
+            Assert.True(original.GetProperty("flag_regex").GetBoolean());
+            Assert.Equal(["HTTP_X_FORWARDED_FOR", "HTTP_X_REAL_IP", "REMOTE_ADDR"], original.GetProperty("ip_headers").EnumerateArray().Select(static item => item.GetString()));
+            var headers = original.GetProperty("headers");
+            Assert.Equal(2, headers.GetArrayLength());
+            Assert.Equal("Custom", headers[0].GetProperty("type").GetString());
+            Assert.Equal("X-Site", headers[0].GetProperty("headerName").GetString());
+            Assert.Equal("site", headers[0].GetProperty("location").GetString());
+            var native = original.GetProperty("netpress").GetProperty("site").GetProperty("headers");
+            Assert.Equal(3, native.GetArrayLength());
+            Assert.Equal("X-Pages", native[2].GetProperty("name").GetString());
+            Assert.False(native[2].TryGetProperty("headerName", out _));
+        }
+        var restored = transfer.Parse(new ImportRequest { Content = file.Content });
+        Assert.Equal(JsonSerializer.Serialize(settings, RedirectionJson.Default.RedirectionSettings), JsonSerializer.Serialize(restored.Settings, RedirectionJson.Default.RedirectionSettings));
+        Assert.DoesNotContain("version", restored.SettingsFields!);
+        Assert.DoesNotContain("setupComplete", restored.SettingsFields!);
+
+        var unsafeHeaders = transfer.Parse(new ImportRequest { Content = """{"settings":{"flag_regex":true,"expire_redirect":30,"ip_headers":["HTTP_X_FORWARDED_FOR"]}}""" });
+        Assert.Equal(["defaultRegex", "redirectLogDays"], unsafeHeaders.SettingsFields);
+        Assert.Contains("Existing IP settings are preserved", Assert.Single(unsafeHeaders.Warnings), StringComparison.Ordinal);
+        var cleared = transfer.Parse(new ImportRequest { Content = """{"settings":{"netpress":{"site":{"headers":[],"aliases":null},"autoTarget":""}}}""" });
+        Assert.Equal(["autoTarget", "site.aliases", "site.headers"], cleared.SettingsFields);
+        Assert.Empty(cleared.Settings!.AutoTarget);
+        Assert.Empty(cleared.Settings.Site.Aliases);
+        Assert.Empty(cleared.Settings.Site.Headers);
+
+        // 单一来源的旧版原生备份仍能完整恢复，显式空的新列表则可清除来源。
+        var legacy = new TransferBundle { Settings = new RedirectionSettings { IpSource = "X-Real-IP", TrustedProxies = ["192.0.2.1"] } };
+        var legacyFile = transfer.Write(legacy, new ExportRequest { Sections = ["settings"] }, now);
+        var legacyRestored = transfer.Parse(new ImportRequest { Content = legacyFile.Content });
+        Assert.Equal("X-Real-IP", legacyRestored.Settings!.IpSource);
+        Assert.Empty(legacyRestored.Settings.IpSources);
+        var clearedIp = transfer.Parse(new ImportRequest { Content = """{"settings":{"netpress":{"ipSources":[]}}}""" });
+        Assert.Equal(["ipSource", "ipSources"], clearedIp.SettingsFields);
+        Assert.Equal("REMOTE_ADDR", clearedIp.Settings!.IpSource);
+    }
+
+    [Fact]
+    public void 跨平台增强规则保持原生往返_日志显示列投影不改变完整备份和分组摘要()
+    {
+        var transfer = new RedirectionTransfer();
+        var now = new DateTimeOffset(2026, 11, 18, 13, 30, 0, TimeSpan.Zero);
+        var bundle = new TransferBundle
+        {
+            Redirects = [
+                new RedirectRule { Id = 1, Url = "/ip", Target = "/yes", Match = "ip", Condition = new RuleCondition { Value = "192.0.2.0/24" } },
+                new RedirectRule { Id = 2, Url = "/role", Target = "/yes", Match = "role", Condition = new RuleCondition { Value = "editor,author" } },
+                new RedirectRule { Id = 3, Url = "/language", Target = "/yes", Match = "language", Condition = new RuleCondition { Value = "en,*" } },
+                new RedirectRule { Id = 4, Url = "^/regex$", Target = "/yes", Regex = true, Query = "ignore" },
+                new RedirectRule { Id = 5, Url = "/ordered?a=1&b=2", Target = "/yes", Query = "exactorder", IgnoreCase = false, IgnoreSlash = false },
+                new RedirectRule { Id = 6, Url = "/login", Match = "login", Action = "error", Code = 403 },
+            ],
+            Logs = [new RedirectLog { Id = 9, CreatedAt = now.UtcDateTime, Url = "/old", Target = "/new", Code = 301,
+                Domain = "example.test", RedirectBy = "redirection", IpAnonymized = true, Headers = new Dictionary<string, string> { ["X-Trace"] = "public", ["Authorization"] = "secret" } }],
+        };
+        var rules = transfer.Write(bundle, new ExportRequest(), now);
+        Assert.Equal(6, rules.Warnings.Count);
+        foreach (var reason in new[] { "CIDR", "multiple alternatives", "parent-language", "regex query", "parameter order", "login conditions" })
+            Assert.Contains(rules.Warnings, warning => warning.Contains(reason, StringComparison.Ordinal));
+        var restored = transfer.Parse(new ImportRequest { Content = rules.Content });
+        Assert.Empty(restored.Warnings);
+        Assert.Equal(6, restored.Redirects.Count);
+        for (var index = 0; index < bundle.Redirects.Count; index++)
+            Assert.Equal(JsonSerializer.Serialize(bundle.Redirects[index], RedirectionJson.Default.RedirectRule), JsonSerializer.Serialize(restored.Redirects[index], RedirectionJson.Default.RedirectRule));
+        var ordered = new TransferBundle { Redirects = [new RedirectRule { Url = "/ordered", Target = "/yes", Query = "exactorder", IgnoreCase = false, IgnoreSlash = false }] };
+        var csvRule = transfer.Write(ordered, new ExportRequest { Format = "csv" }, now);
+        Assert.Equal("exactorder", Assert.Single(transfer.Parse(new ImportRequest { Format = "csv", Content = csvRule.Content }).Redirects).Query);
+        var apache = transfer.Write(ordered, new ExportRequest { Format = "apache" }, now);
+        Assert.Contains("RewriteCond %{QUERY_STRING} ^$", apache.Content, StringComparison.Ordinal);
+        Assert.Contains("# Exported redirects: 1", apache.Content, StringComparison.Ordinal);
+
+        using (var projected = JsonDocument.Parse(transfer.Write(bundle, new ExportRequest { Sections = ["logs"], Columns = ["url", "code", "headers"] }, now).Content))
+        {
+            var row = projected.RootElement.GetProperty("logs")[0];
+            Assert.Equal(["url", "http_code", "request_data"], row.EnumerateObject().Select(static item => item.Name));
+            Assert.Equal("public", row.GetProperty("request_data").GetProperty("X-Trace").GetString());
+            Assert.False(row.GetProperty("request_data").TryGetProperty("Authorization", out _));
+        }
+        var csv = transfer.Write(bundle, new ExportRequest { Format = "csv", Sections = ["logs"], Columns = ["code", "url"] }, now);
+        Assert.Equal("\"http_code\",\"url\"\n\"301\",\"/old\"\n", csv.Content.Replace("\r\n", "\n", StringComparison.Ordinal));
+        var backup = transfer.Parse(new ImportRequest { Content = transfer.Write(bundle, new ExportRequest { Sections = ["logs"] }, now).Content });
+        var log = Assert.Single(backup.Logs);
+        Assert.Equal(now.UtcDateTime, log.CreatedAt);
+        Assert.Equal("example.test", log.Domain);
+        Assert.Equal("redirection", log.RedirectBy);
+        Assert.True(log.IpAnonymized);
+        Assert.Equal("public", log.Headers["X-Trace"]);
+        using (var summary = JsonDocument.Parse(transfer.Write(bundle, new ExportRequest { Sections = ["logs"], Columns = ["code"], Query = new TableQuery { GroupBy = "url" } }, now).Content))
+            Assert.Equal(["url", "count"], summary.RootElement.GetProperty("items")[0].EnumerateObject().Select(static item => item.Name));
+        Assert.Throws<RedirectionException>(() => transfer.Write(bundle, new ExportRequest { Sections = ["logs"], Columns = ["unknown"] }, now));
+        Assert.Throws<RedirectionException>(() => transfer.Write(bundle, new ExportRequest { Sections = ["redirects"], Columns = ["url"] }, now));
     }
 }

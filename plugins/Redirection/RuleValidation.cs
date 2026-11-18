@@ -15,7 +15,7 @@ internal static partial class RuleValidation
     private static readonly HashSet<string> Matches = new(["url", "login", "role", "referrer", "agent", "cookie", "ip", "server", "header", "custom", "page", "language"], StringComparer.Ordinal);
     private static readonly HashSet<string> HopHeaders = new(["connection", "transfer-encoding", "content-length", "trailer", "upgrade", "keep-alive", "proxy-authenticate", "proxy-authorization", "set-cookie"], StringComparer.OrdinalIgnoreCase);
 
-    public static void Rule(RedirectRule rule)
+    public static void Rule(RedirectRule rule, string? currentHost = null)
     {
         ArgumentNullException.ThrowIfNull(rule);
         rule.Url = (rule.Url ?? "").Trim();
@@ -26,7 +26,16 @@ internal static partial class RuleValidation
         rule.Condition.Name ??= "";
         rule.Condition.Value ??= "";
         if (!rule.Regex && Uri.TryCreate(rule.Url, UriKind.Absolute, out var source) && source.Scheme is "http" or "https")
+        {
+            if (!source.Host.Equals(currentHost, StringComparison.OrdinalIgnoreCase))
+            {
+                if (rule.Match is not ("url" or "server"))
+                    Invalid("url", "An absolute source on another domain cannot be combined with a different match condition. Use a relative source or a server condition.");
+                rule.Match = "server";
+                rule.Condition = new RuleCondition { Value = source.Host };
+            }
             rule.Url = source.PathAndQuery;
+        }
         if (rule.Url.Length is 0 or > 4096 || HasControls(rule.Url) || (!rule.Regex && (!rule.Url.StartsWith('/') || rule.Url.StartsWith("//", StringComparison.Ordinal) || rule.Url.Contains('#', StringComparison.Ordinal) || rule.Url.Contains('\\', StringComparison.Ordinal))))
             Invalid("url", "Enter a site-relative source URL beginning with /.");
         if (rule.Title.Length > 500)
@@ -35,7 +44,7 @@ internal static partial class RuleValidation
             Invalid("target", "Target URLs must be 4096 characters or fewer.");
         if (rule.Regex)
             ValidateRegex(rule.Url, "url");
-        if (rule.Query is not ("exact" or "ignore" or "pass"))
+        if (rule.Query is not ("exact" or "exactorder" or "ignore" or "pass"))
             Invalid("query", "Choose a valid query matching mode.");
         if (!Matches.Contains(rule.Match))
             Invalid("match", "Choose a valid match condition.");
@@ -51,8 +60,8 @@ internal static partial class RuleValidation
                 Invalid("target", "Enter at least one target URL.");
             foreach (var (field, target) in new[] { ("target", rule.Target), ("unmatchedTarget", rule.UnmatchedTarget) })
             {
-                if (target.Length > 0 && !SafeTarget(target))
-                    Invalid(field, "Targets must be site-relative or HTTP(S) URLs without credentials or control characters.");
+                if (target.Length > 0 && !ContentTarget(target) && !SafeTarget(target))
+                    Invalid(field, "Targets must be site-relative URLs, HTTP(S) URLs without credentials or control characters, or published content IDs.");
             }
         }
         if (rule.Position < 0)
@@ -88,18 +97,23 @@ internal static partial class RuleValidation
             Invalid("ipLogging", "Choose a valid IP logging mode.");
         if (settings.IpSource != "REMOTE_ADDR" && (string.IsNullOrWhiteSpace(settings.IpSource) || !HeaderName().IsMatch(settings.IpSource)))
             Invalid("ipSource", "Enter a valid IP source header.");
+        settings.IpSources ??= [];
+        if (settings.IpSources.Count > 20 || settings.IpSources.Any(static value => value != "REMOTE_ADDR" && !HeaderName().IsMatch(value ?? "")))
+            Invalid("ipSources", "Choose up to 20 valid IP source headers.");
+        if (settings.IpSources.Count > 0)
+            settings.IpSource = settings.IpSources[0];
         settings.TrustedProxies ??= [];
         settings.MonitorTypes ??= [];
         if (settings.TrustedProxies.Count > 100 || settings.TrustedProxies.Any(static x => !IpRanges.Valid(x)))
             Invalid("trustedProxies", "Enter valid trusted proxy IP addresses or CIDR ranges.");
-        if (settings.IpSource != "REMOTE_ADDR" && settings.TrustedProxies.Count == 0)
+        if ((settings.IpSource != "REMOTE_ADDR" || settings.IpSources.Any(static value => value != "REMOTE_ADDR")) && settings.TrustedProxies.Count == 0)
             Invalid("trustedProxies", "Configure trusted proxies before using an IP source header.");
         if (settings.MonitorTypes.Count > 100 || settings.MonitorTypes.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 80))
             Invalid("monitorTypes", "Choose valid content types to monitor.");
         settings.AssociatedPath = (settings.AssociatedPath ?? "").Trim().Trim('/');
         if (settings.AssociatedPath.Length > 500 || (settings.AssociatedPath.Length > 0 && (!SafeTarget("/" + settings.AssociatedPath) || settings.AssociatedPath.IndexOfAny(['?', '#']) >= 0)))
             Invalid("associatedPath", "Enter an associated path without a query or fragment.");
-        if (settings.DefaultQuery is not ("exact" or "ignore" or "pass"))
+        if (settings.DefaultQuery is not ("exact" or "exactorder" or "ignore" or "pass"))
             Invalid("defaultQuery", "Choose a valid query matching mode.");
         settings.AutoTarget = (settings.AutoTarget ?? "").Trim();
         if (settings.AutoTarget.Length > 0 && (!SafeTarget(settings.AutoTarget) || !settings.AutoTarget.StartsWith('/') || settings.AutoTarget.Contains('#', StringComparison.Ordinal)))
@@ -131,6 +145,8 @@ internal static partial class RuleValidation
             Invalid("site.oldPermalinks", "Old permalink patterns must contain a supported content token.");
     }
 
+    public static bool ContentTarget(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
+
     public static bool SafeTarget(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 4096 || HasControls(value) || value.Contains('\\', StringComparison.Ordinal) || HasControls(Uri.UnescapeDataString(value)))
@@ -153,7 +169,12 @@ internal static partial class RuleValidation
     private static void ValidateRegex(string pattern, string field)
     {
         try
-        { _ = new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)); }
+        {
+            var expression = new Regex(Uri.UnescapeDataString(pattern), RegexOptions.CultureInvariant | RegexOptions.Singleline, TimeSpan.FromMilliseconds(50));
+            var names = expression.GetGroupNames();
+            if (field == "url" && names.Any(static name => !int.TryParse(name, out _)) && names.Any(static name => name != "0" && int.TryParse(name, out _)))
+                Invalid(field, "Mixed named and numbered capture groups have different numbering in PCRE and .NET. Use only numbered groups before importing this expression.");
+        }
         catch (ArgumentException) { Invalid(field, "This regular expression is not supported by the .NET regular expression engine."); }
     }
 

@@ -145,7 +145,7 @@ public sealed partial class RedirectionTransfer
         return result;
     }
 
-    private static string WriteCsv(TransferBundle bundle, HashSet<string> sections, Notices warnings)
+    private static string WriteCsv(TransferBundle bundle, HashSet<string> sections, Notices warnings, string[] columns)
     {
         if (sections.Count != 1 || sections.Contains("settings"))
             throw Invalid("sections", "CSV exports require exactly one section: redirects, groups, logs, or errors_404.");
@@ -177,10 +177,10 @@ public sealed partial class RedirectionTransfer
         }
         else
         {
-            string[] names = ["id", "created", "url", "ip", "agent", "referrer", "http_code", "request_method", "redirection_id", "sent_to", "count", "request_data", "kind", "domain", "redirect_by", "ip_anonymized"];
+            IReadOnlyList<string> names = columns.Length > 0 ? columns : ["id", "created", "url", "ip", "agent", "referrer", "http_code", "request_method", "redirection_id", "sent_to", "count", "request_data", "kind", "domain", "redirect_by", "ip_anonymized"];
             CsvLine(output, names);
             var logs = sections.Contains("logs") ? bundle.Logs : bundle.Errors404;
-            foreach (var row in WriteLogs(logs, warnings))
+            foreach (var row in WriteLogs(logs, warnings, columns))
             {
                 var values = names.Select(name => row?[name] is { } value ? name == "request_data" ? value.ToJsonString() : value.ToString() : "");
                 CsvLine(output, values);
