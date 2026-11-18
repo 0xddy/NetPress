@@ -385,6 +385,7 @@ export function startApp(
         : undefined;
       stopPreferences = watchEditorPreferences(services, canvasHost);
       render(h(App, { services, canvasHost, navigationPanel: navigationPanel ?? null }), root);
+      target.querySelector(":scope > [data-np-editor-loading]")?.remove();
     },
     detach() {
       stopPreferences?.();
@@ -575,6 +576,8 @@ export function mountApp(
           __("Mount.CouldNotOpenTheEditor"),
           error instanceof Error ? error.message : String(error),
         );
+        const recovery = element.querySelector<HTMLTemplateElement>(":scope > template[data-np-mount-recovery]");
+        if (recovery) note.append(" ", recovery.content.cloneNode(true));
         element.replaceChildren(note);
       }
     })();

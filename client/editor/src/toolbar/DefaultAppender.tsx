@@ -7,15 +7,12 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { TextSelection, type Command } from "prosemirror-state";
 import { __, WpIcon } from "@netpress/editor-sdk";
-import { isEmptyParagraph, selectBlockAt } from "../canvas/blocks";
+import { isEmptyParagraph } from "../canvas/blocks";
 import { canInsertChildren, canRemoveBlock } from "../canvas/locks";
 import { QuickInserter } from "../inserter/QuickInserter";
 import { nodeName } from "../schema/schema";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
-
-/** 「+」的边长（同 WP 的 24）。 */
-const TOGGLE = 24;
 
 export interface DefaultAppenderProps {
   readonly store: EditorStore;
@@ -33,7 +30,7 @@ interface Spot {
   readonly top: number;
   readonly left: number;
   readonly width: number;
-  readonly lineHeight: number;
+  readonly height: number;
 }
 
 /** 在末尾起一个空段落并把光标放进去。 */
@@ -70,7 +67,6 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
   const { view } = store.canvas;
   const [spot, setSpot] = useState<Spot | null>(null);
   const [open, setOpen] = useState(false);
-  const sizeBefore = useRef(0);
   const button = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
@@ -93,14 +89,13 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
       }
       const rect = relativeRect(dom, container);
       const inline = isEmptyParagraph(last);
-      const firstLine = dom.getClientRects()[0]?.height ?? rect.height;
       const next: Spot = {
         at: inline ? lastPos : doc.content.size,
         inline,
-        top: inline ? rect.top : rect.top + rect.height,
-        left: rect.left,
+        top: rect.top + container.scrollTop - container.clientTop + (inline ? 0 : rect.height),
+        left: rect.left + container.scrollLeft - container.clientLeft,
         width: rect.width,
-        lineHeight: Math.max(firstLine, TOGGLE),
+        height: rect.height,
       };
       setSpot((current) =>
         current &&
@@ -109,7 +104,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
         current.top === next.top &&
         current.left === next.left &&
         current.width === next.width &&
-        current.lineHeight === next.lineHeight
+        current.height === next.height
           ? current
           : next,
       );
@@ -124,16 +119,23 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
 
   if (!spot || !view.editable || !canInsertChildren(state, null)) return null;
 
-  const openQuick = () => {
-    sizeBefore.current = view.state.doc.content.size;
-    if (spot.inline) selectBlockAt(spot.at)(view.state, view.dispatch);
-    setOpen(true);
-  };
-  const closeQuick = () => {
+  const closeQuick = (inserted: boolean) => {
     setOpen(false);
-    // 插进去了：末尾多出来的那个空段落收掉（同 WP 的追加器会被新区块顶替）
-    if (spot.inline && view.state.doc.content.size !== sizeBefore.current)
-      dropTrailingEmpty()(view.state, view.dispatch);
+    if (inserted && spot.inline) dropTrailingEmpty()(view.state, view.dispatch);
+  };
+  const toggleQuick = () => {
+    if (open) {
+      closeQuick(false);
+      button.current?.focus({ preventScroll: true });
+      return;
+    }
+    const { state } = view;
+    if (spot.inline) {
+      // 插入位置由 at 指定，打开面板时保留空段落内的文字光标。
+      const caret = TextSelection.create(state.doc, spot.at + 1);
+      if (!state.selection.eq(caret)) view.dispatch(state.tr.setSelection(caret));
+    }
+    setOpen(true);
   };
 
   const toggle = (
@@ -146,7 +148,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
         aria-haspopup="dialog"
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={openQuick}
+        onClick={toggleQuick}
       >
         <WpIcon name="plus" size={24} />
       </button>
@@ -174,7 +176,7 @@ export function DefaultAppender({ store, container, onBrowseAll, announce }: Def
           top: px(spot.top),
           left: px(spot.left),
           width: px(spot.width),
-          height: px(spot.lineHeight),
+          height: px(spot.height),
         }}
       >
         {toggle}

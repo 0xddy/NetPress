@@ -33,7 +33,8 @@ export interface QuickInserterProps {
   readonly at: number;
   /** 弹出层贴着的元素（那个「+」按钮）。 */
   readonly anchor: HTMLElement | null;
-  readonly onClose: () => void;
+  /** 关闭时告知调用方是否已在指定位置插入区块。 */
+  readonly onClose: (inserted: boolean) => void;
   /** 「浏览全部」：打开左侧插入器（插入点仍是 at）。 */
   readonly onBrowseAll: () => void;
   readonly announce: (text: string) => void;
@@ -97,7 +98,7 @@ export function QuickInserter({
     }
     pushRecent(item.key, undefined, preferences.scope);
     announce(sprintf(__("InserterLibrary.Inserted"), item.title));
-    onClose();
+    onClose(true);
     view.focus();
   };
 
@@ -111,8 +112,9 @@ export function QuickInserter({
   return (
     <Popover
       anchor={anchor}
-      placement="bottom"
-      onClose={onClose}
+      placement="bottom-start"
+      minHeightBelow={120}
+      onClose={() => onClose(false)}
       label={__("QuickInserter.QuickBlockInserter")}
       class="npe-quick"
     >

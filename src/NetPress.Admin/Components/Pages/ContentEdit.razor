@@ -795,6 +795,10 @@
       }
       <div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-np-content-type="@_definition.Name" data-np-content-id="@_existing?.Id" data-np-navigation-workspace="@(NavigationWorkspace ? "" : null)" data-enhance-nav="false">
         <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
+        <p class="np-help" role="status" data-np-editor-loading><NpSpinner Decorative /> @T["Plugin.LoadingTheEditorModule"].Value</p>
+        <template data-np-mount-recovery>
+          <a href="@Navigation.Uri" data-enhance-nav="false">@T["ConflictDialog.Reload"].Value</a>
+        </template>
         <noscript>
           <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value@if (_canSwitch) { <a href="@EditorSwitchUrl("classic")">@T["MoreMenu.SwitchToTheClassicEditor"].Value</a> }</NpBanner>
         </noscript>

@@ -1,7 +1,7 @@
 // JS 应用页（19「JS 应用页」、35 第三档页面）：后台只渲染外壳、标题与一个挂载点，页面本体是插件自己的 ES 模块。
 // 挂载：[data-np-mount="module"]，模块地址在 data-np-module，可选样式表在 data-np-style，ctx 是子元素 script[data-np-ctx] 里的 JSON。
 // 约定：模块默认导出 mount(el, ctx)，返回 unmount()。共享依赖（react 等）由后台的 import map 提供。
-// 这类页面不走增强导航，但外壳换页时元素会被摘掉：换页后给已摘掉的元素调 unmount，离开页面（pagehide）时全部卸掉。
+// 外壳换页后给已摘掉的元素调 unmount，文档离开且不会进入浏览器往返缓存时全部卸掉。
 // 增强导航（站内点「写文章」等）会按服务端的 HTML 同步整页：挂载点元素可能被原样复用、里面模块画的东西被换回服务端的样子，
 // <head> 里脚本加的样式表也会被拿掉。所以：挂上时给挂载点打 data-np-mounted，同步后这个属性没了就先卸旧的再重挂；
 // 样式表每次挂载都看一眼还在不在，不在就补上。
@@ -54,7 +54,9 @@ export function init(): void {
   if (!installed) {
     installed = true;
     document.addEventListener("blazor:enhancedload", sweep);
-    window.addEventListener("pagehide", unmountAll);
+    window.addEventListener("pagehide", (event) => {
+      if (!event.persisted) unmountAll();
+    });
   }
 
   sweep();
@@ -155,7 +157,7 @@ export function loadModuleStyle(url: string | undefined): void {
   document.head.append(link);
 }
 
-/** 加载或挂载失败：控制台记原因，页面上只留一句话。 */
+/** 加载或挂载失败：控制台记原因，页面上显示提示及页面提供的恢复入口。 */
 function fail(el: HTMLElement, reason: unknown): void {
   console.error("JS 应用页没挂上", reason); // i18n: ignore 开发诊断日志
   const alert = make(
@@ -164,6 +166,8 @@ function fail(el: HTMLElement, reason: unknown): void {
     __("Module.ThePageScriptDidNotLoad"),
   );
   alert.setAttribute("role", "alert");
+  const recovery = el.querySelector<HTMLTemplateElement>(":scope > template[data-np-mount-recovery]");
+  if (recovery) alert.append(" ", recovery.content.cloneNode(true));
   el.replaceChildren(alert);
 }
 

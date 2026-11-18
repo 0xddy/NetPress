@@ -163,7 +163,7 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(observe).toHaveBeenCalledWith(canvas.view.dom);
     expect(appender.style.top).toBe("120px");
     expect(appender.style.height).toBe("32px");
-    expect(getComputedStyle(appender).alignItems).toBe("flex-start");
+    expect(getComputedStyle(appender).alignItems).toBe("center");
     title.focus();
     expect(getComputedStyle(appender).visibility).toBe("hidden");
     act(() => canvas.view.focus());
@@ -178,6 +178,11 @@ describe("区块工具栏（WordPress 式）", () => {
     rect = new DOMRect(40, 152, 640, 48);
     act(() => resize());
     expect(appender.style.height).toBe("48px");
+    host.scrollTop = 64;
+    rect = new DOMRect(40, 88, 640, 20);
+    act(() => resize());
+    expect(appender.style.top).toBe("152px");
+    expect(appender.style.height).toBe("20px");
     title.focus();
     expect(getComputedStyle(appender).visibility).toBe("hidden");
     act(() => canvas.view.focus());
@@ -186,6 +191,26 @@ describe("区块工具栏（WordPress 式）", () => {
     expect(button(ui, "添加区块").getAttribute("aria-expanded")).toBe("true");
     expect(document.body.querySelector(".npe-quick")).not.toBeNull();
     expect(getComputedStyle(appender).visibility).toBe("visible");
+    expect(canvas.view.state.selection).toBeInstanceOf(TextSelection);
+    const toggle = button(ui, "添加区块");
+    act(() => toggle.click());
+    expect(document.body.querySelector(".npe-quick")).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+    act(() => toggle.click());
+    // 面板打开期间，正文前方发生变化，点击标题仍应保留末尾的空段落。
+    act(() => {
+      const { state } = canvas.view;
+      canvas.view.dispatch(state.tr.insert(0, state.doc.lastChild!.type.create()));
+    });
+    act(() => {
+      title.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      title.focus();
+    });
+    expect(document.body.querySelector(".npe-quick")).toBeNull();
+    expect(document.activeElement).toBe(title);
+    expect(canvas.view.state.doc.childCount).toBe(2);
+    expect(paragraph.classList.contains("ProseMirror-selectednode")).toBe(false);
+    expect(getComputedStyle(appender).visibility).toBe("hidden");
     act(() => render(null, ui));
     expect(disconnect).toHaveBeenCalled();
     canvas.destroy();

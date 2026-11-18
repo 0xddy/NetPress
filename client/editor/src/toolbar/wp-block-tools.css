@@ -574,9 +574,8 @@
   pointer-events: none;
 }
 
-/* 空段落聚焦后才显示行内「+」，与段落顶边对齐；打开插入器或键盘移到按钮时继续显示。 */
+/* 行内按钮沿空段落右缘垂直居中，打开插入器或键盘移到按钮时继续显示。 */
 .npe-appender.is-inline {
-  align-items: flex-start;
   visibility: hidden;
 }
 

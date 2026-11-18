@@ -31,6 +31,8 @@ export interface PopoverProps {
   readonly placement?: Placement | undefined;
   /** 与锚点的距离。 */
   readonly offset?: number | undefined;
+  /** 可滚动面板在锚点下方需要的最小高度，空间更小时可翻到上方。 */
+  readonly minHeightBelow?: number | undefined;
   readonly onClose: () => void;
   /** 自行处理 Escape 与焦点；例如按钮仍被选中时保留链接预览。 */
   readonly onEscape?: (() => void) | undefined;
@@ -154,10 +156,17 @@ export function Popover(props: PopoverProps) {
     const element = box.current;
     if (!element || (!anchor && !props.anchorRect)) return;
     const update = () => {
+      const target = props.anchorRect?.() ?? anchor!.getBoundingClientRect();
+      if (props.minHeightBelow !== undefined) {
+        const below = window.innerHeight - target.bottom - offset - MARGIN;
+        const above = target.top - offset - MARGIN;
+        const available = below >= props.minHeightBelow ? below : Math.max(above, below);
+        element.style.setProperty("--npe-popover-available-height", `${Math.max(0, available)}px`);
+      }
       const rect = element.getBoundingClientRect();
       setPosition(
         place(
-          props.anchorRect?.() ?? anchor!.getBoundingClientRect(),
+          target,
           { width: rect.width, height: rect.height },
           placement,
           offset,
@@ -174,7 +183,7 @@ export function Popover(props: PopoverProps) {
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [anchor, props.anchorRect, placement, offset]);
+  }, [anchor, props.anchorRect, placement, offset, props.minHeightBelow]);
 
   useLayoutEffect(() => {
     if (!focusOnMount) return;

@@ -1025,9 +1025,12 @@
   flex-direction: column;
   width: var(--npa-wpi-quick-width);
   max-width: 100%;
+  max-height: var(--npe-popover-available-height);
+  overflow-y: auto;
 }
 
 .npe-quick__inner > * {
+  flex-shrink: 0;
   border-right: 1px solid var(--npa-wp-border-strong);
   border-left: 1px solid var(--npa-wp-border-strong);
   background: var(--npa-wp-surface);

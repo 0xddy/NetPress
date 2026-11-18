@@ -62,6 +62,20 @@ describe('[data-np-mount="module"]', () => {
     expect(unmount).toHaveBeenCalledTimes(1);
   });
 
+  it("浏览器从往返缓存恢复时保留模块，文档销毁时卸载", async () => {
+    document.body.innerHTML = page();
+    const unmount = vi.fn();
+    await mountModules(() => Promise.resolve({ default: () => unmount }));
+
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(unmount).not.toHaveBeenCalled();
+    expect(mount().hasAttribute("data-np-mounted")).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    expect(unmount).toHaveBeenCalledTimes(1);
+  });
+
   it("增强导航把 <head> 里的样式表拿掉后，下一次挂载补回来", async () => {
     document.body.innerHTML = page(CTX, "/_np/editor/classic.css");
     const load = vi.fn((): Promise<AdminModule> => Promise.resolve({ default: () => undefined }));
@@ -106,6 +120,15 @@ describe('[data-np-mount="module"]', () => {
     expect(alert?.getAttribute("role")).toBe("alert");
     expect(alert?.classList.contains("np-inline-alert--danger")).toBe(true);
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it("模块加载失败时提供页面指定的恢复入口", async () => {
+    document.body.innerHTML = page();
+    mount().insertAdjacentHTML("beforeend", '<template data-np-mount-recovery><a href="/admin/acme/board">重新加载</a></template>');
+
+    await mountModules(() => Promise.reject(new Error("404")));
+
+    expect(mount().querySelector("[role='alert'] a")?.getAttribute("href")).toBe("/admin/acme/board");
   });
 
   it("ctx 不是合法 JSON 时也只留一句话，不去取模块", async () => {

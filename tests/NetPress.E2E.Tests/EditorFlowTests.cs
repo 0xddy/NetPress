@@ -12,6 +12,52 @@ namespace NetPress.E2E.Tests;
 public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
 {
     [Fact]
+    public async Task 列表与顶栏首次新建文章_等待区块定义时显示加载状态_往返后编辑器仍可用()
+    {
+        Ready();
+        await using var session = await SignInAsync();
+        var page = session.Page;
+        page.SetDefaultTimeout(Timeout);
+        const string newPost = "/admin/content/post/new";
+        var listLink = page.Locator($".np-page-head__actions a[href='{newPost}']");
+        var topbarLink = page.Locator($"#np-adminbar a.np-ab__link[href='{newPost}']");
+        var loading = page.Locator("[data-np-editor-loading]");
+        var title = page.Locator(".npe-post-title");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await page.RouteAsync("**/api/v1/blocks", async route =>
+        {
+            await release.Task;
+            await route.ContinueAsync();
+        });
+
+        await page.GotoAsync("/admin/content/post");
+        await page.Locator("html.np-js").WaitForAsync();
+        try
+        {
+            await listLink.ClickAsync();
+            await ExpectVisibleAsync(loading);
+            await Assertions.Expect(title).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await ExpectVisibleAsync(title);
+        await Assertions.Expect(loading).ToHaveCountAsync(0);
+
+        await page.GoBackAsync(new() { WaitUntil = WaitUntilState.Commit });
+        await ExpectVisibleAsync(listLink);
+        await page.GoForwardAsync(new() { WaitUntil = WaitUntilState.Commit });
+        await ExpectVisibleAsync(title);
+
+        await page.GoBackAsync(new() { WaitUntil = WaitUntilState.Commit });
+        await topbarLink.ClickAsync();
+        await ExpectVisibleAsync(title);
+        await Assertions.Expect(loading).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task 新建文章默认当前作者_发布自动别名_保存手工别名()
     {
         Ready();

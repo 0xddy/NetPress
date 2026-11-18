@@ -821,4 +821,16 @@
 <p>两宽另实测表格输入、Tab 扩为三行、保存重开及自动保存请求。实体手机的软键盘、原生拖放和辅助功能沿用主题阶段的待真机项。详细结果见 <code>artifacts/editor-audit-mac/verification.json</code>。</p>
 <h3 id="mac-editor-optimization">取色器加载与撤销优化</h3>
 <p>GPT-6 Astra <code>xhigh</code> 审查后，站点取色器按需加载独立资源，复用已有取色组件、Preact、SDK 和提示样式。1440px Chromium 与 390px WebKit 中，首次打开的编辑器资源都由 4,277,485 字节减至 402,165 字节。RGB／HSL 通道指针拖动在释放时记入草稿历史，一次撤销恢复原值。两宽复验了触控或鼠标、键盘步进、直接输入、区块检查器、全局取色与按项审阅发布。测量、截图及回归索引见 <code>artifacts/editor-optimization-mac/verification.json</code>。</p>
+<h3 id="empty-paragraph-appender-focus">空段落右侧插入按钮与文章标题焦点 · 2026-11-18</h3>
+<p>在文件区块后追加空段落，打开行末快速插入器，再直接点击文章标题。WordPress 7.1.3 的按钮为 24×24 像素，贴段落右上角，点击标题后清除正文选择。本站按本次截图反馈保留 24 像素按钮，将其在输入行内垂直居中。</p>
+<ul>
+<li><strong>ED-MAC-G</strong>。修前 1440 像素视口下，按钮中心高于输入行 2.53 像素。现在按段落实测高度居中，展开和收起共用同一位置。快速插入器沿按钮边缘展开，可用高度较小时滚动展示选项。</li>
+<li><strong>ED-MAC-H</strong>。原先打开面板会将空段落改为整块选区，标题取得焦点后正文仍绘制选中框。现在保留段落内的光标，直接点击标题可关闭面板并在标题内输入。按 Esc 或点击 × 可回到插入按钮，只有实际插入新区块才替换末尾空段落。</li>
+</ul>
+<p>在 1440 像素 Chrome 和 390 像素 WebKit 触屏视口，按钮与输入行的中线分别相差 0.47 和 0.14 CSS 像素。两种宽度均已验证打开、点击 ×、按 Esc、直接点标题输入，以及插入区块后替换空段落。截图和测量见 <code>artifacts/editor-appender/final-1440.json</code> 和 <code>final-390.json</code>。</p>
+<h3 id="new-post-initial-load">新建文章首次进入与浏览器往返缓存 · 2026-11-18</h3>
+<p><strong>ED-MAC-I</strong>。从文章列表和顶栏进入新建页时，服务端已返回挂载点，等待脚本与区块目录的编辑区仍是空的。现在由服务端渲染加载提示，编辑器挂载后移除。脚本或初始化失败时，错误提示内提供重新加载入口。另在 Chrome 实测浏览器往返缓存恢复了挂载标志，却因 <code>pagehide</code> 时卸载而丢失编辑区。浏览器缓存页面时现保留已挂载的编辑器，恢复后可继续编辑。</p>
+<p>在独立 SQLite 站点从列表和顶栏分别首次点击，延迟编辑器脚本 2.2 秒后，原页面自动显示标题和正文。另验证了后退、前进、重复进入、直达，以及脚本返回 503 后点击重新加载恢复。浏览器记录见 <code>artifacts/editor-appender/new-post-nav/frozen-5522.json</code> 和 <code>frozen-bfcache-5522.json</code>。</p>
+<p>本批由主管修复插入器并用同一站点验收三项问题。参考站探查单独测量 WordPress 按钮与焦点，导航施工复现并修复页面加载和缓存恢复，门禁验证使用隔离站点与数据库。纯任务快照的编辑器 1,134 项、后台组件 267 项前端测试通过，类型检查、改动文件的样式与脚本检查及生产构建通过。更新了翻译模板中六个源文件的引用位置，沿用现有译文。集成工作区的 Release 构建达到零警告、零错误，格式检查通过。</p>
+<p>Debug 和 Release 常规测试各 994 项，均为 905 项通过、89 项按环境跳过。命令行完成 SQLite 安装，宿主首页、健康检查和 404 路由通过。单独启用的 Chromium 测试通过了两种新建文章入口和 Linux 上的编辑器视图操作。检查日志见 <code>artifacts/editor-appender/checks/</code>。</p>
 </article></main></body></html>

@@ -1802,7 +1802,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:570
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:455
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:871
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:875
 #: src/NetPress.Admin/Services/BlockEditorPage.cs:280
 msgid "AuditWriter.Field"
 msgstr ""
@@ -3400,13 +3400,13 @@ msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:460
 #: client/npui/src/behaviors/classic.ts:465
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:930
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:961
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:934
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:965
 msgid "Classic.PrivatelyPublished"
 msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:337
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:945
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:949
 msgid "Classic.PublicSticky"
 msgstr ""
 
@@ -3802,7 +3802,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:481
+#: client/editor/src/app/mount.ts:482
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -4895,7 +4895,7 @@ msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:34
 #: client/editor/src/app/components/Modal.tsx:117
-#: client/editor/src/app/components/Popover.tsx:260
+#: client/editor/src/app/components/Popover.tsx:269
 #: client/editor/src/app/header/Header.tsx:102
 #: client/editor/src/app/secondary/ListViewPanel.tsx:77
 #: client/editor/src/app/sidebar/controls/controls.tsx:50
@@ -5392,7 +5392,7 @@ msgstr ""
 #: client/editor/src/classic/link-options.ts:104
 #: client/editor/src/inserter/InserterLibrary.tsx:452
 #: client/editor/src/inserter/PatternExplorer.tsx:77
-#: client/editor/src/inserter/QuickInserter.tsx:127
+#: client/editor/src/inserter/QuickInserter.tsx:129
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:371
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:373
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:200
@@ -5524,6 +5524,7 @@ msgstr ""
 
 #: client/editor/src/app/canvas/ConflictDialog.tsx:95
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:85
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:800
 msgid "ConflictDialog.Reload"
 msgstr ""
 
@@ -5717,7 +5718,7 @@ msgstr ""
 msgid "ContentEdit.AllowComments"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:911
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:915
 msgid "ContentEdit.Attributes"
 msgstr ""
 
@@ -5804,7 +5805,7 @@ msgstr ""
 msgid "ContentEdit.LastEditedOn"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:995
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:999
 #: src/NetPress.Admin/Services/CommentEditService.cs:497
 msgid "ContentEdit.MMMDYyyyHHMm"
 msgstr ""
@@ -5827,7 +5828,7 @@ msgstr ""
 msgid "ContentEdit.NothingHasBeenSavedYetSoThereIsNothingTo"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:911
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:915
 msgid "ContentEdit.PageAttributes"
 msgstr ""
 
@@ -5864,7 +5865,7 @@ msgstr ""
 msgid "ContentEdit.PrivatelyPublished"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:991
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:995
 msgid "ContentEdit.PublishBImmediatelyB"
 msgstr ""
 
@@ -5872,8 +5873,8 @@ msgstr ""
 msgid "ContentEdit.Published"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:981
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:988
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:985
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:992
 msgid "ContentEdit.PublishedOnBB"
 msgstr ""
 
@@ -5892,7 +5893,7 @@ msgid "ContentEdit.RestoreThisBackup"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:430
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:861
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:865
 msgid "ContentEdit.Revisions"
 msgstr ""
 
@@ -5900,8 +5901,8 @@ msgstr ""
 msgid "ContentEdit.Scheduled"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:980
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:987
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:984
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:991
 msgid "ContentEdit.ScheduledForBB"
 msgstr ""
 
@@ -5945,7 +5946,7 @@ msgstr ""
 msgid "ContentEdit.TheBlockDataForTheContentIsInvalidNothingWas"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:799
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:803
 #: src/NetPress.Admin/Components/Pages/RegionEditorPage.razor:31
 #: src/NetPress.Admin/Components/Pages/TemplateCanvasPage.razor:35
 msgid "ContentEdit.TheBlockEditorRequiresJavaScript"
@@ -7422,7 +7423,7 @@ msgstr ""
 
 #: client/editor/src/canvas/decorations.ts:59
 #: client/editor/src/canvas/views/bound-rich-text.ts:57
-#: client/editor/src/toolbar/DefaultAppender.tsx:197
+#: client/editor/src/toolbar/DefaultAppender.tsx:199
 msgid "Decorations.TypeToChooseABlock"
 msgstr ""
 
@@ -9783,7 +9784,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:704
 #: client/npui/src/behaviors/classic.ts:335
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:547
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:944
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:948
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:94
 #: src/NetPress.Admin/Services/ContentListService.cs:894
 msgid "Format.PasswordProtected"
@@ -9805,7 +9806,7 @@ msgstr ""
 #: client/npui/src/behaviors/classic.ts:335
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:580
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:552
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:943
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:947
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:411
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:627
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:103
@@ -9818,7 +9819,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:694
 #: client/npui/src/behaviors/classic.ts:337
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:538
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:945
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:949
 msgid "Format.Public"
 msgstr ""
 
@@ -11990,7 +11991,7 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:74
 #: client/editor/src/inserter/InserterLibrary.tsx:335
 #: client/editor/src/inserter/InserterLibrary.tsx:395
-#: client/editor/src/inserter/QuickInserter.tsx:137
+#: client/editor/src/inserter/QuickInserter.tsx:139
 #: client/editor/src/inspector/Inspector.tsx:36
 #: client/editor/src/list-view/ListView.tsx:1310
 #: client/editor/src/list-view/ListView.tsx:1333
@@ -12010,7 +12011,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/RegionTab.tsx:89
 #: client/editor/src/inserter/InserterLibrary.tsx:217
 #: client/editor/src/inserter/InserterLibrary.tsx:295
-#: client/editor/src/inserter/QuickInserter.tsx:95
+#: client/editor/src/inserter/QuickInserter.tsx:96
 msgid "InserterLibrary.CannotBeInsertedHere"
 msgstr ""
 
@@ -12027,7 +12028,7 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:210
 #: client/editor/src/inserter/InserterLibrary.tsx:222
 #: client/editor/src/inserter/InserterLibrary.tsx:298
-#: client/editor/src/inserter/QuickInserter.tsx:99
+#: client/editor/src/inserter/QuickInserter.tsx:100
 #: client/editor/src/inserter/SlashMenu.tsx:38
 #: client/editor/src/list-view/ListView.tsx:570
 #: client/editor/src/list-view/ListView.tsx:1474
@@ -13002,7 +13003,7 @@ msgstr ""
 #: client/editor/src/app/NavigationBlockInserter.tsx:41
 #: client/editor/src/canvas/group-appender.ts:135
 #: client/editor/src/list-view/ListView.tsx:1487
-#: client/editor/src/toolbar/DefaultAppender.tsx:145
+#: client/editor/src/toolbar/DefaultAppender.tsx:147
 #: client/editor/src/toolbar/WpLinkPopover.tsx:400
 msgid "ListView.AddBlock"
 msgstr ""
@@ -15135,20 +15136,20 @@ msgstr ""
 msgid "MetaBoxes.Title"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:110
+#: client/npui/src/behaviors/module.ts:112
 msgid "Module.ModuleDoesNotExportADefaultMountElCtxFunction"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:101
+#: client/npui/src/behaviors/module.ts:103
 msgid "Module.TheMountPointContextIsNotValidJSON"
 msgstr ""
 
-#: client/npui/src/behaviors/module.ts:95
+#: client/npui/src/behaviors/module.ts:97
 msgid "Module.TheMountPointHasNoModuleURL"
 msgstr ""
 
 #: client/editor/src/app/sidebar/DocumentPanels.tsx:304
-#: client/npui/src/behaviors/module.ts:164
+#: client/npui/src/behaviors/module.ts:166
 #: src/NetPress.Admin/Components/Pages/ModulePage.razor:25
 msgid "Module.ThePageScriptDidNotLoad"
 msgstr ""
@@ -15172,7 +15173,7 @@ msgstr ""
 #: client/editor/src/app/header/MoreMenu.tsx:62
 #: client/editor/src/ui/Bar.tsx:37
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:745
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:901
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:905
 msgid "MoreMenu.Editor"
 msgstr ""
 
@@ -15222,7 +15223,7 @@ msgid "MoreMenu.ShowAndHideTheAdminUserInterface"
 msgstr ""
 
 #: client/editor/src/app/header/MoreMenu.tsx:87
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:799
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:803
 msgid "MoreMenu.SwitchToTheClassicEditor"
 msgstr ""
 
@@ -15241,7 +15242,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:575
+#: client/editor/src/app/mount.ts:576
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15663,7 +15664,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:474
+#: client/editor/src/app/mount.ts:475
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -17205,6 +17206,7 @@ msgid "Plugin.BlockCannotBePreviewed"
 msgstr ""
 
 #: client/editor/src/canvas/views/plugin.tsx:251
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:798
 msgid "Plugin.LoadingTheEditorModule"
 msgstr ""
 
@@ -19009,7 +19011,7 @@ msgstr ""
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:551
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:447
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:448
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:866
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:870
 #: src/NetPress.Admin/Components/Pages/ReadingSettingsPage.razor:84
 #: src/NetPress.Admin/Services/AuditListService.cs:359
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:161
@@ -19025,7 +19027,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-library.ts:791
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:754
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:755
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:906
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:910
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:581
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:61
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:199
@@ -19234,7 +19236,7 @@ msgstr ""
 
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:82
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:616
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:886
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:890
 msgid "PostsPlugin.PostFormats"
 msgstr ""
 
@@ -19746,7 +19748,7 @@ msgstr ""
 #: client/npui/src/behaviors/classic.ts:477
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:135
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:579
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:962
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:966
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:490
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:626
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:99
@@ -19761,8 +19763,8 @@ msgstr ""
 
 #: client/editor/src/app/sidebar/PublishPanel.tsx:202
 #: client/editor/src/app/sidebar/post/format.ts:36
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:931
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:960
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:935
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:964
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:491
 msgid "PublishPanel.Scheduled"
 msgstr ""
@@ -20540,16 +20542,16 @@ msgstr ""
 msgid "Querypagination.PreviousPageLink"
 msgstr ""
 
-#: client/editor/src/inserter/QuickInserter.tsx:147
+#: client/editor/src/inserter/QuickInserter.tsx:149
 msgid "QuickInserter.BrowseAll"
 msgstr ""
 
-#: client/editor/src/inserter/QuickInserter.tsx:133
+#: client/editor/src/inserter/QuickInserter.tsx:135
 #: client/editor/src/inserter/SlashMenu.tsx:50
 msgid "QuickInserter.NoBlockNamed"
 msgstr ""
 
-#: client/editor/src/inserter/QuickInserter.tsx:116
+#: client/editor/src/inserter/QuickInserter.tsx:118
 msgid "QuickInserter.QuickBlockInserter"
 msgstr ""
 
@@ -21241,7 +21243,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:43
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:471
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:472
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:881
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:885
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:388
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:570
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:800
@@ -21327,11 +21329,11 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:494
+#: client/editor/src/app/mount.ts:495
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: client/editor/src/app/sidebar/post/rows.tsx:482
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:464
-#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:876
+#: src/NetPress.Admin/Components/Pages/ContentEdit.razor:880
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:602
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:201
 msgid "Rows.Discussion"
@@ -22671,7 +22673,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:502
+#: client/editor/src/app/mount.ts:503
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22695,7 +22697,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:503
+#: client/editor/src/app/mount.ts:504
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
