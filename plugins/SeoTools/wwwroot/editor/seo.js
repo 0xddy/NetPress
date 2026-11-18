@@ -1,5 +1,5 @@
 import { createLocalizer } from "@netpress/editor-sdk";
-import { inclusiveChecks, inspectBody, readabilityChecks, seoChecks, seoUrl, units } from "./analysis.js";
+import { fleschReadingEase, inclusiveChecks, inspectBody, readabilityChecks, seoChecks, seoUrl, units } from "./analysis.js";
 
 const { __: t, sprintf } = createLocalizer("netpress.seo-tools");
 const pageTypes = ["WebPage", "ItemPage", "AboutPage", "FAQPage", "QAPage", "ProfilePage", "ContactPage", "CollectionPage", "MedicalWebPage", "CheckoutPage", "SearchResultsPage", "RealEstateListing"];
@@ -353,20 +353,27 @@ export default function mount(el, ctx) {
   if (data.allowAdvanced) root.append(advancedPanel());
 
   const stats = node("dl", { class: "npseo-stats" });
+  const statValues = [t("Words"), t("Han characters"), t("Reading time")].map((label) => {
+    const value = node("dd");
+    stats.append(node("div", {}, node("dt", {}, label), value));
+    return value;
+  });
+  const readingEaseValue = node("dd");
+  const readingEaseRow = node("div", { hidden: "" }, node("dt", {}, t("Flesch reading ease (estimate)")), readingEaseValue);
+  stats.append(readingEaseRow);
   let previousCopy = null;
   updates.push(({ body }) => {
-    if (previousCopy === body.text) return;
-    previousCopy = body.text;
+    const copy = body.parts.join("\n");
+    if (previousCopy === copy) return;
+    previousCopy = copy;
     const { han, words } = units(body.text);
     const minutes = Math.ceil(han / 400 + words / 220);
     updateText(statValues[0], formatNumber.format(words));
     updateText(statValues[1], formatNumber.format(han));
     updateText(statValues[2], sprintf(t("{0} min"), formatNumber.format(minutes)));
-  });
-  const statValues = [t("Words"), t("Han characters"), t("Reading time")].map((label) => {
-    const value = node("dd");
-    stats.append(node("div", {}, node("dt", {}, label), value));
-    return value;
+    const readingEase = fleschReadingEase(body, data.siteLocale);
+    readingEaseRow.hidden = readingEase === null;
+    updateText(readingEaseValue, readingEase === null ? "" : formatNumber.format(readingEase));
   });
   root.append(accordion(t("Insights"), stats));
 

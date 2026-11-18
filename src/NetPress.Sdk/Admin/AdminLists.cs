@@ -82,7 +82,11 @@ public sealed record AdminBulkContext(string ContentType, IReadOnlyList<long> Id
 /// <param name="Succeeded">成功条数。</param>
 /// <param name="Failed">失败条数。</param>
 /// <param name="Message">给用户的一句话；<see langword="null"/> 用「已处理 n 项」。</param>
-public sealed record AdminBulkResult(int Succeeded, int Failed, string? Message = null);
+public sealed record AdminBulkResult(int Succeeded, int Failed, string? Message = null)
+{
+    /// <summary>处理结束后可跳转到站内后台页面。宿主校验本地后台路径。</summary>
+    public string? RedirectPath { get; init; }
+}
 
 /// <summary>列表页的一个批量操作。</summary>
 public sealed record AdminBulkAction

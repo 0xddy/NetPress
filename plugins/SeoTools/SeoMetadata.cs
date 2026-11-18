@@ -30,19 +30,31 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             NotFound = request.Is404,
             Home = request.IsFrontPage,
             Search = request.IsSearch,
+            ArchiveHasContent = request.Contents.Total > 0,
             Preview = http.HttpContext?.Request.Path.StartsWithSegments(ContentPreview.Prefix.TrimEnd('/')) == true,
         }, cancellationToken);
     }
 
-    public async Task<PageMetadata?> ForContentAsync(Content content, CancellationToken cancellationToken)
+    public async Task<PageMetadata?> ForContentAsync(Content content, int page, CancellationToken cancellationToken)
     {
-        if (!content.IsPublished || content.IsProtected || content.Type == MediaContentType.Name || router.PermalinkFor(content) is not { } path)
+        if (!content.IsPublished || content.IsProtected || content.Type == MediaContentType.Name
+            || page <= 0 || page > BlockContentPagination.CountPages(content.Body) || router.PermalinkFor(content) is not { } path)
+        {
             return null;
+        }
         var reading = await options.ReadingAsync(cancellationToken);
         var home = reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == content.Id;
         var postsPage = reading.FrontPage == FrontPageMode.Page && reading.PostsPageId == content.Id;
         path = home ? router.FrontPage() : path;
-        var route = new RouteValues { Kind = RouteKind.Singular, Path = path, Types = [content.Type], PostsPage = postsPage, StaticFrontPage = home };
+        var route = new RouteValues
+        {
+            Kind = RouteKind.Singular,
+            Path = path,
+            Types = [content.Type],
+            Page = page,
+            PostsPage = postsPage,
+            StaticFrontPage = home,
+        };
         var defaults = new PageMetadata(content.Title, content.Excerpt, sites.Current.Absolute(path), Html.Empty);
         return await BuildAsync(new SeoPage(route, defaults, content, null, null, null) { Home = home }, cancellationToken);
     }
@@ -82,9 +94,11 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         string? Expand(string? pattern) => SeoText.Expand(pattern, variables, settings.Separator);
         var title = Expand(fields?.GetText(SeoFields.Title)) ?? Expand(rule.Title) ?? page.Defaults.Title;
         var description = Expand(fields?.GetText(SeoFields.Description)) ?? Expand(rule.Description);
-        var index = visible && !page.NotFound && (!settings.NoIndexPaged || page.Route.Page <= 1) && SeoFields.Indexable(fields, rule);
+        var index = visible && !page.NotFound && !page.Search && (!settings.NoIndexPaged || page.Route.Page <= 1)
+            && (page.Route.Kind != RouteKind.AuthorArchive || page.ArchiveHasContent || settings.IndexEmptyAuthorArchive)
+            && SeoFields.Indexable(fields, rule);
         var follow = visible && fields?.GetText(SeoFields.Follow) != "nofollow";
-        var address = SeoText.Url(site, Address(page), canonical: true) ?? site.Absolute(page.Route.Path);
+        var address = SeoText.Url(site, Address(page, router), canonical: true) ?? site.Absolute(page.Route.Path);
         var url = SeoText.Url(site, fields?.GetText(SeoFields.Canonical), canonical: true) ?? address;
         var html = new StringBuilder();
         Meta(html, "name", "robots", Robots(fields, index, follow));
@@ -141,15 +155,19 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         return new PageMetadata(title, description, index ? url : null, new Html(html.ToString()));
     }
 
-    private string? Address(SeoPage page) => page switch
+    internal static string? Address(SeoPage page, IPermalinkRouter router) => page switch
     {
+        { Home: true, Content: not null } => ContentAddress(router.FrontPage(), page.Route.Page),
         { Home: true } => router.FrontPage(page.Route.Page),
-        { Content: { } content, Route.PostsPage: false } => router.PermalinkFor(content),
+        { Content: { } content, Route.PostsPage: false } => ContentAddress(router.PermalinkFor(content), page.Route.Page),
         { Term: { } term } => router.TermArchiveFor(term.Taxonomy, term.Slug, page.Route.Page),
         { Author: { } author } => router.AuthorArchiveFor(author.Slug, page.Route.Page),
-        { Search: true, Route.Search: { } search } => QueryHelpers.AddQueryString(page.Route.Path, "q", search),
+        { Route.Kind: RouteKind.Archive or RouteKind.DateArchive or RouteKind.Search } => router.PageFor(page.Route, page.Route.Page),
         _ => page.Defaults.Canonical,
     };
+
+    private static string? ContentAddress(string? path, int page) => path is not null && page > 1
+        ? QueryHelpers.AddQueryString(path, "page", page.ToString(CultureInfo.InvariantCulture)) : path;
 
     private static SeoRule Rule(SeoPage page, SeoSettings settings) => page switch
     {
@@ -169,23 +187,9 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
     {
         if (page.Content?.FeaturedMediaId is { } id && await ImageAsync(id, cancellationToken) is { } featured)
             return featured;
-        if (page.Content is { } content && FindBodyImage(content.Body.Blocks, sites.Current) is { } image)
+        if (page.Content is { } content && SeoText.BodyImages(content.Body.Blocks, sites.Current).FirstOrDefault() is { } image)
             return image;
         return SeoText.Url(sites.Current, page.Attachment?.Url) ?? SeoText.Url(sites.Current, settings.DefaultImage);
-    }
-
-    private static string? FindBodyImage(IEnumerable<Block> blocks, SiteInfo site)
-    {
-        foreach (var block in blocks)
-        {
-            if (block.Visibility is { ValueKind: JsonValueKind.False } || block.NeedsReview)
-                continue;
-            if (block.Type == "core/image" && SeoText.Url(site, block.GetString("url")) is { } url)
-                return url;
-            if (FindBodyImage(block.Children, site) is { } child)
-                return child;
-        }
-        return null;
     }
 
     private async Task<string?> ImageAsync(long id, CancellationToken cancellationToken) =>
@@ -231,5 +235,6 @@ internal sealed record SeoPage(RouteValues Route, PageMetadata Defaults, Content
     public bool NotFound { get; init; }
     public bool Home { get; init; }
     public bool Search { get; init; }
+    public bool ArchiveHasContent { get; init; } = true;
     public bool Preview { get; init; }
 }

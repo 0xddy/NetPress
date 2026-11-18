@@ -1,11 +1,15 @@
 using NetPress.Contents;
 using NetPress.Hooks;
+using NetPress.Routing;
 
 namespace NetPress.Sites;
 
 /// <summary>公开内容订阅的扩展点。</summary>
 public static class FeedHooks
 {
+    /// <summary>当前页面是否公布其列表订阅链接。全站和评论订阅不受此开关影响。</summary>
+    public static readonly AsyncFilterHook<bool, RouteValues> Discovery = new("feed.discovery");
+
     /// <summary>变换 RSS、Atom 条目的摘要和全文。受密码保护的内容不调用此钩子。</summary>
     public static readonly AsyncFilterHook<FeedEntryText, FeedEntryArgs> Entry = new("feed.entry");
 }

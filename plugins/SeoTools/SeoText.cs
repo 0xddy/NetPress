@@ -1,5 +1,7 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using NetPress.Blocks;
 using NetPress.Sites;
 
 namespace NetPress.Plugins.SeoTools;
@@ -14,6 +16,7 @@ internal static partial class SeoText
         ["yandex"] = "yandex-verification",
         ["baidu"] = "baidu-site-verification",
         ["pinterest"] = "p:domain_verify",
+        ["ahrefs"] = "ahrefs-site-verification",
     };
 
     public static string? Plain(string? value)
@@ -36,6 +39,19 @@ internal static partial class SeoText
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0 || uri.UserInfo.Length != 0)
             return null;
         return canonical && uri.Fragment.Length > 0 ? uri.GetLeftPart(UriPartial.Query) : uri.AbsoluteUri;
+    }
+
+    public static IEnumerable<string> BodyImages(IEnumerable<Block> blocks, SiteInfo site)
+    {
+        foreach (var block in blocks)
+        {
+            if (block.Visibility is { ValueKind: JsonValueKind.False } || block.NeedsReview)
+                continue;
+            if (block.Type == "core/image" && Url(site, block.GetString("url")) is { } image)
+                yield return image;
+            foreach (var child in BodyImages(block.Children, site))
+                yield return child;
+        }
     }
 
     public static string? Expand(string? format, IReadOnlyDictionary<string, string?> values, string separator)

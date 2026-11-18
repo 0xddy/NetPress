@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NetPress.Contents.Fields;
 using NetPress.Hooks;
 
 namespace NetPress.Contents.Taxonomies;
@@ -285,6 +286,9 @@ public sealed record TermSaved(Term Term, Term? Before, bool IsNew);
 /// <summary>术语钩子。带键的钩子以分类法为键：<c>TermHooks.Saved.For("category")</c>。</summary>
 public static class TermHooks
 {
+    /// <summary>筛选当前用户可在后台术语表单查看和提交的已声明字段。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<FieldDefinition>, TaxonomyDefinition> AdminFields = new("term.admin-fields");
+
     /// <summary>保存前，可否决。相当于 WordPress 的 <c>pre_insert_term</c>。</summary>
     public static readonly KeyedActionHook<TermSaving> Saving = new("term.saving");
 

@@ -6,7 +6,9 @@
 @page "/admin/terms/{Taxonomy}"
 @inherits AdminPage
 @using NetPress.Contents.Taxonomies
+@using NetPress.Contents.Fields
 @inject ITaxonomyRegistry Taxonomies
+@inject NetPress.Hooks.IHooks Hooks
 @inject TermListService Lists
 @inject NavigationManager Navigation
 @if (_definition is not { ShowInAdmin: true })
@@ -69,10 +71,10 @@
         <NpTextarea Id="np-term-description" Name="description" Value="@editing.Description" Rows="5" MaxLength="1000" Help="@T["Terms.TheDescriptionIsNotShownByDefaultHoweverSomeThemes"].Value" />
       </NpSettingsRow>
     </NpSettings>
-    @if (_definition.Fields.Count > 0)
+    @if (_fields.Count > 0)
     {
       <div class="pg-terms__fields">
-        <FieldPanel PluginId="@_definition.PluginId" Fields="_definition.Fields" Values="editing.Fields" Errors="_model.FieldErrors" />
+        <FieldPanel PluginId="@_definition.PluginId" Fields="_fields" Values="editing.Fields" Errors="_model.FieldErrors" />
       </div>
     }
     <div class="pg-term-edit__actions">
@@ -127,9 +129,9 @@
         <NpSelect Id="np-term-parent" Name="parentId" Label="@(T["Taxonomies.ParentLabel", _item].Value)" Options="_model.Parents" Help="@ParentHelp" />
       }
       <NpTextarea Id="np-term-description" Name="description" Label="@T["MenuEditor.Description"].Value" Rows="5" MaxLength="1000" Help="@T["Terms.TheDescriptionIsNotShownByDefaultHoweverSomeThemes"].Value" />
-      @if (_definition.Fields.Count > 0)
+      @if (_fields.Count > 0)
       {
-        <FieldPanel PluginId="@_definition.PluginId" Fields="_definition.Fields" Values="null" Errors="_model.FieldErrors" />
+        <FieldPanel PluginId="@_definition.PluginId" Fields="_fields" Values="null" Errors="_model.FieldErrors" />
       }
       <p class="pg-terms__submit">
         <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@(T["Taxonomies.Add", _item].Value)</NpButton>
@@ -276,6 +278,7 @@
     private string _item = "";
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
     private IReadOnlyList<TermListColumn> _columns = [];
+    private IReadOnlyList<FieldDefinition> _fields = [];
 
     /// <summary>分类法名。</summary>
     [Parameter]
@@ -296,6 +299,8 @@
         {
             return;
         }
+
+        _fields = await Hooks.ApplyAsync(TermHooks.AdminFields, _definition.Fields, _definition, CancellationToken.None);
 
         _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);

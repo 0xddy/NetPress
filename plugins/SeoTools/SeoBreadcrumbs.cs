@@ -17,7 +17,7 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
     public async Task<IReadOnlyList<SeoCrumb>> ForAsync(SeoPage page, SeoSettings settings, CancellationToken cancellationToken)
     {
         var site = sites.Current;
-        if (page.NotFound || page.Preview || page.Home || page.Content is { IsProtected: true } or { IsPublished: false })
+        if (page.Preview || page.Home || page.Content is { IsProtected: true } or { IsPublished: false })
             return [];
 
         var home = new SeoCrumb(SeoText.Plain(settings.BreadcrumbHome) ?? (site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "首页" : "Home"), site.Absolute(router.FrontPage()));
@@ -29,8 +29,21 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
 
         var current = page.Content?.Fields.GetText(SeoFields.Breadcrumb) ?? page.Term?.Fields.GetText(SeoFields.Breadcrumb);
         var name = SeoText.Plain(current) ?? SeoText.Plain(page.Content?.Title ?? page.Term?.Name ?? page.Author?.DisplayName ?? page.Attachment?.Title ?? page.Defaults.Title);
-        var path = page.Content is { } item && !page.Route.PostsPage ? router.PermalinkFor(item) : null;
-        var url = site.Absolute(path ?? page.Route.Path);
+        if (page.NotFound)
+        {
+            name = SeoText.Plain(settings.BreadcrumbNotFound)
+                ?? (site.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "未找到页面" : "Page not found");
+        }
+        else if (page.Search && SeoText.Plain(settings.BreadcrumbSearchPrefix) is { } search)
+        {
+            name = search + " " + (page.Route.Search ?? name);
+        }
+        else if (page.Route.Kind is RouteKind.Archive or RouteKind.TermArchive or RouteKind.AuthorArchive or RouteKind.DateArchive
+            && SeoText.Plain(settings.BreadcrumbArchivePrefix) is { } prefix && name is not null)
+        {
+            name = prefix + " " + name;
+        }
+        var url = site.Absolute(SeoMetadata.Address(page, router) ?? page.Route.Path);
         if (name is { Length: > 0 } && !trail.Exists(crumb => string.Equals(crumb.Url, url, StringComparison.Ordinal)))
             trail.Add(new SeoCrumb(name, url));
         return trail.Count > 1 ? trail : [];
@@ -90,7 +103,12 @@ internal sealed class SeoBreadcrumbs(SeoStore store, ISiteInfo sites, IPermalink
             return "";
 
         var label = sites.Current.Locale.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "面包屑" : "Breadcrumbs";
-        var html = new StringBuilder("<nav").Append(wrapper).Append(" aria-label=\"").Append(label).Append("\"><ol class=\"np-seo-trail\">");
+        var html = new StringBuilder("<nav").Append(wrapper).Append(" aria-label=\"").Append(label).Append("\">");
+        if (SeoText.Plain(settings.BreadcrumbPrefix) is { } prefix)
+        {
+            html.Append("<span class=\"np-seo-trail-prefix\">").Append(Html.Escape(prefix)).Append("</span> ");
+        }
+        html.Append("<ol class=\"np-seo-trail\">");
         for (var i = 0; i < crumbs.Count; i++)
         {
             if (i > 0)

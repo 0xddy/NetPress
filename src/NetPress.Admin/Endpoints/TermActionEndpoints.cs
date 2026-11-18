@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -187,15 +189,28 @@ public static class TermActionEndpoints
         }
 
         // 自定义字段经编辑器注册表读（与内容编辑页、设置页同一套）
-        var read = AdminFieldForm.Read(taxonomy.Fields, form, http.RequestServices, editors, pluginId: taxonomy.PluginId);
+        var visible = await http.RequestServices.GetRequiredService<IHooks>()
+            .ApplyAsync(TermHooks.AdminFields, taxonomy.Fields, taxonomy, cancellationToken);
+        var read = AdminFieldForm.Read(visible, form, http.RequestServices, editors, pluginId: taxonomy.PluginId);
         errors.AddRange(read.Errors.Values);
-        var fields = read.Values;
         if (errors.Count > 0)
         {
             return Failed(returnUrl, errors);
         }
 
         var id = long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0 ? parsed : (long?)null;
+        var fields = new Dictionary<string, JsonElement>(read.Values, StringComparer.Ordinal);
+        if (id is { } termId && await terms.GetAsync(termId, cancellationToken) is { } before && before.Taxonomy == taxonomy.Name)
+        {
+            var editable = visible.Select(static field => field.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var field in taxonomy.Fields.Where(field => !editable.Contains(field.Name)))
+            {
+                if (before.Fields.TryGetValue(field.Name, out var value))
+                {
+                    fields.TryAdd(field.Name, value);
+                }
+            }
+        }
         var draft = new TermDraft(taxonomy.Name)
         {
             Id = id,

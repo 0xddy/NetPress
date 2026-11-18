@@ -4,6 +4,7 @@ using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Feeds;
@@ -38,20 +39,33 @@ public sealed class SeoToolsScenarioTests
         settings["setupComplete"] = true;
         settings["siteName"] = "SEO Workshop";
         settings["rssAfter"] = "Published on %%BLOGLINK%%";
+        settings["verification"] = new JsonObject { ["ahrefs"] = "verification-token" };
+        settings["search"]!["index"] = true;
+        settings["disableSearchFeeds"] = true;
+        settings["blockAdsBot"] = true;
+        settings["breadcrumbPrefix"] = "You are here";
         var saved = await ApiClient.SendAsync(site, "PUT", Api + "/settings", settings, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, saved.StatusCode);
         Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", settings, users.Admin, cancellationToken: Ct)).StatusCode);
 
+        var category = (await site.Terms.SaveAsync(new TermDraft("category") { Name = "SEO guides", Slug = "seo-guides" }, Ct)).Term!;
+        var categoryIds = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { ["category"] = [category.Id] };
         var post = (await site.Content.SaveAsync(new ContentDraft("post")
         {
             Title = "Guide",
             Slug = "public-guide",
             Status = ContentStatus.Published,
+            Terms = categoryIds,
             Body = new BlockTree
             {
                 Blocks =
             [
                 new Block { Type = "seo-tools/faq", Attrs = JsonDocument.Parse(""" {"items":[{"title":"Can it index?","text":"Yes."}]} """).RootElement.Clone() },
+                new Block { Type = "seo-tools/how-to", Attrs = JsonDocument.Parse(""" {"heading":"Workshop","estimatedMinutes":90,"items":[{"title":"Prepare","text":"Read the guide","image":"/step.png","imageAlt":"The tools"}]} """).RootElement.Clone() },
+                new Block { Type = "core/image", Attrs = JsonDocument.Parse(""" {"url":"/first.png","alt":"First"} """).RootElement.Clone() },
+                new Block { Type = "core/image", Attrs = JsonDocument.Parse(""" {"url":"/second.png","alt":"Second"} """).RootElement.Clone() },
+                new Block { Type = "core/nextpage" },
+                new Block { Type = "core/paragraph", Attrs = JsonDocument.Parse(""" {"text":"Second page of the guide."} """).RootElement.Clone() },
             ]
             },
             Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
@@ -62,6 +76,13 @@ public sealed class SeoToolsScenarioTests
                 ["seo_og_title"] = Text("Open Graph test"),
                 ["seo_twitter_title"] = Text("X test"),
             },
+        }, Ct)).Content!;
+        var emptyDescription = (await site.Content.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Unfinished metadata",
+            Slug = "unfinished-metadata",
+            Status = ContentStatus.Published,
+            Terms = categoryIds,
         }, Ct)).Content!;
         var hidden = (await site.Content.SaveAsync(new ContentDraft("post")
         {
@@ -83,15 +104,61 @@ public sealed class SeoToolsScenarioTests
             Assert.Contains("FAQPage", graph, StringComparison.Ordinal);
             Assert.Contains("Can it index?", graph, StringComparison.Ordinal);
             Assert.Contains("BreadcrumbList", graph, StringComparison.Ordinal);
+            Assert.Contains("PT1H30M", graph, StringComparison.Ordinal);
+            Assert.Contains(Url + "/step.png", graph, StringComparison.Ordinal);
+            Assert.Equal("The tools", html.QuerySelector(".np-seo-howto img")!.GetAttribute("alt"));
+            Assert.Equal("PT1H30M", html.QuerySelector(".np-seo-howto time")!.GetAttribute("datetime"));
         }
         var postMaps = await site.SendAsync("/post-sitemap.xml", Ct);
         Assert.Equal(StatusCodes.Status200OK, postMaps.StatusCode);
         Assert.Contains("public-guide", postMaps.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("protected-seo", postMaps.Body, StringComparison.Ordinal);
-        Assert.Contains("/sitemap_index.xml", (await site.SendAsync("/robots.txt", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains(Url + "/first.png", postMaps.Body, StringComparison.Ordinal);
+        Assert.Contains(Url + "/second.png", postMaps.Body, StringComparison.Ordinal);
+        var robots = (await site.SendAsync("/robots.txt", Ct)).Body;
+        Assert.Contains("/sitemap_index.xml", robots, StringComparison.Ordinal);
+        Assert.Contains("User-agent: AdsBot-Google-Mobile", robots, StringComparison.Ordinal);
+        Assert.Contains("ahrefs-site-verification", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        using (var search = new HtmlParser().ParseDocument((await site.SendAsync("/search?q=guide", Ct)).Body))
+        {
+            Assert.Equal("noindex, follow", search.QuerySelector("head meta[name=robots]")!.GetAttribute("content"));
+            Assert.Null(search.QuerySelector("head link[rel=canonical]"));
+            Assert.DoesNotContain(search.QuerySelectorAll("head link[rel=alternate]"), link => link.GetAttribute("href")?.Contains("/search/feed", StringComparison.Ordinal) == true);
+        }
+        Assert.Equal(404, (await site.SendAsync("/search/feed?q=guide", Ct)).StatusCode);
+        var pagedHead = await site.SendAsync(Api + "/head?url=" + Uri.EscapeDataString(Url + "/public-guide?page=2"), Ct);
+        Assert.Equal(200, pagedHead.StatusCode);
+        Assert.Equal(Url + "/public-guide?page=2", JsonNode.Parse(pagedHead.Body)!["canonical"]!.GetValue<string>());
+        Assert.Equal(404, (await site.SendAsync(Api + "/head?url=" + Uri.EscapeDataString(Url + "/public-guide?page=3"), Ct)).StatusCode);
         Assert.Contains("Published on", (await site.SendAsync("/feed", Ct)).Body, StringComparison.Ordinal);
         Assert.DoesNotContain("private SEO text", (await site.SendAsync("/protected-seo", Ct)).Body, StringComparison.Ordinal);
         Assert.Equal(404, (await site.SendAsync(Api + "/head?id=" + hidden.Id, Ct)).StatusCode);
+
+        var listing = await ApiClient.GetAsync(site, Api + $"/bulk?type=post&taxonomy=category&term={category.Id}&status=published&field=missing-description&ids={post.Id},{emptyDescription.Id}",
+            users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, listing.StatusCode);
+        Assert.Equal(emptyDescription.Id, Assert.Single(ApiClient.Json(listing).GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+        Assert.Equal(400, (await ApiClient.GetAsync(site, Api + "/bulk?type=post&ids=bad", users.Admin, cancellationToken: Ct)).StatusCode);
+
+        var llmsPage = (await site.Content.SaveAsync(new ContentDraft("page") { Title = "LLMS guide", Slug = "llms-guide", Status = ContentStatus.Published }, Ct)).Content!;
+        var excludedPage = (await site.Content.SaveAsync(new ContentDraft("page")
+        {
+            Title = "LLMS excluded",
+            Slug = "llms-excluded",
+            Status = ContentStatus.Published,
+            Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["seo_index"] = Text("noindex") },
+        }, Ct)).Content!;
+        var changedSettings = JsonNode.Parse(saved.Body)!;
+        changedSettings["llmsMode"] = "manual";
+        changedSettings["llmsPages"] = new JsonArray(llmsPage.Id, excludedPage.Id);
+        Assert.Equal(200, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", changedSettings, users.Admin, cancellationToken: Ct)).StatusCode);
+        var picker = ApiClient.Json(await ApiClient.GetAsync(site, Api + "/llms/pages?search=LLMS", users.Admin, cancellationToken: Ct));
+        Assert.Equal(llmsPage.Id, Assert.Single(picker.GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+        Assert.False(picker.GetProperty("selected")[1].GetProperty("eligible").GetBoolean());
+        var llms = (await site.SendAsync("/llms.txt", Ct)).Body;
+        Assert.Contains("/llms-guide", llms, StringComparison.Ordinal);
+        Assert.Contains("/public-guide", llms, StringComparison.Ordinal);
+        Assert.DoesNotContain("/llms-excluded", llms, StringComparison.Ordinal);
 
         var edit = new { items = new[] { new { post.Id, post.Version, SeoTitle = "A bulk title" } } };
         var bulk = await ApiClient.SendAsync(site, "POST", Api + "/bulk", edit, users.Admin, cancellationToken: Ct);

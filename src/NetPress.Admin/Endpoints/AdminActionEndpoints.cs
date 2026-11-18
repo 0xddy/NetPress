@@ -137,7 +137,7 @@ public static class AdminActionEndpoints
 
         if (action.StartsWith("bulk:", StringComparison.Ordinal))
         {
-            await RunPluginBulkAsync(http, type, action["bulk:".Length..], ids, lists, checker, translator, cancellationToken);
+            returnUrl = await RunPluginBulkAsync(http, type, action["bulk:".Length..], ids, lists, checker, translator, cancellationToken) ?? returnUrl;
         }
         else if (action == ContentListService.Actions.Edit)
         {
@@ -390,19 +390,19 @@ public static class AdminActionEndpoints
         return WithNotice(returnUrl, (notice, succeeded), status == ContentStatus.Trashed ? done : null);
     }
 
-    private static async Task RunPluginBulkAsync(HttpContext http, ContentTypeDefinition type, string actionId, List<long> ids, IAdminListRegistry lists, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<string?> RunPluginBulkAsync(HttpContext http, ContentTypeDefinition type, string actionId, List<long> ids, IAdminListRegistry lists, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var action = lists.Find(type.Name)?.BulkActions.FirstOrDefault(a => a.Id == actionId);
         if (action is null)
         {
             AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
-            return;
+            return null;
         }
 
         if (action.Capability is { } capability && !await checker.HasAsync(http.User, capability, cancellationToken))
         {
             AdminFlash.Error(http.Response, translator["AdminAction.YouDoNotHavePermissionToPerformThisAction"].Value);
-            return;
+            return null;
         }
 
         var result = await action.Handler(new AdminBulkContext(type.Name, ids, http.User, http.RequestServices, cancellationToken));
@@ -414,6 +414,10 @@ public static class AdminActionEndpoints
         {
             Report(http, http.RequestServices.GetRequiredService<AdminContext>().Localize(action.PluginId, action.Label), result.Succeeded, result.Failed, translator);
         }
+
+        var destination = AdminPaths.Local(result.RedirectPath);
+        return result.Succeeded > 0 && destination is not null && destination.StartsWith(AdminPaths.Root + "/", StringComparison.Ordinal)
+            && !destination.Contains('\\') && !destination.Any(char.IsControl) ? destination : null;
     }
 
     private static void Report(HttpContext http, string verb, int succeeded, int failed, IStringLocalizer translator)

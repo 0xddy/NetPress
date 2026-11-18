@@ -14,14 +14,24 @@ function fields(tab) {
 
 const statusValues = ["published", "draft", "pending", "future", "private"];
 const qualityValues = ["optimized", "needs-attention", "unscored", "noindex", "cornerstone"];
+const missingFields = (tab) => tab === "social"
+  ? [["missing-social-title", t("Missing social title")], ["missing-social-description", t("Missing social description")]]
+  : [["missing-title", t("Missing SEO title")], ["missing-description", t("Missing meta description")]];
 
 function getState(params, types) {
+  const tab = params.get("tab") === "social" ? "social" : "search";
+  const requestedFields = (params.get("field") ?? "").split(",");
+  const taxonomy = params.get("taxonomy") ?? "";
   return {
     type: types.some(({ name }) => name === params.get("type")) ? params.get("type") : (types.find(({ name }) => name === "post") ?? types[0])?.name,
-    tab: params.get("tab") === "social" ? "social" : "search",
+    tab,
     search: params.get("search") ?? "",
     status: statusValues.includes(params.get("status")) ? params.get("status") : "",
     quality: qualityValues.includes(params.get("quality")) ? params.get("quality") : "",
+    taxonomy,
+    term: taxonomy && /^[1-9]\d{0,18}$/.test(params.get("term")) ? params.get("term") : "",
+    field: missingFields(tab).filter(([id]) => requestedFields.includes(id)).map(([id]) => id).join(","),
+    ids: [...new Set((params.get("ids") ?? "").split(",").filter((id) => /^[1-9]\d{0,18}$/.test(id)))].slice(0, 100).join(","),
     page: /^\d{1,8}$/.test(params.get("page") ?? "") ? Math.max(1, Number(params.get("page"))) : 1,
   };
 }
@@ -56,6 +66,7 @@ export function bulkPage(app) {
   const root = node("div", { class: "seo-sidebar-layout seo-bulk" });
   const state = getState(app.url.searchParams, types);
   const selected = new Set();
+  const seenInScope = new Set();
   const drafts = new Map();
   const status = statusHost();
   const content = node("div", { class: "seo-stack" });
@@ -82,7 +93,7 @@ export function bulkPage(app) {
   let currentRows = [];
 
   addEventListener("popstate", () => {
-    Object.assign(state, getState(new URL(location.href).searchParams, types));
+    updateState(getState(new URL(location.href).searchParams, types));
     renderFilters();
     void load();
   }, { signal: app.signal });
@@ -92,22 +103,30 @@ export function bulkPage(app) {
     event.returnValue = "";
   }, { signal: app.signal });
 
-  function change(values, fetchData) {
-    if (saving) return;
+  function updateState(values) {
+    if ("ids" in values && values.ids !== state.ids) {
+      for (const id of seenInScope) selected.delete(id);
+      seenInScope.clear();
+    }
     Object.assign(state, values);
+  }
+
+  function change(values, focus) {
+    if (saving) return;
+    updateState(values);
     const url = bulkUrl(state);
     if (location.pathname + location.search !== url) history.pushState(history.state, "", url);
     renderFilters();
-    if (fetchData) void load();
-    else renderRows();
+    if (focus) root.querySelector(focus)?.focus();
+    void load();
   }
 
-  function navigate(label, values, attrs = {}, fetchData = true) {
+  function navigate(label, values, attrs = {}, focus) {
     const href = bulkUrl({ ...state, ...values });
     return link(label, href, { ...attrs, onClick(event) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      change(values, fetchData);
+      change(values, focus);
     } });
   }
 
@@ -115,20 +134,33 @@ export function bulkPage(app) {
     nav.replaceChildren(node("nav", { class: "seo-side-nav", "aria-label": t("Bulk editor content types") },
       node("h3", { class: "seo-nav-heading" }, t("Content types")),
       node("ul", {}, types.map(({ name, label }) => node("li", {},
-        navigate(label, { type: name, page: 1 }, { "aria-current": state.type === name ? "page" : null }))))));
+        navigate(label, name === state.type ? {} : { type: name, page: 1, taxonomy: "", term: "", ids: "" },
+          { "aria-current": state.type === name ? "page" : null }, '.seo-side-nav a[aria-current="page"]'))))));
     const tabs = node("nav", { class: "np-tabs seo-tabs", "aria-label": t("Metadata fields") },
       [["search", t("Search appearance")], ["social", t("Social appearance")]].map(([tab, label]) =>
-        navigate(label, { tab }, { class: "np-tabs__item", "aria-current": state.tab === tab ? "page" : null }, false)));
+        navigate(label, tab === state.tab ? {} : { tab, field: "", page: state.field ? 1 : state.page },
+          { class: "np-tabs__item", "aria-current": state.tab === tab ? "page" : null }, '.seo-bulk-toolbar .np-tabs a[aria-current="page"]')));
     const search = input("search", state.search, { type: "search" });
     const status = select("status", state.status, [["", t("All statuses")], ...statusValues.map((name) => [name, statusName(name)])]);
     const quality = select("quality", state.quality, qualityChoices());
-    const apply = button(t("Apply filters"), undefined, { class: "np-btn np-btn--primary", type: "submit" });
+    const missing = missingFields(state.tab).map(([id, label]) => node("label", { class: "np-check" },
+      input("field", id, { class: "", type: "checkbox", checked: state.field.split(",").includes(id) }),
+      node("span", { class: "np-check__text" }, label)));
+    const apply = button(t("Apply filters"), undefined, { class: "np-btn np-btn--primary seo-bulk-apply", type: "submit" });
     const form = node("form", { class: "seo-filters", onSubmit(event) {
       event.preventDefault();
-      change({ search: search.value.trim(), status: status.value, quality: quality.value, page: 1 }, true);
+      const field = new FormData(form).getAll("field").join(",");
+      change({ search: search.value.trim(), status: status.value, quality: quality.value, field, page: 1 }, ".seo-bulk-apply");
     } },
-    field(t("Search content"), search), field(t("Status"), status), field(t("SEO quality"), quality), apply);
-    toolbar.replaceChildren(tabs, form);
+    field(t("Search content"), search), field(t("Status"), status), field(t("SEO quality"), quality),
+    node("fieldset", { class: "seo-missing-fields" }, node("legend", { class: "np-label" }, t("Missing fields")), missing), apply);
+    const activeTaxonomy = app.data.taxonomies?.find(({ name }) => name === state.taxonomy)?.label ?? state.taxonomy;
+    const scope = state.ids || state.taxonomy ? row(
+      state.ids && navigate(t("Clear content selection filter"), { ids: "", page: 1 }, { class: "np-btn" }, ".seo-bulk-apply"),
+      state.taxonomy && navigate(t("Clear taxonomy filter ({0})", activeTaxonomy), { taxonomy: "", term: "", page: 1 }, { class: "np-btn" }, ".seo-bulk-apply"),
+    ) : null;
+    toolbar.className = "seo-bulk-toolbar";
+    toolbar.replaceChildren(tabs, form, ...(scope ? [scope] : []));
   }
 
   function updateControls() {
@@ -250,12 +282,19 @@ export function bulkPage(app) {
     loading?.abort();
     const request = new AbortController();
     loading = request;
-    const { type, page, search, status, quality } = state;
+    const { type, page, search, status, quality, taxonomy, term, field, ids } = state;
     response = null;
     content.replaceChildren(notice(t("Loading…")));
     try {
-      const result = await app.request(`/bulk${query({ type, page, search, status, quality })}`, { signal: request.signal });
+      const result = await app.request(`/bulk${query({ type, page, search, status, quality, taxonomy, term, field, ids })}`, { signal: request.signal });
       if (app.disposed || request.signal.aborted) return;
+      if (ids) {
+        for (const { id } of result.items) {
+          if (seenInScope.has(id)) continue;
+          seenInScope.add(id);
+          selected.add(id);
+        }
+      }
       response = result;
       renderRows();
     } catch (error) {

@@ -34,14 +34,17 @@ internal static class SeoApi
         api.MapPut("/settings", SettingsAsync).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/dashboard", static async (string? type, string? taxonomy, long? term, SeoContentAdmin admin, CancellationToken cancellationToken) =>
             Results.Json(await admin.DashboardAsync(type, taxonomy, term, cancellationToken))).RequireCapability(SeoToolsPlugin.Manage);
-        api.MapGet("/bulk", static async (string? type, string? search, string? status, string? quality, int? page, SeoContentAdmin admin, CancellationToken cancellationToken) =>
-            Results.Json(await admin.BulkListAsync(type, search, status, quality, Math.Clamp(page ?? 1, 1, 1000000), cancellationToken))).RequireCapability(SeoToolsPlugin.Bulk);
+        api.MapGet("/bulk", static async (string? type, string? search, string? status, string? quality, string? taxonomy, long? term,
+            string? field, string? ids, int? page, SeoContentAdmin admin, CancellationToken cancellationToken) =>
+            Results.Json(await admin.BulkListAsync(type, search, status, quality, taxonomy, term, field, ids, Math.Clamp(page ?? 1, 1, 1000000), cancellationToken)))
+            .RequireCapability(SeoToolsPlugin.Bulk);
         api.MapPost("/bulk", static async (HttpContext http, SeoContentAdmin admin) =>
             Results.Json(await admin.BulkSaveAsync(await ReadAsync(http, SeoJson.Default.SeoBulkRequest, ConfigurationLimit), http.RequestAborted))).RequireCapability(SeoToolsPlugin.Bulk);
         api.MapGet("/export", ExportAsync).RequireCapability(SeoToolsPlugin.Manage);
         api.MapPost("/import/preview", static (HttpContext http, SeoTransfer transfer) => ImportAsync(http, transfer, true)).RequireCapability(SeoToolsPlugin.Manage);
         api.MapPost("/import", static (HttpContext http, SeoTransfer transfer) => ImportAsync(http, transfer, false)).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/robots", RobotsAsync).RequireCapability(SeoToolsPlugin.Manage);
+        api.MapGet("/llms/pages", LlmsPagesAsync).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/head", HeadAsync);
     }
 
@@ -72,7 +75,7 @@ internal static class SeoApi
     }
 
     private static async Task<IResult> BootstrapAsync(HttpContext http, SeoStore store, ISiteInfo sites, ISiteOptions options,
-        IContentTypeRegistry types, ITaxonomyRegistry taxonomies, IContentStore contents, IPermalinkRouter router,
+        IContentTypeRegistry types, ITaxonomyRegistry taxonomies,
         ICapabilityChecker checker, IStringLocalizerFactory localizers)
     {
         var cancellationToken = http.RequestAborted;
@@ -84,7 +87,8 @@ internal static class SeoApi
         var reading = await options.ReadingAsync(cancellationToken);
         var settings = await store.GetAsync(cancellationToken);
         var typeItems = new JsonArray();
-        foreach (var type in types.All.Where(SeoToolsPlugin.IsManagedType))
+        var managed = types.All.Where(SeoToolsPlugin.IsManagedType).ToArray();
+        foreach (var type in managed)
         {
             var rule = settings.ForType(type.Name);
             settings.ContentTypes.TryAdd(type.Name, rule);
@@ -94,15 +98,9 @@ internal static class SeoApi
         foreach (var taxonomy in taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null))
         {
             settings.Taxonomies.TryAdd(taxonomy.Name, settings.ForTaxonomy(taxonomy.Name));
-            taxonomyItems.Add(Item(taxonomy.Name, localizers.Create(taxonomy.PluginId, "")[taxonomy.Label].Value));
-        }
-
-        var pages = new JsonArray();
-        if (manage && types.Find("page") is not null)
-        {
-            var result = await contents.QueryAsync(ContentQuery.For("page").WithStatus(ContentStatus.Published).OrderBy(ContentOrder.TitleAscending).Paged(1, 200), cancellationToken);
-            foreach (var page in result.Items.Where(static item => !item.IsProtected))
-                pages.Add(new JsonObject { ["id"] = page.Id, ["title"] = page.Title, ["url"] = router.PermalinkFor(page) });
+            var item = Item(taxonomy.Name, localizers.Create(taxonomy.PluginId, "")[taxonomy.Label].Value);
+            item["types"] = new JsonArray(managed.Where(taxonomy.AppliesTo).Select(static type => (JsonNode?)type.Name).ToArray());
+            taxonomyItems.Add(item);
         }
 
         var configuration = manage ? JsonSerializer.SerializeToNode(settings, SeoJson.Default.SeoSettings) : new JsonObject
@@ -125,10 +123,50 @@ internal static class SeoApi
             },
             ["types"] = typeItems,
             ["taxonomies"] = taxonomyItems,
-            ["pages"] = pages,
         });
 
         static JsonObject Item(string name, string label) => new() { ["name"] = name, ["label"] = label };
+    }
+
+    private static async Task<IResult> LlmsPagesAsync(string? search, int? page, SeoStore store, ISiteInfo sites, ISiteOptions options,
+        IContentStore contents, IPermalinkRouter router, CancellationToken cancellationToken)
+    {
+        if (search?.Length > 250)
+            throw new InvalidDataException("The content filter is invalid.");
+        const int size = 25;
+        var requested = Math.Clamp(page ?? 1, 1, 1000000);
+        var offset = (requested - 1) * size;
+        var settings = await store.GetAsync(cancellationToken);
+        var reading = await options.ReadingAsync(cancellationToken);
+        var site = sites.Current;
+        var items = new JsonArray();
+        var selected = new JsonArray();
+        var total = 0;
+        var query = ContentQuery.For("page").WithStatus(ContentStatus.Published).OrderBy(ContentOrder.TitleAscending) with { Search = search?.Trim() };
+        for (var batch = 1; ; batch++)
+        {
+            var result = await contents.QueryAsync(query.Paged(batch, ContentQuery.MaxPageSize), cancellationToken);
+            foreach (var content in result.Items)
+            {
+                if (Eligible(content) is not { } url)
+                    continue;
+                if (total >= offset && items.Count < size)
+                    items.Add(Row(content.Id, content.Title, url));
+                total++;
+            }
+            if (!result.HasNext || result.Items.Count == 0)
+                break;
+        }
+        foreach (var id in settings.LlmsPages)
+        {
+            var content = await contents.GetAsync(id, cancellationToken);
+            var readable = content is { Type: "page", IsPublished: true, IsProtected: false };
+            selected.Add(Row(id, readable ? content!.Title : null, readable ? Eligible(content!) : null));
+        }
+        return Results.Json(new JsonObject { ["items"] = items, ["selected"] = selected, ["total"] = total, ["page"] = requested, ["pageSize"] = size });
+
+        string? Eligible(Content content) => content.Type == "page" ? SeoDiscovery.IndexableContentUrl(content, settings, reading, site, router) : null;
+        static JsonObject Row(long id, string? title, string? url) => new() { ["id"] = id, ["title"] = title, ["url"] = url, ["eligible"] = url is not null };
     }
 
     private static async Task<IResult> SettingsAsync(HttpContext http, SeoStore store)
@@ -169,9 +207,9 @@ internal static class SeoApi
     {
         if (!(await store.GetAsync(cancellationToken)).Features.MetadataApi)
             return Results.NotFound();
-        var content = id is > 0 ? await contents.GetAsync(id.Value, cancellationToken)
+        var (content, page) = id is > 0 ? (await contents.GetAsync(id.Value, cancellationToken), 1)
             : await FindPublicAsync(url, contents, sites.Current, router, options, cancellationToken);
-        if (content is null || await metadata.ForContentAsync(content, cancellationToken) is not { } head)
+        if (content is null || await metadata.ForContentAsync(content, page, cancellationToken) is not { } head)
             return Results.NotFound();
 
         var html = new StringBuilder("<title>").Append(Html.Escape(head.Title)).Append("</title>\n");
@@ -183,30 +221,44 @@ internal static class SeoApi
         return Results.Json(new JsonObject { ["status"] = 200, ["html"] = html.ToString(), ["title"] = head.Title, ["description"] = head.Description, ["canonical"] = head.Canonical });
     }
 
-    private static async Task<Content?> FindPublicAsync(string? url, IContentStore contents, SiteInfo site, IPermalinkRouter router, ISiteOptions options, CancellationToken cancellationToken)
+    private static async Task<(Content? Content, int Page)> FindPublicAsync(string? url, IContentStore contents, SiteInfo site,
+        IPermalinkRouter router, ISiteOptions options, CancellationToken cancellationToken)
     {
         if (SeoText.Url(site, url) is not { } address || !Uri.TryCreate(site.Url, UriKind.Absolute, out var home))
-            return null;
+            return default;
         var target = new Uri(address);
         if (!string.Equals(target.GetLeftPart(UriPartial.Authority), home.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
-            return null;
-        var path = target.AbsolutePath;
-        var route = router.Match(path, new QueryCollection(QueryHelpers.ParseQuery(target.Query)));
+            return default;
+        var query = new QueryCollection(QueryHelpers.ParseQuery(target.Query));
+        var route = router.Match(target.AbsolutePath, query);
         if (route.Kind == RouteKind.FrontPage && (await options.ReadingAsync(cancellationToken)) is { FrontPage: FrontPageMode.Page, FrontPageId: { } id })
-            return await contents.GetAsync(id, cancellationToken);
+        {
+            var page = int.TryParse(query["page"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+                ? number : route.Page;
+            return (await contents.GetAsync(id, cancellationToken), page);
+        }
         if (route.Kind == RouteKind.Singular && route.ContentId is { } contentId)
-            return await contents.GetAsync(contentId, cancellationToken);
+        {
+            var content = await contents.GetAsync(contentId, cancellationToken);
+            return content is not null && route.Types.Contains(content.Type, StringComparer.Ordinal) ? (content, route.Page) : default;
+        }
         if (route.Kind != RouteKind.Singular || string.IsNullOrEmpty(route.Slug))
-            return null;
+            return default;
         foreach (var type in route.Types)
         {
-            if (await contents.FindAsync(type, route.Slug, cancellationToken) is { IsPublished: true, IsProtected: false } item &&
-                string.Equals(router.PermalinkFor(item)?.TrimEnd('/'), path.TrimEnd('/'), StringComparison.Ordinal))
+            if (await contents.FindAsync(type, route.Slug, cancellationToken) is { IsPublished: true, IsProtected: false } item
+                && router.PermalinkFor(item) is { } permalink)
             {
-                return item;
+                var path = target.AbsolutePath.TrimEnd('/');
+                var canonical = permalink.TrimEnd('/');
+                if (string.Equals(path, canonical, StringComparison.Ordinal) || (route.Page > 1
+                    && string.Equals(path, FormattableString.Invariant($"{canonical}/page/{route.Page}"), StringComparison.Ordinal)))
+                {
+                    return (item, route.Page);
+                }
             }
         }
-        return null;
+        return default;
     }
 
     private static async Task<T> ReadAsync<T>(HttpContext http, JsonTypeInfo<T> type, int limit) where T : class

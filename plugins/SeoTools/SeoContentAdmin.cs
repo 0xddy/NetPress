@@ -16,6 +16,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
 {
     private const int PageSize = 20;
     private static readonly string[] Statuses = [ContentStatus.Published, ContentStatus.Draft, ContentStatus.Pending, ContentStatus.Private, ContentStatus.Scheduled];
+    private static readonly string[] MetadataFilters = ["missing-title", "missing-description", "missing-social-title", "missing-social-description"];
 
     public async Task<JsonObject> DashboardAsync(string? type, string? taxonomy, long? termId, CancellationToken cancellationToken)
     {
@@ -25,13 +26,13 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
             throw new InvalidDataException("Select a public content type.");
         var query = new ContentQuery { Types = string.IsNullOrEmpty(type) ? availableTypes : [type], Statuses = [ContentStatus.Published] };
         var termOptions = new JsonArray();
-        if (taxonomy is { Length: > 0 } && taxonomies.Find(taxonomy) is { IsPublic: true })
+        var scope = GetTaxonomy(taxonomy, query.Types, termId);
+        if (scope is not null)
         {
-            var options = await terms.QueryAsync(TermQuery.For(taxonomy) with { PageSize = 200 }, cancellationToken);
+            var options = await terms.QueryAsync(TermQuery.For(scope.Name) with { PageSize = 200 }, cancellationToken);
             foreach (var item in options.Items)
                 termOptions.Add(new JsonObject { ["id"] = item.Id, ["name"] = item.Name });
-            if (termId is > 0)
-                query = query with { TermFilters = [new TermFilter(taxonomy, [], [termId.Value])] };
+            query = await FilterTermAsync(query, scope, termId, cancellationToken);
         }
 
         var published = 0;
@@ -54,7 +55,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
                     unindexed++;
                 if (SeoText.Plain(content.Fields.GetText(SeoFields.Title)) is null)
                     missingTitle++;
-                if (SeoText.Plain(content.Fields.GetText(SeoFields.Description)) is null && SeoText.Plain(rule.Description) is null)
+                if (MissingDescription(content, rule))
                     missingDescription++;
                 switch (Quality(content, rule, settings.Features.SeoAnalysis))
                 {
@@ -89,16 +90,27 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         };
     }
 
-    public async Task<JsonObject> BulkListAsync(string? type, string? search, string? status, string? quality, int page, CancellationToken cancellationToken)
+    public async Task<JsonObject> BulkListAsync(string? type, string? search, string? status, string? quality,
+        string? taxonomy, long? term, string? field, string? ids, int page, CancellationToken cancellationToken)
     {
         var definition = types.Find(type ?? "post");
         var settings = await store.GetAsync(cancellationToken);
         if (definition is null || definition.Field(SeoFields.Title) is null || !settings.ForType(definition.Name).Controls)
             throw new InvalidDataException("Select a content type with SEO controls enabled.");
-        status = status == "future" ? ContentStatus.Scheduled : status;
-        if (status is { Length: > 0 } && !Statuses.Contains(status, StringComparer.Ordinal) || search?.Length > 250)
+        var states = Split(status).Select(static value => value == "future" ? ContentStatus.Scheduled : value).ToArray();
+        var fields = Split(field);
+        if (states.Any(state => !Statuses.Contains(state, StringComparer.Ordinal)) || search?.Length > 250
+            || fields.Any(key => !MetadataFilters.Contains(key, StringComparer.Ordinal)))
+        {
             throw new InvalidDataException("The content filter is invalid.");
-        var query = ContentQuery.For(definition.Name) with { Search = search?.Trim(), Statuses = string.IsNullOrEmpty(status) ? Statuses : [status] };
+        }
+        var query = ContentQuery.For(definition.Name) with
+        {
+            Search = search?.Trim(),
+            Statuses = states.Length == 0 ? Statuses : states,
+            Ids = SelectedIds(ids),
+        };
+        query = await FilterTermAsync(query, GetTaxonomy(taxonomy, query.Types, term), term, cancellationToken);
         var capabilityType = definition.CapabilityType ?? definition.Name;
         var editOthers = await capabilities.HasAsync(current.Principal, Capabilities.Content(capabilityType, Capabilities.EditOthers), cancellationToken);
         var editPrivate = await capabilities.HasAsync(current.Principal, Capabilities.Content(capabilityType, Capabilities.ReadPrivate), cancellationToken);
@@ -111,7 +123,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         var total = 0;
         var offset = (page - 1) * PageSize;
         var rule = settings.ForType(definition.Name);
-        if (quality is (null or "" or "all") && editOthers && editPrivate)
+        if (quality is (null or "" or "all") && fields.Length == 0 && editOthers && editPrivate)
         {
             var result = await contents.QueryAsync(query.Paged(page, PageSize), cancellationToken);
             total = result.Total;
@@ -125,7 +137,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         {
             await foreach (var content in ReadAsync(query, cancellationToken))
             {
-                if (!Matches(content, rule, settings.Features.SeoAnalysis, quality)
+                if (!Matches(content, rule, settings.Features.SeoAnalysis, quality) || !MatchesField(content, rule, fields)
                     || !await authorizer.CanAsync(current.Principal, ContentOperation.Edit, content, cancellationToken))
                 {
                     continue;
@@ -137,6 +149,46 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         }
 
         return new JsonObject { ["items"] = items, ["total"] = total, ["page"] = page, ["pageSize"] = PageSize };
+    }
+
+    private TaxonomyDefinition? GetTaxonomy(string? taxonomy, IReadOnlyList<string> selectedTypes, long? term)
+    {
+        if (string.IsNullOrEmpty(taxonomy) && term is null)
+            return null;
+        if (taxonomy is not null && taxonomies.Find(taxonomy) is { IsPublic: true } definition
+            && selectedTypes.Any(name => types.Find(name) is { } type && definition.AppliesTo(type)))
+        {
+            return definition;
+        }
+        throw new InvalidDataException("The content filter is invalid.");
+    }
+
+    private async Task<ContentQuery> FilterTermAsync(ContentQuery query, TaxonomyDefinition? taxonomy, long? term, CancellationToken cancellationToken)
+    {
+        if (term is null)
+            return query;
+        if (taxonomy is null || term <= 0 || await terms.GetAsync(term.Value, cancellationToken) is not { } chosen
+            || chosen.Taxonomy != taxonomy.Name)
+        {
+            throw new InvalidDataException("The content filter is invalid.");
+        }
+        return query with { TermFilters = [new TermFilter(taxonomy.Name, [], [term.Value])] };
+    }
+
+    private static string[] Split(string? input) => input?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+
+    private static long[] SelectedIds(string? input)
+    {
+        var values = Split(input);
+        if (values.Length > 100 || (!string.IsNullOrEmpty(input) && values.Length == 0))
+            throw new InvalidDataException("The content filter is invalid.");
+        var ids = new long[values.Length];
+        for (var index = 0; index < values.Length; index++)
+        {
+            if (!long.TryParse(values[index], NumberStyles.None, CultureInfo.InvariantCulture, out ids[index]) || ids[index] <= 0)
+                throw new InvalidDataException("The content filter is invalid.");
+        }
+        return [.. ids.Distinct()];
     }
 
     public async Task<JsonObject> BulkSaveAsync(SeoBulkRequest request, CancellationToken cancellationToken)
@@ -272,6 +324,18 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         "cornerstone" => content.Fields.GetBoolean(SeoFields.Cornerstone) == true,
         _ => Quality(content, rule, analyze) == quality,
     };
+
+    private static bool MissingDescription(Content content, SeoRule rule)
+        => SeoText.Plain(content.Fields.GetText(SeoFields.Description)) is null && SeoText.Plain(rule.Description) is null;
+
+    private static bool MatchesField(Content content, SeoRule rule, string[] fields) => fields.Length == 0 || fields.Any(field => field switch
+    {
+        "missing-title" => SeoText.Plain(content.Fields.GetText(SeoFields.Title)) is null,
+        "missing-description" => MissingDescription(content, rule),
+        "missing-social-title" => SeoText.Plain(content.Fields.GetText(SeoFields.OpenGraphTitle)) is null && SeoText.Plain(rule.SocialTitle) is null,
+        "missing-social-description" => SeoText.Plain(content.Fields.GetText(SeoFields.OpenGraphDescription)) is null && SeoText.Plain(rule.SocialDescription) is null,
+        _ => false,
+    });
 
     private async IAsyncEnumerable<Content> ReadAsync(ContentQuery query, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

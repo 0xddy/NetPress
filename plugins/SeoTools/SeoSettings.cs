@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using NetPress.Contents;
 
 namespace NetPress.Plugins.SeoTools;
 
@@ -26,11 +27,17 @@ internal sealed class SeoSettings
     public SeoRule NotFound { get; set; } = new() { Title = "", Index = false };
     public SeoRule Media { get; set; } = new() { Index = false };
     public bool AuthorArchive { get; set; } = true;
+    public bool IndexEmptyAuthorArchive { get; set; }
     public bool DateArchive { get; set; } = true;
+    public bool FormatArchive { get; set; } = true;
     public bool MediaPages { get; set; }
     public bool RestrictAdvanced { get; set; } = true;
     public bool NoIndexPaged { get; set; }
     public string BreadcrumbHome { get; set; } = "";
+    public string BreadcrumbPrefix { get; set; } = "";
+    public string BreadcrumbArchivePrefix { get; set; } = "";
+    public string BreadcrumbSearchPrefix { get; set; } = "";
+    public string BreadcrumbNotFound { get; set; } = "";
     public string BreadcrumbSeparator { get; set; } = "›";
     public bool BreadcrumbBoldLast { get; set; }
     public string BreadcrumbTaxonomy { get; set; } = "category";
@@ -40,13 +47,14 @@ internal sealed class SeoSettings
     public long[] LlmsPages { get; set; } = [];
     public string RobotsRules { get; set; } = "";
     public bool DisableSearchFeeds { get; set; }
+    public bool BlockAdsBot { get; set; }
 
     public SeoRule ForType(string type) => ContentTypes.GetValueOrDefault(type) ?? new SeoRule { ArticleType = type == "post" ? "Article" : "None" };
 
     public SeoRule ForTaxonomy(string taxonomy) => Taxonomies.GetValueOrDefault(taxonomy) ?? new SeoRule
     {
         Title = "%%term_title%% %%page%% %%sep%% %%sitename%%",
-        Index = taxonomy != "post_format",
+        Index = taxonomy is not (PostFormats.Taxonomy or "post_format"),
         PageType = "CollectionPage",
     };
 }
@@ -91,6 +99,7 @@ internal sealed class SeoEditorData
     public string Separator { get; set; } = "-";
     public string SiteName { get; set; } = "";
     public string SiteDescription { get; set; } = "";
+    public string SiteLocale { get; set; } = "";
     public string DefaultImage { get; set; } = "";
     public bool AllowAdvanced { get; set; }
     public bool SiteIndexable { get; set; } = true;

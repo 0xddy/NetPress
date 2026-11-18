@@ -202,7 +202,8 @@ internal static class FeedHandler
             name = context.Services.GetRequiredService<IContentTypeRegistry>().Find(type)?.Label ?? type;
         }
 
-        if (archive is not null)
+        if (archive is not null && await context.Services.GetRequiredService<IHooks>()
+            .ApplyAsync(FeedHooks.Discovery, true, request.Route, context.CancellationToken))
         {
             Link(html, $"{site.Name} » {name} Feed", FeedUrl(archive, RssSuffix));
         }

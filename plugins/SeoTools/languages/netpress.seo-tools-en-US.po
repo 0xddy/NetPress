@@ -1896,3 +1896,199 @@ msgstr "{0} selected · {1} with unsaved changes"
 #: plugins/SeoTools/wwwroot/admin/bulk.js:224
 msgid "{0} — {1}"
 msgstr "{0} — {1}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:146
+msgid "404 breadcrumb label"
+msgstr "404 breadcrumb label"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:303
+msgid "Add a disallow rule to robots.txt for Google AdsBot."
+msgstr "Add a disallow rule to robots.txt for Google AdsBot."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:292
+msgid "Add text to each feed entry."
+msgstr "Add text to each feed entry."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:144
+msgid "Archive breadcrumb prefix"
+msgstr "Archive breadcrumb prefix"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Author link"
+msgstr "Author link"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:169
+msgid "Available pages"
+msgstr "Available pages"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:303
+msgid "Block Google AdsBot"
+msgstr "Block Google AdsBot"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:143
+msgid "Breadcrumb prefix"
+msgstr "Breadcrumb prefix"
+
+#: plugins/SeoTools/wwwroot/blocks.js:48
+msgid "Choose step image"
+msgstr "Choose step image"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Choose whether to publish a list of useful pages for services that read llms.txt."
+msgstr "Choose whether to publish a list of useful pages for services that read llms.txt."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:159
+msgid "Clear content selection filter"
+msgstr "Clear content selection filter"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:160
+msgid "Clear taxonomy filter ({0})"
+msgstr "Clear taxonomy filter ({0})"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Configure llms.txt"
+msgstr "Configure llms.txt"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Content link"
+msgstr "Content link"
+
+#: plugins/SeoTools/wwwroot/blocks.js:50
+msgid "Could not select a step image."
+msgstr "Could not select a step image."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:54
+msgid "Edit SEO for selected items"
+msgstr "Edit SEO for selected items"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:267
+msgid "Enable format archives"
+msgstr "Enable format archives"
+
+#: plugins/SeoTools/wwwroot/blocks.js:46
+msgid "Enter an HTTP, HTTPS or site-relative image URL."
+msgstr "Enter an HTTP, HTTPS or site-relative image URL."
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:33 plugins/SeoTools/wwwroot/blocks.js:83
+msgid "Estimated time (minutes)"
+msgstr "Estimated time (minutes)"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:146
+msgid "Estimated time: {0} min"
+msgstr "Estimated time: {0} min"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:362
+msgid "Flesch reading ease (estimate)"
+msgstr "Flesch reading ease (estimate)"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:32 plugins/SeoTools/wwwroot/blocks.js:81
+msgid "Guide description"
+msgstr "Guide description"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:115
+msgid "Hidden alerts ({0})"
+msgstr "Hidden alerts ({0})"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:101
+msgid "Hide alert"
+msgstr "Hide alert"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:19
+msgid "Missing SEO title"
+msgstr "Missing SEO title"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:156
+msgid "Missing fields"
+msgstr "Missing fields"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:19
+msgid "Missing meta description"
+msgstr "Missing meta description"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:18
+msgid "Missing social description"
+msgstr "Missing social description"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:18
+msgid "Missing social title"
+msgstr "Missing social title"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:221
+msgid "No pages match your search."
+msgstr "No pages match your search."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:54
+msgid "Open XML sitemap"
+msgstr "Open XML sitemap"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Open llms.txt settings"
+msgstr "Open llms.txt settings"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:188
+msgid "Remove"
+msgstr "Remove"
+
+#: plugins/SeoTools/wwwroot/blocks.js:49
+msgid "Remove step image"
+msgstr "Remove step image"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:192
+msgid "Remove {0}"
+msgstr "Remove {0}"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:101
+msgid "Restore alert"
+msgstr "Restore alert"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:73
+msgid "SEO task progress"
+msgstr "SEO task progress"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:145
+msgid "Search breadcrumb prefix"
+msgstr "Search breadcrumb prefix"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:163 plugins/SeoTools/wwwroot/admin/settings.js:167
+msgid "Search pages"
+msgstr "Search pages"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:287
+msgid "Search results pages are always excluded from indexing."
+msgstr "Search results pages are always excluded from indexing."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:261
+msgid "Show author archives without posts in search results"
+msgstr "Show author archives without posts in search results"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Site link"
+msgstr "Site link"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:297
+msgid "Site link with tagline"
+msgstr "Site link with tagline"
+
+#: plugins/SeoTools/wwwroot/blocks.js:44
+msgid "Step image URL"
+msgstr "Step image URL"
+
+#: plugins/SeoTools/wwwroot/blocks.js:51
+msgid "Step image alternative text"
+msgstr "Step image alternative text"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:194
+msgid "This page is excluded from llms.txt."
+msgstr "This page is excluded from llms.txt."
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:71
+msgid "{0} of {1} tasks complete"
+msgstr "{0} of {1} tasks complete"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:184
+msgid "{0} pages selected"
+msgstr "{0} pages selected"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:61
+msgid "{0} published items have neither a custom meta description nor a description template."
+msgstr "{0} published items have neither a custom meta description nor a description template."

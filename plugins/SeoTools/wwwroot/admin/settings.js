@@ -1,7 +1,8 @@
-import { action, base, bindForm, card, field, heading, help, input, link, lines, node, notice, row, select, stack, statusHost, submit, t, textarea, toggle } from "./shared.js";
+import { action, base, bindForm, button, card, field, heading, help, input, link, lines, node, notice, number, query, row,
+  select, showError, stack, statusHost, submit, t, textarea, toggle } from "./shared.js";
 
 const settingsPath = `${base}/settings`;
-const sectionUrl = (id) => `${settingsPath}?section=${encodeURIComponent(id)}`;
+const sectionUrl = (section, field) => settingsPath + query({ section, field });
 const defaultTitle = "%%title%% %%page%% %%sep%% %%sitename%%";
 const webPageTypes = ["WebPage", "ItemPage", "AboutPage", "FAQPage", "QAPage", "ProfilePage", "ContactPage", "CollectionPage", "MedicalWebPage", "CheckoutPage", "SearchResultsPage", "RealEstateListing"];
 const articleTypes = ["None", "Article", "BlogPosting", "NewsArticle", "AdvertiserContentArticle", "SatiricalArticle", "ScholarlyArticle", "TechArticle", "Report", "SocialMediaPosting"];
@@ -49,7 +50,8 @@ function siteFeatures(settings) {
     ]],
   ];
   return groups.map(([title, list]) => card(title,
-    node("div", { class: "seo-feature-grid" }, list.map(([key, label, detail]) => features.toggle(key, label, detail)))));
+    node("div", { class: "seo-feature-grid" }, list.map(([key, label, detail]) => features.toggle(key, label, detail))),
+    list.some(([key]) => key === "sitemap") && settings.features.sitemap && row(link(t("Open XML sitemap"), "/sitemap_index.xml"))));
 }
 
 function identity(app, settings) {
@@ -78,7 +80,8 @@ function representation(app, settings) {
 }
 
 function verification(settings) {
-  const providers = [["google", "Google Search Console"], ["bing", "Bing Webmaster Tools"], ["yandex", "Yandex Webmaster"], ["baidu", t("Baidu Search Resource Platform")], ["pinterest", "Pinterest"]];
+  const providers = [["google", "Google Search Console"], ["bing", "Bing Webmaster Tools"], ["yandex", "Yandex Webmaster"],
+    ["baidu", t("Baidu Search Resource Platform")], ["pinterest", "Pinterest"], ["ahrefs", "Ahrefs"]];
   const verification = fields(settings.verification);
   return card(t("Site verification"),
     help(t("Paste only the verification code from each provider’s HTML meta tag.")),
@@ -88,7 +91,7 @@ function verification(settings) {
 function defaultRule(type = "", taxonomy = false) {
   return {
     title: taxonomy ? "%%term_title%% %%page%% %%sep%% %%sitename%%" : defaultTitle,
-    description: "", index: type !== "post_format", controls: true,
+    description: "", index: type !== "post-format" && type !== "post_format", controls: true,
     pageType: taxonomy ? "CollectionPage" : "WebPage", articleType: type === "post" && !taxonomy ? "Article" : "None",
     socialTitle: "", socialDescription: "", socialImage: "",
   };
@@ -121,10 +124,10 @@ function staticHomepage(frontPageId) {
     row(action(t("Edit homepage"), `/admin/content/page/${encodeURIComponent(frontPageId)}`)));
 }
 
-function notFoundPage(settings) {
+function specialPage(rule, description) {
   return card(t("Search appearance"),
-    help(t("404 pages are always excluded from indexing.")),
-    fields(settings.notFound).text("title", t("SEO title template"), "", 1000));
+    help(description),
+    fields(rule).text("title", t("SEO title template"), "", 1000));
 }
 
 function breadcrumbs(app, settings) {
@@ -137,22 +140,109 @@ function breadcrumbs(app, settings) {
     help(t("A theme or breadcrumb block can display the breadcrumb trail.")),
     f.text("breadcrumbHome", t("Home link label"), t("Leave empty to use the default home label."), 150),
     f.text("breadcrumbSeparator", t("Breadcrumb separator"), t("Default: ›."), 16),
+    f.text("breadcrumbPrefix", t("Breadcrumb prefix"), "", 150),
+    f.text("breadcrumbArchivePrefix", t("Archive breadcrumb prefix"), "", 150),
+    f.text("breadcrumbSearchPrefix", t("Search breadcrumb prefix"), "", 150),
+    f.text("breadcrumbNotFound", t("404 breadcrumb label"), "", 150),
     f.select("breadcrumbTaxonomy", t("Taxonomy shown for posts"), [["", t("None")], ...available]),
     f.toggle("breadcrumbBoldLast", t("Emphasize the current item"), t("Show the last item in bold in the breadcrumb block.")));
 }
 
-function llms(app, settings) {
+function llms(app, settings, signal) {
   const mode = select("llmsMode", settings.llmsMode, [["off", t("Disabled")], ["auto", t("Automatic")], ["manual", t("Choose pages")]]);
-  const pages = app.data.pages ?? [];
+  const search = input("llmsSearch", "", { type: "search", maxLength: 250 });
   const selected = new Set(settings.llmsPages ?? []);
+  const known = new Map();
+  const selectedList = node("ul", { class: "seo-list seo-picked-pages" });
+  const selectedStatus = node("p", { class: "np-help", "aria-live": "polite" });
+  const results = node("div", { class: "seo-page-options" });
+  const status = statusHost();
+  const pageStatus = node("span", { "aria-live": "polite" });
+  const previous = button(t("Previous page"), () => void load(page - 1), { disabled: true });
+  const next = button(t("Next page"), () => void load(page + 1), { disabled: true });
+  const find = button(t("Search pages"), () => findPages());
   const pageList = node("fieldset", { class: "seo-page-list", hidden: settings.llmsMode !== "manual" },
     node("legend", {}, t("Pages to include")),
-    [...pages, ...[...selected].filter((id) => !pages.some((page) => page.id === id)).map((id) => ({ id, title: t("Page #{0}", id) }))]
-      .map(({ id, title }) => node("label", { class: "np-check" }, input("llmsPages", String(id), { class: "", type: "checkbox", checked: selected.has(id), onChange: (event) => {
-        if (event.target.checked) selected.add(id); else selected.delete(id);
-        settings.llmsPages = [...selected];
-      } }), node("span", { class: "np-check__text" }, title))));
-  mode.addEventListener("change", () => { settings.llmsMode = mode.value; pageList.hidden = mode.value !== "manual"; });
+    selectedStatus, selectedList,
+    node("div", { class: "seo-filters" }, field(t("Search pages"), search), find),
+    status, results,
+    node("nav", { class: "seo-pagination", "aria-label": t("Available pages") }, pageStatus, row(previous, next)));
+  let page = 1;
+  let searchTerm = "";
+  let loading;
+
+  function change(id, checked) {
+    if (checked) selected.add(id);
+    else selected.delete(id);
+    settings.llmsPages = [...selected];
+    const counterpart = [...results.querySelectorAll("input")].find((control) => control.value === String(id));
+    if (counterpart) counterpart.checked = checked;
+    renderSelected();
+  }
+
+  function renderSelected() {
+    selectedStatus.textContent = t("{0} pages selected", number(selected.size));
+    selectedList.replaceChildren(...[...selected].map((id) => {
+      const item = known.get(id);
+      const title = item?.title || t("Page #{0}", id);
+      const remove = button(t("Remove"), () => {
+        const index = [...selected].indexOf(id);
+        change(id, false);
+        (selectedList.querySelectorAll("button")[index] ?? search).focus();
+      }, { "aria-label": t("Remove {0}", title) });
+      return node("li", { class: "seo-list-item" },
+        stack(node("span", {}, title), item?.eligible === false && help(t("This page is excluded from llms.txt."))), remove);
+    }));
+  }
+
+  async function load(requestedPage) {
+    if (!signal || signal.aborted) return;
+    loading?.abort();
+    const request = new AbortController();
+    loading = request;
+    const cancelled = AbortSignal.any([request.signal, signal]);
+    previous.disabled = true;
+    next.disabled = true;
+    results.setAttribute("aria-busy", "true");
+    status.replaceChildren(notice(t("Loading…")));
+    try {
+      const response = await app.request(`/llms/pages${query({ search: searchTerm, page: requestedPage })}`, { signal: cancelled });
+      if (app.disposed || cancelled.aborted) return;
+      for (const item of [...response.selected, ...response.items]) known.set(item.id, item);
+      page = response.page;
+      const last = Math.max(1, Math.ceil(response.total / response.pageSize));
+      pageStatus.textContent = t("Page {0} of {1} · {2} items", number(page), number(last), number(response.total));
+      previous.disabled = page <= 1;
+      next.disabled = page >= last;
+      renderSelected();
+      results.replaceChildren(...response.items.map(({ id, title }) => node("label", { class: "np-check" },
+        input("llmsPages", String(id), { class: "", type: "checkbox", checked: selected.has(id), onChange: (event) => change(id, event.target.checked) }),
+        node("span", { class: "np-check__text" }, title || t("Page #{0}", id)))));
+      status.replaceChildren(...(response.items.length ? [] : [help(t("No pages match your search."))]));
+    } catch (error) {
+      if (!app.disposed && !cancelled.aborted) showError(status, error, () => load(requestedPage));
+    } finally {
+      if (!cancelled.aborted) results.removeAttribute("aria-busy");
+    }
+  }
+
+  function findPages() {
+    searchTerm = search.value.trim();
+    void load(1);
+  }
+
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    findPages();
+  });
+  mode.addEventListener("change", () => {
+    settings.llmsMode = mode.value;
+    pageList.hidden = mode.value !== "manual";
+    if (!pageList.hidden) void load(page);
+  });
+  renderSelected();
+  if (!pageList.hidden) void load(1);
   return card("llms.txt",
     help(t("Publish a Markdown description of the site and links to useful pages for services that read llms.txt.")),
     field(t("Generation mode"), mode),
@@ -166,11 +256,17 @@ function sectionGroups(app, settings) {
     date: ["dateArchive", t("Enable date archives")],
     media: ["mediaPages", t("Enable media pages")],
   };
-  const archive = (key, label) => [key, label, () => appearance(settings[key], { extra: flags[key] && f.toggle(...flags[key]) })];
+  const archive = (key, label) => [key, label, () => appearance(settings[key], {
+    extra: [f.toggle(...flags[key]),
+      key === "author" && f.toggle("indexEmptyAuthorArchive", t("Show author archives without posts in search results"))],
+  })];
   const dynamic = (items, key) => items.map(({ name, label }) => [`${key}:${name}`, label,
     () => {
       settings[key][name] ??= defaultRule(name, key === "taxonomies");
-      return appearance(settings[key][name], { contentType: key === "contentTypes" });
+      return appearance(settings[key][name], {
+        extra: key === "taxonomies" && ["post-format", "post_format"].includes(name) && f.toggle("formatArchive", t("Enable format archives")),
+        contentType: key === "contentTypes",
+      });
     }]);
   const frontPageId = app.data.site.frontPageId;
   return [
@@ -188,22 +284,38 @@ function sectionGroups(app, settings) {
     [t("Advanced"), [
       archive("author", t("Author archives")),
       archive("date", t("Date archives")),
-      archive("search", t("Search results")),
-      ["notFound", t("404 pages"), () => notFoundPage(settings)],
+      ["search", t("Search results"), () => specialPage(settings.search, t("Search results pages are always excluded from indexing."))],
+      ["notFound", t("404 pages"), () => specialPage(settings.notFound, t("404 pages are always excluded from indexing."))],
       archive("media", t("Media pages")),
       ["breadcrumbs", t("Breadcrumbs"), () => breadcrumbs(app, settings)],
       ["rss", "RSS", () => card(t("RSS content"),
-        help(t("Add text to each feed entry. Use %%POSTLINK%% for the content link and %%BLOGLINK%% for the site link.")),
+        help(t("Add text to each feed entry.")),
         f.textArea("rssBefore", t("Before each feed entry"), "", 4000),
-        f.textArea("rssAfter", t("After each feed entry"), t("Default: %%POSTLINK%% — %%BLOGLINK%%."), 4000))],
-      ["llms", "llms.txt", () => llms(app, settings)],
+        f.textArea("rssAfter", t("After each feed entry"), t("Default: %%POSTLINK%% — %%BLOGLINK%%."), 4000),
+        node("dl", { class: "seo-variable-list" },
+          [["%%AUTHORLINK%%", t("Author link")], ["%%POSTLINK%%", t("Content link")], ["%%BLOGLINK%%", t("Site link")],
+            ["%%BLOGDESCLINK%%", t("Site link with tagline")]].flatMap(([token, meaning]) => [node("dt", {}, node("code", {}, token)), node("dd", {}, meaning)])))],
+      ["llms", "llms.txt", (signal) => llms(app, settings, signal)],
       ["crawl", t("Crawling and permissions"), () => card(t("Crawling and permissions"),
         f.toggle("restrictAdvanced", t("Restrict advanced SEO controls"), t("Limit advanced per-content settings to roles with the Advanced SEO permission, including Editors.")),
         f.toggle("noIndexPaged", t("Exclude paginated pages from indexing"), t("Add a noindex directive to later pages of paginated views.")),
         f.toggle("disableSearchFeeds", t("Disable search feeds"), t("Keep search result feeds from being served.")),
+        f.toggle("blockAdsBot", t("Block Google AdsBot"), t("Add a disallow rule to robots.txt for Google AdsBot.")),
         row(action(t("Open robots.txt editor"), `${base}/robots`)))],
     ]],
   ].filter(([, items]) => items.length);
+}
+
+function searchableFields(app, settings) {
+  return sectionGroups(app, structuredClone(settings)).flatMap(([, entries]) => entries.flatMap(([section, title, content]) => {
+    const panel = node("div", {}, content());
+    const controls = [...panel.querySelectorAll("input[name],textarea[name],select[name]")];
+    const labels = [...panel.querySelectorAll(".np-field > label, .np-switch")];
+    return labels.flatMap((label) => {
+      const control = label.htmlFor ? controls.find((item) => item.id === label.htmlFor) : label.querySelector("input[name]");
+      return control ? [{ section, title, name: control.name, label: label.textContent.trim() }] : [];
+    });
+  }));
 }
 
 export async function settingsPage(app) {
@@ -211,8 +323,12 @@ export async function settingsPage(app) {
   const root = node("div", { class: "seo-sidebar-layout" });
   const status = statusHost();
   const section = app.url.searchParams.get("section") ?? "features";
+  const targetField = app.url.searchParams.get("field");
+  let activePanel;
 
   function render(saved = false) {
+    activePanel?.abort();
+    activePanel = new AbortController();
     const draft = structuredClone(app.data.settings);
     const groups = sectionGroups(app, draft);
     const [active, title, content, readOnly = false] = groups.flatMap(([, items]) => items).find(([id]) => id === section) ?? groups[0][1][0];
@@ -224,15 +340,24 @@ export async function settingsPage(app) {
     const search = input("sections", "", { type: "search", placeholder: t("Find a setting") });
     const searchLabel = node("label", { class: "np-sr", htmlFor: search.id }, t("Find a setting"));
     const noResults = node("p", { class: "np-help", hidden: true }, t("No settings match your search."));
+    const matches = node("ul", { class: "seo-setting-results", hidden: true });
+    navigation.append(matches);
+    let index;
     search.addEventListener("input", () => {
-      const query = search.value.trim().toLocaleLowerCase();
-      for (const group of navigation.children) {
-        for (const item of group.querySelectorAll("li")) item.hidden = !item.textContent.toLocaleLowerCase().includes(query);
+      const searchText = search.value.trim().toLocaleLowerCase();
+      const groups = [...navigation.children].filter((group) => group !== matches);
+      for (const group of groups) {
+        for (const item of group.querySelectorAll("li")) item.hidden = !item.textContent.toLocaleLowerCase().includes(searchText);
         group.hidden = !group.querySelector("li:not([hidden])");
       }
-      noResults.hidden = Boolean(navigation.querySelector("div:not([hidden])"));
+      if (searchText) index ??= searchableFields(app, app.data.settings);
+      const results = searchText ? index.filter(({ label }) => label.toLocaleLowerCase().includes(searchText)) : [];
+      matches.replaceChildren(...results.map(({ section, title, name, label }) => node("li", {},
+        node("a", { href: sectionUrl(section, name), "data-enhance-nav": "false" }, label, node("small", {}, title)))));
+      matches.hidden = !results.length;
+      noResults.hidden = !searchText || results.length > 0 || groups.some((group) => !group.hidden);
     });
-    let panel = content();
+    let panel = content(activePanel.signal);
     if (!readOnly) {
       const controls = node("fieldset", { class: "seo-form-fields" }, panel, row(submit(t("Save changes"))));
       const form = node("form", {}, controls);
@@ -251,6 +376,12 @@ export async function settingsPage(app) {
     if (saved) {
       status.tabIndex = -1;
       status.focus({ preventScroll: true });
+    } else if (targetField) {
+      requestAnimationFrame(() => {
+        const controls = root.querySelectorAll(".seo-form-fields [name]");
+        const control = [...controls].find((item) => item.name === targetField && !item.closest("[hidden]"));
+        control?.focus();
+      });
     }
   }
 

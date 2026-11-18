@@ -48,7 +48,7 @@ internal static class SeoGraph
         AddImage(graph, webPage, facts);
         AddTrail(graph, webPage, facts);
         var structure = page.Content is { } value && !page.Route.PostsPage ? SeoStructuredBlocks.Read(value.Body) : SeoStructuredBlocks.StructuredContent.Empty;
-        AddStructuredContent(graph, webPage, facts.Url, structure);
+        AddStructuredContent(graph, webPage, facts.Url, structure, site);
 
         var articleType = fields?.GetText(SeoFields.ArticleType);
         if (!SeoFields.Articles.Contains(articleType, StringComparer.Ordinal))
@@ -102,7 +102,7 @@ internal static class SeoGraph
         page["about"] = Reference(id);
     }
 
-    private static void AddStructuredContent(JsonArray graph, JsonObject page, string url, SeoStructuredBlocks.StructuredContent structure)
+    private static void AddStructuredContent(JsonArray graph, JsonObject page, string url, SeoStructuredBlocks.StructuredContent structure, SiteInfo site)
     {
         if (structure.Faq.Count > 0)
         {
@@ -119,12 +119,20 @@ internal static class SeoGraph
             var howTo = Node("HowTo", url + "#how-to");
             howTo["name"] = structure.HowToTitle ?? page["name"]?.GetValue<string>();
             howTo["isPartOf"] = Reference(url + "#webpage");
-            howTo["step"] = new JsonArray([.. structure.Steps.Select((item, position) => (JsonNode)new JsonObject
-            {
-                ["@type"] = "HowToStep", ["position"] = position + 1, ["name"] = item.Title, ["text"] = item.Text,
-            })]);
+            Add(howTo, "description", structure.HowToDescription);
+            if (structure.EstimatedMinutes is { } minutes)
+                howTo["totalTime"] = SeoStructuredBlocks.IsoDuration(minutes);
+            howTo["step"] = new JsonArray([.. structure.Steps.Select((item, position) => HowToStep(item, position + 1, site))]);
             graph.Add(howTo);
         }
+    }
+
+    private static JsonObject HowToStep(SeoStructuredBlocks.Entry item, int position, SiteInfo site)
+    {
+        var step = new JsonObject { ["@type"] = "HowToStep", ["position"] = position, ["name"] = item.Title, ["text"] = item.Text };
+        if (item.ImageUrl(site) is { } image)
+            step["image"] = new JsonObject { ["@type"] = "ImageObject", ["url"] = image, ["caption"] = item.AlternativeText };
+        return step;
     }
 
     private static JsonObject Node(string type, string id) => new() { ["@type"] = type, ["@id"] = id };

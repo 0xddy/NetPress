@@ -3729,3 +3729,7 @@ static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.A
 static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
 static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
 static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!
+NetPress.Admin.AdminBulkResult.RedirectPath.get -> string?
+NetPress.Admin.AdminBulkResult.RedirectPath.init -> void
+static readonly NetPress.Sites.FeedHooks.Discovery -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!

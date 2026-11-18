@@ -418,6 +418,19 @@
       ]
     },
     {
+      "name": "feed.discovery",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "RouteValues",
+      "owner": "FeedHooks",
+      "namespace": "NetPress.Sites",
+      "field": "Discovery",
+      "assembly": "NetPress.Sdk",
+      "summary": "当前页面是否公布其列表订阅链接。全站和评论订阅不受此开关影响。",
+      "wordPress": []
+    },
+    {
       "name": "feed.entry",
       "kind": "asyncFilter",
       "keyed": false,
@@ -868,6 +881,19 @@
       "wordPress": [
         "template_include"
       ]
+    },
+    {
+      "name": "term.admin-fields",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<FieldDefinition>",
+      "args": "TaxonomyDefinition",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminFields",
+      "assembly": "NetPress.Sdk",
+      "summary": "筛选当前用户可在后台术语表单查看和提交的已声明字段。",
+      "wordPress": []
     },
     {
       "name": "term.deleted",

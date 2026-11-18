@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
 using NetPress.Rendering;
@@ -43,13 +46,20 @@ public sealed class SeoToolsPlugin : Plugin
 
         RegisterPages(shell);
         foreach (var type in shell.ContentTypes.All.Where(IsManagedType).ToArray())
+        {
             shell.ContentTypes.Modify(type.Name, static builder => builder.Fields(SeoFields.Declare));
+            shell.Admin.Lists.For(type.Name, static list => list
+                .Column(SeoFields.Title, "SEO title", hidden: true)
+                .Column(SeoFields.Keyphrase, "Focus keyphrase", hidden: true)
+                .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk));
+        }
         foreach (var taxonomy in shell.Taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null).ToArray())
             shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
 
         shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
         shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
         shell.Hooks.On(TermHooks.Saving, ValidateTermAsync, id: "validate-term-fields");
+        shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
             await context.Services.GetRequiredService<SeoMetadata>().ForPageAsync(args, context.CancellationToken)), id: "metadata");
         shell.Hooks.Takeover(RequestHooks.Intercept, SeoDiscovery.HandleAsync, priority: 2, id: "discovery");
@@ -57,6 +67,8 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.FilterAsync(RequestHooks.AttachmentPages, static async (_, _, context) =>
             (await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)).MediaPages, id: "attachment-pages");
         shell.Hooks.FilterAsync(FeedHooks.Entry, SeoFeed.ApplyAsync, id: "feed-content");
+        shell.Hooks.FilterAsync(FeedHooks.Discovery, static async (advertise, route, context) =>
+            advertise && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-links");
         shell.Liquid.Tag("seo_breadcrumbs", SeoBreadcrumbs.TagAsync);
         SeoStructuredBlocks.Configure(shell);
         shell.Api.Map("v1", SeoApi.Map);
@@ -74,6 +86,38 @@ public sealed class SeoToolsPlugin : Plugin
     }
 
     internal static bool IsManagedType(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.ShowInAdmin && type.Name != "attachment";
+
+    private static async Task<AdminBulkResult> BulkSelectionAsync(AdminBulkContext context)
+    {
+        var services = context.Services;
+        var settings = await services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        if (!settings.ForType(context.ContentType).Controls || context.Ids.Count > 100)
+        {
+            var localizer = services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+            var message = context.Ids.Count > 100 ? "Select between one and 100 distinct items." : "Select a content type with SEO controls enabled.";
+            return new AdminBulkResult(0, context.Ids.Count, localizer[message].Value);
+        }
+        var contents = services.GetRequiredService<IContentStore>();
+        var authorization = services.GetRequiredService<IContentAuthorizer>();
+        var selected = new List<string>();
+        foreach (var id in context.Ids)
+        {
+            if (await contents.GetAsync(id, context.CancellationToken) is { Status: not ContentStatus.Trashed } content
+                && content.Type == context.ContentType
+                && await authorization.CanAsync(context.User, ContentOperation.Edit, content, context.CancellationToken))
+            {
+                selected.Add(id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+        return new AdminBulkResult(selected.Count, context.Ids.Count - selected.Count)
+        {
+            RedirectPath = selected.Count == 0 ? null : QueryHelpers.AddQueryString(AdminPath + "/bulk", new Dictionary<string, string?>
+            {
+                ["type"] = context.ContentType,
+                ["ids"] = string.Join(',', selected),
+            }),
+        };
+    }
 
     private static void RegisterPages(IShellBuilder shell)
     {
@@ -124,6 +168,7 @@ public sealed class SeoToolsPlugin : Plugin
             Rule = rule,
             SiteName = SeoText.Plain(settings.SiteName) ?? site.Name,
             SiteDescription = site.Description ?? "",
+            SiteLocale = site.Locale,
             Separator = settings.Separator,
             DefaultImage = settings.DefaultImage,
             AllowAdvanced = allowAdvanced,
@@ -134,6 +179,19 @@ public sealed class SeoToolsPlugin : Plugin
         {
             Style = "editor/seo.css", Data = data, HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
         }];
+    }
+
+    private static async ValueTask<IReadOnlyList<FieldDefinition>> SelectTermFieldsAsync(IReadOnlyList<FieldDefinition> fields,
+        TaxonomyDefinition taxonomy, HookContext context)
+    {
+        if (taxonomy.Field(SeoFields.Title) is null)
+        {
+            return fields;
+        }
+        var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        var hidden = !settings.ForTaxonomy(taxonomy.Name).Controls ? SeoFields.All
+            : await CanEditAdvancedAsync(context, settings) ? [] : SeoFields.Advanced;
+        return hidden.Length == 0 ? fields : fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal)).ToArray();
     }
 
     private static ValueTask ValidateContentAsync(ContentSaving change, HookContext context) =>
@@ -180,14 +238,14 @@ public sealed class SeoToolsPlugin : Plugin
     private static async ValueTask<Takeover<IResult>> ArchiveRedirectAsync(RequestResolved resolved, HookContext context)
     {
         var request = resolved.Request;
-        if (!request.IsAuthorArchive && !request.IsDateArchive)
+        if (!request.IsAuthorArchive && !request.IsDateArchive && request.Route.Taxonomy != PostFormats.Taxonomy)
             return Takeover.Unhandled<IResult>();
         var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request;
         if (http is null || (!HttpMethods.IsGet(http.Method) && !HttpMethods.IsHead(http.Method)))
             return Takeover.Unhandled<IResult>();
 
         var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
-        if ((request.IsAuthorArchive && !settings.AuthorArchive) || (request.IsDateArchive && !settings.DateArchive))
+        if (SeoDiscovery.ArchiveUnavailable(request.Route, settings))
             return Takeover.Handled(Results.Redirect(context.Services.GetRequiredService<IPermalinkRouter>().FrontPage(), permanent: true));
         return Takeover.Unhandled<IResult>();
     }

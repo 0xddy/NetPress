@@ -3,6 +3,7 @@ using System.Security;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
@@ -50,10 +51,8 @@ internal static class SeoDiscovery
         var settings = await services.GetRequiredService<SeoStore>().GetAsync(token);
         if (!robots && !llms && !index && !maybeChild)
         {
-            var kind = router.Match(feedPrefix!, http?.Request.Query).Kind;
-            if ((settings.DisableSearchFeeds && kind == RouteKind.Search)
-                || (!settings.AuthorArchive && kind == RouteKind.AuthorArchive)
-                || (!settings.DateArchive && kind == RouteKind.DateArchive))
+            var parent = router.Match(feedPrefix!, http?.Request.Query);
+            if (!FeedAvailable(parent, settings))
             {
                 return NotFound();
             }
@@ -99,8 +98,36 @@ internal static class SeoDiscovery
             robots.Append('\n').Append(settings.RobotsRules.Trim().ReplaceLineEndings("\n")).Append('\n');
         if (settings.Features.Sitemap && SeoText.Url(site, IndexPath) is { } sitemap)
             robots.Append("\nSitemap: ").Append(sitemap).Append('\n');
+        if (settings.BlockAdsBot)
+            robots.Append("\nUser-agent: AdsBot-Google\nUser-agent: AdsBot-Google-Mobile\nDisallow: /\n");
 
         return robots.ToString();
+    }
+
+    internal static bool ArchiveUnavailable(RouteValues route, SeoSettings settings) =>
+        route.Kind == RouteKind.AuthorArchive && !settings.AuthorArchive
+        || route.Kind == RouteKind.DateArchive && !settings.DateArchive
+        || route is { Kind: RouteKind.TermArchive, Taxonomy: PostFormats.Taxonomy } && !settings.FormatArchive;
+
+    internal static bool FeedAvailable(RouteValues route, SeoSettings settings) =>
+        !(settings.DisableSearchFeeds && route.Kind == RouteKind.Search) && !ArchiveUnavailable(route, settings);
+
+    internal static string? IndexableContentUrl(Content content, SeoSettings settings, ReadingSettings reading, SiteInfo site, IPermalinkRouter router)
+    {
+        if (!content.IsPublished || content.IsProtected || !SeoFields.Indexable(content.Fields, settings.ForType(content.Type)))
+            return null;
+        var path = content.Type == "page" && reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == content.Id
+            ? router.FrontPage()
+            : router.PermalinkFor(content);
+        return CanonicalUrl(site, path, content.Fields.GetText(SeoFields.Canonical));
+    }
+
+    private static string? CanonicalUrl(SiteInfo site, string? path, string? canonical)
+    {
+        if (path is null || !path.StartsWith('/') || SeoText.Url(site, path, canonical: true) is not { } url)
+            return null;
+        var overrideUrl = SeoText.Url(site, canonical, canonical: true);
+        return overrideUrl is null || string.Equals(url, overrideUrl, StringComparison.Ordinal) ? url : null;
     }
 
     private static string? FeedPrefix(string path)
@@ -156,7 +183,7 @@ internal static class SeoDiscovery
 
     private sealed record MapRoute(MapGroup Group, int Page);
 
-    private sealed record MapEntry(string Url, DateTimeOffset? LastModified = null, long? FeaturedMediaId = null, string? SocialImage = null);
+    private sealed record MapEntry(string Url, DateTimeOffset? LastModified = null, long? FeaturedMediaId = null, string? SocialImage = null, BlockTree? Body = null);
 
     private sealed class DiscoverySite
     {
@@ -264,16 +291,13 @@ internal static class SeoDiscovery
                 .Append("\" xmlns:image=\"").Append(ImageNamespace).Append("\">\n");
             foreach (var entry in entries)
             {
-                var imageUrl = SeoText.Url(_site, entry.SocialImage);
-                if (imageUrl is null && entry.FeaturedMediaId is { } id
-                    && images?.GetValueOrDefault(id) is { IsImage: true } image)
-                {
-                    imageUrl = SeoText.Url(_site, image.Url);
-                }
-
                 xml.Append("  <url><loc>").Append(SecurityElement.Escape(entry.Url)).Append("</loc>");
                 AppendLastModified(xml, entry.LastModified);
-                if (imageUrl is not null)
+                var featured = entry.FeaturedMediaId is { } id && images?.GetValueOrDefault(id) is { IsImage: true } image
+                    ? SeoText.Url(_site, image.Url) : null;
+                var imageUrls = new[] { SeoText.Url(_site, entry.SocialImage), featured }.OfType<string>()
+                    .Concat(SeoText.BodyImages(entry.Body?.Blocks ?? [], _site)).Distinct(StringComparer.Ordinal).Take(1000);
+                foreach (var imageUrl in imageUrls)
                     xml.Append("<image:image><image:loc>").Append(SecurityElement.Escape(imageUrl)).Append("</image:loc></image:image>");
                 xml.Append("</url>\n");
             }
@@ -305,8 +329,8 @@ internal static class SeoDiscovery
 
                 AppendLinks(markdown, "Pages", pages);
             }
-            if (_settings.LlmsMode == "auto" && _types.Any(static type => type.Name == "post"))
-                AppendLinks(markdown, "Posts", await RecentLinksAsync("post", 20));
+            foreach (var type in _types.Where(static type => type.Name != "page"))
+                AppendLinks(markdown, type.Name == "post" ? "Posts" : SeoText.Plain(type.Label) ?? type.Name, await RecentLinksAsync(type.Name, 20));
 
             if (_settings.Features.Sitemap && SeoText.Url(_site, IndexPath) is { } sitemap)
                 AppendLinks(markdown, "Sitemaps", [("XML sitemap", sitemap)]);
@@ -378,16 +402,20 @@ internal static class SeoDiscovery
             {
                 yield return new MapEntry(home);
             }
+            if (_settings.ForType(type).Index && SeoText.Url(_site, _router.ArchiveFor(type), canonical: true) is { } archive)
+                yield return new MapEntry(archive);
 
             await foreach (var content in ReadContentAsync(ContentQuery.For(type).OrderBy(ContentOrder.PublishedAscending)))
             {
                 if (content.Type == type && ContentUrl(content) is { } url)
-                    yield return new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage));
+                    yield return new MapEntry(url, content.UpdatedAt, content.FeaturedMediaId, content.Fields.GetText(SeoFields.OpenGraphImage), content.Body);
             }
         }
 
         private async IAsyncEnumerable<MapEntry> TermEntriesAsync(TaxonomyDefinition taxonomy)
         {
+            if (taxonomy.Name == PostFormats.Taxonomy && !_settings.FormatArchive)
+                yield break;
             var rule = _settings.ForTaxonomy(taxonomy.Name);
             var types = _types.Where(taxonomy.AppliesTo).Select(static type => type.Name).ToArray();
             if (types.Length == 0)
@@ -406,7 +434,7 @@ internal static class SeoDiscovery
                 foreach (var term in result.Items)
                 {
                     if (SeoFields.Indexable(term.Fields, rule)
-                        && CanonicalUrl(_router.TermArchiveFor(taxonomy.Name, term.Slug), term.Fields.GetText(SeoFields.Canonical)) is { } url
+                        && CanonicalUrl(_site, _router.TermArchiveFor(taxonomy.Name, term.Slug), term.Fields.GetText(SeoFields.Canonical)) is { } url
                         && await HasIndexableContentAsync(ContentQuery.For(types).InTermIds(taxonomy.Name, term.Id)))
                     {
                         yield return new MapEntry(url, term.UpdatedAt);
@@ -477,24 +505,7 @@ internal static class SeoDiscovery
             }
         }
 
-        private string? ContentUrl(Content content)
-        {
-            if (!content.IsPublished || content.IsProtected || !SeoFields.Indexable(content.Fields, _settings.ForType(content.Type)))
-                return null;
-
-            var path = content.Type == "page" && _reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId == content.Id
-                ? _router.FrontPage()
-                : _router.PermalinkFor(content);
-            return CanonicalUrl(path, content.Fields.GetText(SeoFields.Canonical));
-        }
-
-        private string? CanonicalUrl(string? path, string? canonical)
-        {
-            if (path is null || !path.StartsWith('/') || SeoText.Url(_site, path, canonical: true) is not { } url)
-                return null;
-            var overrideUrl = SeoText.Url(_site, canonical, canonical: true);
-            return overrideUrl is null || string.Equals(url, overrideUrl, StringComparison.Ordinal) ? url : null;
-        }
+        private string? ContentUrl(Content content) => IndexableContentUrl(content, _settings, _reading, _site, _router);
 
         private async Task<List<(string Title, string Url)>> RecentLinksAsync(string type, int limit)
         {

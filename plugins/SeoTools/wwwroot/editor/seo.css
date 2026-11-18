@@ -135,7 +135,8 @@
 .npseo-social-copy small { color: var(--npa-text-3, #646970); }
 .npseo-stats { display: grid; gap: 6px; margin: 0; }
 .npseo-stats > div { display: flex; gap: 8px; justify-content: space-between; }
-.npseo-stats dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.npseo-stats dt { min-inline-size: 0; overflow-wrap: anywhere; }
+.npseo-stats dd { flex: 0 0 auto; margin: 0; text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
 .npseo-panel [hidden], .npseo-dialog [hidden] { display: none; }
 
 @media (max-width: 480px) {

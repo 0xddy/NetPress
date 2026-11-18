@@ -189,8 +189,8 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:394
 #: src/NetPress.Admin/Endpoints/MediaActionEndpoints.cs:452
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:154
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:114
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:151
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:116
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:153
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:89
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:194
 #: src/NetPress.Admin/Services/MenuEditorService.cs:584
@@ -212,7 +212,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:141
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:64
 #: src/NetPress.Admin/Endpoints/TemplateActionEndpoints.cs:54
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:269
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:284
 msgid "AccountAction.TheFormHasExpiredPleaseRefreshThePage"
 msgstr ""
 
@@ -240,7 +240,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:291
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:475
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:106
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:102
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:104
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:168
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:79
 #: src/NetPress.Admin/Services/ApplicationAdminService.cs:76
@@ -887,11 +887,11 @@ msgstr ""
 msgid "AdminAction.DraftCreated"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:427
+#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:431
 msgid "AdminAction.Items"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:431
+#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:435
 msgid "AdminAction.ItemsItemsFailedOrWereNotPermitted"
 msgstr ""
 
@@ -899,7 +899,7 @@ msgstr ""
 msgid "AdminAction.ItemsWereNotUpdatedNoPermissionOrTheyNoLonger"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:427
+#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:431
 msgid "AdminAction.Label"
 msgstr ""
 
@@ -907,7 +907,7 @@ msgstr ""
 msgid "AdminAction.MoveToTrash"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:423
+#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:427
 msgid "AdminAction.NoneOfTheItemsWereNoPermissionOrTheyNo"
 msgstr ""
 
@@ -926,7 +926,7 @@ msgstr ""
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:72
 #: src/NetPress.Admin/Endpoints/RoleActionEndpoints.cs:68
 #: src/NetPress.Admin/Endpoints/ScreenOptionsEndpoints.cs:46
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:65
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:67
 #: src/NetPress.Admin/Endpoints/ThemeActionEndpoints.cs:84
 #: src/NetPress.Admin/Endpoints/UserActionEndpoints.cs:64
 #: src/NetPress.Admin/Services/ApplicationAdminService.cs:129
@@ -949,7 +949,7 @@ msgstr ""
 msgid "AdminAction.YouDoNotHavePermissionToPerformThisAction"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:423
+#: src/NetPress.Admin/Endpoints/AdminActionEndpoints.cs:427
 msgid "AdminAction.YouDoNotHavePermissionToThisItem"
 msgstr ""
 
@@ -1829,9 +1829,9 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:143
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:158
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:240
-#: src/NetPress.Admin/Components/Pages/Terms.razor:56
-#: src/NetPress.Admin/Components/Pages/Terms.razor:123
-#: src/NetPress.Admin/Components/Pages/Terms.razor:325
+#: src/NetPress.Admin/Components/Pages/Terms.razor:58
+#: src/NetPress.Admin/Components/Pages/Terms.razor:125
+#: src/NetPress.Admin/Components/Pages/Terms.razor:330
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:159
 #: src/NetPress.Admin/Components/Shared/ThemeDesignShadows.razor:100
 #: src/NetPress.Admin/Services/AuditListService.cs:368
@@ -2801,7 +2801,7 @@ msgstr ""
 #: client/editor/src/toolbar/BlockTools.tsx:596
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:214
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:114
-#: src/NetPress.Admin/Components/Pages/Terms.razor:180
+#: src/NetPress.Admin/Components/Pages/Terms.razor:182
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:76
 #: src/NetPress.Admin/Components/Pages/UserList.razor:149
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:15
@@ -3769,7 +3769,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:332
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:182
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:206
-#: src/NetPress.Admin/Components/Pages/Terms.razor:260
+#: src/NetPress.Admin/Components/Pages/Terms.razor:262
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:167
 #: src/NetPress.Admin/Services/MenuEditorService.cs:809
 msgid "CommandPalette.Content"
@@ -4164,8 +4164,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:289
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:314
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:286
-#: src/NetPress.Admin/Components/Pages/Terms.razor:148
-#: src/NetPress.Admin/Components/Pages/Terms.razor:244
+#: src/NetPress.Admin/Components/Pages/Terms.razor:150
+#: src/NetPress.Admin/Components/Pages/Terms.razor:246
 #: src/NetPress.Admin/Components/Pages/UserList.razor:356
 msgid "CommentList.BulkActions"
 msgstr ""
@@ -4261,7 +4261,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:798
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:447
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:254
-#: src/NetPress.Admin/Components/Pages/Terms.razor:324
+#: src/NetPress.Admin/Components/Pages/Terms.razor:329
 #: src/NetPress.Admin/Components/Pages/ThemeUpdatesPage.razor:68
 #: src/NetPress.Admin/Components/Pages/UserList.razor:385
 msgid "CommentList.SelectAll"
@@ -4274,8 +4274,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:183
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:299
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:269
-#: src/NetPress.Admin/Components/Pages/Terms.razor:146
-#: src/NetPress.Admin/Components/Pages/Terms.razor:242
+#: src/NetPress.Admin/Components/Pages/Terms.razor:148
+#: src/NetPress.Admin/Components/Pages/Terms.razor:244
 #: src/NetPress.Admin/Components/Pages/UserList.razor:354
 msgid "CommentList.SelectBulkAction"
 msgstr ""
@@ -5032,10 +5032,10 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:124
 #: src/NetPress.Admin/Components/Pages/RolesPage.razor:188
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:292
-#: src/NetPress.Admin/Components/Pages/Terms.razor:82
-#: src/NetPress.Admin/Components/Pages/Terms.razor:149
-#: src/NetPress.Admin/Components/Pages/Terms.razor:189
-#: src/NetPress.Admin/Components/Pages/Terms.razor:245
+#: src/NetPress.Admin/Components/Pages/Terms.razor:84
+#: src/NetPress.Admin/Components/Pages/Terms.razor:151
+#: src/NetPress.Admin/Components/Pages/Terms.razor:191
+#: src/NetPress.Admin/Components/Pages/Terms.razor:247
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:180
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:321
 #: src/NetPress.Admin/Components/Pages/UserList.razor:174
@@ -5120,7 +5120,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:267
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:275
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:927
-#: src/NetPress.Admin/Components/Pages/Terms.razor:186
+#: src/NetPress.Admin/Components/Pages/Terms.razor:188
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:115
 #: src/NetPress.Admin/Components/Pages/UserList.razor:170
 #: src/NetPress.Admin/Components/Shared/CommentRow.razor:58
@@ -5753,7 +5753,7 @@ msgid "ContentEdit.DraftSavedAt"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:158
-#: src/NetPress.Admin/Components/Pages/Terms.razor:44
+#: src/NetPress.Admin/Components/Pages/Terms.razor:46
 msgid "ContentEdit.Edit"
 msgstr ""
 
@@ -5820,7 +5820,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:701
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:272
-#: src/NetPress.Admin/Components/Pages/Terms.razor:167
+#: src/NetPress.Admin/Components/Pages/Terms.razor:169
 msgid "ContentEdit.NoFound"
 msgstr ""
 
@@ -6121,8 +6121,8 @@ msgid "ContentList.LastModified"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:269
-#: src/NetPress.Admin/Components/Pages/Terms.razor:141
-#: src/NetPress.Admin/Components/Pages/Terms.razor:162
+#: src/NetPress.Admin/Components/Pages/Terms.razor:143
+#: src/NetPress.Admin/Components/Pages/Terms.razor:164
 msgid "ContentList.List"
 msgstr ""
 
@@ -6978,8 +6978,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:310
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:343
 #: src/NetPress.Admin/Components/Pages/RegionsPage.razor:51
-#: src/NetPress.Admin/Components/Pages/Terms.razor:183
-#: src/NetPress.Admin/Components/Pages/Terms.razor:186
+#: src/NetPress.Admin/Components/Pages/Terms.razor:185
+#: src/NetPress.Admin/Components/Pages/Terms.razor:188
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:115
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:77
 msgid "Dashboard.Edit"
@@ -12843,7 +12843,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:507
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:648
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:294
-#: src/NetPress.Admin/Components/Pages/Terms.razor:79
+#: src/NetPress.Admin/Components/Pages/Terms.razor:81
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:188
 #: src/NetPress.Admin/Services/AuditListService.cs:127
 msgid "Linkoptions.Update"
@@ -12880,8 +12880,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:162
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:163
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:832
-#: src/NetPress.Admin/Components/Pages/Terms.razor:151
-#: src/NetPress.Admin/Components/Pages/Terms.razor:247
+#: src/NetPress.Admin/Components/Pages/Terms.razor:153
+#: src/NetPress.Admin/Components/Pages/Terms.razor:249
 #: src/NetPress.Admin/Components/Pages/UserList.razor:359
 #: src/NetPress.Admin/Components/Shared/ListScreenOptions.razor:41
 #: src/NetPress.Admin/Components/Shared/SavedListViews.razor:12
@@ -14101,7 +14101,7 @@ msgstr ""
 msgid "MediaLibrary.ViewMediaFile"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:271
+#: src/NetPress.Admin/Components/Pages/Terms.razor:273
 msgid "MediaLibrary.YouAreAboutToPermanentlyDeleteTheseItemsFromYour"
 msgstr ""
 
@@ -14706,7 +14706,7 @@ msgid "MenuAction.TheSelectedMenuNoLongerExists"
 msgstr ""
 
 #: src/NetPress.Admin/Endpoints/MenuActionEndpoints.cs:360
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:126
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:128
 #: src/NetPress.Admin/Services/MenuEditorService.cs:381
 msgid "MenuAction.ThisItemNoLongerExists"
 msgstr ""
@@ -14790,8 +14790,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:396
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:270
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:256
-#: src/NetPress.Admin/Components/Pages/Terms.razor:68
-#: src/NetPress.Admin/Components/Pages/Terms.razor:129
+#: src/NetPress.Admin/Components/Pages/Terms.razor:70
+#: src/NetPress.Admin/Components/Pages/Terms.razor:131
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:160
 #: src/NetPress.Admin/Components/Shared/MenuItemRows.razor:82
 #: src/NetPress.Admin/Services/TermListService.cs:159
@@ -15884,7 +15884,7 @@ msgstr ""
 #: client/editor/src/app/actions.ts:101
 #: client/editor/src/app/actions.ts:160
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:287
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:218
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:233
 msgid "Notices.ItemUpdated"
 msgstr ""
 
@@ -19575,7 +19575,7 @@ msgstr ""
 #: client/editor/src/app/header/PreviewDropdown.tsx:84
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:235
 #: src/NetPress.Admin/Components/Pages/PrivacySettingsPage.razor:59
-#: src/NetPress.Admin/Components/Pages/Terms.razor:193
+#: src/NetPress.Admin/Components/Pages/Terms.razor:195
 #: src/NetPress.Admin/Components/Pages/UserList.razor:176
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:95
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:101
@@ -20729,7 +20729,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:129
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:131
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:100
-#: src/NetPress.Admin/Components/Pages/Terms.razor:108
+#: src/NetPress.Admin/Components/Pages/Terms.razor:110
 msgid "RefControl.Search"
 msgstr ""
 
@@ -21447,8 +21447,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:67
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:370
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:341
-#: src/NetPress.Admin/Components/Pages/Terms.razor:59
-#: src/NetPress.Admin/Components/Pages/Terms.razor:124
+#: src/NetPress.Admin/Components/Pages/Terms.razor:61
+#: src/NetPress.Admin/Components/Pages/Terms.razor:126
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:69
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:112
 #: src/NetPress.Admin/Components/Pages/UserEdit.razor:319
@@ -24300,8 +24300,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:667
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:677
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:692
-#: src/NetPress.Admin/Components/Pages/Terms.razor:114
-#: src/NetPress.Admin/Components/Pages/Terms.razor:135
+#: src/NetPress.Admin/Components/Pages/Terms.razor:116
+#: src/NetPress.Admin/Components/Pages/Terms.razor:137
 msgid "Taxonomies.Add"
 msgstr ""
 
@@ -24332,8 +24332,8 @@ msgid "Taxonomies.Parent"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/Taxonomies.tsx:174
-#: src/NetPress.Admin/Components/Pages/Terms.razor:64
-#: src/NetPress.Admin/Components/Pages/Terms.razor:127
+#: src/NetPress.Admin/Components/Pages/Terms.razor:66
+#: src/NetPress.Admin/Components/Pages/Terms.razor:129
 msgid "Taxonomies.ParentLabel"
 msgstr ""
 
@@ -24949,52 +24949,52 @@ msgstr ""
 msgid "Term.TermDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:218
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:233
 msgid "TermAction.Added"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:306
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:321
 msgid "TermAction.AnItemWithTheSameNameAlreadyExistsUnderThis"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:122
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:124
 msgid "TermAction.Deleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:168
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:170
 msgid "TermAction.HasBeenDeleted"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:275
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:290
 msgid "TermAction.NoSuchTaxonomy"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:290
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:305
 msgid "TermAction.ParentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:258
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:273
 msgid "TermAction.PleaseLogInFirst"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:186
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:188
 msgid "TermAction.TheNameCannotBeEmpty"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:223
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:238
 msgid "TermAction.ThisItemWasJustChangedBySomeoneElseReopenIt"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:215
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:320
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:230
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:335
 msgid "TermAction.WasNotAdded"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:282
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:297
 msgid "TermAction.YouDoNotHavePermissionToAdd"
 msgstr ""
 
-#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:78
+#: src/NetPress.Admin/Endpoints/TermActionEndpoints.cs:80
 msgid "TermAction.YouDoNotHavePermissionToManageTheseTerms"
 msgstr ""
 
@@ -25002,41 +25002,41 @@ msgstr ""
 msgid "TermList.Total"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:316
+#: src/NetPress.Admin/Components/Pages/Terms.razor:321
 msgid "Terms.AssignAParentTermToCreateAHierarchyTheTerm"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:315
+#: src/NetPress.Admin/Components/Pages/Terms.razor:320
 msgid "Terms.CategoriesUnlikeTagsCanHaveAHierarchyYouMightHave"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:189
+#: src/NetPress.Admin/Components/Pages/Terms.razor:191
 msgid "Terms.Delete"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:263
+#: src/NetPress.Admin/Components/Pages/Terms.razor:265
 msgid "Terms.DeletingADoesNotDeleteTheInItHoweverThat"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:205
+#: src/NetPress.Admin/Components/Pages/Terms.razor:207
 msgid "Terms.NoDescription"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:69
-#: src/NetPress.Admin/Components/Pages/Terms.razor:129
+#: src/NetPress.Admin/Components/Pages/Terms.razor:71
+#: src/NetPress.Admin/Components/Pages/Terms.razor:131
 msgid "Terms.TheDescriptionIsNotShownByDefaultHoweverSomeThemes"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:57
-#: src/NetPress.Admin/Components/Pages/Terms.razor:123
+#: src/NetPress.Admin/Components/Pages/Terms.razor:59
+#: src/NetPress.Admin/Components/Pages/Terms.razor:125
 msgid "Terms.TheNameIsHowItAppearsOnYourSite"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:311
+#: src/NetPress.Admin/Components/Pages/Terms.razor:316
 msgid "Terms.TheSlugIsTheURLFriendlyVersionOfTheName"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/Terms.razor:193
+#: src/NetPress.Admin/Components/Pages/Terms.razor:195
 msgid "Terms.ViewTheArchive"
 msgstr ""
 

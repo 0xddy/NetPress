@@ -184,7 +184,12 @@ internal sealed class SeoTransfer(
         }
         foreach (var taxonomy in taxonomies.All.Where(static taxonomy => taxonomy.Field(SeoFields.Title) is not null))
         {
-            var source = taxonomy.Name == "tag" ? "post_tag" : taxonomy.Name;
+            var source = taxonomy.Name switch
+            {
+                "tag" => "post_tag",
+                PostFormats.Taxonomy => "post_format",
+                _ => taxonomy.Name,
+            };
             var rule = next.ForTaxonomy(taxonomy.Name);
             if (ImportRule(ini, rule, "tax-" + source, "display-metabox-tax-" + source))
                 next.Taxonomies[taxonomy.Name] = rule;
@@ -249,6 +254,10 @@ internal sealed class SeoTransfer(
         next.Logo = ini.Read(titles, person ? "person_logo" : "company_logo") ?? next.Logo;
         next.Features.Breadcrumbs = ini.Flag(titles, "breadcrumbs-enable") ?? next.Features.Breadcrumbs;
         next.BreadcrumbHome = ini.Read(titles, "breadcrumbs-home") ?? next.BreadcrumbHome;
+        next.BreadcrumbPrefix = ini.Read(titles, "breadcrumbs-prefix") ?? next.BreadcrumbPrefix;
+        next.BreadcrumbArchivePrefix = ini.Read(titles, "breadcrumbs-archiveprefix") ?? next.BreadcrumbArchivePrefix;
+        next.BreadcrumbSearchPrefix = ini.Read(titles, "breadcrumbs-searchprefix") ?? next.BreadcrumbSearchPrefix;
+        next.BreadcrumbNotFound = ini.Read(titles, "breadcrumbs-404crumb") ?? next.BreadcrumbNotFound;
         if (ini.Read(titles, "breadcrumbs-sep") is { } breadcrumbSeparator)
             next.BreadcrumbSeparator = WebUtility.HtmlDecode(breadcrumbSeparator);
         next.BreadcrumbBoldLast = ini.Flag(titles, "breadcrumbs-boldlast") ?? next.BreadcrumbBoldLast;
@@ -263,6 +272,10 @@ internal sealed class SeoTransfer(
             next.DateArchive = !hideDate;
         if (ini.Flag(titles, "disable-attachment") is { } hideAttachment)
             next.MediaPages = !hideAttachment;
+        if (ini.Flag(titles, "disable-post_format") is { } hideFormat)
+            next.FormatArchive = !hideFormat;
+        if (ini.Flag(titles, "noindex-author-noposts-wpseo") is { } hideEmpty)
+            next.IndexEmptyAuthorArchive = !hideEmpty;
 
         _ = ImportRule(ini, next.Home, "home-wpseo");
         _ = ImportRule(ini, next.Author, "author-wpseo");
@@ -336,6 +349,7 @@ internal sealed class SeoTransfer(
         ImportCode("wpseo", "msverify", "bing");
         ImportCode("wpseo", "yandexverify", "yandex");
         ImportCode("wpseo", "baiduverify", "baidu");
+        ImportCode("wpseo", "ahrefsverify", "ahrefs");
         ImportCode("wpseo_social", "pinterestverify", "pinterest");
         return;
 

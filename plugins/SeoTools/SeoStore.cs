@@ -41,7 +41,6 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
             initial.Features.Schema = ReadBoolean(previous, "structuredData", true);
             initial.DefaultImage = ReadText(previous, "defaultImage");
             initial.TwitterSite = ReadText(previous, "twitterSite");
-            initial.Search.Index = !ReadBoolean(previous, "noIndexSearch", true);
             initial.NoIndexPaged = ReadBoolean(previous, "noIndexPaged", false);
         }
         return initial;
@@ -81,6 +80,10 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
         Text(settings.Separator, 8);
         Text(settings.TwitterSite, 50);
         Text(settings.BreadcrumbHome, 150);
+        Text(settings.BreadcrumbPrefix, 150);
+        Text(settings.BreadcrumbArchivePrefix, 150);
+        Text(settings.BreadcrumbSearchPrefix, 150);
+        Text(settings.BreadcrumbNotFound, 150);
         Text(settings.BreadcrumbSeparator, 16);
         Text(settings.BreadcrumbTaxonomy, 60);
         Text(settings.RssBefore, 4000);
@@ -110,6 +113,8 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
         }
 
         settings.LlmsPages = [.. settings.LlmsPages.Distinct()];
+        settings.Search.Index = false;
+        settings.NotFound.Index = false;
         settings.Profiles = [.. settings.Profiles.Select(static url => url.Trim()).Where(static url => url.Length > 0).Distinct(StringComparer.Ordinal)];
     }
 

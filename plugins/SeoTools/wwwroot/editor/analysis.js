@@ -1,5 +1,10 @@
 const wordPattern = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
 const hanPattern = /\p{Script=Han}/gu;
+const englishSentenceSegmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("en", { granularity: "sentence" }) : null;
+const englishFunctionWords = new Set([
+  "and", "are", "because", "but", "can", "could", "from", "have", "is", "of", "should", "that", "the", "their", "these", "this",
+  "those", "was", "were", "what", "when", "which", "will", "with", "would", "you", "your",
+]);
 const textAttributes = ["text", "content", "title", "summary", "citation", "caption", "description", "label"];
 const textTypes = new Set(["core/paragraph", "core/heading", "core/list-item", "core/preformatted", "core/verse", "core/quote", "core/pullquote", "core/details", "core/button", "core/html", "core/table", "core/accordion-heading", "core/image", "core/video", "core/audio"]);
 
@@ -7,6 +12,36 @@ export function units(text) {
   const han = text.match(hanPattern)?.length ?? 0;
   const words = text.replace(hanPattern, " ").match(wordPattern)?.length ?? 0;
   return { han, words, total: han + words };
+}
+
+function estimateSyllables(word) {
+  const letters = word.normalize("NFKD").replace(/[^a-z]/gu, "");
+  let syllables = letters.match(/[aeiouy]+/gu)?.length ?? 0;
+  if (syllables > 1 && /(?:[^aeiouytd]ed|e)$/u.test(letters) && !/[^aeiouy]le$/u.test(letters)) syllables--;
+  return Math.max(1, syllables);
+}
+
+/** Approximate English Flesch reading ease using a vowel-group syllable estimate. */
+export function fleschReadingEase(body, siteLocale) {
+  if (!englishSentenceSegmenter || !/^en(?:[-_]|$)/iu.test(siteLocale ?? "") || /(?!\p{Script_Extensions=Latin})\p{L}/u.test(body.text)) return null;
+  const words = body.text.toLowerCase().match(/\p{L}+(?:['’]\p{L}+)*/gu) ?? [];
+  if (words.length <= 10) return null;
+
+  // Require more than Latin script to avoid assigning English scores to other languages.
+  const markers = words.filter((word) => englishFunctionWords.has(word));
+  if (new Set(markers).size < 2 || markers.length / words.length < 0.12) return null;
+
+  let sentences = 0;
+  for (const part of body.parts) {
+    for (const { segment } of englishSentenceSegmenter.segment(part)) {
+      if (/\p{L}/u.test(segment)) sentences++;
+    }
+  }
+  if (sentences === 0) return null;
+
+  const syllables = words.reduce((count, word) => count + estimateSyllables(word), 0);
+  const score = 206.835 - 1.015 * words.length / sentences - 84.6 * syllables / words.length;
+  return Math.round(Math.max(0, Math.min(100, score)));
 }
 
 function clean(text) {

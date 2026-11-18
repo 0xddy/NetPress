@@ -1896,3 +1896,199 @@ msgstr "已选择 {0} 项 · {1} 项有未保存的更改"
 #: plugins/SeoTools/wwwroot/admin/bulk.js:224
 msgid "{0} — {1}"
 msgstr "{0} — {1}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:146
+msgid "404 breadcrumb label"
+msgstr "404 面包屑标签"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:303
+msgid "Add a disallow rule to robots.txt for Google AdsBot."
+msgstr "在 robots.txt 中添加禁止 Google AdsBot 抓取的规则。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:292
+msgid "Add text to each feed entry."
+msgstr "为每条订阅内容添加文字。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:144
+msgid "Archive breadcrumb prefix"
+msgstr "归档面包屑前缀"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Author link"
+msgstr "作者链接"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:169
+msgid "Available pages"
+msgstr "可选页面"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:303
+msgid "Block Google AdsBot"
+msgstr "禁止 Google AdsBot 抓取"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:143
+msgid "Breadcrumb prefix"
+msgstr "面包屑前缀"
+
+#: plugins/SeoTools/wwwroot/blocks.js:48
+msgid "Choose step image"
+msgstr "选择步骤图片"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Choose whether to publish a list of useful pages for services that read llms.txt."
+msgstr "选择是否为读取 llms.txt 的服务发布常用页面列表。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:159
+msgid "Clear content selection filter"
+msgstr "清除内容选择筛选"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:160
+msgid "Clear taxonomy filter ({0})"
+msgstr "清除分类法筛选（{0}）"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Configure llms.txt"
+msgstr "配置 llms.txt"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Content link"
+msgstr "内容链接"
+
+#: plugins/SeoTools/wwwroot/blocks.js:50
+msgid "Could not select a step image."
+msgstr "无法选择步骤图片。"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:54
+msgid "Edit SEO for selected items"
+msgstr "批量编辑选中项的 SEO"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:267
+msgid "Enable format archives"
+msgstr "启用文章形式归档"
+
+#: plugins/SeoTools/wwwroot/blocks.js:46
+msgid "Enter an HTTP, HTTPS or site-relative image URL."
+msgstr "请输入 HTTP、HTTPS 或站点相对图片网址。"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:33 plugins/SeoTools/wwwroot/blocks.js:83
+msgid "Estimated time (minutes)"
+msgstr "预计用时（分钟）"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:146
+msgid "Estimated time: {0} min"
+msgstr "预计用时：{0} 分钟"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:362
+msgid "Flesch reading ease (estimate)"
+msgstr "弗莱施阅读易度（估算）"
+
+#: plugins/SeoTools/SeoStructuredBlocks.cs:32 plugins/SeoTools/wwwroot/blocks.js:81
+msgid "Guide description"
+msgstr "指南说明"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:115
+msgid "Hidden alerts ({0})"
+msgstr "已隐藏的提醒（{0}）"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:101
+msgid "Hide alert"
+msgstr "隐藏提醒"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:19
+msgid "Missing SEO title"
+msgstr "缺少 SEO 标题"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:156
+msgid "Missing fields"
+msgstr "缺失字段"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:19
+msgid "Missing meta description"
+msgstr "缺少元描述"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:18
+msgid "Missing social description"
+msgstr "缺少社交描述"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:18
+msgid "Missing social title"
+msgstr "缺少社交标题"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:221
+msgid "No pages match your search."
+msgstr "没有符合搜索条件的页面。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:54
+msgid "Open XML sitemap"
+msgstr "打开 XML 站点地图"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:60
+msgid "Open llms.txt settings"
+msgstr "打开 llms.txt 设置"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:188
+msgid "Remove"
+msgstr "移除"
+
+#: plugins/SeoTools/wwwroot/blocks.js:49
+msgid "Remove step image"
+msgstr "移除步骤图片"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:192
+msgid "Remove {0}"
+msgstr "移除 {0}"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:101
+msgid "Restore alert"
+msgstr "恢复提醒"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:73
+msgid "SEO task progress"
+msgstr "SEO 任务进度"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:145
+msgid "Search breadcrumb prefix"
+msgstr "搜索面包屑前缀"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:163 plugins/SeoTools/wwwroot/admin/settings.js:167
+msgid "Search pages"
+msgstr "搜索页面"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:287
+msgid "Search results pages are always excluded from indexing."
+msgstr "搜索结果页始终排除在索引之外。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:261
+msgid "Show author archives without posts in search results"
+msgstr "在搜索结果中显示没有文章的作者归档"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:296
+msgid "Site link"
+msgstr "站点链接"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:297
+msgid "Site link with tagline"
+msgstr "带有站点标语的站点链接"
+
+#: plugins/SeoTools/wwwroot/blocks.js:44
+msgid "Step image URL"
+msgstr "步骤图片网址"
+
+#: plugins/SeoTools/wwwroot/blocks.js:51
+msgid "Step image alternative text"
+msgstr "步骤图片替代文本"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:194
+msgid "This page is excluded from llms.txt."
+msgstr "此页面不会出现在 llms.txt 中。"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:71
+msgid "{0} of {1} tasks complete"
+msgstr "已完成 {0} 项任务，共 {1} 项"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:184
+msgid "{0} pages selected"
+msgstr "已选择 {0} 个页面"
+
+#: plugins/SeoTools/wwwroot/admin/overview.js:61
+msgid "{0} published items have neither a custom meta description nor a description template."
+msgstr "有 {0} 条已发布内容既没有自定义元描述，也没有可用的描述模板。"
