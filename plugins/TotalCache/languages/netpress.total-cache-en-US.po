@@ -1,0 +1,139 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Total Cache\n"
+"Language: en-US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:235
+msgid "All cached pages for this site were purged."
+msgstr "All cached pages for this site were purged."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:122
+msgid "Cache lifetime"
+msgstr "Cache lifetime"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:150
+msgid "Cache lifetime (seconds)"
+msgstr "Cache lifetime (seconds)"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:90
+msgid "Dashboard"
+msgstr "Dashboard"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:178
+msgid "Disabled"
+msgstr "Disabled"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:138
+msgid "Enable page cache"
+msgstr "Enable page cache"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:178
+msgid "Enabled"
+msgstr "Enabled"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:147 plugins/TotalCache/wwwroot/admin/total-cache.js:205
+msgid "Enter a whole number from 1 to 86,400 seconds."
+msgstr "Enter a whole number from 1 to 86,400 seconds."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:91 plugins/TotalCache/TotalCachePlugin.cs:39 plugins/TotalCache/TotalCachePlugin.cs:44
+msgid "General settings"
+msgstr "General settings"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:119
+msgid "In-process memory"
+msgstr "In-process memory"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:251
+msgid "Loading page cache settings…"
+msgstr "Loading page cache settings…"
+
+#: plugins/TotalCache/TotalCachePlugin.cs:30
+msgid "Manage performance settings"
+msgstr "Manage performance settings"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:116
+msgid "Page Cache"
+msgstr "Page Cache"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:218
+msgid "Page cache settings saved."
+msgstr "Page cache settings saved."
+
+#: plugins/TotalCache/TotalCachePlugin.cs:42
+msgid "Performance"
+msgstr "Performance"
+
+#: plugins/TotalCache/TotalCachePlugin.cs:34 plugins/TotalCache/TotalCachePlugin.cs:43
+msgid "Performance dashboard"
+msgstr "Performance dashboard"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:89
+msgid "Performance navigation"
+msgstr "Performance navigation"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:160 plugins/TotalCache/wwwroot/admin/total-cache.js:192 plugins/TotalCache/TotalCachePlugin.cs:31
+msgid "Purge page cache"
+msgstr "Purge page cache"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:192
+msgid "Purging…"
+msgstr "Purging…"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:260
+msgid "Retry"
+msgstr "Retry"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:151 plugins/TotalCache/wwwroot/admin/total-cache.js:191
+msgid "Save settings"
+msgstr "Save settings"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:191
+msgid "Saving…"
+msgstr "Saving…"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:123
+msgid "Storage"
+msgstr "Storage"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:101
+msgid "The page cache API is unavailable."
+msgstr "The page cache API is unavailable."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:238
+msgid "The page cache could not be purged."
+msgstr "The page cache could not be purged."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:262
+msgid "The page cache settings could not be loaded."
+msgstr "The page cache settings could not be loaded."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:221
+msgid "The page cache settings could not be saved."
+msgstr "The page cache settings could not be saved."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:103
+msgid "The security token is missing. Reload the page and try again."
+msgstr "The security token is missing. Reload the page and try again."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:75
+msgid "The server returned invalid page cache settings."
+msgstr "The server returned invalid page cache settings."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:45
+msgid "You do not have permission or your session has expired."
+msgstr "You do not have permission or your session has expired."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:157
+msgid "You do not have permission to change page cache settings."
+msgstr "You do not have permission to change page cache settings."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:51
+msgid "{0} second"
+msgstr "{0} second"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:51
+msgid "{0} seconds"
+msgstr "{0} seconds"

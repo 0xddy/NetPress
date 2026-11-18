@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Total Cache 2.11.0 参考站核对 · NetPress</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/total-cache-reference.html" data-root="../">
+<main class="main"><article class="page">
+<h1>Total Cache 2.11.0 参考站核对</h1>
+<p class="lead">此表用于开发 NetPress 插件 <code>netpress.total-cache</code>。同一功能分别记录原版页面上的操作、保存后可观察到的变化，以及受许可证、账户或运行环境限制的分支。</p>
+<p><strong>2026 年 11 月 18 日冻结实施清单。</strong> 49 个功能组已逐项对应源码、实机证据或缺少的运行条件。12 种静态 CDN 中，11 种在原版表单中实际保存并检查设置页；Azure Managed Identity 在本机显示为禁用。4 种整站分发保留 Pro 条件。第一批据已验证的启用、命中、编辑失效与清理行为接入宿主页面缓存。</p>
+
+<h2 id="records">如何查一项功能</h2>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">要查的信息</th><th scope="col">记录</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">后台实际展示什么</th><td>按原版页面 slug 查栏目、控件、初始值、可见状态、禁用状态与按钮，再按状态查补采的视图。<a href="total-cache-reference-ui.json">后台实机台账</a></td></tr>
+    <tr><th scope="row">点击或保存后发生了什么</th><td>查操作步骤、前后状态、前台响应、缓存文件和条件限制。<a href="total-cache-reference-operations.json">操作与运行记录</a></td></tr>
+    <tr><th scope="row">谁提供这项能力，怎样验收</th><td>按功能 ID 查源码入口、运行条件、NetPress 实现归属和验收场景。另附缓存引擎、精简器、静态 CDN、整站 CDN、扩展与命令行明细。<a href="total-cache-reference-capabilities.json">功能及供应商对照</a></td></tr>
+    <tr><th scope="row">某个配置键来自哪里</th><td>按原键名查定义、所属页面或读取位置。扁平配置描述符、扩展参数和派生字段各有来源。<a href="total-cache-reference-config.json">配置键索引</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="environment">对照环境</h2>
+<p>参考站使用 WordPress 7.1.3 单站、W3 Total Cache 2.11.0 免费版和独立的 MySQL 8.4.11 数据库。FrankenPHP 1.13.5 与 Caddy 仅在本机 <code>127.0.0.1:8097</code> 提供测试站。站点文章 <code>/cache-fixture/</code> 与首页展示相同内容标记，可用于检查编辑和清理的传播。浏览器从真实的插件管理页完成启用。</p>
+<p>官方 ZIP 的 SHA-256 为 <code>d73574ef0dc385f44282096e4049c3b5f66db39d0c1bebb4cc33629e460904e1</code>。源码位置相对于该发布包的 <code>w3-total-cache/</code>。<a href="https://downloads.wordpress.org/plugin/w3-total-cache.2.11.0.zip">官方发布包</a> · <a href="https://github.com/BoldGrid/w3-total-cache/tree/2.11.0">上游版本标签</a></p>
+
+<h2 id="navigation">进入后台</h2>
+<p>正式启用后，未完成向导的管理员首先进入 Setup Guide。此时页面缓存关闭。七步向导的首屏提供数据收集选择和跳过入口。保留初始记录后，通过界面跳过向导，再访问其余菜单。默认侧栏的 19 个条目中，18 个打开本地页面，FAQ 指向外部资料。</p>
+<p>另有三个按条件注册的菜单。Always Cached 与 Fragment Cache 各需满足 Pro 与扩展启用条件，Monitoring 则取决于 New Relic 扩展及 APM 模式。扩展设置、清除日志和数据库集群设置还可能使用附带参数的路由。条件入口和理由见各项记录。<a href="total-cache-reference-capabilities.json">菜单及附加路由</a></p>
+
+<h2 id="observations">操作结果</h2>
+<p>在专用站记录了 29 项有状态操作。其中 28 项观察到了对应效果，站点地图预热记录了回环主机限制。浏览器内未保存的试选及刷新复原另列于界面台账。<a href="total-cache-reference-operations.json">逐项操作与结果</a> · <a href="total-cache-reference-ui.json">浏览器交互</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">原版操作</th><th scope="col">实机观察与实现依据</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">保存、命中与清理</th><td>在 General Settings 启用 Disk Basic，清空缓存后依次访问首页和文章。首访产生有效磁盘条目，热访复用相同内容，文件未被重写。通过 WordPress 文章列表的快速编辑改标题，两处都出现新标题，复原标题后也同步更新。单篇清理另有独立记录。</td></tr>
+    <tr><th scope="row">预览、发布与迁移</th><td>在预览模式保存修改只影响暂存配置。点击 Deploy 后正式配置改变，实机同时退出预览模式。导出、导入和恢复默认均走原版入口。实现和测试需分开读取已发布值和预览值。</td></tr>
+    <tr><th scope="row">条件表单与响应</th><td>Minify 自动和手动模式展示不同字段。数据库与对象缓存的 Disk 选择各有提示。启用 New Relic 后增加 Monitoring；启用 Image Converter 后可进入媒体转换页。浏览器缓存另用 GET、HEAD 和条件请求验证 ETag / 304。</td></tr>
+    <tr><th scope="row">站点地图预热</th><td>测试站的站点地图返回 200。上游仅接受公开主机，本机回环地址不满足该条件。WP-CLI 返回触发成功，磁盘中没有相应有效条目，随后直接匿名访问才产生条目。验收预热须检查目标页面是否实际写入及下次访问是否命中。</td></tr>
+  </tbody>
+</table></div>
+<p>官方 WP-CLI 2.12.0 的帮助与只读查询验明了 3 个别名、11 个子命令和配置读取。命令的复合名称保留下划线。参考站的安装包、脱敏操作轨迹和截图位于仓库的 <code>artifacts/total-cache/reference/</code>，从干净检出复建的命令见 <code>eng/dev/total-cache-reference/README.md</code>。<a href="total-cache-reference-capabilities.json">命令及参数</a></p>
+
+<h2 id="delivery">从对照结果到开发批次</h2>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">批次</th><th scope="col">原版对照及 NetPress 验收</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">第一条页面缓存链</th><td>从 General Settings 启用 Page Cache 和 Dashboard 清理入口开始。请求同一篇公开文章与首页，用渲染次数验证冷、热两次请求。编辑、撤回、管理员清理后再次访问，验证旧正文不可见。补测清理中在途渲染、两个站点隔离、同站两个节点、预热作业完成及停用恢复。</td></tr>
+    <tr><th scope="row">存储与失效</th><td>对照 Page Cache、Database Cache、Object Cache、Cache Groups，以及带条件的片段、REST、预热和统计。使用同一业务用例分别记录数据库查询、对象读取、页面渲染及外部存储调用。</td></tr>
+    <tr><th scope="row">资源与分发</th><td>对照 Minify 自动与手动模式、Browser Cache、User Experience、图片转换、Varnish 与每家 CDN 的具体协议。Caddy 环境中的响应和原版为 Apache / Nginx 生成的配置各自记录。云端成功回调、限流、失败和重试分别验收。</td></tr>
+    <tr><th scope="row">管理与打包</th><td>按源台账补齐向导、预览与发布、导入导出、诊断、日志、扩展和命令行。以中英文、桌面及窄屏验证普通管理员的操作路径。<a href="total-cache-port.html#milestones">修订后的开发计划</a></td></tr>
+  </tbody>
+</table></div>
+</article></main>
+</body>
+</html>

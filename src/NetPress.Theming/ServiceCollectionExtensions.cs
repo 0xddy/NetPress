@@ -42,16 +42,14 @@ public static class ServiceCollectionExtensions
             services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
         }
 
-        if (configuration?.GetValue<bool>("Caching:Pages:Enabled") == true
-            && configuration.GetSection("Caching:Pages:Paths").Get<string[]>() is { Length: > 0 } paths)
+        var paths = configuration?.GetValue<bool>("Caching:Pages:Enabled") == true
+            ? configuration.GetSection("Caching:Pages:Paths").Get<string[]>() : null;
+        services.AddSingleton<IShellPipelineContributor>(new PublicPageCachePipeline(paths ?? []));
+        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
         {
-            services.AddSingleton<IShellPipelineContributor>(new PublicPageCachePipeline(paths));
-            services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
-            {
-                shell.AddSingleton<PublicPageCacheState>();
-                shell.AddOutputCache(static options => options.SizeLimit = 32 * 1024 * 1024);
-            }));
-        }
+            shell.AddSingleton<PublicPageCacheState>();
+            shell.AddOutputCache(static options => options.SizeLimit = 32 * 1024 * 1024);
+        }));
         services.AddSingleton<ThemeDirectory>();
         services.AddSingleton<IShellServiceContributor>(static sp => new DelegateShellServiceContributor((shell, context) =>
         {

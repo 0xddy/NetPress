@@ -27,6 +27,7 @@ internal static class Catalog
     [
         "NetPress.Plugins.Redirection",
         "NetPress.Plugins.SeoTools",
+        "NetPress.Plugins.TotalCache",
         "NetPress.Modules.Posts",
         "NetPress.Modules.Comments",
         "NetPress.Modules.ClassicEditor",
@@ -49,6 +50,7 @@ internal static class Catalog
     {
         ["NetPress.Plugins.Redirection"] = typeof(Plugins.Redirection.RedirectionPlugin).Assembly,
         ["NetPress.Plugins.SeoTools"] = typeof(Plugins.SeoTools.SeoToolsPlugin).Assembly,
+        ["NetPress.Plugins.TotalCache"] = typeof(Plugins.TotalCache.TotalCachePlugin).Assembly,
         ["NetPress.Sdk"] = typeof(Plugin).Assembly,
         ["NetPress.Sdk.Data"] = typeof(Data.PluginDbContext).Assembly,
         ["NetPress.Kernel"] = typeof(Kernel.ServiceCollectionExtensions).Assembly,

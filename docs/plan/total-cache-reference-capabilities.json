@@ -1,0 +1,3307 @@
+{
+  "version": 1,
+  "baseline": {
+    "product": "W3 Total Cache",
+    "release": "2.11.0",
+    "zip": "https://downloads.wordpress.org/plugin/w3-total-cache.2.11.0.zip",
+    "zipSha256": "d73574ef0dc385f44282096e4049c3b5f66db39d0c1bebb4cc33629e460904e1",
+    "tag": "https://github.com/BoldGrid/w3-total-cache/tree/2.11.0",
+    "tagCommit": "d71b0c7e9ecd143e07d25e667daf64759d453bf4",
+    "coordinates": "路径相对官方 ZIP 的 w3-total-cache/，数字指源码行号。",
+    "method": "发布包静态核查。条件来源仅证明发布包内已登记入口、参数和分支。实机运行、外部服务授权与 NetPress 适配验收另据实际记录。"
+  },
+  "configIndex": {
+    "path": "total-cache-reference-config.json",
+    "flatSource": "ConfigKeys.php:19-2783",
+    "flatCount": 527,
+    "statusCounts": {
+      "form-source": 430,
+      "internal": 22,
+      "runtime-reference": 74,
+      "schema-only": 1
+    },
+    "groupCounts": {
+      "cluster": 6,
+      "dbcache": 33,
+      "docroot_fix": 1,
+      "lazyload": 9,
+      "objectcache": 31,
+      "allcache": 3,
+      "pgcache": 83,
+      "stats": 8,
+      "minify": 100,
+      "cdn": 93,
+      "cdnfsd": 10,
+      "varnish": 4,
+      "browsercache": 109,
+      "mobile": 3,
+      "referrer": 3,
+      "common": 5,
+      "config": 2,
+      "widget": 4,
+      "timelimit": 11,
+      "extensions": 3,
+      "plugin": 2,
+      "jquerymigrate": 1,
+      "imageservice": 2,
+      "fragmentcache": 1
+    },
+    "settingsHelpTabGroups": {
+      "page_cache": "ConfigSettingsTabsKeys.php:12",
+      "minify": "ConfigSettingsTabsKeys.php:43",
+      "database_cache": "ConfigSettingsTabsKeys.php:72",
+      "object_cache": "ConfigSettingsTabsKeys.php:101",
+      "browser_cache": "ConfigSettingsTabsKeys.php:128",
+      "cdn": "ConfigSettingsTabsKeys.php:155"
+    },
+    "settingsHelpTabMeaning": "6 个栏目内的帮助和 Premium Support 标签，配置字段由页面模板、控件及保存处理器登记。",
+    "compoundSchema": [
+      "ConfigKeysSchema.php:123-163",
+      "ConfigKeysSchema.php:517-602",
+      "ConfigKeysSchema.php:684-706"
+    ],
+    "specialFields": {
+      "bunny": [
+        "cdn.bunnycdn.*",
+        "cdnfsd.bunnycdn.*"
+      ],
+      "deployment": [
+        "w3tc_dbcluster_config",
+        "W3TC_* 常量",
+        "服务器规则",
+        "WP drop-ins"
+      ],
+      "state": [
+        "ConfigState.php:200-223",
+        "ConfigState.php:259-295",
+        "ConfigStateNote.php:54-73"
+      ]
+    },
+    "keyNotation": "config 列的 * 匹配一个前缀，{a,b} 指同一层的两个字段，[] 指列表项。索引的 form-source 只表示源码有字段入口。"
+  },
+  "menuBoundary": {
+    "baseCount": 16,
+    "filterCount": 6,
+    "ordinaryCount": 19,
+    "conditionalCount": 3,
+    "accessSources": [
+      "Root_AdminMenu.php:158-206",
+      "Generic_Plugin_Admin.php:805-841"
+    ],
+    "notes": "Performance 为父菜单且复用 Dashboard slug。site-admin 指单站或网络管理，未强制统一配置的子站还可见覆盖项。隐藏路由单列。"
+  },
+  "menus": [
+    {
+      "slug": "w3tc_dashboard",
+      "label": "Dashboard",
+      "order": 100,
+      "visibility": "always",
+      "capability": "dashboard",
+      "sources": [
+        "Root_AdminMenu.php:44-49"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_feature_showcase",
+      "label": "Feature Showcase",
+      "order": 200,
+      "visibility": "site-admin",
+      "capability": "showcase",
+      "sources": [
+        "Root_AdminMenu.php:50-55"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_general",
+      "label": "General Settings",
+      "order": 300,
+      "visibility": "site-admin",
+      "capability": "configuration",
+      "sources": [
+        "Root_AdminMenu.php:56-61"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_pgcache",
+      "label": "Page Cache",
+      "order": 400,
+      "visibility": "site-admin",
+      "capability": "page-cache",
+      "sources": [
+        "Root_AdminMenu.php:62-67"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_extensions&extension=alwayscached&action=view",
+      "label": "Page Cache Queue",
+      "order": 450,
+      "visibility": "Pro 且 alwayscached 已启用",
+      "capability": "always-cached",
+      "sources": [
+        "Extension_AlwaysCached_Plugin_Admin.php:121-128"
+      ],
+      "status": "conditional",
+      "targetType": "extension-view"
+    },
+    {
+      "slug": "w3tc_minify",
+      "label": "Minify",
+      "order": 500,
+      "visibility": "site-admin",
+      "capability": "minify",
+      "sources": [
+        "Root_AdminMenu.php:68-73"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_dbcache",
+      "label": "Database Cache",
+      "order": 600,
+      "visibility": "site-admin",
+      "capability": "database-cache",
+      "sources": [
+        "Root_AdminMenu.php:74-79"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_objectcache",
+      "label": "Object Cache",
+      "order": 700,
+      "visibility": "site-admin",
+      "capability": "object-cache",
+      "sources": [
+        "Root_AdminMenu.php:80-85"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_browsercache",
+      "label": "Browser Cache",
+      "order": 800,
+      "visibility": "site-admin",
+      "capability": "browser-http",
+      "sources": [
+        "Root_AdminMenu.php:86-91"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_cachegroups",
+      "label": "Cache Groups",
+      "order": 900,
+      "visibility": "site-admin",
+      "capability": "cache-groups",
+      "sources": [
+        "Root_AdminMenu.php:92-97"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_cdn",
+      "label": "CDN",
+      "order": 1000,
+      "visibility": "site-admin",
+      "capability": "static-cdn",
+      "sources": [
+        "Root_AdminMenu.php:98-106"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_faq",
+      "label": "FAQ",
+      "order": 1100,
+      "visibility": "always，菜单脚本链接 W3TC 外部 FAQ",
+      "capability": "support-links",
+      "sources": [
+        "Root_AdminMenu.php:107-113",
+        "Generic_Plugin_Admin.php:783-790"
+      ],
+      "status": "ordinary",
+      "targetType": "external-link"
+    },
+    {
+      "slug": "w3tc_fragmentcache",
+      "label": "Fragment Cache",
+      "order": 1100,
+      "visibility": "Pro 且 fragmentcache 已启用",
+      "capability": "fragment-cache",
+      "sources": [
+        "Extension_FragmentCache_Plugin_Admin.php:138-147"
+      ],
+      "status": "conditional",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_support",
+      "label": "Support",
+      "order": 1200,
+      "visibility": "always",
+      "capability": "support-links",
+      "sources": [
+        "Root_AdminMenu.php:114-119"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_pagespeed",
+      "label": "Google PageSpeed",
+      "order": 1200,
+      "visibility": "always",
+      "capability": "pagespeed",
+      "sources": [
+        "Root_AdminMenu.php:120-125"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_userexperience",
+      "label": "User Experience",
+      "order": 1200,
+      "visibility": "site-admin",
+      "capability": "user-experience",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:40-47"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_monitoring",
+      "label": "Monitoring",
+      "order": 1200,
+      "visibility": "newrelic 扩展已启用且监控类型为 apm",
+      "capability": "new-relic",
+      "sources": [
+        "Extension_NewRelic_Plugin_Admin.php:66-76",
+        "Extension_NewRelic_Plugin_Admin.php:102-114"
+      ],
+      "status": "conditional",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_install",
+      "label": "Install",
+      "order": 1300,
+      "visibility": "site-admin",
+      "capability": "installation",
+      "sources": [
+        "Root_AdminMenu.php:126-131"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_setup_guide",
+      "label": "Setup Guide",
+      "order": 1400,
+      "visibility": "site-admin",
+      "capability": "setup-guide",
+      "sources": [
+        "Root_AdminMenu.php:132-137"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_about",
+      "label": "About",
+      "order": 1500,
+      "visibility": "always",
+      "capability": "support-links",
+      "sources": [
+        "Root_AdminMenu.php:138-143"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_extensions",
+      "label": "Extensions",
+      "order": 1900,
+      "visibility": "site-admin、manage_options",
+      "capability": "extension-registry",
+      "sources": [
+        "Extensions_Plugin_Admin.php:82-116"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    },
+    {
+      "slug": "w3tc_stats",
+      "label": "Statistics",
+      "order": 2250,
+      "visibility": "site-admin，免费页可见、图表受 Pro 与采集开关控制",
+      "capability": "statistics",
+      "sources": [
+        "UsageStatistics_Plugin_Admin.php:110-118",
+        "UsageStatistics_Page.php:43-54"
+      ],
+      "status": "ordinary",
+      "targetType": "admin-page"
+    }
+  ],
+  "uiReconciliation": {
+    "path": "total-cache-reference-ui.json",
+    "sameDirectPageSlugs": 18,
+    "observedFaqTarget": "https://api.w3-edge.com/v1/redirects/faq",
+    "samePublicExtensionSlugs": 11,
+    "observedNormalizedFieldKeys": 285,
+    "keysMissingFromSourceIndex": [],
+    "note": "默认单站后台已核对 Performance 菜单、FAQ、公开扩展与标准字段。条件集额外验证 Monitoring 与 Media 的 Image Converter。各家 CDN 选择器、设置状态及整站授权门槛均能定位到实机台账。",
+    "conditionalDirectPageSlugs": [
+      "w3tc_extension_page_imageservice",
+      "w3tc_monitoring"
+    ],
+    "staticCdnSelectorCount": 12,
+    "staticCdnDisabledOptions": [
+      "azuremi"
+    ],
+    "providerReview": {
+      "pointer": "#/providerReview",
+      "restorePointer": "#/providerReview/restore",
+      "fullSiteGatePointer": "#/providerReview/fsdGate",
+      "staticCdnSettingsCounts": {
+        "disabled-option": 1,
+        "observed": 11
+      },
+      "fullSiteCdnSettingsCounts": {
+        "pro-gated": 4
+      },
+      "deliveryStatus": "external-unverified"
+    }
+  },
+  "hiddenRoutes": [
+    {
+      "param": "w3tc_dbcluster_config",
+      "source": "Root_AdminMenu.php:220-225",
+      "capability": "database-replica-routing",
+      "uiGate": "General 内 Pro 区域，运行时还需配置文件与 DB drop-in。"
+    },
+    {
+      "param": "w3tc_extensions&extension=<slug>&action=view",
+      "source": "Extensions_Plugin_Admin.php:58",
+      "capability": "extension-registry",
+      "uiGate": "由扩展注册项解析 Settings 权限和活动状态。"
+    },
+    {
+      "param": "w3tc_general&view=purge_log&module={pagecache,dbcache,objectcache}",
+      "source": "Generic_Page_General.php:45-50",
+      "capability": "purge-log",
+      "uiGate": "General 的日志开关按 Pro 展示。免费实机打开页面缓存日志视图，观察到空列表与清除入口。"
+    }
+  ],
+  "extensions": [
+    {
+      "slug": "alwayscached",
+      "visibility": "public",
+      "capability": "always-cached",
+      "condition": "有效 Pro 许可，启用后扩展设置和队列入口才可达",
+      "sources": [
+        "Extension_AlwaysCached_Plugin_Admin.php:30-54",
+        "Extension_AlwaysCached_Plugin.php:415-418"
+      ]
+    },
+    {
+      "slug": "amp",
+      "visibility": "public",
+      "capability": "amp",
+      "condition": "可启用，运行时识别 AMP 查询参数或路径和插件约定",
+      "sources": [
+        "Extension_Amp_Plugin_Admin.php:24-43",
+        "Extension_Amp_Plugin.php:39-83"
+      ]
+    },
+    {
+      "slug": "cloudflare",
+      "visibility": "public",
+      "capability": "cloudflare",
+      "condition": "可启用，API 操作还需授权凭据与 zone，整站分发另需 Pro",
+      "sources": [
+        "Extension_CloudFlare_Plugin_Admin.php:40-93",
+        "Extension_CloudFlare_Plugin_Admin.php:103-153"
+      ]
+    },
+    {
+      "slug": "fragmentcache",
+      "visibility": "public",
+      "capability": "fragment-cache",
+      "condition": "有效 Pro 许可，启用后有独立菜单",
+      "sources": [
+        "Extension_FragmentCache_Plugin_Admin.php:31-60",
+        "Extension_FragmentCache_Plugin_Admin.php:138-147"
+      ]
+    },
+    {
+      "slug": "genesis.theme",
+      "visibility": "public",
+      "capability": "genesis",
+      "condition": "Genesis Framework ≥1.9 已启用且 Fragment Cache 已启用，运行时还检查 Pro",
+      "sources": [
+        "Extension_Genesis_Plugin_Admin.php:34-59",
+        "Extension_Genesis_Plugin.php:51-65"
+      ]
+    },
+    {
+      "slug": "imageservice",
+      "visibility": "public",
+      "capability": "image-converter",
+      "condition": "WebP 可用且受服务额度限制，AVIF 受 Pro 控制，自动转换调用计划作业",
+      "sources": [
+        "Extension_ImageService_Plugin_Admin.php:107-120",
+        "Extension_ImageService_Plugin_Admin.php:267",
+        "Extension_ImageService_Api.php:103-159"
+      ]
+    },
+    {
+      "slug": "maxcache",
+      "visibility": "public",
+      "capability": "cloudlinux-max-cache",
+      "condition": "需可用且兼容的 CloudLinux MAx Cache 模块、Web 服务器和页面缓存/规则配置",
+      "sources": [
+        "Extension_MaxCache_Plugin_Admin.php:47-74",
+        "Extension_MaxCache_Core.php:166-205",
+        "Extension_MaxCache_Core.php:601-624"
+      ]
+    },
+    {
+      "slug": "newrelic",
+      "visibility": "public",
+      "capability": "new-relic",
+      "condition": "可启用，浏览器和 APM 按不同凭据与运行时配置，部分 APM 分支依赖 PHP 扩展",
+      "sources": [
+        "Extension_NewRelic_Plugin_Admin.php:32-45",
+        "Extension_NewRelic_Plugin.php:46-97",
+        "Extension_NewRelic_Plugin.php:240-252"
+      ]
+    },
+    {
+      "slug": "swarmify",
+      "visibility": "public",
+      "capability": "swarmify",
+      "condition": "可启用，运行时需 Swarmify 客户侧标识和符合条件的 video 或 JW Player",
+      "sources": [
+        "Extension_Swarmify_Plugin_Admin.php:24-38",
+        "Extension_Swarmify_Plugin.php:87-121"
+      ]
+    },
+    {
+      "slug": "wordpress-seo",
+      "visibility": "public",
+      "capability": "yoast",
+      "condition": "需 Yoast SEO，启用与停用可改变 Sitemap 预热配置",
+      "sources": [
+        "Extension_WordPressSeo_Plugin_Admin.php:47-64",
+        "Extension_WordPressSeo_Plugin_Admin.php:157-190"
+      ]
+    },
+    {
+      "slug": "wpml",
+      "visibility": "public",
+      "capability": "multilingual",
+      "condition": "需 WPML 或 TranslatePress 加有效 Pro 许可",
+      "sources": [
+        "Extension_Wpml_Plugin_Admin.php:98-142",
+        "Extension_Wpml_Plugin.php:36-48"
+      ]
+    },
+    {
+      "slug": "user-experience-defer-scripts",
+      "visibility": "private",
+      "capability": "delay-scripts",
+      "condition": "User Experience 内部开关，运行时要求 Pro",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:62-67",
+        "UserExperience_DeferScripts_Extension.php:55-69"
+      ]
+    },
+    {
+      "slug": "user-experience-preload-requests",
+      "visibility": "private",
+      "capability": "preload-requests",
+      "condition": "User Experience 内部开关，运行时要求 Pro",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:68-72",
+        "UserExperience_Preload_Requests_Extension.php:41-55"
+      ]
+    },
+    {
+      "slug": "user-experience-remove-cssjs",
+      "visibility": "private",
+      "capability": "remove-assets",
+      "condition": "User Experience 内部开关，运行时要求 Pro",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:73-77",
+        "UserExperience_Remove_CssJs_Extension.php:55-69"
+      ]
+    },
+    {
+      "slug": "user-experience-emoji",
+      "visibility": "private",
+      "capability": "wordpress-emoji",
+      "condition": "User Experience 内部开关，移除 WordPress emoji 脚本",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:78-82",
+        "UserExperience_Emoji_Extension.php"
+      ]
+    },
+    {
+      "slug": "user-experience-oembed",
+      "visibility": "private",
+      "capability": "wordpress-oembed",
+      "condition": "User Experience 内部开关，移除 WordPress oEmbed 脚本",
+      "sources": [
+        "UserExperience_Plugin_Admin.php:83-87",
+        "UserExperience_OEmbed_Extension.php"
+      ]
+    }
+  ],
+  "cacheEngines": [
+    {
+      "id": "file",
+      "label": "Disk / Disk: Basic",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "可写缓存目录",
+      "netpressOwner": "plugin",
+      "acceptance": "磁盘缓存，验收路径隔离、锁、过期清理和进程重启",
+      "sources": [
+        "Cache.php:48-50",
+        "Util_Ui.php:1858-1861",
+        "inc/options/general.php:152-155"
+      ]
+    },
+    {
+      "id": "file_generic",
+      "label": "Disk: Enhanced",
+      "modules": [
+        "pgcache"
+      ],
+      "condition": "可写公共缓存目录和相应 Web 服务器规则，直接供页",
+      "netpressOwner": "deployment-adapter",
+      "acceptance": "按实际反代部署提供可选静态供页，验收命中时宿主未渲染，身份、CSP 与撤回立即生效",
+      "sources": [
+        "Cache.php:52-54",
+        "inc/options/general.php:156-159",
+        "PgCache_Environment.php"
+      ]
+    },
+    {
+      "id": "apc",
+      "label": "APC/APCu",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "PHP APC/APCu 扩展",
+      "netpressOwner": "php-boundary",
+      "acceptance": "映射本进程 .NET 内存缓存，验收进程隔离、重启自然冷缓存",
+      "sources": [
+        "Cache.php:36-42",
+        "Util_Ui.php:1862-1866"
+      ]
+    },
+    {
+      "id": "eaccelerator",
+      "label": "eAccelerator",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "PHP eAccelerator 扩展",
+      "netpressOwner": "php-boundary",
+      "acceptance": "映射本进程 .NET 内存缓存，注明缓存局部性",
+      "sources": [
+        "Cache.php:44-46",
+        "Util_Ui.php:1867-1871"
+      ]
+    },
+    {
+      "id": "xcache",
+      "label": "XCache",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "PHP XCache 扩展",
+      "netpressOwner": "php-boundary",
+      "acceptance": "映射本进程 .NET 内存缓存，注明缓存局部性",
+      "sources": [
+        "Cache.php:76-78",
+        "Util_Ui.php:1872-1876"
+      ]
+    },
+    {
+      "id": "wincache",
+      "label": "WinCache",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "PHP WinCache 扩展",
+      "netpressOwner": "php-boundary",
+      "acceptance": "映射本进程 .NET 内存缓存，注明 IIS 部署适配独立于缓存后端",
+      "sources": [
+        "Cache.php:72-74",
+        "Util_Ui.php:1877-1881"
+      ]
+    },
+    {
+      "id": "memcached",
+      "label": "Memcached / Memcache",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "Memcached 服务、PHP Memcached 或 Memcache 客户端，SASL/二进制及 AWS ElastiCache 自动发现视扩展而定",
+      "netpressOwner": "provider-adapter",
+      "acceptance": "用 .NET 客户端核对独立站点、发现和连接故障",
+      "sources": [
+        "Cache.php:56-62",
+        "inc/options/parts/memcached.php",
+        "inc/options/parts/memcached_extension.php"
+      ]
+    },
+    {
+      "id": "nginx_memcached",
+      "label": "Nginx + Memcached",
+      "modules": [
+        "pgcache"
+      ],
+      "condition": "Pro、PHP Memcached 客户端以及可部署 Nginx Memcached 规则",
+      "netpressOwner": "deployment-adapter",
+      "acceptance": "验收 Nginx 直接命中及宿主清理后重新回源，记录 Nginx 适用性",
+      "sources": [
+        "Cache.php:64-66",
+        "inc/options/general.php:185-189",
+        "Cache_Nginx_Memcached.php"
+      ]
+    },
+    {
+      "id": "redis",
+      "label": "Redis",
+      "modules": [
+        "pgcache",
+        "dbcache",
+        "objectcache",
+        "minify",
+        "fragmentcache"
+      ],
+      "condition": "Redis 服务、PHP Redis 客户端，可设地址、TLS、认证、DB、超时及重试",
+      "netpressOwner": "provider-adapter",
+      "acceptance": "用 .NET 客户端验收端口失效时回源、租户隔离和 TLS 校验",
+      "sources": [
+        "Cache.php:68-70",
+        "inc/options/parts/redis.php",
+        "inc/options/parts/redis_extension.php"
+      ]
+    }
+  ],
+  "minifierEngines": [
+    {
+      "format": "html",
+      "id": "html",
+      "condition": "内置 PHP Minify",
+      "acceptance": "在 .NET 中保持相同 HTML 输出语义，包含空白、注释和内联排除",
+      "sources": [
+        "inc/options/general.php:291-299"
+      ]
+    },
+    {
+      "format": "html",
+      "id": "htmltidy",
+      "condition": "PHP Tidy 扩展",
+      "acceptance": "可选清理适配，验收格式差异和失败回退",
+      "sources": [
+        "inc/options/general.php:295-298",
+        "inc/options/minify/htmltidy.php"
+      ]
+    },
+    {
+      "format": "js",
+      "id": "js",
+      "condition": "内置 JSMin",
+      "acceptance": "用 .NET 压缩器验收语法和依赖顺序",
+      "sources": [
+        "inc/options/general.php:308-315",
+        "inc/options/minify/js.php"
+      ]
+    },
+    {
+      "format": "js",
+      "id": "googleccjs",
+      "condition": "Google Closure Compiler Web Service",
+      "acceptance": "作为外部传输边界，获授权并确认服务仍可用时使用协议适配",
+      "sources": [
+        "inc/options/general.php:312",
+        "inc/options/minify/googleccjs2.php"
+      ]
+    },
+    {
+      "format": "js",
+      "id": "ccjs",
+      "condition": "Java 与本地 Closure Compiler",
+      "acceptance": "以受信运行环境或 .NET 等效能力映射，配置不可指定任意可执行命令",
+      "sources": [
+        "inc/options/general.php:313",
+        "inc/options/minify/ccjs.php"
+      ]
+    },
+    {
+      "format": "js",
+      "id": "jsminplus",
+      "condition": "Narcissus",
+      "acceptance": "解析及压缩行为由 .NET 压缩器映射，验收语法错误回退",
+      "sources": [
+        "inc/options/general.php:314"
+      ]
+    },
+    {
+      "format": "js",
+      "id": "yuijs",
+      "condition": "Java 与 YUI Compressor",
+      "acceptance": "以现代 .NET 支持映射压缩语义，记录 Java 依赖及其边界",
+      "sources": [
+        "inc/options/general.php:315",
+        "inc/options/minify/yuijs.php"
+      ]
+    },
+    {
+      "format": "css",
+      "id": "css",
+      "condition": "内置 Minify",
+      "acceptance": "用 .NET CSS 压缩器验收 URL、媒体属性和层叠顺序",
+      "sources": [
+        "inc/options/general.php:321-329",
+        "inc/options/minify/css.php"
+      ]
+    },
+    {
+      "format": "css",
+      "id": "csstidy",
+      "condition": "PHP CSS Tidy，模板检查 PHP 版本",
+      "acceptance": "映射 CSS Tidy 输出特性并保持有效 CSS 回退",
+      "sources": [
+        "inc/options/general.php:325-328",
+        "inc/options/minify/csstidy.php"
+      ]
+    },
+    {
+      "format": "css",
+      "id": "cssmin",
+      "condition": "YUI Compressor 的 PHP 实现",
+      "acceptance": "通过 .NET CSS 后端验证相应压缩语义",
+      "sources": [
+        "inc/options/general.php:329"
+      ]
+    },
+    {
+      "format": "css",
+      "id": "yuicss",
+      "condition": "Java 与 YUI Compressor",
+      "acceptance": "以现代 .NET 支持映射压缩语义，记录 Java 依赖及其边界",
+      "sources": [
+        "inc/options/general.php:330",
+        "inc/options/minify/yuicss2.php"
+      ]
+    }
+  ],
+  "staticCdn": [
+    {
+      "id": "cf2",
+      "provider": "Amazon CloudFront",
+      "condition": "AWS 凭据、分发与回源域名，PHP cURL",
+      "acceptance": "Amazon 分发路径及全量失效，验证只在显式请求时清理",
+      "sources": [
+        "inc/options/cdn/cf2.php",
+        "CdnEngine.php:46"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": true,
+      "mode": "mirror",
+      "passesRealtimePredicate": false,
+      "configNamespace": "cdn.cf2.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/1",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/0",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "bunnycdn",
+      "provider": "Bunny CDN",
+      "condition": "账号 API key 和 Pull Zone，静态模式与 Bunny 整站模式互斥",
+      "acceptance": "核对授权与撤销、自定义域名、URL/全清理动作及超时重试",
+      "sources": [
+        "Cdn_BunnyCdn_Page_View.php:19-20",
+        "Cdn_BunnyCdn_Popup.php:159",
+        "CdnEngine.php:38",
+        "Cdn_Plugin_Admin.php:60-79"
+      ],
+      "listedInIsEngine": false,
+      "canPurgeFiles": false,
+      "canPurgeAll": true,
+      "mode": "mirror",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.bunnycdn.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/2",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/1",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "mirror",
+      "provider": "Generic Mirror",
+      "condition": "可回源的镜像主机和 URL 配置",
+      "acceptance": "验证本源回退、路径、协议和文件分类，无供应商主动清理协议",
+      "sources": [
+        "inc/options/cdn/mirror.php",
+        "CdnEngine.php:58"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": false,
+      "canPurgeAll": false,
+      "mode": "mirror",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.mirror.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/3",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/2",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "rackspace_cdn",
+      "provider": "Rackspace CDN",
+      "condition": "服务账号、区域、Service ID/域名及建联",
+      "acceptance": "验证镜像域名映射和服务域名授权，单独确认外部服务实际可用性",
+      "sources": [
+        "Cdn_RackSpaceCdn_Page_View.php",
+        "CdnEngine.php:62"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": false,
+      "canPurgeAll": false,
+      "mode": "mirror",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.rackspace_cdn.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/4",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/3",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "cf",
+      "provider": "Amazon CloudFront Over S3",
+      "condition": "AWS S3 桶、区域、授权与 CloudFront 分发，PHP cURL",
+      "acceptance": "验证上传先于 URL 改写，删除及分发失效追踪",
+      "sources": [
+        "inc/options/cdn/cf.php",
+        "CdnEngine.php:42"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.cf.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/5",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/4",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "provider": "Amazon S3",
+      "condition": "AWS 桶、区域、授权、访问策略，PHP cURL",
+      "acceptance": "验收对象上传、删除和内容类型，错误凭据时继续使用源站",
+      "sources": [
+        "inc/options/cdn/s3.php",
+        "CdnEngine.php:70"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.s3.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/6",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/5",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "s3_compatible",
+      "provider": "Amazon S3 Compatible",
+      "condition": "自定义服务端点、桶和授权，PHP cURL",
+      "acceptance": "在本地兼容服务验证端点及寻址、上传删除和超时",
+      "sources": [
+        "inc/options/cdn/s3_compatible.php",
+        "CdnEngine.php:74",
+        "Cdn_Core.php:571-580"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.s3_compatible.",
+      "sharedConfigNamespace": "cdn.s3.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/7",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/6",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "google_drive",
+      "provider": "Google Drive",
+      "condition": "Google 应用 OAuth、授权及文件夹",
+      "acceptance": "核对上游路径和 OAuth 授权/刷新，确认可访问媒体 URL 才交付适配",
+      "sources": [
+        "Cdn_GoogleDrive_Page_View.php",
+        "CdnEngine.php:54"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": false,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.google_drive.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/8",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/7",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "azure",
+      "provider": "Microsoft Azure Storage",
+      "condition": "Azure Blob 容器、存储账户和账户密钥",
+      "acceptance": "验收对象上传、删除、域名和权限失败",
+      "sources": [
+        "inc/options/cdn/azure.php",
+        "CdnEngine.php:30"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.azure.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/9",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/8",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "azuremi",
+      "provider": "Microsoft Azure Storage (Managed Identity)",
+      "condition": "Azure App Service 环境标记、受托管身份及 RBAC 的 Blob 容器",
+      "acceptance": "验收托管身份令牌交换及权限，临时令牌不落设置库",
+      "sources": [
+        "inc/options/cdn/azuremi.php",
+        "Cdn_Plugin_Admin.php:154-158",
+        "CdnEngine.php:34"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.azuremi.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/10",
+          "status": "disabled-option"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/9",
+          "status": "disabled-option",
+          "scope": "本机运行条件使引擎下拉项禁用。"
+        }
+      }
+    },
+    {
+      "id": "rscf",
+      "provider": "Rackspace Cloud Files",
+      "condition": "账号、API 密钥、区域、容器，PHP cURL",
+      "acceptance": "验收 Cloud Files 对象及文件清理协议，单独确认真实账号可用性",
+      "sources": [
+        "Cdn_RackSpaceCloudFiles_Page_View.php",
+        "CdnEngine.php:66"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.rscf.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/11",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/10",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    },
+    {
+      "id": "ftp",
+      "provider": "Self-hosted / FTP Upload",
+      "condition": "目标服务器、路径与凭据，可选 FTP、FTPS 或 SFTP，PHP FTP/SSH2 支持按模式判断",
+      "acceptance": "按协议验收上传、覆盖、删除、远端路径约束和连接失败",
+      "sources": [
+        "inc/options/cdn/ftp.php",
+        "CdnEngine.php:50"
+      ],
+      "listedInIsEngine": true,
+      "canPurgeFiles": true,
+      "canPurgeAll": false,
+      "mode": "push",
+      "passesRealtimePredicate": true,
+      "configNamespace": "cdn.ftp.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "selector": {
+          "pointer": "#/pages/w3tc_general/fields/20/options/12",
+          "status": "selectable"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/staticCdn/11",
+          "status": "observed",
+          "scope": "本机保存并采集所选引擎的后台设置分支。"
+        }
+      }
+    }
+  ],
+  "staticCdnCapabilitySources": [
+    "Cdn_Util.php:23-41",
+    "Cdn_Util.php:57-78",
+    "Cdn_Util.php:89-164",
+    "CdnEngine.php:24-78"
+  ],
+  "staticCdnCapabilityNote": "passesRealtimePredicate 是源函数的布尔结果，各触发点还受 canPurgeFiles、服务商和启用配置约束。Bunny 虽不在 is_engine 列表，仍是注册工厂、界面和已保存测试支持的引擎。Bunny 的 URL 清理由专门操作处理。",
+  "fullSiteCdn": [
+    {
+      "id": "bunnycdn",
+      "provider": "Bunny CDN",
+      "condition": "有效 Pro 许可，Bunny 账号和整站 Pull Zone，和静态 Bunny 互斥",
+      "acceptance": "测试边缘规则、匿名 HTML 命中及 URL 和全量清理",
+      "sources": [
+        "Cdnfsd_BunnyCdn_Page_View.php:17-18",
+        "Cdnfsd_Core.php:57-64"
+      ],
+      "configNamespace": "cdnfsd.bunnycdn.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "gateControl": {
+          "pointer": "#/pages/w3tc_general/fields/21",
+          "status": "pro-gated"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/fullSiteCdn/0",
+          "status": "pro-gated",
+          "scope": "当前社区版记录整站 CDN 授权门槛，服务商配置及连接依赖正式授权。"
+        }
+      }
+    },
+    {
+      "id": "cloudfront",
+      "provider": "Amazon CloudFront",
+      "condition": "有效 Pro 许可，分发 ID 与授权",
+      "acceptance": "用匿名站点场景核对 HTML 命中及 AWS invalidation，验证回源的权限响应",
+      "sources": [
+        "Cdnfsd_Core.php:47-54",
+        "Cdnfsd_CloudFront_Page_View.php"
+      ],
+      "configNamespace": "cdnfsd.cloudfront.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "gateControl": {
+          "pointer": "#/pages/w3tc_general/fields/21",
+          "status": "pro-gated"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/fullSiteCdn/1",
+          "status": "pro-gated",
+          "scope": "当前社区版记录整站 CDN 授权门槛，服务商配置及连接依赖正式授权。"
+        }
+      }
+    },
+    {
+      "id": "cloudflare",
+      "provider": "Cloudflare",
+      "condition": "有效 Pro 许可，Cloudflare 扩展启用、授权、指定 zone、代理与边缘缓存策略",
+      "acceptance": "扩展适配器执行按 URL/全量清理，检查绕过登录及撤回后的副本",
+      "sources": [
+        "Cdnfsd_Core.php:33-35",
+        "Extension_CloudFlare_Plugin_Admin.php:321-354",
+        "Extension_CloudFlare_Cdn_Page_View.php"
+      ],
+      "configNamespace": "cloudflare.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "gateControl": {
+          "pointer": "#/pages/w3tc_general/fields/21",
+          "status": "pro-gated"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/fullSiteCdn/2",
+          "status": "pro-gated",
+          "scope": "当前社区版记录整站 CDN 授权门槛，服务商配置及连接依赖正式授权。"
+        }
+      }
+    },
+    {
+      "id": "transparentcdn",
+      "provider": "TransparentCDN",
+      "condition": "有效 Pro 许可、company ID 与客户端凭据",
+      "acceptance": "验收 API 授权、整站清理、超时跟踪及按策略回源",
+      "sources": [
+        "Cdnfsd_Core.php:37-44",
+        "Cdnfsd_TransparentCDN_Page_View.php"
+      ],
+      "configNamespace": "cdnfsd.transparentcdn.",
+      "netpressOwner": "provider-adapter",
+      "referenceEvidence": {
+        "uiPath": "total-cache-reference-ui.json",
+        "gateControl": {
+          "pointer": "#/pages/w3tc_general/fields/21",
+          "status": "pro-gated"
+        },
+        "deliveryStatus": "external-unverified",
+        "settings": {
+          "pointer": "#/providerReview/fullSiteCdn/3",
+          "status": "pro-gated",
+          "scope": "当前社区版记录整站 CDN 授权门槛，服务商配置及连接依赖正式授权。"
+        }
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "dashboard",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin",
+      "config": [],
+      "acceptance": "列出模块状态、缓存清理、PageSpeed、转换额度和扩展可用性。验证入口、权限、失败提示及各菜单与 CLI 共用操作",
+      "sources": [
+        "inc/options/dashboard.php",
+        "Generic_Plugin.php:478-567",
+        "Generic_AdminActions_Flush.php:38-268"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_dashboard",
+            "scope": "仪表盘清理入口与状态"
+          }
+        ],
+        "operations": [
+          {
+            "id": "flush-cold-warm",
+            "status": "observed",
+            "scope": "后台执行全量清理后观察匿名冷暖响应"
+          }
+        ],
+        "note": "清理和响应结果来自 Disk Basic 参考场景。"
+      }
+    },
+    {
+      "id": "showcase",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin",
+      "config": [],
+      "acceptance": "区分已具备能力、授权集成和环境依赖。验证条目只链接有实际能力的页面",
+      "sources": [
+        "FeatureShowcase_Plugin_Admin.php:206-545"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "免费和 Pro 功能卡片入口"
+          }
+        ],
+        "note": "卡片证明该发布版展示功能和跳转入口。"
+      }
+    },
+    {
+      "id": "configuration",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin",
+      "config": [
+        "*.configuration_overloaded",
+        "common.track_usage",
+        "common.trusted_proxies",
+        "common.force_master",
+        "plugin.license_key",
+        "plugin.type"
+      ],
+      "acceptance": "预览、停止预览、发布、导入预览、备份、重置默认值。写入校验权限和防伪，密钥及内部状态排除可迁移导出，失败保留现行配置",
+      "sources": [
+        "Generic_AdminActions_Config.php:48-220",
+        "Config.php:870-1048",
+        "ConfigKeysSchema.php:263-300",
+        "inc/options/general.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "配置预览与导入导出区域"
+          }
+        ],
+        "operations": [
+          {
+            "id": "export-import",
+            "status": "observed",
+            "scope": "导出配置、暂改一个布尔项、导入恢复"
+          },
+          {
+            "id": "preview-deploy",
+            "status": "observed",
+            "scope": "保存隔离的预览配置并发布，核对停用和现场恢复"
+          },
+          {
+            "id": "restore-defaults",
+            "status": "observed",
+            "scope": "用后台操作恢复默认模块配置"
+          }
+        ],
+        "cliHelp": [
+          "#/cli/runtime/helpSubcommands/option",
+          "#/cli/runtime/helpSubcommands/export",
+          "#/cli/runtime/helpSubcommands/import"
+        ],
+        "note": "导入导出、预览发布和恢复默认值均有独立操作记录。"
+      }
+    },
+    {
+      "id": "page-cache",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "pgcache.*"
+      ],
+      "acceptance": "匿名 GET/HEAD、首页/Feed/SSL/404、查询字符串、URI/文件/角色/用户代理/Cookie 排除、兼容与延迟初始化、别名和选定头部。验收命中、缓存键、主题变更、登录、预览、身份及 CSP",
+      "sources": [
+        "Root_Loader.php:52-54",
+        "inc/options/pgcache.php",
+        "PgCache_ContentGrabber.php",
+        "PgCache_Environment.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "页面缓存启用与后端选择"
+          },
+          {
+            "page": "w3tc_pgcache",
+            "scope": "详情页参数"
+          }
+        ],
+        "operations": [
+          {
+            "id": "enable-page-cache",
+            "status": "observed",
+            "scope": "保存 Disk Basic 配置"
+          },
+          {
+            "id": "flush-cold-warm",
+            "status": "observed",
+            "scope": "验证匿名请求首访、复访及磁盘缓存条目"
+          }
+        ],
+        "cliReadOnly": [
+          "#/cli/runtime/checks/5",
+          "#/cli/runtime/checks/6",
+          "#/cli/runtime/checks/7"
+        ],
+        "note": "Disk Basic 有运行证据，其他引擎条件见 cacheEngines。"
+      }
+    },
+    {
+      "id": "page-purge-prime",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "pgcache.purge.*",
+        "pgcache.prime.*",
+        "pgcache.wp_cron*",
+        "allcache.wp_cron*"
+      ],
+      "acceptance": "用 ContentHooks、CommentHooks、提交参与者及作业队列验收按文章、首页、归档、订阅和 Sitemap 标签失效、定时清除、预热及并发回填",
+      "sources": [
+        "inc/options/pgcache.php",
+        "PgCache_Plugin_Admin.php:313",
+        "PgCache_Plugin.php:126-230",
+        "CacheFlush.php:182-265",
+        "PgCache_Plugin_Admin.php:459-492"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_pgcache",
+            "scope": "清理策略与站点地图预热选项"
+          },
+          {
+            "page": "w3tc_dashboard",
+            "scope": "全量清理入口"
+          }
+        ],
+        "operations": [
+          {
+            "id": "content-invalidates-page-cache",
+            "status": "observed",
+            "scope": "编辑后文章与首页刷新"
+          },
+          {
+            "id": "flush-cold-warm",
+            "status": "observed",
+            "scope": "全量清理后重新生成"
+          },
+          {
+            "id": "purge-post",
+            "status": "observed",
+            "scope": "单篇缓存条目清理和匿名回填"
+          },
+          {
+            "id": "preload",
+            "status": "environment-limited",
+            "scope": "保存站点地图设置并发起 CLI 预热，回环站点地图未产生有效条目"
+          }
+        ],
+        "cliHelp": [
+          "#/cli/runtime/helpSubcommands/flush",
+          "#/cli/runtime/helpSubcommands/pgcache_cleanup",
+          "#/cli/runtime/helpSubcommands/pgcache_prime"
+        ],
+        "note": "回环站点地图虽返回 HTTP 200，上游仍拒绝回环主机。CLI 提示已触发，普通匿名请求随后写入有效缓存。清理和内容失效已实测，预热命中仍需可访问的公开站点地图。"
+      }
+    },
+    {
+      "id": "cache-groups",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "mobile.enabled",
+        "mobile.rgroups",
+        "referrer.enabled",
+        "referrer.rgroups",
+        "pgcache.cookiegroups.*"
+      ],
+      "acceptance": "设备与来源组验证顺序、主题、重定向和组内切分。Cookie 组验证存在和值匹配，各角色和租户互斥",
+      "sources": [
+        "CacheGroups_Plugin_Admin.php:30-83",
+        "CacheGroups_Plugin_Admin.php:84-307",
+        "CacheGroups_Plugin_Admin_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_cachegroups",
+            "scope": "设备、来源与 Cookie 分组"
+          }
+        ],
+        "operations": [
+          {
+            "id": "cache-groups",
+            "status": "observed",
+            "scope": "保存并删除合成 User-Agent 设备组，对照于普通请求及磁盘条目"
+          }
+        ],
+        "note": "本机验证覆盖设备组、普通请求及配置复原。来源组与 Cookie 组由界面和源码定位。"
+      }
+    },
+    {
+      "id": "rest-cache",
+      "referenceAccess": "Pro-cache-option",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "pgcache.rest"
+      ],
+      "acceptance": "仅对公开 REST GET/HEAD 处理授权可缓存端点，实测状态码和变更失效。禁用 REST 属宿主 API 策略，维持路由授权",
+      "sources": [
+        "inc/options/pgcache.php:609-640",
+        "Generic_Plugin.php:61-98",
+        "PgCache_Plugin.php:96-124"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_pgcache",
+            "scope": "REST API 单选项与缓存选项的 Pro 限制"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "免费界面显示保留原行为、缓存和禁用选项，运行核验需要授权及匿名 REST 路由。"
+      }
+    },
+    {
+      "id": "always-cached",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "alwayscached.*"
+      ],
+      "acceptance": "更新时旧版本可用与重新生成队列。手动处理/清队列、定时及排除，撤回私密立即失效，验证并发任务与重试",
+      "sources": [
+        "Extension_AlwaysCached_Plugin.php:83-105",
+        "Extension_AlwaysCached_Plugin.php:415-418",
+        "Extension_AlwaysCached_Page_View.php",
+        "Cli.php:615-660"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "公开扩展行及 Pro 依赖"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "cliHelp": [
+          "#/cli/runtime/helpSubcommands/alwayscached_clear",
+          "#/cli/runtime/helpSubcommands/alwayscached_process"
+        ],
+        "note": "实际队列菜单依赖扩展启用。CLI 帮助仅证明队列命令已注册。"
+      }
+    },
+    {
+      "id": "database-cache",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "dbcache.*"
+      ],
+      "acceptance": "按明确允许的只读查询和参数缓存，映射拒绝 SQL/表/路径/cookie/登录态与汇总的失效规则，实际统计 SQL 执行次数",
+      "sources": [
+        "inc/options/dbcache.php",
+        "DbCache_WpdbInjection_QueryCaching.php",
+        "Root_Loader.php:44-46"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "数据库模块开关与引擎"
+          },
+          {
+            "page": "w3tc_dbcache",
+            "scope": "拒绝条件和高级参数"
+          }
+        ],
+        "operations": [
+          {
+            "id": "toggle-dbcache",
+            "status": "observed",
+            "scope": "开关保存并复原"
+          },
+          {
+            "id": "variants-settings-stage",
+            "status": "observed",
+            "scope": "数据库磁盘界面变体"
+          },
+          {
+            "id": "variants-settings-restore",
+            "status": "observed",
+            "scope": "恢复默认界面采集条件"
+          }
+        ],
+        "note": "查询命中、SQL 执行次数按适配验收独立核对。"
+      }
+    },
+    {
+      "id": "database-replica-routing",
+      "referenceAccess": "Pro",
+      "netpressOwner": "host+deployment",
+      "config": [
+        "w3tc_dbcluster_config"
+      ],
+      "acceptance": "用强类型连接配置映射主库与副本、路由及回退，验证事务和写后读留在主库。PHP 配置文件编辑和注入只记参考边界",
+      "sources": [
+        "Root_AdminMenu.php:220-225",
+        "DbCache_Page.php:41-49",
+        "Util_Environment.php:185-200",
+        "inc/options/general.php:390-394",
+        "inc/options/enterprise/dbcluster-config.php",
+        "Generic_AdminActions_Config.php:243-284",
+        "Enterprise_Dbcache_WpdbInjection_Cluster.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "数据库高级设置所在页面"
+          }
+        ],
+        "requirements": [
+          "pro-license",
+          "replica-database"
+        ],
+        "note": "集群 Pro 页面入口和服务端调用保持源码证据，执行需要主库及副本。"
+      }
+    },
+    {
+      "id": "object-cache",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "objectcache.*"
+      ],
+      "acceptance": "复用 IObjectCache，验收按键/标签读写、全局及非持久组、后台绕过、临时对象回退与清理正确性",
+      "sources": [
+        "inc/options/objectcache.php",
+        "ObjectCache_Plugin.php",
+        "Root_Loader.php:48-50"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "对象缓存开关与引擎"
+          },
+          {
+            "page": "w3tc_objectcache",
+            "scope": "组和高级参数"
+          }
+        ],
+        "operations": [
+          {
+            "id": "toggle-objectcache",
+            "status": "observed",
+            "scope": "开关保存并复原"
+          },
+          {
+            "id": "variants-settings-stage",
+            "status": "observed",
+            "scope": "对象磁盘界面变体"
+          },
+          {
+            "id": "variants-settings-restore",
+            "status": "observed",
+            "scope": "恢复默认界面采集条件"
+          }
+        ],
+        "note": "后端命中和全局或非持久组行为按适配验收核对。"
+      }
+    },
+    {
+      "id": "fragment-cache",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "fragmentcache",
+        "fragmentcache.*"
+      ],
+      "acceptance": "Liquid、区块及内部调用的显式片段和组键，验收隔离、组清理、TTL、后端切换，以及带随机数的内容绕过",
+      "sources": [
+        "Extension_FragmentCache_Plugin_Admin.php:31-60",
+        "Extension_FragmentCache_GeneralPage_View.php",
+        "Extension_FragmentCache_Page_View.php",
+        "Extension_FragmentCache_Plugin.php:76-103"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "公开扩展行及 Pro 依赖"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "运行和专属菜单依赖 Pro 许可及扩展启用。"
+      }
+    },
+    {
+      "id": "browser-http",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "browsercache.*"
+      ],
+      "acceptance": "按 CSS/JS、HTML/XML、媒体分类验收过期、Cache-Control、Last-Modified、ETag/304、Gzip/Brotli、Vary、防查询参数选项、404 与版本标记",
+      "sources": [
+        "inc/options/browsercache.php",
+        "BrowserCache_Core.php",
+        "BrowserCache_Environment.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "浏览器缓存模块开关"
+          },
+          {
+            "page": "w3tc_browsercache",
+            "scope": "按资源类别的响应头设置"
+          }
+        ],
+        "operations": [
+          {
+            "id": "toggle-browsercache",
+            "status": "observed",
+            "scope": "开关保存并复原"
+          },
+          {
+            "id": "browser-cache-headers",
+            "status": "observed",
+            "scope": "记录匿名页面响应，样式 GET 和 HEAD 返回 200，条件 GET 返回 304"
+          }
+        ],
+        "note": "已验证夹具样式的缓存响应头及条件请求。其他服务器和资源类型按适配验收扩展。"
+      }
+    },
+    {
+      "id": "browser-security",
+      "referenceAccess": "free",
+      "netpressOwner": "host+deployment",
+      "config": [
+        "browsercache.security.*"
+      ],
+      "acceptance": "验证 HSTS、X-Frame-Options、X-Content-Type-Options、Referrer-Policy、CSP 的 enforce 与 report-only 及 Cookie 语义。HPKP、X-XSS-Protection、Feature-Policy 等标注旧浏览器头边界，使用宿主安全头与 Permissions-Policy 支持",
+      "sources": [
+        "BrowserCache_Page_View_SectionSecurity.php",
+        "BrowserCache_Environment_Apache.php",
+        "BrowserCache_Environment_Nginx.php",
+        "BrowserCache_Environment_LiteSpeed.php"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_browsercache",
+            "scope": "安全头字段和层级"
+          }
+        ],
+        "note": "CSP、HSTS 和旧安全头可从设置定位，各头部实际表现按服务器环境核验。"
+      }
+    },
+    {
+      "id": "minify",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "minify.*"
+      ],
+      "acceptance": "自动与手动模式，HTML/内联、CSS/JS 分组与顺序、注释/排除/嵌入、工作文件、错误通知。用主题验收内容、依赖顺序、原始资源回退与版本刷新",
+      "sources": [
+        "inc/options/general.php:282-331",
+        "inc/options/minify.php",
+        "Minify_Plugin.php",
+        "Minify_Core.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "自动或手动精简及引擎开关"
+          },
+          {
+            "page": "w3tc_minify",
+            "scope": "按 HTML、CSS 与 JS 的配置"
+          }
+        ],
+        "operations": [
+          {
+            "id": "toggle-minify",
+            "status": "observed",
+            "scope": "布尔开关保存并复原"
+          },
+          {
+            "id": "variants-settings-stage",
+            "status": "observed",
+            "scope": "手动精简界面变体"
+          },
+          {
+            "id": "variants-settings-restore",
+            "status": "observed",
+            "scope": "恢复默认界面采集条件"
+          }
+        ],
+        "note": "开关与产物行为各有验收。后端依赖和可用条件见 minifierEngines。"
+      }
+    },
+    {
+      "id": "critical-css",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "minify.css.embed"
+      ],
+      "acceptance": "验证供页时传递嵌入 CSS、激活和不可用回退以及 CSP。使用本地实现或独立授权服务",
+      "sources": [
+        "inc/options/minify/css.php:18-51",
+        "FeatureShowcase_Plugin_Admin.php:314-324",
+        "Minify_AutoCss.php:321-353"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_minify",
+            "scope": "消除阻塞的 Pro 控件"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "免费页记录升级入口和字段，异步或嵌入效果按授权场景核对。"
+      }
+    },
+    {
+      "id": "user-experience",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "lazyload.enabled",
+        "lazyload.threshold",
+        "lazyload.process_img",
+        "lazyload.process_background",
+        "lazyload.exclude",
+        "lazyload.embed_method",
+        "jquerymigrate.disabled"
+      ],
+      "acceptance": "图片及背景懒加载、嵌入位置、排除和阈值，验证图片首屏与禁用脚本情况下可见。jQuery Migrate 属主题资产兼容开关",
+      "sources": [
+        "Root_Loader.php:64-66",
+        "Root_Loader.php:119-120",
+        "UserExperience_LazyLoad_Page_View.php",
+        "UserExperience_LazyLoad_Plugin.php",
+        "UserExperience_Plugin_Jquery.php"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "用户体验开关"
+          },
+          {
+            "page": "w3tc_userexperience",
+            "scope": "图片、背景、排除和脚本位置"
+          },
+          {
+            "page": "w3tc_setup_guide",
+            "scope": "向导里的图片懒加载步骤"
+          }
+        ],
+        "note": "保存和页面图片实际行为按适配验收核对。"
+      }
+    },
+    {
+      "id": "lazy-maps",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "lazyload.googlemaps.*"
+      ],
+      "acceptance": "为真实地图嵌入实现可选懒加载，验收进入视口后加载与排除。Google Maps Easy、WP Google Maps、WP Google Map Plugin 为原版条件插件，按宿主可用嵌入映射",
+      "sources": [
+        "UserExperience_LazyLoad_Page_View.php:114-220"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_userexperience",
+            "scope": "三个 Google Maps 相关 WordPress 插件选项"
+          }
+        ],
+        "requirements": [
+          "pro-license",
+          "wordpress-plugin"
+        ],
+        "note": "控件和禁用状态可核对，地图延迟请求依赖对应插件和实际地图嵌入。"
+      }
+    },
+    {
+      "id": "delay-scripts",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "user-experience-defer-scripts.{timeout,includes}"
+      ],
+      "acceptance": "按选定脚本与超时调度，验收事件触发、超时回落和依赖/CSP",
+      "sources": [
+        "UserExperience_DeferScripts_Page_View.php:66-89",
+        "UserExperience_DeferScripts_Extension.php:55-73"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Pro 功能开关"
+          },
+          {
+            "page": "w3tc_userexperience",
+            "scope": "脚本延迟区段"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "免费界面记录配置入口及授权状态。"
+      }
+    },
+    {
+      "id": "preload-requests",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "user-experience-preload-requests.{dns-prefetch,preconnect,preload-css,preload-js,preload-fonts,preload-images,preload-videos,preload-audio,preload-documents}"
+      ],
+      "acceptance": "去重并生成正确的 rel、as、crossorigin，验收优先级与来源策略",
+      "sources": [
+        "UserExperience_Preload_Requests_Page_View.php:28-108",
+        "UserExperience_Preload_Requests_Extension.php:41-55"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Pro Preload Requests 控件"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "DNS 预取、预连接和各资源预加载字段由实际扩展配置或源码核对。"
+      }
+    },
+    {
+      "id": "remove-assets",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "user-experience-remove-cssjs.includes",
+        "user-experience-remove-cssjs-singles[].{url_pattern,action,includes,includes_content}"
+      ],
+      "acceptance": "验收首页与逐页 URL 匹配、排除/包含、片段内容及脚本依赖",
+      "sources": [
+        "UserExperience_Remove_CssJs_Page_View.php:63-279",
+        "UserExperience_Remove_CssJs_Extension.php:55-69"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_userexperience",
+            "scope": "首页和单页 CSS/JS 移除区段"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "免费页面提供配置结构，前台资源变化本批保持授权边界。"
+      }
+    },
+    {
+      "id": "wordpress-emoji",
+      "referenceAccess": "free",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "user-experience-emoji"
+      ],
+      "acceptance": "验证 NetPress 主题未引入多余的表情兼容资源，WordPress 核心 emoji hook 记适用边界",
+      "sources": [
+        "UserExperience_Emoji_Extension.php",
+        "UserExperience_Page_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Disable Emoji 控件"
+          }
+        ],
+        "note": "后台字段可核对，前台脚本移除属于独立场景。"
+      }
+    },
+    {
+      "id": "wordpress-oembed",
+      "referenceAccess": "free",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "user-experience-oembed"
+      ],
+      "acceptance": "映射到 NetPress 自有嵌入资产策略，验证开关与内容显示。WordPress 核心 oEmbed hook 记适用边界",
+      "sources": [
+        "UserExperience_OEmbed_Extension.php",
+        "UserExperience_Page_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Disable wp-embed script 控件"
+          }
+        ],
+        "note": "后台字段可核对，oEmbed 内容及脚本效果按 WP 资源运行层核验。"
+      }
+    },
+    {
+      "id": "image-converter",
+      "referenceAccess": "free-WebP+Pro-AVIF",
+      "netpressOwner": "plugin+provider",
+      "config": [
+        "extension.imageservice",
+        "imageservice.{compression,auto,visibility,webp,avif}"
+      ],
+      "acceptance": "本地编码适配覆盖单个/批量/自动、额度与状态、原文件回退、格式协商和还原。授权云可用时核对提交/下载和配额",
+      "sources": [
+        "ConfigKeys.php:2763-2772",
+        "Extension_ImageService_Api.php:103-209",
+        "Extension_ImageService_Plugin_Admin.php:1188-1189",
+        "Extension_ImageService_Plugin_Admin.php:1575-1589",
+        "Extension_ImageService_Plugin_Admin.php:526-540"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "图片转换控制"
+          },
+          {
+            "page": "w3tc_extensions",
+            "scope": "转换器扩展行"
+          },
+          {
+            "page": "w3tc_setup_guide",
+            "scope": "转换步骤"
+          },
+          {
+            "page": "w3tc_extension_page_imageservice",
+            "scope": "启用后的媒体菜单下设置页"
+          }
+        ],
+        "operations": [
+          {
+            "id": "imageservice-stage",
+            "status": "observed",
+            "scope": "切换扩展并确认设置入口"
+          },
+          {
+            "id": "imageservice-restore",
+            "status": "observed",
+            "scope": "恢复扩展启用状态"
+          }
+        ],
+        "requirements": [
+          "external-service",
+          "pro-license-for-avif"
+        ],
+        "note": "本地证据覆盖扩展入口和开关。转换服务、用量及 AVIF 依据相应服务与授权条件。"
+      }
+    },
+    {
+      "id": "static-cdn",
+      "referenceAccess": "free",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "cdn.*"
+      ],
+      "acceptance": "逐家验证首选域名、来源回退、规则匹配、上传/删除、队列、导入媒体、自定义文件及供应商声明的清理能力",
+      "sources": [
+        "Cdn_Plugin_Admin.php:92-175",
+        "inc/options/cdn.php",
+        "Cdn_Core.php",
+        "Cdn_Util.php:89-164"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "静态 CDN 开关与供应商枚举"
+          },
+          {
+            "page": "w3tc_cdn",
+            "scope": "公共分发配置"
+          }
+        ],
+        "requirements": [
+          "provider-account"
+        ],
+        "cliHelp": [
+          "#/cli/runtime/helpSubcommands/cdn_purge"
+        ],
+        "note": "供应商实际分发、上传和清理取决于有权限的凭据、域名或镜像源。",
+        "providerReview": "#/providerReview/staticCdn"
+      }
+    },
+    {
+      "id": "full-site-delivery",
+      "referenceAccess": "Pro",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "cdnfsd.*",
+        "cloudflare.pagecache"
+      ],
+      "acceptance": "逐家验收匿名 HTML 和 Feed 边缘命中、授权绕过、供应商清理权限/限流/超时，以及撤回后旧页作废",
+      "sources": [
+        "Cdnfsd_Plugin.php:39-55",
+        "Cdnfsd_Plugin_Admin.php:49-84",
+        "Cdnfsd_CacheFlush.php:35-65"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "整站 CDN 当前许可提示及入口"
+          },
+          {
+            "page": "w3tc_cdn",
+            "scope": "CDN 设置所在页面"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "功能卡片"
+          }
+        ],
+        "requirements": [
+          "pro-license",
+          "provider-account"
+        ],
+        "note": "边缘 HTML 命中、受保护请求回源与清理要求在已授权的 CDNFSD 账户验证。",
+        "providerReview": "#/providerReview/fullSiteCdn"
+      }
+    },
+    {
+      "id": "varnish",
+      "referenceAccess": "free",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "varnish.*"
+      ],
+      "acceptance": "需 Varnish/相应 URL 或批量规则与访问控制。验收主机和协议、精确 URL 及整站清理、失败日志和重试",
+      "sources": [
+        "Varnish_Plugin.php:22-89",
+        "Varnish_Flush.php:97-139",
+        "inc/options/general.php:615-655"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "反向代理、服务器及 Debug 字段"
+          }
+        ],
+        "requirements": [
+          "reverse-proxy"
+        ],
+        "note": "后台可以定位选项。清理执行要有 Varnish 实例和准入配置。"
+      }
+    },
+    {
+      "id": "sns",
+      "referenceAccess": "Pro-ui",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "cluster.messagebus.*"
+      ],
+      "acceptance": "Amazon SNS 授权主题及获准订阅回调。验证签名、来源、站点隔离、去重、回调异常和双节点清理",
+      "sources": [
+        "inc/options/general.php:675-728",
+        "CacheFlush.php:39-47",
+        "Enterprise_CacheFlush_MakeSnsEvent.php",
+        "Enterprise_SnsServer.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Message Bus 条件区段所在页面"
+          }
+        ],
+        "requirements": [
+          "pro-license",
+          "provider-account",
+          "multi-node"
+        ],
+        "note": "实际 SNS 回调、签名和多节点清理保留源码与授权条件。"
+      }
+    },
+    {
+      "id": "cloudflare",
+      "referenceAccess": "free-extension+Pro-FSD",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "cloudflare.*",
+        "extension.cloudflare.*"
+      ],
+      "acceptance": "分离授权/zone、统计与小部件、清理、前端脚本兼容和 FSD。验证最小权限、授权失败、受信代理及 IP 变更",
+      "sources": [
+        "Extension_CloudFlare_Plugin_Admin.php:103-153",
+        "Extension_CloudFlare_Plugin_Admin.php:198-247",
+        "Extension_CloudFlare_GeneralPage_View.php",
+        "Extension_CloudFlare_Page_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "Cloudflare 扩展行与设置入口状态"
+          },
+          {
+            "page": "w3tc_cdn",
+            "scope": "CDN 通用入口"
+          }
+        ],
+        "operations": [
+          {
+            "id": "extension-activate-deactivate",
+            "status": "observed",
+            "scope": "无账号时验证扩展启停"
+          },
+          {
+            "id": "cloudflare-stage",
+            "status": "observed",
+            "scope": "确认设置链接状态"
+          },
+          {
+            "id": "cloudflare-restore",
+            "status": "observed",
+            "scope": "恢复扩展启用状态"
+          }
+        ],
+        "requirements": [
+          "provider-account",
+          "pro-license-for-fsd"
+        ],
+        "note": "扩展启停属于本地操作。Cloudflare zone 连接、清理与整站分发取决于账户及 Pro 条件。"
+      }
+    },
+    {
+      "id": "new-relic",
+      "referenceAccess": "free-extension",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "newrelic.*"
+      ],
+      "acceptance": "用 New Relic 授权账户与 .NET APM/受控浏览器注入验收应用识别、监控类型、角色排除与授权失败。PHP agent 函数和 RUM 注入分支记平台边界",
+      "sources": [
+        "Extension_NewRelic_Plugin_Admin.php:66-114",
+        "Extension_NewRelic_Plugin.php:46-97",
+        "Extension_NewRelic_Page_View_Apm.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "New Relic 扩展行"
+          },
+          {
+            "page": "w3tc_monitoring",
+            "scope": "启用后实际显示的 Monitoring 页面"
+          }
+        ],
+        "operations": [
+          {
+            "id": "newrelic-stage",
+            "status": "observed",
+            "scope": "启用后确认设置入口"
+          },
+          {
+            "id": "newrelic-restore",
+            "status": "observed",
+            "scope": "恢复扩展启用状态"
+          }
+        ],
+        "requirements": [
+          "provider-account",
+          "php-agent"
+        ],
+        "note": "监控菜单取决于 APM 配置，遥测及 RUM 需要账户和对应 PHP 运行环境。"
+      }
+    },
+    {
+      "id": "swarmify",
+      "referenceAccess": "free-extension",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "swarmify.*"
+      ],
+      "acceptance": "授权账号和视频样例验收 HTML video、JW Player、登录排除、CSP 与原视频回退",
+      "sources": [
+        "Extension_Swarmify_Plugin.php:67-121",
+        "Extension_Swarmify_Page_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "Swarmify 扩展行及启用后的配置入口"
+          }
+        ],
+        "operations": [
+          {
+            "id": "swarmify-stage",
+            "status": "observed",
+            "scope": "启用后确认设置入口"
+          },
+          {
+            "id": "swarmify-restore",
+            "status": "observed",
+            "scope": "恢复扩展启用状态"
+          }
+        ],
+        "requirements": [
+          "provider-account",
+          "video-fixture"
+        ],
+        "note": "播放器转换、域名授权和媒体回源属于供应商场景。"
+      }
+    },
+    {
+      "id": "cloudlinux-max-cache",
+      "referenceAccess": "free-extension",
+      "netpressOwner": "deployment-adapter",
+      "config": [
+        "extension.maxcache.*"
+      ],
+      "acceptance": "Apache/Nginx 支持模块、模块标记、规则可写及兼容条件由具体主机决定。证明可用且可退出后验收卸载规则与回源，其他部署仅展示真实边界",
+      "sources": [
+        "Extension_MaxCache_Core.php:142-215",
+        "Extension_MaxCache_Core.php:601-624",
+        "Extension_MaxCache_Core.php:996-1010",
+        "Extension_MaxCache_Plugin_Admin.php:47-74"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "MAx Cache 扩展及条件信息"
+          }
+        ],
+        "requirements": [
+          "cloudlinux-module"
+        ],
+        "note": "真实供页依赖相应 Apache/Nginx 模块、配置与可写规则。"
+      }
+    },
+    {
+      "id": "amp",
+      "referenceAccess": "free-extension",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "amp.{url_type,url_postfix}"
+      ],
+      "acceptance": "按 AMP 路径/查询与普通页区分缓存，同时清理 AMP 版本，验证禁用不兼容的精简、懒加载和监控。本机无对应 AMP 输出时记录适用条件",
+      "sources": [
+        "Extension_Amp_Page_View.php",
+        "Extension_Amp_Plugin.php:67-157"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "AMP 扩展及入口"
+          }
+        ],
+        "requirements": [
+          "amp-endpoint"
+        ],
+        "note": "可核对扩展行。URL 与缓存映射依赖实际的 AMP 内容和插件约定。"
+      }
+    },
+    {
+      "id": "yoast",
+      "referenceAccess": "free-extension",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "pgcache.prime.enabled",
+        "pgcache.prime.sitemap"
+      ],
+      "acceptance": "映射 NetPress SEO/Sitemap 能力，用内容修改、Sitemap 更新及预热验收。Yoast/WP 钩子记平台边界",
+      "sources": [
+        "Extension_WordPressSeo_Plugin_Admin.php:157-190"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "Yoast SEO 扩展及依赖提示"
+          }
+        ],
+        "requirements": [
+          "wordpress-plugin"
+        ],
+        "note": "站点地图集成要求 Yoast 已激活，并有对应的 Sitemap 输出。"
+      }
+    },
+    {
+      "id": "genesis",
+      "referenceAccess": "Pro-dependency",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "genesis.theme.*"
+      ],
+      "acceptance": "将同类头部、模板、循环、导航、侧栏和页脚按 Liquid/区块片段验收，原版主题钩子记平台边界",
+      "sources": [
+        "Extension_Genesis_Page_View.php",
+        "Extension_Genesis_Plugin.php:51-65"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "Genesis 扩展及依赖提示"
+          }
+        ],
+        "requirements": [
+          "wordpress-theme",
+          "pro-license"
+        ],
+        "note": "需要 Genesis 与已经启用的 Fragment Cache，在对应主题中验证片段。"
+      }
+    },
+    {
+      "id": "multilingual",
+      "referenceAccess": "Pro",
+      "netpressOwner": "wordpress-boundary",
+      "config": [],
+      "acceptance": "映射 NetPress 语言分组，有多语言输出时验收路径、主机、Cookie 和语言变更失效。WPML/TranslatePress 专用钩子记平台边界",
+      "sources": [
+        "Extension_Wpml_Plugin_Admin.php:98-142",
+        "Extension_Wpml_Plugin.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "WPML 扩展及依赖提示"
+          }
+        ],
+        "requirements": [
+          "wordpress-plugin",
+          "pro-license"
+        ],
+        "note": "语言分组执行依赖 WPML 或 TranslatePress 以及 Pro。"
+      }
+    },
+    {
+      "id": "opcache",
+      "referenceAccess": "free",
+      "netpressOwner": "php-boundary",
+      "config": [],
+      "acceptance": "PHP OPcache/APC 扩展状态及清空，NetPress 只显示自身运行时诊断和可操作缓存，不暴露不存在的 Opcode 清理动作",
+      "sources": [
+        "SystemOpCache_Plugin_Admin.php:74-114"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Opcode Cache 状态及条件入口"
+          }
+        ],
+        "requirements": [
+          "php-opcache"
+        ],
+        "note": "实机界面用于查状态，清空操作依赖可用的 PHP opcode 扩展。"
+      }
+    },
+    {
+      "id": "pagespeed",
+      "referenceAccess": "free+external",
+      "netpressOwner": "provider-adapter",
+      "config": [
+        "widget.pagespeed.w3tc_pagespeed_key",
+        "widget.pagespeed.access_token"
+      ],
+      "acceptance": "使用获准的 Google PageSpeed API 账密验证桌面/移动结果、切换、缓存与配额/失败提示，令牌留凭据存储",
+      "sources": [
+        "PageSpeed_Api.php",
+        "PageSpeed_Page_View.php",
+        "PageSpeed_Widget.php",
+        "SetupGuide_Plugin_Admin.php:1908"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "PageSpeed 相关启用与账户区域"
+          },
+          {
+            "page": "w3tc_pagespeed",
+            "scope": "当前 PageSpeed 页面"
+          },
+          {
+            "page": "w3tc_setup_guide",
+            "scope": "向导结束提示"
+          }
+        ],
+        "requirements": [
+          "external-service",
+          "provider-account"
+        ],
+        "note": "报告、配额及桌面与移动评分在授权 API 上执行。"
+      }
+    },
+    {
+      "id": "statistics",
+      "referenceAccess": "Pro",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "stats.*"
+      ],
+      "acceptance": "显示页面/对象/查询/精简统计、窗口、访问日志和可用 CPU 数据，验证禁用无采集及时间窗/系统依赖",
+      "sources": [
+        "UsageStatistics_GeneralPage_View.php",
+        "UsageStatistics_Page.php:23-54",
+        "UsageStatistics_Plugin.php"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Statistics 设置入口"
+          },
+          {
+            "page": "w3tc_stats",
+            "scope": "免费状态页面"
+          }
+        ],
+        "requirements": [
+          "pro-license"
+        ],
+        "note": "缓存采集、图表和服务器日志统计依赖有效授权及统计配置。"
+      }
+    },
+    {
+      "id": "purge-log",
+      "referenceAccess": "free-view+Pro-settings",
+      "netpressOwner": "plugin",
+      "config": [
+        "pgcache.debug_purge",
+        "objectcache.debug_purge",
+        "dbcache.debug_purge"
+      ],
+      "acceptance": "验证清理原因、目标、命中源、轮替与清除。使用 NetPress 性能后台的日志权限和脱敏",
+      "sources": [
+        "FeatureShowcase_Plugin_Admin.php:374-383",
+        "Util_Debug.php:245",
+        "Generic_AdminActions_Default.php:305-325",
+        "Generic_Page_General.php:45-50",
+        "Generic_Page_PurgeLog.php:28-90",
+        "inc/options/general.php:1098-1137",
+        "Generic_Page_PurgeLog_View.php"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_general",
+            "scope": "Debug 下的 Pro 日志设置和实际日志视图"
+          },
+          {
+            "page": "w3tc_feature_showcase",
+            "scope": "Pro Purge Logs 功能卡片"
+          }
+        ],
+        "operations": [
+          {
+            "id": "purge-log-view",
+            "status": "observed",
+            "scope": "免费站点打开页面缓存日志视图，见空日志和清除入口"
+          }
+        ],
+        "requirements": [
+          "pro-license-for-log-options"
+        ],
+        "note": "免费视图和清除入口已有直接观察，日志配置开关由 Pro 控件承载。"
+      }
+    },
+    {
+      "id": "admin-audit",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin+host",
+      "config": [],
+      "acceptance": "使用平台审计记录配置、权限失败和操作结果，验证敏感字段无输出、失败与成功可区分",
+      "sources": [
+        "Util_Debug.php:104-149",
+        "Generic_AdminActions_Config.php:48-109",
+        "Generic_Plugin_Admin.php:331-395"
+      ],
+      "referenceEvidence": {
+        "level": "source-only",
+        "note": "后台审计和脱敏事件使用源码调用点定位。"
+      }
+    },
+    {
+      "id": "operation-limits",
+      "referenceAccess": "internal-runtime",
+      "netpressOwner": "plugin",
+      "config": [
+        "timelimit.*"
+      ],
+      "acceptance": "用可取消的任务和超时设置映射 CDN I/O、清理、计划任务和诊断。按操作验收已经产生的状态、取消以及重试",
+      "sources": [
+        "ConfigKeys.php:2673-2716",
+        "Support_AdminActions.php:139",
+        "Varnish_Flush.php:139"
+      ],
+      "referenceEvidence": {
+        "level": "source-only",
+        "note": "请求及作业时限来自配置描述符和实际调用处，作为内部运行边界。"
+      }
+    },
+    {
+      "id": "internal-state",
+      "referenceAccess": "internal-runtime",
+      "netpressOwner": "plugin+host",
+      "config": [
+        "common.tweeted",
+        "common.instance_id",
+        "config.check",
+        "pgcache.migrated.qsexempts",
+        "plugin.type"
+      ],
+      "acceptance": "将安装身份、诊断状态和迁移记录保留于相应宿主或插件存储。验收重复升级、站点身份隔离及备份对状态和许可凭据的过滤",
+      "sources": [
+        "ConfigKeys.php:592-596",
+        "ConfigKeys.php:2645-2653",
+        "ConfigKeys.php:2717-2721",
+        "ConfigKeys.php:2747-2758",
+        "ConfigState.php:259-295",
+        "ConfigCompiler.php:335"
+      ],
+      "referenceEvidence": {
+        "level": "source-only",
+        "note": "状态保存、安装标识和迁移由源码与配置索引核对。"
+      }
+    },
+    {
+      "id": "extension-registry",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin",
+      "config": [
+        "extensions.active",
+        "extensions.active_frontend",
+        "extensions.active_dropin"
+      ],
+      "acceptance": "管理启停与依赖解释，保留后台和公开请求的分离装配，停用后停止副作用。注册已知模块名并验证持久化",
+      "sources": [
+        "Extensions_Util.php:22-75",
+        "Extensions_Util.php:88-151",
+        "Extensions_Plugin_Admin.php:35-70",
+        "Root_Loader.php:183-217",
+        "Util_Extension.php:53-70"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_extensions",
+            "scope": "列表、状态筛选和扩展控制"
+          }
+        ],
+        "operations": [
+          {
+            "id": "extension-activate-deactivate",
+            "status": "observed",
+            "scope": "实际启停并核对行状态和设置入口"
+          }
+        ],
+        "note": "被授权条件及外部功能使用各自扩展行的证据。"
+      }
+    },
+    {
+      "id": "setup-guide",
+      "referenceAccess": "free",
+      "netpressOwner": "plugin",
+      "config": [
+        "pgcache.enabled",
+        "dbcache.enabled",
+        "objectcache.enabled",
+        "browsercache.enabled",
+        "lazyload.enabled",
+        "imageservice"
+      ],
+      "acceptance": "流程包含可选收集同意、页面/数据库/对象存储测速、浏览器缓存、图片懒加载和转换、后续 PageSpeed。验收跳过、失败、保存和继续",
+      "sources": [
+        "SetupGuide_Plugin_Admin.php:160-226",
+        "SetupGuide_Plugin_Admin.php:270-1035"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_setup_guide",
+            "scope": "首次激活及后续入口"
+          }
+        ],
+        "operations": [
+          {
+            "id": "skip-initial-guide",
+            "status": "observed",
+            "scope": "拒绝使用数据共享并跳过初始向导"
+          },
+          {
+            "id": "setup-guide",
+            "status": "observed",
+            "scope": "逐步访问流程并运行缓存测速"
+          }
+        ],
+        "note": "向导各步骤以实际记录的选项和结果为准。"
+      }
+    },
+    {
+      "id": "installation",
+      "referenceAccess": "free",
+      "netpressOwner": "host+deployment",
+      "config": [
+        "docroot_fix.enable",
+        "config.path"
+      ],
+      "acceptance": "检查部署/规则和宿主权限，回报修复或变更所需内容。WP drop-in、PHP 文档根修复、wp-config、WP Cron 等映射至宿主的中间件、网络和定时作业能力",
+      "sources": [
+        "inc/options/install.php",
+        "Root_AdminActivation.php",
+        "Cli.php:55-105"
+      ],
+      "referenceEvidence": {
+        "level": "operation-observed",
+        "ui": [
+          {
+            "page": "w3tc_install",
+            "scope": "安装与服务器说明"
+          }
+        ],
+        "operations": [
+          {
+            "id": "plugin-activation",
+            "status": "observed",
+            "scope": "从插件列表执行停用及重新激活"
+          }
+        ],
+        "cliHelp": [
+          "#/cli/runtime/helpSubcommands/fix_environment"
+        ],
+        "note": "当前站点通过 WordPress 激活证据核对，服务器写入及其他部署环境留作环境条件。"
+      }
+    },
+    {
+      "id": "wp-multisite",
+      "referenceAccess": "free",
+      "netpressOwner": "wordpress-boundary",
+      "config": [
+        "common.force_master",
+        "*.configuration_overloaded"
+      ],
+      "acceptance": "WordPress 网络管理员与子站继承只作参考。NetPress 用隔离的站点空间、管理员能力和同站节点覆盖，验证两个站点不共享键、配置与操作",
+      "sources": [
+        "Root_AdminMenu.php:181-206",
+        "ConfigCompiler.php:56-125",
+        "Generic_Plugin_Admin.php:805-841"
+      ],
+      "referenceEvidence": {
+        "level": "dependency-gated",
+        "requirements": [
+          "wordpress-multisite"
+        ],
+        "note": "当前参考站为单站。网络管理权限、主配置与子站继承来自源码。"
+      }
+    },
+    {
+      "id": "support-links",
+      "referenceAccess": "free+external",
+      "netpressOwner": "external-boundary",
+      "config": [
+        "common.track_usage",
+        "widget.latest.items",
+        "widget.latest_news.items"
+      ],
+      "acceptance": "提供 NetPress 帮助和明示授权后的服务入口，核对外部导航、同意和脱敏诊断。W3TC 论坛资讯、许可销售和提交付费 Support 属上游服务",
+      "sources": [
+        "Root_AdminMenu.php:107-143",
+        "inc/options/support.php",
+        "Support_AdminActions.php",
+        "Generic_Plugin_WidgetForum.php",
+        "Generic_Plugin_WidgetNews.php"
+      ],
+      "referenceEvidence": {
+        "level": "ui-observed",
+        "ui": [
+          {
+            "page": "w3tc_support",
+            "scope": "支持界面与表单"
+          },
+          {
+            "page": "w3tc_about",
+            "scope": "说明页"
+          }
+        ],
+        "note": "FAQ 外链目标见 uiReconciliation，支持提交、论坛和购买取决于外部服务。"
+      }
+    },
+    {
+      "id": "cli",
+      "referenceAccess": "free+conditional",
+      "netpressOwner": "plugin",
+      "config": [],
+      "acceptance": "三种上游别名核对同一命令行为。NetPress CLI 共享后台服务、权限语义、失败退出码及结构化输出",
+      "sources": [
+        "Cli.php:28-33",
+        "Cli.php:55-660"
+      ],
+      "referenceEvidence": {
+        "level": "cli-observed",
+        "cli": "#/cli/runtime",
+        "note": "本地通过 WP-CLI 只读核验实际命令注册、帮助参数、插件状态和页面缓存开关。"
+      }
+    }
+  ],
+  "cli": {
+    "aliases": [
+      "w3-total-cache",
+      "total-cache",
+      "w3tc"
+    ],
+    "commands": {
+      "fix_environment": "Cli.php:55",
+      "flush": "Cli.php:118",
+      "option": "Cli.php:260",
+      "import": "Cli.php:383",
+      "export": "Cli.php:447",
+      "querystring": "Cli.php:491",
+      "cdn_purge": "Cli.php:515",
+      "pgcache_cleanup": "Cli.php:551",
+      "pgcache_prime": "Cli.php:582",
+      "alwayscached_process": "Cli.php:615",
+      "alwayscached_clear": "Cli.php:643"
+    },
+    "condition": "需 WP-CLI。Always Cached 两个命令另需授权和扩展状态。",
+    "runtime": {
+      "wordpress": "7.1.3",
+      "w3TotalCache": "2.11.0",
+      "wpCli": "2.12.0",
+      "php": "8.5.12",
+      "site": "http://127.0.0.1:8097/",
+      "cliRelease": "https://github.com/wp-cli/wp-cli/releases/tag/v2.12.0",
+      "cliArchive": "https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar",
+      "cliArchiveSha512": "be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832",
+      "checks": [
+        {
+          "command": "wp --version",
+          "exitCode": 0,
+          "output": [
+            "WP-CLI 2.12.0"
+          ]
+        },
+        {
+          "command": "wp core version",
+          "exitCode": 0,
+          "output": [
+            "7.1.3"
+          ]
+        },
+        {
+          "command": "wp plugin get w3-total-cache --field=version --skip-plugins",
+          "exitCode": 0,
+          "output": [
+            "2.11.0"
+          ]
+        },
+        {
+          "command": "wp plugin get w3-total-cache --field=status --skip-plugins",
+          "exitCode": 0,
+          "output": [
+            "active"
+          ]
+        },
+        {
+          "command": "wp plugin is-active w3-total-cache --skip-plugins",
+          "exitCode": 0,
+          "output": []
+        },
+        {
+          "command": "wp w3-total-cache option get pgcache.enabled --type=boolean",
+          "exitCode": 0,
+          "output": [
+            "false"
+          ]
+        },
+        {
+          "command": "wp total-cache option get pgcache.enabled --type=bool",
+          "exitCode": 0,
+          "output": [
+            "false"
+          ]
+        },
+        {
+          "command": "wp w3tc option get pgcache.enabled --master --type=boolean",
+          "exitCode": 0,
+          "output": [
+            "false"
+          ]
+        }
+      ],
+      "helpAliases": {
+        "w3-total-cache": {
+          "command": "wp help w3-total-cache",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache <command>",
+          "subcommands": [
+            "alwayscached_clear",
+            "alwayscached_process",
+            "cdn_purge",
+            "export",
+            "fix_environment",
+            "flush",
+            "import",
+            "option",
+            "pgcache_cleanup",
+            "pgcache_prime",
+            "querystring"
+          ]
+        },
+        "total-cache": {
+          "command": "wp help total-cache",
+          "exitCode": 0,
+          "synopsis": "wp total-cache <command>",
+          "subcommands": [
+            "alwayscached_clear",
+            "alwayscached_process",
+            "cdn_purge",
+            "export",
+            "fix_environment",
+            "flush",
+            "import",
+            "option",
+            "pgcache_cleanup",
+            "pgcache_prime",
+            "querystring"
+          ]
+        },
+        "w3tc": {
+          "command": "wp help w3tc",
+          "exitCode": 0,
+          "synopsis": "wp w3tc <command>",
+          "subcommands": [
+            "alwayscached_clear",
+            "alwayscached_process",
+            "cdn_purge",
+            "export",
+            "fix_environment",
+            "flush",
+            "import",
+            "option",
+            "pgcache_cleanup",
+            "pgcache_prime",
+            "querystring"
+          ]
+        }
+      },
+      "helpSubcommands": {
+        "alwayscached_clear": {
+          "command": "wp help w3-total-cache alwayscached_clear",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache alwayscached_clear"
+        },
+        "alwayscached_process": {
+          "command": "wp help w3-total-cache alwayscached_process",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache alwayscached_process"
+        },
+        "cdn_purge": {
+          "command": "wp help w3-total-cache cdn_purge",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache cdn_purge"
+        },
+        "export": {
+          "command": "wp help w3-total-cache export",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache export <filename> [--mode=<mode>]"
+        },
+        "fix_environment": {
+          "command": "wp help w3-total-cache fix_environment",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache fix_environment [<server>]"
+        },
+        "flush": {
+          "command": "wp help w3-total-cache flush",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache flush <cache> [--post_id=<id>] [--permalink=<post-permalink>]"
+        },
+        "import": {
+          "command": "wp help w3-total-cache import",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache import <filename>"
+        },
+        "option": {
+          "command": "wp help w3-total-cache option",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache option <operation> <name> [<value>] [--state] [--master] [--type=<type>] [--delimiter=<delimiter>]"
+        },
+        "pgcache_cleanup": {
+          "command": "wp help w3-total-cache pgcache_cleanup",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache pgcache_cleanup"
+        },
+        "pgcache_prime": {
+          "command": "wp help w3-total-cache pgcache_prime",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache pgcache_prime [--start=<start>] [--limit=<limit>]"
+        },
+        "querystring": {
+          "command": "wp help w3-total-cache querystring",
+          "exitCode": 0,
+          "synopsis": "wp w3-total-cache querystring"
+        }
+      },
+      "safetyBoundary": "只保存帮助语法、版本、启用状态和页面缓存开关。SQL 与站点目录设只读约束。",
+      "runtimeWarnings": [
+        "PHP 8.5 对 WP-CLI 所带 PHP CLI Tools 的颜色渲染发出弃用提示。",
+        "PHP 8.5 对 WP-CLI 所带 react/promise 的旧 switch 语法发出弃用提示。"
+      ],
+      "evidencePath": "artifacts/total-cache/reference/source/wp-cli/read-only-verification.json",
+      "notes": [
+        {
+          "detail": "插件已激活的正式参考站上，向导写入前读取到 pgcache.enabled=false。帮助覆盖三别名与全部十一项子命令。实测只执行帮助、版本、状态和选定布尔配置查询。",
+          "sources": [
+            "Cli.php:28-33",
+            "Cli.php:260-306"
+          ]
+        },
+        {
+          "detail": "Always Cached 清空与处理命令均出现在帮助中，实际操作需有效 Pro 许可及已启用扩展。",
+          "sources": [
+            "Cli.php:615-652",
+            "Extension_AlwaysCached_Plugin.php:415-418"
+          ]
+        },
+        {
+          "detail": "option 的 get 和 set 共用命令。支持 :: 形状的复合键、state/master 与 boolean/bool/string/integer/int/array/json。delimiter 参数供写入数组时拆分输入。",
+          "sources": [
+            "Cli.php:221-244",
+            "Cli.php:260-312",
+            "Cli.php:343-344"
+          ]
+        },
+        {
+          "detail": "flush 支持 all、posts、post、database/db、minify 与 object，指定文章可用 post_id 或 permalink。CDN 和 Varnish 清理取决于已启用功能及供应商。cdn_purge 帮助显示命令名，源码处理传入的文件路径。预热从配置的 Sitemap 取得 URL。",
+          "sources": [
+            "Cli.php:89-104",
+            "Cli.php:118-201",
+            "Cli.php:515-543",
+            "Cli.php:582-607",
+            "PgCache_Plugin_Admin.php:343-355"
+          ]
+        }
+      ]
+    }
+  },
+  "confirmedBoundaries": [
+    {
+      "id": "legacy-cloudfront-fsd",
+      "scope": "legacy-migration",
+      "detail": "静态引擎旧值 cloudfront_fsd 和旧配置前缀在升级时转到整站 CloudFront。分发域名字段只见于迁移，当前整站入口配置分发 ID 和凭据。",
+      "sources": [
+        "ConfigCompiler.php:515-527",
+        "Cdnfsd_Core.php:47-54"
+      ]
+    },
+    {
+      "id": "legacy-feedburner",
+      "scope": "historical-comment",
+      "detail": "ConfigKeys 的 feedbuner 只在说明中，内置扩展名单无该 slug。",
+      "sources": [
+        "ConfigKeys.php:2822-2823",
+        "Util_Extension.php:53-70"
+      ]
+    },
+    {
+      "id": "legacy-cdn-reject-admins",
+      "scope": "schema-only",
+      "detail": "cdn.reject.admins 描述符无发布包主 PHP 的同名字面引用。静态索引单独标注，待发现具体调用再判定行为。",
+      "sources": [
+        "ConfigKeys.php:1769"
+      ]
+    },
+    {
+      "id": "bunny-storage-and-stream",
+      "scope": "internal-provider-fields",
+      "detail": "存储和流密钥字段供 Bunny 客户端参数传递。发布版选择器和工厂登记的是 Pull Zone 的静态与整站两种模式。",
+      "sources": [
+        "Cdn_Core.php:583-592",
+        "Cdn_BunnyCdn_Api.php:524-544",
+        "Cdn_Plugin_Admin.php:111-114",
+        "Cdnfsd_Plugin_Admin.php:61-63"
+      ]
+    },
+    {
+      "id": "php-execution-env",
+      "scope": "wp/php-runtime",
+      "detail": "advanced-cache.php、db.php、object-cache.php、WP Cron、PHP opcode 和服务器配置写入对应宿主生命周期、本地缓存及授权部署接口。",
+      "sources": [
+        "Root_Loader.php:38-121",
+        "Root_AdminActivation.php",
+        "SystemOpCache_Plugin_Admin.php"
+      ]
+    },
+    {
+      "id": "transport-and-lifecycle",
+      "scope": "external-runtime",
+      "detail": "真实账号、域名、服务是否仍接受原版协议和当前限额逐家留待联调。源码注册只能证明上游曾提供配置与执行路径。",
+      "sources": [
+        "Cdn_Plugin_Admin.php:92-175",
+        "Cdnfsd_Plugin_Admin.php:49-84",
+        "Extension_ImageService_Api.php:103-209"
+      ]
+    },
+    {
+      "id": "legacy-object-cache-purge-log-template",
+      "scope": "historical-template",
+      "detail": "发布包包含独立 Object Cache 日志模板，打包 PHP 未找到调用该文件的入口。实测入口和 General 调度统一使用 Generic_Page_PurgeLog 的视图。",
+      "sources": [
+        "ObjectCache_Page_View_PurgeLog.php",
+        "Generic_Page_General.php:45-50",
+        "Generic_Page_PurgeLog.php:85"
+      ]
+    }
+  ],
+  "referenceEvidenceCatalog": {
+    "uiPath": "total-cache-reference-ui.json",
+    "operationsPath": "total-cache-reference-operations.json",
+    "sourceField": "capabilities[].sources",
+    "levels": {
+      "operation-observed": "至少一个与该组相关的本地流程已观察，操作证据的 scope 明确覆盖范围。单组其他分支仍按各自证据。",
+      "cli-observed": "已在参考站执行实际 CLI 帮助或只读查询。",
+      "ui-observed": "已采集界面、控件、禁用状态或入口，功能行为依据具体操作证据。",
+      "dependency-gated": "运行需要特定许可、服务账号、插件或宿主。界面和本地启停可存在，运行结果仍受所列条件限制。",
+      "source-only": "使用本组 sources 定位配置描述符或运行逻辑。"
+    },
+    "levelCounts": {
+      "cli-observed": 1,
+      "dependency-gated": 25,
+      "operation-observed": 13,
+      "source-only": 3,
+      "ui-observed": 7
+    },
+    "operationStatusCounts": {
+      "environment-limited": 1,
+      "observed": 28
+    },
+    "coveredOperationIds": 29
+  },
+  "hostMenus": [
+    {
+      "slug": "w3tc_extension_page_imageservice",
+      "parentSlug": "upload.php",
+      "label": "Total Cache Image Converter",
+      "visibility": "扩展已启用，WordPress Media 子菜单由管理员注册",
+      "capability": "image-converter",
+      "sources": [
+        "Extension_ImageService_Plugin_Admin.php:526-540"
+      ]
+    }
+  ]
+}

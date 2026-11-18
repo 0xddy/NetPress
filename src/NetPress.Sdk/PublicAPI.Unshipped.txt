@@ -3729,3 +3729,19 @@ static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.A
 static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
 static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
 static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!
+NetPress.Caching.IPublicPageCachePolicy
+NetPress.Caching.IPublicPageCachePolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicPageCacheRule?>
+NetPress.Caching.PublicPageCacheRule
+NetPress.Caching.PublicPageCacheRule.<Clone>$() -> NetPress.Caching.PublicPageCacheRule!
+NetPress.Caching.PublicPageCacheRule.Deconstruct(out System.TimeSpan Lifetime, out string! Partition) -> void
+NetPress.Caching.PublicPageCacheRule.Equals(NetPress.Caching.PublicPageCacheRule? other) -> bool
+NetPress.Caching.PublicPageCacheRule.Lifetime.get -> System.TimeSpan
+NetPress.Caching.PublicPageCacheRule.Lifetime.init -> void
+NetPress.Caching.PublicPageCacheRule.Partition.get -> string!
+NetPress.Caching.PublicPageCacheRule.Partition.init -> void
+NetPress.Caching.PublicPageCacheRule.PublicPageCacheRule(System.TimeSpan Lifetime, string! Partition = "") -> void
+override NetPress.Caching.PublicPageCacheRule.Equals(object? obj) -> bool
+override NetPress.Caching.PublicPageCacheRule.GetHashCode() -> int
+override NetPress.Caching.PublicPageCacheRule.ToString() -> string!
+static NetPress.Caching.PublicPageCacheRule.operator !=(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool

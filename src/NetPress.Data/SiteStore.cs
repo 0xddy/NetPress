@@ -21,6 +21,9 @@ public sealed record SiteSnapshot
     /// <summary>是否已安装（有站点行）。</summary>
     public required bool IsInstalled { get; init; }
 
+    /// <summary>站点持久身份，供共享存储区分不同站点；安装前为空。</summary>
+    public Guid Uid { get; init; }
+
     /// <summary>站点名。</summary>
     public required string Name { get; init; }
 
@@ -51,6 +54,7 @@ public sealed record SiteSnapshot
         return new SiteSnapshot
         {
             IsInstalled = true,
+            Uid = site.Uid,
             Name = site.Name,
             LogoId = site.LogoId,
             IconId = site.IconId,

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.total-cache",
+  "name": "Total Cache",
+  "version": "0.0.0",
+  "description": "Public page caching and site performance settings.",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.767" },
+  "assembly": "NetPress.Plugins.TotalCache.dll",
+  "category": "tools"
+}
