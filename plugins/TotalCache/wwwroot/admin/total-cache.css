@@ -1,14 +1,20 @@
-.total-cache-admin {
+.total-cache-admin,
+.total-cache-panels {
   display: grid;
   gap: var(--npa-sp-4);
-  max-width: 56rem;
   min-width: 0;
+}
+
+.total-cache-admin {
+  max-width: 56rem;
 }
 
 .total-cache-admin [hidden],
 .total-cache-admin > :empty,
 .total-cache-admin .np-card__body > :empty,
-.total-cache-purge > :empty {
+.total-cache-admin .np-settings__control > .np-help:empty,
+.total-cache-admin .np-card__foot > :empty,
+.total-cache-panels:empty {
   display: none;
 }
 
@@ -38,8 +44,17 @@
   pointer-events: none;
 }
 
-.total-cache-admin .total-cache-lifetime {
+.total-cache-admin .np-settings__control > .total-cache-number {
   max-width: 12rem;
+}
+
+.total-cache-admin .np-settings__control > .np-select {
+  max-width: 100%;
+}
+
+.total-cache-preload > [aria-live] {
+  flex: 1 0 100%;
+  min-width: 0;
 }
 
 .total-cache-feedback {
@@ -53,8 +68,17 @@
 }
 
 @media (max-width: 600px) {
-  .total-cache-summary__row {
+  .total-cache-summary__row,
+  .total-cache-admin .np-settings__row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .total-cache-admin .np-settings__label {
+    padding: var(--npa-sp-2) 0 0;
+  }
+
+  .total-cache-admin .np-settings__control {
+    padding: var(--npa-sp-1) 0 var(--npa-sp-3);
   }
 
   .total-cache-purge {

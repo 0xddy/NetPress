@@ -21,6 +21,7 @@ public sealed class TotalCachePlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
         services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
+        SitemapPreload.ConfigureServices(services);
     }
 
     /// <inheritdoc />
@@ -50,15 +51,22 @@ public sealed class TotalCachePlugin : Plugin
         shell.Admin.Menu.AddChild(Id, Id + ":dashboard", "Performance dashboard", AdminPath, order: 0, capability: [Manage, Purge]);
         shell.Admin.Menu.AddChild(Id, Id + ":settings", "General settings", AdminPath + "/settings", order: 10, capability: Manage);
         shell.Api.Map("v1", TotalCacheApi.Map);
+        SitemapPreload.Register(shell.Jobs);
         shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>
         {
             var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext;
-            if (http?.Items[typeof(SitePagePolicy)] is string tag && http.Features.Get<IPageCacheFeature>() is { } page)
+            if (http?.Items[typeof(SitePagePolicy)] is PageCacheConfiguration config && http.Features.Get<IPageCacheFeature>() is { } page)
             {
-                if (resolved.Request.Route.Kind is RouteKind.FrontPage or RouteKind.Singular)
-                    page.AddTag(tag);
+                var kind = resolved.Request.Route.Kind;
+                if (kind is RouteKind.FrontPage or RouteKind.Singular
+                    || (config.CacheArchives && kind is RouteKind.Archive or RouteKind.TermArchive or RouteKind.AuthorArchive or RouteKind.DateArchive))
+                {
+                    page.AddTag(config.Tag);
+                }
                 else
+                {
                     page.Exclude();
+                }
             }
             return ValueTask.CompletedTask;
         }, id: "public-pages");

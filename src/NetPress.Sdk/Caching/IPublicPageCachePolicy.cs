@@ -5,7 +5,11 @@ namespace NetPress.Caching;
 /// <summary>匿名页面的缓存有效期与输出分区。同一站点的多个节点应对相同输入给出相同分区。</summary>
 /// <param name="Lifetime">允许共享正文的最长时间。非正值禁止本次共享。</param>
 /// <param name="Partition">同一路径存在不同公开输出时使用的稳定标识。</param>
-public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "");
+public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "")
+{
+    /// <summary>选择 Shell 中具名的 <c>IOutputCacheStore</c>。空值沿用默认存储。不同有效规则指定不同键时绕过缓存。</summary>
+    public string? StoreKey { get; init; }
+}
 
 /// <summary>为主题渲染选择可共享的匿名页面。宿主按服务注册顺序求值，合并分区并取最短有效期。</summary>
 public interface IPublicPageCachePolicy

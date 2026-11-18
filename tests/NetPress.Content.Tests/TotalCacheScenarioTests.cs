@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Data.Sqlite;
@@ -203,6 +204,55 @@ public sealed class TotalCacheScenarioTests
         static async Task EnableAsync(TestSite site, TestUsers users) => AssertSettings(
             await ApiClient.SendAsync(site, "PUT", Settings, new { enabled = true, lifetimeSeconds = 90 }, users.Admin, cancellationToken: Ct),
             enabled: true, lifetimeSeconds: 90);
+    }
+
+    [Fact]
+    public async Task 磁盘缓存跨Shell命中_清理和路径规则即时生效()
+    {
+        TypePluginSource.Entry[] plugins = [typeof(PostsPlugin), typeof(TotalCachePlugin), typeof(PageCacheProbePlugin)];
+        await using var factory = new SiteFactory();
+        var disk = Path.Combine(factory.Uploads, "page-output");
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Caching:Pages:DiskPath"] = disk,
+        }).Build();
+        await using var first = await factory.CreateAsync(plugins, null, null, null, true, Ct, configuration: configuration);
+        var users = await TestUsers.CreateAsync(first, Ct);
+        _ = await SeedAsync(first, "磁盘夹具");
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(first, "PUT", Settings,
+            new { enabled = true, lifetimeSeconds = 120, storage = "redis" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(first, "PUT", Settings,
+            new { enabled = true, lifetimeSeconds = 120, excludedPaths = new[] { "//invalid" } }, users.Admin, cancellationToken: Ct)).StatusCode);
+        await SetRulesAsync([]);
+
+        await using var sibling = new SiteFactory(new SqliteDatabaseProvider(), $"Data Source={first.DatabasePath}");
+        await using var second = await sibling.CreateAsync(plugins, null, null, null, true, Ct, configuration: configuration);
+        var miss = await first.SendAsync(Article, Ct);
+        Assert.Equal(StatusCodes.Status200OK, miss.StatusCode);
+        Assert.Single(Directory.EnumerateFiles(disk, "*.entry", SearchOption.AllDirectories));
+        Assert.Equal(RenderMarker(miss), RenderMarker(await second.SendAsync(Article, Ct)));
+        Assert.Equal(0, RenderCount(sibling));
+
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(first, "POST", Purge,
+            user: users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Empty(Directory.EnumerateFiles(disk, "*.entry", SearchOption.AllDirectories));
+        var regenerated = RenderMarker(await second.SendAsync(Article, Ct));
+        Assert.NotEqual(RenderMarker(miss), regenerated);
+        Assert.Equal(regenerated, RenderMarker(await first.SendAsync(Article, Ct)));
+
+        await SetRulesAsync([Article + "/*"]);
+        var excluded = RenderMarker(await second.SendAsync(Article, Ct));
+        Assert.NotEqual(excluded, RenderMarker(await second.SendAsync(Article, Ct)));
+        var home = RenderMarker(await second.SendAsync("/", Ct));
+        Assert.Equal(home, RenderMarker(await first.SendAsync("/", Ct)));
+
+        async Task SetRulesAsync(string[] excludedPaths)
+        {
+            var saved = await ApiClient.SendAsync(first, "PUT", Settings,
+                new { enabled = true, lifetimeSeconds = 120, storage = "disk", excludedPaths }, users.Admin, cancellationToken: Ct);
+            AssertSettings(saved, enabled: true, lifetimeSeconds: 120);
+            Assert.Equal("disk", ApiClient.Json(saved).GetProperty("storage").GetString());
+        }
     }
 
     private static async Task<Content> SeedAsync(TestSite site, string title)

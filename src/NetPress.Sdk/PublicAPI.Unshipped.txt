@@ -3745,3 +3745,5 @@ override NetPress.Caching.PublicPageCacheRule.GetHashCode() -> int
 override NetPress.Caching.PublicPageCacheRule.ToString() -> string!
 static NetPress.Caching.PublicPageCacheRule.operator !=(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
 static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+NetPress.Caching.PublicPageCacheRule.StoreKey.get -> string?
+NetPress.Caching.PublicPageCacheRule.StoreKey.init -> void

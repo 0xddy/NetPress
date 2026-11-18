@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using NetPress.Api;
+using NetPress.Jobs;
 using NetPress.Users;
 
 namespace NetPress.Plugins.TotalCache;
@@ -24,6 +25,8 @@ internal static class TotalCacheApi
             await settings.UpdateAsync(null, cancellationToken);
             return Results.NoContent();
         }).RequireCapability(TotalCachePlugin.Purge);
+        api.MapPost("/preload", StartPreloadAsync).RequireCapability(TotalCachePlugin.Manage);
+        api.MapGet("/preload/{id:long}", PreloadStatusAsync).RequireCapability(TotalCachePlugin.Manage);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, PageCacheSettingsStore settings, ICapabilityChecker capabilities)
@@ -39,8 +42,15 @@ internal static class TotalCacheApi
         {
             return Results.BadRequest();
         }
-        if (edit?.Enabled is null || edit.LifetimeSeconds is null or < 1 or > 86400)
+        if (edit?.Enabled is null || edit.LifetimeSeconds is null or < 1 or > 86400 || edit.PreloadBatchSize is < 1 or > 50
+            || (edit.Storage is { } storage && settings.Output(storage) is null)
+            || (edit.SitemapPath is { } sitemap && (!CachePathRules.IsSitePath(sitemap) || sitemap.Contains('*', StringComparison.Ordinal)))
+            || (edit.ExcludedPaths is { } paths && (paths.Length > 64 || paths.Any(static path => !CachePathRules.IsExclusion(path)))))
+        {
             return Results.BadRequest();
+        }
+        if (edit.ExcludedPaths is { } rules)
+            edit.ExcludedPaths = rules.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var updated = await settings.UpdateAsync(edit, http.RequestAborted);
         return await ViewAsync(http, settings, capabilities, updated);
     }
@@ -53,6 +63,26 @@ internal static class TotalCacheApi
         if (!canConfigure && !canPurge)
             return CapabilityEndpointExtensions.Forbidden([]);
         configuration ??= await settings.ReadAsync(http.RequestAborted);
-        return Results.Json(new PageCacheView(configuration.Enabled, configuration.LifetimeSeconds, canConfigure, canPurge), TotalCacheJson.Default.PageCacheView);
+        var available = SitemapPreloadAddress.Resolve(http.RequestServices) is not null;
+        return Results.Json(new PageCacheView(configuration.Enabled, configuration.LifetimeSeconds, canConfigure, canPurge,
+            configuration.Storage, settings.AvailableStorage(), configuration.CacheArchives, configuration.ExcludedPaths,
+            configuration.PreloadEnabled, configuration.SitemapPath, configuration.PreloadBatchSize, available), TotalCacheJson.Default.PageCacheView);
+    }
+
+    private static async Task<IResult> StartPreloadAsync(HttpContext http, PageCacheSettingsStore settings, IJobQueue queue)
+    {
+        var config = await settings.ReadAsync(http.RequestAborted);
+        if (!config.Enabled || settings.Output(config.Storage) is null || SitemapPreloadAddress.Resolve(http.RequestServices) is null)
+            return Results.Conflict();
+        var job = await SitemapPreload.EnqueueAsync(queue, config, http.RequestAborted);
+        return Results.Json(new PreloadJobView(job.Id, job.Status), TotalCacheJson.Default.PreloadJobView, statusCode: StatusCodes.Status202Accepted);
+    }
+
+    private static async Task<IResult> PreloadStatusAsync(long id, IJobQueue queue, CancellationToken cancellationToken)
+    {
+        var job = await queue.GetAsync(id, cancellationToken);
+        return job is { PluginId: TotalCachePlugin.Id, Type: SitemapPreload.DiscoverJob or SitemapPreload.BatchJob }
+            ? Results.Json(new PreloadJobView(job.Id, job.Status), TotalCacheJson.Default.PreloadJobView)
+            : Results.NotFound();
     }
 }

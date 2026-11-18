@@ -32,6 +32,14 @@ public static class ServiceCollectionExtensions
     /// <param name="configuration">配置；给出时绑定 <c>Themes</c> 与 <c>NetPress:Site</c> 两节。</param>
     /// <returns>同一个服务集合。</returns>
     public static IServiceCollection AddNetPressTheming(this IServiceCollection services, IConfiguration? configuration = null)
+        => AddNetPressTheming(services, configuration, null);
+
+    /// <summary>注册主题子系统，以宿主数据目录为磁盘输出缓存的默认根。</summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="configuration">宿主配置。</param>
+    /// <param name="dataDirectory">宿主已经解析的数据目录。</param>
+    /// <returns>同一个服务集合。</returns>
+    public static IServiceCollection AddNetPressTheming(this IServiceCollection services, IConfiguration? configuration, string? dataDirectory)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<ThemingOptions>();
@@ -45,11 +53,7 @@ public static class ServiceCollectionExtensions
         var paths = configuration?.GetValue<bool>("Caching:Pages:Enabled") == true
             ? configuration.GetSection("Caching:Pages:Paths").Get<string[]>() : null;
         services.AddSingleton<IShellPipelineContributor>(new PublicPageCachePipeline(paths ?? []));
-        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
-        {
-            shell.AddSingleton<PublicPageCacheState>();
-            shell.AddOutputCache(static options => options.SizeLimit = 32 * 1024 * 1024);
-        }));
+        PageOutputStores.Register(services, configuration, dataDirectory);
         services.AddSingleton<ThemeDirectory>();
         services.AddSingleton<IShellServiceContributor>(static sp => new DelegateShellServiceContributor((shell, context) =>
         {

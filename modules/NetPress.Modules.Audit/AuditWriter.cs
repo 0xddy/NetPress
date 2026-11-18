@@ -409,6 +409,13 @@ internal static class AuditWriter
 
             var plugins = e.Descriptor.Plugins.Select(static p => p.Id).ToArray();
             var previous = await documents.GetAsync(AuditShellSnapshot.Collection, AuditShellSnapshot.Key, context.CancellationToken);
+            // 同一描述可因查询命令或节点重启重新激活，保持相同的快照无需写入。
+            if (previous is not null && previous.Version == e.Descriptor.Version && previous.Theme == e.Descriptor.Theme
+                && previous.Plugins.SequenceEqual(plugins, StringComparer.Ordinal))
+            {
+                return;
+            }
+
             await documents.SaveAsync(
                 AuditShellSnapshot.Collection,
                 AuditShellSnapshot.Key,

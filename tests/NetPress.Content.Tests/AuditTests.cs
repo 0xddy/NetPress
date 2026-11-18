@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Audit;
+using NetPress.Data;
 using NetPress.Modules.Audit;
 using NetPress.Modules.Posts;
 using NetPress.Modules.Seo;
@@ -28,6 +29,14 @@ public sealed class AuditTests
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(AuditPlugin)], cancellationToken: Ct);
         var users = await TestUsers.CreateAsync(site, Ct);
         var adminId = users.Admin.GetUserId()!.Value;
+
+        // 同一描述再次激活会读取审计快照，已有公开页面的版本应保持不变。
+        var originalShell = site.Shell;
+        var version = await originalShell.Services.GetRequiredKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider)).ReadAsync(Ct);
+        var reloaded = await site.ShellHost.ReloadAsync(originalShell.Descriptor, Ct);
+        Assert.True(reloaded.Succeeded, reloaded.Error?.Message);
+        Assert.NotSame(originalShell, site.Shell);
+        Assert.Equal(version, await site.Shell.Services.GetRequiredKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider)).ReadAsync(Ct));
 
         // 建用户是在作用域里直接调 IUserDirectory 的，没有 HTTP 身份，所以记成系统
         var seeded = await QueryAsync(site, new AuditQuery { ObjectType = AuditObjectTypes.User, Action = AuditActions.Create });

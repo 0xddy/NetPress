@@ -16,6 +16,7 @@
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="Fluid.Core" />
     <PackageReference Include="Fluid.ViewEngine" />
+    <PackageReference Include="Microsoft.AspNetCore.OutputCaching.StackExchangeRedis" />
   </ItemGroup>
 
   <!-- 核心兜底模板：任何主题缺了什么都不会白屏 -->

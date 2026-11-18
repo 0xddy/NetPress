@@ -6,6 +6,10 @@ const dashboardUrl = "/admin/total-cache";
 const settingsUrl = `${dashboardUrl}/settings`;
 const minLifetime = 1;
 const maxLifetime = 86400;
+const maxExclusionCount = 64;
+const maxExclusionLength = 200;
+const maxSitemapLength = 1024;
+const maxBatchSize = 50;
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -39,12 +43,12 @@ function feedback(host, message, tone, detail, action) {
   host.replaceChildren(alert);
 }
 
-function failure(host, message, error, retry) {
+function failure(host, message, error, action, explanation) {
   const denied = error.status === 401 || error.status === 403;
-  const detail = denied
+  const detail = explanation ?? (denied
     ? t("You do not have permission or your session has expired.")
-    : error.status === 0 ? error.message : undefined;
-  feedback(host, message, "danger", detail, retry);
+    : error.status === 0 ? error.message : undefined);
+  feedback(host, message, "danger", detail, action);
 }
 
 function duration(value, format) {
@@ -57,7 +61,11 @@ function settingsRow(label, control, description, labelled = control) {
   caption.htmlFor = labelled.id;
   const body = node("div", "np-settings__control");
   body.append(control);
-  if (description) body.append(description);
+  if (description) {
+    description.id = `${labelled.id}-help`;
+    labelled.setAttribute("aria-describedby", description.id);
+    body.append(description);
+  }
   row.append(caption, body);
   return row;
 }
@@ -68,13 +76,66 @@ function summaryRow(label, value) {
   return row;
 }
 
+function field(tag, name, id, className) {
+  const control = node(tag, className);
+  control.id = `total-cache-${id}`;
+  control.name = name;
+  return control;
+}
+
+function switchRow(label, control, description) {
+  control.type = "checkbox";
+  control.setAttribute("role", "switch");
+  const wrap = node("label", "np-switch");
+  const track = node("span", "np-switch__track");
+  track.setAttribute("aria-hidden", "true");
+  wrap.append(control, track);
+  return settingsRow(label, wrap, description, control);
+}
+
+function numberField(name, id, min, max) {
+  const control = field("input", name, id, "np-input total-cache-number");
+  control.type = "number";
+  control.min = String(min);
+  control.max = String(max);
+  control.step = "1";
+  control.required = true;
+  return control;
+}
+
+function inRange(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function isSitePath(path) {
+  return path.startsWith("/") && !path.includes("//") && !/[?#\\%*]|\p{Cc}/u.test(path) &&
+    !path.split("/").some((part) => part === "." || part === "..");
+}
+
+function isExclusion(rule) {
+  return rule.length <= maxExclusionLength && isSitePath(rule.endsWith("/*") ? rule.slice(0, -1) : rule);
+}
+
 function assertSettings(settings) {
   if (!settings || typeof settings.enabled !== "boolean" || typeof settings.canConfigure !== "boolean" ||
-      typeof settings.canPurge !== "boolean" || !Number.isInteger(settings.lifetimeSeconds) ||
-      settings.lifetimeSeconds < minLifetime || settings.lifetimeSeconds > maxLifetime) {
+      typeof settings.canPurge !== "boolean" || !inRange(settings.lifetimeSeconds, minLifetime, maxLifetime) ||
+      typeof settings.storage !== "string" || !Array.isArray(settings.availableStorage) ||
+      typeof settings.cacheArchives !== "boolean" || !Array.isArray(settings.excludedPaths) ||
+      typeof settings.preloadEnabled !== "boolean" || typeof settings.sitemapPath !== "string" ||
+      !inRange(settings.preloadBatchSize, 1, maxBatchSize) || typeof settings.preloadAvailable !== "boolean") {
     throw new ApiError(t("The server returned invalid page cache settings."), 0);
   }
   return settings;
+}
+
+function preloadStates() {
+  return {
+    pending: t("Sitemap discovery has been queued."),
+    running: t("Sitemap discovery is running."),
+    succeeded: t("Sitemap discovery finished. The job queue handles page warming in separate batches."),
+    failed: t("Sitemap discovery failed and is waiting for a retry."),
+    dead: t("Sitemap discovery failed after all retry attempts."),
+  };
 }
 
 export default function mount(el, ctx) {
@@ -97,17 +158,35 @@ export default function mount(el, ctx) {
   el.append(host);
   let loading = false;
 
+  async function fetchMutation(input, options) {
+    const response = await fetch(input, options);
+    if (response.status === 403) {
+      const problem = await response.clone().json().catch(() => null);
+      if (problem?.code === "Comment.MissingOrInvalidAntiForgeryToken") {
+        throw new ApiError(t("The security token is invalid or has expired. Reload the page and try again."), 0);
+      }
+    }
+    return response;
+  }
+
   function request(path, method = "GET", body) {
     if (!api) throw new ApiError(t("The page cache API is unavailable."), 0);
     if (method !== "GET" && (!ctx.csrf?.header || !ctx.csrf.token)) {
       throw new ApiError(t("The security token is missing. Reload the page and try again."), 0);
     }
-    return apiFetch(ctx, api + path, { method, body, signal });
+    return apiFetch(ctx, api + path, { method, body, signal, fetcher: method === "GET" ? undefined : fetchMutation });
   }
 
   function render(initial) {
     let settings = initial;
     let pending = null;
+    let discovery = null;
+    const discoveryStates = preloadStates();
+    const storageLabels = new Map([
+      ["memory", t("In-process memory")],
+      ["disk", t("Disk")],
+      ["redis", t("Redis")],
+    ]);
 
     const card = node("section", "np-card");
     const head = node("div", "np-card__head");
@@ -116,38 +195,44 @@ export default function mount(el, ctx) {
     head.append(node("h2", "np-card__title", t("Page Cache")), cacheState);
     const cardBody = node("div", "np-card__body");
 
-    const storage = node("dd", "", t("In-process memory"));
+    const storageSummary = node("dd");
     const lifetimeSummary = node("dd");
     const summary = node("dl", "total-cache-summary");
-    const lifetimeRow = summaryRow(t("Cache lifetime"), lifetimeSummary);
-    summary.append(summaryRow(t("Storage"), storage), lifetimeRow);
+    summary.append(summaryRow(t("Storage"), storageSummary), summaryRow(t("Cache lifetime"), lifetimeSummary));
     cardBody.append(summary);
 
     const form = node("form");
     form.noValidate = true;
     const fields = node("fieldset", "np-fieldset np-settings");
-    const enabled = node("input");
-    enabled.id = "total-cache-enabled";
-    enabled.type = "checkbox";
-    enabled.name = "enabled";
-    enabled.setAttribute("role", "switch");
-    const switchWrap = node("label", "np-switch");
-    const track = node("span", "np-switch__track");
-    track.setAttribute("aria-hidden", "true");
-    switchWrap.append(enabled, track);
-    const enabledRow = settingsRow(t("Enable page cache"), switchWrap, null, enabled);
-    const lifetime = node("input", "np-input total-cache-lifetime");
-    lifetime.id = "total-cache-lifetime";
-    lifetime.name = "lifetimeSeconds";
-    lifetime.type = "number";
-    lifetime.min = String(minLifetime);
-    lifetime.max = String(maxLifetime);
-    lifetime.step = "1";
-    lifetime.required = true;
-    const range = node("p", "np-help", t("Enter a whole number from 1 to 86,400 seconds."));
-    range.id = "total-cache-lifetime-help";
-    lifetime.setAttribute("aria-describedby", range.id);
-    fields.append(enabledRow, settingsRow(t("Cache lifetime (seconds)"), lifetime, range));
+    const enabled = field("input", "enabled", "enabled");
+    const storage = field("select", "storage", "storage", "np-select");
+    const storageHelp = node("p", "np-help");
+    const lifetime = numberField("lifetimeSeconds", "lifetime", minLifetime, maxLifetime);
+    const lifetimeHelp = t("Enter a whole number from 1 to 86,400 seconds.");
+    const archives = field("input", "cacheArchives", "cache-archives");
+    const exclusions = field("textarea", "excludedPaths", "excluded-paths", "np-textarea");
+    exclusions.rows = 4;
+    exclusions.spellcheck = false;
+    const exclusionsHelp = t("Enter one site path per line, up to 64 rules. Use /exact for one path or /path/* for a directory and its descendants.");
+    const preloadEnabled = field("input", "preloadEnabled", "preload-enabled");
+    const sitemap = field("input", "sitemapPath", "sitemap-path", "np-input");
+    sitemap.type = "text";
+    sitemap.required = true;
+    sitemap.maxLength = maxSitemapLength;
+    sitemap.spellcheck = false;
+    const sitemapHelp = t("Enter a site-relative path starting with /, such as /sitemap.xml.");
+    const batch = numberField("preloadBatchSize", "preload-batch-size", 1, maxBatchSize);
+    const batchHelp = t("Enter a whole number from 1 to 50.");
+    fields.append(
+      switchRow(t("Enable page cache"), enabled),
+      settingsRow(t("Storage"), storage, storageHelp),
+      settingsRow(t("Cache lifetime (seconds)"), lifetime, node("p", "np-help", lifetimeHelp)),
+      switchRow(t("Cache archive pages"), archives),
+      settingsRow(t("Excluded paths"), exclusions, node("p", "np-help", exclusionsHelp)),
+      switchRow(t("Enable scheduled preloading"), preloadEnabled, node("p", "np-help", t("Checks the sitemap every hour when page caching and preloading are available."))),
+      settingsRow(t("Sitemap path"), sitemap, node("p", "np-help", sitemapHelp)),
+      settingsRow(t("Pages per preload batch"), batch, node("p", "np-help", batchHelp)),
+    );
     const save = button(t("Save settings"), true, "submit");
     const saveBar = node("div", "np-savebar");
     saveBar.append(save);
@@ -163,23 +248,72 @@ export default function mount(el, ctx) {
     const footer = node("div", "np-card__foot total-cache-purge");
     footer.append(purge, purgeStatus);
     card.append(head, cardBody, footer);
-    content.replaceChildren(card);
+
+    const preloadCard = node("section", "np-card");
+    const preloadHead = node("div", "np-card__head");
+    preloadHead.append(node("h2", "np-card__title", t("Sitemap preloading")));
+    const preloadBody = node("div", "np-card__body");
+    const preloadReason = node("p", "np-help");
+    preloadReason.id = "total-cache-preload-reason";
+    preloadBody.append(node("p", "", t("Queue a sitemap discovery job to find pages for the background preload batches.")), preloadReason);
+    const preloadFooter = node("div", "np-card__foot total-cache-preload");
+    const preload = button(t("Preload sitemap"));
+    preload.id = "total-cache-preload";
+    preload.setAttribute("aria-describedby", preloadReason.id);
+    const refresh = button(t("Refresh discovery status"));
+    refresh.id = "total-cache-preload-refresh";
+    const preloadStatus = node("div");
+    preloadStatus.id = "total-cache-preload-status";
+    preloadStatus.setAttribute("aria-live", "polite");
+    preloadFooter.append(preload, refresh, preloadStatus);
+    preloadCard.append(preloadHead, preloadBody, preloadFooter);
+    content.className = "total-cache-panels";
+    content.replaceChildren(card, preloadCard);
 
     function syncAccess() {
       if (settings.canConfigure) navigation.append(settingsTab);
       else settingsTab.remove();
       form.hidden = !settings.canConfigure;
       permission.hidden = settings.canConfigure;
-      lifetimeRow.hidden = isSettings && settings.canConfigure;
+      summary.hidden = isSettings && settings.canConfigure;
       footer.hidden = !settings.canPurge;
+      preloadCard.hidden = !settings.canConfigure;
+    }
+
+    function preloadBlockReason() {
+      if (!settings.enabled) return t("Enable and save page caching to preload the sitemap.");
+      if (!settings.availableStorage.includes(settings.storage)) return t("Choose an available cache storage and save settings to preload the sitemap.");
+      if (!settings.preloadAvailable) return t("A trusted site origin must be configured in the deployment to preload the sitemap.");
+      return "";
     }
 
     function syncSettings() {
       cacheState.textContent = settings.enabled ? t("Enabled") : t("Disabled");
       cacheState.className = settings.enabled ? "np-badge np-badge--success" : "np-badge";
       lifetimeSummary.textContent = duration(settings.lifetimeSeconds, numberFormat);
+      const storageLabel = storageLabels.get(settings.storage) ?? settings.storage;
+      storageSummary.textContent = settings.availableStorage.includes(settings.storage)
+        ? storageLabel : t("{0} (unavailable)", storageLabel);
+      const options = [];
+      for (const [key, label] of storageLabels) {
+        const available = settings.availableStorage.includes(key);
+        const option = node("option", "", available ? label : t("{0} (unavailable)", label));
+        option.value = key;
+        option.disabled = !available;
+        options.push(option);
+      }
+      storage.replaceChildren(...options);
+      storage.value = settings.storage;
+      storageHelp.textContent = settings.availableStorage.includes("redis") ? ""
+        : t("Redis requires a connection configured in the deployment.");
       enabled.checked = settings.enabled;
       lifetime.value = String(settings.lifetimeSeconds);
+      archives.checked = settings.cacheArchives;
+      exclusions.value = settings.excludedPaths.join("\n");
+      preloadEnabled.checked = settings.preloadEnabled;
+      sitemap.value = settings.sitemapPath;
+      batch.value = String(settings.preloadBatchSize);
+      preloadReason.textContent = preloadBlockReason();
       syncAccess();
     }
 
@@ -188,26 +322,50 @@ export default function mount(el, ctx) {
       fields.disabled = action === "save";
       save.disabled = action !== null;
       purge.disabled = action !== null;
+      preload.disabled = action !== null || Boolean(preloadBlockReason());
+      refresh.hidden = discovery === null;
+      refresh.disabled = action !== null;
       save.textContent = action === "save" ? t("Saving…") : t("Save settings");
       purge.textContent = action === "purge" ? t("Purging…") : t("Purge page cache");
+      preload.textContent = action === "preload" ? t("Queueing discovery…") : t("Preload sitemap");
+      refresh.textContent = action === "refresh" ? t("Refreshing…") : t("Refresh discovery status");
       form.setAttribute("aria-busy", String(action === "save"));
       footer.setAttribute("aria-busy", String(action === "purge"));
+      preloadFooter.setAttribute("aria-busy", String(action === "preload" || action === "refresh"));
     }
 
     if (isSettings) {
-      lifetime.addEventListener("input", () => lifetime.removeAttribute("aria-invalid"), { signal });
+      for (const control of [storage, lifetime, exclusions, sitemap, batch]) {
+        control.addEventListener("input", () => control.removeAttribute("aria-invalid"), { signal });
+      }
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (pending || !settings.canConfigure) return;
-        const lifetimeSeconds = lifetime.valueAsNumber;
-        if (!Number.isInteger(lifetimeSeconds) || lifetimeSeconds < minLifetime || lifetimeSeconds > maxLifetime) {
-          lifetime.setAttribute("aria-invalid", "true");
-          feedback(saveStatus, t("Enter a whole number from 1 to 86,400 seconds."), "danger");
-          lifetime.focus();
+        const draft = {
+          enabled: enabled.checked,
+          storage: storage.value,
+          lifetimeSeconds: lifetime.valueAsNumber,
+          cacheArchives: archives.checked,
+          excludedPaths: exclusions.value.split("\n").filter(Boolean),
+          preloadEnabled: preloadEnabled.checked,
+          sitemapPath: sitemap.value,
+          preloadBatchSize: batch.valueAsNumber,
+        };
+        const invalid = [
+          [storage, settings.availableStorage.includes(draft.storage), t("Choose an available cache storage.")],
+          [lifetime, inRange(draft.lifetimeSeconds, minLifetime, maxLifetime), lifetimeHelp],
+          [exclusions, draft.excludedPaths.length <= maxExclusionCount && draft.excludedPaths.every(isExclusion),
+            t("Use up to 64 valid site paths, each no longer than 200 characters. Only an ending /* wildcard is supported.")],
+          [sitemap, draft.sitemapPath.length <= maxSitemapLength && isSitePath(draft.sitemapPath), sitemapHelp],
+          [batch, inRange(draft.preloadBatchSize, 1, maxBatchSize), batchHelp],
+        ].find(([, valid]) => !valid);
+        if (invalid) {
+          const [invalidControl, , message] = invalid;
+          invalidControl.setAttribute("aria-invalid", "true");
+          feedback(saveStatus, message, "danger");
+          invalidControl.focus();
           return;
         }
-        lifetime.removeAttribute("aria-invalid");
-        const draft = { enabled: enabled.checked, lifetimeSeconds };
         saveStatus.replaceChildren();
         setPending("save");
         try {
@@ -242,7 +400,37 @@ export default function mount(el, ctx) {
       }
     }, { signal });
 
+    async function checkDiscovery(action) {
+      const starting = action === "preload";
+      if (pending || !settings.canConfigure || (starting ? preloadBlockReason() : discovery === null)) return;
+      setPending(action);
+      try {
+        const job = starting ? await request("/preload", "POST") : await request(`/preload/${discovery}`);
+        if (signal.aborted) return;
+        if (!Number.isSafeInteger(job?.id) || job.id < 1 || !Object.hasOwn(discoveryStates, job.status)) {
+          throw new ApiError(t("The server returned an invalid discovery status."), 0);
+        }
+        discovery = job.id;
+        const tone = job.status === "dead" || job.status === "failed" ? "danger"
+          : job.status === "succeeded" ? "success" : "info";
+        feedback(preloadStatus, discoveryStates[job.status], tone);
+      } catch (error) {
+        if (!signal.aborted) {
+          const explanation = error.status === 409 ? t("Page caching, its storage, or the trusted site origin is unavailable. Reload the page to check the current settings.")
+            : error.status === 404 ? t("The discovery job is no longer available.") : undefined;
+          if (!starting && error.status === 404) discovery = null;
+          failure(preloadStatus, starting ? t("The sitemap discovery job could not be queued.")
+            : t("The discovery status could not be loaded."), error, undefined, explanation);
+        }
+      } finally {
+        if (!signal.aborted) setPending(null);
+      }
+    }
+
+    preload.addEventListener("click", () => void checkDiscovery("preload"), { signal });
+    refresh.addEventListener("click", () => void checkDiscovery("refresh"), { signal });
     syncSettings();
+    setPending(null);
   }
 
   async function load() {

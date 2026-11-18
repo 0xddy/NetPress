@@ -83,7 +83,7 @@ builder.Services
         }))
     .AddNetPressContent()
     .AddNetPressRouting()
-    .AddNetPressTheming(builder.Configuration)
+    .AddNetPressTheming(builder.Configuration, dataDirectory)
     .AddNetPressBlocks()
     .AddNetPressIdentity(identity =>
     {

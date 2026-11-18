@@ -42,6 +42,7 @@
     <!-- 导入导出子系统直接用它解析经典 HTML（HtmlSanitizer 传递引用的就是这一版，钉住免得两边版本不一致） -->
     <PackageVersion Include="AngleSharp" Version="1.7.2" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.AspNetCore.OutputCaching.StackExchangeRedis" Version="10.0.13" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.18.2" />
     <PackageVersion Include="JsonSchema.Net" Version="9.6.0" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.3.0" />
