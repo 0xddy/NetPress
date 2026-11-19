@@ -3863,3 +3863,4 @@ override NetPress.Caching.SharedObjectCacheRule.GetHashCode() -> int
 override NetPress.Caching.SharedObjectCacheRule.ToString() -> string!
 static NetPress.Caching.SharedObjectCacheRule.operator !=(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
 static NetPress.Caching.SharedObjectCacheRule.operator ==(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
+NetPress.Caching.ISharedObjectCacheControl.InvalidateIfOlderAsync(System.DateTimeOffset requestedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

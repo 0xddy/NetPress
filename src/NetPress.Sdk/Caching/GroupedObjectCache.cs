@@ -39,6 +39,9 @@ public interface ISharedObjectCacheControl
 
     /// <summary>切换本站全部共享组的版本，包括其它节点登记的组。后端失败时向调用方报告。</summary>
     ValueTask InvalidateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>执行指定时刻请求的站点失效。宿主合并已被后续清理覆盖的请求，旧实现可沿用常规失效。</summary>
+    ValueTask InvalidateIfOlderAsync(DateTimeOffset requestedAt, CancellationToken cancellationToken = default) => InvalidateAsync(cancellationToken);
 }
 
 /// <summary>站点共享组的最长存活时间与分区。非正期限将组限制在当前请求或任务的服务作用域。</summary>

@@ -180,7 +180,7 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         Guid? siteGeneration = null;
         if (local is null)
         {
-            siteGeneration = await SharedGenerationAsync(scope, create, bestEffort, cancellationToken);
+            siteGeneration = await SharedGenerationAsync(scope, create, bestEffort, cancellationToken, site: true);
             if (siteGeneration is null)
                 return (null, local, lifetime);
         }
@@ -197,7 +197,7 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         return (physical, local, lifetime);
     }
 
-    private async ValueTask<Guid?> SharedGenerationAsync(string prefix, bool create, bool bestEffort, CancellationToken cancellationToken)
+    private async ValueTask<Guid?> SharedGenerationAsync(string prefix, bool create, bool bestEffort, CancellationToken cancellationToken, bool site = false)
     {
         var store = shared.Storage!;
         try
@@ -206,6 +206,8 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
                 return new Guid(bytes);
             if (!create)
                 return null;
+            if (site)
+                return await shared.InitializeAsync(prefix, cancellationToken);
             // 缺失时总是发布一个新命名空间。并发初始化可能各缓存一次，旧命名空间不会重新启用。
             var generation = Guid.NewGuid();
             await store.SetAsync(prefix, generation.ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
