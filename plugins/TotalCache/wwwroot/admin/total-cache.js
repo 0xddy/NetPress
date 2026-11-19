@@ -83,11 +83,20 @@ export default function mount(el, ctx) {
     if (method !== "GET" && (!ctx.csrf?.header || !ctx.csrf.token)) {
       throw new ApiError(t("The security token is missing. Reload the page and try again."), 0);
     }
+    let invalidToken = false;
+    async function fetchMutation(input, options) {
+      const response = await fetch(input, options);
+      if (response.status === 403) {
+        const problem = await response.clone().json().catch(() => null);
+        invalidToken = problem?.code === "Comment.MissingOrInvalidAntiForgeryToken";
+      }
+      return response;
+    }
+
     try {
-      return await apiFetch(ctx, api + path, { method, body, signal });
+      return await apiFetch(ctx, api + path, { method, body, signal, fetcher: method === "GET" ? undefined : fetchMutation });
     } catch (error) {
-      if (method !== "GET" && error instanceof ApiError && error.status === 403 &&
-          error.code === "Comment.MissingOrInvalidAntiForgeryToken") {
+      if (invalidToken && error instanceof ApiError && error.status === 403) {
         throw new ApiError(t("The security token is invalid or has expired. Reload the page and try again."), 0);
       }
       throw error;

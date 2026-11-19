@@ -1059,8 +1059,8 @@ msgid "AdminNotice.ImmutableDeploymentMode"
 msgstr ""
 
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:105
-#: src/NetPress.Admin/Services/ContentListService.cs:680
-#: src/NetPress.Admin/Services/ContentListService.cs:960
+#: src/NetPress.Admin/Services/ContentListService.cs:684
+#: src/NetPress.Admin/Services/ContentListService.cs:964
 #: src/NetPress.Admin/Services/MenuEditorService.cs:646
 #: src/NetPress.Admin/Services/SiteHealthService.cs:170
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:211
@@ -4281,7 +4281,7 @@ msgid "CommentList.SelectBulkAction"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:242
-#: src/NetPress.Admin/Services/ContentListService.cs:914
+#: src/NetPress.Admin/Services/ContentListService.cs:918
 msgid "CommentList.SubmittedOn"
 msgstr ""
 
@@ -6116,7 +6116,7 @@ msgstr ""
 msgid "ContentList.Label"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ContentListService.cs:915
+#: src/NetPress.Admin/Services/ContentListService.cs:919
 msgid "ContentList.LastModified"
 msgstr ""
 
@@ -6196,7 +6196,7 @@ msgstr ""
 msgid "ContentList.RestoredFromTheTrash"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ContentListService.cs:913
+#: src/NetPress.Admin/Services/ContentListService.cs:917
 msgid "ContentList.ScheduledFor"
 msgstr ""
 
@@ -6204,7 +6204,7 @@ msgstr ""
 msgid "ContentList.ThisCannotBeUndone"
 msgstr ""
 
-#: src/NetPress.Admin/Services/ContentListService.cs:957
+#: src/NetPress.Admin/Services/ContentListService.cs:961
 msgid "ContentList.Yes"
 msgstr ""
 
@@ -7207,7 +7207,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:375
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:761
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:802
-#: src/NetPress.Admin/Services/ContentListService.cs:797
+#: src/NetPress.Admin/Services/ContentListService.cs:801
 #: src/NetPress.Admin/Services/MediaListService.cs:304
 #: src/NetPress.Blocks/Bindings/BlockBindingRegistry.cs:163
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:757
@@ -7689,7 +7689,7 @@ msgid "DiagnosticsPage.NetPressVersion"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:261
-#: src/NetPress.Admin/Services/ContentListService.cs:958
+#: src/NetPress.Admin/Services/ContentListService.cs:962
 msgid "DiagnosticsPage.No"
 msgstr ""
 
@@ -9166,7 +9166,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:100
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:82
-#: src/NetPress.Admin/Services/ContentListService.cs:877
+#: src/NetPress.Admin/Services/ContentListService.cs:881
 msgid "ExportPage.Scheduled"
 msgstr ""
 
@@ -9706,7 +9706,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:101
 #: src/NetPress.Admin/Components/Pages/NavigationManagerPage.razor:55
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:79
-#: src/NetPress.Admin/Services/ContentListService.cs:880
+#: src/NetPress.Admin/Services/ContentListService.cs:884
 msgid "Format.Draft"
 msgstr ""
 
@@ -9785,7 +9785,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:547
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:948
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:94
-#: src/NetPress.Admin/Services/ContentListService.cs:894
+#: src/NetPress.Admin/Services/ContentListService.cs:898
 msgid "Format.PasswordProtected"
 msgstr ""
 
@@ -9794,7 +9794,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentEditService.cs:241
 #: src/NetPress.Admin/Services/CommentListService.cs:262
 #: src/NetPress.Admin/Services/CommentListService.cs:348
-#: src/NetPress.Admin/Services/ContentListService.cs:876
+#: src/NetPress.Admin/Services/ContentListService.cs:880
 #: src/NetPress.Admin/Services/DashboardService.cs:175
 msgid "Format.PendingReview"
 msgstr ""
@@ -9810,7 +9810,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:629
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:103
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:87
-#: src/NetPress.Admin/Services/ContentListService.cs:878
+#: src/NetPress.Admin/Services/ContentListService.cs:882
 msgid "Format.Private"
 msgstr ""
 
@@ -9858,7 +9858,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentListService.cs:264
 #: src/NetPress.Admin/Services/CommentListService.cs:351
 #: src/NetPress.Admin/Services/ContentListService.cs:358
-#: src/NetPress.Admin/Services/ContentListService.cs:879
+#: src/NetPress.Admin/Services/ContentListService.cs:883
 #: src/NetPress.Admin/Services/DashboardService.cs:178
 msgid "Format.Trash"
 msgstr ""
@@ -19725,8 +19725,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Shared/ContentRowView.razor:215
 #: src/NetPress.Admin/Services/ContentEditService.cs:1328
 #: src/NetPress.Admin/Services/ContentEditService.cs:1357
-#: src/NetPress.Admin/Services/ContentListService.cs:726
-#: src/NetPress.Admin/Services/ContentListService.cs:735
+#: src/NetPress.Admin/Services/ContentListService.cs:730
+#: src/NetPress.Admin/Services/ContentListService.cs:739
 #: src/NetPress.Admin/Services/DashboardService.cs:216
 #: src/NetPress.Admin/Services/DashboardService.cs:252
 #: src/NetPress.Admin/Services/DashboardService.cs:265
@@ -19752,7 +19752,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:628
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:99
 #: src/NetPress.Admin/Components/Pages/SiteEditorPageDialogs.razor:88
-#: src/NetPress.Admin/Services/ContentListService.cs:912
+#: src/NetPress.Admin/Services/ContentListService.cs:916
 msgid "PublishPanel.Published"
 msgstr ""
 
@@ -21248,7 +21248,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:800
 #: src/NetPress.Admin/Services/AuditListService.cs:364
 #: src/NetPress.Admin/Services/ContentListService.cs:416
-#: src/NetPress.Admin/Services/ContentListService.cs:769
+#: src/NetPress.Admin/Services/ContentListService.cs:773
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:155
 #: src/NetPress.Blocks/Core/QueryTitleBlock.cs:69
 msgid "Rows.Author"
@@ -21305,7 +21305,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:613
 #: src/NetPress.Admin/Services/AuditListService.cs:284
 #: src/NetPress.Admin/Services/AuditListService.cs:306
-#: src/NetPress.Admin/Services/ContentListService.cs:792
+#: src/NetPress.Admin/Services/ContentListService.cs:796
 #: src/NetPress.Blocks/Core/PostCommentsFormBlock.cs:33
 #: src/NetPress.Theming/core/parts/comment-form-body.liquid:1
 msgid "Rows.Comment"
@@ -21481,7 +21481,7 @@ msgstr ""
 #: client/editor/src/schema/query-definitions.ts:36
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:638
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:641
-#: src/NetPress.Admin/Services/ContentListService.cs:904
+#: src/NetPress.Admin/Services/ContentListService.cs:908
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:633
 msgid "Rows.Sticky"
 msgstr ""
@@ -24131,7 +24131,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:436
 #: src/NetPress.Admin/Components/Pages/PermalinkSettingsPage.razor:80
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:292
-#: src/NetPress.Admin/Services/ContentListService.cs:748
+#: src/NetPress.Admin/Services/ContentListService.cs:752
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:211
 #: src/NetPress.Admin/Services/TransferService.cs:178
 msgid "Supports.Label"
