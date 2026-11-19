@@ -91,6 +91,7 @@ public static class BlockEditorPage
                 ["title"] = admin.Localize(panel.PluginId, panel.Title),
                 ["module"] = module,
                 ["style"] = AdminModuleUrls.Resolve(panel.Style, panel.PluginId, plugins),
+                ["prePublishModule"] = AdminModuleUrls.Resolve(panel.PrePublishModule, panel.PluginId, plugins),
                 ["fields"] = fields,
                 ["data"] = panel.Data is { } data ? JsonNode.Parse(data.GetRawText()) : null,
             });

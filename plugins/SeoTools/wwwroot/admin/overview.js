@@ -1,4 +1,4 @@
-import { action, base, bindForm, button, card, field, heading, help, input, link, lines, node, notice, number, qualityName, query,
+import { action, base, bindForm, button, card, field, heading, help, imageUrlField, input, link, lines, node, notice, number, qualityName, query,
   row, select, stack, statusHost, subheading, submit, t, textarea } from "./shared.js";
 
 const setupUrl = (step) => `${base}/setup${query({ step })}`;
@@ -205,12 +205,13 @@ export function setupPage(app) {
         ["organization", t("Organization")], ["person", t("Person")],
       ]);
       const displayName = input("displayName", settings.displayName, { maxLength: 150, placeholder: site.name });
-      const logo = input("logo", settings.logo, { maxLength: 2048 });
+      const logo = imageUrlField("logo", settings.logo, t("Logo or portrait URL"),
+        t("Enter an absolute HTTP(S) URL or a site-relative path starting with /."));
       form.append(help(t("Choose who the website represents in structured data.")),
         field(t("This website represents"), representation),
         field(t("Representative name"), displayName),
-        field(t("Logo or portrait URL"), logo));
-      update = () => ({ representation: representation.value, displayName: displayName.value, logo: logo.value });
+        logo.root);
+      update = () => ({ representation: representation.value, displayName: displayName.value, logo: logo.control.value });
     } else if (current === 3) {
       const profiles = textarea("profiles", (settings.profiles ?? []).join("\n"));
       const twitterSite = input("twitterSite", settings.twitterSite, { maxLength: 50 });

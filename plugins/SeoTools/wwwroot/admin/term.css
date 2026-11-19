@@ -1,0 +1,113 @@
+.term-seo {
+  margin-block: .5rem 1rem;
+  max-inline-size: 54rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.term-seo__tabs,
+.term-seo__devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.term-seo__tabs .np-btn,
+.term-seo__devices .np-btn {
+  white-space: normal;
+}
+
+.term-seo__tabs [aria-selected="true"],
+.term-seo__devices [aria-pressed="true"] {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.term-seo__tab:not([hidden]),
+.term-seo__disclosure-body {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+}
+
+.term-seo__tab {
+  margin-block-start: .8rem;
+}
+
+.term-seo__tab .np-fields:empty,
+[data-np-term-panel-fields] > [hidden] {
+  display: none;
+}
+
+.term-seo__disclosure {
+  border: 1px solid var(--np-border, #c3c4c7);
+  border-radius: .35rem;
+}
+
+.term-seo__disclosure > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: .7rem .85rem;
+}
+
+.term-seo__disclosure-body {
+  padding: 0 .85rem .85rem;
+}
+
+.term-seo__result {
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: .65rem;
+  box-sizing: border-box;
+  color: #202124;
+  display: grid;
+  font-family: Arial, sans-serif;
+  font-size: .875rem;
+  gap: .25rem;
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  padding: .85rem;
+}
+
+.term-seo__result[data-device="mobile"] {
+  max-inline-size: 22rem;
+}
+
+.term-seo__result p,
+.term-seo__score {
+  margin: 0;
+}
+
+.term-seo__result-url {
+  color: #4d5156;
+}
+
+.term-seo__result-title {
+  color: #1a0dab;
+  font-size: 1.2rem;
+}
+
+.term-seo [data-level]::before {
+  background: var(--term-score-tone, #757575);
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  inline-size: .55rem;
+  block-size: .55rem;
+  margin-inline-end: .5rem;
+}
+
+.term-seo [data-level="good"] { --term-score-tone: #138641; }
+.term-seo [data-level="ok"] { --term-score-tone: #a85404; }
+.term-seo [data-level="bad"] { --term-score-tone: #c32330; }
+
+.term-seo__score {
+  font-weight: 600;
+}
+
+.term-seo [data-term-seo-analysis] ul,
+.term-seo [data-term-readability] ul,
+.term-seo [data-term-inclusive] ul {
+  list-style: none;
+  padding-inline-start: 0;
+}

@@ -1,4 +1,4 @@
-import { action, base, bindForm, button, card, field, heading, help, input, link, lines, node, notice, number, query, row,
+import { action, base, bindForm, button, card, field, heading, help, imageUrlField, input, link, lines, node, notice, number, query, row,
   select, showError, stack, statusHost, submit, t, textarea, toggle } from "./shared.js";
 
 const settingsPath = `${base}/settings`;
@@ -19,6 +19,11 @@ function fields(target) {
       const control = textarea(key, target[key] ?? "", { maxLength, ...attrs });
       control.addEventListener("input", () => { target[key] = control.value; });
       return field(label, control, description);
+    },
+    image(key, label, description) {
+      const { root, control } = imageUrlField(key, target[key] ?? "", label, description);
+      control.addEventListener("input", () => { target[key] = control.value; });
+      return root;
     },
     select(key, label, choices, description) {
       const control = select(key, target[key], choices);
@@ -44,14 +49,18 @@ function siteFeatures(settings) {
       ["openGraph", t("Open Graph metadata"), t("Add sharing titles, descriptions and images for platforms that use Open Graph.")],
       ["twitter", t("X card metadata"), t("Add metadata for previews of links shared on X.")],
       ["schema", t("Structured data"), t("Describe the site, its representative and its content using Schema.org.")],
+      ["schemaAggregation", t("Schema aggregation endpoint"), t("Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb.")],
       ["sitemap", t("XML sitemaps"), t("Publish a sitemap for content that search engines may index.")],
       ["metadataApi", t("Metadata API"), t("Expose resolved SEO metadata through the public API.")],
       ["breadcrumbs", t("Breadcrumbs"), t("Show breadcrumb trails in supported themes and blocks. The Structured data setting controls breadcrumb JSON-LD separately.")],
     ]],
   ];
+  const hasSchemaMap = settings.features.schema && settings.features.schemaAggregation;
   return groups.map(([title, list]) => card(title,
     node("div", { class: "seo-feature-grid" }, list.map(([key, label, detail]) => features.toggle(key, label, detail))),
-    list.some(([key]) => key === "sitemap") && settings.features.sitemap && row(link(t("Open XML sitemap"), "/sitemap_index.xml"))));
+    list.some(([key]) => key === "sitemap") && (settings.features.sitemap || hasSchemaMap) && row(
+      settings.features.sitemap && link(t("Open XML sitemap"), "/sitemap_index.xml"),
+      hasSchemaMap && link(t("Open Schema map"), "/schemamap.xml"))));
 }
 
 function identity(app, settings) {
@@ -60,7 +69,7 @@ function identity(app, settings) {
     f.text("siteName", t("Website name"), t("Leave empty to use the site name in NetPress settings."), 150, { placeholder: app.data.site.name }),
     f.text("alternateName", t("Alternate website name"), t("An optional shorter name or acronym for your website."), 150),
     f.text("separator", t("Title separator"), t("Used when a title template contains %%sep%%. Default: -."), 8),
-    f.text("defaultImage", t("Default social image URL"), t("Used when the page has no other eligible sharing image."), 2048));
+    f.image("defaultImage", t("Default social image URL"), t("Used when the page has no other eligible sharing image.")));
 }
 
 function representation(app, settings) {
@@ -72,7 +81,7 @@ function representation(app, settings) {
       f.select("representation", t("This website represents"), [["organization", t("Organization")], ["person", t("Person")]],
         t("Choose the entity shown in the site’s structured data.")),
       f.text("displayName", t("Representative name"), t("Leave empty to use the website name."), 150, { placeholder: settings.siteName || app.data.site.name }),
-      f.text("logo", t("Logo or portrait URL"), t("Enter an absolute HTTP(S) URL or a site-relative path starting with /."), 2048)),
+      f.image("logo", t("Logo or portrait URL"), t("Enter an absolute HTTP(S) URL or a site-relative path starting with /."))),
     card(t("Social profiles"),
       field(t("Social profile URLs"), profiles, t("Enter one public profile URL per line.")),
       f.text("twitterSite", t("X account"), t("Enter the account handle, for example @netpress."), 50)),

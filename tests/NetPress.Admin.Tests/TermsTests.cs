@@ -13,6 +13,9 @@ public sealed partial class TermsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private static IEnumerable<string> TableSlugs(string html) =>
+        Regex.Matches(html, """<td class="pg-terms__col-slug"[^>]*>([^<]+)</td>""").Select(static match => match.Groups[1].Value);
+
     [Fact]
     public async Task 分类页的表单能力与动作端点()
     {
@@ -43,7 +46,7 @@ public sealed partial class TermsTests
         // 站点装好就有默认分类「未分类」：没有勾选框、没有「删除」，表格下面一句说明（同 WordPress）
         Assert.DoesNotContain("未找到分类。", html, StringComparison.Ordinal);
         Assert.Contains("id=\"np-term-q\"", html, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"pg-terms__col-slug\">uncategorized</td>", html, StringComparison.Ordinal);
+        Assert.Contains("uncategorized", TableSlugs(html));
         Assert.Contains("<tr><td class=\"np-col-check\"></td>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("value=\"delete:", html, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"查看「未分类」归档\"", html, StringComparison.Ordinal);
@@ -324,7 +327,7 @@ public sealed partial class TermsTests
         var child = html.IndexOf("帐篷", StringComparison.Ordinal);
         Assert.True(parent > 0 && child > parent, "子术语应排在父术语之后");
         Assert.Contains("pg-terms__indent", html, StringComparison.Ordinal);
-        Assert.Contains("<td class=\"pg-terms__col-slug\">gear</td>", html, StringComparison.Ordinal);
+        Assert.Contains("gear", TableSlugs(html));
 
         // 有术语时：搜索框、四列都能排序（缺省按名称正序，点名称变倒序，其余从正序开始）、批量删除
         Assert.Contains("id=\"np-term-q\"", html, StringComparison.Ordinal);
@@ -346,8 +349,7 @@ public sealed partial class TermsTests
         // 点了表头：平铺、不再缩进；按别名倒序 tent → notes → gear → uncategorized 之外的顺序由别名决定
         var bySlug = await site.GetAsync("/admin/terms/category?order=-slug", site.Admin, Ct);
         Assert.DoesNotContain("pg-terms__indent", bySlug.Body, StringComparison.Ordinal);
-        var slugs = Regex.Matches(bySlug.Body, "<td class=\"pg-terms__col-slug\">([^<]+)</td>").Select(static m => m.Groups[1].Value).ToList();
-        Assert.Equal(["uncategorized", "tent", "notes", "gear"], slugs);
+        Assert.Equal(["uncategorized", "tent", "notes", "gear"], TableSlugs(bySlug.Body));
         Assert.Contains("aria-sort=\"descending\"", bySlug.Body, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/terms/category?order=slug\"", bySlug.Body, StringComparison.Ordinal);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,8 +24,10 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
     /// <param name="title">页面标题。</param>
     /// <param name="pluginId">页面归属的插件；核心为 <c>netpress</c>。</param>
     /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="data">可选的模块配置。</param>
     /// <returns>JSON。</returns>
-    public async ValueTask<string> WriteAsync(AdminContext admin, HttpContext? http, string url, string title, string pluginId, CancellationToken cancellationToken)
+    public async ValueTask<string> WriteAsync(AdminContext admin, HttpContext? http, string url, string title, string pluginId,
+        CancellationToken cancellationToken, JsonElement? data = null)
     {
         ArgumentNullException.ThrowIfNull(admin);
         var user = await admin.GetUserAsync(cancellationToken);
@@ -46,6 +49,7 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOpt
             Locale = CultureInfo.CurrentUICulture.Name is { Length: > 0 } locale ? locale : string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
             OpenverseMaxBytes = options.OpenverseMaxBytes,
             Page = new AdminModulePageInfo { Url = url, Title = title, PluginId = pluginId },
+            Data = data,
         });
     }
 }

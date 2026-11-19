@@ -76,6 +76,7 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-deleted");
         shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), ScoreReadingSettingsAsync, id: "score-reading-settings");
         shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
+        SeoTermAdmin.Configure(shell);
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
             await context.Services.GetRequiredService<SeoMetadata>().ForPageAsync(args, context.CancellationToken)), id: "metadata");
         shell.Hooks.Takeover(RequestHooks.Intercept, SeoDiscovery.HandleAsync, priority: 2, id: "discovery");
@@ -283,6 +284,8 @@ public sealed class SeoToolsPlugin : Plugin
         var site = context.Services.GetRequiredService<ISiteInfo>().Current;
         var reading = await context.Services.GetRequiredService<ISiteOptions>().ReadingAsync(context.CancellationToken);
         var allowAdvanced = await CanEditAdvancedAsync(context, settings);
+        var (recentDefaultTitles, recentDefaultDescriptions) = settings.Features.SeoAnalysis && reading.SearchEngineVisible
+            ? await RecentDefaultsAsync(context, settings, reading, site) : (false, false);
         var data = JsonSerializer.SerializeToElement(new SeoEditorData
         {
             Features = settings.Features,
@@ -294,12 +297,51 @@ public sealed class SeoToolsPlugin : Plugin
             DefaultImage = settings.DefaultImage,
             AllowAdvanced = allowAdvanced,
             SiteIndexable = reading.SearchEngineVisible,
+            RecentDefaultTitles = recentDefaultTitles,
+            RecentDefaultDescriptions = recentDefaultDescriptions,
         }, SeoJson.Default.SeoEditorData);
         return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "editor/seo.js",
             allowAdvanced ? SeoFields.All : [.. SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)])
         {
-            Style = "editor/seo.css", Data = data, HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
+            Style = "editor/seo.css",
+            PrePublishModule = settings.Features.SeoAnalysis || settings.Features.Readability ? "editor/pre-publish.js" : null,
+            Data = data,
+            HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
         }];
+    }
+
+    private static async ValueTask<(bool Titles, bool Descriptions)> RecentDefaultsAsync(HookContext context, SeoSettings settings,
+        ReadingSettings reading, SiteInfo site)
+    {
+        var contents = context.Services.GetRequiredService<IContentStore>();
+        var router = context.Services.GetRequiredService<IPermalinkRouter>();
+        var query = new ContentQuery
+        {
+            Types = ["post"],
+            Statuses = [ContentStatus.Published],
+            Order = ContentOrder.UpdatedDescending,
+            PageSize = 30,
+        };
+        var titles = true;
+        var descriptions = true;
+        var count = 0;
+        for (var pageNumber = 1; ; pageNumber++)
+        {
+            var page = await contents.QueryAsync(query with { Page = pageNumber }, context.CancellationToken);
+            foreach (var content in page.Items)
+            {
+                if (SeoDiscovery.IndexableContentUrl(content, settings, reading, site, router) is null)
+                    continue;
+                titles &= string.IsNullOrWhiteSpace(content.Fields.GetText(SeoFields.Title));
+                descriptions &= string.IsNullOrWhiteSpace(content.Fields.GetText(SeoFields.Description));
+                if (++count == 5)
+                    return (titles, descriptions);
+                if (!titles && !descriptions)
+                    return (false, false);
+            }
+            if (pageNumber >= page.TotalPages)
+                return (false, false);
+        }
     }
 
     private static async ValueTask<IReadOnlyList<FieldDefinition>> SelectTermFieldsAsync(IReadOnlyList<FieldDefinition> fields,
@@ -312,7 +354,12 @@ public sealed class SeoToolsPlugin : Plugin
         var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
         var hidden = !settings.ForTaxonomy(taxonomy.Name).Controls ? SeoFields.All
             : await CanEditAdvancedAsync(context, settings) ? [] : SeoFields.Advanced;
-        return hidden.Length == 0 ? fields : fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal)).ToArray();
+        var localizer = context.Services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+        return fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal))
+            .Select(field => SeoFields.All.Contains(field.Name, StringComparer.Ordinal)
+                ? field with { Label = localizer[field.Label].Value }
+                : field)
+            .ToArray();
     }
 
     private static ValueTask ValidateContentAsync(ContentSaving change, HookContext context) =>

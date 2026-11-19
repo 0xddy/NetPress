@@ -12,7 +12,9 @@ internal sealed record SeoGraphFacts(string Url, string Title, string? Descripti
 /// <summary>把站点、页面及其从属节点连接成一份 Schema.org 图。</summary>
 internal static class SeoGraph
 {
-    public static string Build(SiteInfo site, SeoSettings settings, SeoPage page, SeoRule rule, SeoGraphFacts facts)
+    internal const string ContextUrl = "https://schema.org";
+
+    public static JsonArray Build(SiteInfo site, SeoSettings settings, SeoPage page, SeoRule rule, SeoGraphFacts facts)
     {
         var root = site.Absolute("/");
         var siteId = root + "#website";
@@ -56,7 +58,7 @@ internal static class SeoGraph
         if (page.Content is { } article && !page.Route.PostsPage && articleType != "None" && articleType is not null)
             AddArticle(graph, webPage, article, articleType, facts, publisherId);
 
-        return new JsonObject { ["@context"] = "https://schema.org", ["@graph"] = graph }.ToJsonString();
+        return graph;
     }
 
     private static void AddImage(JsonArray graph, JsonObject page, SeoGraphFacts facts)

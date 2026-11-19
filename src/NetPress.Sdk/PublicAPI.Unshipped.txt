@@ -3681,6 +3681,8 @@ NetPress.Rendering.ContentEditorPanel.Module.get -> string!
 NetPress.Rendering.ContentEditorPanel.Module.init -> void
 NetPress.Rendering.ContentEditorPanel.PluginId.get -> string!
 NetPress.Rendering.ContentEditorPanel.PluginId.init -> void
+NetPress.Rendering.ContentEditorPanel.PrePublishModule.get -> string?
+NetPress.Rendering.ContentEditorPanel.PrePublishModule.init -> void
 NetPress.Rendering.ContentEditorPanel.Style.get -> string?
 NetPress.Rendering.ContentEditorPanel.Style.init -> void
 NetPress.Rendering.ContentEditorPanel.Title.get -> string!
@@ -3778,7 +3780,65 @@ static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicP
 NetPress.Admin.AdminBulkResult.RedirectPath.get -> string?
 NetPress.Admin.AdminBulkResult.RedirectPath.init -> void
 static readonly NetPress.Sites.FeedHooks.Discovery -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
+NetPress.Contents.Taxonomies.TermAdminColumn
+NetPress.Contents.Taxonomies.TermAdminColumn.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminColumn!
+NetPress.Contents.Taxonomies.TermAdminColumn.Deconstruct(out string! PluginId, out string! Id, out string! Label, out System.Collections.Generic.IReadOnlyDictionary<long, string!>! Values) -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Equals(NetPress.Contents.Taxonomies.TermAdminColumn? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminColumn.Id.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.Id.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Label.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.Label.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.PluginId.get -> string!
+NetPress.Contents.Taxonomies.TermAdminColumn.PluginId.init -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.TermAdminColumn(string! PluginId, string! Id, string! Label, System.Collections.Generic.IReadOnlyDictionary<long, string!>! Values) -> void
+NetPress.Contents.Taxonomies.TermAdminColumn.Values.get -> System.Collections.Generic.IReadOnlyDictionary<long, string!>!
+NetPress.Contents.Taxonomies.TermAdminColumn.Values.init -> void
+NetPress.Contents.Taxonomies.TermAdminList
+NetPress.Contents.Taxonomies.TermAdminList.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminList!
+NetPress.Contents.Taxonomies.TermAdminList.Deconstruct(out NetPress.Contents.Taxonomies.TaxonomyDefinition! Taxonomy, out System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Contents.Taxonomies.TermAdminList.Equals(NetPress.Contents.Taxonomies.TermAdminList? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminList.Taxonomy.get -> NetPress.Contents.Taxonomies.TaxonomyDefinition!
+NetPress.Contents.Taxonomies.TermAdminList.Taxonomy.init -> void
+NetPress.Contents.Taxonomies.TermAdminList.TermAdminList(NetPress.Contents.Taxonomies.TaxonomyDefinition! Taxonomy, System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>! Terms) -> void
+NetPress.Contents.Taxonomies.TermAdminList.Terms.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.Term!>!
+NetPress.Contents.Taxonomies.TermAdminList.Terms.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel
+NetPress.Contents.Taxonomies.TermAdminPanel.<Clone>$() -> NetPress.Contents.Taxonomies.TermAdminPanel!
+NetPress.Contents.Taxonomies.TermAdminPanel.Data.get -> System.Text.Json.JsonElement?
+NetPress.Contents.Taxonomies.TermAdminPanel.Data.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Deconstruct(out string! PluginId, out string! Id, out string! Title, out System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Equals(NetPress.Contents.Taxonomies.TermAdminPanel? other) -> bool
+NetPress.Contents.Taxonomies.TermAdminPanel.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Contents.Taxonomies.TermAdminPanel.Fields.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Id.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.Id.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Module.get -> string?
+NetPress.Contents.Taxonomies.TermAdminPanel.Module.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.PluginId.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.PluginId.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Style.get -> string?
+NetPress.Contents.Taxonomies.TermAdminPanel.Style.init -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.TermAdminPanel(string! PluginId, string! Id, string! Title, System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Contents.Taxonomies.TermAdminPanel.Title.get -> string!
+NetPress.Contents.Taxonomies.TermAdminPanel.Title.init -> void
+override NetPress.Contents.Taxonomies.TermAdminColumn.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminColumn.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminColumn.ToString() -> string!
+override NetPress.Contents.Taxonomies.TermAdminList.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminList.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminList.ToString() -> string!
+override NetPress.Contents.Taxonomies.TermAdminPanel.Equals(object? obj) -> bool
+override NetPress.Contents.Taxonomies.TermAdminPanel.GetHashCode() -> int
+override NetPress.Contents.Taxonomies.TermAdminPanel.ToString() -> string!
+static NetPress.Contents.Taxonomies.TermAdminColumn.operator !=(NetPress.Contents.Taxonomies.TermAdminColumn? left, NetPress.Contents.Taxonomies.TermAdminColumn? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminColumn.operator ==(NetPress.Contents.Taxonomies.TermAdminColumn? left, NetPress.Contents.Taxonomies.TermAdminColumn? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminList.operator !=(NetPress.Contents.Taxonomies.TermAdminList? left, NetPress.Contents.Taxonomies.TermAdminList? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminList.operator ==(NetPress.Contents.Taxonomies.TermAdminList? left, NetPress.Contents.Taxonomies.TermAdminList? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminPanel.operator !=(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
+static NetPress.Contents.Taxonomies.TermAdminPanel.operator ==(NetPress.Contents.Taxonomies.TermAdminPanel? left, NetPress.Contents.Taxonomies.TermAdminPanel? right) -> bool
 static readonly NetPress.Contents.Taxonomies.TermHooks.AdminFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminColumns -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminColumn!>!, NetPress.Contents.Taxonomies.TermAdminList!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminPanels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermAdminPanel!>!, NetPress.Contents.Taxonomies.Term!>!
 NetPress.Admin.AdminListBuilder.FilterInGroup(string! group, string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
 NetPress.Contents.ContentDocumentFilter
 NetPress.Contents.ContentDocumentFilter.<Clone>$() -> NetPress.Contents.ContentDocumentFilter!

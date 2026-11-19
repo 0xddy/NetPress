@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { DocumentPanelInfo } from "../data";
 import type { PostRecord } from "../post";
 import { useApp } from "../services";
+import { PanelBody } from "../components/PanelBody";
 import { cleanForSlug, decodeSlug, permalinkPreview } from "./post/format";
 
 type FieldValue = string | boolean | readonly string[];
@@ -18,14 +19,17 @@ type PanelContext = {
   readonly locale: string;
   readonly site: { readonly name: string; readonly url: string };
   readonly data: unknown;
+  readonly session: object;
   get(): PanelState;
   subscribe(listener: () => void): () => void;
   setField(name: string, value: FieldValue): boolean;
   editSlug(value: string): void;
+  openDocumentPanel(): void;
 };
 
 type Dispose = () => void;
 type PanelModule = { readonly default?: (host: HTMLElement, context: PanelContext) => void | Dispose | Promise<void | Dispose> };
+const panelSessions = new WeakMap<object, { key: object; mediaRevision: number; lastMediaChange?: Event }>();
 
 function assetUrl(source: string, doc: Document): string {
   const url = new URL(source, doc.baseURI);
@@ -164,7 +168,10 @@ function showPanelFallback(form: HTMLFormElement | null, panel: DocumentPanelInf
 }
 
 /** 每个面板读取当前文档；关闭侧栏不会动用于保存的原生表单。 */
-function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
+function DocumentPanel({ panel, prePublish = false }: {
+  readonly panel: DocumentPanelInfo;
+  readonly prePublish?: boolean;
+}) {
   const app = useApp();
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
@@ -172,6 +179,8 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
   useEffect(() => {
     const target = host.current;
     if (!target) return;
+    const source = prePublish ? panel.prePublishModule : panel.module;
+    if (!source) return;
     const doc = target.ownerDocument;
     const form = app.data.metaBoxes ? doc.querySelector<HTMLFormElement>(app.data.metaBoxes.selector) : null;
     const listeners = new Set<() => void>();
@@ -181,13 +190,14 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
     let mediaId: number | null = null;
     let mediaUrl: string | null = null;
     let mediaRequest = 0;
-    let mediaRevision = 0;
+    const session = panelSessions.get(app) ?? { key: {}, mediaRevision: 0 };
+    panelSessions.set(app, session);
     let currentDocument = app.store.state.doc;
     let body: BlockTree = app.store.canvas.getTree();
 
     const report = (error: unknown) => {
       console.error(`[editor] 文档面板 ${panel.id} 加载或运行失败`, error); // i18n: ignore — 开发者诊断。
-      showPanelFallback(form, panel, true);
+      if (!prePublish) showPanelFallback(form, panel, true);
       setFailed(true);
       stop();
     };
@@ -217,8 +227,11 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
       if (nextId !== mediaId) refreshMedia(nextId);
       notify();
     };
-    const onMedia = () => {
-      ++mediaRevision;
+    const onMedia = (event: Event) => {
+      if (session.lastMediaChange !== event) {
+        session.lastMediaChange = event;
+        ++session.mediaRevision;
+      }
       refreshMedia(mediaId);
       notify();
     };
@@ -256,6 +269,7 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
       locale: app.context.locale,
       site: { name: app.data.site.name, url: app.data.site.url },
       data: panel.data,
+      session: session.key,
       get() {
         const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, template, version, password, fields: savedFields } = app.post.current();
         const { record, bodyDirty } = app.post.get();
@@ -271,7 +285,7 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
         }));
         return {
           id, type, title, slug, excerpt, url: address, body, fields: visibleFields,
-          featuredMediaId, featuredMediaUrl: mediaUrl, template, version, mediaRevision, protected: password !== null,
+          featuredMediaId, featuredMediaUrl: mediaUrl, template, version, mediaRevision: session.mediaRevision, protected: password !== null,
           persistedBody: id !== null && !bodyDirty ? record.body : null,
         };
       },
@@ -280,20 +294,33 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
         return () => { listeners.delete(listener); };
       },
       setField(name, value) {
-        if (!active || !form || !fields.includes(name)) return false;
+        if (prePublish || !active || !form || !fields.includes(name)) return false;
         const { record, saving } = app.post.get();
         const before = record.fields[name];
         const markEmpty = saving !== null || Array.isArray(before) && before.length > 0;
         return writeField(form, name, value, markEmpty);
       },
       editSlug(value) {
-        if (active && typeof value === "string") app.post.edit({ slug: cleanForSlug(value).slice(0, 200) });
+        if (!prePublish && active && typeof value === "string") app.post.edit({ slug: cleanForSlug(value).slice(0, 200) });
+      },
+      openDocumentPanel() {
+        if (!prePublish || !active) return;
+        const shell = target.closest(".npe-app");
+        app.ui.set({ publishPanel: null, sidebarOpen: true, sidebarTab: "post", notesArea: null });
+        doc.defaultView?.requestAnimationFrame(() => {
+          const details = Array.from(shell?.querySelectorAll<HTMLDetailsElement>("details[data-document-panel]") ?? [])
+            .find((element) => element.dataset.documentPanel === panel.id);
+          if (details) {
+            details.open = true;
+            details.querySelector("summary")?.focus();
+          }
+        });
       },
     };
 
     void (async () => {
       try {
-        const url = assetUrl(panel.module, doc);
+        const url = assetUrl(source, doc);
         if (panel.style) ensureStyle(panel.style, doc);
         const module = await import(/* @vite-ignore */ url) as PanelModule;
         if (!active || !target.isConnected) return;
@@ -304,25 +331,30 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
           return;
         }
         dispose = unmount;
-        showPanelFallback(form, panel, false);
+        if (!prePublish) showPanelFallback(form, panel, false);
       } catch (error) {
         if (active && target.isConnected) report(error);
       }
     })();
     return stop;
-  }, [app, panel]);
+  }, [app, panel, prePublish]);
 
-  return <details class="npe-c-panel">
+  const content = <>
+    {failed && <p role="alert" class="npe-sb-help">{__("Module.ThePageScriptDidNotLoad")}</p>}
+    <div ref={host} />
+  </>;
+  if (prePublish) return <PanelBody title={panel.title}>{content}</PanelBody>;
+  return <details class="npe-c-panel" data-document-panel={panel.id}>
     <summary class="npe-c-panel__toggle" style={{ display: "list-item", listStylePosition: "inside" }}>{panel.title}</summary>
     <div class="npe-c-panel__body">
-      {failed && <p role="alert" class="npe-sb-help">{__("Module.ThePageScriptDidNotLoad")}</p>}
-      <div ref={host} />
+      {content}
     </div>
   </details>;
 }
 
-export function DocumentPanels() {
+export function DocumentPanels({ prePublish = false }: { readonly prePublish?: boolean } = {}) {
   const app = useApp();
   if (app.data.region || app.overlayRoot || app.sharedTemplatePart || app.sharedNavigation) return null;
-  return <>{app.data.panels?.map(panel => <DocumentPanel key={panel.id} panel={panel} />)}</>;
+  const panels = prePublish ? app.data.panels?.filter(panel => panel.prePublishModule) : app.data.panels;
+  return <>{panels?.map(panel => <DocumentPanel key={panel.id} panel={panel} prePublish={prePublish} />)}</>;
 }

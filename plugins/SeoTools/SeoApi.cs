@@ -36,6 +36,7 @@ internal static class SeoApi
             Results.Json(await admin.DashboardAsync(type, taxonomy, term, cancellationToken))).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/assessment/{id:long}", ReadAssessmentAsync);
         api.MapPost("/assessment", PreviewAssessmentAsync);
+        api.MapPost("/terms/{taxonomy}/{id:long}/assessment", SeoTermAdmin.PreviewAsync);
         api.MapGet("/bulk", static async (string? type, string? search, string? status, string? quality, string? readability, string? image, string? taxonomy, long? term,
             string? field, string? ids, int? page, SeoContentAdmin admin, CancellationToken cancellationToken) =>
             Results.Json(await admin.BulkListAsync(type, search, status, quality, readability, image, taxonomy, term, field, ids, Math.Clamp(page ?? 1, 1, 1000000), cancellationToken)))
@@ -352,7 +353,7 @@ internal static class SeoApi
         return default;
     }
 
-    private static async Task<T> ReadAsync<T>(HttpContext http, JsonTypeInfo<T> type, int limit) where T : class
+    internal static async Task<T> ReadAsync<T>(HttpContext http, JsonTypeInfo<T> type, int limit) where T : class
     {
         if (http.Request.ContentLength > limit)
             throw new BadHttpRequestException("Request too large", StatusCodes.Status413PayloadTooLarge);

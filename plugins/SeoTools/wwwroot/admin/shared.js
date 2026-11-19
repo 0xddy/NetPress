@@ -54,6 +54,20 @@ export function field(label, control, description = "") {
     description && node("span", { class: "np-help", id: fieldId }, description));
 }
 
+export function imageUrlField(name, value, label, description) {
+  const control = input(name, value, { maxLength: 2048 });
+  const browse = button(t("Choose from media library"), async () => {
+    const selection = await window.npui.pickMedia({ mime: "image/", title: label });
+    const image = selection?.[0];
+    if (!image || !control.isConnected) return;
+    control.value = image.url;
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const root = field(label, control, description);
+  if (window.npui?.pickMedia) root.append(row(browse));
+  return { control, root };
+}
+
 export function card(title, ...children) {
   return node("section", { class: "np-card seo-card" },
     node("div", { class: "np-card__head" }, node("h2", { class: "np-card__title" }, title)),

@@ -1,5 +1,6 @@
 import { createLocalizer } from "@netpress/editor-sdk";
 import { assessmentCheckMessage, assessmentLevelLabel, fleschReadingEase, inclusiveChecks, inspectBody, seoUrl, units } from "./analysis.js";
+import { watchAssessment } from "./assessment-request.js";
 
 const { __: t, sprintf } = createLocalizer("netpress.seo-tools");
 const pageTypes = ["WebPage", "ItemPage", "AboutPage", "FAQPage", "QAPage", "ProfilePage", "ContactPage", "CollectionPage", "MedicalWebPage", "CheckoutPage", "SearchResultsPage", "RealEstateListing"];
@@ -29,13 +30,7 @@ export default function mount(el, ctx) {
   const assessmentUpdates = [];
   const plainText = doc.createElement("textarea");
   let renderFrame = null;
-  let assessmentPayload = null;
-  let assessmentVersion;
-  let assessmentMediaRevision;
   let assessmentSignature = null;
-  let assessmentRequest = null;
-  let assessmentTimer = null;
-  let assessmentSequence = 0;
 
   function node(tag, attrs = {}, ...children) {
     const item = doc.createElement(tag);
@@ -380,7 +375,7 @@ export default function mount(el, ctx) {
   if (features.seoAnalysis !== false) root.append(assessmentPanel(t("Image alt text"), "images", t("No image alt text is available for these checks.")));
   const assessmentError = node("div", { class: "npseo-assessment-error", hidden: "" });
   const assessmentErrorMessage = node("p", { class: "np-field-error", role: "alert" });
-  assessmentError.append(assessmentErrorMessage, button(t("Retry"), () => queueAssessment(ctx.get(), "retry")));
+  assessmentError.append(assessmentErrorMessage, button(t("Retry"), () => assessment?.retry()));
   if (assessmentUpdates.length) root.append(assessmentError);
   if (features.inclusiveLanguage === true) root.append(analysisPanel(t("Inclusive language"), ({ body, title }) =>
     inclusiveChecks(`${title ?? ""} ${body.text}`, ctx.locale, t), t("Add text to see inclusive language suggestions.")));
@@ -429,72 +424,13 @@ export default function mount(el, ctx) {
   });
   root.append(accordion(t("Insights"), stats));
 
-  function paintAssessment(phase, result, error) {
+  function paintAssessment({ phase, result, error }) {
     const signature = result ? JSON.stringify(result) : null;
     const preserve = assessmentSignature !== null && (signature === null || signature === assessmentSignature);
     assessmentSignature = signature ?? assessmentSignature;
     assessmentError.hidden = phase !== "error";
     updateText(assessmentErrorMessage, error ?? "");
     for (const paint of assessmentUpdates) paint(phase, result, preserve);
-  }
-
-  function cancelAssessment() {
-    if (assessmentTimer !== null) view.clearTimeout(assessmentTimer);
-    assessmentTimer = null;
-    assessmentRequest?.abort();
-    assessmentRequest = null;
-    return ++assessmentSequence;
-  }
-
-  function queueAssessment(state, reason) {
-    if (!assessmentUpdates.length) return;
-    const { fields, version, mediaRevision } = state;
-    const payload = {
-      id: state.id ?? 0, type: state.type, title: state.title ?? "", slug: state.slug ?? "",
-      seoTitle: fields.seo_title ?? "", description: fields.seo_description ?? "", keyphrase: fields.seo_focus_keyphrase ?? "",
-      cornerstone: fields.seo_cornerstone === true, body: state.persistedBody ?? state.body,
-      featuredMediaId: state.featuredMediaId, excerpt: state.excerpt, template: state.template,
-    };
-    if (!reason && assessmentPayload && version === assessmentVersion && mediaRevision === assessmentMediaRevision &&
-        Object.keys(payload).every((key) => payload[key] === assessmentPayload[key])) return;
-    assessmentPayload = payload;
-    assessmentVersion = version;
-    assessmentMediaRevision = mediaRevision;
-    const sequence = cancelAssessment();
-    paintAssessment("loading");
-    if (reason === "retry") void assess(payload, sequence);
-    else assessmentTimer = view.setTimeout(() => {
-      assessmentTimer = null;
-      void assess(payload, sequence);
-    }, 350);
-  }
-
-  async function assess(payload, sequence) {
-    const request = new view.AbortController();
-    assessmentRequest = request;
-    try {
-      const csrf = doc.querySelector('meta[name="np-csrf"]');
-      if (!csrf?.content || !csrf.dataset.header) {
-        paintAssessment("error", undefined, t("The security token is missing. Reload the page and try again."));
-        return;
-      }
-      const response = await view.fetch("/api/netpress.seo-tools/v1/assessment", {
-        method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", signal: request.signal,
-        headers: { Accept: "application/json", "Content-Type": "application/json", [csrf.dataset.header]: csrf.content },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        const problem = await response.json().catch(() => null);
-        if (sequence === assessmentSequence) paintAssessment("error", undefined, t(problem?.detail || problem?.title || "The analysis could not be loaded."));
-        return;
-      }
-      const result = await response.json();
-      if (sequence === assessmentSequence) paintAssessment("ready", result);
-    } catch {
-      if (sequence === assessmentSequence) paintAssessment("error", undefined, t("The analysis could not be loaded."));
-    } finally {
-      if (assessmentRequest === request) assessmentRequest = null;
-    }
   }
 
   function update() {
@@ -505,7 +441,6 @@ export default function mount(el, ctx) {
   }
 
   function schedule() {
-    queueAssessment(ctx.get());
     if (renderFrame !== null) return;
     renderFrame = view.requestAnimationFrame(() => {
       renderFrame = null;
@@ -513,24 +448,13 @@ export default function mount(el, ctx) {
     });
   }
 
-  function refreshOnReturn() {
-    // 切回标签时，可见性和聚焦共用已安排的评估请求。
-    if (doc.visibilityState === "visible" && assessmentTimer === null) queueAssessment(ctx.get(), "return");
-  }
-
   el.append(root);
   const unsubscribe = ctx.subscribe(schedule);
-  if (assessmentUpdates.length) {
-    doc.addEventListener("visibilitychange", refreshOnReturn);
-    view.addEventListener("focus", refreshOnReturn);
-  }
+  const assessment = assessmentUpdates.length ? watchAssessment(el, ctx, paintAssessment) : null;
   update();
-  queueAssessment(ctx.get());
   return () => {
     unsubscribe();
-    doc.removeEventListener("visibilitychange", refreshOnReturn);
-    view.removeEventListener("focus", refreshOnReturn);
-    cancelAssessment();
+    assessment?.stop();
     if (renderFrame !== null) view.cancelAnimationFrame(renderFrame);
     if (search.dialog.open) search.dialog.close();
     root.remove();

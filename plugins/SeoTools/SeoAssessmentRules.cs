@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Rendering;
 
 namespace NetPress.Plugins.SeoTools;
@@ -53,7 +55,47 @@ internal static partial class SeoAssessmentRules
         };
     }
 
-    private static SeoAssessmentCheck[] Readability(BodyFacts facts, int words, bool han, bool cornerstone)
+    public static SeoAssessment AnalyzeTerm(Term term, string title, string? description, SeoFeatures features, string locale)
+    {
+        var facts = new BodyFacts();
+        foreach (var line in (term.Description ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (SeoText.Plain(line) is { } text)
+                facts.Paragraphs.Add(text);
+        }
+
+        var copy = string.Join(" ", facts.Paragraphs);
+        var meta = description ?? "";
+        var keyphrase = SeoText.Plain(term.Fields.GetText(SeoFields.Keyphrase));
+        var checks = new List<SeoAssessmentCheck>();
+        if (features.SeoAnalysis)
+        {
+            checks.Add(Check("seo-title-length", title.Length is > 0 and <= 60));
+            checks.Add(Check("seo-description-length", meta.Length is >= 80 and <= 160, meta.Length > 0 ? 6 : 3));
+            checks.Add(Check("term-description-present", copy.Length > 0));
+            if (keyphrase is not null)
+            {
+                checks.Add(Check("term-name-keyphrase", CountPhrase(term.Name, keyphrase) > 0, 6));
+                checks.Add(Check("seo-title-keyphrase", CountPhrase(title, keyphrase) > 0));
+                checks.Add(Check("seo-description-keyphrase", CountPhrase(meta, keyphrase) > 0));
+                checks.Add(Check("seo-slug-keyphrase", CountPhrase(Uri.UnescapeDataString(term.Slug).Replace('-', ' '), keyphrase) > 0, 6));
+                checks.Add(Check("term-description-keyphrase", CountPhrase(copy, keyphrase) > 0));
+            }
+        }
+
+        var readability = features.Readability ? Readability(facts, Units(copy), Han().IsMatch(copy), cornerstone: false, includeHeadings: false) : [];
+        return new SeoAssessment
+        {
+            Algorithm = Revision,
+            ContentVersion = term.Version,
+            Seo = [.. checks],
+            Readability = readability,
+            SeoScore = checks.Count == 0 || keyphrase is null ? 0 : (int)Math.Round(checks.Average(static check => check.Score) * 100 / 9, MidpointRounding.AwayFromZero),
+            ReadabilityScore = ReadabilityScore(readability, locale),
+        };
+    }
+
+    private static SeoAssessmentCheck[] Readability(BodyFacts facts, int words, bool han, bool cornerstone, bool includeHeadings = true)
     {
         if (words == 0)
             return [];
@@ -70,7 +112,7 @@ internal static partial class SeoAssessmentRules
             SeoAssessmentCheck.Create("read-sentence-length", fraction <= limit ? 9 : fraction <= 0.40 ? 6 : 3, longSentences),
             SeoAssessmentCheck.Create("read-paragraph-length", longParagraphs == 0 ? 9 : longParagraphs == 1 ? 6 : 3, longParagraphs),
         };
-        if (words >= (han ? 360 : 300))
+        if (includeHeadings && words >= (han ? 360 : 300))
         {
             var expected = Math.Max(1, words / (han ? 450 : 350));
             checks.Add(Check("read-subheadings", facts.Headings >= expected, facts.Headings > 0 ? 6 : 3));

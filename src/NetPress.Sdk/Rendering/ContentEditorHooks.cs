@@ -25,6 +25,11 @@ public sealed record ContentEditorPanel(string PluginId, string Id, string Title
     /// <summary>可选的插件样式资源路径。</summary>
     public string? Style { get; init; }
 
+    /// <summary>
+    /// 可选的发布前检查模块（插件资源路径）。读取同一编辑会话的即时数据，可返回文档面板，不能修改字段或拦截发布。
+    /// </summary>
+    public string? PrePublishModule { get; init; }
+
     /// <summary>传给编辑器面板的公开配置。这里不应包含秘密。</summary>
     public JsonElement? Data { get; init; }
 }

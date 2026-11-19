@@ -2208,3 +2208,111 @@ msgstr "请将标题长度保持在 1 至 60 个字符。"
 #: plugins/SeoTools/wwwroot/editor/analysis.js:125
 msgid "Write a meta description between 80 and 160 characters."
 msgstr "请撰写长度为 80 至 160 个字符的元描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "Add a description to explain what this term covers."
+msgstr "添加说明，交代该术语涵盖的内容。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:84
+msgid "Choose a content type, then filter by search text, SEO or readability."
+msgstr "选择内容类型，然后按搜索文本、SEO 或可读性筛选。"
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:59
+msgid "Choose from media library"
+msgstr "从媒体库选择"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "Consider using the focus keyphrase in the term name."
+msgstr "可以在术语名称中使用焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:85
+msgid "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+msgstr "可编辑搜索信息或切换到社交外观。打开一项可在编辑器查看建议。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:82
+msgid "How to use the bulk editor"
+msgstr "批量编辑使用指南"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Missing"
+msgstr "未填写"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:50
+msgid "Not indexed"
+msgstr "不参与索引"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:29
+msgid "Open SEO settings for this content"
+msgstr "打开此内容的 SEO 设置"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:63
+msgid "Open Schema map"
+msgstr "打开 Schema 地图"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+msgstr "发布 Schema 地图，让 NLWeb 等服务读取本站的公开结构化数据。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:80
+msgid "Review the suggestions before publishing."
+msgstr "发布前可以查看以下建议。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:81
+msgid "SEO"
+msgstr "SEO"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:86
+msgid "Save all changes or select the rows you want to save."
+msgstr "可以保存全部改动，也可以选择要保存的行。"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Schema aggregation endpoint"
+msgstr "Schema 聚合端点"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:42
+msgid "Search preview"
+msgstr "搜索预览"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Set"
+msgstr "已填写"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:91
+msgid "Social media appearance"
+msgstr "社交媒体外观"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "The term description contains your focus keyphrase."
+msgstr "术语描述包含焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "The term has a description."
+msgstr "该术语已有描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "The term name contains your focus keyphrase."
+msgstr "术语名称包含焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:166
+msgid "The term preview could not be refreshed."
+msgstr "无法刷新术语预览。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:82
+msgid "This content and your recent posts use the default SEO title and description."
+msgstr "此内容和近期文章都使用默认的 SEO 标题和描述。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:83
+msgid "This content and your recent posts use the default SEO title."
+msgstr "此内容和近期文章都使用默认的 SEO 标题。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:84
+msgid "This content and your recent posts use the default meta description."
+msgstr "此内容和近期文章都使用默认的元描述。"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "Work the focus keyphrase into the term description."
+msgstr "在术语描述中自然地加入焦点关键词。"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
+msgid "Your SEO checks look good."
+msgstr "当前 SEO 检查结果良好。"

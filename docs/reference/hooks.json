@@ -932,6 +932,19 @@
       ]
     },
     {
+      "name": "term.admin-columns",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<TermAdminColumn>",
+      "args": "TermAdminList",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminColumns",
+      "assembly": "NetPress.Sdk",
+      "summary": "给有管理权限的用户追加术语列表计算列。在术语查询分页之后运行，不影响查询。",
+      "wordPress": []
+    },
+    {
       "name": "term.admin-fields",
       "kind": "asyncFilter",
       "keyed": false,
@@ -942,6 +955,19 @@
       "field": "AdminFields",
       "assembly": "NetPress.Sdk",
       "summary": "筛选当前用户可在后台术语表单查看和提交的已声明字段。",
+      "wordPress": []
+    },
+    {
+      "name": "term.admin-panels",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<TermAdminPanel>",
+      "args": "Term",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminPanels",
+      "assembly": "NetPress.Sdk",
+      "summary": "为有管理权限的用户组织已有术语的编辑字段，沿用正常的表单提交。",
       "wordPress": []
     },
     {

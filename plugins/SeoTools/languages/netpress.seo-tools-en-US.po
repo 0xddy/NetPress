@@ -2208,3 +2208,111 @@ msgstr "Use a title between 1 and 60 characters."
 #: plugins/SeoTools/wwwroot/editor/analysis.js:125
 msgid "Write a meta description between 80 and 160 characters."
 msgstr "Write a meta description between 80 and 160 characters."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "Add a description to explain what this term covers."
+msgstr "Add a description to explain what this term covers."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:84
+msgid "Choose a content type, then filter by search text, SEO or readability."
+msgstr "Choose a content type, then filter by search text, SEO or readability."
+
+#: plugins/SeoTools/wwwroot/admin/shared.js:59
+msgid "Choose from media library"
+msgstr "Choose from media library"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "Consider using the focus keyphrase in the term name."
+msgstr "Consider using the focus keyphrase in the term name."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:85
+msgid "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+msgstr "Edit the search fields or switch to social appearance. Open an item to review suggestions in the editor."
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:82
+msgid "How to use the bulk editor"
+msgstr "How to use the bulk editor"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Missing"
+msgstr "Missing"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:50
+msgid "Not indexed"
+msgstr "Not indexed"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:29
+msgid "Open SEO settings for this content"
+msgstr "Open SEO settings for this content"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:63
+msgid "Open Schema map"
+msgstr "Open Schema map"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+msgstr "Publish a Schema map and make the site’s public structured data available to consumers such as NLWeb."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:80
+msgid "Review the suggestions before publishing."
+msgstr "Review the suggestions before publishing."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:81
+msgid "SEO"
+msgstr "SEO"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:86
+msgid "Save all changes or select the rows you want to save."
+msgstr "Save all changes or select the rows you want to save."
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:52
+msgid "Schema aggregation endpoint"
+msgstr "Schema aggregation endpoint"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:42
+msgid "Search preview"
+msgstr "Search preview"
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:61
+msgid "Set"
+msgstr "Set"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:91
+msgid "Social media appearance"
+msgstr "Social media appearance"
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "The term description contains your focus keyphrase."
+msgstr "The term description contains your focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:6
+msgid "The term has a description."
+msgstr "The term has a description."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:7
+msgid "The term name contains your focus keyphrase."
+msgstr "The term name contains your focus keyphrase."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:166
+msgid "The term preview could not be refreshed."
+msgstr "The term preview could not be refreshed."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:82
+msgid "This content and your recent posts use the default SEO title and description."
+msgstr "This content and your recent posts use the default SEO title and description."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:83
+msgid "This content and your recent posts use the default SEO title."
+msgstr "This content and your recent posts use the default SEO title."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:84
+msgid "This content and your recent posts use the default meta description."
+msgstr "This content and your recent posts use the default meta description."
+
+#: plugins/SeoTools/wwwroot/admin/term.js:8
+msgid "Work the focus keyphrase into the term description."
+msgstr "Work the focus keyphrase into the term description."
+
+#: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
+msgid "Your SEO checks look good."
+msgstr "Your SEO checks look good."

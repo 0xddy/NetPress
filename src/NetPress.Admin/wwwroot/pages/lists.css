@@ -157,6 +157,11 @@
 /* .fixed .column-posts：74 宽、居中 */
 .pg-terms__col-count { width: 74px; }
 .np-table .pg-terms__col-count { text-align: center; }
+.pg-terms__col-extension { width: 100px; overflow-wrap: anywhere; }
+.pg-terms__table td:is(.pg-terms__col-name, .pg-terms__col-slug, .pg-terms__col-description) { overflow-wrap: anywhere; }
+.pg-terms.np-md:has(.pg-terms__col-extension) { display: flex; flex-wrap: wrap; }
+.pg-terms.np-md:has(.pg-terms__col-extension) > .pg-terms__left { flex: 35 1 22rem; }
+.pg-terms.np-md:has(.pg-terms__col-extension) > .pg-terms__right { flex: 65 1 41rem; }
 .pg-terms__indent { color: inherit; }
 /* 名称格在 WordPress 是 tbody th（.widefat th 行高 1.3em），比别的格的 1.5em 矮 */
 .np-table td.pg-terms__col-name { line-height: 1.3; }

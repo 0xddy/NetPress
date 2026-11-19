@@ -12,6 +12,7 @@ import { PanelBody } from "../components/PanelBody";
 import { useApp, usePost } from "../services";
 import { useUi } from "../ui";
 import { CheckboxControl, TextControl } from "./controls/controls";
+import { DocumentPanels } from "./DocumentPanels";
 import { DateTimePicker } from "./post/DateTimePicker";
 import {
   fromZoned,
@@ -377,6 +378,7 @@ function PrePublish({ onClose }: { readonly onClose: () => void }) {
             <FlatTerms taxonomy={suggestion} />
           </PanelBody>
         )}
+        <DocumentPanels prePublish />
       </div>
       <div class="npe-publish-panel__footer">
         <CheckboxControl

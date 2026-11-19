@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using NetPress.Blocks;
@@ -17,7 +18,8 @@ namespace NetPress.Plugins.SeoTools;
 
 /// <summary>为主题与公开 API 生成同一份元数据。</summary>
 internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions options, IPermalinkRouter router,
-    IContentStore contents, IMediaLibrary media, IUserDirectory users, SeoBreadcrumbs breadcrumbs, IHttpContextAccessor http)
+    IContentStore contents, IMediaLibrary media, IUserDirectory users, SeoBreadcrumbs breadcrumbs, IHttpContextAccessor http,
+    IContentTypeRegistry types)
 {
     public async Task<PageMetadata> ForPageAsync(PageMetadataArgs args, CancellationToken cancellationToken)
     {
@@ -37,33 +39,53 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
     public async Task<PageMetadata?> ForContentAsync(Content content, int page, CancellationToken cancellationToken)
     {
+        var reading = await options.ReadingAsync(cancellationToken);
+        return CreateContentPage(content, page, reading, sites.Current) is { } target ? await BuildAsync(target, cancellationToken) : null;
+    }
+
+    /// <summary>为公开分片生成与前台相同的 Schema 节点。</summary>
+    public async Task<JsonArray?> SchemaForContentAsync(Content content, SeoSettings settings, ReadingSettings reading, SiteInfo site, CancellationToken cancellationToken)
+    {
+        if (CreateContentPage(content, 1, reading, site) is not { } page)
+            return null;
+
+        var rule = Rule(page, settings);
+        var presentation = Describe(page, settings, site, rule);
+        var image = await ImageAsync(page, settings, cancellationToken);
+        return await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
+    }
+
+    private SeoPage? CreateContentPage(Content content, int page, ReadingSettings reading, SiteInfo site)
+    {
         if (!content.IsPublished || content.IsProtected || content.Type == MediaContentType.Name
             || page <= 0 || page > BlockContentPagination.CountPages(content.Body) || router.PermalinkFor(content) is not { } path)
         {
             return null;
         }
-        var reading = await options.ReadingAsync(cancellationToken);
-        var home = reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == content.Id;
-        var postsPage = reading.FrontPage == FrontPageMode.Page && reading.PostsPageId == content.Id;
+        var staticReading = content.Type == "page" && reading.FrontPage == FrontPageMode.Page;
+        var home = staticReading && reading.FrontPageId == content.Id;
+        var postsPage = staticReading && !home && reading.PostsPageId == content.Id;
         path = home ? router.FrontPage() : path;
         var route = new RouteValues
         {
-            Kind = RouteKind.Singular,
+            Kind = postsPage ? RouteKind.Archive : RouteKind.Singular,
             Path = path,
-            Types = [content.Type],
+            Types = [postsPage ? "post" : content.Type],
+            ContentId = content.Id,
+            Slug = content.Slug,
             Page = page,
             PostsPage = postsPage,
             StaticFrontPage = home,
         };
-        var defaults = new PageMetadata(content.Title, content.Excerpt, sites.Current.Absolute(path), Html.Empty);
-        return await BuildAsync(new SeoPage(route, defaults, content, null, null, null) { Home = home }, cancellationToken);
+        var title = postsPage ? types.Find("post")?.Label ?? "post" : content.Title;
+        var defaults = new PageMetadata($"{title} · {site.Name}", content.Excerpt, site.Absolute(path), Html.Empty);
+        return new SeoPage(route, defaults, content, null, null, null) { Home = home };
     }
 
     private async Task<PageMetadata> BuildAsync(SeoPage page, CancellationToken cancellationToken)
     {
         var settings = await store.GetAsync(cancellationToken);
         var site = sites.Current;
-        var siteName = SeoText.Plain(settings.SiteName) ?? site.Name;
         var visible = (await options.ReadingAsync(cancellationToken)).SearchEngineVisible;
         if (page.Preview || page.Content is { IsPublished: false } or { IsProtected: true } || page.Route.Kind == RouteKind.Custom
             || (page.Attachment is not null && http.HttpContext?.Response.Headers["X-Robots-Tag"].ToString().Contains("noindex", StringComparison.OrdinalIgnoreCase) == true))
@@ -73,33 +95,12 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         var rule = Rule(page, settings);
         var fields = page.Content?.Fields ?? page.Term?.Fields;
-        var name = page.Content?.Title ?? page.Term?.Name ?? page.Author?.DisplayName ?? page.Attachment?.Title ?? page.Defaults.Title;
-        var excerpt = SeoText.Plain(page.Content?.Excerpt ?? page.Term?.Description ?? page.Author?.Bio ?? page.Attachment?.Description);
-        var variables = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["title"] = name,
-            ["sitename"] = siteName,
-            ["sitedesc"] = site.Description,
-            ["sep"] = settings.Separator,
-            ["page"] = page.Route.Page > 1 ? page.Route.Page.ToString(CultureInfo.InvariantCulture) : null,
-            ["excerpt"] = excerpt,
-            ["excerpt_only"] = excerpt,
-            ["term_title"] = page.Term?.Name,
-            ["term_description"] = page.Term?.Description,
-            ["name"] = page.Author?.DisplayName,
-            ["searchphrase"] = page.Route.Search,
-            ["date"] = page.Content?.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ArchiveDate(page.Route),
-        };
-
-        string? Expand(string? pattern) => SeoText.Expand(pattern, variables, settings.Separator);
-        var title = Expand(fields?.GetText(SeoFields.Title)) ?? Expand(rule.Title) ?? page.Defaults.Title;
-        var description = Expand(fields?.GetText(SeoFields.Description)) ?? Expand(rule.Description);
+        var presentation = Describe(page, settings, site, rule);
+        var (title, description, url, siteName, excerpt, expand) = presentation;
         var index = visible && !page.NotFound && !page.Search && (!settings.NoIndexPaged || page.Route.Page <= 1)
             && (page.Route.Kind != RouteKind.AuthorArchive || page.ArchiveHasContent || settings.IndexEmptyAuthorArchive)
             && SeoFields.Indexable(fields, rule);
         var follow = visible && fields?.GetText(SeoFields.Follow) != "nofollow";
-        var address = SeoText.Url(site, Address(page, router), canonical: true) ?? site.Absolute(page.Route.Path);
-        var url = SeoText.Url(site, fields?.GetText(SeoFields.Canonical), canonical: true) ?? address;
         var html = new StringBuilder();
         Meta(html, "name", "robots", Robots(fields, index, follow));
         if (page.NotFound)
@@ -111,12 +112,9 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
                 Meta(html, "name", tag, settings.Verification.GetValueOrDefault(service));
         }
 
-        var author = page.Author;
-        if (page.Content?.AuthorId is { } authorId)
-            author = await users.GetAsync(authorId, cancellationToken);
         var image = await ImageAsync(page, settings, cancellationToken);
-        var ogTitle = Expand(fields?.GetText(SeoFields.OpenGraphTitle)) ?? Expand(rule.SocialTitle) ?? title;
-        var ogDescription = Expand(fields?.GetText(SeoFields.OpenGraphDescription)) ?? Expand(rule.SocialDescription) ?? description ?? excerpt ?? SeoText.Plain(site.Description);
+        var ogTitle = expand(fields?.GetText(SeoFields.OpenGraphTitle)) ?? expand(rule.SocialTitle) ?? title;
+        var ogDescription = expand(fields?.GetText(SeoFields.OpenGraphDescription)) ?? expand(rule.SocialDescription) ?? description ?? excerpt ?? SeoText.Plain(site.Description);
         var ogImage = SeoText.Url(site, fields?.GetText(SeoFields.OpenGraphImage)) ?? SeoText.Url(site, rule.SocialImage) ?? image;
         var ogType = page is { Content.Type: "post", Route.PostsPage: false, Home: false } ? "article" : page.Author is not null ? "profile" : "website";
         if (settings.Features.OpenGraph)
@@ -139,26 +137,79 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         {
             Meta(html, "name", "twitter:card", "summary_large_image");
             Meta(html, "name", "twitter:site", settings.TwitterSite);
-            Twitter(html, "title", Expand(fields?.GetText(SeoFields.TwitterTitle)), settings.Features.OpenGraph ? ogTitle : title, settings.Features.OpenGraph);
-            Twitter(html, "description", Expand(fields?.GetText(SeoFields.TwitterDescription)), settings.Features.OpenGraph ? ogDescription : description ?? excerpt, settings.Features.OpenGraph);
+            Twitter(html, "title", expand(fields?.GetText(SeoFields.TwitterTitle)), settings.Features.OpenGraph ? ogTitle : title, settings.Features.OpenGraph);
+            Twitter(html, "description", expand(fields?.GetText(SeoFields.TwitterDescription)), settings.Features.OpenGraph ? ogDescription : description ?? excerpt, settings.Features.OpenGraph);
             Twitter(html, "image", SeoText.Url(site, fields?.GetText(SeoFields.TwitterImage)), settings.Features.OpenGraph ? ogImage : image, settings.Features.OpenGraph);
         }
 
         if (settings.Features.Schema)
         {
-            var trail = await breadcrumbs.ForAsync(page, settings, cancellationToken);
-            var logo = SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
-            var publisher = SeoText.Plain(settings.DisplayName) ?? siteName;
-            var facts = new SeoGraphFacts(url, title, description, siteName, publisher, logo, image, author, trail);
-            html.Append("<script type=\"application/ld+json\">").Append(SeoGraph.Build(site, settings, page, rule, facts)).Append("</script>\n");
+            var graph = await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
+            var document = new JsonObject { ["@context"] = SeoGraph.ContextUrl, ["@graph"] = graph };
+            html.Append("<script type=\"application/ld+json\">").Append(document.ToJsonString()).Append("</script>\n");
         }
         return new PageMetadata(title, description, index ? url : null, new Html(html.ToString()));
     }
+
+    internal (string Title, string? Description, string? Url) TermSearch(Term term, SeoSettings settings, SiteInfo site)
+    {
+        var path = router.TermArchiveFor(term.Taxonomy, term.Slug);
+        var route = new RouteValues { Kind = RouteKind.TermArchive, Path = path ?? "/", Taxonomy = term.Taxonomy, Term = term.Slug };
+        var defaults = new PageMetadata($"{term.Name} · {site.Name}", term.Description, null, Html.Empty);
+        var page = new SeoPage(route, defaults, null, term, null, null);
+        var presentation = Describe(page, settings, site, settings.ForTaxonomy(term.Taxonomy));
+        return (presentation.Title, presentation.Description, SeoText.Url(site, path, canonical: true));
+    }
+
+    private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule)
+    {
+        var fields = page.Content?.Fields ?? page.Term?.Fields;
+        var siteName = SeoText.Plain(settings.SiteName) ?? site.Name;
+        var name = page.Content?.Title ?? page.Term?.Name ?? page.Author?.DisplayName ?? page.Attachment?.Title ?? page.Defaults.Title;
+        var excerpt = SeoText.Plain(page.Content?.Excerpt ?? page.Term?.Description ?? page.Author?.Bio ?? page.Attachment?.Description);
+        var variables = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["title"] = name,
+            ["sitename"] = siteName,
+            ["sitedesc"] = site.Description,
+            ["sep"] = settings.Separator,
+            ["page"] = page.Route.Page > 1 ? page.Route.Page.ToString(CultureInfo.InvariantCulture) : null,
+            ["excerpt"] = excerpt,
+            ["excerpt_only"] = excerpt,
+            ["term_title"] = page.Term?.Name,
+            ["term_description"] = page.Term?.Description,
+            ["name"] = page.Author?.DisplayName,
+            ["searchphrase"] = page.Route.Search,
+            ["date"] = page.Content?.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ArchiveDate(page.Route),
+        };
+
+        string? Expand(string? pattern) => SeoText.Expand(pattern, variables, settings.Separator);
+        var title = Expand(fields?.GetText(SeoFields.Title)) ?? Expand(rule.Title) ?? page.Defaults.Title;
+        var description = Expand(fields?.GetText(SeoFields.Description)) ?? Expand(rule.Description);
+        var address = SeoText.Url(site, Address(page, router), canonical: true) ?? site.Absolute(page.Route.Path);
+        var url = SeoText.Url(site, fields?.GetText(SeoFields.Canonical), canonical: true) ?? address;
+        return new SeoPresentation(title, description, url, siteName, excerpt, Expand);
+    }
+
+    private async Task<JsonArray> BuildGraphAsync(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule,
+        SeoPresentation presentation, string? image, CancellationToken cancellationToken)
+    {
+        var author = page.Content?.AuthorId is { } authorId ? await users.GetAsync(authorId, cancellationToken) : page.Author;
+        var trail = await breadcrumbs.ForAsync(page, settings, cancellationToken);
+        var logo = SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
+        var publisher = SeoText.Plain(settings.DisplayName) ?? presentation.SiteName;
+        var facts = new SeoGraphFacts(presentation.Url, presentation.Title, presentation.Description, presentation.SiteName,
+            publisher, logo, image, author, trail);
+        return SeoGraph.Build(site, settings, page, rule, facts);
+    }
+
+    private sealed record SeoPresentation(string Title, string? Description, string Url, string SiteName, string? Excerpt, Func<string?, string?> Expand);
 
     internal static string? Address(SeoPage page, IPermalinkRouter router) => page switch
     {
         { Home: true, Content: not null } => ContentAddress(router.FrontPage(), page.Route.Page),
         { Home: true } => router.FrontPage(page.Route.Page),
+        { Content: { } content, Route: { PostsPage: true, Page: 1 } } => router.PermalinkFor(content),
         { Content: { } content, Route.PostsPage: false } => ContentAddress(router.PermalinkFor(content), page.Route.Page),
         { Term: { } term } => router.TermArchiveFor(term.Taxonomy, term.Slug, page.Route.Page),
         { Author: { } author } => router.AuthorArchiveFor(author.Slug, page.Route.Page),

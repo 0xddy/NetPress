@@ -289,6 +289,12 @@ public static class TermHooks
     /// <summary>筛选当前用户可在后台术语表单查看和提交的已声明字段。</summary>
     public static readonly AsyncFilterHook<IReadOnlyList<FieldDefinition>, TaxonomyDefinition> AdminFields = new("term.admin-fields");
 
+    /// <summary>为有管理权限的用户组织已有术语的编辑字段，沿用正常的表单提交。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<TermAdminPanel>, Term> AdminPanels = new("term.admin-panels");
+
+    /// <summary>给有管理权限的用户追加术语列表计算列。在术语查询分页之后运行，不影响查询。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<TermAdminColumn>, TermAdminList> AdminColumns = new("term.admin-columns");
+
     /// <summary>保存前，可否决。相当于 WordPress 的 <c>pre_insert_term</c>。</summary>
     public static readonly KeyedActionHook<TermSaving> Saving = new("term.saving");
 

@@ -11,6 +11,9 @@
 @inject NetPress.Hooks.IHooks Hooks
 @inject TermListService Lists
 @inject NavigationManager Navigation
+@inject IReadOnlyList<PluginContext> Plugins
+@inject AdminModuleContextFactory ModuleContext
+@inject AdminNonce Nonce
 @if (_definition is not { ShowInAdmin: true })
 {
   return;
@@ -76,6 +79,19 @@
       <div class="pg-terms__fields">
         <FieldPanel PluginId="@_definition.PluginId" Fields="_fields" Values="editing.Fields" Errors="_model.FieldErrors" />
       </div>
+    }
+    @foreach (var panel in _panels)
+    {
+      <section class="pg-terms__fields" data-np-term-panel>
+        <h2>@panel.Title</h2>
+        @if (panel.Module is { } module && panel.Context is { } context)
+        {
+          <div data-np-mount="module" data-np-module="@module" data-np-style="@panel.Style" data-np-term-editor>
+            <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)context)</script>
+          </div>
+        }
+        <FieldPanel PluginId="@panel.PluginId" Fields="@panel.Fields" Values="editing.Fields" Errors="_model.FieldErrors" data-np-term-panel-fields="true" />
+      </section>
     }
     <div class="pg-term-edit__actions">
       <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@T["Linkoptions.Update"].Value</NpButton>
@@ -161,7 +177,7 @@
         </End>
       </NpToolbar>
 
-      <NpTable Caption="@(T["ContentList.List", _item].Value)" class="np-table--fixed pg-terms__table">
+      <NpTable Caption="@(T["ContentList.List", _item].Value)" class="np-table--fixed pg-list__table pg-terms__table">
         <Header>@HeaderRow("np-check-all-top")</Header>
         <ChildContent>
           @if (_model.Rows.Count == 0)
@@ -181,7 +197,7 @@
               {
                 <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@term.Id" form="np-term-actions" aria-label="@(T["BlockTools.Select", term.Name].Value)" /></th>
               }
-              <td class="pg-terms__col-name">
+              <td class="pg-list__col-title pg-terms__col-name" data-np-col-primary>
                 <strong><a class="np-cell-title" href="@row.EditUrl" aria-label="@(T["Dashboard.Edit", term.Name].Value)">@if (row.Depth > 0)
                   {<span class="pg-terms__indent" aria-hidden="true">@IndentFor(row.Depth)</span>}@term.Name</a></strong>
                 <div class="np-row-actions">
@@ -195,13 +211,17 @@
                     <span><a href="@row.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="@(T["Terms.ViewTheArchive", term.Name].Value)">@T["PreviewDropdown.View"].Value</a></span>
                   }
                 </div>
+                @if (_columns.Count > 0)
+                {
+                  <AdminListRowToggle Name="@term.Name" />
+                }
               </td>
               @foreach (var column in _columns)
               {
                 switch (column.Id)
                 {
                   case "description":
-                    <td class="pg-terms__col-description">
+                    <td class="pg-terms__col-description" data-np-col="@column.Id" data-np-column-label="@column.Label">
                       @if (string.IsNullOrEmpty(term.Description))
                       {
                         <span aria-hidden="true">—</span><span class="np-sr">@T["Terms.NoDescription"].Value</span>
@@ -213,10 +233,10 @@
                     </td>
                     break;
                   case "slug":
-                    <td class="pg-terms__col-slug">@term.Slug</td>
+                    <td class="pg-terms__col-slug" data-np-col="@column.Id" data-np-column-label="@column.Label">@term.Slug</td>
                     break;
-                  default:
-                    <td class="pg-terms__col-count">
+                  case "posts":
+                    <td class="pg-terms__col-count" data-np-col="@column.Id" data-np-column-label="@column.Label">
                       @if (row.CountUrl is not null)
                       {
                         <a href="@row.CountUrl">@term.Count</a>
@@ -226,6 +246,9 @@
                         @term.Count
                       }
                     </td>
+                    break;
+                  default:
+                    <td class="pg-terms__col-extension" data-np-col="@column.Id" data-np-column-label="@column.Label">@(_computed[column.Id].GetValueOrDefault(term.Id) ?? "—")</td>
                     break;
                 }
               }
@@ -279,6 +302,12 @@
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
     private IReadOnlyList<TermListColumn> _columns = [];
     private IReadOnlyList<FieldDefinition> _fields = [];
+    private readonly List<EditorPanel> _panels = [];
+    private readonly Dictionary<string, IReadOnlyDictionary<long, string>> _computed = new(StringComparer.Ordinal);
+    private string _nonce = "";
+
+    private sealed record EditorPanel(string PluginId, string Title, IReadOnlyList<FieldDefinition> Fields,
+        string? Module, string? Style, string? Context);
 
     /// <summary>分类法名。</summary>
     [Parameter]
@@ -304,8 +333,54 @@
 
         _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);
-        _model = await Lists.LoadAsync(_definition, query, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        _model = await Lists.LoadAsync(_definition, query, cancellationToken);
+        if (_model.Editing is { } term)
+        {
+            await LoadPanelsAsync(term, cancellationToken);
+        }
+        else
+        {
+            var data = new TermAdminList(_definition, [.. _model.Rows.Select(static row => row.Term)]);
+            var computed = await Hooks.ApplyAsync(TermHooks.AdminColumns, [], data, cancellationToken);
+            var columns = _model.Columns.ToList();
+            foreach (var column in computed)
+            {
+                var id = $"{column.PluginId}.{column.Id}";
+                if (_computed.TryAdd(id, column.Values))
+                {
+                    columns.Add(new TermListColumn(id, Admin.Localize(column.PluginId, column.Label), "", null));
+                }
+            }
+            _model = _model with { Columns = columns };
+        }
         _columns = [.. _model.Columns.Where(c => !_screen.Hidden.Contains(c.Id))];
+    }
+
+    private async Task LoadPanelsAsync(Term term, CancellationToken cancellationToken)
+    {
+        var panels = await Hooks.ApplyAsync(TermHooks.AdminPanels, [], term, cancellationToken);
+        if (panels.Count == 0)
+        {
+            return;
+        }
+        var ids = new HashSet<(string PluginId, string Id)>();
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        foreach (var panel in panels)
+        {
+            var fields = _fields.Where(field => panel.Fields.Contains(field.Name, StringComparer.Ordinal)).ToArray();
+            if (fields.Length == 0 || !ids.Add((panel.PluginId, panel.Id)))
+            {
+                continue;
+            }
+            var title = Admin.Localize(panel.PluginId, panel.Title);
+            var module = AdminModuleUrls.Resolve(panel.Module, panel.PluginId, Plugins);
+            var style = AdminModuleUrls.Resolve(panel.Style, panel.PluginId, Plugins);
+            var context = module is null ? null : await ModuleContext.WriteAsync(
+                Admin, HttpContext, Navigation.Uri, title, panel.PluginId, cancellationToken, panel.Data);
+            _panels.Add(new EditorPanel(panel.PluginId, title, fields, module, style, context));
+            _fields = [.. _fields.Except(fields)];
+        }
     }
 
     private string ScreenKey => "terms." + Taxonomy;
@@ -330,7 +405,14 @@
           <NpSortHeader Label="@T["AuditWriter.Name"].Value" Url="@_model!.NameSortUrl" Sorted="@_model.NameSorted" class="pg-terms__col-name" />
           @foreach (var column in _columns)
           {
-            <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ColumnClass(column.Id)" />
+            @if (_computed.ContainsKey(column.Id))
+            {
+              <th scope="col" class="pg-terms__col-extension" data-np-col="@column.Id">@column.Label</th>
+            }
+            else
+            {
+              <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ColumnClass(column.Id)" data-np-col="@column.Id" />
+            }
           }
         </tr>
     };

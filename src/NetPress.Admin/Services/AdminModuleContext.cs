@@ -26,6 +26,10 @@ public sealed class AdminModuleContext
 
     /// <summary>这一页。</summary>
     public AdminModulePageInfo Page { get; set; } = new();
+
+    /// <summary>宿主组件传给本次模块挂载的配置。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Data { get; set; }
 }
 
 /// <summary>防伪令牌与它的头名。</summary>

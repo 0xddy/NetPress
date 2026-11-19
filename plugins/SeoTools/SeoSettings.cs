@@ -67,6 +67,7 @@ internal sealed class SeoFeatures
     public bool OpenGraph { get; set; } = true;
     public bool Twitter { get; set; } = true;
     public bool Schema { get; set; } = true;
+    public bool SchemaAggregation { get; set; }
     public bool Sitemap { get; set; } = true;
     public bool MetadataApi { get; set; } = true;
     public bool Breadcrumbs { get; set; } = true;
@@ -93,6 +94,9 @@ internal sealed class SeoRule
 [JsonSerializable(typeof(SeoAssessment))]
 [JsonSerializable(typeof(SeoAssessmentDependency))]
 [JsonSerializable(typeof(SeoAssessmentInput))]
+[JsonSerializable(typeof(SeoTermEditorData))]
+[JsonSerializable(typeof(SeoTermAssessmentInput))]
+[JsonSerializable(typeof(SeoTermAssessment))]
 internal sealed partial class SeoJson : JsonSerializerContext;
 
 internal sealed class SeoEditorData
@@ -106,4 +110,35 @@ internal sealed class SeoEditorData
     public string DefaultImage { get; set; } = "";
     public bool AllowAdvanced { get; set; }
     public bool SiteIndexable { get; set; } = true;
+    public bool RecentDefaultTitles { get; set; }
+    public bool RecentDefaultDescriptions { get; set; }
+}
+
+internal sealed class SeoTermEditorData
+{
+    public string AssessmentUrl { get; set; } = "";
+    public SeoFeatures Features { get; set; } = new();
+    public string Locale { get; set; } = "";
+    public string SiteName { get; set; } = "";
+    public SeoTermAssessment Initial { get; set; } = new();
+}
+
+internal sealed class SeoTermAssessmentInput
+{
+    public string Name { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string SeoTitle { get; set; } = "";
+    public string SeoDescription { get; set; } = "";
+    public string Keyphrase { get; set; } = "";
+    public string? Index { get; set; }
+}
+
+internal sealed class SeoTermAssessment
+{
+    public SeoAssessment Assessment { get; set; } = new();
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Url { get; set; }
+    public bool Indexable { get; set; }
 }
