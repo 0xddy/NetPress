@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
 
@@ -23,7 +24,7 @@ internal static class MySqlPublicOutputRevision
             Task<int> ExecuteAsync(string text)
             {
                 command.CommandText = text;
-                return command.ExecuteNonQueryAsync(cancellationToken);
+                return command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
             await ExecuteAsync($"""
@@ -34,7 +35,7 @@ internal static class MySqlPublicOutputRevision
 
             var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             command.CommandText = "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()";
-            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
             {
                 while (await reader.ReadAsync(cancellationToken))
                     existing.Add(reader.GetString(0));

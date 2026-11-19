@@ -133,9 +133,16 @@ public sealed class QueryMonitorPlugin : Plugin
         var services = context.Services;
         if (await services.GetRequiredService<MonitorSessions>().AccessAsync(http) is not { } access)
             return;
-        var trace = new RequestTrace(services.GetRequiredService<MonitorCollector>(), access.UserId, access.Session,
+        var collector = services.GetRequiredService<MonitorCollector>();
+        var trace = new RequestTrace(collector, access.UserId, access.Session,
             http.Request, context.Shell, services.GetRequiredService<TimeProvider>());
         http.Features.Set(trace);
+        collector.Memory.Start(trace);
+        var abort = http.RequestAborted.UnsafeRegister(static state =>
+        {
+            var request = (RequestTrace)state!;
+            request.Owner.Memory.Stop(request);
+        }, trace);
         var history = services.GetRequiredService<RequestHistory>();
         var queue = services.GetService<IAssetQueue>();
         var registry = services.GetService<IAssetRegistry>();
@@ -164,6 +171,8 @@ public sealed class QueryMonitorPlugin : Plugin
         });
         http.Response.OnCompleted(() =>
         {
+            abort.Dispose();
+            collector.Memory.Stop(trace);
             trace.Finish();
             return Task.CompletedTask;
         });

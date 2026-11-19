@@ -1,8 +1,9 @@
-using System.Data.Common;
+using System.Data;
 using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NetPress.Diagnostics;
 
 namespace NetPress.Plugins.QueryMonitor;
 
@@ -33,10 +34,11 @@ internal sealed class MonitorCollector : IDisposable
     private readonly List<IDisposable> _subscriptions = [];
     private volatile bool _disposed;
 
-    public MonitorCollector(IHttpContextAccessor http)
+    public MonitorCollector(IHttpContextAccessor http, TimeProvider clock)
     {
         _http = http;
-        _allListeners = DiagnosticListener.AllListeners.Subscribe(new Observer<DiagnosticListener>(SubscribeToEf));
+        Memory = new RequestMemorySampler(clock);
+        _allListeners = DiagnosticListener.AllListeners.Subscribe(new Observer<DiagnosticListener>(SubscribeToCommands));
         _activities = new ActivityListener
         {
             ShouldListenTo = static source => source.Name is HookSource or HttpSource or BlockSource or CacheSource or IdentitySource or ApiSource or ExtensionSource,
@@ -48,6 +50,8 @@ internal sealed class MonitorCollector : IDisposable
         ActivitySource.AddActivityListener(_activities);
     }
 
+    internal RequestMemorySampler Memory { get; }
+
     private RequestTrace? CurrentTrace()
     {
         var trace = _disposed ? null : _http.HttpContext?.Features.Get<RequestTrace>();
@@ -58,9 +62,9 @@ internal sealed class MonitorCollector : IDisposable
         ? ActivitySamplingResult.None
         : ActivitySamplingResult.AllData;
 
-    private void SubscribeToEf(DiagnosticListener listener)
+    private void SubscribeToCommands(DiagnosticListener listener)
     {
-        if (listener.Name != EfListener)
+        if (listener.Name is not (EfListener or DbCommandDiagnostics.ListenerName))
         {
             return;
         }
@@ -69,10 +73,13 @@ internal sealed class MonitorCollector : IDisposable
         {
             if (!_disposed)
             {
-                _subscriptions.Add(listener.Subscribe(
-                    new Observer<KeyValuePair<string, object?>>(RecordEf),
-                    // EF 缓存“命令诊断已关闭”的判断。订阅名称保持稳定，是否记入报告在事件处理时按请求判定。
-                    static (name, _, _) => name is SqlExecuting or SqlExecuted or SqlError));
+                // EF 缓存“命令诊断已关闭”的判断。订阅名称保持稳定，是否记入报告在事件处理时按请求判定。
+                _subscriptions.Add(listener.Name == EfListener
+                    ? listener.Subscribe(new Observer<KeyValuePair<string, object?>>(RecordEf),
+                        static (name, _, _) => name is SqlExecuting or SqlExecuted or SqlError)
+                    : listener.Subscribe(new Observer<KeyValuePair<string, object?>>(RecordDirectCommand),
+                        (name, _, _) => name is (DbCommandDiagnostics.CommandExecuting or DbCommandDiagnostics.CommandCompleted) &&
+                            CurrentTrace() is not null));
             }
         }
     }
@@ -91,10 +98,33 @@ internal sealed class MonitorCollector : IDisposable
                     trace.RememberCaller(starting.CommandId, ApplicationCaller());
                 break;
             case CommandExecutedEventData executed when entry.Key == SqlExecuted:
-                RecordSql(trace, executed, executed.Duration, failed: false);
+                RecordEfSql(trace, executed, executed.Duration, failed: false);
                 break;
             case CommandErrorEventData error when entry.Key == SqlError:
-                RecordSql(trace, error, error.Duration, failed: true);
+                RecordEfSql(trace, error, error.Duration, failed: true);
+                break;
+        }
+    }
+
+    private void RecordDirectCommand(KeyValuePair<string, object?> entry)
+    {
+        if (CurrentTrace() is not { } trace)
+            return;
+
+        switch (entry.Value)
+        {
+            case Guid id when entry.Key == DbCommandDiagnostics.CommandExecuting:
+                if (NearestHook(Activity.Current) is null && trace.NeedsCaller)
+                    trace.RememberCaller(id, ApplicationCaller());
+                break;
+            case DbCommandCompleted completed when entry.Key == DbCommandDiagnostics.CommandCompleted:
+                var hook = NearestHook(Activity.Current);
+                var frame = trace.TakeCaller(completed.Id);
+                var component = HookPlugin(hook) ?? frame?.Component ?? completed.Provider;
+                var caller = HookHandler(hook) ?? frame?.Caller ?? "DbCommand";
+                trace.SetDatabase(completed.Provider);
+                RecordSql(trace, completed.CommandType, completed.CommandText, completed.Provider, component, caller,
+                    completed.Duration, completed.Failed, "adoNet");
                 break;
         }
     }
@@ -107,7 +137,8 @@ internal sealed class MonitorCollector : IDisposable
             var type = method?.DeclaringType;
             var assembly = type?.Assembly.GetName().Name;
             if (type is null || assembly is null || !assembly.StartsWith("NetPress.", StringComparison.Ordinal) ||
-                assembly == "NetPress.Plugins.QueryMonitor")
+                assembly == "NetPress.Plugins.QueryMonitor" || type == typeof(DbCommandDiagnostics) ||
+                type.DeclaringType == typeof(DbCommandDiagnostics))
             {
                 continue;
             }
@@ -123,7 +154,7 @@ internal sealed class MonitorCollector : IDisposable
         return null;
     }
 
-    private static void RecordSql(RequestTrace trace, CommandEventData data, TimeSpan duration, bool failed)
+    private static void RecordEfSql(RequestTrace trace, CommandEventData data, TimeSpan duration, bool failed)
     {
         var contextType = data.Context?.GetType();
         var hook = NearestHook(Activity.Current);
@@ -132,8 +163,15 @@ internal sealed class MonitorCollector : IDisposable
         var caller = HookHandler(hook) ?? frame?.Caller ?? contextType?.FullName ?? "DbCommand";
         var provider = data.Context?.Database.ProviderName;
         trace.SetDatabase(provider);
-        var (verb, text) = SqlSummary(data.Command, provider);
-        trace.Add("sql", verb, Limit(component), Limit(caller), duration.TotalMilliseconds, failed, text, trace.Fingerprint(data.Command.CommandText));
+        RecordSql(trace, data.Command.CommandType, data.Command.CommandText, provider, component, caller, duration, failed, "efCore");
+    }
+
+    private static void RecordSql(RequestTrace trace, CommandType type, string commandText, string? provider, string component,
+        string caller, TimeSpan duration, bool failed, string source)
+    {
+        var (verb, text) = SqlSummary(type, commandText, provider);
+        trace.Add("sql", verb, Limit(component), Limit(caller), duration.TotalMilliseconds, failed, text,
+            trace.Fingerprint(commandText), sqlSource: source);
     }
 
     private void StartActivity(Activity activity)
@@ -244,14 +282,14 @@ internal sealed class MonitorCollector : IDisposable
 
     private static string Limit(string value) => value.Length <= MetadataLimit ? value : value[..MetadataLimit];
 
-    private static (string Verb, string Text) SqlSummary(DbCommand command, string? provider)
+    private static (string Verb, string Text) SqlSummary(CommandType type, string text, string? provider)
     {
-        if (command.CommandType != System.Data.CommandType.Text)
+        if (type != CommandType.Text)
         {
             return ("SQL", "已隐藏非文本命令");
         }
 
-        var sql = command.CommandText.AsSpan();
+        var sql = text.AsSpan();
         var input = sql[..Math.Min(sql.Length, SqlScanLimit)];
         var output = new StringBuilder(Math.Min(input.Length, SqlLimit));
         var verb = "SQL";
@@ -320,7 +358,7 @@ internal sealed class MonitorCollector : IDisposable
 
                 // SQLite/MySQL 的双引号也可能代表字符串。只保留明确的标识符位置。
                 var simple = input[(start + 1)..(index - 1)];
-                var identifier = ch == '`' || provider == "Npgsql.EntityFrameworkCore.PostgreSQL" ||
+                var identifier = ch == '`' || provider is "Npgsql" or "Npgsql.EntityFrameworkCore.PostgreSQL" ||
                     input[index..].TrimStart().StartsWith(".", StringComparison.Ordinal) ||
                     input[..start].TrimEnd().EndsWith(".", StringComparison.Ordinal) || IsTablePosition(input[..start]);
                 if (ch is not ('\'' or '[') && identifier && simple.Length is > 0 and <= 128 && IsSimpleName(simple))
@@ -488,6 +526,7 @@ internal sealed class MonitorCollector : IDisposable
 
         _activities.Dispose();
         _allListeners.Dispose();
+        Memory.Dispose();
 
         foreach (var subscription in _subscriptions)
         {

@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.PostgreSql;
 
@@ -19,11 +20,11 @@ internal static class PostgreSqlPublicOutputRevision
         Task<int> ExecuteAsync(string text)
         {
             command.CommandText = text;
-            return command.ExecuteNonQueryAsync(cancellationToken);
+            return command.ExecuteObservedNonQueryAsync(cancellationToken);
         }
 
         command.CommandText = "SELECT pg_catalog.current_schema()::text";
-        var schema = (string?)await command.ExecuteScalarAsync(cancellationToken)
+        var schema = (string?)await command.ExecuteObservedScalarAsync(cancellationToken)
             ?? throw new InvalidOperationException("安装公开输出版本需要有效的 PostgreSQL 默认架构。");
         var revision = sql.DelimitIdentifier(PublicOutputRevisionTables.Name, schema);
         var function = sql.DelimitIdentifier("__netpress_bump_public_output_revision", schema);
@@ -52,7 +53,7 @@ internal static class PostgreSqlPublicOutputRevision
         triggerParameter.ParameterName = "name";
         triggerParameter.Value = triggerName;
         command.Parameters.Add(triggerParameter);
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
                 existing.Add((reader.GetString(0), reader.GetString(1)));

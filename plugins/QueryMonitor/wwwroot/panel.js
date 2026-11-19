@@ -34,7 +34,15 @@ const text = {
   caller: tr("Caller", "调用者"),
   category: tr("Category", "类别"),
   sqlType: tr("SQL type", "SQL 类型"),
+  sqlSource: tr("SQL source", "SQL 来源"),
   sqlState: tr("SQL status", "SQL 状态"),
+  memory: tr("Process memory during this request", "请求期间的进程内存"),
+  heapPeak: tr("Sampled process heap peak", "进程托管堆采样峰值"),
+  heapStart: tr("Managed heap at start", "起始托管堆"),
+  heapEnd: tr("Managed heap at end", "结束托管堆"),
+  allocated: tr("Estimated managed allocations", "托管分配量估算"),
+  samples: tr("Samples", "采样数"),
+  memoryHint: tr("Measurements start after authentication. They include concurrent requests and background work in the same process. Sampling can miss brief peaks.", "从身份验证后开始采样，包含同一进程内的并行请求和后台任务。短暂峰值可能落在两次采样之间。"),
   all: tr("All", "全部"),
   unknown: tr("Unattributed", "未归属"),
   count: tr("Count", "次数"),
@@ -67,9 +75,11 @@ const locale = document.documentElement.lang || undefined;
 const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" });
 const ms = value => `${number.format(value)} ms`;
+const mib = value => `${number.format(value / (1024 * 1024))} MiB`;
 const clock = value => value && Number.isFinite(Date.parse(value)) ? date.format(Date.parse(value)) : "—";
 const categoryName = value => Object.hasOwn(categories, value) ? categories[value] : value;
 const attribution = value => value || text.unknown;
+const sqlSourceName = value => value === "adoNet" ? "ADO.NET" : "EF Core";
 
 function node(tag, attributes, ...children) {
   const element = document.createElement(tag);
@@ -206,7 +216,7 @@ function diagnostics(data) {
         if (hideSql) field.querySelector("select").value = "";
       }
       if (hideSql) {
-        for (const sqlFilter of ["label", "component", "caller", "flag"]) delete filters[sqlFilter];
+        for (const sqlFilter of ["label", "component", "caller", "sqlSource", "flag"]) delete filters[sqlFilter];
       }
     }
     render();
@@ -219,22 +229,26 @@ function diagnostics(data) {
       select(text.caller, distinct(sql, "caller"), String, "", value => change("caller", value)),
       select(text.sqlState, Object.keys(flags), value => text[value], "", value => change("flag", value)),
     );
+    const sources = distinct(sql, "sqlSource");
+    if (sources.length > 1)
+      controls.push(select(text.sqlSource, sources, sqlSourceName, "", value => change("sqlSource", value)));
   }
 
   function render() {
     timelineOpen = body.querySelector(".qm-timeline-section")?.open ?? timelineOpen;
     breakdownOpen = body.querySelector(".qm-breakdown")?.open ?? breakdownOpen;
-    const sqlOnly = filters.label || filters.component || filters.caller || filters.flag;
+    const sqlOnly = filters.label || filters.component || filters.caller || filters.sqlSource || filters.flag;
     const visible = events.filter(event =>
       (!filters.category || event.category === filters.category) &&
       (!sqlOnly || (event.category === "sql" &&
         (!filters.label || event.label === filters.label) &&
         (!filters.component || event.component === filters.component) &&
         (!filters.caller || event.caller === filters.caller) &&
+        (!filters.sqlSource || event.sqlSource === filters.sqlSource) &&
         (!filters.flag || flags[filters.flag](event)))));
     const rows = visible.map(event => [
       categoryName(event.category),
-      node("div", { class: "qm-event" }, readable(event.label, 48),
+      node("div", { class: "qm-event" }, readable(event.sqlSource ? `${event.label} · ${sqlSourceName(event.sqlSource)}` : event.label, 48),
         event.detail && readable(event.detail, 96, "code")),
       readable(attribution(event.component), 44, "span", qualifiedName),
       readable(attribution(event.caller), 48, "span", qualifiedName), ms(event.durationMs),
@@ -259,12 +273,19 @@ function diagnostics(data) {
     [text.queryTime, ms(data.queryMs)], [text.started, clock(data.startedAt)],
   ];
   if (data.dropped > 0) summary.push([text.dropped, number.format(data.dropped)]);
+  const memory = data.memory;
+  if (memory) summary.push([text.heapPeak, mib(memory.managedHeapPeakBytes)]);
+  const memoryDetails = memory && node("details", { class: "qm-section" }, node("summary", {}, text.memory),
+    description([
+      [text.heapStart, mib(memory.managedHeapStartBytes)], [text.heapEnd, mib(memory.managedHeapEndBytes)],
+      [text.allocated, mib(memory.managedAllocatedBytes)], [text.samples, number.format(memory.sampleCount)],
+    ]), node("p", {}, text.memoryHint));
   const environment = Object.entries(data.environment ?? {});
   const heading = `${data.method} ${data.path}`;
   const title = node("h3", { title: heading }, heading);
   const path = heading.length > 64 ? node("details", { class: "qm-path" }, node("summary", {}, title)) : title;
   return node("section", { class: "qm-diagnostics", "aria-label": heading },
-    path, description(summary),
+    path, description(summary), memoryDetails,
     events.length > 0 && node("div", { class: "qm-filters" }, controls), body,
     environment.length > 0 && node("details", { class: "qm-section" }, node("summary", {}, text.environment), description(environment)));
 }
@@ -418,6 +439,69 @@ export default function mount(element, context) {
   };
 }
 
+const frontLayoutText = {
+  dock: tr("Dock", "停靠"),
+  bottom: tr("Bottom", "底部"),
+  left: tr("Left", "左侧"),
+  right: tr("Right", "右侧"),
+  drag: tr("Drag to a screen edge to dock", "拖到屏幕边缘停靠"),
+  resize: tr("Resize diagnostics", "调整诊断面板大小"),
+  resizeHint: tr("Drag or use arrow keys to resize", "拖动或使用方向键调整大小"),
+};
+const frontLayoutKey = "netpress.query-monitor.layout";
+const frontDocks = ["bottom", "left", "right"];
+
+function loadFrontLayout() {
+  const layout = { dock: "bottom", height: null, width: null };
+  try {
+    const saved = JSON.parse(localStorage.getItem(frontLayoutKey));
+    if (frontDocks.includes(saved?.dock)) layout.dock = saved.dock;
+    for (const size of ["height", "width"]) {
+      if (Number.isFinite(saved?.[size]) && saved[size] > 0) layout[size] = saved[size];
+    }
+  } catch {
+    // 存储被禁用或偏好无效时仍可使用抽屉。
+  }
+  return layout;
+}
+
+function frontDockAt(x, y) {
+  const width = document.documentElement.clientWidth;
+  const height = window.innerHeight;
+  const distance = Math.min(x, width - x, height - y);
+  if (distance > 64) return null;
+  if (distance === height - y) return "bottom";
+  return distance === x ? "left" : "right";
+}
+
+function trackFrontPointer(handle, start, move, finish) {
+  let active = null;
+  handle.addEventListener("pointerdown", event => {
+    if (active !== null || !event.isPrimary || event.button !== 0 || !start(event)) return;
+    active = event.pointerId;
+    handle.setPointerCapture(active);
+    event.preventDefault();
+  });
+  handle.addEventListener("pointermove", event => {
+    if (event.pointerId === active) move(event);
+  });
+  const stop = event => {
+    if (event.pointerId !== active) return;
+    active = null;
+    finish(event.type === "pointerup");
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    handle.addEventListener(type, stop);
+  }
+  return () => {
+    if (active === null) return;
+    const pointer = active;
+    active = null;
+    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+    finish(false);
+  };
+}
+
 function attachFront(marker, index) {
   const id = marker.getAttribute("data-query-monitor");
   if (!id || marker.querySelector(".np-qm-front")) return;
@@ -436,10 +520,115 @@ function attachFront(marker, index) {
   const close = button(text.close, hide);
   const adminLink = marker.hasAttribute("data-qm-admin")
     ? node("a", { class: "qm-admin-link", href: `${adminUrl}?request=${encodeURIComponent(id)}` }, text.viewInAdmin) : null;
+  const dockGrip = node("span", { class: "qm-dock-grip", title: frontLayoutText.drag, "aria-hidden": "true" });
+  const dockSelect = node("select", { "aria-label": frontLayoutText.dock },
+    frontDocks.map(dock => node("option", { value: dock }, frontLayoutText[dock])));
+  const dockControl = node("label", { class: "qm-dock-control" }, frontLayoutText.dock,
+    node("span", { class: "qm-select" }, dockSelect));
+  const resizer = node("div", {
+    class: "qm-front-resizer", role: "separator", tabindex: "0", title: frontLayoutText.resizeHint,
+    "aria-label": frontLayoutText.resize, "aria-description": frontLayoutText.resizeHint, "aria-controls": panelId,
+  });
   const panel = node("section", { class: "qm-front-panel", id: panelId, hidden: "", "aria-labelledby": title },
-    node("div", { class: "qm-heading" }, node("h2", { id: title }, text.title),
-      node("div", { class: "qm-panel-actions" }, adminLink, close)), content);
+    node("div", { class: "qm-heading" },
+      node("div", { class: "qm-front-title" }, dockGrip, node("h2", { id: title }, text.title)),
+      node("div", { class: "qm-panel-actions" }, dockControl, adminLink, close)), resizer, content);
   const root = node("div", { class: "np-qm np-qm-front" }, panel, trigger);
+  const compact = matchMedia("(max-width: 40rem)");
+  const layout = loadFrontLayout();
+  let activeDock = "bottom";
+  let dockStart;
+  let resizeStart;
+
+  function rememberLayout() {
+    try {
+      localStorage.setItem(frontLayoutKey, JSON.stringify(layout));
+    } catch {
+      // 当前页面仍保留偏好。
+    }
+  }
+
+  function bounds() {
+    const bottom = activeDock === "bottom";
+    const extent = bottom ? window.innerHeight : document.documentElement.clientWidth;
+    const max = Math.max(1, Math.floor(extent * (bottom ? 0.88 : 0.82)));
+    const min = Math.min(max, bottom ? 220 : 360);
+    const axis = bottom ? "height" : "width";
+    const size = Math.min(max, Math.max(min, Math.round(layout[axis] ?? extent * (bottom ? 0.62 : 0.42))));
+    return { axis, min, max, size };
+  }
+
+  function applyLayout() {
+    if (compact.matches && dockControl.contains(document.activeElement)) close.focus();
+    activeDock = compact.matches ? "bottom" : layout.dock;
+    root.dataset.qmDock = activeDock;
+    dockGrip.hidden = dockControl.hidden = compact.matches;
+    dockSelect.value = activeDock;
+    const { axis, min, max, size } = bounds();
+    panel.style.setProperty("--qm-drawer-size", `${size}px`);
+    resizer.setAttribute("aria-orientation", axis === "height" ? "horizontal" : "vertical");
+    resizer.setAttribute("aria-valuemin", min);
+    resizer.setAttribute("aria-valuemax", max);
+    resizer.setAttribute("aria-valuenow", size);
+  }
+
+  function dockAt(dock) {
+    layout.dock = dock;
+    applyLayout();
+    rememberLayout();
+  }
+
+  function resizeTo(size) {
+    const { axis, min, max } = bounds();
+    layout[axis] = Math.round(Math.min(max, Math.max(min, size)));
+    applyLayout();
+  }
+
+  dockSelect.addEventListener("change", () => dockAt(dockSelect.value));
+  const cancelDock = trackFrontPointer(dockGrip, event => {
+    dockStart = { x: event.clientX, y: event.clientY };
+    return !compact.matches;
+  }, event => {
+    const moved = Math.hypot(event.clientX - dockStart.x, event.clientY - dockStart.y) >= 6;
+    const dock = moved && frontDockAt(event.clientX, event.clientY);
+    if (dock) root.dataset.qmDockTarget = dock;
+    else delete root.dataset.qmDockTarget;
+  }, commit => {
+    const dock = root.dataset.qmDockTarget;
+    delete root.dataset.qmDockTarget;
+    if (commit && dock && !compact.matches) dockAt(dock);
+  });
+
+  const cancelResize = trackFrontPointer(resizer, event => {
+    const { axis, size } = bounds();
+    resizeStart = { dock: activeDock, axis, size, preferred: layout[axis], x: event.clientX, y: event.clientY };
+    resizer.focus({ preventScroll: true });
+    return true;
+  }, event => {
+    if (resizeStart.dock !== activeDock) return;
+    const difference = activeDock === "bottom" ? resizeStart.y - event.clientY
+      : activeDock === "right" ? resizeStart.x - event.clientX : event.clientX - resizeStart.x;
+    resizeTo(resizeStart.size + difference);
+  }, commit => {
+    if (commit && resizeStart.dock === activeDock) rememberLayout();
+    else {
+      layout[resizeStart.axis] = resizeStart.preferred;
+      applyLayout();
+    }
+  });
+
+  resizer.addEventListener("keydown", event => {
+    const { min, max, size } = bounds();
+    const increase = activeDock === "bottom" ? "ArrowUp" : activeDock === "left" ? "ArrowRight" : "ArrowLeft";
+    const decrease = activeDock === "bottom" ? "ArrowDown" : activeDock === "left" ? "ArrowLeft" : "ArrowRight";
+    const step = event.shiftKey ? 96 : 24;
+    const target = { Home: min, End: max, [increase]: size + step, [decrease]: size - step };
+    if (!Object.hasOwn(target, event.key)) return;
+    event.preventDefault();
+    resizeTo(target[event.key]);
+    rememberLayout();
+  });
+
   root.addEventListener("keydown", event => {
     if (event.key === "Escape" && !panel.hidden) {
       event.stopPropagation();
@@ -449,6 +638,10 @@ function attachFront(marker, index) {
   marker.append(root);
 
   function hide() {
+    cancelDock();
+    cancelResize();
+    delete root.dataset.qmDockTarget;
+    window.removeEventListener("resize", applyLayout);
     panel.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
     loader.clear();
@@ -461,6 +654,8 @@ function attachFront(marker, index) {
       return;
     }
     panel.hidden = false;
+    applyLayout();
+    window.addEventListener("resize", applyLayout);
     trigger.setAttribute("aria-expanded", "true");
     close.focus();
     void loader.show(id);

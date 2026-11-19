@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data;
 
@@ -58,7 +59,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
             }
             await using var command = connection.CreateCommand();
             command.CommandText = query;
-            var value = await command.ExecuteScalarAsync(cancellationToken);
+            var value = await command.ExecuteObservedScalarAsync(cancellationToken);
             if (value is null or DBNull)
                 throw new InvalidOperationException("数据库未返回有效的缓存版本。");
             if (_sharedCounter)
@@ -68,9 +69,9 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                 {
                     // 首个实际缓存请求激活观察。数据库负责等候此前已经写入、尚未提交的业务事务。
                     command.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET observing = 1 WHERE id = 1 AND observing = 0";
-                    await command.ExecuteNonQueryAsync(cancellationToken);
+                    await command.ExecuteObservedNonQueryAsync(cancellationToken);
                     command.CommandText = query;
-                    _generation = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+                    _generation = Convert.ToInt64(await command.ExecuteObservedScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
                     if (_generation < 1)
                         throw new InvalidOperationException("数据库未能启用公开输出版本。");
                 }

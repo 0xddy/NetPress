@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using MySql.Data.MySqlClient;
+using NetPress.Diagnostics;
 using NetPress.Plugins;
 
 namespace NetPress.Data.MySql;
@@ -25,7 +26,7 @@ public sealed class MySqlAdvisoryLock(string connectionString) : IDistributedLoc
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await command.ExecuteScalarAsync(cancellationToken);
+                var result = await command.ExecuteObservedScalarAsync(cancellationToken);
                 if (result is null or DBNull)
                     throw new InvalidOperationException("MySQL 无法取得命名锁。");
                 if (Convert.ToInt32(result, CultureInfo.InvariantCulture) == 1)
