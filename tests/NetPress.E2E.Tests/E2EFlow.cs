@@ -139,6 +139,30 @@ public abstract partial class E2EFlow(HostFixture host)
         await Assertions.Expect(heading).ToHaveTextAsync(title, new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
     }
 
+    /// <summary>平台访问键与编辑器按浏览器报告的平台选择。</summary>
+    protected static Task<bool> UsesAppleKeyboardAsync(IPage page) =>
+        page.EvaluateAsync<bool>("() => /Mac|iPhone|iPad/.test(navigator.platform)");
+
+    /// <summary>在正文中移动光标或扩展选区。Apple 平台的 Home/End 不移动文本光标。</summary>
+    protected static async Task MoveEditorCaretAsync(IPage page, string key)
+    {
+        if (await UsesAppleKeyboardAsync(page))
+        {
+            key = key switch
+            {
+                "Home" => "Meta+ArrowLeft",
+                "End" => "Meta+ArrowRight",
+                "Shift+Home" => "Meta+Shift+ArrowLeft",
+                "Shift+End" => "Meta+Shift+ArrowRight",
+                "Control+Home" => "Meta+ArrowUp",
+                "Control+End" => "Meta+ArrowDown",
+                _ => throw new ArgumentOutOfRangeException(nameof(key), key, "请使用编辑光标的边界键。"),
+            };
+        }
+
+        await page.Keyboard.PressAsync(key);
+    }
+
     /// <summary>顶栏「保存草稿」→ 提示条「草稿已保存。」。</summary>
     /// <param name="page">编辑页。</param>
     protected static async Task SaveDraftAsync(IPage page)
