@@ -182,6 +182,7 @@ public sealed class NotifySubscribers(ISubscriberStore store, IMailSender mail) 
   <li><strong>实现状态（阶段 8 第 1 周，<a href="../plan/42-ecosystem-phase8.html">42</a>）</strong>：没有用源生成器——源生成器写不了文件，改成运行时反射：内核 <code>HookCatalog</code> 扫描程序集里公开的钩子静态字段（带键钩子算一条，槽位不另列），读程序集旁的 XML 注释（<code>XmlDocs</code>），「相当于 / 近似 <code>x</code>」解析成 WordPress 对应。三处读它：命令行 <code>netpress docs reference</code> 生成 <a href="../reference/hooks.json">hooks.json</a> 与<a href="../reference/hooks.html">钩子参考</a>（输出确定，测试重新生成后与仓库逐字比对）；诊断页「信息 → 钩子目录」（含订阅数）；<code>GET /api/v1/admin/diagnostics/hook-catalog</code>。SDK 的 62 个钩子都有说明，54 个写了 WordPress 对应。</li>
   <li><strong>诊断页</strong>：每个钩子的处理器列表——插件、ID、优先级、约束、被谁移除、调用次数、平均耗时、错误数。</li>
   <li><strong>请求诊断</strong>：身份中间件完成认证后，<code>RequestHooks.Authenticated</code> 将当前 <code>HttpContext</code> 交给订阅者，匿名请求也经过；无订阅时跳过中间件。处理器可注册响应开始及结束回调，使用请求作用域和取消令牌。各钩子处理器通过 <code>NetPress.Hooks</code> ActivitySource 报告执行时间、处理器和归属插件。可安装的 <a href="../plan/query-monitor-port.md">Query Monitor</a> 使用这些事件关联同一请求内的查询和渲染。</li>
+  <li><strong>管理栏链接</strong>：<code>AdminHooks.Toolbar</code> 接收当前用户和能力集合。管理栏按处理器顺序添加返回的站内链接，并依当前权限过滤。</li>
   <li><strong>OpenTelemetry</strong>：异步钩子可按采样率产生 span，方便在生产环境定位慢插件。</li>
 </ul>
 

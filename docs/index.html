@@ -43,12 +43,12 @@
 <div class="tbl-wrap"><table>
   <tr><th>层</th><th>选择</th><th>详见</th></tr>
   <tr><td>运行时 / Web</td><td>.NET 10（LTS）+ ASP.NET Core 10</td><td><a href="design/11-tech-stack.html">11</a></td></tr>
-  <tr><td>数据</td><td>EF Core 10；PostgreSQL 为主，SQLite 用于开发和小站</td><td><a href="design/17-content-data.html">17</a></td></tr>
+  <tr><td>数据</td><td>EF Core 10。PostgreSQL 为主要部署选项，支持 SQLite 和 MySQL 8.4</td><td><a href="design/17-content-data.html">17</a></td></tr>
   <tr><td>前台模板</td><td>Liquid（Fluid）</td><td><a href="design/16-themes.html">16</a></td></tr>
   <tr><td>后台</td><td>Blazor（静态 SSR + 交互式服务端）+ 声明式表单 / 列表</td><td><a href="design/19-admin-api.html">19</a></td></tr>
   <tr><td>区块编辑器</td><td>TypeScript + React，作为后台里的一个前端岛</td><td><a href="design/18-blocks-editor.html">18</a></td></tr>
   <tr><td>插件加载</td><td><code>AssemblyLoadContext</code> + 插件 MSBuild SDK + nupkg 包格式</td><td><a href="design/15-plugins.html">15</a></td></tr>
-  <tr><td>缓存 / 任务</td><td>HybridCache（可接 Redis）+ 输出缓存；自研数据库任务队列</td><td><a href="design/20-crosscutting.html">20</a></td></tr>
+  <tr><td>缓存与任务</td><td>匿名页面输出缓存、Shell 内对象缓存、可选 Redis 共享对象缓存及数据库任务队列</td><td><a href="design/20-crosscutting.html">横切关注点</a> · <a href="design/21-object-cache.html">对象缓存</a></td></tr>
   <tr><td>工程</td><td>中央包管理、分析器、xUnit v3、Testcontainers、Playwright、Aspire 本地编排</td><td><a href="design/12-foundation.html">12</a></td></tr>
 </table></div>
 
@@ -85,6 +85,8 @@
   <a class="card" href="design/18-blocks-editor.html"><div class="k">18</div><div class="h">区块与编辑器</div><p>区块树存储、区块注册、服务端渲染、编辑器扩展。</p></a>
   <a class="card" href="design/19-admin-api.html"><div class="k">19</div><div class="h">后台、API 与权限</div><p>后台外壳、声明式 UI、REST、认证、能力模型。</p></a>
   <a class="card" href="design/20-crosscutting.html"><div class="k">20</div><div class="h">横切关注点</div><p>缓存、任务、媒体、搜索、i18n、安全、可观测性、部署。</p></a>
+  <a class="card" href="design/21-object-cache.html"><div class="k">21</div><div class="h">对象缓存</div><p>分组策略、Redis 后端和跨节点失效。</p></a>
+  <a class="card" href="design/21-errors.html"><div class="k">21</div><div class="h">异常与错误处理</div><p>错误边界、请求编号、故障隔离与恢复。</p></a>
 </div>
 <h3>三、实施</h3>
 <div class="cards">

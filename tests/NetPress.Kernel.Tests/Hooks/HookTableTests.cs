@@ -1,7 +1,11 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using NetPress.Admin;
 using NetPress.Hooks;
 using NetPress.Kernel.Hooks;
+using NetPress.Routing;
 using NetPress.Shells;
 using NuGet.Versioning;
 
@@ -88,6 +92,86 @@ public sealed class HookTableTests
         Assert.Contains("acme.a.x", ex.Message, StringComparison.Ordinal);
         Assert.Contains("acme.a.y", ex.Message, StringComparison.Ordinal);
         Assert.Equal("acme.a", ex.PluginId);
+    }
+
+    [Fact]
+    public async Task 认证与管理栏钩子分派并在处理器作用域标记所属插件()
+    {
+        var builder = new HookTableBuilder();
+        var registration = builder.ForPlugin(PluginA);
+        var http = new DefaultHttpContext();
+        var toolbar = new AdminMenuItem { Id = "diagnostic-tools", Label = "诊断工具", Url = "/admin/tools" };
+        HttpContext? observedRequest = null;
+        AdminMenuArgs? observedToolbar = null;
+        Activity? beforeAwait = null;
+        Activity? afterAwait = null;
+        Activity? withinToolbar = null;
+
+        registration.On(RequestHooks.Authenticated, async (request, _) =>
+        {
+            observedRequest = request;
+            beforeAwait = Activity.Current;
+            await Task.Yield();
+            afterAwait = Activity.Current;
+        }, id: "observe-request");
+        registration.Filter(AdminHooks.Toolbar, (links, args) =>
+        {
+            observedToolbar = args;
+            withinToolbar = Activity.Current;
+            return [.. links, toolbar];
+        }, id: "observe-toolbar");
+
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var hooks = new HookDispatcher(builder.Build(), services, Shell);
+        var menu = new AdminMenuArgs(http.User, new HashSet<string>(StringComparer.Ordinal));
+        using var parent = new Activity("test.request").Start();
+        var stopped = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = static source => source.Name == "NetPress.Hooks",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ReferenceEquals(Activity.Current, parent)
+                ? ActivitySamplingResult.AllData : ActivitySamplingResult.None,
+            SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ReferenceEquals(Activity.Current, parent)
+                ? ActivitySamplingResult.AllData : ActivitySamplingResult.None,
+            ActivityStopped = activity =>
+            {
+                if (ReferenceEquals(activity.Parent, parent))
+                {
+                    stopped.Add(activity);
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        Assert.True(hooks.HasHandlers(RequestHooks.Authenticated));
+        Assert.True(hooks.HasHandlers(AdminHooks.Toolbar));
+
+        await hooks.DoAsync(RequestHooks.Authenticated, http, Ct);
+        Assert.Same(http, observedRequest);
+        Assert.Same(parent, Activity.Current);
+        var links = hooks.Apply(AdminHooks.Toolbar, Array.Empty<AdminMenuItem>(), menu);
+        Assert.Same(toolbar, Assert.Single(links));
+        Assert.Same(menu, observedToolbar);
+        Assert.Same(parent, Activity.Current);
+
+        Assert.Collection(stopped, request =>
+        {
+            AssertActivity(request, "request.authenticated", "acme.a.observe-request");
+            Assert.Same(request, beforeAwait);
+            Assert.Same(request, afterAwait);
+        }, admin =>
+        {
+            AssertActivity(admin, "admin.toolbar", "acme.a.observe-toolbar");
+            Assert.Same(admin, withinToolbar);
+        });
+
+        static void AssertActivity(Activity activity, string hook, string handler)
+        {
+            Assert.Equal("hook.handler", activity.OperationName);
+            Assert.Equal(hook, activity.GetTagItem("netpress.hook.name"));
+            Assert.Equal("acme.a", activity.GetTagItem("netpress.plugin.id"));
+            Assert.Equal(handler, activity.GetTagItem("netpress.handler.id"));
+        }
     }
 
     [Fact]
