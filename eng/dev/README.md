@@ -21,3 +21,5 @@ bash eng/dev/reuse.sh shell
 在 TOSHIBA 上的 NetPress 使用现有的 `artifacts/.mac/netpress.sparsebundle`，从 APFS 挂载点 `/Volumes/NetPress-Mac/docker-tt5` 保存工具、依赖缓存、日志及构建副本。这也允许 pnpm 建立符号链接。其他工作区默认用 `artifacts/.docker-tt5`，也可设置 `NP_DEV_STATE` 指向一个支持符号链接的独立目录。WordPress 的参考数据留在其专用 Docker 卷中；测试运行时可使用 Ubuntu 的 `/tmp`。参考管理员为 `audit`，本地凭据存放在状态目录的 `reference.env`。
 
 `bash eng/dev/reuse.sh stop` 停止现有容器并保留数据库、工具和缓存。只有 Ubuntu 系统依赖或开发镜像变更时执行 `rebuild-dev`；它只更新开发容器。多批工作后集中清理构建副本、旧日志和下载归档；保留 `toolchains`、`cache`、`reference.env` 和参考站的数据卷供下批复用。
+
+日常查看已部署的本地 NetPress 站点可运行 `bash eng/dev/reuse.sh site`。它复用已有开发容器：站点在线时沿用当前进程，停止时从 `/lab/sites/tt5/runtime` 启动，数据与密钥在 `/lab/sites/tt5/data`，主题通过同级的 `themes` 路径访问，日志写入 `host.log`。从 Mac 打开 [本地站点](http://127.0.0.1:5518/)；已授权的管理员可直接进入 [Query Monitor](http://127.0.0.1:5518/admin/query-monitor)。

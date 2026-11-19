@@ -108,7 +108,8 @@ public sealed class QueryMonitorPlugin : Plugin
             if (trace is null)
                 return ValueTask.FromResult(html);
             var summary = trace.Summary();
-            var marker = FormattableString.Invariant($"<div data-query-monitor=\"{trace.Id}\" data-qm-count=\"{summary.QueryCount}\" data-qm-ms=\"{summary.ElapsedMs:F1}\"></div>");
+            var adminLink = trace.Session is null ? " data-qm-admin" : string.Empty;
+            var marker = FormattableString.Invariant($"<div data-query-monitor=\"{trace.Id}\" data-qm-count=\"{summary.QueryCount}\" data-qm-ms=\"{summary.ElapsedMs:F1}\"{adminLink}></div>");
             return ValueTask.FromResult(new Html(html.Value + marker));
         }, id: "panel");
     }

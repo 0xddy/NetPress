@@ -6,6 +6,9 @@ const tr = (english, zh) => chinese ? zh : english;
 const text = {
   title: "Query Monitor",
   requests: tr("Recent requests", "最近请求"),
+  chooseRequest: tr("Choose a request", "选择请求"),
+  viewInAdmin: tr("View in admin", "在后台查看"),
+  collapse: tr("Show less", "收起"),
   loading: tr("Loading diagnostics…", "正在加载诊断…"),
   noRequests: tr("No completed requests to show yet.", "暂无已完成的请求。"),
   noEvents: tr("No diagnostic events recorded for this request.", "此请求暂无诊断事件。"),
@@ -60,8 +63,9 @@ const categories = {
   error: tr("Errors", "错误"),
   log: tr("Logs", "日志"),
 };
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const locale = document.documentElement.lang || undefined;
+const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" });
 const ms = value => `${number.format(value)} ms`;
 const clock = value => value && Number.isFinite(Date.parse(value)) ? date.format(Date.parse(value)) : "—";
 const categoryName = value => Object.hasOwn(categories, value) ? categories[value] : value;
@@ -86,14 +90,14 @@ function button(label, activate, attributes = {}) {
   return element;
 }
 
-function status(message, retry) {
-  return node("div", { class: "qm-notice", role: "status" }, message, retry && button(text.retry, retry));
+function status(message, retry, kind = "info") {
+  return node("div", { class: "qm-notice", role: "status", "data-kind": kind }, message, retry && button(text.retry, retry));
 }
 
 function failure(error, retry) {
-  if (error.status === 401 || error.status === 403) return status(text.denied);
-  if (error.status === 404 || error.status === 410) return status(text.expired);
-  return status(text.unavailable, retry);
+  if (error.status === 401 || error.status === 403) return status(text.denied, null, "warning");
+  if (error.status === 404 || error.status === 410) return status(text.expired, null, "warning");
+  return status(text.unavailable, retry, "error");
 }
 
 async function request(path, signal, method = "GET", headers = {}) {
@@ -106,24 +110,36 @@ async function request(path, signal, method = "GET", headers = {}) {
   return response.status === 204 ? null : response.json();
 }
 
+function qualifiedName(value) {
+  return value.split(".").flatMap((part, index) => index ? [".", node("wbr", {}), part] : [part]);
+}
+
+function readable(value, limit, tag = "span", format = String) {
+  const string = String(value);
+  if (string.length <= limit) return node(tag, {}, format(string));
+  return node("details", { class: "qm-long-value" },
+    node("summary", {}, node(tag, { class: "qm-preview" }, format(string.slice(0, limit) + "…")),
+      node("span", { class: "qm-collapse" }, text.collapse)), node(tag, { class: "qm-full" }, format(string)));
+}
+
 function description(pairs) {
   return node("dl", { class: "qm-facts" }, pairs.map(([key, value]) =>
-    node("div", {}, node("dt", {}, key), node("dd", {}, value))));
+    node("div", {}, node("dt", {}, key), node("dd", {}, readable(value, 100)))));
 }
 
 function select(label, values, name, selected, onChange) {
-  const control = node("select", {}, node("option", { value: "" }, text.all),
+  const control = node("select", { "aria-label": label }, node("option", { value: "" }, text.all),
     values.map(value => node("option", { value }, name(value))));
   control.value = selected;
   control.addEventListener("change", () => onChange(control.value));
-  return node("label", { class: "qm-filter" }, node("span", {}, label), control);
+  return node("label", { class: "qm-filter" }, node("span", {}, label), node("span", { class: "qm-select" }, control));
 }
 
 function table(headers, rows, label, focusRows = false) {
   return node("div", { class: "qm-table-wrap", tabindex: "0", role: "region", "aria-label": label },
-    node("table", {}, node("thead", {}, node("tr", {}, headers.map(header => node("th", { scope: "col" }, header)))),
+    node("table", { class: focusRows ? "qm-activity" : "qm-totals" }, node("thead", {}, node("tr", {}, headers.map(header => node("th", { scope: "col" }, header)))),
       node("tbody", {}, rows.map(row => node("tr", { tabindex: focusRows ? "-1" : null },
-        row.map(cell => node("td", {}, cell)))))));
+        row.map((cell, index) => node("td", { "data-label": headers[index] }, cell)))))));
 }
 
 function grouped(events, property) {
@@ -136,17 +152,17 @@ function grouped(events, property) {
     totals.set(key, group);
   }
   return [...totals.entries()].sort(([, a], [, b]) => b.time - a.time)
-    .map(([key, group]) => [key, number.format(group.count), ms(group.time)]);
+    .map(([key, group]) => [readable(key, 56), number.format(group.count), ms(group.time)]);
 }
 
-function sqlBreakdown(events) {
+function sqlBreakdown(events, open) {
   if (events.length === 0) return null;
-  return node("details", { class: "qm-section" }, node("summary", {}, text.breakdown),
+  return node("details", { class: "qm-section qm-breakdown", open: open ? "" : null }, node("summary", {}, text.breakdown),
     [["component", text.component], ["caller", text.caller], ["label", text.sqlType]].map(([property, label]) =>
       table([label, text.count, text.totalTime], grouped(events, property), `${text.breakdown} · ${label}`)));
 }
 
-function timeline(events, elapsedMs, activity) {
+function timeline(events, elapsedMs, activity, open) {
   if (events.length === 0) return null;
   const max = events.reduce((end, event) => Math.max(end, event.startMs + event.durationMs), Math.max(elapsedMs, 1));
   const eventRows = activity.querySelectorAll("tbody tr");
@@ -155,11 +171,11 @@ function timeline(events, elapsedMs, activity) {
     const bar = node("span", { class: "qm-timeline-bar", "data-failed": String(Boolean(event.failed)) });
     bar.style.setProperty("--qm-offset", `${Math.max(0, event.startMs / max * 100)}%`);
     bar.style.setProperty("--qm-length", `${Math.max(0, event.durationMs / max * 100)}%`);
-    return node("li", {}, button(label, () => eventRows[index].focus(), { class: "qm-timeline-label" }),
+    return node("li", {}, button(label, () => eventRows[index].focus(), { class: "qm-timeline-label", title: label }),
       node("span", { class: "qm-timeline-track", "aria-hidden": "true" }, bar),
       node("span", { class: "qm-timeline-time" }, `${ms(event.startMs)} + ${ms(event.durationMs)}`, event.failed ? ` · ${text.failed}` : ""));
   });
-  return node("details", { class: "qm-section", open: "" }, node("summary", {}, text.timeline),
+  return node("details", { class: "qm-section qm-timeline-section", open: open ? "" : null }, node("summary", {}, text.timeline),
     node("ol", { class: "qm-timeline" }, rows));
 }
 
@@ -179,8 +195,20 @@ function diagnostics(data) {
   const distinct = (items, property) => [...new Set(items.map(item => item[property]).filter(Boolean))].sort();
   const body = node("div", { class: "qm-results" });
   const filters = {};
+  let timelineOpen = !matchMedia("(max-width: 40rem)").matches;
+  let breakdownOpen = false;
   const change = (key, value) => {
     filters[key] = value;
+    if (key === "category") {
+      const hideSql = Boolean(value && value !== "sql");
+      for (const field of controls.slice(1)) {
+        field.hidden = hideSql;
+        if (hideSql) field.querySelector("select").value = "";
+      }
+      if (hideSql) {
+        for (const sqlFilter of ["label", "component", "caller", "flag"]) delete filters[sqlFilter];
+      }
+    }
     render();
   };
   const controls = [select(text.category, distinct(events, "category"), categoryName, "", value => change("category", value))];
@@ -194,6 +222,8 @@ function diagnostics(data) {
   }
 
   function render() {
+    timelineOpen = body.querySelector(".qm-timeline-section")?.open ?? timelineOpen;
+    breakdownOpen = body.querySelector(".qm-breakdown")?.open ?? breakdownOpen;
     const sqlOnly = filters.label || filters.component || filters.caller || filters.flag;
     const visible = events.filter(event =>
       (!filters.category || event.category === filters.category) &&
@@ -204,21 +234,22 @@ function diagnostics(data) {
         (!filters.flag || flags[filters.flag](event)))));
     const rows = visible.map(event => [
       categoryName(event.category),
-      node("span", { class: "qm-event" }, event.label,
-        event.detail && node("code", {}, event.detail)),
-      attribution(event.component), attribution(event.caller), ms(event.durationMs),
+      node("div", { class: "qm-event" }, readable(event.label, 48),
+        event.detail && readable(event.detail, 96, "code")),
+      readable(attribution(event.component), 44, "span", qualifiedName),
+      readable(attribution(event.caller), 48, "span", qualifiedName), ms(event.durationMs),
       node("span", { class: "qm-flags" },
         event.failed && node("span", { class: "qm-failed" }, text.failed),
-        event.category === "sql" && event.durationMs >= slowMs && node("span", {}, text.slow),
-        event.category === "sql" && isDuplicate(event) && node("span", {}, text.duplicate)),
+        event.category === "sql" && event.durationMs >= slowMs && node("span", { class: "qm-slow" }, text.slow),
+        event.category === "sql" && isDuplicate(event) && node("span", { class: "qm-duplicate" }, text.duplicate)),
     ]);
     if (rows.length === 0) {
       body.replaceChildren(status(events.length ? text.noMatches : text.noEvents));
       return;
     }
     const activity = table([text.category, text.event, text.component, text.caller, text.duration, text.status], rows, text.activity, true);
-    body.replaceChildren(timeline(visible, data.elapsedMs, activity), activity);
-    const breakdown = sqlBreakdown(visible.filter(event => event.category === "sql"));
+    body.replaceChildren(timeline(visible, data.elapsedMs, activity, timelineOpen), activity);
+    const breakdown = sqlBreakdown(visible.filter(event => event.category === "sql"), breakdownOpen);
     if (breakdown) body.append(breakdown);
   }
 
@@ -229,7 +260,11 @@ function diagnostics(data) {
   ];
   if (data.dropped > 0) summary.push([text.dropped, number.format(data.dropped)]);
   const environment = Object.entries(data.environment ?? {});
-  return node("section", { class: "qm-diagnostics" }, node("h3", {}, `${data.method} ${data.path}`), description(summary),
+  const heading = `${data.method} ${data.path}`;
+  const title = node("h3", { title: heading }, heading);
+  const path = heading.length > 64 ? node("details", { class: "qm-path" }, node("summary", {}, title)) : title;
+  return node("section", { class: "qm-diagnostics", "aria-label": heading },
+    path, description(summary),
     events.length > 0 && node("div", { class: "qm-filters" }, controls), body,
     environment.length > 0 && node("details", { class: "qm-section" }, node("summary", {}, text.environment), description(environment)));
 }
@@ -316,47 +351,67 @@ export default function mount(element, context) {
   const list = node("div", { class: "qm-list" });
   const detail = node("div", { class: "qm-detail" });
   const loader = detailsLoader(detail);
+  const narrow = matchMedia("(max-width: 48rem)");
+  const picker = node("details", { class: "qm-picker", open: narrow.matches ? null : "" },
+    node("summary", {}, text.chooseRequest), list);
+  const resizePicker = () => { picker.open = !narrow.matches; };
+  narrow.addEventListener("change", resizePicker);
   const heading = node("div", { class: "qm-heading" }, node("h2", {}, text.requests), button(text.refresh, load));
   const root = node("div", { class: "np-qm np-qm-admin" }, heading,
-    sessionControl(context, life.signal), node("div", { class: "qm-workspace" }, list, detail));
+    sessionControl(context, life.signal), node("div", { class: "qm-workspace" }, picker, detail));
   element.append(root);
 
   async function load() {
     listRequest?.abort();
     const current = new AbortController();
     listRequest = current;
-    list.replaceChildren(status(text.loading));
+    const previousList = list.querySelector("ul");
+    if (!previousList) list.replaceChildren(status(text.loading));
+    list.setAttribute("aria-busy", "true");
     try {
       const requests = await request("/requests", current.signal);
       if (current.signal.aborted) return;
       selectedId = linkedId ?? (requests.some(item => item.id === selectedId) ? selectedId : requests[0]?.id);
       linkedId = null;
       if (requests.length === 0) {
+        picker.open = true;
         list.replaceChildren(status(text.noRequests));
         if (selectedId) void loader.show(selectedId);
         else loader.clear();
         return;
       }
       const entries = requests.map(item => node("li", {}, button([
-        node("strong", {}, `${item.method} ${item.path}`),
-        node("small", {}, `${item.status || "—"} · ${ms(item.elapsedMs)} · ${text.queries} ${number.format(item.queryCount)}`),
+        node("strong", { title: `${item.method} ${item.path}` }, `${item.method} ${item.path}`),
+        node("small", {}, node("span", { class: item.status >= 400 ? "qm-status-error" : null }, item.status || "—"),
+          ` · ${ms(item.elapsedMs)} · ${text.queries} ${number.format(item.queryCount)}`),
       ], event => {
         selectedId = item.id;
         for (const entry of list.querySelectorAll("[aria-pressed]")) entry.setAttribute("aria-pressed", String(entry === event.currentTarget));
         void loader.show(selectedId);
+        if (narrow.matches) {
+          picker.open = false;
+          picker.querySelector("summary").focus();
+        }
       }, { "aria-pressed": String(item.id === selectedId) })));
-      list.replaceChildren(node("ul", { "aria-label": text.requests }, entries));
+      const nextList = node("ul", { "aria-label": text.requests }, entries);
+      const offset = previousList?.scrollTop ?? 0;
+      list.replaceChildren(nextList);
+      nextList.scrollTop = offset;
       void loader.show(selectedId);
     } catch (error) {
       if (current.signal.aborted) return;
+      picker.open = true;
       list.replaceChildren(failure(error, load));
       loader.clear();
+    } finally {
+      if (!current.signal.aborted) list.removeAttribute("aria-busy");
     }
   }
 
   void load();
   return () => {
     life.abort();
+    narrow.removeEventListener("change", resizePicker);
     listRequest?.abort();
     loader.clear();
     root.remove();
@@ -379,9 +434,11 @@ function attachFront(marker, index) {
   }
   const trigger = button(triggerLabel, toggle, { "aria-expanded": "false", "aria-controls": panelId });
   const close = button(text.close, hide);
+  const adminLink = marker.hasAttribute("data-qm-admin")
+    ? node("a", { class: "qm-admin-link", href: `${adminUrl}?request=${encodeURIComponent(id)}` }, text.viewInAdmin) : null;
   const panel = node("section", { class: "qm-front-panel", id: panelId, hidden: "", "aria-labelledby": title },
-    node("div", { class: "qm-heading" }, node("h2", { id: title }, text.title), close), content,
-    node("p", { class: "qm-admin-link" }, node("a", { href: adminUrl }, text.requests)));
+    node("div", { class: "qm-heading" }, node("h2", { id: title }, text.title),
+      node("div", { class: "qm-panel-actions" }, adminLink, close)), content);
   const root = node("div", { class: "np-qm np-qm-front" }, panel, trigger);
   root.addEventListener("keydown", event => {
     if (event.key === "Escape" && !panel.hidden) {

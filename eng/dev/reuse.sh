@@ -103,6 +103,32 @@ PHP
     shift
     if [[ $command == shell ]]; then compose exec dev bash "$@"; else compose exec -T dev "$@"; fi
     ;;
+  site)
+    compose start dev >/dev/null
+    site_url=http://127.0.0.1:5518
+    if curl --silent --fail --max-time 3 "$site_url/health" >/dev/null; then
+      printf 'NetPress 已运行：%s\n' "$site_url"
+      exit 0
+    fi
+    compose exec -T dev bash -ec 'cd /lab/sites/tt5 && test -s runtime/NetPress.Host.dll && test -s data/netpress.db && test -d themes' || {
+      printf >&2 '找不到已部署的 5518 站点，请核对 /lab/sites/tt5 的 runtime、data 和 themes。\n'
+      exit 1
+    }
+    compose exec -T -d dev bash -ec '
+      cd /lab/sites/tt5
+      export DataDirectory="$PWD/data" Themes__Path="$PWD/themes" ASPNETCORE_ENVIRONMENT=Development Jobs__Worker=true
+      exec flock -n host.lock dotnet "$PWD/runtime/NetPress.Host.dll" --contentRoot "$PWD/runtime" --urls http://0.0.0.0:5518 >> host.log 2>&1
+    '
+    for ((attempt=0; attempt<360; attempt++)); do
+      if curl --silent --fail --max-time 2 "$site_url/health" >/dev/null; then
+        printf 'NetPress 已就绪：%s\n' "$site_url"
+        exit 0
+      fi
+      sleep 1
+    done
+    printf >&2 '5518 尚未就绪，宿主日志在 /lab/sites/tt5/host.log。\n'
+    exit 1
+    ;;
   stop|ps)
     command=$1
     shift
@@ -113,7 +139,7 @@ PHP
     compose up -d --no-build --no-deps dev
     ;;
   *)
-    printf >&2 '用法：bash eng/dev/reuse.sh {start [service...]|tools|browsers|init-reference|sync [文件...]|shell|exec 命令|stop|ps|rebuild-dev}\n'
+    printf >&2 '用法：bash eng/dev/reuse.sh {start [service...]|site|tools|browsers|init-reference|sync [文件...]|shell|exec 命令|stop|ps|rebuild-dev}\n'
     exit 2
     ;;
 esac
