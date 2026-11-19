@@ -1,3 +1,14 @@
+# Total Cache 对象缓存后台与双节点验收 · 2026-11-19
+
+- 独立 WordPress 站实际核对 W3 Total Cache 2.11.0 的常规设置、对象详情、仪表盘和顶栏。普通对象跨请求命中，非持久组只在请求内命中。两处单清对象入口保留已经预热的磁盘页面，两处全清同时使对象和页面失效。原站对象读写实测使用 Disk，Redis、Memcached 和 APC 核对了可选状态及条件表单。参考站及数据库已恢复。[后台对照](total-cache-reference.html#object-management)
+- 分支 `codex/total-cache` 接续 `b9280ca`。通用 SDK 提交 `b550f93b`，插件提交 `37fd160e`，最终宿主提交 `e0e6f1ed`。插件沿用强类型分组、站点设置、分布式锁及既有管理和清理权限。宿主通过 DI 提供可枚举的组、共享期限与站点级失效。只清一次站点版本就能使另一节点才登记的组失效，已经开始的回填仍写入旧版本。[站点对象缓存契约](../design/21-object-cache.html#site-management)
+- 后台以当前部署选定的具名后端作为首次默认，分别显示管理开关与连接状态。默认共享上限 180 秒，较短的组或条目期限优先。非持久组在请求或任务作用域内复用。每个使用共享对象的作用域从主库读一次站点策略。修改设置后新请求使用新分区。常规设置单独保存开关时保留详情页的期限和分组。跨站全局组和按时清对象留待各自批次。
+- 参考站核对、双语界面、跨节点并发回归和发布宿主夹具分别由独立子任务执行，主管负责契约、存储与接口、集成及门禁。预验收在真实 PostgreSQL 后台复现首屏设置和菜单并发使用同一个 DbContext，返回 500。通用后台根组件现在读完日期格式才渲染路由。相同登录回归在旧宿主失败、修复后通过。浏览器在冻结版的中英文桌面 1440 像素和移动 390 像素实际核对了保存、切换、刷新、清理和故障提示。
+- 两个进程 A、B 共用 PostgreSQL 和 Redis。发布宿主通过 120 个 HTTP 请求。A 填充后，B 的首次读取没有调用加载器，实际分类法路径也没有执行递归查询。只清对象保留热页面，B 的两次读取回源次数依次为 1、0。全清使页面和对象均失效。独立站点 C 的值保留。断开已经建立的 Redis 连接时，原来的 A、B 均回源成功，清理返回 503。连通性恢复后两进程均自动重新连接，清理恢复 204，B 再次共享命中。D 另验启动时 Redis 已不可连接。旧 `.775` 插件升级后保留了磁盘页面缓存、377 秒期限、归档开关及路径排除。
+- 冻结源码从干净检出验证前端、格式、Debug 和 Release 构建、测试、CLI、模板和打包。两个配置均零警告，各通过 931 项，按条件跳过 62 项，失败 0 项。已核验 44 个 `1.0.0-preview.0.779` 包，Total Cache SHA-256 为 `73efec592e0de858f7de5a14a98318581caa959058e4a7c09dcd01a3f0a681b5`。正式摘要与包位于 `/Volumes/NetPress-TotalCache/total-cache-object-admin-evidence/verified-final`，实测 HTTP、升级和浏览器记录位于 `/Volumes/NetPress-TotalCache/total-cache-object-admin-evidence/live/run.AXzNxu`。
+
+---
+
 # 通用分组对象缓存 · 2026-11-18
 
 - 接续 `codex/total-cache` 的 `33b900c`，冻结产品提交 `99e4d22`。`IGroupedObjectCache` 提供强类型分组、请求和 Shell 隔离、站点共享、单条 TTL、逐键删除与整组失效。宿主复用 HybridCache 和具名 `IDistributedCache`，通过 `ObjectCache__Provider=core.redis` 与 `ConnectionStrings__redis` 启用内置 Redis 后端。第三方后端通过插件现有 DI 注册。[对象缓存设计](../design/21-object-cache.html)

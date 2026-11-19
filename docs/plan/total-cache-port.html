@@ -32,7 +32,7 @@
   <thead><tr><th scope="col">宿主已有能力</th><th scope="col">本插件如何接入</th></tr></thead>
   <tbody>
     <tr><th scope="row">内容、评论与设置生命周期</th><td>复用 <code>ContentHooks</code>、<code>CommentHooks</code> 和 <code>SettingsHooks.Changed</code>，按旧 URL、新 URL 和依赖标签定位失效范围。需要与文章变更一起持久化的清理任务，使用现有 <code>IContentCommitParticipant</code> 和同作用域的 <code>IJobQueue</code> 入队，提交后再调用 CDN。后台清理与自动失效共用执行逻辑。</td></tr>
-    <tr><th scope="row">页面与对象缓存</th><td><code>IPageCacheFeature</code> 支持排除请求和登记依赖，<code>IObjectCache</code> 提供按键与标签操作。宿主的显式路径保留一分钟有效期。首批新增的 <code>IPublicPageCachePolicy</code> 允许扩展声明匿名请求的共享期限与分区，复用同一套主题渲染、输出存储及版本检查。身份检查、CSP 随机数和响应允许条件由宿主执行。<a href="../design/20-crosscutting.html#public-page-cache">页面缓存契约</a></td></tr>
+    <tr><th scope="row">页面与对象缓存</th><td><code>IPageCacheFeature</code> 支持排除请求和登记依赖，<code>IObjectCache</code> 提供按键与标签操作。强类型组使用 <code>IGroupedObjectCache</code>，插件从已登记的组中选择共享期限和非持久组，清理时调用 <code>ISharedObjectCacheControl</code>。宿主的显式路径保留一分钟有效期。首批新增的 <code>IPublicPageCachePolicy</code> 允许扩展声明匿名请求的共享期限与分区，复用同一套主题渲染、输出存储及版本检查。身份检查、CSP 随机数和响应允许条件由宿主执行。<a href="../design/20-crosscutting.html#public-page-cache">页面缓存契约</a></td></tr>
     <tr><th scope="row">媒体与资源输出</th><td><code>MediaHooks.Uploaded</code>、<code>Edited</code> 和 <code>Deleted</code> 驱动派生图片的生成、更新和清理。<code>AssetHooks.Enqueue</code> 可调整本页排队的已注册资源。最终 URL 输出和受控 HTML 转换须到实际渲染位置核查。CDN 地址规则、压缩器选项和供应商协议位于插件内部。</td></tr>
     <tr><th scope="row">插件装配与运维</th><td>插件入口只登记能力、模块页、API、作业与订阅。后台、命令行和定时作业调用相同的清理、预热、配置发布用例。用普通方法表达内部流程，在存储后端、编码器和外部服务确实存在不同实现时设置适配接口。站点设置、任务状态及凭据有明确的存储归属和生命周期。</td></tr>
   </tbody>

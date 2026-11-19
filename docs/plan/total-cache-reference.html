@@ -71,7 +71,7 @@
 <p>发布包来自源码提交 <code>e92b618</code>。两个独立 NetPress 进程共用 PostgreSQL 站点数据库，以同机磁盘目录和 Redis 7.4.12 分别跑完 64 个 HTTP 请求。A 首次写入后能由 B 复用。B 清理后，分别以 A 和 B 为该次清理后的首次请求节点，确认两端都需要重新渲染。路径排除和撤回立即生效。</p>
 <p>磁盘的 2 批和 Redis 的 4 批预热作业经 CLI 确认为成功，页面公开版本分别保持为 12 和 47。上述 CLI 查询完成后，B 对每种后端的两篇文章都在首次匿名请求中命中缓存。专用 Redis 停机时两个节点均能正常回源，恢复后再次共享命中。独立 SQLite 界面站另实测了定时预热，并确认首页首次匿名访问命中。</p>
 <p>中文站从 <code>.767</code> 升级后保留了启用状态和 277 秒有效期，英文站通过干净安装验收。两个后台均用桌面和 390 像素宽度验证了保存、刷新、发现任务和清理。发布包、截图、测试摘要与脱敏请求明细在 <code>artifacts/total-cache/second-batch/</code>，安装包位于同级 <code>packages/</code>。</p>
-<p>集成副本的 Debug 和 Release 各通过 936 项测试、失败 0 项，各跳过 63 个默认关闭的场景。两种配置构建零警告，格式检查通过。从干净源码可独立构建宿主、CLI 和插件。全解决方案在干净检出时依然受原分支 Redirection 引用的三个未入库 SDK 类型阻断。验证详情见 <code>artifacts/total-cache/second-batch/verification.json</code>。</p>
+<p>集成副本的 Debug 和 Release 各通过 936 项测试、失败 0 项，各跳过 63 个默认关闭的场景。两种配置构建零警告，格式检查通过。从干净源码可独立构建宿主、CLI 和插件。该批的干净检出因 Redirection 引用的三个 SDK 类型缺失而中断。后续在独立分支补齐依赖，合并后的整库已从干净检出完成构建、测试和打包。验证详情见 <code>artifacts/total-cache/second-batch/verification.json</code>。</p>
 <h2 id="object-management">对象缓存后台与清理</h2>
 <p>2026 年 11 月 19 日在独立参考站复核了 W3 Total Cache 2.11.0 的 General Settings、Object Cache、Dashboard 及顶部 Performance 菜单。用独立请求写入并读取一个对象，同时比对已预热页面的磁盘文件。仅清对象后，对象未命中，页面文件仍有效。清全部后两者均失效。仪表盘和顶栏的四个入口都返回原页面并显示对应成功提示。Redis、Memcached 和 APC 在原站核对了选项与条件表单，持久化实测使用 Disk。</p>
 <div class="tbl-wrap"><table>
@@ -83,6 +83,7 @@
     <tr><th scope="row">平台与后续范围</th><td>原版的 Disk 风险确认、GC、PHP drop-in 与数据库 transient 对应其 PHP 存储实现。NetPress 的组边界由 SDK 登记，跨站全局组属于后续网络作用域。原版的 WP-CLI 磁盘开关、WP-Cron 定时清对象及其它持久后端已登记，本批提供手工清理与宿主已选的共享后端。</td></tr>
   </tbody>
 </table></div>
+<p>冻结提交 <code>e0e6f1ed</code> 的 <code>1.0.0-preview.0.779</code> 安装包经真实 PostgreSQL 和 Redis 双节点验证。节点 A 填充对象后，B 首读的加载次数为 0。单清对象保留热页面，B 两次读取的加载次数为 1、0。全清使两类缓存失效，独立站点保留原值。中断两个运行中节点的 Redis 连接时，两者均回源成功，清理返回 503。恢复后清理返回 204，B 再次首次命中。浏览器在中英文站点及 390 和 1440 像素宽度通过设置和清理核对。<a href="context-handoff.md">完整验收与证据目录</a></p>
 <p>原版勘察对照 <code>inc/options/objectcache.php</code>、<code>ObjectCache_Plugin_Admin.php</code> 和 <code>Generic_AdminActions_Flush.php</code>。逐步结果与截图保存在本批独立证据目录的 <code>reference/</code>。<a href="../design/21-object-cache.html#site-management">宿主分组与站点级失效</a></p>
 </article></main>
 </body>
