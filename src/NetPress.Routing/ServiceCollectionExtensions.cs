@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Rendering;
 
 namespace NetPress.Routing;
 
@@ -20,6 +21,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IPermalinkRouter>(static sp => sp.GetRequiredService<PermalinkRouter>());
             shell.AddScoped<RequestContext>();
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
+            shell.AddScoped<IContentImageRenderer, ContentImageRenderer>();
             shell.AddScoped<FrontController>();
             shell.AddScoped<ContentPreviewHandler>();
             shell.AddScoped<IContentPasswordGate, ContentPasswordGate>();

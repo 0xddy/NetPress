@@ -173,7 +173,7 @@ public sealed class SiteSettingsService(
                 WeekStart = input.WeekStart,
             },
             cancellationToken);
-        snapshots.Refresh();
+        await snapshots.RefreshAfterSaveAsync();
         return outcome;
     }
 

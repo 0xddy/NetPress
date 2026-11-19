@@ -2267,3 +2267,73 @@ override NetPress.Api.ExceptionProblem.GetHashCode() -> int
 override NetPress.Api.ExceptionProblem.ToString() -> string!
 static NetPress.Api.ExceptionProblem.operator !=(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
 static NetPress.Api.ExceptionProblem.operator ==(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
+NetPress.Blocks.BlockBindingChanged
+NetPress.Blocks.BlockBindingChanged.<Clone>$() -> NetPress.Blocks.BlockBindingChanged!
+NetPress.Blocks.BlockBindingChanged.BlockBindingChanged(string! Source, string? Dependency = null) -> void
+NetPress.Blocks.BlockBindingChanged.Deconstruct(out string! Source, out string? Dependency) -> void
+NetPress.Blocks.BlockBindingChanged.Dependency.get -> string?
+NetPress.Blocks.BlockBindingChanged.Dependency.init -> void
+NetPress.Blocks.BlockBindingChanged.Equals(NetPress.Blocks.BlockBindingChanged? other) -> bool
+NetPress.Blocks.BlockBindingChanged.Source.get -> string!
+NetPress.Blocks.BlockBindingChanged.Source.init -> void
+NetPress.Blocks.BlockBindingContext.TrackDependency.get -> System.Action<string!>?
+NetPress.Blocks.BlockBindingContext.TrackDependency.init -> void
+NetPress.Blocks.BlockBindingHooks
+NetPress.Media.MediaUpdated
+NetPress.Media.MediaUpdated.<Clone>$() -> NetPress.Media.MediaUpdated!
+NetPress.Media.MediaUpdated.After.get -> NetPress.Media.MediaItem!
+NetPress.Media.MediaUpdated.After.init -> void
+NetPress.Media.MediaUpdated.Before.get -> NetPress.Media.MediaItem!
+NetPress.Media.MediaUpdated.Before.init -> void
+NetPress.Media.MediaUpdated.Deconstruct(out NetPress.Media.MediaItem! Before, out NetPress.Media.MediaItem! After) -> void
+NetPress.Media.MediaUpdated.Equals(NetPress.Media.MediaUpdated? other) -> bool
+NetPress.Media.MediaUpdated.MediaUpdated(NetPress.Media.MediaItem! Before, NetPress.Media.MediaItem! After) -> void
+NetPress.Rendering.ContentImage
+NetPress.Rendering.ContentImage.<Clone>$() -> NetPress.Rendering.ContentImage!
+NetPress.Rendering.ContentImage.Alt.get -> string?
+NetPress.Rendering.ContentImage.Alt.init -> void
+NetPress.Rendering.ContentImage.ContentImage(string! Source, string? Alt, long? MediaId = null) -> void
+NetPress.Rendering.ContentImage.Deconstruct(out string! Source, out string? Alt, out long? MediaId) -> void
+NetPress.Rendering.ContentImage.Equals(NetPress.Rendering.ContentImage? other) -> bool
+NetPress.Rendering.ContentImage.MediaId.get -> long?
+NetPress.Rendering.ContentImage.MediaId.init -> void
+NetPress.Rendering.ContentImage.Source.get -> string!
+NetPress.Rendering.ContentImage.Source.init -> void
+NetPress.Rendering.ContentImageOutput
+NetPress.Rendering.ContentImageOutput.<Clone>$() -> NetPress.Rendering.ContentImageOutput!
+NetPress.Rendering.ContentImageOutput.CacheTags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.ContentImageOutput.CacheTags.init -> void
+NetPress.Rendering.ContentImageOutput.ContentImageOutput(System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentImage!>! Images, System.Collections.Generic.IReadOnlyList<string!>! CacheTags) -> void
+NetPress.Rendering.ContentImageOutput.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentImage!>! Images, out System.Collections.Generic.IReadOnlyList<string!>! CacheTags) -> void
+NetPress.Rendering.ContentImageOutput.Equals(NetPress.Rendering.ContentImageOutput? other) -> bool
+NetPress.Rendering.ContentImageOutput.Images.get -> System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentImage!>!
+NetPress.Rendering.ContentImageOutput.Images.init -> void
+NetPress.Rendering.IContentImageRenderer
+NetPress.Rendering.IContentImageRenderer.RenderAsync(NetPress.Contents.Content! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Rendering.ContentImageOutput!>
+override NetPress.Blocks.BlockBindingChanged.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingChanged.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingChanged.ToString() -> string!
+override NetPress.Media.MediaUpdated.Equals(object? obj) -> bool
+override NetPress.Media.MediaUpdated.GetHashCode() -> int
+override NetPress.Media.MediaUpdated.ToString() -> string!
+override NetPress.Rendering.ContentImage.Equals(object? obj) -> bool
+override NetPress.Rendering.ContentImage.GetHashCode() -> int
+override NetPress.Rendering.ContentImage.ToString() -> string!
+override NetPress.Rendering.ContentImageOutput.Equals(object? obj) -> bool
+override NetPress.Rendering.ContentImageOutput.GetHashCode() -> int
+override NetPress.Rendering.ContentImageOutput.ToString() -> string!
+static NetPress.Blocks.BlockBindingChanged.operator !=(NetPress.Blocks.BlockBindingChanged? left, NetPress.Blocks.BlockBindingChanged? right) -> bool
+static NetPress.Blocks.BlockBindingChanged.operator ==(NetPress.Blocks.BlockBindingChanged? left, NetPress.Blocks.BlockBindingChanged? right) -> bool
+static NetPress.Blocks.BlockBindingHooks.TagFor(string! source, string? dependency = null) -> string!
+static NetPress.Media.MediaHooks.AttachmentCollectionTag(long contentId) -> string!
+static NetPress.Media.MediaUpdated.operator !=(NetPress.Media.MediaUpdated? left, NetPress.Media.MediaUpdated? right) -> bool
+static NetPress.Media.MediaUpdated.operator ==(NetPress.Media.MediaUpdated? left, NetPress.Media.MediaUpdated? right) -> bool
+static NetPress.Rendering.ContentImage.operator !=(NetPress.Rendering.ContentImage? left, NetPress.Rendering.ContentImage? right) -> bool
+static NetPress.Rendering.ContentImage.operator ==(NetPress.Rendering.ContentImage? left, NetPress.Rendering.ContentImage? right) -> bool
+static NetPress.Rendering.ContentImageOutput.operator !=(NetPress.Rendering.ContentImageOutput? left, NetPress.Rendering.ContentImageOutput? right) -> bool
+static NetPress.Rendering.ContentImageOutput.operator ==(NetPress.Rendering.ContentImageOutput? left, NetPress.Rendering.ContentImageOutput? right) -> bool
+static readonly NetPress.Blocks.BlockBindingHooks.Changed -> NetPress.Hooks.ActionHook<NetPress.Blocks.BlockBindingChanged!>!
+static readonly NetPress.Media.MediaHooks.Updated -> NetPress.Hooks.ActionHook<NetPress.Media.MediaUpdated!>!
+NetPress.Caching.IPageCacheFeature
+NetPress.Caching.IPageCacheFeature.Exclude() -> void
+NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void

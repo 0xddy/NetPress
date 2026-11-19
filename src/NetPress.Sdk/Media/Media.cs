@@ -236,6 +236,11 @@ public sealed record MediaUploading(string FileName, string MimeType, long Size,
 /// <param name="Item">媒体。</param>
 public sealed record MediaUploaded(MediaItem Item);
 
+/// <summary>媒体资料或附件归属变更。</summary>
+/// <param name="Before">更新前的媒体。</param>
+/// <param name="After">更新后的媒体。</param>
+public sealed record MediaUpdated(MediaItem Before, MediaItem After);
+
 /// <summary>媒体钩子。</summary>
 public static class MediaHooks
 {
@@ -244,6 +249,14 @@ public static class MediaHooks
 
     /// <summary>上传完成、已入库。相当于 WordPress 的 <c>add_attachment</c>。</summary>
     public static readonly ActionHook<MediaUploaded> Uploaded = new("media.uploaded");
+
+    /// <summary>媒体资料或附件归属改变后，数据已经持久化时调用。</summary>
+    public static readonly ActionHook<MediaUpdated> Updated = new("media.updated");
+
+    /// <summary>动态图库渲染所用的附件集合标签。</summary>
+    /// <param name="contentId">所属内容 ID。</param>
+    /// <returns>依赖标签。</returns>
+    public static string AttachmentCollectionTag(long contentId) => FormattableString.Invariant($"media-attachments:{contentId}");
 
     /// <summary>编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。</summary>
     public static readonly ActionHook<MediaItem> Edited = new("media.edited");

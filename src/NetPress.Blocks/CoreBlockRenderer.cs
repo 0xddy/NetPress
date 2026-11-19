@@ -86,6 +86,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             builder.Append((await run.RenderAsync(block, run.Options.Context).ConfigureAwait(false)).Value);
         }
 
+        RecordPageTags(run);
         return new Html(builder.ToString());
     }
 
@@ -95,7 +96,17 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         ArgumentNullException.ThrowIfNull(block);
         await using var run = new Run(this, options ?? BlockRenderOptions.Default, cancellationToken);
         var html = await run.RenderAsync(block, run.Options.Context).ConfigureAwait(false);
+        RecordPageTags(run);
         return new BlockRenderResult(html, [.. run.Tags.Order(StringComparer.Ordinal)]);
+    }
+
+    private void RecordPageTags(Run run)
+    {
+        if (_http?.HttpContext?.Features.Get<IPageCacheFeature>() is { } page)
+        {
+            foreach (var tag in run.Tags)
+                page.AddTag(tag);
+        }
     }
 
     /// <summary>一次渲染：请求作用域（没有请求就自己开一个作用域）、钩子、缓存、这次用到的渲染器实例、收集到的缓存标签。</summary>
@@ -209,7 +220,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
 
             // 4. 缓存：定义声明了 cache、不是预览、有缓存服务才走
             Html html;
-            if (definition.Cache is { } cache && !Options.Preview && _cache is not null)
+            if (definition.Cache is { } cache && !Options.Preview && _cache is not null && !ready.Children.Any(ContainsImageBinding))
             {
                 var staticTags = StaticTags(definition, cache, attrs);
                 var entry = await _cache.GetOrCreateAsync(
@@ -332,6 +343,11 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             return new Html(builder.ToString());
         }
 
+        private static bool ContainsImageBinding(Block block) =>
+            (block.Bindings is { Count: > 0 } bindings &&
+                (block.Type == "core/image" || bindings.ContainsKey("alt") || bindings.ContainsKey("mediaAlt"))) ||
+            block.Children.Any(ContainsImageBinding);
+
         /// <summary>
         /// 绑定：按 <see cref="Block.Bindings"/> 问数据源，把值换进属性。只换定义里有的属性、登记过的数据源；数据源给 <see langword="null"/>、
         /// 类型对不上或者出错就保留原值（出错记日志）。字符串绑到富文本：数据源说是 HTML 的按行内白名单清洗，不是的先编码。
@@ -339,6 +355,7 @@ public sealed class CoreBlockRenderer : IBlockRenderer
         private async ValueTask<JsonElement> BindAsync(BlockDefinition definition, Block block, JsonElement attrs, IReadOnlyDictionary<string, object?> context)
         {
             JsonObject? node = null;
+            var page = _owner._http?.HttpContext?.Features.Get<IPageCacheFeature>();
             foreach (var (name, binding) in block.Bindings!)
             {
                 if (definition.Attributes.FirstOrDefault(a => a.Name == name) is not { } attribute || _bindings!.Find(binding.Source) is not { } source)
@@ -346,10 +363,19 @@ public sealed class CoreBlockRenderer : IBlockRenderer
                     continue;
                 }
 
+                page?.AddTag(BlockBindingHooks.TagFor(source.Name));
                 BlockBindingValue? value;
                 try
                 {
-                    value = await source.GetValue(new BlockBindingContext(block, name, binding, context, _services, _cancellationToken)).ConfigureAwait(false);
+                    var input = new BlockBindingContext(block, name, binding, context, _services, _cancellationToken)
+                    {
+                        TrackDependency = page is null ? null : dependency => page.AddTag(BlockBindingHooks.TagFor(source.Name, dependency)),
+                    };
+                    if (source.Name is BlockBindingSources.Field or BlockBindingSources.Content && input.ContentId is > 0)
+                        page?.AddTag(CacheTags.Content(input.ContentId.Value));
+                    if (source.Name == BlockBindingSources.Content && binding.Arg("key") == "format")
+                        page?.AddTag(CacheTags.Terms);
+                    value = await source.GetValue(input).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

@@ -298,7 +298,9 @@ public sealed class MediaLibrary : IMediaLibrary
             _db.Entry(row).State = EntityState.Detached;
         }
 
-        return (await GetAsync(id, cancellationToken))!;
+        var updated = (await GetAsync(id, CancellationToken.None))!;
+        await NotifyUpdatedAsync(item, updated);
+        return updated;
     }
 
     /// <inheritdoc />
@@ -437,6 +439,7 @@ public sealed class MediaLibrary : IMediaLibrary
     /// <inheritdoc />
     public async Task<MediaItem> AttachAsync(long id, long? contentId, CancellationToken cancellationToken = default)
     {
+        var before = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
         var row = await _db.MediaFiles.SingleOrDefaultAsync(f => f.ContentId == id, cancellationToken) ?? throw new ContentNotFoundException(id);
         try
         {
@@ -454,8 +457,14 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         MediaLog.Attached(_logger, id, contentId);
-        return (await GetAsync(id, cancellationToken))!;
+        var updated = (await GetAsync(id, CancellationToken.None))!;
+        await NotifyUpdatedAsync(before, updated);
+        return updated;
     }
+
+    private ValueTask NotifyUpdatedAsync(MediaItem before, MediaItem after) => before == after
+        ? ValueTask.CompletedTask
+        : _hooks.DoAsync(MediaHooks.Updated, new MediaUpdated(before, after), CancellationToken.None);
 
     /// <inheritdoc />
     public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)

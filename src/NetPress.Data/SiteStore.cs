@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Data.Entities;
+using NetPress.Hooks;
 
 namespace NetPress.Data;
 
@@ -64,6 +66,15 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
 
     /// <summary>设置改过之后重新读。</summary>
     public void Refresh() => _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>站点标识保存后刷新快照并通知区块绑定的数据消费者。</summary>
+    public async Task RefreshAfterSaveAsync()
+    {
+        Refresh();
+        await using var scope = scopes.CreateAsyncScope();
+        if (scope.ServiceProvider.GetService<IHooks>() is { } hooks)
+            await hooks.DoAsync(BlockBindingHooks.Changed, new BlockBindingChanged(BlockBindingSources.Site), CancellationToken.None);
+    }
 
     private static SiteSnapshot Load(IServiceScopeFactory scopes)
     {

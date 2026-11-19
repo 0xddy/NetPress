@@ -97,7 +97,7 @@ public static class SiteEndpoints
         }
 
         var saved = await store.SaveAsync(body.Name ?? current.Name, url, body.Locale ?? current.Locale, timeZone, body.Description ?? current.Description, cancellationToken);
-        site.Refresh();
+        await site.RefreshAfterSaveAsync();
         return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled));
     }
 
