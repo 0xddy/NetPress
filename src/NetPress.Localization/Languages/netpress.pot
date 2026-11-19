@@ -3820,7 +3820,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:493
+#: client/editor/src/app/mount.ts:494
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -9989,11 +9989,11 @@ msgstr ""
 msgid "Gallery.DropImages"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:162
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:161
 msgid "Gallery.EnlargeImageAt"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:163
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:162
 msgid "Gallery.EnlargedImageAt"
 msgstr ""
 
@@ -10034,11 +10034,11 @@ msgstr ""
 msgid "Gallery.MovedRight"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:161
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:160
 msgid "Gallery.NextImage"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:160
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:159
 msgid "Gallery.PreviousImage"
 msgstr ""
 
@@ -10617,7 +10617,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:370
+#: client/editor/src/app/mount.ts:371
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -11220,7 +11220,7 @@ msgstr ""
 msgid "Image.ImageDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:219
+#: client/editor/src/canvas/views/image.ts:216
 #: client/editor/src/canvas/views/site-logo.ts:136
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
@@ -11232,7 +11232,7 @@ msgid "Image.RemoveBlock"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:312
-#: client/editor/src/canvas/views/image.ts:410
+#: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/video.ts:263
 msgid "Image.Selected"
 msgstr ""
@@ -11769,7 +11769,7 @@ msgstr ""
 
 #: client/editor/src/canvas/featured-media.ts:27
 #: client/editor/src/canvas/featured-media.ts:32
-#: client/editor/src/canvas/views/image.ts:431
+#: client/editor/src/canvas/views/image.ts:428
 #: client/editor/src/canvas/views/image.ts:431
 #: client/editor/src/canvas/views/site-logo.ts:72
 #: client/editor/src/canvas/views/site-logo.ts:75
@@ -15316,7 +15316,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:587
+#: client/editor/src/app/mount.ts:588
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15738,7 +15738,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:486
+#: client/editor/src/app/mount.ts:487
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -21403,7 +21403,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:506
+#: client/editor/src/app/mount.ts:507
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: client/editor/src/app/sidebar/post/rows.tsx:482
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:464
@@ -22249,7 +22249,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:367
+#: client/editor/src/app/mount.ts:368
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22749,7 +22749,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:514
+#: client/editor/src/app/mount.ts:515
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22773,7 +22773,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:515
+#: client/editor/src/app/mount.ts:516
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -23625,7 +23625,7 @@ msgstr ""
 msgid "SiteOptions.YourRights"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:306
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:307
 msgid "SiteSettings.Available"
 msgstr ""
 
