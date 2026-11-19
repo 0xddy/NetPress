@@ -15,8 +15,8 @@
 <h1>钩子参考</h1>
 <p class="lead">SDK 与内置模块声明的全部钩子：名字、种类、值 / 参数 / 结果类型、说明（来自 XML 注释）与 WordPress 的对应。由 <code>netpress docs reference</code> 从代码生成，诊断页「信息 → 钩子目录」与 <code>GET /api/v1/admin/diagnostics/hook-catalog</code> 读的是同一份目录（站点上还会多出已启用插件声明的钩子）。</p>
 
-<p>按名字的第一段分组，共 74 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
-<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#content-editor">content-editor</a>（1） · <a href="#feed">feed</a>（2） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（4） · <a href="#query">query</a>（2） · <a href="#render">render</a>（6） · <a href="#request">request</a>（7） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（4） · <a href="#user">user</a>（6）</p>
+<p>按名字的第一段分组，共 76 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
+<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#block-binding">block-binding</a>（1） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#content-editor">content-editor</a>（1） · <a href="#feed">feed</a>（2） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（5） · <a href="#query">query</a>（2） · <a href="#render">render</a>（6） · <a href="#request">request</a>（7） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（4） · <a href="#user">user</a>（6）</p>
 
 <h2 id="admin">admin</h2>
 <div class="tbl-wrap"><table>
@@ -43,6 +43,12 @@
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
   <tr id="auth.required-capabilities"><td><code>auth.required-capabilities</code><br><code>AuthHooks.RequiredCapabilities</code></td><td>过滤<br>值 <code>IReadOnlyList&lt;string&gt;</code><br>参数 <code>RequiredCapabilitiesArgs</code></td><td>改「操作 → 需要的能力」映射（相当于 WordPress 的 <code>map_meta_cap</code>）。</td><td><code>map_meta_cap</code></td></tr>
   <tr id="auth.user-capabilities"><td><code>auth.user-capabilities</code><br><code>AuthHooks.UserCapabilities</code></td><td>过滤<br>值 <code>ISet&lt;string&gt;</code><br>参数 <code>ClaimsPrincipal</code></td><td>改某个身份拥有的能力（相当于 WordPress 的 <code>user_has_cap</code>）。</td><td><code>user_has_cap</code></td></tr>
+</table></div>
+
+<h2 id="block-binding">block-binding</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="block-binding.changed"><td><code>block-binding.changed</code><br><code>BlockBindingHooks.Changed</code></td><td>事件<br>参数 <code>BlockBindingChanged</code></td><td>外部值提交后触发，使公开输出和评估更新。核心内容字段仍由内容保存通知负责。</td><td></td></tr>
 </table></div>
 
 <h2 id="blocks">blocks</h2>
@@ -114,6 +120,7 @@
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
   <tr id="media.deleted"><td><code>media.deleted</code><br><code>MediaHooks.Deleted</code></td><td>事件<br>参数 <code>MediaItem</code></td><td>删除后（文件已删）。相当于 WordPress 的 <code>delete_attachment</code>。</td><td><code>delete_attachment</code></td></tr>
   <tr id="media.edited"><td><code>media.edited</code><br><code>MediaHooks.Edited</code></td><td>事件<br>参数 <code>MediaItem</code></td><td>编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。</td><td></td></tr>
+  <tr id="media.updated"><td><code>media.updated</code><br><code>MediaHooks.Updated</code></td><td>事件<br>参数 <code>MediaUpdated</code></td><td>媒体资料或附件归属改变后，数据已经持久化时调用。</td><td></td></tr>
   <tr id="media.uploaded"><td><code>media.uploaded</code><br><code>MediaHooks.Uploaded</code></td><td>事件<br>参数 <code>MediaUploaded</code></td><td>上传完成、已入库。相当于 WordPress 的 <code>add_attachment</code>。</td><td><code>add_attachment</code></td></tr>
   <tr id="media.uploading"><td><code>media.uploading</code><br><code>MediaHooks.Uploading</code></td><td>事件<br>参数 <code>MediaUploading</code></td><td>接收上传前，可否决。相当于 WordPress 的 <code>wp_handle_upload_prefilter</code>。</td><td><code>wp_handle_upload_prefilter</code></td></tr>
 </table></div>

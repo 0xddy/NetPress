@@ -5,6 +5,10 @@ namespace NetPress.Plugins.SeoTools;
 
 internal sealed class SeoAssessmentInput
 {
+    private long? _featuredMediaId;
+    private string? _excerpt;
+    private string? _template;
+
     public long Id { get; set; }
     public string Type { get; set; } = "";
     public string Title { get; set; } = "";
@@ -15,6 +19,24 @@ internal sealed class SeoAssessmentInput
     public string Keyphrase { get; set; } = "";
     public bool Cornerstone { get; set; }
     public BlockTree Body { get; set; } = BlockTree.Empty;
+    public long? FeaturedMediaId
+    {
+        get => _featuredMediaId;
+        set { _featuredMediaId = value; HasFeaturedMediaId = true; }
+    }
+    internal bool HasFeaturedMediaId { get; private set; }
+    public string? Excerpt
+    {
+        get => _excerpt;
+        set { _excerpt = value; HasExcerpt = true; }
+    }
+    internal bool HasExcerpt { get; private set; }
+    public string? Template
+    {
+        get => _template;
+        set { _template = value; HasTemplate = true; }
+    }
+    internal bool HasTemplate { get; private set; }
 
     public static SeoAssessmentInput From(Content content) => new()
     {
@@ -28,6 +50,9 @@ internal sealed class SeoAssessmentInput
         Keyphrase = content.Fields.GetText(SeoFields.Keyphrase) ?? "",
         Cornerstone = content.Fields.GetBoolean(SeoFields.Cornerstone) == true,
         Body = content.Body,
+        FeaturedMediaId = content.FeaturedMediaId,
+        Excerpt = content.Excerpt,
+        Template = content.Template,
     };
 }
 

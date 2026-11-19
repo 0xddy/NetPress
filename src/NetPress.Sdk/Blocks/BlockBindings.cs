@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NetPress.Hooks;
 
 namespace NetPress.Blocks;
 
@@ -49,6 +50,9 @@ public sealed record BlockBindingValue(JsonElement Value, bool IsHtml = false)
 /// <param name="CancellationToken">取消令牌。</param>
 public sealed record BlockBindingContext(Block Block, string Attribute, BlockBinding Binding, IReadOnlyDictionary<string, object?> Context, IServiceProvider Services, CancellationToken CancellationToken)
 {
+    /// <summary>可选的依赖登记器。数据源应在读取外部值前登记其键，包括当前尚无值的键。</summary>
+    public Action<string>? TrackDependency { get; init; }
+
     /// <summary>当前内容的 ID（上下文的 <see cref="BlockContextKeys.ContentId"/>）；没有为 <see langword="null"/>。</summary>
     public long? ContentId => Context.TryGetValue(BlockContextKeys.ContentId, out var value) ? value switch
     {
@@ -150,4 +154,23 @@ public static class BlockBindingSources
 
     /// <summary>站点信息（<c>args.key</c>：<c>title</c>、<c>tagline</c>、<c>url</c>）。</summary>
     public const string Site = "core/site";
+}
+
+/// <summary>已经提交的区块绑定数据变更。</summary>
+/// <param name="Source">数据源名。</param>
+/// <param name="Dependency">通过 <see cref="BlockBindingContext.TrackDependency"/> 登记的键；空值代表整个数据源。</param>
+public sealed record BlockBindingChanged(string Source, string? Dependency = null);
+
+/// <summary>区块绑定数据的变更通知。</summary>
+public static class BlockBindingHooks
+{
+    /// <summary>外部值提交后触发，使公开输出和评估更新。核心内容字段仍由内容保存通知负责。</summary>
+    public static readonly ActionHook<BlockBindingChanged> Changed = new("block-binding.changed");
+
+    /// <summary>渲染依赖与变更通知共用的标签。</summary>
+    /// <param name="source">数据源名。</param>
+    /// <param name="dependency">源内的键，省略时代表整个源。</param>
+    /// <returns>依赖标签。</returns>
+    public static string TagFor(string source, string? dependency = null) =>
+        dependency is null ? "block-binding:" + source : "block-binding:" + source + ":" + dependency;
 }

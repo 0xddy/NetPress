@@ -32,7 +32,7 @@
 
 .npseo-disclosure > summary {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-block-size: 40px;
@@ -40,6 +40,15 @@
   cursor: pointer;
   list-style: none;
   font-weight: 600;
+}
+
+.npseo-disclosure-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-inline-size: 0;
 }
 
 .npseo-disclosure > summary::-webkit-details-marker { display: none; }

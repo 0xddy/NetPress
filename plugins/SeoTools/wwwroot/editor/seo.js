@@ -30,6 +30,9 @@ export default function mount(el, ctx) {
   const plainText = doc.createElement("textarea");
   let renderFrame = null;
   let assessmentPayload = null;
+  let assessmentVersion;
+  let assessmentMediaRevision;
+  let assessmentSignature = null;
   let assessmentRequest = null;
   let assessmentTimer = null;
   let assessmentSequence = 0;
@@ -49,7 +52,8 @@ export default function mount(el, ctx) {
 
   function accordion(label, content, status) {
     return node("details", { class: "npseo-disclosure" },
-      node("summary", {}, node("span", {}, label), status), node("div", { class: "npseo-disclosure-body" }, content));
+      node("summary", {}, node("span", { class: "npseo-disclosure-heading" }, node("span", {}, label), status)),
+      node("div", { class: "npseo-disclosure-body" }, content));
   }
 
   function updateText(target, value) {
@@ -160,8 +164,9 @@ export default function mount(el, ctx) {
   function assessmentPanel(label, kind, empty) {
     const status = node("span", { class: "npseo-status" });
     const output = node("div", { class: "npseo-checks", "aria-live": "polite" });
-    assessmentUpdates.push((phase, result) => {
+    assessmentUpdates.push((phase, result, preserve) => {
       output.setAttribute("aria-busy", String(phase === "loading"));
+      if (preserve) return;
       if (!result) {
         status.dataset.tone = phase === "error" ? "problems" : "pending";
         updateText(status, phase === "error" ? t("Unavailable") : t("Loading…"));
@@ -375,7 +380,7 @@ export default function mount(el, ctx) {
   if (features.seoAnalysis !== false) root.append(assessmentPanel(t("Image alt text"), "images", t("No image alt text is available for these checks.")));
   const assessmentError = node("div", { class: "npseo-assessment-error", hidden: "" });
   const assessmentErrorMessage = node("p", { class: "np-field-error", role: "alert" });
-  assessmentError.append(assessmentErrorMessage, button(t("Retry"), () => queueAssessment(ctx.get(), true)));
+  assessmentError.append(assessmentErrorMessage, button(t("Retry"), () => queueAssessment(ctx.get(), "retry")));
   if (assessmentUpdates.length) root.append(assessmentError);
   if (features.inclusiveLanguage === true) root.append(analysisPanel(t("Inclusive language"), ({ body, title }) =>
     inclusiveChecks(`${title ?? ""} ${body.text}`, ctx.locale, t), t("Add text to see inclusive language suggestions.")));
@@ -425,9 +430,12 @@ export default function mount(el, ctx) {
   root.append(accordion(t("Insights"), stats));
 
   function paintAssessment(phase, result, error) {
+    const signature = result ? JSON.stringify(result) : null;
+    const preserve = assessmentSignature !== null && (signature === null || signature === assessmentSignature);
+    assessmentSignature = signature ?? assessmentSignature;
     assessmentError.hidden = phase !== "error";
     updateText(assessmentErrorMessage, error ?? "");
-    for (const paint of assessmentUpdates) paint(phase, result);
+    for (const paint of assessmentUpdates) paint(phase, result, preserve);
   }
 
   function cancelAssessment() {
@@ -438,19 +446,23 @@ export default function mount(el, ctx) {
     return ++assessmentSequence;
   }
 
-  function queueAssessment(state, retry = false) {
+  function queueAssessment(state, reason) {
     if (!assessmentUpdates.length) return;
-    const { fields } = state;
+    const { fields, version, mediaRevision } = state;
     const payload = {
       id: state.id ?? 0, type: state.type, title: state.title ?? "", slug: state.slug ?? "",
       seoTitle: fields.seo_title ?? "", description: fields.seo_description ?? "", keyphrase: fields.seo_focus_keyphrase ?? "",
-      cornerstone: fields.seo_cornerstone === true, body: state.body,
+      cornerstone: fields.seo_cornerstone === true, body: state.persistedBody ?? state.body,
+      featuredMediaId: state.featuredMediaId, excerpt: state.excerpt, template: state.template,
     };
-    if (!retry && assessmentPayload && Object.keys(payload).every((key) => payload[key] === assessmentPayload[key])) return;
+    if (!reason && assessmentPayload && version === assessmentVersion && mediaRevision === assessmentMediaRevision &&
+        Object.keys(payload).every((key) => payload[key] === assessmentPayload[key])) return;
     assessmentPayload = payload;
+    assessmentVersion = version;
+    assessmentMediaRevision = mediaRevision;
     const sequence = cancelAssessment();
     paintAssessment("loading");
-    if (retry) void assess(payload, sequence);
+    if (reason === "retry") void assess(payload, sequence);
     else assessmentTimer = view.setTimeout(() => {
       assessmentTimer = null;
       void assess(payload, sequence);
@@ -501,12 +513,23 @@ export default function mount(el, ctx) {
     });
   }
 
+  function refreshOnReturn() {
+    // 切回标签时，可见性和聚焦共用已安排的评估请求。
+    if (doc.visibilityState === "visible" && assessmentTimer === null) queueAssessment(ctx.get(), "return");
+  }
+
   el.append(root);
   const unsubscribe = ctx.subscribe(schedule);
+  if (assessmentUpdates.length) {
+    doc.addEventListener("visibilitychange", refreshOnReturn);
+    view.addEventListener("focus", refreshOnReturn);
+  }
   update();
-  queueAssessment(initial);
+  queueAssessment(ctx.get());
   return () => {
     unsubscribe();
+    doc.removeEventListener("visibilitychange", refreshOnReturn);
+    view.removeEventListener("focus", refreshOnReturn);
     cancelAssessment();
     if (renderFrame !== null) view.cancelAnimationFrame(renderFrame);
     if (search.dialog.open) search.dialog.close();

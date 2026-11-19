@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AngleSharp" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />

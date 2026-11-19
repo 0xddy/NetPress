@@ -3802,7 +3802,7 @@ msgid "CommandPalette.ListView"
 msgstr ""
 
 #: client/editor/src/app/header/CommandPalette.tsx:106
-#: client/editor/src/app/mount.ts:482
+#: client/editor/src/app/mount.ts:483
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:224
 #: client/editor/src/canvas/views/navigation-menu.ts:202
 #: client/editor/src/canvas/views/navigation-menu.ts:305
@@ -4102,7 +4102,7 @@ msgid "CommentEdit.TheCommentSParentCannotBeChangedBecauseThreadedComments"
 msgstr ""
 
 #: src/NetPress.Admin/Services/CommentEditService.cs:406
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:245
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:244
 msgid "CommentEdit.TheEmailAddressIsInvalid"
 msgstr ""
 
@@ -9914,15 +9914,15 @@ msgstr ""
 msgid "Gallery.DropImages"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:160
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:161
 msgid "Gallery.EnlargeImageAt"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:161
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:162
 msgid "Gallery.EnlargedImageAt"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:162
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:163
 msgid "Gallery.EnlargedImageAtWithAlt"
 msgstr ""
 
@@ -9959,11 +9959,11 @@ msgstr ""
 msgid "Gallery.MovedRight"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:159
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:160
 msgid "Gallery.NextImage"
 msgstr ""
 
-#: src/NetPress.Blocks/Core/MediaBlocks.cs:158
+#: src/NetPress.Blocks/Core/MediaBlocks.cs:159
 msgid "Gallery.PreviousImage"
 msgstr ""
 
@@ -10542,7 +10542,7 @@ msgid "Header.Redone"
 msgstr ""
 
 #: client/editor/src/app/header/Header.tsx:115
-#: client/editor/src/app/mount.ts:359
+#: client/editor/src/app/mount.ts:360
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:149
 #: client/editor/src/classic/tools-dialog.ts:390
 #: client/editor/src/ui/Bar.tsx:54
@@ -11141,23 +11141,23 @@ msgstr ""
 msgid "Image.Image"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:454
+#: client/editor/src/canvas/views/image.ts:458
 msgid "Image.ImageDeleted"
 msgstr ""
 
-#: client/editor/src/canvas/views/image.ts:213
+#: client/editor/src/canvas/views/image.ts:216
 #: client/editor/src/canvas/views/site-logo.ts:136
 msgid "Image.ImageNotFoundItHasBeenDeletedFromTheMedia"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:177
-#: client/editor/src/canvas/views/image.ts:216
+#: client/editor/src/canvas/views/image.ts:219
 #: client/editor/src/canvas/views/video.ts:151
 msgid "Image.RemoveBlock"
 msgstr ""
 
 #: client/editor/src/canvas/views/audio.ts:312
-#: client/editor/src/canvas/views/image.ts:404
+#: client/editor/src/canvas/views/image.ts:407
 #: client/editor/src/canvas/views/video.ts:263
 msgid "Image.Selected"
 msgstr ""
@@ -11618,8 +11618,8 @@ msgid "ImageReplace.EditURL"
 msgstr ""
 
 #: client/editor/src/canvas/views/bindings.ts:509
-#: client/editor/src/canvas/views/image.ts:407
-#: client/editor/src/canvas/views/image.ts:436
+#: client/editor/src/canvas/views/image.ts:410
+#: client/editor/src/canvas/views/image.ts:439
 #: client/editor/src/canvas/views/post-leaf.tsx:361
 #: client/editor/src/canvas/views/site-logo.ts:45
 #: client/editor/src/canvas/views/site-logo.ts:78
@@ -11694,8 +11694,8 @@ msgstr ""
 
 #: client/editor/src/canvas/featured-media.ts:27
 #: client/editor/src/canvas/featured-media.ts:32
-#: client/editor/src/canvas/views/image.ts:425
 #: client/editor/src/canvas/views/image.ts:428
+#: client/editor/src/canvas/views/image.ts:431
 #: client/editor/src/canvas/views/site-logo.ts:72
 #: client/editor/src/canvas/views/site-logo.ts:75
 #: client/editor/src/toolbar/CoverControls.tsx:186
@@ -13802,7 +13802,7 @@ msgstr ""
 #: client/editor-sdk/src/controls/RefControl.tsx:164
 #: client/editor/src/app/template-part-actions.ts:95
 #: client/editor/src/canvas/views/audio.ts:172
-#: client/editor/src/canvas/views/image.ts:215
+#: client/editor/src/canvas/views/image.ts:218
 #: client/editor/src/canvas/views/video.ts:149
 #: client/editor/src/toolbar/FileControls.tsx:28
 #: client/editor/src/toolbar/PlaylistTools.tsx:45
@@ -15147,7 +15147,7 @@ msgstr ""
 msgid "Module.TheMountPointHasNoModuleURL"
 msgstr ""
 
-#: client/editor/src/app/sidebar/DocumentPanels.tsx:304
+#: client/editor/src/app/sidebar/DocumentPanels.tsx:318
 #: client/npui/src/behaviors/module.ts:166
 #: src/NetPress.Admin/Components/Pages/ModulePage.razor:25
 msgid "Module.ThePageScriptDidNotLoad"
@@ -15241,7 +15241,7 @@ msgid "MoreMenu.WriteWithCalmness"
 msgstr ""
 
 #: client/editor/src/app/InlineTemplatePart.tsx:25
-#: client/editor/src/app/mount.ts:576
+#: client/editor/src/app/mount.ts:577
 #: client/editor/src/app/secondary/ListViewPanel.tsx:52
 #: client/editor/src/app/template-part-actions.ts:41
 msgid "Mount.CouldNotOpenTheEditor"
@@ -15663,7 +15663,7 @@ msgstr ""
 #: client/editor/src/app/header/CommandPalette.tsx:40
 #: client/editor/src/app/header/CommandPalette.tsx:41
 #: client/editor/src/app/header/TemplatePartsControl.tsx:33
-#: client/editor/src/app/mount.ts:475
+#: client/editor/src/app/mount.ts:476
 #: client/editor/src/app/navigation-overlays.ts:122
 #: client/editor/src/app/navigation-overlays.ts:321
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:217
@@ -18231,7 +18231,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:240
 #: src/NetPress.Admin/Services/PluginListService.cs:183
 #: src/NetPress.Admin/Services/PluginListService.cs:201
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:307
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:306
 msgid "Plugins.InstalledStatus"
 msgstr ""
 
@@ -21328,7 +21328,7 @@ msgstr ""
 msgid "Rows.CustomizeTheLastPartOfThePermalink"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:495
+#: client/editor/src/app/mount.ts:496
 #: client/editor/src/app/sidebar/post/rows.tsx:476
 #: client/editor/src/app/sidebar/post/rows.tsx:482
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:464
@@ -22174,7 +22174,7 @@ msgstr ""
 msgid "Separator.Wide"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:356
+#: client/editor/src/app/mount.ts:357
 msgid "SeparatorGlobal.Applied"
 msgstr ""
 
@@ -22672,7 +22672,7 @@ msgstr ""
 msgid "SiteChanges.CustomStyles"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:503
+#: client/editor/src/app/mount.ts:504
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:165
 msgid "SiteChanges.GlobalStyles"
 msgstr ""
@@ -22696,7 +22696,7 @@ msgstr ""
 msgid "SiteChanges.Retry"
 msgstr ""
 
-#: client/editor/src/app/mount.ts:504
+#: client/editor/src/app/mount.ts:505
 #: client/editor/src/app/sidebar/SiteChangesPanel.tsx:172
 msgid "SiteChanges.SeparatorBlocks"
 msgstr ""
@@ -23294,7 +23294,7 @@ msgstr ""
 #: client/npui/src/behaviors/site-icon.ts:14
 #: client/npui/src/behaviors/site-icon.ts:110
 #: src/NetPress.Admin/Services/SiteSettingsService.cs:198
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:230
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:229
 msgid "SiteIcon.ChooseSquareImage"
 msgstr ""
 
@@ -23548,7 +23548,7 @@ msgstr ""
 msgid "SiteOptions.YourRights"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:308
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:307
 msgid "SiteSettings.Available"
 msgstr ""
 
@@ -23556,39 +23556,39 @@ msgstr ""
 msgid "SiteSettings.CustomLabel"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:234
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:233
 msgid "SiteSettings.EnterASiteTitle"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:270
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:269
 msgid "SiteSettings.LanguageDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:250
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:249
 msgid "SiteSettings.RoleDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:255
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:254
 msgid "SiteSettings.TheDateFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:239
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:238
 msgid "SiteSettings.TheSiteAddressMustBeAnAbsoluteHttpSURL"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:260
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:259
 msgid "SiteSettings.TheTimeFormatIsInvalid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:275
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:274
 msgid "SiteSettings.TheTimezoneDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:265
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:264
 msgid "SiteSettings.TheWeekStartDayIsNotValid"
 msgstr ""
 
-#: src/NetPress.Admin/Services/SiteSettingsService.cs:339
+#: src/NetPress.Admin/Services/SiteSettingsService.cs:338
 msgid "SiteSettings.UTCNow"
 msgstr ""
 
@@ -28013,7 +28013,7 @@ msgstr ""
 #: client/editor/src/canvas/views/bindings.ts:600
 #: client/editor/src/canvas/views/bound-rich-text.ts:56
 #: client/editor/src/canvas/views/embed.ts:142
-#: client/editor/src/canvas/views/image.ts:76
+#: client/editor/src/canvas/views/image.ts:79
 #: client/editor/src/canvas/views/video.ts:67
 #: client/editor/src/toolbar/CaptionButton.tsx:18
 msgid "VideoControls.AddCaption"

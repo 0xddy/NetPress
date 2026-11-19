@@ -7,9 +7,11 @@ import { cleanForSlug, decodeSlug, permalinkPreview } from "./post/format";
 
 type FieldValue = string | boolean | readonly string[];
 type FieldControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "fields"> & {
+type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "template" | "version" | "fields"> & {
   readonly protected: boolean;
   readonly featuredMediaUrl: string | null;
+  readonly mediaRevision: number;
+  readonly persistedBody: BlockTree | null;
 };
 
 type PanelContext = {
@@ -179,6 +181,7 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
     let mediaId: number | null = null;
     let mediaUrl: string | null = null;
     let mediaRequest = 0;
+    let mediaRevision = 0;
     let currentDocument = app.store.state.doc;
     let body: BlockTree = app.store.canvas.getTree();
 
@@ -197,13 +200,15 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
       }
     };
     const refreshMedia = (id: number | null) => {
+      if (id !== mediaId) mediaUrl = null;
       mediaId = id;
-      mediaUrl = null;
       const request = ++mediaRequest;
       if (id === null) return;
       void app.store.media.get(id).then((item) => {
-        if (!active || request !== mediaRequest || !item?.mimeType.startsWith("image/")) return;
-        mediaUrl = item.url;
+        if (!active || request !== mediaRequest) return;
+        const url = item?.mimeType.startsWith("image/") ? item.url : null;
+        if (url === mediaUrl) return;
+        mediaUrl = url;
         notify();
       }).catch(() => {});
     };
@@ -212,7 +217,11 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
       if (nextId !== mediaId) refreshMedia(nextId);
       notify();
     };
-    const onMedia = () => refreshMedia(mediaId);
+    const onMedia = () => {
+      ++mediaRevision;
+      refreshMedia(mediaId);
+      notify();
+    };
     const offPost = app.post.subscribe(onPost);
     const offStore = app.store.subscribe(() => {
       const doc = app.store.state.doc;
@@ -248,8 +257,9 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
       site: { name: app.data.site.name, url: app.data.site.url },
       data: panel.data,
       get() {
-        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, password, fields: savedFields } = app.post.current();
-        const savedSlug = app.post.get().record.slug;
+        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, template, version, password, fields: savedFields } = app.post.current();
+        const { record, bodyDirty } = app.post.get();
+        const savedSlug = record.slug;
         const effectiveSlug = currentSlug || savedSlug;
         const slug = decodeSlug(effectiveSlug);
         const sample = slug || cleanForSlug(title);
@@ -259,7 +269,11 @@ function DocumentPanel({ panel }: { readonly panel: DocumentPanelInfo }) {
           const controls = findControls(form, name);
           return [name, controls.length ? readField(controls) : savedFields[name]];
         }));
-        return { id, type, title, slug, excerpt, url: address, body, fields: visibleFields, featuredMediaId, featuredMediaUrl: mediaUrl, protected: password !== null };
+        return {
+          id, type, title, slug, excerpt, url: address, body, fields: visibleFields,
+          featuredMediaId, featuredMediaUrl: mediaUrl, template, version, mediaRevision, protected: password !== null,
+          persistedBody: id !== null && !bodyDirty ? record.body : null,
+        };
       },
       subscribe(listener) {
         if (active) listeners.add(listener);

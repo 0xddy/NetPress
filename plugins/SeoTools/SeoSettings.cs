@@ -91,6 +91,7 @@ internal sealed class SeoRule
 [JsonSerializable(typeof(SeoBulkRequest))]
 [JsonSerializable(typeof(SeoImportRequest))]
 [JsonSerializable(typeof(SeoAssessment))]
+[JsonSerializable(typeof(SeoAssessmentDependency))]
 [JsonSerializable(typeof(SeoAssessmentInput))]
 internal sealed partial class SeoJson : JsonSerializerContext;
 

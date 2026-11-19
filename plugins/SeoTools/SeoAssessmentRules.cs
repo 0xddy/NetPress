@@ -1,15 +1,16 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using NetPress.Blocks;
+using NetPress.Rendering;
 
 namespace NetPress.Plugins.SeoTools;
 
 /// <summary>用同一套内容规则评估已保存的内容和编辑中的草稿。</summary>
 internal static partial class SeoAssessmentRules
 {
-    public const int Revision = 1;
+    public const int Revision = 2;
 
-    public static SeoAssessment Analyze(SeoAssessmentInput input, int version)
+    public static SeoAssessment Analyze(SeoAssessmentInput input, IReadOnlyList<ContentImage> images, int version)
     {
         var facts = new BodyFacts();
         facts.Visit(input.Body.Blocks);
@@ -37,16 +38,16 @@ internal static partial class SeoAssessmentRules
             seo.Add(SeoAssessmentCheck.Create("seo-keyphrase-density", count == 0 ? 3 : count * 100 > words * 4 ? 6 : 9, count));
         }
 
-        var images = SeoImageChecks.Analyze(input.Body, keyword, input.Locale);
+        var imageChecks = SeoImageChecks.Analyze(images, keyword, input.Locale);
         var readability = Readability(facts, words, han, input.Cornerstone);
-        var scoring = seo.Concat(images).ToArray();
+        var scoring = seo.Concat(imageChecks).ToArray();
         return new SeoAssessment
         {
             Algorithm = Revision,
             ContentVersion = version,
             Seo = [.. seo],
             Readability = readability,
-            Images = images,
+            Images = imageChecks,
             SeoScore = keyword.Length == 0 ? 0 : (int)Math.Round(scoring.Average(static check => check.Score) * 100 / 9, MidpointRounding.AwayFromZero),
             ReadabilityScore = ReadabilityScore(readability, input.Locale),
         };

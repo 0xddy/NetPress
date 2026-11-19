@@ -417,7 +417,9 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
-        return (await GetAsync(id, cancellationToken))!;
+        var updated = (await GetAsync(id, CancellationToken.None))!;
+        await NotifyUpdatedAsync(item, updated);
+        return updated;
     }
 
     /// <inheritdoc />
@@ -582,6 +584,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
     /// <inheritdoc />
     public async Task<MediaItem> AttachAsync(long id, long? contentId, CancellationToken cancellationToken = default)
     {
+        var before = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
         var row = await _db.MediaFiles.SingleOrDefaultAsync(f => f.ContentId == id, cancellationToken) ?? throw new ContentNotFoundException(id);
         try
         {
@@ -599,8 +602,14 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
         }
 
         MediaLog.Attached(_logger, id, contentId);
-        return (await GetAsync(id, cancellationToken))!;
+        var updated = (await GetAsync(id, CancellationToken.None))!;
+        await NotifyUpdatedAsync(before, updated);
+        return updated;
     }
+
+    private Task NotifyUpdatedAsync(MediaItem before, MediaItem after) => before == after
+        ? Task.CompletedTask
+        : _db.AfterSaveAsync(token => _hooks.DoAsync(MediaHooks.Updated, new MediaUpdated(before, after), token).AsTask(), CancellationToken.None);
 
     /// <inheritdoc />
     public bool SupportsImageCopy(string mimeType) => _resizer?.Supports(mimeType) == true;

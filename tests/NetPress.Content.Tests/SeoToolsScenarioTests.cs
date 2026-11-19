@@ -247,7 +247,7 @@ public sealed class SeoToolsScenarioTests
             var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
             var score = await db.Documents.AsNoTracking().SingleAsync(row => row.PluginId == "netpress.seo-tools" && row.Collection == "content-assessment", Ct);
             Assert.NotNull(score.Index1);
-            Assert.Contains("v1.alt-duplicate:", score.Index3, StringComparison.Ordinal);
+            Assert.Contains("v2.alt-duplicate:", score.Index3, StringComparison.Ordinal);
         }
         Assert.Equal(401, (await site.SendAsync(assessmentUrl, Ct)).StatusCode);
         Assert.Equal(403, (await ApiClient.GetAsync(site, assessmentUrl, users.Author, cancellationToken: Ct)).StatusCode);

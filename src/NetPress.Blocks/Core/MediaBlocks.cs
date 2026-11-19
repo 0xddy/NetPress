@@ -41,6 +41,7 @@ public sealed class GalleryBlock : BlockRenderer<GalleryAttrs>
         {
             if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } owner || context.Services.GetService<IMediaLibrary>() is not { } mediaLibrary)
                 return Html.Empty;
+            context.Inner.AddCacheTag(MediaHooks.AttachmentCollectionTag(owner.Id));
             var source = context.Block.Attrs!.Value.GetProperty("dynamicContent");
             var hasArgs = source.TryGetProperty("args", out var args) && args.ValueKind == JsonValueKind.Object;
             var title = hasArgs && args.TryGetProperty("orderBy", out var orderBy) && orderBy.ValueKind == JsonValueKind.String && orderBy.GetString() == "title";

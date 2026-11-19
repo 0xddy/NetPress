@@ -1,13 +1,10 @@
-using System.Globalization;
-using System.Net;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
-using NetPress.Blocks;
+using NetPress.Rendering;
 
 namespace NetPress.Plugins.SeoTools;
 
-/// <summary>按正文中可读取的图片属性检查替代文本。</summary>
+/// <summary>按页面实际输出的图片检查替代文本。</summary>
 internal static partial class SeoImageChecks
 {
     private static readonly IReadOnlyDictionary<string, string[]> RedundantPrefixes = new Dictionary<string, string[]>(StringComparer.Ordinal)
@@ -43,9 +40,9 @@ internal static partial class SeoImageChecks
     };
 
     /// <summary>为可分析的替代文本返回汇总检查。</summary>
-    public static SeoAssessmentCheck[] Analyze(BlockTree body, string keyphrase, string locale)
+    public static SeoAssessmentCheck[] Analyze(IReadOnlyList<ContentImage> output, string keyphrase, string locale)
     {
-        var images = Images(body).ToArray();
+        var images = output.Select(CreateImage).OfType<Image>().ToArray();
         if (images.Length == 0)
             return [];
 
@@ -84,119 +81,15 @@ internal static partial class SeoImageChecks
     private static SeoAssessmentCheck Check(string code, int count, int warning) =>
         SeoAssessmentCheck.Create(code, count == 0 ? 9 : warning, count);
 
-    private static IEnumerable<Image> Images(BlockTree body)
+    private static Image? CreateImage(ContentImage image)
     {
-        var remaining = new Stack<Block>(body.Blocks?.Reverse() ?? []);
-        while (remaining.TryPop(out var block))
-        {
-            if (block is null || block.Visibility is { ValueKind: JsonValueKind.False } || block.NeedsReview)
-                continue;
-
-            if (block.Type == "core/gallery" && Attribute(block, "dynamicContent") is { ValueKind: JsonValueKind.Object } dynamicContent
-                && dynamicContent.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
-                && source.GetString() == "core/attached-media")
-            {
-                continue;
-            }
-
-            foreach (var child in block.Children?.Reverse() ?? [])
-                remaining.Push(child);
-
-            switch (block.Type)
-            {
-                case "core/image" when !block.GetBoolean("isDecorative"):
-                    var url = block.GetString("src");
-                    if (string.IsNullOrWhiteSpace(url))
-                        url = block.GetString("url");
-                    if (AuthoredImage(block, block.GetString("alt"), url, "media", "id") is { } image)
-                        yield return image;
-                    break;
-                case "core/media-text" when block.GetString("mediaType") != "video" && !block.GetBoolean("useFeaturedImage"):
-                    if (AuthoredImage(block, block.GetString("mediaAlt"), block.GetString("mediaUrl"), "mediaId") is { } media)
-                        yield return media;
-                    break;
-                case SeoStructuredBlocks.HowTo:
-                    foreach (var item in SeoStructuredBlocks.Items(block))
-                    {
-                        if (item.Image is { } stepImage && IsHowToSource(stepImage)
-                            && CreateImage(item.AlternativeText, stepImage) is { } step)
-                        {
-                            yield return step;
-                        }
-                    }
-                    break;
-                case "core/html" or "core/freeform":
-                    foreach (var inline in InlineImages(block.GetString("html")))
-                        yield return inline;
-                    break;
-                case "core/paragraph" or "core/heading" or "core/list-item":
-                    foreach (var inline in InlineImages(block.GetString("text")))
-                        yield return inline;
-                    break;
-            }
-        }
-    }
-
-    private static JsonElement? Attribute(Block block, string name) =>
-        block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty(name, out var value) ? value : null;
-
-    private static long MediaId(Block block, string name) =>
-        Attribute(block, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var id) && id > 0 ? id : 0;
-
-    private static bool IsHowToSource(string source)
-    {
-        var value = source.Trim();
-        return !value.StartsWith("//", StringComparison.Ordinal) && !value.Any(character => char.IsControl(character) || character == '\\')
-            && (value.StartsWith('/') || Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && url.UserInfo.Length == 0);
-    }
-
-    private static Image? AuthoredImage(Block block, string? alt, string? source, string mediaKey, string? legacyKey = null)
-    {
-        // 绑定值和附件默认替代文本由渲染时解析。这里使用随正文保存的值。
-        var id = MediaId(block, mediaKey);
-        if (id == 0 && legacyKey is not null)
-            id = MediaId(block, legacyKey);
-        return id > 0 || !string.IsNullOrWhiteSpace(source) ? CreateImage(alt, source, id) : null;
-    }
-
-    private static Image? CreateImage(string? alt, string? source, long id = 0)
-    {
-        if (string.IsNullOrWhiteSpace(alt))
+        if (string.IsNullOrWhiteSpace(image.Alt))
             return null;
-        var text = Whitespace().Replace(alt, " ").Trim()
+        var text = Whitespace().Replace(image.Alt, " ").Trim()
             .Replace(" 。", "。", StringComparison.Ordinal).Replace("。 ", "。", StringComparison.Ordinal);
         if (text.EndsWith(" .", StringComparison.Ordinal))
             text = text[..^2] + ".";
-        return new Image(text, source?.Trim() ?? "", id);
-    }
-
-    private static IEnumerable<Image> InlineImages(string? markup)
-    {
-        if (markup?.Contains("<img", StringComparison.OrdinalIgnoreCase) != true)
-            yield break;
-
-        foreach (Match tag in HtmlTags().Matches(markup))
-        {
-            if (!tag.Groups["image"].Success)
-                continue;
-
-            var attrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Match attr in HtmlAttributes().Matches(tag.Groups["image"].Value))
-            {
-                var value = attr.Groups["double"].Success ? attr.Groups["double"].Value
-                    : attr.Groups["single"].Success ? attr.Groups["single"].Value : attr.Groups["bare"].Value;
-                attrs.TryAdd(attr.Groups["name"].Value, WebUtility.HtmlDecode(value));
-            }
-
-            var id = 0L;
-            if (attrs.TryGetValue("class", out var classes))
-            {
-                var match = WordPressImageId().Match(classes);
-                long.TryParse(match.Groups["id"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out id);
-            }
-            if (CreateImage(attrs.GetValueOrDefault("alt"), attrs.GetValueOrDefault("src"), id) is { } image)
-                yield return image;
-        }
+        return new Image(text, image.Source, image.MediaId ?? 0);
     }
 
     private static int DuplicateCount(Image[] images)
@@ -316,19 +209,6 @@ internal static partial class SeoImageChecks
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
-
-    [GeneratedRegex("""
-        <!--[\s\S]*?(?:-->|\z)|<(?<raw>script|style|textarea|title|xmp|iframe|noembed|noframes|template)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>[\s\S]*?(?:</\k<raw>\s*>|\z)|<img(?=[\s/>])(?<image>(?:[^"'<>]|"[^"]*"|'[^']*')*)>|</?[a-z][a-z0-9:-]*(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>
-        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex HtmlTags();
-
-    [GeneratedRegex("""
-        (?<name>[^\s/="'<>]+)(?:\s*=\s*(?:"(?<double>[^"]*)"|'(?<single>[^']*)'|(?<bare>[^\s"'=<>]+)))?
-        """, RegexOptions.CultureInvariant)]
-    private static partial Regex HtmlAttributes();
-
-    [GeneratedRegex(@"(?:^|\s)wp-image-(?<id>[1-9][0-9]*)(?=\s|$)", RegexOptions.CultureInvariant)]
-    private static partial Regex WordPressImageId();
 
     [GeneratedRegex(@"\A(?:a|an|the)\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EnglishArticle();

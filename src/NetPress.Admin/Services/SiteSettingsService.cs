@@ -199,7 +199,6 @@ public sealed class SiteSettingsService(
                         : translator["SiteIcon.ChangedElsewhere"].Value,
                 });
             }
-            snapshots.Refresh();
             cache.RemoveByTag(CacheTags.Shell);
         }
         await general.SaveAsync(
@@ -213,7 +212,7 @@ public sealed class SiteSettingsService(
                 WeekStart = input.WeekStart,
             },
             cancellationToken);
-        snapshots.Refresh();
+        await snapshots.RefreshAfterSaveAsync();
         return outcome;
     }
 

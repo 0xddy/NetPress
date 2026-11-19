@@ -39,6 +39,9 @@ import type { MediaInfo } from "../../media/service";
 
 type ImageState = "empty" | "uploading" | "missing" | "ready";
 
+/** 载入已有媒体时补齐的地址属于画布初始状态。 */
+export const imageSourceProjection = "netpress:image-source-projection";
+
 /** 图片节点视图。 */
 export class ImageView implements NodeView {
   readonly dom: HTMLElement;
@@ -442,7 +445,8 @@ export class ImageView implements NodeView {
     if (pos === undefined) return;
     const node = this.view.state.doc.nodeAt(pos);
     if (!node) return;
-    this.view.dispatch(setBlockMarkup(this.view.state.tr, pos, { ...node.attrs, ...patch }));
+    const transaction = setBlockMarkup(this.view.state.tr, pos, { ...node.attrs, ...patch });
+    this.view.dispatch(transaction.setMeta(imageSourceProjection, true).setMeta("addToHistory", false));
   }
 
   private remove(): void {

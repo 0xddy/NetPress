@@ -4,11 +4,14 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using NetPress.Admin;
+using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
 using NetPress.Documents;
 using NetPress.Hooks;
+using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -38,6 +41,7 @@ public sealed class SeoToolsPlugin : Plugin
         services.AddScoped<SeoContentAdmin>();
         services.AddScoped<SeoAssessmentStore>();
         services.AddDocumentStore(context, SeoJson.Default.SeoAssessment, SeoAssessmentStore.Indexes);
+        services.AddDocumentStore(context, SeoJson.Default.SeoAssessmentDependency, SeoAssessmentStore.DependencyIndexes);
     }
 
     /// <inheritdoc />
@@ -61,7 +65,16 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
         shell.Hooks.On(ContentHooks.Saved, ScoreSavedAsync, id: "score-saved");
         shell.Hooks.On(ContentHooks.Deleted, RemoveScoreAsync, id: "score-deleted");
+        shell.Hooks.On(MediaHooks.Uploaded, static (change, context) => ScoreMediaAsync(change.Item, null, context), id: "score-media-uploaded");
+        shell.Hooks.On(MediaHooks.Updated, static (change, context) => ScoreMediaAsync(change.After, change.Before.AttachedTo, context), id: "score-media-updated");
+        shell.Hooks.On(MediaHooks.Edited, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-edited");
+        shell.Hooks.On(MediaHooks.Deleted, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-deleted");
+        shell.Hooks.On(BlockBindingHooks.Changed, static (change, context) =>
+            InvalidateScoresAsync([BlockBindingHooks.TagFor(change.Source, change.Dependency)], context), id: "score-binding-changed");
         shell.Hooks.On(TermHooks.Saving, ValidateTermAsync, id: "validate-term-fields");
+        shell.Hooks.On(TermHooks.Saved, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-saved");
+        shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-deleted");
+        shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), ScoreReadingSettingsAsync, id: "score-reading-settings");
         shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
             await context.Services.GetRequiredService<SeoMetadata>().ForPageAsync(args, context.CancellationToken)), id: "metadata");
@@ -147,15 +160,53 @@ public sealed class SeoToolsPlugin : Plugin
 
     private static async ValueTask ScoreSavedAsync(ContentSaved change, HookContext context)
     {
-        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(change.Content.Type)?.Field(SeoFields.Title) is not null)
-            _ = await context.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(change.Content, context.CancellationToken);
+        var content = change.Content;
+        if (content.Type == MediaContentType.Name)
+            return;
+        var scores = context.Services.GetRequiredService<SeoAssessmentStore>();
+        await scores.InvalidateAsync([CacheTags.Content(content.Id)], content.Id, context.CancellationToken);
+        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Field(SeoFields.Title) is not null)
+            _ = await scores.GetAsync(content, context.CancellationToken);
     }
 
     private static async ValueTask RemoveScoreAsync(ContentRef content, HookContext context)
     {
+        if (content.Type == MediaContentType.Name)
+            return;
+        var scores = context.Services.GetRequiredService<SeoAssessmentStore>();
         if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Field(SeoFields.Title) is not null)
-            await context.Services.GetRequiredService<SeoAssessmentStore>().DeleteAsync(content.Id, context.CancellationToken);
+            await scores.DeleteAsync(content.Id, context.CancellationToken);
+        await scores.InvalidateAsync([CacheTags.Content(content.Id)], content.Id, context.CancellationToken);
     }
+
+    private static ValueTask ScoreMediaAsync(MediaItem item, long? previousOwner, HookContext context)
+    {
+        var tags = new List<string> { FormattableString.Invariant($"media:{item.Id}"), CacheTags.Content(item.Id) };
+        if (item.AttachedTo is { } owner)
+            tags.Add(MediaHooks.AttachmentCollectionTag(owner));
+        if (previousOwner is { } previous && previousOwner != item.AttachedTo)
+            tags.Add(MediaHooks.AttachmentCollectionTag(previous));
+        return InvalidateScoresAsync(tags, context);
+    }
+
+    private static ValueTask ScoreReadingSettingsAsync(SettingChanged change, HookContext context)
+    {
+        var tags = new List<string>();
+        foreach (var value in new[] { change.Before, change.After })
+        {
+            if (value is not { ValueKind: JsonValueKind.Object } settings)
+                continue;
+            foreach (var name in new[] { "frontPageId", "postsPageId" })
+            {
+                if (settings.TryGetProperty(name, out var page) && page.ValueKind == JsonValueKind.Number && page.TryGetInt64(out var id))
+                    tags.Add(CacheTags.Content(id));
+            }
+        }
+        return tags.Count == 0 ? ValueTask.CompletedTask : InvalidateScoresAsync(tags, context);
+    }
+
+    private static ValueTask InvalidateScoresAsync(IEnumerable<string> tags, HookContext context) =>
+        new(context.Services.GetRequiredService<SeoAssessmentStore>().InvalidateAsync(tags, except: null, context.CancellationToken));
 
     private static async Task<AdminBulkResult> BulkSelectionAsync(AdminBulkContext context)
     {

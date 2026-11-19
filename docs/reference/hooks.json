@@ -104,6 +104,18 @@
       ]
     },
     {
+      "name": "block-binding.changed",
+      "kind": "action",
+      "keyed": false,
+      "args": "BlockBindingChanged",
+      "owner": "BlockBindingHooks",
+      "namespace": "NetPress.Blocks",
+      "field": "Changed",
+      "assembly": "NetPress.Sdk",
+      "summary": "外部值提交后触发，使公开输出和评估更新。核心内容字段仍由内容保存通知负责。",
+      "wordPress": []
+    },
+    {
       "name": "blocks.attributes",
       "kind": "asyncFilter",
       "keyed": true,
@@ -539,6 +551,18 @@
       "field": "Edited",
       "assembly": "NetPress.Sdk",
       "summary": "编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。",
+      "wordPress": []
+    },
+    {
+      "name": "media.updated",
+      "kind": "action",
+      "keyed": false,
+      "args": "MediaUpdated",
+      "owner": "MediaHooks",
+      "namespace": "NetPress.Media",
+      "field": "Updated",
+      "assembly": "NetPress.Sdk",
+      "summary": "媒体资料或附件归属改变后，数据已经持久化时调用。",
       "wordPress": []
     },
     {

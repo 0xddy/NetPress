@@ -104,7 +104,7 @@ public static class SiteEndpoints
             return Results.BadRequest();
         if (result == SiteIdentityWrite.Conflict)
             return Results.Conflict();
-        site.Refresh();
+        await site.RefreshAfterSaveAsync();
         cache.RemoveByTag(CacheTags.Shell);
         return GetSite(site);
     }
@@ -125,7 +125,7 @@ public static class SiteEndpoints
         }
 
         var saved = await store.SaveAsync(body.Name ?? current.Name, url, body.Locale ?? current.Locale, timeZone, body.Description ?? current.Description, cancellationToken);
-        site.Refresh();
+        await site.RefreshAfterSaveAsync();
         return Results.Ok(new SiteSettingsResponse(saved.Name, saved.Description, saved.PrimaryUrl, saved.Locale, saved.TimeZone, saved.IsInstalled, saved.LogoId ?? 0, saved.IconId ?? 0));
     }
 

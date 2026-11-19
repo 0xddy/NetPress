@@ -13,6 +13,7 @@ import { h, render } from "preact";
 import { createAutosave } from "../autosave/autosave";
 import { createCanvas, type Canvas } from "../canvas/create";
 import { coverColorProjection } from "../canvas/cover-color";
+import { imageSourceProjection } from "../canvas/views/image";
 import { isInitialMathProjection } from "../canvas/math-projection";
 import { SiteIdentityStore } from "../site-identity";
 import { isNavigationMenuOnly, navigationMenus } from "../navigation-menus";
@@ -198,9 +199,9 @@ export function startApp(
         post?.applyMathProjection?.(canvas.getTree());
       } else if (transaction.docChanged && !transaction.getMeta("workspaceNavigationSync") &&
           !isFieldEditOnly(transaction) && !isNavigationMenuOnly(canvas.codec, transaction)) {
-        const coverProjection = transaction.getMeta(coverColorProjection) === true;
-        const body = coverProjection || isHistoryTransaction(transaction) ? canvas.getTree() : undefined;
-        if (coverProjection && body && post?.applyCoverProjection?.(body)) return;
+        const mediaProjection = transaction.getMeta(coverColorProjection) === true || transaction.getMeta(imageSourceProjection) === true;
+        const body = mediaProjection || isHistoryTransaction(transaction) ? canvas.getTree() : undefined;
+        if (mediaProjection && body && post?.applyInitialMediaProjection?.(body)) return;
         post?.markBodyChanged(body);
         autosave.current?.markChanged();
         schedulePreview();

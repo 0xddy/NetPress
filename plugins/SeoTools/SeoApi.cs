@@ -66,24 +66,40 @@ internal static class SeoApi
     }
 
     private static async Task<IResult> PreviewAssessmentAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types,
-        IContentAuthorizer authorizer, ISiteInfo site, SeoAssessmentStore assessments, CancellationToken cancellationToken)
+        IContentAuthorizer authorizer, ISiteInfo site, SeoAssessmentStore assessments, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
             return CapabilityEndpointExtensions.Unauthenticated();
         var draft = await ReadAsync(http, SeoJson.Default.SeoAssessmentInput, ConfigurationLimit);
         if (string.IsNullOrWhiteSpace(draft.Type) || types.Find(draft.Type) is not { } type || !SeoToolsPlugin.IsManagedType(type))
             return Results.NotFound();
-        if (draft.Id < 0 || draft.Body is null || draft.Body.Blocks is null || draft.Title is null || draft.Slug is null ||
+        if (draft.Id < 0 || draft.FeaturedMediaId is <= 0 || draft.Body is null || draft.Body.Blocks is null || draft.Title is null || draft.Slug is null ||
             draft.SeoTitle is null || draft.Description is null || draft.Keyphrase is null)
         {
             throw new InvalidDataException("The analysis draft is invalid.");
         }
 
+        Content snapshot;
         if (draft.Id == 0)
         {
             if (!await authorizer.CanCreateAsync(http.User, draft.Type, cancellationToken))
                 return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, ContentOperation.Create, draft.Type, null));
             draft.Locale = site.Current.Locale;
+            var now = clock.GetUtcNow();
+            snapshot = new Content
+            {
+                Id = 0,
+                Uid = Guid.Empty,
+                Type = draft.Type,
+                Status = ContentStatus.Draft,
+                Locale = draft.Locale,
+                Slug = draft.Slug,
+                Title = draft.Title,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = -1,
+                CommentsOpen = false,
+            };
         }
         else
         {
@@ -92,15 +108,35 @@ internal static class SeoApi
             if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
                 return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, ContentOperation.Edit, content.Type, content));
             draft.Locale = content.Locale;
+            snapshot = content;
             var saved = SeoAssessmentInput.From(content);
             if (saved.Title == draft.Title && Uri.UnescapeDataString(saved.Slug) == Uri.UnescapeDataString(draft.Slug) && saved.SeoTitle == draft.SeoTitle &&
                 saved.Description == draft.Description && saved.Keyphrase == draft.Keyphrase && saved.Cornerstone == draft.Cornerstone &&
-                saved.Body.Equals(draft.Body))
+                saved.Body.Equals(draft.Body) && (!draft.HasFeaturedMediaId || saved.FeaturedMediaId == draft.FeaturedMediaId) &&
+                (!draft.HasExcerpt || (saved.Excerpt ?? "") == (draft.Excerpt ?? "")) &&
+                (!draft.HasTemplate || saved.Template == draft.Template))
             {
                 return Results.Json(await assessments.GetAsync(content, cancellationToken), SeoJson.Default.SeoAssessment);
             }
         }
-        return Results.Json(SeoAssessmentRules.Analyze(draft, -1), SeoJson.Default.SeoAssessment);
+        var fields = new Dictionary<string, JsonElement>(snapshot.Fields, StringComparer.Ordinal)
+        {
+            [SeoFields.Title] = JsonSerializer.SerializeToElement(draft.SeoTitle, SeoJson.Default.String),
+            [SeoFields.Description] = JsonSerializer.SerializeToElement(draft.Description, SeoJson.Default.String),
+            [SeoFields.Keyphrase] = JsonSerializer.SerializeToElement(draft.Keyphrase, SeoJson.Default.String),
+            [SeoFields.Cornerstone] = JsonSerializer.SerializeToElement(draft.Cornerstone, SeoJson.Default.Boolean),
+        };
+        snapshot = snapshot with
+        {
+            Title = draft.Title,
+            Slug = draft.Slug,
+            Body = draft.Body,
+            Fields = fields,
+            Excerpt = draft.HasExcerpt ? draft.Excerpt : snapshot.Excerpt,
+            FeaturedMediaId = draft.HasFeaturedMediaId ? draft.FeaturedMediaId : snapshot.FeaturedMediaId,
+            Template = draft.HasTemplate ? draft.Template : snapshot.Template,
+        };
+        return Results.Json(await assessments.PreviewAsync(draft, snapshot, cancellationToken), SeoJson.Default.SeoAssessment);
     }
 
     private static async ValueTask<object?> HandleProblemsAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)

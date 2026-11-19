@@ -385,7 +385,11 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
 
         // 查询依赖请求页码和实时结果；同步样板也可能含查询。父 HTML 缓存不能跳过这些子树，数据查询仍走自身缓存。
         private static bool ContainsQuery(Block block)
-            => GalleryBlock.IsAttachedMedia(block) || block.Type is "core/accordion" or "core/tabs" or "core/embed" or "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock or TemplatePartBlock.Name || block.Children.Any(ContainsQuery);
+            => GalleryBlock.IsAttachedMedia(block) || block.Type is "core/accordion" or "core/tabs" or "core/embed" or "core/query" or "core/terms-query" or "core/term-template" or "core/term-name" or "core/term-count" or "core/term-description" or "core/tag-cloud" or "core/post-terms" or "core/post-author-biography" or "core/post-author-name" or "core/post-title" or "core/post-content" or "core/post-time-to-read" or "core/post-navigation-link" or "core/query-title" or "core/loginout" or "core/avatar" or "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/comments" or "core/comment-template" or "core/comments-title" or "core/comment-author-name" or "core/comment-date" or "core/comment-content" or "core/comment-edit-link" or "core/comment-reply-link" or "core/comments-pagination" or "core/comments-pagination-previous" or "core/comments-pagination-next" or "core/comments-pagination-numbers" or "core/latest-comments" or "core/rss" or "core/social-links" or "core/social-link" or "core/icon" or "core/post-comments-count" or "core/post-comments-link" or "core/post-comments-form" or "core/page-list" or "core/categories" or "core/latest-posts" or PatternContent.RefBlock or TemplatePartBlock.Name || block.Children.Any(static child => HasImageBinding(child) || ContainsQuery(child));
+
+        // 自身绑定先于缓存键计算。父 HTML 缓存则会跳过子树，动态图片的值和依赖需要随请求解析。
+        private static bool HasImageBinding(Block block) => block.Bindings is { Count: > 0 } bindings &&
+            (block.Type == "core/image" || bindings.ContainsKey("alt") || bindings.ContainsKey("mediaAlt"));
 
         /// <summary>
         /// 6. 过滤（<see cref="BlockHooks.Rendered"/>）+ 7. 资源：区块出现在前台页面上就把它的样式表与交互模块排进本次请求的队列。
@@ -569,6 +573,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
         private async ValueTask<JsonElement> BindAsync(BlockDefinition definition, Block block, JsonElement attrs, IReadOnlyDictionary<string, object?> context)
         {
             JsonObject? node = null;
+            var page = _owner._http?.HttpContext?.Features.Get<IPageCacheFeature>();
             foreach (var (name, binding) in block.Bindings!)
             {
                 if (definition.Attribute(name) is not { } attribute)
@@ -582,6 +587,7 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                     continue;
                 }
 
+                page?.AddTag(BlockBindingHooks.TagFor(binding.Source));
                 if (_bindings?.Find(binding.Source) is not { } source)
                 {
                     continue;
@@ -590,7 +596,15 @@ public sealed partial class CoreBlockRenderer : IBlockRenderer
                 BlockBindingValue? value;
                 try
                 {
-                    value = await source.GetValue(new BlockBindingContext(block, name, binding, context, _services, _cancellationToken)).ConfigureAwait(false);
+                    var input = new BlockBindingContext(block, name, binding, context, _services, _cancellationToken)
+                    {
+                        TrackDependency = page is null ? null : dependency => page.AddTag(BlockBindingHooks.TagFor(source.Name, dependency)),
+                    };
+                    if (source.Name is BlockBindingSources.Field or BlockBindingSources.Content && input.ContentId is > 0)
+                        page?.AddTag(CacheTags.Content(input.ContentId.Value));
+                    if (source.Name == BlockBindingSources.Content && binding.Arg("key") == "format")
+                        page?.AddTag(CacheTags.Terms);
+                    value = await source.GetValue(input).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
