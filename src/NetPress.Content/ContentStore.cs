@@ -5,6 +5,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
@@ -56,6 +58,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly ISiteInfo? _site;
     private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
+    private readonly PublicReadCache? _publicReads;
     private readonly ICurrentUser? _currentUser;
     private readonly ICapabilityChecker? _capabilities;
     private readonly IContentPasswordGate? _passwords;
@@ -85,6 +88,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     /// <param name="capabilities">前台列表使用当前登录者的读取能力。</param>
     /// <param name="passwords">前台搜索使用当前请求的内容密码授权。</param>
     /// <param name="commitParticipants">与内容共用事务的写入参与者。</param>
+    /// <param name="publicReads">供匿名只读查询使用的可选共享缓存。</param>
     public ContentStore(
         NetPressDbContext db,
         IContentTypeRegistry types,
@@ -105,7 +109,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         IGeneralSettings? general = null,
         ICapabilityChecker? capabilities = null,
         IContentPasswordGate? passwords = null,
-        IEnumerable<IContentCommitParticipant>? commitParticipants = null)
+        IEnumerable<IContentCommitParticipant>? commitParticipants = null,
+        PublicReadCache? publicReads = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(types);
@@ -136,6 +141,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         _capabilities = capabilities;
         _passwords = passwords;
         _commitParticipants = commitParticipants?.ToArray() ?? [];
+        _publicReads = publicReads;
         _terms = terms;
         _logger = logger;
     }
@@ -509,28 +515,56 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
     /// <inheritdoc />
     public Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
-        CachedQueryAsync(query, "", ExecuteQueryAsync, cancellationToken);
+        CachedQueryAsync(query, "", ExecuteQueryAsync, PublicQueryJson.Default.ContentPage, cancellationToken);
 
     /// <inheritdoc />
     public Task<ContentOutlinePage> QueryOutlineAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
-        CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, cancellationToken);
+        CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, PublicQueryJson.Default.ContentOutlinePage, cancellationToken);
 
     private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
-        Func<ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
+        Func<ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute,
+        JsonTypeInfo<T> serializer, CancellationToken cancellationToken) where T : class
     {
         ArgumentNullException.ThrowIfNull(query);
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
+        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null
+            || _db.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null;
+        var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
+        var key = bypass ? null : keyPrefix + dateScope + QueryCacheKey(query, user);
+        PublicReadCache.Entry? shared = null;
+        if (!bypass && _publicReads is not null && query.Statuses is [ContentStatus.Published]
+            && query.Types.Count > 0 && query.Types.All(type => _types.Find(type)?.IsPublic == true))
+        {
+            var selection = await _publicReads.SelectAsync(PublicReadAreas.Query, key!, null, cancellationToken);
+            shared = selection.Entry;
+            bypass = selection.Managed && shared is null;
+            if (shared is not null && await shared.ReadAsync(cancellationToken) is { } bytes)
+            {
+                try
+                {
+                    if (JsonSerializer.Deserialize(bytes, serializer) is { } cached)
+                        return cached;
+                }
+                catch (JsonException)
+                {
+                    // 使用当前查询和序列化契约重新生成条目。
+                }
+            }
+        }
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
         {
-            termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
+            termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken, bypass || shared is not null));
         }
 
-        if (query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null)
+        if (bypass || shared is not null)
         {
-            return await execute(query, user, visitor, termIds, cancellationToken);
+            var result = await execute(query, user, visitor, termIds, cancellationToken);
+            if (shared is not null && (result is not ContentPage page || !page.Items.Any(static item => item.IsProtected)))
+                await shared.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(result, serializer), cancellationToken);
+            return result;
         }
 
         var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
@@ -551,8 +585,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         tags.AddRange(query.AuthorIds.Distinct().Select(CacheTags.Author));
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
-        return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        return await _cache.GetOrCreateAsync(key!, ct => new ValueTask<T>(execute(query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
     }
 
     // 密码凭据只留在本次数据库查询中；带角色的结果不进入共享对象缓存。
@@ -1467,11 +1500,13 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。包含与排除共用解析结果。</summary>
-    private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken, bool bypass = false)
     {
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
         var key = string.Create(CultureInfo.InvariantCulture, $"terms:resolve:{taxonomy.Name}:{(filter.IncludeChildren ? 1 : 0)}:{string.Join(',', filter.Slugs)}:{string.Join(',', filter.Ids)}");
-        return await _cache.GetOrCreateAsync(key, async ct =>
+        return bypass ? await ReadAsync(cancellationToken) : await _cache.GetOrCreateAsync(key, ReadAsync, [CacheTags.Terms], TermResolveTtl, cancellationToken);
+
+        async ValueTask<IReadOnlyList<long>> ReadAsync(CancellationToken ct)
         {
             var taxonomyName = taxonomy.Name;
             var ids = new HashSet<long>(filter.Ids);
@@ -1498,8 +1533,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
 
-            return (IReadOnlyList<long>)[.. ids.Order()];
-        }, [CacheTags.Terms], TermResolveTtl, cancellationToken);
+            return [.. ids.Order()];
+        }
     }
 
     /// <summary>术语过滤翻译成关联表的 EXISTS / NOT EXISTS 子查询。</summary>
@@ -1740,3 +1775,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
     }
 }
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(ContentPage))]
+[JsonSerializable(typeof(ContentOutlinePage))]
+[JsonSerializable(typeof(ContentAncestorPath))]
+[JsonSerializable(typeof(IReadOnlyList<ContentDateCount>), TypeInfoPropertyName = "DateCounts")]
+internal sealed partial class PublicQueryJson : JsonSerializerContext;

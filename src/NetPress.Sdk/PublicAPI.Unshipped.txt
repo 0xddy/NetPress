@@ -3932,3 +3932,20 @@ override NetPress.Caching.SharedObjectCacheRule.ToString() -> string!
 static NetPress.Caching.SharedObjectCacheRule.operator !=(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
 static NetPress.Caching.SharedObjectCacheRule.operator ==(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
 NetPress.Caching.ISharedObjectCacheControl.InvalidateIfOlderAsync(System.DateTimeOffset requestedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IPublicReadCachePolicy
+NetPress.Caching.IPublicReadCachePolicy.EvaluateAsync(string! area, Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicPageCacheRule?>
+NetPress.Caching.PublicPageCacheRule.PublicCookies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.PublicPageCacheRule.PublicCookies.init -> void
+NetPress.Caching.PublicReadAreas
+const NetPress.Caching.PublicReadAreas.Fragment = "fragment" -> string!
+const NetPress.Caching.PublicReadAreas.Query = "query" -> string!
+const NetPress.Caching.PublicReadAreas.Rest = "rest" -> string!
+NetPress.Caching.PublicPageCacheRule.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.PublicPageCacheRule.VaryByHeaders.init -> void
+NetPress.Caching.IPublicReadCache
+NetPress.Caching.IPublicReadCache.OpenAsync(string! area, string! key, string? group = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.IPublicReadEntry?>
+NetPress.Caching.IPublicReadCache.InvalidateGroupAsync(string! area, string! group, string? storeKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IPublicReadEntry
+NetPress.Caching.IPublicReadEntry.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Caching.IPublicReadEntry.ReadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<byte[]?>
+NetPress.Caching.IPublicReadEntry.WriteAsync(byte[]! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

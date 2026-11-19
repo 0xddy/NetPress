@@ -1,3 +1,10 @@
+# Total Cache 公开读取与 Memcached · 2026-11-19
+
+- 在当前共享检出完成本批开发。五项后台与运行行为先在独立 WordPress 7.1.3／W3 Total Cache 2.11.0 站点复核。免费站能测 Memcached、数据库缓存和分组；公开 REST Cache 与模板片段的 Pro 路径取固定源码依据。对照见[五项移植清单](total-cache-reference.html#public-read-batch)。
+- 主管收口公开读取契约、查询缓存、站点设置、权限和失效接线。独立任务分别承担 Memcached、REST 与 HTTP 协议、参考站／请求规则／Liquid 片段、双进程与浏览器验收。复用具名 IDistributedCache、IOutputCacheStore、站点已有公开版本和分布式锁。开发与提交均在共享工作区完成，独立检出仅用于验证和打包。
+- 两个独立宿主的 134 个 HTTP 预验收请求确认冷查询执行 2 条内容 SQL，另一个节点首读为 0 条；REST 列表、详情和 HEAD 均可跨节点命中，条件请求保留协议；只清片段组保留同页其他组。预验收发现的 Kestrel 响应头和跨节点路由旧数据回填已修复。实站另验证中英文后台、登录与预览隔离、停用后端与恢复。
+- 五项的设置、配置示例和使用约束见[插件说明](../../plugins/TotalCache/README.md)。参考站快照、按请求记录的实站结果、测试和生成的发布包保存在外置卷 `/Volumes/NetPress-TotalCache/total-cache-next/`。同站两个进程使用同一公开 Host 和数据库，独立站使用自己的数据库。安装包最低宿主使用本批的统一预览标签。
+
 # macOS Chromium 全量复验 · 2026-11-19
 
 - 本轮在 macOS ARM64 原生运行。纯框架与上轮候选分别为 `05e0ebb` 和 `d0ff9c7`。最终输入为 `ab81da6` 加本轮变更，构建版本为 `1.0.0-preview.0.802`。验收期间共享分支合并至 `ff6c18d`，与冻结基准的源码树一致。外置 APFS 卷空间有限，使用内盘隔离编译副本和专用临时站点。

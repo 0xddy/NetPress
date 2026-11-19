@@ -115,6 +115,9 @@ services.AddHybridCache(options =&gt;
 </table></div>
 <p>设计已用独立 .NET 10 探针验证 HybridCache 10.11.0 的具名 Redis、跨实例内存副本行为、仅使用 L2 的读取、版本键、空值命中、站点键隔离及同实例加载取消。探针在同一进程中的两个独立容器连接真实 Redis。上表是实现后的 NetPress 宿主验收。</p>
 
+<h2 id="public-read">公开查询、响应与模板片段</h2>
+<p>任意插件可注入 <code>IPublicReadCache</code>，用 <code>OpenAsync(area, key, group)</code> 取得本次读取的条目。调用者提供带有所有者和完整输入的键，负责回源并在成功后写入字节。没有适用策略时直接读取来源。<code>IPublicReadCachePolicy</code> 沿用公开页面的有效期、分区、Cookie 和具名存储契约。分组对象继续使用 <code>IGroupedObjectCache</code>；公开输出和查询使用主体、请求与响应可见性，以及本站已提交的公开数据版本。</p>
+<p>宿主提供 <code>PublicReadAreas.Query</code>、<code>Rest</code> 和 <code>Fragment</code>。多个策略的分区组合、有效期取最短值。变更公开数据或显式切换某组版本后，旧请求完成回填也只能写入旧键。通过 <code>InvalidateGroupAsync</code> 只清对应区域、站点和存储中的组。后端不可用时读取回源，管理端可判断清理是否成功。</p>
 </article></main>
 </body>
 </html>

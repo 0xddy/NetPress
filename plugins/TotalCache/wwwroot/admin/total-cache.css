@@ -14,6 +14,7 @@
 .total-cache-admin .np-card__body > :empty,
 .total-cache-admin .np-settings__control > .np-help:empty,
 .total-cache-admin .np-card__foot > :empty,
+.total-cache-panels > :empty,
 .total-cache-panels:empty {
   display: none;
 }
@@ -109,6 +110,35 @@
 .total-cache-object-group code,
 #total-cache-object-provider {
   overflow-wrap: anywhere;
+}
+
+.total-cache-group-fields,
+.total-cache-request-groups {
+  display: grid;
+  gap: var(--npa-sp-3);
+  min-width: 0;
+}
+
+.total-cache-group-fields > .np-btn {
+  justify-self: start;
+}
+
+.total-cache-request-group {
+  min-width: 0;
+  border: 1px solid var(--npa-border);
+  padding: var(--npa-sp-3);
+}
+
+.total-cache-request-group > h3 {
+  margin: 0 0 var(--npa-sp-2);
+  overflow-wrap: anywhere;
+}
+
+.total-cache-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+  margin-top: var(--npa-sp-2);
 }
 
 @media (min-width: 1050px) {

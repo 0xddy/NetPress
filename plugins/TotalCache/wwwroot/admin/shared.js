@@ -7,6 +7,17 @@ export const settingsUrl = `${dashboardUrl}/settings`;
 export const objectCacheUrl = `${dashboardUrl}/object-cache`;
 export const minLifetime = 1;
 export const maxLifetime = 86400;
+export const maxExclusionCount = 64;
+const maxExclusionLength = 200;
+
+export function isSitePath(path) {
+  return path.startsWith("/") && !path.includes("//") && !/[?#\\%*]|\p{Cc}/u.test(path) &&
+    !path.split("/").some((part) => part === "." || part === "..");
+}
+
+export function isExclusion(rule) {
+  return rule.length <= maxExclusionLength && isSitePath(rule.endsWith("/*") ? rule.slice(0, -1) : rule);
+}
 
 export function node(tag, className, text) {
   const element = document.createElement(tag);

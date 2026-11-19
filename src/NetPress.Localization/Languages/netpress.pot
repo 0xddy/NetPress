@@ -29,7 +29,7 @@ msgstr ""
 msgid "Ability.ListAbilitiesAvailableToTheCurrentUser"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:273
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:289
 #: src/NetPress.Api/Endpoints/OAuthApplicationEndpoints.cs:89
 #: src/NetPress.Api/Endpoints/UserEndpoints.cs:267
 #: src/NetPress.Theming/core/templates/account-denied.liquid:3
@@ -2529,28 +2529,28 @@ msgid "BlockPreviewContext.AContentTypeIsRequired"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:32
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:218
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:349
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:445
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:458
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:477
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:510
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:533
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:561
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:234
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:375
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:471
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:484
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:503
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:536
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:559
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:587
 msgid "BlockPreviewContext.ContentDoesNotExist"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/BlockPreviewContext.cs:44
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:42
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:105
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:212
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:293
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:343
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:439
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:471
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:504
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:527
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:555
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:44
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:121
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:228
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:319
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:369
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:465
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:497
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:530
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:553
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:581
 #: src/NetPress.Api/Endpoints/TypeEndpoints.cs:56
 msgid "BlockPreviewContext.ContentTypeIsNotRegistered"
 msgstr ""
@@ -3931,7 +3931,7 @@ msgid "Comment.ContentIdIsMissing"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:133
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:222
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:224
 msgid "Comment.MissingOrInvalidAntiForgeryToken"
 msgstr ""
 
@@ -5594,7 +5594,7 @@ msgstr ""
 msgid "Content.Autosave"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:544
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:570
 msgid "Content.ContentHasNoRevisionNumbered"
 msgstr ""
 
@@ -8575,7 +8575,7 @@ msgstr ""
 msgid "EditorNotes.Invalid"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:239
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:255
 #: src/NetPress.Api/Endpoints/EditorNoteEndpoints.cs:184
 msgid "EditorNotes.InvalidSearch"
 msgstr ""
@@ -19041,7 +19041,7 @@ msgstr ""
 msgid "PostPassword.Enter"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:273
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:289
 #: src/NetPress.Routing/ContentPasswordGate.cs:96
 msgid "PostPassword.Invalid"
 msgstr ""
@@ -22935,7 +22935,7 @@ msgstr ""
 msgid "SiteEditor.FrontPage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:397
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:423
 msgid "SiteEditor.FutureDateRequired"
 msgstr ""
 
@@ -22957,7 +22957,7 @@ msgstr ""
 msgid "SiteEditor.Identity"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:381
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:407
 msgid "SiteEditor.InvalidParent"
 msgstr ""
 
@@ -23050,7 +23050,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:108
 #: src/NetPress.Admin/Endpoints/TemplateWorkbenchEndpoints.cs:112
-#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:376
+#: src/NetPress.Api/Endpoints/ContentEndpoints.cs:402
 msgid "SiteEditor.ReadingTemplateLocked"
 msgstr ""
 

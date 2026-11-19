@@ -12,6 +12,7 @@
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+    <PackageReference Include="EnyimMemcachedCore" />
   </ItemGroup>
 
 </Project>

@@ -9,6 +9,32 @@ public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "
 {
     /// <summary>选择 Shell 中具名的 <c>IOutputCacheStore</c>。空值沿用默认存储。不同有效规则指定不同键时绕过缓存。</summary>
     public string? StoreKey { get; init; }
+
+    /// <summary>本分区已处理的公开 Cookie 名称。未声明的 Cookie 使请求绕过共享缓存。</summary>
+    public IReadOnlyList<string> PublicCookies { get; init; } = [];
+
+    /// <summary>本分区使用的请求头，用于向下游缓存声明 Vary。</summary>
+    public IReadOnlyList<string> VaryByHeaders { get; init; } = [];
+}
+
+/// <summary>公开只读数据使用的缓存区域，扩展可用自己的区域名。</summary>
+public static class PublicReadAreas
+{
+    /// <summary>未加入写事务的公开查询结果。</summary>
+    public const string Query = "query";
+
+    /// <summary>明确允许共享的 HTTP API 响应。</summary>
+    public const string Rest = "rest";
+
+    /// <summary>模板显式声明的公开输出片段。</summary>
+    public const string Fragment = "fragment";
+}
+
+/// <summary>为公开读取选择有效期、分区与输出存储。多个策略按页面缓存的规则组合。</summary>
+public interface IPublicReadCachePolicy
+{
+    /// <summary>选择指定区域的公开读取。返回空表示该策略不参与。</summary>
+    ValueTask<PublicPageCacheRule?> EvaluateAsync(string area, HttpContext http, CancellationToken cancellationToken = default);
 }
 
 /// <summary>为主题渲染选择可共享的匿名页面。宿主按服务注册顺序求值，合并分区并取最短有效期。</summary>
@@ -19,4 +45,27 @@ public interface IPublicPageCachePolicy
     /// <param name="cancellationToken">请求取消令牌。</param>
     /// <returns>适用于本请求的规则。</returns>
     ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default);
+}
+
+/// <summary>打开显式声明的公开只读结果，或清理本站某组结果。</summary>
+public interface IPublicReadCache
+{
+    /// <summary>用能唯一表示只读输入的业务键打开条目。没有适用策略时返回空，调用者直接回源。</summary>
+    ValueTask<IPublicReadEntry?> OpenAsync(string area, string key, string? group = null, CancellationToken cancellationToken = default);
+
+    /// <summary>切换指定存储中本站某组的版本。空存储键表示默认存储，失败向调用方报告。</summary>
+    ValueTask InvalidateGroupAsync(string area, string group, string? storeKey, CancellationToken cancellationToken = default);
+}
+
+/// <summary>绑定来源版本和分区的公开缓存条目。</summary>
+public interface IPublicReadEntry
+{
+    /// <summary>已经计入此条目分区的请求头，可用于声明下游 Vary。</summary>
+    IReadOnlyList<string> VaryByHeaders { get; }
+
+    /// <summary>读取已存字节。未命中或后端不可用时返回空。</summary>
+    ValueTask<byte[]?> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>来源版本仍一致时保存成功产生的公开结果。</summary>
+    ValueTask WriteAsync(byte[] value, CancellationToken cancellationToken);
 }

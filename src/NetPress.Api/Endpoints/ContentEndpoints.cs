@@ -22,11 +22,13 @@ public static class ContentEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var group = api.MapGroup("/content/{type}").WithTags("内容");  // i18n: ignore
-        group.MapGet("/", ListAsync).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");  // i18n: ignore
+        PublicRestResponseCache.MarkCoreEndpoint(group.MapGet("/", ListAsync)).WithName("ListContent").WithSummary("列出某类型的内容：status、search、slug、author、parent、term.{分类法}、field.{字段}=op:value、order、orderBy、include、page、pageSize");  // i18n: ignore
+        PublicRestResponseCache.MarkCoreEndpoint(group.MapMethods("/", [HttpMethods.Head], ListAsync)).WithName("HeadContentList");
         group.MapGet("/counts", CountsAsync).WithName("CountContentByStatus").WithSummary("按状态计数：与列表同样的筛选参数（search、author、parent、term.{分类法}、field.{字段}），忽略 status 与分页");  // i18n: ignore
         group.MapGet("/custom-field-keys", CustomFieldKeysAsync).WithName("ListCustomFieldKeys").Produces<string[]>().WithSummary("列出编辑器可以复用的公开自定义字段名"); // i18n: ignore
         group.MapPost("/", CreateAsync).WithName("CreateContent").WithSummary("创建内容（要 content:{type}:create；发布要 publish）");  // i18n: ignore
-        group.MapGet("/{id:long}", GetAsync).WithName("GetContent").WithSummary("读一条内容（带 ETag）");  // i18n: ignore
+        PublicRestResponseCache.MarkCoreEndpoint(group.MapGet("/{id:long}", GetAsync)).WithName("GetContent").WithSummary("读一条内容（带 ETag）");  // i18n: ignore
+        PublicRestResponseCache.MarkCoreEndpoint(group.MapMethods("/{id:long}", [HttpMethods.Head], GetAsync)).WithName("HeadContent");
         group.MapPut("/{id:long}", UpdateAsync).WithName("UpdateContent").WithSummary("修改内容（If-Match 或 version 做并发检查）");  // i18n: ignore
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteContent").WithSummary("删除内容");  // i18n: ignore
         group.MapPost("/{id:long}/autosave", AutosaveAsync).WithName("AutosaveContent").WithSummary("自动保存（只取 title、excerpt、body / text、fields；每人每篇一条，不改内容本身也不动版本号）");  // i18n: ignore
@@ -65,11 +67,25 @@ public static class ContentEndpoints
             query = query.OrderByFieldValue(parts[0], parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase));
         }
 
+        if (definition.IsPublic && !query.NoCache && await PublicRestResponseCache.ReadAsync(http) is { } cached)
+        {
+            return cached;
+        }
+
+        // 本次 REST 条目基于数据库版本。回源结果也必须来自数据库，避免其它节点的查询快照写入新版本。
+        if (PublicRestResponseCache.IsMiss(http))
+        {
+            query = query with { NoCache = true };
+        }
         var result = await contents.QueryAsync(query, cancellationToken);
         if (result.Items.Any(static item => item.IsProtected))
             http.Response.Headers.CacheControl = "private, no-store";
         Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
         var items = await writer.WriteAsync(result.Items, IncludeSet.Parse(Value(q["include"])), http, cancellationToken);
+        if (items.Any(HasEditorFields))
+        {
+            PublicRestResponseCache.Exclude(http);
+        }
         return Results.Ok(new PageResponse<System.Text.Json.Nodes.JsonObject>(items, result.Page, result.PageSize, result.Total));
     }
 
@@ -205,7 +221,7 @@ public static class ContentEndpoints
         return (query, null);
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStore contents, IContentAuthorizer authorizer, IContentPasswordGate passwords, ContentJson writer, ISiteOptions site, IStringLocalizer translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string type, long id, IContentTypeRegistry types, IContentStatusRegistry statuses, IContentStore contents, IContentAuthorizer authorizer, IContentPasswordGate passwords, ContentJson writer, ISiteOptions site, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (types.Find(type) is not { } definition)
         {
@@ -274,7 +290,17 @@ public static class ContentEndpoints
 
         // 保留写入时 If-Match 所需的版本标签。
         Etags.Write(http, content.Version);
+        if (definition.IsPublic && !content.IsProtected && !quickEdit && !editContext && statuses.Find(content.Status)?.IsPublic == true
+            && await PublicRestResponseCache.ReadAsync(http, content.Version.ToString(CultureInfo.InvariantCulture)) is { } cached)
+        {
+            return cached;
+        }
+
         var response = await writer.WriteAsync(content, IncludeSet.Parse(Value(http.Request.Query["include"])), http, cancellationToken);
+        if (HasEditorFields(response))
+        {
+            PublicRestResponseCache.Exclude(http);
+        }
         if (type == PatternContent.Type && editContext)
             response["canEdit"] = true;
         if (quickEdit)
@@ -632,6 +658,8 @@ public static class ContentEndpoints
             CustomFields = body.CustomFields is { } customFields ? customFields.ToDictionary(static pair => pair.Key, static pair => (IReadOnlyList<string>)pair.Value, StringComparer.Ordinal) : draft.CustomFields,
         };
     }
+
+    private static bool HasEditorFields(JsonObject response) => response.ContainsKey("password") || response.ContainsKey("customFields");
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
 

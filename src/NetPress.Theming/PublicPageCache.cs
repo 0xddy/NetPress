@@ -27,8 +27,10 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
 
     public void Configure(IApplicationBuilder app, ShellBuildContext context)
     {
-        var policiesInstalled = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IPublicPageCachePolicy));
-        if (_paths.Count == 0 && !policiesInstalled)
+        var available = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>();
+        var pagesInstalled = available.IsService(typeof(IPublicPageCachePolicy));
+        var readsInstalled = available.IsService(typeof(IPublicReadCachePolicy));
+        if (_paths.Count == 0 && !pagesInstalled && !readsInstalled)
             return;
         var legacyShellKey = Guid.NewGuid().ToString("N");
         var logger = app.ApplicationServices.GetRequiredService<ILogger<PublicPageCachePipeline>>();
@@ -36,22 +38,30 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
         {
             var req = http.Request;
             var listed = _paths.Contains(req.Path.Value ?? "");
-            if ((!listed && !policiesInstalled) || !HttpMethods.IsGet(req.Method)
-                || http.User.Identities.Any(static identity => identity.IsAuthenticated) || req.QueryString.HasValue
-                || req.Headers.ContainsKey(HeaderNames.Cookie) || req.Headers.ContainsKey(HeaderNames.Authorization)
-                || req.Headers.ContainsKey(HeaderNames.Range) || req.Headers.ContainsKey(HeaderNames.CacheControl)
-                || req.Headers.ContainsKey(HeaderNames.Pragma)
-                || req.Headers.Keys.Any(static key => key.StartsWith("If-", StringComparison.OrdinalIgnoreCase)))
+            if (!PublicReadCache.AllowsRequest(http) || !listed && !pagesInstalled && !readsInstalled)
             {
                 await next(http);
                 return;
             }
 
             var services = http.RequestServices;
-            var rule = await SelectAsync(http, listed);
+            var rule = !req.QueryString.HasValue && (listed || pagesInstalled) ? await SelectAsync(http, listed) : null;
+            if (rule is not null && !PublicReadCache.AllowsCookies(req, rule.PublicCookies))
+                rule = null;
+            var reads = readsInstalled ? services.GetService<PublicReadCache>() : null;
             var shared = services.GetKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider));
             var database = shared ?? (listed ? services.GetService<DatabaseCacheRevision>() : null);
-            if (rule is null || database is null)
+            if (database is null || rule is null && (shared is null || reads is null ||
+                (await reads.SelectRuleAsync(PublicReadAreas.Fragment, http, http.RequestAborted)).Rule is null))
+            {
+                await next(http);
+                return;
+            }
+            var generation = await database.ReadAsync(http.RequestAborted);
+            await services.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation, shared is not null);
+            if (shared is not null)
+                reads?.BeginRender(generation);
+            if (rule is null)
             {
                 await next(http);
                 return;
@@ -66,8 +76,6 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
                 return;
             }
             var fromHost = services.GetRequiredService<IOptions<SiteOptions>>().Value.UrlFromRequest;
-            var generation = await database.ReadAsync(http.RequestAborted);
-            await services.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation, shared is not null);
             var site = services.GetRequiredService<SiteSnapshotProvider>().Current;
             if (shared is not null && site.Uid == Guid.Empty)
             {
@@ -80,13 +88,13 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
             var key = string.Join('|', versionKey, rule.Partition,
                 Uri.EscapeDataString(req.PathBase.ToString()), Uri.EscapeDataString(req.Path.ToString()),
                 fromHost ? $"{req.Scheme}://{req.Host}" : "", CultureInfo.CurrentUICulture.Name);
-            var page = new PublicPageCacheRequest(store, key, rule.Lifetime, logger);
+            var page = new PublicPageCacheRequest(store, key, rule, logger);
             page.AddTag(versionTag);
             http.Features.Set<IPageCacheFeature>(page);
             try
             {
                 await next(http);
-                if (page.HasCandidate && PublicPageCacheRequest.CanShare(http) && generation == await database.ReadAsync(http.RequestAborted))
+                if (page.HasCandidate && page.CanShare(http) && generation == await database.ReadAsync(http.RequestAborted))
                 {
                     try
                     {
@@ -110,22 +118,17 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
 
     private static async ValueTask<PublicPageCacheRule?> SelectAsync(HttpContext http, bool listed)
     {
-        TimeSpan? lifetime = listed ? TimeSpan.FromMinutes(1) : null;
-        var partitions = new List<string>();
-        string? storeKey = null;
+        var rules = new List<PublicPageCacheRule>();
         foreach (var policy in http.RequestServices.GetServices<IPublicPageCachePolicy>())
         {
-            var rule = await policy.EvaluateAsync(http, http.RequestAborted);
-            if (rule is null)
-                continue;
-            if (rule.Lifetime <= TimeSpan.Zero || (storeKey is not null && rule.StoreKey is not null && storeKey != rule.StoreKey))
-                return null;
-            storeKey ??= rule.StoreKey;
-            if (lifetime is null || rule.Lifetime < lifetime)
-                lifetime = rule.Lifetime;
-            partitions.Add(Uri.EscapeDataString(rule.Partition));
+            if (await policy.EvaluateAsync(http, http.RequestAborted) is { } rule)
+                rules.Add(rule);
         }
-        return lifetime is { } selected ? new PublicPageCacheRule(selected, string.Join(',', partitions)) { StoreKey = storeKey } : null;
+        var explicitLifetime = TimeSpan.FromMinutes(1);
+        if (listed && rules.Count == 0)
+            return new PublicPageCacheRule(explicitLifetime);
+        var selected = PublicReadCache.Combine(rules);
+        return listed && selected is not null && selected.Lifetime > explicitLifetime ? selected with { Lifetime = explicitLifetime } : selected;
     }
 }
 
@@ -165,7 +168,7 @@ internal sealed class PublicPageCacheState : IDisposable
 }
 
 /// <summary>本次渲染的候选输出。存储中携带旧随机数，命中时替换为当次请求新生成的随机数。</summary>
-internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, TimeSpan lifetime, ILogger logger) : IPageCacheFeature
+internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, PublicPageCacheRule rule, ILogger logger) : IPageCacheFeature
 {
     private const int NonceLength = 32;
     private const int MaximumBytes = 256 * 1024;
@@ -186,16 +189,16 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
             _tags.Add(tag);
     }
 
-    public static bool CanShare(HttpContext http)
+    public bool CanShare(HttpContext http)
     {
         var response = http.Response;
         var headers = response.Headers;
-        return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && !http.Request.Headers.ContainsKey(HeaderNames.Cookie)
+        return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && PublicReadCache.AllowsCookies(http.Request, rule.PublicCookies)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && response.StatusCode == StatusCodes.Status200OK && !headers.ContainsKey(HeaderNames.SetCookie)
-            // 管线已经拒绝 Cookie 与 Authorization；这两项 Vary 仍允许在匿名分区内复用。
-            && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(static value =>
+            // 公开 Cookie 已进入分区，带授权的请求已回源。
+            && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(value =>
                 string.Equals(value, HeaderNames.Cookie, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase))
+                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase) || rule.VaryByHeaders.Contains(value, StringComparer.OrdinalIgnoreCase))
             && !headers.ContainsKey(HeaderNames.ContentEncoding)
             && !headers.ContainsKey(HeaderNames.Pragma) && !headers.ContainsKey(HeaderNames.Expires)
             && (!headers.TryGetValue(HeaderNames.CacheControl, out var raw) || (CacheControlHeaderValue.TryParse(raw.ToString(), out var policy)
@@ -267,7 +270,7 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         string[] tags;
         lock (_tags)
             tags = [.. _tags];
-        var expiry = lifetime;
+        var expiry = rule.Lifetime;
         var policy = response.GetTypedHeaders().CacheControl;
         if (policy?.MaxAge is { } maxAge && maxAge < expiry)
             expiry = maxAge;

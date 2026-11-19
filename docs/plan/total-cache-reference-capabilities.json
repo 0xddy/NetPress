@@ -698,7 +698,11 @@
         "Cache.php:56-62",
         "inc/options/parts/memcached.php",
         "inc/options/parts/memcached_extension.php"
-      ]
+      ],
+      "netpressImplementation": {
+        "summary": "页面和公开读取使用具名 memcached 输出存储，共享对象使用 core.memcached；后台引擎选项由宿主连接配置决定。",
+        "reference": "total-cache-reference.html#public-read-batch"
+      }
     },
     {
       "id": "nginx_memcached",
@@ -1562,6 +1566,10 @@
           }
         ],
         "note": "本机验证覆盖设备组、普通请求及配置复原。来源组与 Cookie 组由界面和源码定位。"
+      },
+      "netpressImplementation": {
+        "summary": "UA、Referer 与公开 Cookie 独立首组匹配、组合分区或绕过；原版的主题更换、引导跳转另计。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1589,6 +1597,10 @@
           "pro-license"
         ],
         "note": "免费界面显示保留原行为、缓存和禁用选项，运行核验需要授权及匿名 REST 路由。"
+      },
+      "netpressImplementation": {
+        "summary": "公开内容列表与详情的 GET 和 HEAD，以及插件显式标记的公开 JSON；条件与身份请求保留原端点。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1670,6 +1682,10 @@
           }
         ],
         "note": "查询命中、SQL 执行次数按适配验收独立核对。"
+      },
+      "netpressImplementation": {
+        "summary": "公开内容类型及参数显式选择的只读查询，支持路径排除、事务与 NoCache 回源、提交版本失效。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {
@@ -1780,6 +1796,10 @@
           "pro-license"
         ],
         "note": "运行和专属菜单依赖 Pro 许可及扩展启用。"
+      },
+      "netpressImplementation": {
+        "summary": "页面、partial 和 Liquid 区块共用 cache 标签，支持按组清理、有效期及模板改动失效。",
+        "reference": "total-cache-reference.html#public-read-batch"
       }
     },
     {

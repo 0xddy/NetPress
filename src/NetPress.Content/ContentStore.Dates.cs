@@ -14,7 +14,7 @@ public sealed partial class ContentStore
             throw new ArgumentOutOfRangeException(nameof(unit));
         var timeZone = SiteTimeZone();
         return CachedQueryAsync(query, $"dates:{unit}:{timeZone}:{SiteTime.Version}:",
-            (intent, user, visitor, terms, ct) => ExecuteDateCountsAsync(intent, user, visitor, terms, unit, timeZone, ct), cancellationToken);
+            (intent, user, visitor, terms, ct) => ExecuteDateCountsAsync(intent, user, visitor, terms, unit, timeZone, ct), PublicQueryJson.Default.DateCounts, cancellationToken);
     }
 
     private async Task<IReadOnlyList<ContentDateCount>> ExecuteDateCountsAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,

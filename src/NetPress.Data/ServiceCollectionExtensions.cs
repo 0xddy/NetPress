@@ -60,6 +60,8 @@ public static class ServiceCollectionExtensions
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddScoped<PublicReadCache>();
+            shell.AddScoped<Caching.IPublicReadCache>(static sp => sp.GetRequiredService<PublicReadCache>());
             shell.AddSingleton<DefaultTermSeeder>();
             shell.AddSingleton<IHostedService>(static sp => sp.GetRequiredService<DefaultTermSeeder>());
             shell.AddSingleton<PermalinkSettingsProvider>();

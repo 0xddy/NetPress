@@ -1,23 +1,13 @@
 import { ApiError, apiFetch, pluginApi } from "@netpress/editor-sdk";
 import { objectCachePanel } from "./object-cache.js";
+import { readCachePanel } from "./read-cache.js";
 import {
   button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minLifetime,
-  node, numberField, objectCacheUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
+  isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
 } from "./shared.js";
 
-const maxExclusionCount = 64;
-const maxExclusionLength = 200;
 const maxSitemapLength = 1024;
 const maxBatchSize = 50;
-
-function isSitePath(path) {
-  return path.startsWith("/") && !path.includes("//") && !/[?#\\%*]|\p{Cc}/u.test(path) &&
-    !path.split("/").some((part) => part === "." || part === "..");
-}
-
-function isExclusion(rule) {
-  return rule.length <= maxExclusionLength && isSitePath(rule.endsWith("/*") ? rule.slice(0, -1) : rule);
-}
 
 function assertSettings(settings) {
   if (!settings || typeof settings.enabled !== "boolean" || typeof settings.canConfigure !== "boolean" ||
@@ -67,11 +57,11 @@ export default function mount(el, ctx) {
   host.append(navigation, content);
   el.append(host);
   let loading = false;
-  const settingsAccess = { page: false, object: false };
+  const settingsAccess = { page: false, object: false, read: false };
 
   function setSettingsAccess(panel, canConfigure) {
     settingsAccess[panel] = canConfigure;
-    if (settingsAccess.page || settingsAccess.object) {
+    if (Object.values(settingsAccess).some(Boolean)) {
       if (!settingsTab.parentNode) navigation.insertBefore(settingsTab, objectTab);
     } else {
       settingsTab.remove();
@@ -112,6 +102,7 @@ export default function mount(el, ctx) {
       ["memory", t("In-process memory")],
       ["disk", t("Disk")],
       ["redis", t("Redis")],
+      ["memcached", t("Memcached")],
     ]);
 
     const card = node("section", "np-card");
@@ -385,6 +376,9 @@ export default function mount(el, ctx) {
     isObjectCache,
     onAccess: (canConfigure) => setSettingsAccess("object", canConfigure),
   }));
+  if (isSettings) {
+    content.append(readCachePanel({ request, signal, onAccess: (canConfigure) => setSettingsAccess("read", canConfigure) }));
+  }
   if (!isObjectCache) {
     content.append(preloadPanel);
     void load();

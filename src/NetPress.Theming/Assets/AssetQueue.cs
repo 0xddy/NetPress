@@ -23,6 +23,8 @@ public sealed class AssetQueue(IAssetRegistry registry, ILogger<AssetQueue> logg
     /// <inheritdoc />
     public IReadOnlyList<string> Handles => _handles;
 
+    internal long MutationVersion { get; private set; }
+
     /// <summary>内联样式，按加入顺序。</summary>
     public IReadOnlyList<string> InlineStyles => _inlineStyles;
 
@@ -33,6 +35,7 @@ public sealed class AssetQueue(IAssetRegistry registry, ILogger<AssetQueue> logg
     public void Enqueue(string handle)
     {
         ArgumentNullException.ThrowIfNull(handle);
+        MutationVersion++;
         if (registry.Find(handle) is null)
         {
             ThemingLog.UnknownAsset(logger, handle);
@@ -50,6 +53,7 @@ public sealed class AssetQueue(IAssetRegistry registry, ILogger<AssetQueue> logg
     public void Dequeue(string handle)
     {
         ArgumentNullException.ThrowIfNull(handle);
+        MutationVersion++;
         _handles.Remove(handle);
         _dequeued.Add(handle);
     }
@@ -70,6 +74,7 @@ public sealed class AssetQueue(IAssetRegistry registry, ILogger<AssetQueue> logg
     public void AddInlineStyle(string css)
     {
         ArgumentNullException.ThrowIfNull(css);
+        MutationVersion++;
         _inlineStyles.Add(css);
     }
 
@@ -77,6 +82,7 @@ public sealed class AssetQueue(IAssetRegistry registry, ILogger<AssetQueue> logg
     public void AddInlineScript(string js, bool inHead = false)
     {
         ArgumentNullException.ThrowIfNull(js);
+        MutationVersion++;
         _inlineScripts.Add((js, inHead));
     }
 }

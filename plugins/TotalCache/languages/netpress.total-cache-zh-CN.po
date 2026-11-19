@@ -493,3 +493,163 @@ msgstr "{0} 秒"
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:44
 msgid "{0} UTC"
 msgstr "{0}（UTC）"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:80
+msgid "Add group"
+msgstr "添加分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:141
+msgid "Cache matching requests"
+msgstr "缓存匹配的请求"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:25
+msgid "Cache public REST responses"
+msgstr "缓存公开 REST 响应"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:24
+msgid "Cache public database reads"
+msgstr "缓存公开数据库查询"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:26
+msgid "Cache public template fragments"
+msgstr "缓存公开模板片段"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:270
+msgid "Check the storage, group names, and match patterns."
+msgstr "请检查存储方式、分组名称和匹配规则。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:21
+msgid "Cookie"
+msgstr "Cookie"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:140
+msgid "Enable group"
+msgstr "启用分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:152
+msgid "Enter one case-insensitive regular expression per line."
+msgstr "每行输入一个正则表达式，匹配时忽略大小写。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:151
+msgid "Enter one cookie name or name=value pattern per line. Names are literal. Values may be regular expressions."
+msgstr "每行输入一个 Cookie 名称或 name=value 规则。名称按字面匹配，值可以使用正则表达式。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:250
+msgid "Enter one to 32 patterns, with up to 256 characters per pattern."
+msgstr "请输入 1 至 32 条规则，每条最多 256 个字符。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:83
+msgid "For each source, the first enabled group that matches the request takes priority."
+msgstr "每种来源使用首个已启用且匹配请求的分组。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:137
+msgid "Group name"
+msgstr "分组名称"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:282
+msgid "Loading read cache settings…"
+msgstr "正在加载读缓存设置…"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:139
+msgid "Match patterns"
+msgstr "匹配规则"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/total-cache.js:116
+msgid "Memcached"
+msgstr "Memcached"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:144
+msgid "Move down"
+msgstr "下移"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:143
+msgid "Move up"
+msgstr "上移"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:114 plugins/TotalCache/wwwroot/admin/read-cache.js:175
+msgid "New group"
+msgstr "新分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:79
+msgid "No request groups have been added."
+msgstr "尚未添加请求分组。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:267
+msgid "Read cache and request group settings saved."
+msgstr "已保存读缓存和请求分组设置。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:53
+msgid "Read caching"
+msgstr "读缓存"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:20
+msgid "Referrer"
+msgstr "引荐来源"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:145
+msgid "Remove group"
+msgstr "移除分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:54
+msgid "Request groups"
+msgstr "请求分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:138
+msgid "Request source"
+msgstr "请求来源"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:81 plugins/TotalCache/wwwroot/admin/read-cache.js:101
+msgid "Save read cache and groups"
+msgstr "保存读缓存和分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:271
+msgid "The read cache and request group settings could not be saved."
+msgstr "无法保存读缓存和请求分组设置。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:292
+msgid "The read cache settings could not be loaded."
+msgstr "无法加载读缓存设置。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:38
+msgid "The server returned invalid read cache settings."
+msgstr "服务器返回的读缓存设置无效。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:246
+msgid "Use a unique group name up to 64 characters. Start with a letter or digit and use only letters, digits, hyphens, and underscores."
+msgstr "请输入最多 64 个字符的唯一名称，以字母或数字开头，只使用字母、数字、连字符和下划线。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:19
+msgid "User agent"
+msgstr "用户代理"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:62
+msgid "You do not have permission to change read cache or request group settings."
+msgstr "你没有权限修改读缓存或请求分组设置。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:104
+msgid "Enable and save fragment caching to purge a group."
+msgstr "请启用模板片段缓存并保存设置，再清理分组。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:82
+msgid "Excluded query paths"
+msgstr "排除查询缓存的路径"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:95
+msgid "Purge fragment group"
+msgstr "清理片段分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:102 plugins/TotalCache/wwwroot/admin/read-cache.js:137
+msgid "Purge group"
+msgstr "清理分组"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:334
+msgid "The fragment group could not be purged."
+msgstr "无法清理片段分组。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:332
+msgid "The fragment group was purged."
+msgstr "已清理片段分组。"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:100
+msgid "Use 1 to 64 lowercase letters, digits, dots, hyphens, or underscores. Use default for fragments without a named group."
+msgstr "请使用 1 至 64 个小写字母、数字、点、连字符或下划线。未命名的分组请使用 default。"

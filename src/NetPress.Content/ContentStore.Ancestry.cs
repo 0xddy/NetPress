@@ -13,7 +13,7 @@ public sealed partial class ContentStore
         if (contentId <= 0)
             return Task.FromResult(new ContentAncestorPath([], false));
         return CachedQueryAsync(query, "ancestors:" + contentId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":",
-            (intent, user, visitor, terms, ct) => ExecuteAncestorsAsync(contentId, intent, user, visitor, terms, ct), cancellationToken);
+            (intent, user, visitor, terms, ct) => ExecuteAncestorsAsync(contentId, intent, user, visitor, terms, ct), PublicQueryJson.Default.ContentAncestorPath, cancellationToken);
     }
 
     private async Task<ContentAncestorPath> ExecuteAncestorsAsync(long contentId, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,

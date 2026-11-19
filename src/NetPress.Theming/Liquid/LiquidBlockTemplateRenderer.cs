@@ -12,15 +12,14 @@ namespace NetPress.Theming.Liquid;
 /// 标签（<c>{% asset %}</c>）与翻译表跟页面模板里完全一样。
 /// 查找顺序是「主题层叠里的 <c>blocks/{命名空间}/{名字}.liquid</c>（覆盖层 → 子主题 → 父主题 → 插件 → 核心）→ 定义里的
 /// <see cref="BlockRender.Template"/>（<c>block.json</c> 读出来的绝对路径）」，所以主题能覆盖任何区块的模板。
-/// 解析结果按路径缓存并比对修改时间（与片段缓存 <see cref="ThemeTemplateCache"/> 同一套判断：精确相等，因为覆盖层的时间可能比主题文件早）；
-/// <see cref="ThemeRuntime.Invalidate"/> 清掉查找缓存后，下一次拿到的修改时间不同就重新解析。
+/// 解析结果按路径缓存并精确比较源码，覆盖层替换同时间戳的模板也会重新解析。
 /// 模板找不到按路径只警告一次；解析或渲染出错记日志并返回空，不让整页失败。
 /// </summary>
 public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
 {
     private readonly ThemeRuntime _runtime;
     private readonly ILogger _logger;
-    private readonly ConcurrentDictionary<string, (DateTimeOffset LastModified, IFluidTemplate Template)> _templates = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (string Source, IFluidTemplate Template)> _templates = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _warned = new(StringComparer.Ordinal);
 
     /// <summary>创建渲染器。</summary>
@@ -72,7 +71,7 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         }
 
         IFluidTemplate template;
-        if (_templates.TryGetValue(source.Path, out var cached) && cached.LastModified == source.LastModified)
+        if (_templates.TryGetValue(source.Path, out var cached) && cached.Source == source.Text)
         {
             template = cached.Template;
         }
@@ -88,8 +87,8 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
                 return Html.Empty;
             }
 
-            template = parsed;
-            _templates[source.Path] = (source.LastModified, template);
+            template = ThemeRuntime.WrapFragmentTemplate(source.LogicalPath, parsed);
+            _templates[source.Path] = (source.Text, template);
         }
 
         try
@@ -125,7 +124,9 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
         context.SetValue("context", visible);
         if (inner.Options.Page is PageContext page)
         {
+            page.MarkFragmentEffect();   // 外层片段不能跳过本次区块模板的源码检查。
             context.AmbientValues[PageContext.AmbientKey] = page;   // {% asset %} / {% csrf %} 要它
+            context.AmbientValues[ThemeRuntime.FragmentBlockKey] = inner.Options.Preview || inner.Options.UseTemplateExamples ? null! : inner.Block.Id;
         }
 
         return context;
@@ -143,19 +144,19 @@ public sealed class LiquidBlockTemplateRenderer : IBlockTemplateRenderer
                 using var stream = file.CreateReadStream();
                 using var reader = new StreamReader(stream);
                 var text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-                return new TemplateSource(path, file.LastModified, text);
+                return new TemplateSource(path, path, file.LastModified, text);
             }
         }
 
         if (definition.Render is { Kind: BlockRenderKind.Liquid, Template: { Length: > 0 } template } && File.Exists(template))
         {
             var text = await File.ReadAllTextAsync(template, cancellationToken).ConfigureAwait(false);
-            return new TemplateSource(template, File.GetLastWriteTimeUtc(template), text);
+            return new TemplateSource(template, "definition/" + definition.Name, File.GetLastWriteTimeUtc(template), text);
         }
 
         return null;
     }
 
     /// <summary>找到的模板：路径（缓存键与日志都用它）、修改时间、内容。</summary>
-    private readonly record struct TemplateSource(string Path, DateTimeOffset LastModified, string Text);
+    private readonly record struct TemplateSource(string Path, string LogicalPath, DateTimeOffset LastModified, string Text);
 }

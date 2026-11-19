@@ -493,3 +493,163 @@ msgstr "{0} seconds"
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:44
 msgid "{0} UTC"
 msgstr "{0} UTC"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:80
+msgid "Add group"
+msgstr "Add group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:141
+msgid "Cache matching requests"
+msgstr "Cache matching requests"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:25
+msgid "Cache public REST responses"
+msgstr "Cache public REST responses"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:24
+msgid "Cache public database reads"
+msgstr "Cache public database reads"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:26
+msgid "Cache public template fragments"
+msgstr "Cache public template fragments"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:270
+msgid "Check the storage, group names, and match patterns."
+msgstr "Check the storage, group names, and match patterns."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:21
+msgid "Cookie"
+msgstr "Cookie"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:140
+msgid "Enable group"
+msgstr "Enable group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:152
+msgid "Enter one case-insensitive regular expression per line."
+msgstr "Enter one case-insensitive regular expression per line."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:151
+msgid "Enter one cookie name or name=value pattern per line. Names are literal. Values may be regular expressions."
+msgstr "Enter one cookie name or name=value pattern per line. Names are literal. Values may be regular expressions."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:250
+msgid "Enter one to 32 patterns, with up to 256 characters per pattern."
+msgstr "Enter one to 32 patterns, with up to 256 characters per pattern."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:83
+msgid "For each source, the first enabled group that matches the request takes priority."
+msgstr "For each source, the first enabled group that matches the request takes priority."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:137
+msgid "Group name"
+msgstr "Group name"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:282
+msgid "Loading read cache settings…"
+msgstr "Loading read cache settings…"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:139
+msgid "Match patterns"
+msgstr "Match patterns"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/total-cache.js:116
+msgid "Memcached"
+msgstr "Memcached"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:144
+msgid "Move down"
+msgstr "Move down"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:143
+msgid "Move up"
+msgstr "Move up"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:114 plugins/TotalCache/wwwroot/admin/read-cache.js:175
+msgid "New group"
+msgstr "New group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:79
+msgid "No request groups have been added."
+msgstr "No request groups have been added."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:267
+msgid "Read cache and request group settings saved."
+msgstr "Read cache and request group settings saved."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:53
+msgid "Read caching"
+msgstr "Read caching"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:20
+msgid "Referrer"
+msgstr "Referrer"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:145
+msgid "Remove group"
+msgstr "Remove group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:54
+msgid "Request groups"
+msgstr "Request groups"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:138
+msgid "Request source"
+msgstr "Request source"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:81 plugins/TotalCache/wwwroot/admin/read-cache.js:101
+msgid "Save read cache and groups"
+msgstr "Save read cache and groups"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:271
+msgid "The read cache and request group settings could not be saved."
+msgstr "The read cache and request group settings could not be saved."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:292
+msgid "The read cache settings could not be loaded."
+msgstr "The read cache settings could not be loaded."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:38
+msgid "The server returned invalid read cache settings."
+msgstr "The server returned invalid read cache settings."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:246
+msgid "Use a unique group name up to 64 characters. Start with a letter or digit and use only letters, digits, hyphens, and underscores."
+msgstr "Use a unique group name up to 64 characters. Start with a letter or digit and use only letters, digits, hyphens, and underscores."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:19
+msgid "User agent"
+msgstr "User agent"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:62
+msgid "You do not have permission to change read cache or request group settings."
+msgstr "You do not have permission to change read cache or request group settings."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:104
+msgid "Enable and save fragment caching to purge a group."
+msgstr "Enable and save fragment caching to purge a group."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:82
+msgid "Excluded query paths"
+msgstr "Excluded query paths"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:95
+msgid "Purge fragment group"
+msgstr "Purge fragment group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:102 plugins/TotalCache/wwwroot/admin/read-cache.js:137
+msgid "Purge group"
+msgstr "Purge group"
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:334
+msgid "The fragment group could not be purged."
+msgstr "The fragment group could not be purged."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:332
+msgid "The fragment group was purged."
+msgstr "The fragment group was purged."
+
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:100
+msgid "Use 1 to 64 lowercase letters, digits, dots, hyphens, or underscores. Use default for fragments without a named group."
+msgstr "Use 1 to 64 lowercase letters, digits, dots, hyphens, or underscores. Use default for fragments without a named group."

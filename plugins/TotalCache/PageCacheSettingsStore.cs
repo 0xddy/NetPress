@@ -29,7 +29,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     ILogger<PageCacheSettingsStore> logger)
 {
     private const string Key = TotalCachePlugin.Id + ".page-cache";
-    private static readonly string[] StorageKeys = ["memory", "disk", "redis"];
+    private static readonly string[] StorageKeys = ["memory", "disk", "redis", "memcached"];
 
     public async Task<PageCacheConfiguration> ReadAsync(CancellationToken cancellationToken) =>
         await settings.GetAsync(Key, TotalCacheJson.Default.PageCacheConfiguration, cancellationToken) ?? new PageCacheConfiguration();
@@ -39,7 +39,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     public IOutputCacheStore? Output(string storage) => storage switch
     {
         "memory" => services.GetService<IOutputCacheStore>(),
-        "disk" or "redis" => services.GetKeyedService<IOutputCacheStore>(storage),
+        "disk" or "redis" or "memcached" => services.GetKeyedService<IOutputCacheStore>(storage),
         _ => null,
     };
 
@@ -85,7 +85,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     private static partial void CleanupFailed(ILogger logger, Exception error);
 }
 
-internal sealed class SitePagePolicy(PageCacheSettingsStore settings) : IPublicPageCachePolicy
+internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheSettingsStore reads) : IPublicPageCachePolicy
 {
     public async ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default)
     {
@@ -94,10 +94,17 @@ internal sealed class SitePagePolicy(PageCacheSettingsStore settings) : IPublicP
             return null;
         if (CachePathRules.IsExcluded(http.Request.Path.Value ?? "/", config.ExcludedPaths))
             return new PublicPageCacheRule(TimeSpan.Zero);
+        var groups = await reads.ReadAsync(cancellationToken);
+        var variant = RequestCacheGroups.Select(http, groups.Groups);
+        var vary = SiteReadPolicy.Vary(http, groups.Groups);
+        if (variant.Bypass)
+            return new PublicPageCacheRule(TimeSpan.Zero);
         http.Items[typeof(SitePagePolicy)] = config;
-        return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), config.Tag)
+        return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), $"{config.Tag}:{groups.Generation:N}:{variant.Partition}")
         {
             StoreKey = config.Storage == "memory" ? null : config.Storage,
+            PublicCookies = variant.Cookies,
+            VaryByHeaders = vary,
         };
     }
 }
@@ -128,4 +135,6 @@ internal sealed record PreloadJobView(long Id, string Status);
 [JsonSerializable(typeof(ObjectCacheConfiguration))]
 [JsonSerializable(typeof(ObjectCacheEdit))]
 [JsonSerializable(typeof(ObjectCacheView))]
+[JsonSerializable(typeof(ReadCacheConfiguration))]
+[JsonSerializable(typeof(ReadCacheView))]
 internal sealed partial class TotalCacheJson : JsonSerializerContext;

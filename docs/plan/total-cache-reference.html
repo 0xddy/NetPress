@@ -96,6 +96,19 @@
   </tbody>
 </table></div>
 <p>NetPress 提交 <code>818df0ba</code> 的 <code>1.0.0-preview.0.790</code> 包在共享 PostgreSQL 与 Redis 的两个独立宿主完成实测。两个 worker 同时越过到期时间，只有一个作业成功一次，Redis 本站对象版本写入一次。B 的前两次对象读取分别回源 1 次、0 次。站点地图发现及其两个批处理成功后，B 首访两篇文章均命中，定时清对象后的首次匿名访问仍全部命中。改期和关闭后的旧轮都没有写入对象版本。<a href="context-handoff.md">双节点、后台及发布验收记录</a></p>
+<h2 id="public-read-batch">Memcached、只读查询、请求分组、公开 REST 与模板片段</h2>
+<p>独立 WordPress 7.1.3 站点安装 W3 Total Cache 2.11.0，使用专用 Memcached 1.6.45。先保存后台设置，再用连续 HTTP 请求、数据库变更和缓存状态核对运行效果。REST 的 Cache 选项和 Fragment Cache 扩展要求 Pro，本次在免费站核对可达交互，并以 2.11.0 源码确认付费路径。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">功能</th><th scope="col">WordPress 参考站</th><th scope="col">NetPress 实现</th></tr></thead>
+<tbody>
+<tr><th scope="row">Memcached</th><td>页面、对象和数据库三个模块可分别配置并测试连接。匿名页面与普通对象跨请求命中，只清对象时页面保持命中。</td><td>同一连接可供具名对象与输出存储使用。两个站点的键相互隔离，标签清理作用于本站。故障回源后，管理清理只在后端确认时报告成功。</td></tr>
+<tr><th scope="row">只读查询</th><td>默认关闭，TTL 180 秒。登录和事务内查询绕过。直接从站外修改数据库后仍可读到旧的 SELECT 结果，通过 wpdb 修改或清理后读到新值。</td><td>以显式的公开类型、查询参数和已提交版本选择结果。写事务、NoCache、身份和拒绝路径回数据库。第三方可用 SDK 声明自己的查询和依赖。后台可设置期限和排除路径。</td></tr>
+<tr><th scope="row">请求分组</th><td>UA、Referer、Cookie 分别单独启用时首个匹配组生效；Cookie 匹配 name=value。UA 与 Referer 同时启用时，部分 Referer 匹配会被原版复用的 UA 结果覆盖。原版支持用 Cookie 保留来源。</td><td>三类独立匹配、按设定顺序选首组，组合为公开分区，可指定直接回源。Referer 只取本次请求头。Cookie 规则显式指定公开名字，未声明的 Cookie 使本次访问回源。</td></tr>
+<tr><th scope="row">公开 REST</th><td>默认 Don't cache。切换 Disable REST API 后，匿名请求为 401，登录为 403，恢复设置后正常。Cache 模式须有 Pro 授权。</td><td>给核心内容列表、详情，以及显式标记的扩展端点提供 GET／HEAD 缓存。保留 ETag 和分页信息，条件、私有或需授权的响应由原端点处理。</td></tr>
+<tr><th scope="row">模板片段</th><td>免费站的扩展页标明需要 Pro，详情返回 403。源码可核实组注册、片段读写、清理与 TTL。</td><td>Liquid 页面、partial、区块使用同一 cache 标签。模板位置、表达式键和区块实例参与分区，支持单组清理。包含逐请求标记或渲染副作用的结果直接渲染。</td></tr>
+</tbody></table></div>
+<p>双节点使用同一站点 Host、PostgreSQL 和 Memcached。A 的冷查询执行 2 条内容 SQL，B 首次复用时为 0 条。公开内容提交后，B 首读取得新内容并可再命中。只清一个片段组时，同页另一组保持热状态。停止两个宿主到 Memcached 的连接期间两端都能返回源数据。真实 Kestrel 的暖 HEAD 返回空正文并保留 GET 的 ETag。中英文后台分别验证了桌面与窄屏保存和重载。</p>
+<p>原版入口见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/DbCache_WpdbInjection_QueryCaching.php">数据库读写处理</a>、<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_ContentGrabber.php">请求分组与 REST 输出</a>及<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_FragmentCache_Api.php">片段接口</a>。部署配置、标签写法与清理入口见 <a href="../../plugins/TotalCache/README.md">Total Cache 使用说明</a>。</p>
 </article></main>
 </body>
 </html>

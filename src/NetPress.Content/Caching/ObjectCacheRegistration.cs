@@ -75,6 +75,9 @@ internal static class ObjectCacheRegistration
                 new RedisCache(Options.Create(new RedisCacheOptions { Configuration = connection })));
         }
 
+        if (configuration?.GetConnectionString("memcached") is { } endpoint && !string.IsNullOrWhiteSpace(endpoint))
+            MemcachedStorage.Register(shell, endpoint, instance);
+
         shell.AddKeyedSingleton<IDistributedCache, MemoryDistributedCache>(LocalOnly);
         shell.AddSingleton(sp =>
         {

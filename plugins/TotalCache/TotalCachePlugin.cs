@@ -21,6 +21,8 @@ public sealed class TotalCachePlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
         services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
+        services.AddScoped<ReadCacheSettingsStore>();
+        services.AddScoped<IPublicReadCachePolicy, SiteReadPolicy>();
         services.AddScoped<ObjectCacheSettingsStore>();
         services.AddObjectCacheGroup<ObjectCacheConfiguration, ObjectCacheSettingsStore>(SiteObjectCachePolicy.SettingsGroup);
         services.AddScoped<ISharedObjectCachePolicy, SiteObjectCachePolicy>();

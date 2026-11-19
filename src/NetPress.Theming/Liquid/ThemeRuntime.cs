@@ -126,6 +126,8 @@ public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThem
         Filters.Register(templateOptions.Filters, this);
         Tags.Register(Options.Parser, this);
         Extensions.Register(templateOptions.Filters, Options.Parser, this, liquid);   // 插件与主题程序集登记的过滤器与标签
+        RegisterFragmentCache(Options.Parser);
+        templateOptions.TemplateParsed = WrapFragmentTemplate;
 
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
