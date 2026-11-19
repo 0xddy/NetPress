@@ -1,13 +1,16 @@
 using System.Buffers.Text;
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using NetPress.Contents;
 using NetPress.Users;
@@ -152,7 +155,32 @@ public static class Problems
         {
             ArgumentNullException.ThrowIfNull(httpContext);
             var translator = httpContext.RequestServices.GetRequiredService<IStringLocalizer>();
-            return Results.Problem(Resolve(translator)).ExecuteAsync(httpContext);
+            var problem = Resolve(translator);
+            SetProblemMetadata(httpContext, problem);
+            return Results.Problem(problem).ExecuteAsync(httpContext);
+        }
+    }
+
+    internal static string GetTraceId(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
+
+    internal static void SetProblemMetadata(HttpContext context, ProblemDetails problem)
+    {
+        var traceId = GetTraceId(context);
+        context.Response.Headers["X-Request-ID"] = traceId;
+        problem.Extensions["traceId"] = traceId;
+        if (!problem.Extensions.ContainsKey("code"))
+        {
+            var status = problem.Status ?? context.Response.StatusCode;
+            problem.Extensions["code"] = status switch
+            {
+                StatusCodes.Status400BadRequest => "Errors.BadRequest",
+                StatusCodes.Status401Unauthorized => "Errors.Unauthenticated",
+                StatusCodes.Status403Forbidden => "Errors.Forbidden",
+                StatusCodes.Status404NotFound => "Errors.NotFound",
+                StatusCodes.Status409Conflict => "Errors.Conflict",
+                StatusCodes.Status500InternalServerError => "Errors.Unexpected",
+                _ => "Errors.Http" + status.ToString(CultureInfo.InvariantCulture),
+            };
         }
     }
 
@@ -453,45 +481,76 @@ public static class JsonFields
     }
 }
 
-/// <summary>把 <see cref="ProblemDetails"/> 之外的领域异常翻译成 Problem Details 的端点过滤器。</summary>
-public sealed class DomainExceptionFilter : IEndpointFilter
+/// <summary>将核心和插件的领域异常转换为 REST Problem Details。</summary>
+public sealed partial class DomainExceptionFilter : IEndpointFilter
 {
     /// <inheritdoc />
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
+        var http = context.HttpContext;
+        object? result;
         try
         {
-            return await next(context);
+            result = await next(context);
         }
-        catch (ContentNotFoundException ex)
+        catch (Exception exception) when (!http.Response.HasStarted && !http.RequestAborted.IsCancellationRequested)
         {
-            return Problems.NotFoundDetail(ex.Message);
+            result = MapException(http, exception);
         }
-        catch (UserNotFoundException ex)
+
+        if (result is ProblemHttpResult problem)
         {
-            return Problems.NotFoundDetail(ex.Message);
+            Problems.SetProblemMetadata(http, problem.ProblemDetails);
         }
-        catch (ContentConflictException ex)
-        {
-            return Problems.ConflictDetail(ex.Message);
-        }
-        catch (ContentException ex)
-        {
-            return Problems.BadRequestDetail(ex.Message);
-        }
-        catch (UserException ex)
-        {
-            return Problems.BadRequestDetail(ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            return Problems.BadRequestDetail(ex.Message);
-        }
-        catch (JsonException ex)
-        {
-            return Problems.BadRequest("ApiSupport.TheRequestBodyIsNotValidJSON", ex.Message);
-        }
+        return result;
     }
+
+    private static IResult MapException(HttpContext http, Exception exception)
+    {
+        try
+        {
+            foreach (var mapper in http.RequestServices.GetServices<IExceptionProblemMapper>())
+            {
+                if (mapper.Map(exception) is not { } problem)
+                    continue;
+                if (problem.StatusCode is < 400 or > 599 || string.IsNullOrWhiteSpace(problem.Code) ||
+                    string.IsNullOrWhiteSpace(problem.Detail) || problem.RetryAfterSeconds is < 0)
+                {
+                    throw new InvalidOperationException("异常映射器返回的 Problem Details 无效。");
+                }
+
+                if (problem.RetryAfterSeconds is { } retryAfter)
+                    http.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
+                var extensions = new Dictionary<string, object?> { ["code"] = problem.Code };
+                if (problem.FieldErrors is { Count: > 0 } fields)
+                    extensions.Add("fieldErrors", fields);
+                return Results.Problem(statusCode: problem.StatusCode, detail: problem.Detail, extensions: extensions);
+            }
+        }
+        catch (Exception mappingFailure) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            return Unexpected(http, new AggregateException(exception, mappingFailure));
+        }
+
+        return exception switch
+        {
+            ContentNotFoundException or UserNotFoundException => Problems.NotFoundDetail(exception.Message),
+            ContentConflictException => Problems.ConflictDetail(exception.Message),
+            ContentException or UserException or ArgumentException => Problems.BadRequestDetail(exception.Message),
+            JsonException => Problems.BadRequest("ApiSupport.TheRequestBodyIsNotValidJSON", exception.Message),
+            _ => Unexpected(http, exception),
+        };
+    }
+
+    private static IResult Unexpected(HttpContext http, Exception exception)
+    {
+        var logger = http.RequestServices.GetRequiredService<ILogger<DomainExceptionFilter>>();
+        LogUnexpected(logger, Problems.GetTraceId(http), exception);
+        return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "REST 请求失败，编号 {TraceId}")]
+    private static partial void LogUnexpected(ILogger logger, string traceId, Exception exception);
 }

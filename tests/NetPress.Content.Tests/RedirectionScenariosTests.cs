@@ -567,7 +567,9 @@ public sealed partial class RedirectionScenariosTests
         var problem = ApiClient.Json(response);
         Assert.Equal(status, problem.GetProperty("status").GetInt32());
         Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("code").GetString()));
-        Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
+        var traceId = problem.GetProperty("traceId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(traceId));
+        Assert.Equal(traceId, Assert.Single(response.Headers["X-Request-ID"]));
         return problem;
     }
 
