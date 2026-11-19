@@ -33,6 +33,14 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
 
         var publish = page.Locator(".npe-header__publish");
         await Assertions.Expect(publish).ToHaveTextAsync("发布", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
+        var saveDraft = page.Locator(".npe-header__save-draft");
+        await ExpectVisibleAsync(saveDraft);
+        await publish.ClickAsync();
+        await ExpectVisibleAsync(page.Locator(".npe-publish-panel.is-pre"));
+        await Assertions.Expect(saveDraft).ToBeHiddenAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(publish).ToBeFocusedAsync();
+        await ExpectVisibleAsync(saveDraft);
         await PublishAsync(page);
 
         // 发布成功：底部提示条、「发布之后」面板说「已发布」、地址换成 /admin/content/post/{id}，主按钮变「保存」

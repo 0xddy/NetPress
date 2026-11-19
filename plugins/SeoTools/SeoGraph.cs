@@ -2,12 +2,14 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using NetPress.Contents;
 using NetPress.Sites;
-using NetPress.Users;
 
 namespace NetPress.Plugins.SeoTools;
 
 internal sealed record SeoGraphFacts(string Url, string Title, string? Description, string SiteName, string Publisher,
-    string? Logo, string? Image, User? Author, IReadOnlyList<SeoCrumb> Trail);
+    string? Logo, string? Image, SeoAuthorFacts? Author, IReadOnlyList<SeoCrumb> Trail);
+
+internal sealed record SeoAuthorFacts(string Id, string Name, string? Url, string? Bio, string? Pronouns,
+    string? Image, IReadOnlyList<string> Profiles);
 
 /// <summary>把站点、页面及其从属节点连接成一份 Schema.org 图。</summary>
 internal static class SeoGraph
@@ -52,13 +54,37 @@ internal static class SeoGraph
         var structure = page.Content is { } value && !page.Route.PostsPage ? SeoStructuredBlocks.Read(value.Body) : SeoStructuredBlocks.StructuredContent.Empty;
         AddStructuredContent(graph, webPage, facts.Url, structure, site);
 
-        var articleType = fields?.GetText(SeoFields.ArticleType);
-        if (!SeoFields.Articles.Contains(articleType, StringComparer.Ordinal))
-            articleType = rule.ArticleType;
-        if (page.Content is { } article && !page.Route.PostsPage && articleType != "None" && articleType is not null)
+        if (facts.Author is { } author)
+        {
+            graph.Add(Person(author));
+            if (page.Author is not null)
+                webPage["mainEntity"] = Reference(author.Id);
+        }
+        var articleType = ArticleType(page, rule);
+        if (page.Content is { } article && !page.Route.PostsPage && articleType != "None")
             AddArticle(graph, webPage, article, articleType, facts, publisherId);
 
         return graph;
+    }
+
+    internal static string ArticleType(SeoPage page, SeoRule rule)
+    {
+        var type = page.Content?.Fields.GetText(SeoFields.ArticleType);
+        return SeoFields.Articles.Contains(type, StringComparer.Ordinal) ? type! : rule.ArticleType ?? "None";
+    }
+
+    private static JsonObject Person(SeoAuthorFacts author)
+    {
+        var person = Node("Person", author.Id);
+        person["name"] = author.Name;
+        Add(person, "url", author.Url);
+        Add(person, "description", author.Bio);
+        Add(person, "pronouns", author.Pronouns);
+        if (author.Image is { } image)
+            person["image"] = new JsonObject { ["@type"] = "ImageObject", ["url"] = image };
+        if (author.Profiles.Count > 0)
+            person["sameAs"] = new JsonArray([.. author.Profiles.Select(static url => (JsonNode?)JsonValue.Create(url))]);
+        return person;
     }
 
     private static void AddImage(JsonArray graph, JsonObject page, SeoGraphFacts facts)
@@ -99,7 +125,7 @@ internal static class SeoGraph
         if (facts.Image is not null)
             article["image"] = Reference(facts.Url + "#primaryimage");
         if (facts.Author is { } author)
-            article["author"] = new JsonObject { ["@type"] = "Person", ["name"] = author.DisplayName };
+            article["author"] = Reference(author.Id);
         graph.Add(article);
         page["about"] = Reference(id);
     }

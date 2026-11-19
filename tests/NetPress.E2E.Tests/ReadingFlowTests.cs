@@ -66,6 +66,19 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         var blog = await CreateAsync(page, "page", Request($"博客 {tag}", $"blog-{tag}", "文章都列在这一页。"));
         var blogUrl = blog.GetProperty("url").GetString()!;
 
+        // 第二页还会含一篇旧文章。让其正文包含 main，复现共享站点出现多个 main 的场景。
+        var older = new JsonObject
+        {
+            ["title"] = $"阅读 {tag} 的旧文章",
+            ["slug"] = $"reading-{tag}-older",
+            ["status"] = "published",
+            ["body"] = JsonNode.Parse("""
+                {"v":1,"blocks":[{"id":"reading-main","type":"core/group","attrs":{"tagName":"main","anchor":"reading-in-article-main"},
+                    "children":[{"id":"reading-main-text","type":"core/paragraph","attrs":{"text":"嵌在归档中的正文。"}}]}]}
+                """),
+        };
+        _ = await CreateAsync(page, "post", older.ToJsonString());
+
         // 三篇文章按顺序发布，组成文章页的最新分页窗口。其他场景会清理各自的置顶，避免首屏追加页外文章。
         var titles = new List<string>();
         for (var i = 1; i <= 3; i++)
@@ -83,20 +96,21 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             await using var guest = await VisitAsync();
             var visitor = guest.Page;
             visitor.SetDefaultTimeout(Timeout);
+            // 文章正文可能包含 main 区块。只断言主题主内容区。
+            var main = visitor.Locator("main#np-skip-link-target");
 
             // / 就是那一页：标题与正文都在，没有文章列表
             await visitor.GotoAsync("/");
-            // 只看主区里的页面标题，避免把页头站点名当成正文标题
-            await Assertions.Expect(visitor.Locator("main h1").First).ToContainTextAsync($"首页 {tag}");
-            await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(FrontBody);
+            await Assertions.Expect(main.Locator("h1").First).ToContainTextAsync($"首页 {tag}");
+            await Assertions.Expect(main).ToContainTextAsync(FrontBody);
             await Assertions.Expect(visitor.Locator(".np-post-template__item")).ToHaveCountAsync(0);
 
             // 文章页那一页的地址变成文章归档：每页 2 篇，第 1 页是最新的两篇，带「下一页」
             await visitor.GotoAsync(blogUrl);
             await Assertions.Expect(visitor.Locator(".np-post-template__item")).ToHaveCountAsync(2);
-            await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[2]);
-            await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[1]);
-            await Assertions.Expect(visitor.Locator("main")).Not.ToContainTextAsync(titles[0]);
+            await Assertions.Expect(main).ToContainTextAsync(titles[2]);
+            await Assertions.Expect(main).ToContainTextAsync(titles[1]);
+            await Assertions.Expect(main).Not.ToContainTextAsync(titles[0]);
             await Assertions.Expect(visitor.Locator(".np-query-pagination-next")).ToHaveCountAsync(1);
 
             // 第 2 页：剩下那一篇；「下一页」的地址按文章页的 slug 拼
@@ -108,12 +122,13 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
                 Has = visitor.Locator($"a.np-query-pagination-previous[href='{blogUrl}']"),
             });
             await Assertions.Expect(archivePagination.Locator("[aria-current=page]")).ToHaveTextAsync("2");
-            await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[0]);
+            await Assertions.Expect(main.Locator("main#reading-in-article-main")).ToBeVisibleAsync();
+            await Assertions.Expect(main).ToContainTextAsync(titles[0]);
 
             // 做了首页的那一页，自己的固定链接照常还能打开
             var frontUrl = front.GetProperty("url").GetString()!;
             await visitor.GotoAsync(frontUrl);
-            await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(FrontBody);
+            await Assertions.Expect(main).ToContainTextAsync(FrontBody);
         }
         finally
         {

@@ -470,6 +470,7 @@ internal static class SeoDiscovery
                 yield break;
 
             var directory = _services.GetRequiredService<IUserDirectory>();
+            var accounts = _services.GetRequiredService<SeoAccounts>();
             long? authorId = null;
             DateTimeOffset? latest = null;
             await foreach (var content in ReadContentAsync(ContentQuery.For(types).OrderBy(ContentOrder.AuthorAscending)))
@@ -479,7 +480,7 @@ internal static class SeoDiscovery
 
                 if (authorId != id)
                 {
-                    if (authorId is { } previous && await AuthorEntryAsync(previous, latest, directory) is { } entry)
+                    if (authorId is { } previous && await AuthorEntryAsync(previous, latest, directory, accounts) is { } entry)
                         yield return entry;
 
                     authorId = id;
@@ -489,13 +490,24 @@ internal static class SeoDiscovery
                     latest = content.UpdatedAt;
             }
 
-            if (authorId is { } last && await AuthorEntryAsync(last, latest, directory) is { } final)
+            if (authorId is { } last && await AuthorEntryAsync(last, latest, directory, accounts) is { } final)
                 yield return final;
         }
 
-        private async ValueTask<MapEntry?> AuthorEntryAsync(long id, DateTimeOffset? latest, IUserDirectory directory)
-            => await directory.GetAsync(id, _token) is { Slug.Length: > 0 } author
-                && SeoText.Url(_site, _router.AuthorArchiveFor(author.Slug)) is { } url ? new MapEntry(url, latest) : null;
+        private async ValueTask<MapEntry?> AuthorEntryAsync(long id, DateTimeOffset? latest, IUserDirectory directory, SeoAccounts accounts)
+        {
+            if (await directory.GetAsync(id, _token) is not { Slug.Length: > 0 } author
+                || SeoText.Url(_site, _router.AuthorArchiveFor(author.Slug)) is not { } url)
+            {
+                return null;
+            }
+            var profile = (await accounts.ReadAsync(id, _token)).Author;
+            if (profile.NoIndex)
+                return null;
+
+            var modified = profile.UpdatedAt is { } profileTime && profileTime > author.UpdatedAt ? profileTime : author.UpdatedAt;
+            return new MapEntry(url, latest is { } contentTime && contentTime > modified ? contentTime : modified);
+        }
 
         private async Task<bool> HasIndexableContentAsync(ContentQuery query)
         {

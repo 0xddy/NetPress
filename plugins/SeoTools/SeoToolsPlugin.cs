@@ -40,8 +40,10 @@ public sealed class SeoToolsPlugin : Plugin
         services.AddScoped<SeoTransfer>();
         services.AddScoped<SeoContentAdmin>();
         services.AddScoped<SeoAssessmentStore>();
+        services.AddScoped<SeoAccounts>();
         services.AddDocumentStore(context, SeoJson.Default.SeoAssessment, SeoAssessmentStore.Indexes);
         services.AddDocumentStore(context, SeoJson.Default.SeoAssessmentDependency, SeoAssessmentStore.DependencyIndexes);
+        services.AddDocumentStore(context, SeoJson.Default.SeoAccountDocument);
     }
 
     /// <inheritdoc />
@@ -65,6 +67,8 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
         shell.Hooks.On(ContentHooks.Saved, ScoreSavedAsync, id: "score-saved");
         shell.Hooks.On(ContentHooks.Deleted, RemoveScoreAsync, id: "score-deleted");
+        shell.Hooks.On(UserHooks.Deleted, static (change, context) =>
+            context.Services.GetRequiredService<SeoAccounts>().DeleteAsync(change.User.Id, context.CancellationToken), id: "remove-account-seo");
         shell.Hooks.On(MediaHooks.Uploaded, static (change, context) => ScoreMediaAsync(change.Item, null, context), id: "score-media-uploaded");
         shell.Hooks.On(MediaHooks.Updated, static (change, context) => ScoreMediaAsync(change.After, change.Before.AttachedTo, context), id: "score-media-updated");
         shell.Hooks.On(MediaHooks.Edited, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-edited");
@@ -262,14 +266,31 @@ public sealed class SeoToolsPlugin : Plugin
                 IsPluginSettings = path == "/settings",
             });
         }
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/preferences",
+            Title = "SEO analysis preferences",
+            Module = "admin/account.js",
+            Style = "admin/seo.css",
+        });
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/authors",
+            Title = "Author SEO",
+            Module = "admin/account.js",
+            Style = "admin/seo.css",
+            Capabilities = [Capabilities.UsersEdit],
+        });
 
         shell.Admin.Menu.Remove(AdminMenuIds.SettingsPage("netpress.seo"));
-        shell.Admin.Menu.Add(Id, "Site SEO", null, icon: "search", order: 85, capability: [Manage, Bulk]);
+        shell.Admin.Menu.Add(Id, "Site SEO", null, icon: "search", order: 85);
         shell.Admin.Menu.AddChild(Id, Id + ":overview", "SEO overview", AdminPath, order: 5, capability: Manage);
         foreach (var (path, title, capability) in pages.Where(static page => page.Item1 is "/settings" or "/tools" or "/bulk" or "/setup"))
         {
             shell.Admin.Menu.AddChild(Id, Id + ":" + path[1..], title, AdminPath + path, order: path == "/settings" ? 10 : 30, capability: capability);
         }
+        shell.Admin.Menu.AddChild(Id, Id + ":authors", "Author SEO", AdminPath + "/authors", order: 35, capability: Capabilities.UsersEdit);
+        shell.Admin.Menu.AddChild(Id, Id + ":preferences", "SEO analysis preferences", AdminPath + "/preferences", order: 40);
     }
 
     private static async ValueTask<IReadOnlyList<ContentEditorPanel>> EditorPanelAsync(IReadOnlyList<ContentEditorPanel> panels, ContentTypeDefinition type, HookContext context)
@@ -284,11 +305,13 @@ public sealed class SeoToolsPlugin : Plugin
         var site = context.Services.GetRequiredService<ISiteInfo>().Current;
         var reading = await context.Services.GetRequiredService<ISiteOptions>().ReadingAsync(context.CancellationToken);
         var allowAdvanced = await CanEditAdvancedAsync(context, settings);
-        var (recentDefaultTitles, recentDefaultDescriptions) = settings.Features.SeoAnalysis && reading.SearchEngineVisible
+        var features = await context.Services.GetRequiredService<SeoAccounts>().VisibleFeaturesAsync(
+            settings.Features, context.Services.GetRequiredService<ICurrentUser>(), context.CancellationToken);
+        var (recentDefaultTitles, recentDefaultDescriptions) = features.SeoAnalysis && reading.SearchEngineVisible
             ? await RecentDefaultsAsync(context, settings, reading, site) : (false, false);
         var data = JsonSerializer.SerializeToElement(new SeoEditorData
         {
-            Features = settings.Features,
+            Features = features,
             Rule = rule,
             SiteName = SeoText.Plain(settings.SiteName) ?? site.Name,
             SiteDescription = site.Description ?? "",
@@ -304,7 +327,7 @@ public sealed class SeoToolsPlugin : Plugin
             allowAdvanced ? SeoFields.All : [.. SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)])
         {
             Style = "editor/seo.css",
-            PrePublishModule = settings.Features.SeoAnalysis || settings.Features.Readability ? "editor/pre-publish.js" : null,
+            PrePublishModule = features.SeoAnalysis || features.Readability ? "editor/pre-publish.js" : null,
             Data = data,
             HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
         }];

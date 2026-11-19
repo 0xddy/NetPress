@@ -33,11 +33,13 @@ internal static class SeoTermAdmin
         var site = services.GetRequiredService<ISiteInfo>().Current;
         var metadata = services.GetRequiredService<SeoMetadata>();
         var visible = (await services.GetRequiredService<ISiteOptions>().ReadingAsync(context.CancellationToken)).SearchEngineVisible;
+        var features = await services.GetRequiredService<SeoAccounts>().VisibleFeaturesAsync(
+            settings.Features, services.GetRequiredService<ICurrentUser>(), context.CancellationToken);
         var url = $"/api/{SeoToolsPlugin.Id}/v1/terms/{Uri.EscapeDataString(term.Taxonomy)}/{term.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/assessment";
         var data = JsonSerializer.SerializeToElement(new SeoTermEditorData
         {
             AssessmentUrl = url,
-            Features = settings.Features,
+            Features = features,
             Locale = site.Locale,
             SiteName = SeoText.Plain(settings.SiteName) ?? site.Name,
             Initial = Evaluate(term, settings, site, metadata, visible),

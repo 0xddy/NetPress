@@ -19,8 +19,10 @@ namespace NetPress.Plugins.SeoTools;
 /// <summary>为主题与公开 API 生成同一份元数据。</summary>
 internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions options, IPermalinkRouter router,
     IContentStore contents, IMediaLibrary media, IUserDirectory users, SeoBreadcrumbs breadcrumbs, IHttpContextAccessor http,
-    IContentTypeRegistry types)
+    IContentTypeRegistry types, SeoAccounts accounts)
 {
+    private readonly Dictionary<long, SeoAuthorFacts?> _authors = [];
+
     public async Task<PageMetadata> ForPageAsync(PageMetadataArgs args, CancellationToken cancellationToken)
     {
         var request = args.Request;
@@ -95,10 +97,13 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         var rule = Rule(page, settings);
         var fields = page.Content?.Fields ?? page.Term?.Fields;
-        var presentation = Describe(page, settings, site, rule);
+        var authorProfile = page.Author is { } author
+            ? (await accounts.ReadAsync(author.Id, cancellationToken)).Author : null;
+        var presentation = Describe(page, settings, site, rule, authorProfile);
         var (title, description, url, siteName, excerpt, expand) = presentation;
         var index = visible && !page.NotFound && !page.Search && (!settings.NoIndexPaged || page.Route.Page <= 1)
             && (page.Route.Kind != RouteKind.AuthorArchive || page.ArchiveHasContent || settings.IndexEmptyAuthorArchive)
+            && authorProfile?.NoIndex != true
             && SeoFields.Indexable(fields, rule);
         var follow = visible && fields?.GetText(SeoFields.Follow) != "nofollow";
         var html = new StringBuilder();
@@ -144,7 +149,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         if (settings.Features.Schema)
         {
-            var graph = await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
+            var graph = await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken, authorProfile);
             var document = new JsonObject { ["@context"] = SeoGraph.ContextUrl, ["@graph"] = graph };
             html.Append("<script type=\"application/ld+json\">").Append(document.ToJsonString()).Append("</script>\n");
         }
@@ -161,7 +166,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         return (presentation.Title, presentation.Description, SeoText.Url(site, path, canonical: true));
     }
 
-    private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule)
+    private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule, SeoAuthorProfile? author = null)
     {
         var fields = page.Content?.Fields ?? page.Term?.Fields;
         var siteName = SeoText.Plain(settings.SiteName) ?? site.Name;
@@ -184,23 +189,44 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         };
 
         string? Expand(string? pattern) => SeoText.Expand(pattern, variables, settings.Separator);
-        var title = Expand(fields?.GetText(SeoFields.Title)) ?? Expand(rule.Title) ?? page.Defaults.Title;
-        var description = Expand(fields?.GetText(SeoFields.Description)) ?? Expand(rule.Description);
+        var title = Expand(fields?.GetText(SeoFields.Title) ?? author?.Title) ?? Expand(rule.Title) ?? page.Defaults.Title;
+        var description = Expand(fields?.GetText(SeoFields.Description) ?? author?.Description) ?? Expand(rule.Description);
         var address = SeoText.Url(site, Address(page, router), canonical: true) ?? site.Absolute(page.Route.Path);
         var url = SeoText.Url(site, fields?.GetText(SeoFields.Canonical), canonical: true) ?? address;
         return new SeoPresentation(title, description, url, siteName, excerpt, Expand);
     }
 
     private async Task<JsonArray> BuildGraphAsync(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule,
-        SeoPresentation presentation, string? image, CancellationToken cancellationToken)
+        SeoPresentation presentation, string? image, CancellationToken cancellationToken, SeoAuthorProfile? authorProfile = null)
     {
-        var author = page.Content?.AuthorId is { } authorId ? await users.GetAsync(authorId, cancellationToken) : page.Author;
+        var authorId = page.Content?.AuthorId ?? page.Author?.Id;
+        var author = authorId is { } id && (page.Author is not null || (!page.Route.PostsPage && SeoGraph.ArticleType(page, rule) != "None"))
+            ? await AuthorFactsAsync(id, page.Author, authorProfile, site, settings, cancellationToken) : null;
         var trail = await breadcrumbs.ForAsync(page, settings, cancellationToken);
         var logo = SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
         var publisher = SeoText.Plain(settings.DisplayName) ?? presentation.SiteName;
         var facts = new SeoGraphFacts(presentation.Url, presentation.Title, presentation.Description, presentation.SiteName,
             publisher, logo, image, author, trail);
         return SeoGraph.Build(site, settings, page, rule, facts);
+    }
+
+    private async Task<SeoAuthorFacts?> AuthorFactsAsync(long id, User? author, SeoAuthorProfile? profile, SiteInfo site,
+        SeoSettings settings, CancellationToken cancellationToken)
+    {
+        if (_authors.TryGetValue(id, out var cached))
+            return cached;
+        if (author?.Id != id)
+            author = await users.GetAsync(id, cancellationToken);
+        if (author is null)
+            return _authors[id] = null;
+
+        profile ??= (await accounts.ReadAsync(id, cancellationToken)).Author;
+        var archive = settings.AuthorArchive ? SeoText.Url(site, router.AuthorArchiveFor(author.Slug)) : null;
+        var profiles = profile.Profiles.Prepend(author.Website).Select(value => SeoText.Url(site, value))
+            .OfType<string>().Where(value => value != archive).Distinct(StringComparer.Ordinal).ToArray();
+        var image = author.AvatarMediaId is { } mediaId ? await ImageAsync(mediaId, cancellationToken) : null;
+        return _authors[id] = new SeoAuthorFacts(site.Absolute("/") + "#author-" + id.ToString(CultureInfo.InvariantCulture),
+            SeoText.Plain(author.DisplayName) ?? "", archive, SeoText.Plain(author.Bio), SeoText.Plain(profile.Pronouns), image, profiles);
     }
 
     private sealed record SeoPresentation(string Title, string? Description, string Url, string SiteName, string? Excerpt, Func<string?, string?> Expand);
@@ -240,6 +266,8 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             return featured;
         if (page.Content is { } content && SeoText.BodyImages(content.Body.Blocks, sites.Current).FirstOrDefault() is { } image)
             return image;
+        if (page.Author?.AvatarMediaId is { } avatar && await ImageAsync(avatar, cancellationToken) is { } portrait)
+            return portrait;
         return SeoText.Url(sites.Current, page.Attachment?.Url) ?? SeoText.Url(sites.Current, settings.DefaultImage);
     }
 

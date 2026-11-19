@@ -21,7 +21,7 @@ internal sealed class SeoSettings
     public SeoRule Home { get; set; } = new() { Title = "%%sitename%% %%page%% %%sep%% %%sitedesc%%" };
     public Dictionary<string, SeoRule> ContentTypes { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SeoRule> Taxonomies { get; set; } = new(StringComparer.Ordinal);
-    public SeoRule Author { get; set; } = new() { Title = "%%title%% %%page%% %%sep%% %%sitename%%" };
+    public SeoRule Author { get; set; } = new() { PageType = "ProfilePage" };
     public SeoRule Date { get; set; } = new() { Index = false, PageType = "CollectionPage" };
     public SeoRule Search { get; set; } = new() { Title = "", Index = false, PageType = "SearchResultsPage" };
     public SeoRule NotFound { get; set; } = new() { Title = "", Index = false };
@@ -71,6 +71,15 @@ internal sealed class SeoFeatures
     public bool Sitemap { get; set; } = true;
     public bool MetadataApi { get; set; } = true;
     public bool Breadcrumbs { get; set; } = true;
+
+    public SeoFeatures WithPreferences(SeoAnalysisPreferences preferences)
+    {
+        var visible = (SeoFeatures)MemberwiseClone();
+        visible.SeoAnalysis &= !preferences.DisableSeo;
+        visible.Readability &= !preferences.DisableReadability;
+        visible.InclusiveLanguage &= !preferences.DisableInclusiveLanguage;
+        return visible;
+    }
 }
 
 internal sealed class SeoRule
@@ -97,6 +106,12 @@ internal sealed class SeoRule
 [JsonSerializable(typeof(SeoTermEditorData))]
 [JsonSerializable(typeof(SeoTermAssessmentInput))]
 [JsonSerializable(typeof(SeoTermAssessment))]
+[JsonSerializable(typeof(SeoAccountDocument))]
+[JsonSerializable(typeof(SeoAnalysisPreferences))]
+[JsonSerializable(typeof(SeoPreferencePage))]
+[JsonSerializable(typeof(SeoAuthorProfile))]
+[JsonSerializable(typeof(SeoAuthorEntry))]
+[JsonSerializable(typeof(SeoAuthorDirectory))]
 internal sealed partial class SeoJson : JsonSerializerContext;
 
 internal sealed class SeoEditorData

@@ -2316,3 +2316,119 @@ msgstr "Work the focus keyphrase into the term description."
 #: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
 msgid "Your SEO checks look good."
 msgstr "Your SEO checks look good."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:72
+msgid "Author pages"
+msgstr "Author pages"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:18
+msgid "Back to authors"
+msgstr "Back to authors"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:19
+msgid "Back to your profile"
+msgstr "Back to your profile"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:77
+msgid "Choose an author"
+msgstr "Choose an author"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:46
+msgid "Disable SEO analysis"
+msgstr "Disable SEO analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:48
+msgid "Disable inclusive language analysis"
+msgstr "Disable inclusive language analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:47
+msgid "Disable readability analysis"
+msgstr "Disable readability analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:56
+msgid "Editor analysis"
+msgstr "Editor analysis"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+msgstr "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:86
+msgid "Exclude this author archive from search results"
+msgstr "Exclude this author archive from search results"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:103
+msgid "Leave the title and description blank to use the site’s author archive defaults."
+msgstr "Leave the title and description blank to use the site’s author archive defaults."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:70
+msgid "No authors found."
+msgstr "No authors found."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:73
+msgid "Page {0} of {1}"
+msgstr "Page {0} of {1}"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:107
+msgid "Pronouns"
+msgstr "Pronouns"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:105
+msgid "Public author profile"
+msgstr "Public author profile"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Public profile URLs"
+msgstr "Public profile URLs"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search"
+msgstr "Search"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search authors"
+msgstr "Search authors"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:93
+msgid "Selected author"
+msgstr "Selected author"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:106
+msgid "These details can appear in structured data for the author archive and public articles."
+msgstr "These details can appear in structured data for the author archive and public articles."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:57
+msgid "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+msgstr "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:95
+msgid "View author archive"
+msgstr "View author archive"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:43
+msgid "The author search term is too long."
+msgstr "The author search term is too long."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:86
+msgid "One or more author SEO settings are invalid."
+msgstr "One or more author SEO settings are invalid."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:92
+msgid "Enter valid absolute HTTP or HTTPS author profile URLs."
+msgstr "Enter valid absolute HTTP or HTTPS author profile URLs."
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:104
+msgid "These SEO settings changed elsewhere. Reload the page and try again."
+msgstr "These SEO settings changed elsewhere. Reload the page and try again."
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:271 plugins/SeoTools/wwwroot/editor/seo.js:427
+msgid "SEO analysis preferences"
+msgstr "SEO analysis preferences"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:275 plugins/SeoTools/wwwroot/admin/settings.js:271
+msgid "Author SEO"
+msgstr "Author SEO"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:52
+msgid "All analysis is disabled for this site."
+msgstr "All analysis is disabled for this site."

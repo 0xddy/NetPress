@@ -220,7 +220,7 @@ export function Header({ covered = false, onBack }: {
       ) : (
         <DocumentBar />
       )}
-      <div key="settings" class="npe-header__settings">
+      <div key="settings" class="npe-header__settings" inert={ui.publishPanel !== null}>
         {!app.overlayRoot && <SavedState />}
         {!app.overlayRoot && <PreviewDropdown />}
         {!app.overlayRoot && app.data.region?.versioned && !!app.data.region.parts?.length && <TemplatePartsControl />}

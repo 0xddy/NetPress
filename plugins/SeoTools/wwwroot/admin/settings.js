@@ -267,7 +267,8 @@ function sectionGroups(app, settings) {
   };
   const archive = (key, label) => [key, label, () => appearance(settings[key], {
     extra: [f.toggle(...flags[key]),
-      key === "author" && f.toggle("indexEmptyAuthorArchive", t("Show author archives without posts in search results"))],
+      key === "author" && f.toggle("indexEmptyAuthorArchive", t("Show author archives without posts in search results")),
+      key === "author" && app.ctx.user?.capabilities?.includes("users:edit") && row(action(t("Author SEO"), `${base}/authors`))],
   })];
   const dynamic = (items, key) => items.map(({ name, label }) => [`${key}:${name}`, label,
     () => {

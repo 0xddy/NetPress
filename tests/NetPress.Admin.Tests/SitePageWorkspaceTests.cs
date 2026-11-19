@@ -4,6 +4,8 @@ using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin.Endpoints;
+using NetPress.Admin.Services;
 using NetPress.Contents;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
@@ -191,5 +193,98 @@ public sealed class SitePageWorkspaceTests
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         using var document = JsonDocument.Parse(response.Body);
         return document.RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task 页面目录与普通页面列表共享插件批量操作()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(PageBulkPlugin)], Ct);
+        Content selected;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            await services.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Editor, [Capabilities.SiteThemes], Ct);
+            var store = services.GetRequiredService<IContentStore>();
+            var first = new ContentDraft("page") { Title = "Bulk A", Status = ContentStatus.Published, AuthorId = site.Admin.GetUserId() };
+            Assert.NotNull((await store.SaveAsync(first, Ct)).Content);
+            selected = Assert.IsType<Content>((await store.SaveAsync(first with { Title = "Bulk B" }, Ct)).Content);
+        }
+
+        const string pages = "/admin/site-editor/pages?q=Bulk&view=table&pageSize=1&page=2";
+        const string formId = "site-page-actions";
+        const string pluginAction = "bulk:page-bulk-preview";
+        const string dangerAction = "bulk:page-bulk-danger";
+        static string Button(string action) => $"button[data-page-bulk-action='{action}'][form='{formId}']";
+        var table = await site.GetAsync(pages, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, table.StatusCode);
+        using var directory = new HtmlParser().ParseDocument(table.Body);
+        Assert.NotNull(directory.QuerySelector($"[{Row(selected)}][data-page-can-edit=true] [data-site-select]"));
+        Assert.NotNull(directory.QuerySelector(Button(pluginAction) + "[hidden]:not([data-np-confirm])"));
+        Assert.NotNull(directory.QuerySelector(Button(dangerAction) + "[data-np-confirm]"));
+
+        var grid = await site.GetAsync(pages.Replace("view=table", "view=grid", StringComparison.Ordinal), site.Admin, Ct);
+        using var gridDocument = new HtmlParser().ParseDocument(grid.Body);
+        Assert.NotNull(gridDocument.QuerySelector(Button(pluginAction)));
+        var list = await site.GetAsync(pages.Replace("view=table", "view=list", StringComparison.Ordinal), site.Admin, Ct);
+        Assert.DoesNotContain("data-site-select", list.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(pluginAction, list.Body, StringComparison.Ordinal);
+        var ordinary = await site.GetAsync("/admin/content/page", site.Admin, Ct);
+        using var ordinaryDocument = new HtmlParser().ParseDocument(ordinary.Body);
+        Assert.NotNull(ordinaryDocument.QuerySelector($"option[value='{pluginAction}']"));
+
+        var result = await SubmitAsync(table, site.Admin, pluginAction);
+        Assert.Equal(StatusCodes.Status302Found, result.StatusCode);
+        Assert.Equal($"/admin/content/page?selected={selected.Id}", result.Headers.Location.ToString());
+        var expired = await SubmitAsync(table, site.Admin, pluginAction, includeToken: false);
+        CheckFallback(expired);
+        var editorTable = await site.GetAsync(pages, site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status200OK, editorTable.StatusCode);
+        Assert.DoesNotContain(pluginAction, editorTable.Body, StringComparison.Ordinal);
+        CheckFallback(await SubmitAsync(editorTable, site.Editor, pluginAction));
+
+        async Task<TestResponse> SubmitAsync(TestResponse response, ClaimsPrincipal user, string action, bool includeToken = true)
+        {
+            using var document = new HtmlParser().ParseDocument(response.Body);
+            var form = document.QuerySelector($"#{formId}");
+            Assert.NotNull(form);
+            var returnUrl = form.QuerySelector("[name=returnUrl]")?.GetAttribute("value");
+            Assert.NotNull(returnUrl);
+            Assert.Contains("page=2", returnUrl, StringComparison.Ordinal);
+            Assert.Contains("view=table", returnUrl, StringComparison.Ordinal);
+            KeyValuePair<string, string>[] fields = [new("type", "page"), new("returnUrl", returnUrl), new("action", action),
+                new("ids", selected.Id.ToString(CultureInfo.InvariantCulture))];
+            var cookie = response.Headers.SetCookie.Select(static value => value!.Split(';')[0]).First(static value => value.StartsWith("np_csrf=", StringComparison.Ordinal));
+            if (includeToken)
+            {
+                var token = form.QuerySelector("[name=__RequestVerificationToken]")?.GetAttribute("value");
+                Assert.NotNull(token);
+                fields = [.. fields, new("__RequestVerificationToken", token)];
+            }
+            return await site.FormAsync(AdminActionEndpoints.ContentPath, fields, user, new Dictionary<string, string> { ["Cookie"] = cookie }, Ct);
+        }
+
+        void CheckFallback(TestResponse response)
+        {
+            Assert.Equal(StatusCodes.Status302Found, response.StatusCode);
+            Assert.Equal(directory.QuerySelector($"#{formId} [name=returnUrl]")?.GetAttribute("value"), response.Headers.Location.ToString());
+            Assert.Contains(response.Headers.SetCookie, static value => value is not null
+                && value.StartsWith(AdminFlash.CookieName + "=", StringComparison.Ordinal)
+                && Uri.UnescapeDataString(value).Contains("\"tone\":\"error\"", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>为页面目录提供测试用的批量预览及危险动作。</summary>
+    public sealed class PageBulkPlugin : Plugin
+    {
+        /// <inheritdoc />
+        public override void Configure(IShellBuilder shell)
+        {
+            shell.Admin.Lists.For("page", list => list
+                .BulkAction("page-bulk-preview", "批量预览", static context => Task.FromResult(new AdminBulkResult(context.Ids.Count, 0)
+                {
+                    RedirectPath = $"/admin/content/page?selected={string.Join(',', context.Ids)}",
+                }), Capabilities.SiteSettings)
+                .BulkAction("page-bulk-danger", "危险动作", static _ => Task.FromResult(new AdminBulkResult(0, 1)), Capabilities.SiteSettings, danger: true));
+        }
     }
 }

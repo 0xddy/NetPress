@@ -2316,3 +2316,119 @@ msgstr "在术语描述中自然地加入焦点关键词。"
 #: plugins/SeoTools/wwwroot/editor/pre-publish.js:79
 msgid "Your SEO checks look good."
 msgstr "当前 SEO 检查结果良好。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:72
+msgid "Author pages"
+msgstr "作者目录分页"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:18
+msgid "Back to authors"
+msgstr "返回作者列表"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:19
+msgid "Back to your profile"
+msgstr "返回个人资料"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:77
+msgid "Choose an author"
+msgstr "选择作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:46
+msgid "Disable SEO analysis"
+msgstr "关闭 SEO 分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:48
+msgid "Disable inclusive language analysis"
+msgstr "关闭包容性语言分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:47
+msgid "Disable readability analysis"
+msgstr "关闭可读性分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:56
+msgid "Editor analysis"
+msgstr "编辑器分析"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Enter up to 10 absolute HTTP or HTTPS URLs, one per line."
+msgstr "最多可填写 10 个完整的 HTTP 或 HTTPS 网址，每行一个。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:86
+msgid "Exclude this author archive from search results"
+msgstr "将该作者归档从搜索结果中排除"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:103
+msgid "Leave the title and description blank to use the site’s author archive defaults."
+msgstr "留空时使用站点的作者归档标题和描述模板。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:70
+msgid "No authors found."
+msgstr "未找到作者。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:73
+msgid "Page {0} of {1}"
+msgstr "第 {0} 页，共 {1} 页"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:107
+msgid "Pronouns"
+msgstr "人称代词"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:105
+msgid "Public author profile"
+msgstr "公开作者资料"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:108
+msgid "Public profile URLs"
+msgstr "公开资料网址"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search"
+msgstr "搜索"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:66
+msgid "Search authors"
+msgstr "搜索作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:93
+msgid "Selected author"
+msgstr "所选作者"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:106
+msgid "These details can appear in structured data for the author archive and public articles."
+msgstr "这些资料可以出现在作者归档和公开文章的结构化数据中。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:57
+msgid "These preferences follow your account across devices and affect the editor and pre-publish checks. Analysis disabled for the site stays off."
+msgstr "同一账号在不同设备上使用这些偏好，影响编辑器和发布前检查。站点全局关闭的分析保持关闭。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:95
+msgid "View author archive"
+msgstr "查看作者归档"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:43
+msgid "The author search term is too long."
+msgstr "作者搜索词过长。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:86
+msgid "One or more author SEO settings are invalid."
+msgstr "有一项或多项作者 SEO 设置无效。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:92
+msgid "Enter valid absolute HTTP or HTTPS author profile URLs."
+msgstr "请输入有效的完整 HTTP 或 HTTPS 作者资料网址。"
+
+#: plugins/SeoTools/SeoAccountEndpoints.cs:104
+msgid "These SEO settings changed elsewhere. Reload the page and try again."
+msgstr "其他会话已修改这些 SEO 设置。请重新加载页面后再试。"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:271 plugins/SeoTools/wwwroot/editor/seo.js:427
+msgid "SEO analysis preferences"
+msgstr "SEO 分析偏好"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:275 plugins/SeoTools/wwwroot/admin/settings.js:271
+msgid "Author SEO"
+msgstr "作者 SEO"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:52
+msgid "All analysis is disabled for this site."
+msgstr "本站已关闭所有分析。"

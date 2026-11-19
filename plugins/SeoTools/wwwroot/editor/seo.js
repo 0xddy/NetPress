@@ -423,6 +423,8 @@ export default function mount(el, ctx) {
     updateText(readingEaseValue, readingEase === null ? "" : formatNumber.format(readingEase));
   });
   root.append(accordion(t("Insights"), stats));
+  root.append(node("p", { class: "np-help" },
+    node("a", { href: "/admin/seo/preferences", target: "_blank", rel: "noopener" }, t("SEO analysis preferences"))));
 
   function paintAssessment({ phase, result, error }) {
     const signature = result ? JSON.stringify(result) : null;

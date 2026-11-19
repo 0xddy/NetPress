@@ -28,6 +28,7 @@ internal static class SeoApi
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         var api = endpoints.MapGroup("").AddEndpointFilter(HandleProblemsAsync);
+        SeoAccountEndpoints.Map(api);
         api.MapGet("/bootstrap", BootstrapAsync);
         api.MapGet("/settings", static async (SeoStore store, CancellationToken cancellationToken) => Results.Json(await store.GetAsync(cancellationToken), SeoJson.Default.SeoSettings))
             .RequireCapability(SeoToolsPlugin.Manage);
@@ -362,7 +363,7 @@ internal static class SeoApi
         return await JsonSerializer.DeserializeAsync(http.Request.Body, type, http.RequestAborted) ?? throw new JsonException();
     }
 
-    private static IResult Error(HttpContext http, int statusCode, string detail)
+    internal static IResult Error(HttpContext http, int statusCode, string detail)
     {
         var localizer = http.RequestServices.GetRequiredService<IStringLocalizerFactory>().Create(SeoToolsPlugin.Id, "");
         return Results.Problem(statusCode: statusCode, detail: localizer[detail].Value);
