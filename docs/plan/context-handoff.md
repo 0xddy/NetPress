@@ -1,3 +1,11 @@
+# Total Cache 资源精简、浏览器缓存和压缩 · 2026-11-19
+
+- 本批在当前共享工作区开发和提交，源码为 `ecf4d037`，统一版本 `1.0.0-preview.0.808`，Total Cache 最低宿主为同版。精简、浏览器缓存和 gzip/Brotli 均可免费启用。按模板组合和其他资源交付项保留在[移植台账](total-cache-reference.html#asset-delivery)。
+- 独立 WordPress 7.1.3 / W3 Total Cache 2.11.0 Free 先核对后台保存、Auto 与 Manual 产物、HTML 和内联、排除、清理及版本标记，再比较 Caddy 下的 PHP 产物和加载原版规则的 Apache 静态夹具。参考站已恢复。主管承担资产变换、主题接线、整页失效、发布和门禁；独立任务负责原版和媒体/XML 接线、通用 HTTP 交付与 Kestrel 回归、双语后台及双节点实测。
+- 复用资产队列、具名输出存储和 ASP.NET Core 的验证器、范围及压缩流。自动选择已登记的本地 CSS 与经典 JS，手动按句柄选择。来源、配置和变换器参与版本，旧链接在源站作废。ES 模块保留原地址。浏览器期限独立于共享整页的期限。各保护条件在既有请求和输出边界判断。协议配置由插件维护。[宿主契约](../design/20-crosscutting.html#public-response-delivery)
+- 正式包在共享 PostgreSQL 和 Redis 的两节点上分中英文完成 162 次 HTTP 请求与 12 张 Chromium 截图。CSS 36,743 → 33,573 字节，经典 JS 118 → 38，实际导航内联脚本 10,285 → 7,418。桌面与窄屏菜单、脚本顺序、动态导入、相对字体和图片通过。B 首次直接复用 A 的派生结果；同包更新后旧链接 404，旧 ETag 对新资源返回 200。清理和配置变更后另一节点首读回源。还验证空 304、br HEAD、identity Range、无可接受编码的空 406、公开 XML 以及私密响应。
+- 干净检出构建与打包使用同一冻结源码。Release、Debug 均零编译警告，各 1,022 项通过、6 项条件跳过、0 失败。核验 45 个包及 23 个插件宿主约束。外置卷 `/Volumes/NetPress-TotalCache/total-cache-assets/` 保存 `reference/README.md`、`delivery/acceptance.json`、`delivery/verification.json`、安装包及配套宿主。正式浏览器和 HTTP 原始记录为 `live/run.yJQ5JY/` 与 `live/run.fRHomT/`。
+
 # 站点 SEO 六轮账号偏好、作者 SEO 与页面目录 · 2026-11-19
 
 - 用户优先要求修复英文桌面发布确认露边，以及跨设备分析偏好、作者 SEO 和站点编辑器页面批量入口。四项均已落地，Yoast AI 按本轮要求排除。功能和差异逐项记录在[移植台账](seo-tools-port.md#六轮账号偏好作者-seo-和站点编辑器批量入口)。
