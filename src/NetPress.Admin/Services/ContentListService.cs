@@ -291,7 +291,7 @@ public sealed class ContentListService(
 
         var readPrivate = owned.Contains(Capabilities.Content(group, Capabilities.ReadPrivate));
         var sitePages = query.Path == AdminPaths.SiteEditorPages;
-        var definition = lists.Find(type.Name);
+        var definition = await ActiveDefinitionAsync(type.Name, cancellationToken);
         var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
 
         // 基础查询：范围（自己的 / 全部）、搜索、作者、术语、插件筛选；状态与分页后面加
@@ -359,7 +359,7 @@ public sealed class ContentListService(
         var inTrash = current == ContentStatus.Trashed;
 
         // 排序与分页
-        var (order, fieldOrder, sortKey, descending) = ParseOrder(query.Order, definition, type);
+        var (order, fieldOrder, numberOrder, sortKey, descending) = ParseOrder(query.Order, definition, type);
         if (sitePages)
         {
             order = SitePagesOrder(query, order);
@@ -374,6 +374,7 @@ public sealed class ContentListService(
             PageSize = query.PageSize,
             Order = order,
             OrderByField = fieldOrder,
+            OrderByNumber = numberOrder,
         };
         var page = await contents.QueryAsync(pageQuery, cancellationToken);
 
@@ -572,9 +573,9 @@ public sealed class ContentListService(
             return null;
         }
 
-        var definition = lists.Find(type.Name);
+        var definition = await ActiveDefinitionAsync(type.Name, cancellationToken);
         var attached = taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type)).ToList();
-        var (_, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
+        var (_, _, _, sortKey, descending) = ParseOrder(query.Order, definition, type);
         var columns = BuildColumns(type, attached, definition, query, sortKey, descending);
         var expanded = await services.GetRequiredService<PostListMode>().ExpandedAsync(cancellationToken);
         var rows = await BuildRowsAsync(type, [content], columns, query, editOthers, owned.Contains(Capabilities.CommentsModerate), expanded, cancellationToken);
@@ -764,6 +765,21 @@ public sealed class ContentListService(
         };
     }
 
+    private async ValueTask<AdminListDefinition?> ActiveDefinitionAsync(string type, CancellationToken cancellationToken)
+    {
+        var definition = lists.Find(type);
+        if (definition is null || definition.Columns.All(static column => column.Available is null))
+            return definition;
+
+        var columns = new List<AdminListColumn>(definition.Columns.Count);
+        foreach (var column in definition.Columns)
+        {
+            if (column.Available is null || await column.Available(services, cancellationToken))
+                columns.Add(column);
+        }
+        return definition with { Columns = columns };
+    }
+
     private List<ContentListColumn> BuildColumns(ContentTypeDefinition type, List<TaxonomyDefinition> attached, AdminListDefinition? definition, ListQuery query, string? sortKey, bool descending)
     {
         var hidden = definition?.HiddenColumns ?? new HashSet<string>(StringComparer.Ordinal);
@@ -785,7 +801,8 @@ public sealed class ContentListService(
         {
             foreach (var column in definition.Columns.Where(c => !c.Hidden && !hidden.Contains(c.Id)).OrderBy(static c => c.Order))
             {
-                var key = column.Field is { } field && column.Sortable && type.Field(field)?.Indexed == true ? "field:" + field : null;
+                var key = column.NumberOrder is not null ? "computed:" + column.Id
+                    : column.Field is { } field && column.Sortable && type.Field(field)?.Indexed == true ? "field:" + field : null;
                 columns.Add(new ContentListColumn(column.Id, admin.Localize(column.PluginId, column.Label), column.Align, key, SortUrl(query, key, sortKey, descending), Sorted(key, sortKey, descending), column.Field is null ? ContentColumnKind.Computed : ContentColumnKind.Field, Column: column));
             }
         }
@@ -810,7 +827,7 @@ public sealed class ContentListService(
     public static (string Url, string? Sorted) TitleSort(ListQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var (_, _, sortKey, descending) = ParseOrder(query.Order, null, null);
+        var (_, _, _, sortKey, descending) = ParseOrder(query.Order, null, null);
         return (SortUrl(query, "title", sortKey, descending)!, Sorted("title", sortKey, descending));
     }
 
@@ -828,7 +845,7 @@ public sealed class ContentListService(
 
     private static string? Sorted(string? key, string? currentKey, bool descending) => key is not null && key == currentKey ? (descending ? "desc" : "asc") : null;
 
-    private static (ContentOrder Order, FieldOrder? FieldOrder, string? Key, bool Descending) ParseOrder(string? raw, AdminListDefinition? definition, ContentTypeDefinition? type)
+    private static (ContentOrder Order, FieldOrder? FieldOrder, ContentNumericOrder? NumberOrder, string? Key, bool Descending) ParseOrder(string? raw, AdminListDefinition? definition, ContentTypeDefinition? type)
     {
         var value = raw;
         var descending = true;
@@ -839,7 +856,7 @@ public sealed class ContentListService(
 
         if (string.IsNullOrEmpty(value))
         {
-            return (ContentOrder.PublishedDescending, null, "published", true);
+            return (ContentOrder.PublishedDescending, null, null, "published", true);
         }
 
         if (value.StartsWith('-'))
@@ -856,17 +873,26 @@ public sealed class ContentListService(
             var field = value["field:".Length..];
             if (type is not null && type.Field(field)?.Indexed != true)
             {
-                return (ContentOrder.PublishedDescending, null, "published", true);
+                return (ContentOrder.PublishedDescending, null, null, "published", true);
             }
 
-            return (ContentOrder.PublishedDescending, new FieldOrder(field, descending), value, descending);
+            return (ContentOrder.PublishedDescending, new FieldOrder(field, descending), null, value, descending);
+        }
+
+        if (value.StartsWith("computed:", StringComparison.Ordinal))
+        {
+            var id = value["computed:".Length..];
+            var column = definition?.Columns.FirstOrDefault(column => !column.Hidden && column.Id == id);
+            if (column?.NumberOrder is { } order && definition!.HiddenColumns.Contains(id) == false)
+                return (ContentOrder.PublishedDescending, null, order with { Descending = descending }, value, descending);
+            return (ContentOrder.PublishedDescending, null, null, "published", true);
         }
 
         return value switch
         {
-            "updated" => (ContentOrder.UpdatedDescending, null, "updated", true),
-            "title" => (descending ? ContentOrder.TitleDescending : ContentOrder.TitleAscending, null, "title", descending),
-            _ => (descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending, null, "published", descending),
+            "updated" => (ContentOrder.UpdatedDescending, null, null, "updated", true),
+            "title" => (descending ? ContentOrder.TitleDescending : ContentOrder.TitleAscending, null, null, "title", descending),
+            _ => (descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending, null, null, "published", descending),
         };
     }
 

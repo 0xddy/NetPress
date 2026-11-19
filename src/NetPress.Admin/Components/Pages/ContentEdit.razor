@@ -72,6 +72,13 @@
 
   @ClassicScreen(m)
 
+  @foreach (var panel in _classicPanels)
+  {
+    <div data-np-mount="module" data-np-module="@panel.Module" data-np-classic-panel hidden>
+      <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)panel.Context)</script>
+    </div>
+  }
+
   @if (m.Conflict is { } conflict)
   {
     var compareUrl = AdminPaths.ContentRevisions(_definition.Name, m.Existing!.Id) + "?compare=mine";
@@ -95,6 +102,7 @@
     private ContentTypeDefinition? _definition;
     private IReadOnlySet<string> _hiddenEditorFields = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ContentEditorPanel> _editorPanels = [];
+    private readonly List<(string Module, string Context)> _classicPanels = [];
     private string _editorContext = "{}";
     private string _editorData = "{}";
     private string? _siteEditorReturn;
@@ -203,6 +211,19 @@
         if (model.Input.Mode == ContentEditService.Modes.Blocks)
         {
             _editorData = await EditorDataAsync(model, cancellationToken);
+        }
+        else
+        {
+            var seen = new HashSet<(string Plugin, string Id)>();
+            foreach (var panel in _editorPanels)
+            {
+                var module = AdminModuleUrls.Resolve(panel.ClassicModule, panel.PluginId, Plugins);
+                if (module is null || !seen.Add((panel.PluginId, panel.Id)))
+                    continue;
+                var context = await ModuleContext.WriteAsync(Admin, HttpContext, Navigation.Uri,
+                    Admin.Localize(panel.PluginId, panel.Title), panel.PluginId, cancellationToken, panel.Data);
+                _classicPanels.Add((module, context));
+            }
         }
 
         _model = model;

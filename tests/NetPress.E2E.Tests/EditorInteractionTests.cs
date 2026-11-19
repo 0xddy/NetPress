@@ -1841,6 +1841,12 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await FetchBodyAsync(page, id))));
 
         var front = await session.Context.NewPageAsync();
+        // 嵌入断言检查本站生成的地址与样式，播放器响应用本地夹具。
+        await front.RouteAsync("https://player.vimeo.com/**", static route => route.FulfillAsync(new()
+        {
+            ContentType = "text/html",
+            Body = "<!doctype html><title>Vimeo fixture</title>",
+        }));
         await front.GotoAsync($"/_np/preview/{id}");
         await AssertHtmlMediaFrontAsync(front);
         await PublishAsync(page);

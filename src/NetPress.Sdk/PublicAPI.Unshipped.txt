@@ -4075,3 +4075,28 @@ NetPress.Media.PublicImageVariant.Quality.get -> int
 NetPress.Media.PublicImageVariant.Quality.init -> void
 NetPress.Media.PublicImageVariant.StoreKey.get -> string?
 NetPress.Media.PublicImageVariant.StoreKey.init -> void
+NetPress.Admin.AdminListBuilder.AddComputed(NetPress.Admin.AdminListColumn! column) -> NetPress.Admin.AdminListBuilder!
+NetPress.Admin.AdminListColumn.Available.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>?
+NetPress.Admin.AdminListColumn.Available.init -> void
+NetPress.Admin.AdminListColumn.NumberOrder.get -> NetPress.Contents.ContentNumericOrder?
+NetPress.Admin.AdminListColumn.NumberOrder.init -> void
+NetPress.Contents.ContentNumericOrder
+NetPress.Contents.ContentNumericOrder.<Clone>$() -> NetPress.Contents.ContentNumericOrder!
+NetPress.Contents.ContentNumericOrder.ContentNumericOrder(System.FormattableString! Projection, bool Descending, bool PublicOnly = false) -> void
+NetPress.Contents.ContentNumericOrder.Deconstruct(out System.FormattableString! Projection, out bool Descending, out bool PublicOnly) -> void
+NetPress.Contents.ContentNumericOrder.Descending.get -> bool
+NetPress.Contents.ContentNumericOrder.Descending.init -> void
+NetPress.Contents.ContentNumericOrder.Equals(NetPress.Contents.ContentNumericOrder? other) -> bool
+NetPress.Contents.ContentNumericOrder.Projection.get -> System.FormattableString!
+NetPress.Contents.ContentNumericOrder.Projection.init -> void
+NetPress.Contents.ContentNumericOrder.PublicOnly.get -> bool
+NetPress.Contents.ContentNumericOrder.PublicOnly.init -> void
+NetPress.Contents.ContentQuery.OrderByNumber.get -> NetPress.Contents.ContentNumericOrder?
+NetPress.Contents.ContentQuery.OrderByNumber.init -> void
+NetPress.Rendering.ContentEditorPanel.ClassicModule.get -> string?
+NetPress.Rendering.ContentEditorPanel.ClassicModule.init -> void
+override NetPress.Contents.ContentNumericOrder.Equals(object? obj) -> bool
+override NetPress.Contents.ContentNumericOrder.GetHashCode() -> int
+override NetPress.Contents.ContentNumericOrder.ToString() -> string!
+static NetPress.Contents.ContentNumericOrder.operator !=(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool
+static NetPress.Contents.ContentNumericOrder.operator ==(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool

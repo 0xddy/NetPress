@@ -91,7 +91,7 @@
 <h2 id="content-editor">content-editor</h2>
 <div class="tbl-wrap"><table>
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
-  <tr id="content-editor.panels"><td><code>content-editor.panels</code><br><code>ContentEditorHooks.Panels</code></td><td>异步过滤<br>值 <code>IReadOnlyList&lt;ContentEditorPanel&gt;</code><br>参数 <code>ContentTypeDefinition</code></td><td>给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。</td><td></td></tr>
+  <tr id="content-editor.panels"><td><code>content-editor.panels</code><br><code>ContentEditorHooks.Panels</code></td><td>异步过滤<br>值 <code>IReadOnlyList&lt;ContentEditorPanel&gt;</code><br>参数 <code>ContentTypeDefinition</code></td><td>给当前内容类型添加文档面板。字段仍由内容类型和常规保存管线管理。</td><td></td></tr>
 </table></div>
 
 <h2 id="feed">feed</h2>
@@ -120,7 +120,7 @@
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
   <tr id="media.deleted"><td><code>media.deleted</code><br><code>MediaHooks.Deleted</code></td><td>事件<br>参数 <code>MediaItem</code></td><td>删除后（文件已删）。相当于 WordPress 的 <code>delete_attachment</code>。</td><td><code>delete_attachment</code></td></tr>
   <tr id="media.edited"><td><code>media.edited</code><br><code>MediaHooks.Edited</code></td><td>事件<br>参数 <code>MediaItem</code></td><td>编辑图片或还原原图之后：原件已换、派生尺寸已重做（缓存与 CDN 该失效了）。</td><td></td></tr>
-  <tr id="media.updated"><td><code>media.updated</code><br><code>MediaHooks.Updated</code></td><td>事件<br>参数 <code>MediaUpdated</code></td><td>媒体资料或附件归属改变后，数据已经持久化时调用。</td><td></td></tr>
+  <tr id="media.updated"><td><code>media.updated</code><br><code>MediaHooks.Updated</code></td><td>事件<br>参数 <code>MediaUpdated</code></td><td>媒体资料、附件归属或文件表示改变后，数据已经持久化时调用。</td><td></td></tr>
   <tr id="media.uploaded"><td><code>media.uploaded</code><br><code>MediaHooks.Uploaded</code></td><td>事件<br>参数 <code>MediaUploaded</code></td><td>上传完成、已入库。相当于 WordPress 的 <code>add_attachment</code>。</td><td><code>add_attachment</code></td></tr>
   <tr id="media.uploading"><td><code>media.uploading</code><br><code>MediaHooks.Uploading</code></td><td>事件<br>参数 <code>MediaUploading</code></td><td>接收上传前，可否决。相当于 WordPress 的 <code>wp_handle_upload_prefilter</code>。</td><td><code>wp_handle_upload_prefilter</code></td></tr>
 </table></div>

@@ -283,7 +283,7 @@
       "namespace": "NetPress.Rendering",
       "field": "Panels",
       "assembly": "NetPress.Sdk",
-      "summary": "给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。",
+      "summary": "给当前内容类型添加文档面板。字段仍由内容类型和常规保存管线管理。",
       "wordPress": []
     },
     {
@@ -562,7 +562,7 @@
       "namespace": "NetPress.Media",
       "field": "Updated",
       "assembly": "NetPress.Sdk",
-      "summary": "媒体资料或附件归属改变后，数据已经持久化时调用。",
+      "summary": "媒体资料、附件归属或文件表示改变后，数据已经持久化时调用。",
       "wordPress": []
     },
     {

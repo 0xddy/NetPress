@@ -2513,15 +2513,15 @@ msgstr "Unlink author"
 msgid "Your social profiles"
 msgstr "Your social profiles"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:117
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
 msgid "Primary category"
 msgstr "Primary category"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:117
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
 msgid "Primary term in {0}"
 msgstr "Primary term in {0}"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:115
+#: plugins/SeoTools/wwwroot/editor/seo.js:115 plugins/SeoTools/wwwroot/editor/classic-primary.js:31
 msgid "No primary term"
 msgstr "No primary term"
 
@@ -2552,3 +2552,19 @@ msgstr "Enter a valid X username or profile URL."
 #: plugins/SeoTools/SeoStore.cs:26
 msgid "Select an existing user as the site representative."
 msgstr "Select an existing user as the site representative."
+
+#: plugins/SeoTools/SeoTransfer.cs:491 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The WordPress primary term ID is invalid."
+msgstr "The WordPress primary term ID is invalid."
+
+#: plugins/SeoTools/SeoTransfer.cs:496 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This primary term has no unambiguous definition in the WordPress export."
+msgstr "This primary term has no unambiguous definition in the WordPress export."
+
+#: plugins/SeoTools/SeoTransfer.cs:502 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This WordPress primary term is not assigned to the source item."
+msgstr "This WordPress primary term is not assigned to the source item."
+
+#: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The matching primary term is not assigned to the local content."
+msgstr "The matching primary term is not assigned to the local content."

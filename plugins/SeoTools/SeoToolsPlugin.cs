@@ -178,8 +178,24 @@ public sealed class SeoToolsPlugin : Plugin
             .Computed("seo-score", "SEO score", static cell => ScoreCellAsync(cell, readability: false))
             .Computed("seo-readability", "Readability score", static cell => ScoreCellAsync(cell, readability: true))
             .Computed("seo-images", "Image alt text issues", ImageCellAsync, hidden: true)
-            .Computed("seo-links-out", "Outgoing internal links", static cell => LinkCellAsync(cell, incoming: false), AdminAlign.End)
-            .Computed("seo-links-in", "Incoming internal links", static cell => LinkCellAsync(cell, incoming: true), AdminAlign.End)
+            .AddComputed(new AdminListColumn
+            {
+                Id = "seo-links-out",
+                Label = "Outgoing internal links",
+                Align = AdminAlign.End,
+                Available = LinkColumnsAvailableAsync,
+                NumberOrder = SeoLinkGraph.OutgoingOrder,
+                Render = static cell => LinkCellAsync(cell, incoming: false),
+            })
+            .AddComputed(new AdminListColumn
+            {
+                Id = "seo-links-in",
+                Label = "Incoming internal links",
+                Align = AdminAlign.End,
+                Available = LinkColumnsAvailableAsync,
+                NumberOrder = SeoLinkGraph.IncomingOrder,
+                Render = static cell => LinkCellAsync(cell, incoming: true),
+            })
             .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk);
         foreach (var level in SeoAssessmentStore.Levels)
         {
@@ -227,6 +243,9 @@ public sealed class SeoToolsPlugin : Plugin
         var count = await cell.Services.GetRequiredService<SeoLinkGraph>().ReadAsync(cell.Content, cell.CancellationToken);
         return (incoming ? count.Incoming : count.Outgoing)?.ToString(System.Globalization.CultureInfo.CurrentCulture);
     }
+
+    private static async ValueTask<bool> LinkColumnsAvailableAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        (await services.GetRequiredService<SeoStore>().GetAsync(cancellationToken)).Features.TextLinkCounter;
 
     private static async ValueTask ScoreSavedAsync(ContentSaved change, HookContext context)
     {
@@ -406,6 +425,7 @@ public sealed class SeoToolsPlugin : Plugin
             [.. (allowAdvanced ? SeoFields.All : SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)), .. primaryFields.Values])
         {
             Style = "editor/seo.css",
+            ClassicModule = primaryFields.Count > 0 ? "editor/classic-primary.js" : null,
             PrePublishModule = features.SeoAnalysis || features.Readability ? "editor/pre-publish.js" : null,
             Data = data,
             HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,

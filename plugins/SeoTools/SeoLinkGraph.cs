@@ -22,6 +22,20 @@ internal sealed class SeoLinkGraph(SeoLinkDbContext db, SeoLinkTargets targets, 
     IDistributedLock locks)
 {
     internal const string LockName = SeoToolsPlugin.Id + ":text-links";
+    internal static readonly ContentNumericOrder OutgoingOrder = new($"""
+        SELECT id AS content_id, version AS content_version, outgoing AS sort_value
+        FROM netpress_seo_tools_link_sources
+        """, Descending: true, PublicOnly: true);
+    internal static readonly ContentNumericOrder IncomingOrder = new($"""
+        SELECT source.id AS content_id, source.version AS content_version, 0 AS sort_value
+        FROM netpress_seo_tools_link_sources source
+        WHERE NOT EXISTS (SELECT 1 FROM netpress_seo_tools_link_edges edge WHERE edge.target_id = source.id)
+        UNION ALL
+        SELECT edge.target_id AS content_id, NULL AS content_version, SUM(edge.count) AS sort_value
+        FROM netpress_seo_tools_link_edges edge
+        WHERE edge.target_id IS NOT NULL
+        GROUP BY edge.target_id
+        """, Descending: true, PublicOnly: true);
     private readonly Dictionary<(long Id, int Version), SeoLinkCounts> _read = [];
 
     public async Task<SeoLinkCounts> ReadAsync(Content content, CancellationToken cancellationToken)

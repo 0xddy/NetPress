@@ -16,6 +16,7 @@ using NetPress.Modules.Seo;
 using NetPress.Modules.Sitemaps;
 using NetPress.Plugins.SeoTools;
 using NetPress.Routing;
+using NetPress.Testing;
 
 namespace NetPress.Contents.Tests;
 
@@ -188,6 +189,49 @@ public sealed class SeoToolsScenarioTests
         }
         Assert.DoesNotContain("public-guide", (await site.SendAsync("/post-sitemap.xml", Ct)).Body, StringComparison.Ordinal);
 
+        var selectedTerm = (await site.Terms.SaveAsync(new TermDraft("category") { Name = "Field notes", Slug = "field-notes" }, Ct)).Term!;
+        var unassignedTerm = (await site.Terms.SaveAsync(new TermDraft("category") { Name = "Elsewhere", Slug = "elsewhere" }, Ct)).Term!;
+        var assigned = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { ["category"] = [category.Id, selectedTerm.Id] };
+        await using (var scope = site.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var beforeMapping = (await store.GetAsync(post.Id, Ct))!;
+            _ = await store.SaveAsync(beforeMapping.ToDraft() with { Terms = assigned }, Ct);
+        }
+
+        // 源数字故意命中另一个本站术语。映射必须用分类法、源文章关联和别名。
+        var sourceId = category.Id;
+        var validDefinition = Definition("field-notes");
+        var full = PrimaryExport(validDefinition, "field-notes", sourceId);
+        var fullPreview = await PreviewAsync(full);
+        Assert.Equal(1, fullPreview.GetProperty("matchCount").GetInt32());
+        Assert.False((await ReadMappedContentAsync()).Fields.ContainsKey("seo_primary_category"));
+        _ = await site.Terms.SaveAsync(selectedTerm.ToDraft() with { Name = "Field notes revised" }, Ct);
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApplyAsync(full, fullPreview)).StatusCode);
+        var mapped = await ApplyAsync(full, await PreviewAsync(full));
+        Assert.Equal(1, ApiClient.Json(mapped).GetProperty("appliedCount").GetInt32());
+        var afterMapping = await ReadMappedContentAsync();
+        Assert.Equal(selectedTerm.Id, afterMapping.Fields["seo_primary_category"].GetInt64());
+        Assert.Equal(assigned["category"], afterMapping.Terms["category"]);
+
+        foreach (var (export, reason) in new[]
+        {
+            (PrimaryExport("", "field-notes", sourceId), "has no unambiguous definition"),
+            (PrimaryExport(validDefinition + Definition("elsewhere"), "field-notes", sourceId), "has no unambiguous definition"),
+            (PrimaryExport(validDefinition, "seo-guides", sourceId), "is not assigned to the source item"),
+            (PrimaryExport(Definition(unassignedTerm.Slug), unassignedTerm.Slug, sourceId), "is not assigned to the local content"),
+        })
+        {
+            var unresolved = await PreviewAsync(export);
+            Assert.Equal(0, unresolved.GetProperty("matchCount").GetInt32());
+            Assert.Contains(unresolved.GetProperty("examples").EnumerateArray(), entry => entry.GetProperty("message").GetString()!.Contains(reason, StringComparison.Ordinal));
+            Assert.Equal(0, ApiClient.Json(await ApplyAsync(export, unresolved)).GetProperty("appliedCount").GetInt32());
+        }
+        Assert.Equal(selectedTerm.Id, (await ReadMappedContentAsync()).Fields["seo_primary_category"].GetInt64());
+        var clear = PrimaryExport("", "", 0);
+        Assert.Equal(1, ApiClient.Json(await ApplyAsync(clear, await PreviewAsync(clear))).GetProperty("appliedCount").GetInt32());
+        Assert.False((await ReadMappedContentAsync()).Fields.ContainsKey("seo_primary_category"));
+
         Assert.True((await site.ReloadAsync(builtins, Ct)).Succeeded);
         var before = (await site.Content.GetAsync(post.Id, Ct))!;
         var ordinary = await site.Content.SaveAsync(before.ToDraft() with { Title = "Title while inactive", Fields = new Dictionary<string, JsonElement>() }, Ct);
@@ -199,6 +243,32 @@ public sealed class SeoToolsScenarioTests
         Assert.Equal("Title while inactive", after.Title);
         var index = await site.SendAsync(ContentPreview.Path(post.Id), users.Admin, Ct);
         Assert.DoesNotContain("A bulk title", index.Body, StringComparison.Ordinal);
+
+        string Definition(string slug) => FormattableString.Invariant($"<wp:category><wp:term_id>{sourceId}</wp:term_id><wp:category_nicename>{slug}</wp:category_nicename></wp:category>");
+
+        static string PrimaryExport(string definitions, string slug, long id) => FormattableString.Invariant($"""
+            <rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/"><channel>
+            <wp:wxr_version>1.2</wp:wxr_version>{definitions}
+            <item><title>Guide</title><wp:post_type>post</wp:post_type><wp:post_name>public-guide</wp:post_name>
+            <category domain="category" nicename="{slug}">{slug}</category>
+            <wp:postmeta><wp:meta_key>_yoast_wpseo_primary_category</wp:meta_key><wp:meta_value>{id}</wp:meta_value></wp:postmeta></item></channel></rss>
+            """);
+
+        async Task<JsonElement> PreviewAsync(string export)
+        {
+            var result = await ApiClient.SendAsync(site, "POST", Api + "/import/preview", new { format = "wxr", content = export }, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, result.StatusCode);
+            return ApiClient.Json(result);
+        }
+
+        Task<TestResponse> ApplyAsync(string export, JsonElement previous) =>
+            ApiClient.SendAsync(site, "POST", Api + "/import", new { format = "wxr", content = export, token = previous.GetProperty("token").GetString() }, users.Admin, cancellationToken: Ct);
+
+        async Task<Content> ReadMappedContentAsync()
+        {
+            await using var scope = site.CreateScope();
+            return (await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(post.Id, Ct))!;
+        }
     }
 
     [Theory]

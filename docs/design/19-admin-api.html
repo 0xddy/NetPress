@@ -40,6 +40,8 @@
     .DefaultSort("starts_at", descending: true));</code></pre>
 <p><strong>阶段 6 第 2 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：<code>shell.Admin.Lists</code> 按上面的样子落地（<code>Column / Computed / ComputedWith&lt;TService&gt; / Filter / Filter&lt;TService&gt; / BulkAction / DefaultSort / HideColumn</code>，计算列不能与 <code>Column</code> 同名——公开 API 分析器不许带可选参数的同名重载；多个插件对同一类型的声明按登记顺序合并）。列表页是静态渲染的：地址就是状态，筛选是 GET 表单，行操作与批量操作提交到 <code>POST /admin/_actions/{content|terms|comments|users}</code>，服务端逐条授权、写闪存 cookie、302 回原地址。各状态计数走 <code>IContentStore.CountByStatusAsync</code> 与 <code>GET /api/v1/content/{type}/counts</code>。表格 / 网格切换与保存的视图没有做。</p>
 
+<p><code>AdminListBuilder.AddComputed</code> 可为计算列声明 <code>Available</code> 和 <code>NumberOrder</code>。站点可用性决定表头、行、显示选项及排序是否提供。数字排序在既有权限和筛选之后、数据库分页之前应用，可从插件自己的表读取唯一的内容 ID、可选版本和整数值。未知值排在末尾，同分按发布时间与 ID 倒序。查询走主库且绕过结果缓存，排序参数只选择已登记且可用的列。</p>
+
 <h3>编辑页</h3>
 <p>术语管理页依次应用 <code>TermHooks.AdminFields</code> 和 <code>TermHooks.AdminPanels</code>。分类法管理授权通过后，已有术语的面板可以按顺序认领允许显示的声明字段，重复认领以首个面板为准。宿主提供 <code>data-np-term-editor</code> 模块挂载点、带 <code>data</code> 的标准后台上下文，以及旁边标记为 <code>data-np-term-panel-fields</code> 的原生字段组。模块加载失败时可继续填写并提交。宿主统一执行防伪、权限、字段校验和并发检查。</p>
 <p><code>TermHooks.AdminColumns</code> 在术语分页后接收当前页快照，可追加按插件标识区分、支持屏幕选项隐藏的纯文本列。过滤器共享请求的取消令牌。初始面板和列集合为空，未登记扩展时沿用标准术语页面。</p>

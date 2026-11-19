@@ -23,6 +23,7 @@ internal sealed class SeoTransfer(
     IContentStore contents,
     IContentTypeRegistry types,
     ITaxonomyRegistry taxonomies,
+    ITermStore terms,
     IContentAuthorizer authorizer,
     ICapabilityChecker capabilities,
     ICurrentUser currentUser,
@@ -30,6 +31,7 @@ internal sealed class SeoTransfer(
 {
     private const string NativeFormat = "netpress-seo-settings";
     private const string MetaPrefix = "_yoast_wpseo_";
+    private const string PrimaryPrefix = "primary_";
     private const int SourceLimit = 4 * 1024 * 1024;
     private const int MaxExamples = 20;
 
@@ -369,7 +371,8 @@ internal sealed class SeoTransfer(
     private async Task<List<ContentChange>> PlanContentAsync(string input, SeoSettings settings, TransferReport report,
         IncrementalHash fingerprint, CancellationToken ct)
     {
-        var rows = ReadWxr(input);
+        var source = ReadWxr(input);
+        var rows = source.Items;
         var duplicates = rows.GroupBy(static row => (row.Type, row.Slug)).Where(static group => group.Skip(1).Any())
             .Select(static group => group.Key).ToHashSet();
         var canEditAdvanced = !settings.RestrictAdvanced || await capabilities.HasAsync(currentUser.Principal, SeoToolsPlugin.Advanced, ct);
@@ -416,8 +419,32 @@ internal sealed class SeoTransfer(
             var unsupported = false;
             var supported = false;
             var invalid = false;
+            var hasMappingWarning = false;
+            Dictionary<string, string>? primaryFields = null;
             foreach (var (key, value) in row.Metadata)
             {
+                if (key.StartsWith(PrimaryPrefix, StringComparison.Ordinal))
+                {
+                    primaryFields ??= SeoPrimaryTerms.FieldsFor(definition, taxonomies);
+                    var taxonomy = key[PrimaryPrefix.Length..];
+                    if (!primaryFields.TryGetValue(taxonomy, out var name) || definition.Field(name) is null)
+                    {
+                        unsupported = true;
+                        continue;
+                    }
+                    if (await MapPrimaryAsync(source.Terms, row, current, taxonomy, value, report, fingerprint, ct) is not { } mapped)
+                    {
+                        unsupported = true;
+                        hasMappingWarning = true;
+                        continue;
+                    }
+                    supported = true;
+                    var hasValue = current.Fields.TryGetValue(name, out var prior);
+                    if (mapped.ValueKind == JsonValueKind.Null ? hasValue : !hasValue || !JsonElement.DeepEquals(prior, mapped))
+                        fields[name] = mapped;
+                    continue;
+                }
+
                 if (!MetaFields.TryGetValue(key, out var target) || definition.Field(target) is not { } field
                     || !canEditAdvanced && SeoFields.Advanced.Contains(target, StringComparer.Ordinal))
                 {
@@ -436,7 +463,8 @@ internal sealed class SeoTransfer(
             if (invalid || !supported)
             {
                 AddFingerprint(fingerprint, invalid ? "invalid" : "unsupported");
-                report.Skip(title, invalid ? "This item has an invalid Yoast metadata value." : "No supported or editable Yoast metadata was found.");
+                report.Skip(title, invalid ? "This item has an invalid Yoast metadata value."
+                    : hasMappingWarning ? null : "No supported or editable Yoast metadata was found.");
                 continue;
             }
 
@@ -457,6 +485,43 @@ internal sealed class SeoTransfer(
             plan.Add(new ContentChange(current.Id, current.Uid, current.Version, current.Type, current.Slug, title, fields));
         }
         return plan;
+    }
+
+    private async Task<JsonElement?> MapPrimaryAsync(Dictionary<(string Taxonomy, long Id), string?> definitions,
+        SourceItem item, Content current, string taxonomy, string value, TransferReport report, IncrementalHash fingerprint, CancellationToken ct)
+    {
+        var raw = value.Trim();
+        if (raw.Length == 0 || raw == "0")
+            return JsonSerializer.SerializeToElement(null, SeoTransferJson.Default.String);
+        if (!long.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        {
+            report.Warn(item.Title, "The WordPress primary term ID is invalid.");
+            return null;
+        }
+        if (definitions.GetValueOrDefault((taxonomy, id)) is not { } sourceSlug)
+        {
+            report.Warn(item.Title, "This primary term has no unambiguous definition in the WordPress export.");
+            return null;
+        }
+        var decoded = DecodeTermSlug(sourceSlug);
+        if (!item.Terms.Contains((taxonomy, decoded)))
+        {
+            report.Warn(item.Title, "This WordPress primary term is not assigned to the source item.");
+            return null;
+        }
+
+        var term = await terms.FindAsync(taxonomy, sourceSlug, ct);
+        if (term?.Slug != sourceSlug)
+            term = decoded != sourceSlug ? await terms.FindAsync(taxonomy, decoded, ct) : null;
+        if (term is null || term.Taxonomy != taxonomy || term.Slug != sourceSlug && term.Slug != decoded
+            || !current.Terms.TryGetValue(taxonomy, out var assigned) || !assigned.Contains(term.Id))
+        {
+            report.Warn(item.Title, "The matching primary term is not assigned to the local content.");
+            return null;
+        }
+        AddFingerprint(fingerprint, term.Uid.ToString("D", CultureInfo.InvariantCulture));
+        AddFingerprint(fingerprint, term.Version.ToString(CultureInfo.InvariantCulture));
+        return JsonSerializer.SerializeToElement(term.Id, SeoTransferJson.Default.Int64);
     }
 
     private bool TryConvert(FieldDefinition field, string value, out JsonElement result)
@@ -524,7 +589,12 @@ internal sealed class SeoTransfer(
 
             var fields = new Dictionary<string, JsonElement>(current.Fields, StringComparer.Ordinal);
             foreach (var (key, value) in item.Fields)
-                fields[key] = value;
+            {
+                if (value.ValueKind == JsonValueKind.Null)
+                    fields.Remove(key);
+                else
+                    fields[key] = value;
+            }
             var draft = current.ToDraft() with
             {
                 Fields = fields,
@@ -559,7 +629,7 @@ internal sealed class SeoTransfer(
         }
     }
 
-    private static List<SourceItem> ReadWxr(string input)
+    private static WxrSource ReadWxr(string input)
     {
         try
         {
@@ -584,6 +654,7 @@ internal sealed class SeoTransfer(
                 throw new InvalidDataException("Use a WordPress WXR export with a supported WordPress namespace.");
             }
 
+            var terms = ReadWxrTerms(channel, ns);
             var result = new List<SourceItem>();
             foreach (var item in channel.Elements("item"))
             {
@@ -598,17 +669,48 @@ internal sealed class SeoTransfer(
                 {
                     var key = meta.Element(ns + "meta_key")?.Value;
                     if (key is not null && key.StartsWith(MetaPrefix, StringComparison.Ordinal) && meta.Element(ns + "meta_value") is { } value)
-                        metadata.TryAdd(key[MetaPrefix.Length..], value.Value);
+                    {
+                        var name = key[MetaPrefix.Length..];
+                        if (!metadata.TryAdd(name, value.Value) && name.StartsWith(PrimaryPrefix, StringComparison.Ordinal) && metadata[name] != value.Value)
+                            metadata[name] = "?";
+                    }
                 }
-                result.Add(new SourceItem(type, slug, title, metadata));
+                var assigned = item.Elements("category")
+                    .Select(static category => (Taxonomy: (string?)category.Attribute("domain") ?? "", Slug: DecodeTermSlug((string?)category.Attribute("nicename") ?? "")))
+                    .Where(static term => term.Taxonomy.Length > 0 && term.Slug.Length > 0).ToHashSet();
+                result.Add(new SourceItem(type, slug, title, metadata, assigned));
             }
-            return result;
+            return new WxrSource(result, terms);
         }
         catch (XmlException error)
         {
             throw new InvalidDataException("The WordPress WXR export is invalid.", error);
         }
     }
+
+    private static Dictionary<(string Taxonomy, long Id), string?> ReadWxrTerms(XElement channel, XNamespace ns)
+    {
+        var terms = new Dictionary<(string Taxonomy, long Id), string?>();
+        foreach (var entry in channel.Elements())
+        {
+            var (taxonomy, slug) = entry.Name == ns + "category" ? ("category", entry.Element(ns + "category_nicename")?.Value.Trim())
+                : entry.Name == ns + "term" ? (entry.Element(ns + "term_taxonomy")?.Value.Trim(), entry.Element(ns + "term_slug")?.Value.Trim())
+                : (null, null);
+            if (string.IsNullOrEmpty(taxonomy) || string.IsNullOrEmpty(slug)
+                || !long.TryParse(entry.Element(ns + "term_id")?.Value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+            {
+                continue;
+            }
+            var key = (taxonomy, id);
+            if (!terms.TryAdd(key, slug) && (terms[key] is not { } prior || DecodeTermSlug(prior) != DecodeTermSlug(slug)))
+            {
+                terms[key] = null;
+            }
+        }
+        return terms;
+    }
+
+    private static string DecodeTermSlug(string slug) => Uri.UnescapeDataString(slug.Trim()).Normalize(NormalizationForm.FormC);
 
     private static bool? ParseFlag(string value) => value.ToLowerInvariant() switch
     {
@@ -637,7 +739,9 @@ internal sealed class SeoTransfer(
         digest.AppendData([0]);
     }
 
-    private sealed record SourceItem(string Type, string Slug, string Title, Dictionary<string, string> Metadata);
+    private sealed record WxrSource(List<SourceItem> Items, Dictionary<(string Taxonomy, long Id), string?> Terms);
+    private sealed record SourceItem(string Type, string Slug, string Title, Dictionary<string, string> Metadata,
+        HashSet<(string Taxonomy, string Slug)> Terms);
 
     private sealed record ContentChange(long Id, Guid Uid, int Version, string Type, string Slug, string Title, Dictionary<string, JsonElement> Fields);
 
@@ -657,10 +761,11 @@ internal sealed class SeoTransfer(
                 Examples.Add((title, message));
         }
 
-        public void Skip(string title, string message, int count = 1)
+        public void Skip(string title, string? message, int count = 1)
         {
             _skipped += count;
-            Problem(title, message);
+            if (message is not null)
+                Problem(title, message);
         }
 
         public void Fail(string title, string message)
@@ -668,6 +773,8 @@ internal sealed class SeoTransfer(
             _failed++;
             Problem(title, message);
         }
+
+        public void Warn(string title, string message) => Problem(title, message);
 
         private void Problem(string title, string message)
         {
@@ -788,4 +895,5 @@ internal sealed class SeoTransferConflictException(string message) : Exception(m
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(long))]
 internal sealed partial class SeoTransferJson : JsonSerializerContext;

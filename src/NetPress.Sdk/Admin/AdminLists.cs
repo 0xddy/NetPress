@@ -50,6 +50,12 @@ public sealed record AdminListColumn
     /// <summary>计算列的渲染：返回纯文字（页面会转义）；<see langword="null"/> 显示「—」。</summary>
     public Func<AdminCellContext, ValueTask<string?>>? Render { get; init; }
 
+    /// <summary>可选的站点可用性判断。为假时列表、排序和显示选项均不提供这列。</summary>
+    public Func<IServiceProvider, CancellationToken, ValueTask<bool>>? Available { get; init; }
+
+    /// <summary>可选的数据库数字排序。用户由此列的表头选择方向。</summary>
+    public ContentNumericOrder? NumberOrder { get; init; }
+
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 }
@@ -187,6 +193,20 @@ public sealed class AdminListBuilder
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentNullException.ThrowIfNull(render);
         _columns.Add(new AdminListColumn { Id = id, Label = label, Render = render, Align = align, Hidden = hidden, Order = order, PluginId = PluginId });
+        return this;
+    }
+
+    /// <summary>登记计算列，可按站点设置决定是否提供，并使用已有的关系数据排序。</summary>
+    /// <param name="column">列定义，须提供渲染委托。</param>
+    /// <returns>构建器。</returns>
+    public AdminListBuilder AddComputed(AdminListColumn column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentException.ThrowIfNullOrWhiteSpace(column.Id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(column.Label);
+        if (column.Field is not null || column.Render is null)
+            throw new ArgumentException("计算列需要渲染委托，且不能绑定内容字段。", nameof(column));
+        _columns.Add(column with { PluginId = PluginId });
         return this;
     }
 

@@ -2513,15 +2513,15 @@ msgstr "解除作者绑定"
 msgid "Your social profiles"
 msgstr "我的社交资料"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:117
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
 msgid "Primary category"
 msgstr "主分类"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:117
+#: plugins/SeoTools/wwwroot/editor/seo.js:117 plugins/SeoTools/wwwroot/editor/classic-primary.js:30
 msgid "Primary term in {0}"
 msgstr "{0}的主术语"
 
-#: plugins/SeoTools/wwwroot/editor/seo.js:115
+#: plugins/SeoTools/wwwroot/editor/seo.js:115 plugins/SeoTools/wwwroot/editor/classic-primary.js:31
 msgid "No primary term"
 msgstr "自动使用默认术语"
 
@@ -2552,3 +2552,19 @@ msgstr "请输入有效的 X 用户名或资料网址。"
 #: plugins/SeoTools/SeoStore.cs:26
 msgid "Select an existing user as the site representative."
 msgstr "请选择本站已有的用户作为站点代表。"
+
+#: plugins/SeoTools/SeoTransfer.cs:491 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The WordPress primary term ID is invalid."
+msgstr "WordPress 主术语 ID 无效。"
+
+#: plugins/SeoTools/SeoTransfer.cs:496 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This primary term has no unambiguous definition in the WordPress export."
+msgstr "WordPress 导出中缺少明确的主术语定义。"
+
+#: plugins/SeoTools/SeoTransfer.cs:502 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "This WordPress primary term is not assigned to the source item."
+msgstr "来源文章未关联这个 WordPress 主术语。"
+
+#: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
+msgid "The matching primary term is not assigned to the local content."
+msgstr "本地内容未关联匹配的主术语。"

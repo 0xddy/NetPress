@@ -537,7 +537,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
-        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null || _db.RequiresPrimaryRead;
+        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || query.OrderByNumber is not null || visitor is not null || _db.RequiresPrimaryRead;
         var publicQuery = query.Statuses is [ContentStatus.Published] && query.Types.Count > 0
             && query.Types.All(type => _types.Find(type)?.IsPublic == true);
         var replica = publicQuery ? Replica : null;
@@ -904,6 +904,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         {
             return (null, page, size, total);
         }
+
+        if (query.OrderByNumber is { } numberOrder)
+            return (OrderByNumber(database, rows, numberOrder).Skip((int)skip).Take(size), page, size, total);
 
         IOrderedQueryable<IContentRow> ordered;
         if (query.OrderByField is { } fieldOrder)

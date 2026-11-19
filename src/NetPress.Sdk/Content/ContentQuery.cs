@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using NetPress.Routing;
 
 namespace NetPress.Contents;
@@ -63,6 +64,12 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Field">字段名。</param>
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
+
+/// <summary>按插件已有关系数据中的整数排序。缺失值排在末尾，同值按发布时间与 ID 倒序。</summary>
+/// <param name="Projection">插件代码提供的可组合 SELECT。返回唯一的 <c>content_id</c>、可空的 <c>content_version</c> 和整数 <c>sort_value</c>。SQL 标识符来自插件，值使用参数。</param>
+/// <param name="Descending">数值是否倒序。</param>
+/// <param name="PublicOnly">是否只为已发布且无密码的内容采用排序值。</param>
+public sealed record ContentNumericOrder(FormattableString Projection, bool Descending, bool PublicOnly = false);
 
 /// <summary>按插件文档的版本化索引标记筛选内容。文档键为内容 ID，索引格式为「内容版本:标记:其他标记:」。</summary>
 /// <param name="PluginId">文档所属的插件。</param>
@@ -221,6 +228,10 @@ public sealed record ContentQuery
 
     /// <summary>按字段排序；给出时优先于 <see cref="Order"/>（<see cref="Order"/> 作为次序）。</summary>
     public FieldOrder? OrderByField { get; init; }
+
+    /// <summary>在数据库分页前从插件关系数据取得排序值。版本列非空时须匹配当前版本。此排序绕过缓存和读副本，只能由可信代码指定。</summary>
+    [JsonIgnore]
+    public ContentNumericOrder? OrderByNumber { get; init; }
 
     /// <summary>术语过滤（全部满足）。</summary>
     public IReadOnlyList<TermFilter> TermFilters { get; init; } = [];
