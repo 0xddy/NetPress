@@ -18,6 +18,7 @@ using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Transfer;
 using NetPress.Users;
 using NuGet.Versioning;
 
@@ -77,6 +78,7 @@ public sealed class SeoToolsPlugin : Plugin
             shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
 
         shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
+        shell.Hooks.FilterAsync(WxrHooks.ContentFields, SeoTransfer.ImportSiteFieldsAsync, id: "wxr-private-fields");
         shell.Hooks.FilterAsync(ContentHooks.Normalize, SeoPrimaryTerms.NormalizeAsync, id: "primary-terms");
         shell.Hooks.Filter(PermalinkHooks.PrimaryTerm.For("category"), static (current, content) =>
             SeoPrimaryTerms.Choose(content, "category", current), id: "primary-permalink-term");
@@ -519,7 +521,7 @@ public sealed class SeoToolsPlugin : Plugin
         return !string.Equals(next, previous, StringComparison.Ordinal);
     }
 
-    private static async ValueTask<bool> CanEditAdvancedAsync(HookContext context, SeoSettings settings)
+    internal static async ValueTask<bool> CanEditAdvancedAsync(HookContext context, SeoSettings settings)
     {
         var principal = context.Services.GetRequiredService<ICurrentUser>().Principal;
         return !settings.RestrictAdvanced || await context.Services.GetRequiredService<ICapabilityChecker>().HasAsync(principal, Advanced, context.CancellationToken);

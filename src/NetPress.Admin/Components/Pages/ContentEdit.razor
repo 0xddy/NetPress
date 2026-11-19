@@ -8,6 +8,7 @@
 @page "/admin/content/{Type}/{Id:long}"
 @inherits AdminPage
 @using System.Globalization
+@using NetPress.Contents.Fields
 @using NetPress.Contents.Taxonomies
 @using NetPress.Rendering
 @inject IContentTypeRegistry Types
@@ -474,7 +475,7 @@
           @if (_definition.Fields.Count > 0)
           {
             <NpPostbox Id="postcustom" hidden="@IsHidden("postcustom")" Title="@T["AuditWriter.Field"].Value">
-              <FieldPanel PluginId="@_definition.PluginId" Fields="VisibleFields(_definition.Fields)" Values="input.Fields" Errors="m.FieldErrors" Disabled="@locked" />
+              @ClassicFields(m)
               @HiddenBooleanFields(_definition.Fields, input.Fields)
             </NpPostbox>
           }
@@ -842,10 +843,52 @@
       </text>
     };
 
-    private IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> VisibleFields(IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> fields) =>
+    private RenderFragment ClassicFields(ContentEditModel model) => __builder =>
+    {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var panel in _editorPanels)
+        {
+            if (string.IsNullOrWhiteSpace(panel.PluginId))
+                continue;
+
+            foreach (var name in panel.Fields)
+                owners.TryAdd(name, panel.PluginId);
+        }
+
+        var groups = new List<(string PluginId, List<FieldDefinition> Fields)>();
+        foreach (var field in VisibleFields(model.Type.Fields))
+        {
+            var pluginId = owners.GetValueOrDefault(field.Name, model.Type.PluginId);
+            if (groups.Count == 0 || !string.Equals(groups[^1].PluginId, pluginId, StringComparison.Ordinal))
+                groups.Add((pluginId, []));
+
+            groups[^1].Fields.Add(field);
+        }
+
+        if (groups.Count == 1)
+        {
+            @ClassicFieldGroup(model, groups[0].PluginId, groups[0].Fields)
+        }
+        else if (groups.Count > 1)
+        {
+            <NpFields>
+              @foreach (var (pluginId, fields) in groups)
+              {
+                @ClassicFieldGroup(model, pluginId, fields)
+              }
+            </NpFields>
+        }
+    };
+
+    private RenderFragment ClassicFieldGroup(ContentEditModel model, string pluginId, IReadOnlyList<FieldDefinition> fields) => __builder =>
+    {
+        <FieldPanel PluginId="@pluginId" Fields="fields" Values="model.Input.Fields" Errors="model.FieldErrors" Disabled="@model.InTrash" />
+    };
+
+    private IReadOnlyList<FieldDefinition> VisibleFields(IReadOnlyList<FieldDefinition> fields) =>
         _hiddenEditorFields.Count == 0 ? fields : [.. fields.Where(field => !_hiddenEditorFields.Contains(field.Name))];
 
-    private RenderFragment HiddenBooleanFields(IReadOnlyList<NetPress.Contents.Fields.FieldDefinition> fields,
+    private RenderFragment HiddenBooleanFields(IReadOnlyList<FieldDefinition> fields,
         IReadOnlyDictionary<string, System.Text.Json.JsonElement> values) => __builder =>
     {
         @foreach (var field in fields.Where(field => _hiddenEditorFields.Contains(field.Name) && field.Type == NetPress.Contents.Fields.FieldTypes.Boolean))

@@ -4100,3 +4100,11 @@ override NetPress.Contents.ContentNumericOrder.GetHashCode() -> int
 override NetPress.Contents.ContentNumericOrder.ToString() -> string!
 static NetPress.Contents.ContentNumericOrder.operator !=(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool
 static NetPress.Contents.ContentNumericOrder.operator ==(NetPress.Contents.ContentNumericOrder? left, NetPress.Contents.ContentNumericOrder? right) -> bool
+NetPress.Transfer.WxrContentFieldsContext
+NetPress.Transfer.WxrContentFieldsContext.MapAssignedTermId.get -> System.Func<string!, long, long?>!
+NetPress.Transfer.WxrContentFieldsContext.Metadata.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+NetPress.Transfer.WxrContentFieldsContext.ReportProblem.get -> System.Action<string!>!
+NetPress.Transfer.WxrContentFieldsContext.Type.get -> NetPress.Contents.ContentTypeDefinition!
+NetPress.Transfer.WxrContentFieldsContext.WxrContentFieldsContext(NetPress.Contents.ContentTypeDefinition! type, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>! metadata, System.Func<string!, long, long?>! mapAssignedTermId, System.Action<string!>! reportProblem) -> void
+NetPress.Transfer.WxrHooks
+static readonly NetPress.Transfer.WxrHooks.ContentFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!, NetPress.Transfer.WxrContentFieldsContext!>!

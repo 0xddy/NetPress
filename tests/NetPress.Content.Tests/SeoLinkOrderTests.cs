@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AngleSharp.Html.Dom;
+using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
@@ -57,9 +58,13 @@ public sealed class SeoLinkOrderTests
             AssertRows(ascending, zero, sameDate);
             AssertCells(ascending, Out, ["0", "2"]);
             AssertOptions(ascending, visible: true);
+            Assert.StartsWith("Published", ascending.QuerySelector(".np-views a[href*='status=published']")!.TextContent);
+            Assert.StartsWith("Draft", ascending.QuerySelector(".np-views a[href*='status=draft']")!.TextContent);
             var head = Assert.Single(ascending.QuerySelectorAll($"thead th[data-np-col='{Out}']"));
             Assert.Equal("ascending", head.GetAttribute("aria-sort"));
-            var toggle = new Uri(new Uri(SiteUrl), head.QuerySelector("a")!.GetAttribute("href")!);
+            var href = head.QuerySelector("a")!.GetAttribute("href");
+            Assert.Equal(href, CompactSort(ascending, Out)!.GetAttribute("href"));
+            var toggle = new Uri(new Uri(SiteUrl), href!);
             var toggled = QueryHelpers.ParseQuery(toggle.Query);
             Assert.Equal("-computed:" + Out, toggled["order"].ToString());
             Assert.Equal("SortSample", toggled["q"].ToString());
@@ -77,7 +82,11 @@ public sealed class SeoLinkOrderTests
         {
             AssertRows(page, ten, sameDate);
             AssertCells(page, Out, ["10", "2"]);
-            Assert.Equal("descending", page.QuerySelector($"th[data-np-col='{Out}']")?.GetAttribute("aria-sort"));
+            var head = page.QuerySelector($"thead th[data-np-col='{Out}']")!;
+            Assert.Equal("descending", head.GetAttribute("aria-sort"));
+            var href = CompactSort(page, Out)!.GetAttribute("href");
+            Assert.Equal(head.QuerySelector("a")!.GetAttribute("href"), href);
+            Assert.Equal("computed:" + Out, QueryHelpers.ParseQuery(new Uri(new Uri(SiteUrl), href!).Query)["order"].ToString());
         }
         using (var page = await ListAsync(Out, descending: true, page: 3))
             AssertRows(page, zero, draft);
@@ -97,6 +106,11 @@ public sealed class SeoLinkOrderTests
             AssertRows(page, ten);
         using (var page = await ReadListAsync(QueryHelpers.AddQueryString(BaseList, "order", "title")))
             AssertRows(page, draft, earlier);
+        using (var screen = await ReadListAsync(BaseList, ApiClient.Headers(("Cookie", "np_screen_content_post=hide=" + Out))))
+        {
+            Assert.True(CompactSort(screen, Out)!.HasAttribute("hidden"));
+            Assert.False(CompactSort(screen, In)!.HasAttribute("hidden"));
+        }
 
         Assert.True(capture.SawSources, "出站列表应在 SQL 分页前按来源数值排序。");
         Assert.True(capture.SawEdges, "入站列表应在 SQL 分页前按反向索引排序。");
@@ -146,9 +160,9 @@ public sealed class SeoLinkOrderTests
             return await ReadListAsync(path);
         }
 
-        async Task<IHtmlDocument> ReadListAsync(string path)
+        async Task<IHtmlDocument> ReadListAsync(string path, IReadOnlyDictionary<string, string>? headers = null)
         {
-            var response = await ApiClient.GetAsync(site, path, users.Admin, cancellationToken: Ct);
+            var response = await ApiClient.GetAsync(site, path, users.Admin, headers, Ct);
             Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
             return await new HtmlParser().ParseDocumentAsync(response.Body, Ct);
         }
@@ -178,8 +192,12 @@ public sealed class SeoLinkOrderTests
         {
             Assert.Equal(visible, document.QuerySelector($"th[data-np-col='{column}']") is not null);
             Assert.Equal(visible, document.QuerySelector($"input[data-np-col-toggle][value='{column}']") is not null);
+            Assert.Equal(visible, CompactSort(document, column) is not null);
         }
     }
+
+    private static IElement? CompactSort(IHtmlDocument document, string column) =>
+        document.QuerySelector($".pg-list__compact-sort a[data-np-col='{column}']");
 
     private sealed class WindowCapture : DbCommandInterceptor
     {

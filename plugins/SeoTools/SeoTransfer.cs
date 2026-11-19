@@ -8,10 +8,14 @@ using System.Text.Json.Serialization;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Hooks;
 using NetPress.Sites;
+using NetPress.Transfer;
 using NetPress.Users;
 
 namespace NetPress.Plugins.SeoTools;
@@ -451,7 +455,7 @@ internal sealed class SeoTransfer(
                     unsupported = true;
                     continue;
                 }
-                if (!TryConvert(field, value, out var converted))
+                if (!TryConvert(field, value, site.Current, out var converted))
                 {
                     invalid = true;
                     break;
@@ -524,7 +528,60 @@ internal sealed class SeoTransfer(
         return JsonSerializer.SerializeToElement(term.Id, SeoTransferJson.Default.Int64);
     }
 
-    private bool TryConvert(FieldDefinition field, string value, out JsonElement result)
+    /// <summary>整站迁移的新文章借用同一套 Yoast 私有字段转换，直接随正文保存。</summary>
+    internal static async ValueTask<IReadOnlyDictionary<string, JsonElement>> ImportSiteFieldsAsync(
+        IReadOnlyDictionary<string, JsonElement> fields, WxrContentFieldsContext import, HookContext context)
+    {
+        var metadata = import.Metadata.Where(static row => row.Key.StartsWith(MetaPrefix, StringComparison.Ordinal))
+            .GroupBy(static row => row.Key[MetaPrefix.Length..], StringComparer.Ordinal).ToArray();
+        if (metadata.Length == 0 || import.Type.Field(SeoFields.Title) is null)
+            return fields;
+
+        var services = context.Services;
+        var localizer = services.GetRequiredService<IStringLocalizerFactory>().Create(SeoToolsPlugin.Id, "");
+        var settings = await services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        var advanced = await SeoToolsPlugin.CanEditAdvancedAsync(context, settings);
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var primary = SeoPrimaryTerms.FieldsFor(import.Type, services.GetRequiredService<ITaxonomyRegistry>());
+        var converted = new Dictionary<string, JsonElement>(fields, StringComparer.Ordinal);
+        foreach (var group in metadata)
+        {
+            var taxonomy = group.Key.StartsWith(PrimaryPrefix, StringComparison.Ordinal) ? group.Key[PrimaryPrefix.Length..] : null;
+            var target = taxonomy is null ? MetaFields.GetValueOrDefault(group.Key) : primary.GetValueOrDefault(taxonomy);
+            if (target is null || import.Type.Field(target) is not { } field || converted.ContainsKey(target))
+                continue;
+            var label = MetaPrefix + group.Key;
+            if (!advanced && SeoFields.Advanced.Contains(target, StringComparer.Ordinal))
+            {
+                import.ReportProblem(localizer["You do not have permission to import this advanced SEO field: {0}.", label].Value);
+                continue;
+            }
+            var values = group.Select(static row => row.Value.Trim()).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+            var value = values[0];
+            if (values.Length > 1)
+            {
+                import.ReportProblem(localizer["The WordPress export contains conflicting values for {0}.", label].Value);
+                continue;
+            }
+            if (taxonomy is null)
+            {
+                if (TryConvert(field, value, site, out var result))
+                    converted[target] = result;
+                else
+                    import.ReportProblem(localizer["The WordPress export contains an invalid value for {0}.", label].Value);
+            }
+            else if (value.Length > 0 && value != "0")
+            {
+                if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && import.MapAssignedTermId(taxonomy, id) is { } term)
+                    converted[target] = JsonSerializer.SerializeToElement(term, SeoTransferJson.Default.Int64);
+                else
+                    import.ReportProblem(localizer["The WordPress primary term cannot be mapped to an assigned local term: {0}.", taxonomy].Value);
+            }
+        }
+        return converted;
+    }
+
+    private static bool TryConvert(FieldDefinition field, string value, SiteInfo site, out JsonElement result)
     {
         result = default;
         value = value.Trim();
@@ -555,7 +612,7 @@ internal sealed class SeoTransfer(
             case SeoFields.Canonical:
             case SeoFields.OpenGraphImage:
             case SeoFields.TwitterImage:
-                if (value.Length > 0 && SeoText.Url(site.Current, value) is null)
+                if (value.Length > 0 && SeoText.Url(site, value) is null)
                     return false;
                 break;
         }

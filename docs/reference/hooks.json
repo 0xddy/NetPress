@@ -1107,6 +1107,19 @@
       "wordPress": [
         "wp_login"
       ]
+    },
+    {
+      "name": "wxr.content-fields",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyDictionary<string, JsonElement>",
+      "args": "WxrContentFieldsContext",
+      "owner": "WxrHooks",
+      "namespace": "NetPress.Transfer",
+      "field": "ContentFields",
+      "assembly": "NetPress.Sdk",
+      "summary": "新内容保存前，将来源私有元数据转换为目标类型已声明的字段。常规保存负责字段验证。",
+      "wordPress": []
     }
   ]
 }

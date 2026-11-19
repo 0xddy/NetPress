@@ -2568,3 +2568,107 @@ msgstr "This WordPress primary term is not assigned to the source item."
 #: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
 msgid "The matching primary term is not assigned to the local content."
 msgstr "The matching primary term is not assigned to the local content."
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "AboutPage"
+msgstr "AboutPage"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "AdvertiserContentArticle"
+msgstr "AdvertiserContentArticle"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "Article"
+msgstr "Article"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "BlogPosting"
+msgstr "BlogPosting"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "CheckoutPage"
+msgstr "CheckoutPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "CollectionPage"
+msgstr "CollectionPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ContactPage"
+msgstr "ContactPage"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "FAQPage"
+msgstr "FAQPage"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "ItemPage"
+msgstr "ItemPage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "MedicalWebPage"
+msgstr "MedicalWebPage"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "NewsArticle"
+msgstr "NewsArticle"
+
+#: plugins/SeoTools/SeoFields.cs:60
+msgid "No article schema"
+msgstr "No article schema"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ProfilePage"
+msgstr "ProfilePage"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "QAPage"
+msgstr "QAPage"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "RealEstateListing"
+msgstr "RealEstateListing"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "Report"
+msgstr "Report"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "SatiricalArticle"
+msgstr "SatiricalArticle"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "ScholarlyArticle"
+msgstr "ScholarlyArticle"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "SearchResultsPage"
+msgstr "SearchResultsPage"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "SocialMediaPosting"
+msgstr "SocialMediaPosting"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "TechArticle"
+msgstr "TechArticle"
+
+#: plugins/SeoTools/SeoFields.cs:38
+msgid "Use site default"
+msgstr "Use site default"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "WebPage"
+msgstr "WebPage"
+
+msgid "You do not have permission to import this advanced SEO field: {0}."
+msgstr "You do not have permission to import this advanced SEO field: {0}."
+
+msgid "The WordPress export contains conflicting values for {0}."
+msgstr "The WordPress export contains conflicting values for {0}."
+
+msgid "The WordPress export contains an invalid value for {0}."
+msgstr "The WordPress export contains an invalid value for {0}."
+
+msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
+msgstr "The WordPress primary term cannot be mapped to an assigned local term: {0}."

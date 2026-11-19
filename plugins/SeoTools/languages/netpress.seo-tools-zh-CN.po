@@ -2568,3 +2568,107 @@ msgstr "来源文章未关联这个 WordPress 主术语。"
 #: plugins/SeoTools/SeoTransfer.cs:512 plugins/SeoTools/wwwroot/admin/tools.js:39
 msgid "The matching primary term is not assigned to the local content."
 msgstr "本地内容未关联匹配的主术语。"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "AboutPage"
+msgstr "关于页面"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "AdvertiserContentArticle"
+msgstr "广告主内容文章"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "Article"
+msgstr "文章"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "BlogPosting"
+msgstr "博客文章"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "CheckoutPage"
+msgstr "结账页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "CollectionPage"
+msgstr "集合页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ContactPage"
+msgstr "联系页"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "FAQPage"
+msgstr "常见问题页"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "ItemPage"
+msgstr "条目页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "MedicalWebPage"
+msgstr "医疗网页"
+
+#: plugins/SeoTools/SeoFields.cs:31
+msgid "NewsArticle"
+msgstr "新闻文章"
+
+#: plugins/SeoTools/SeoFields.cs:60
+msgid "No article schema"
+msgstr "不输出文章结构化数据"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "ProfilePage"
+msgstr "个人资料页"
+
+#: plugins/SeoTools/SeoFields.cs:29
+msgid "QAPage"
+msgstr "问答页"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "RealEstateListing"
+msgstr "房产挂牌页"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "Report"
+msgstr "报告"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "SatiricalArticle"
+msgstr "讽刺文章"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "ScholarlyArticle"
+msgstr "学术文章"
+
+#: plugins/SeoTools/SeoFields.cs:30
+msgid "SearchResultsPage"
+msgstr "搜索结果页"
+
+#: plugins/SeoTools/SeoFields.cs:33
+msgid "SocialMediaPosting"
+msgstr "社交媒体帖子"
+
+#: plugins/SeoTools/SeoFields.cs:32
+msgid "TechArticle"
+msgstr "技术文章"
+
+#: plugins/SeoTools/SeoFields.cs:38
+msgid "Use site default"
+msgstr "使用站点默认设置"
+
+#: plugins/SeoTools/SeoFields.cs:28
+msgid "WebPage"
+msgstr "网页"
+
+msgid "You do not have permission to import this advanced SEO field: {0}."
+msgstr "你没有权限导入此高级 SEO 字段：{0}。"
+
+msgid "The WordPress export contains conflicting values for {0}."
+msgstr "WordPress 导出中的 {0} 有冲突值。"
+
+msgid "The WordPress export contains an invalid value for {0}."
+msgstr "WordPress 导出中的 {0} 值无效。"
+
+msgid "The WordPress primary term cannot be mapped to an assigned local term: {0}."
+msgstr "WordPress 主术语无法映射到本地内容已关联的术语：{0}。"

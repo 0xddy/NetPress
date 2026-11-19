@@ -354,7 +354,7 @@ public sealed class ContentListService(
 
         var tabQuery = sitePages ? ListQuery.Parse(query.Without(["pageStatus"])) : query;
         var tabs = new List<ContentStatusTab> { new(null, translator["PatternsPanel.All"].Value, all, tabQuery.With("status", null), current is null) };
-        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, admin.Localize(s.PluginId, s.Label), counts.GetValueOrDefault(s.Name), tabQuery.With("status", s.Name), current == s.Name)));
+        tabs.AddRange(visibleStatuses.Select(s => new ContentStatusTab(s.Name, StatusTabLabel(s), counts.GetValueOrDefault(s.Name), tabQuery.With("status", s.Name), current == s.Name)));
         tabs.Add(new ContentStatusTab(ContentStatus.Trashed, translator["Format.Trash"].Value, counts.GetValueOrDefault(ContentStatus.Trashed), tabQuery.With("status", ContentStatus.Trashed), current == ContentStatus.Trashed));
         var inTrash = current == ContentStatus.Trashed;
 
@@ -895,6 +895,10 @@ public sealed class ContentListService(
             _ => (descending ? ContentOrder.PublishedDescending : ContentOrder.PublishedAscending, null, null, "published", descending),
         };
     }
+
+    private string StatusTabLabel(ContentStatusDefinition status) => ContentStatus.All.Contains(status.Name, StringComparer.Ordinal)
+        ? DescribeStatus(status.Name, translator)?.Label ?? translator["PublishPanel.Published"].Value
+        : admin.Localize(status.PluginId, status.Label);
 
     /// <summary>状态的标签、色调与图标；已发布为 <see langword="null"/>（列表里不标）。</summary>
     /// <param name="status">状态。</param>

@@ -15,8 +15,8 @@
 <h1>钩子参考</h1>
 <p class="lead">SDK 与内置模块声明的全部钩子：名字、种类、值 / 参数 / 结果类型、说明（来自 XML 注释）与 WordPress 的对应。由 <code>netpress docs reference</code> 从代码生成，诊断页「信息 → 钩子目录」与 <code>GET /api/v1/admin/diagnostics/hook-catalog</code> 读的是同一份目录（站点上还会多出已启用插件声明的钩子）。</p>
 
-<p>按名字的第一段分组，共 79 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
-<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#block-binding">block-binding</a>（1） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#content-editor">content-editor</a>（1） · <a href="#feed">feed</a>（2） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（5） · <a href="#permalink">permalink</a>（1） · <a href="#query">query</a>（2） · <a href="#render">render</a>（6） · <a href="#request">request</a>（7） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（6） · <a href="#user">user</a>（6）</p>
+<p>按名字的第一段分组，共 80 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
+<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#block-binding">block-binding</a>（1） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#content-editor">content-editor</a>（1） · <a href="#feed">feed</a>（2） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（5） · <a href="#permalink">permalink</a>（1） · <a href="#query">query</a>（2） · <a href="#render">render</a>（6） · <a href="#request">request</a>（7） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（6） · <a href="#user">user</a>（6） · <a href="#wxr">wxr</a>（1）</p>
 
 <h2 id="admin">admin</h2>
 <div class="tbl-wrap"><table>
@@ -210,6 +210,12 @@
   <tr id="user.saved"><td><code>user.saved</code><br><code>UserHooks.Saved</code></td><td>事件<br>参数 <code>UserSaved</code></td><td>保存后。相当于 WordPress 的 <code>user_register</code> / <code>profile_update</code>。</td><td><code>user_register</code> <code>profile_update</code></td></tr>
   <tr id="user.saving"><td><code>user.saving</code><br><code>UserHooks.Saving</code></td><td>事件<br>参数 <code>UserSaving</code></td><td>保存前，可否决。</td><td></td></tr>
   <tr id="user.signed-in"><td><code>user.signed-in</code><br><code>UserHooks.SignedIn</code></td><td>事件<br>参数 <code>UserSignedIn</code></td><td>登录成功后（cookie 登录在签票据处触发）。相当于 WordPress 的 <code>wp_login</code>。</td><td><code>wp_login</code></td></tr>
+</table></div>
+
+<h2 id="wxr">wxr</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="wxr.content-fields"><td><code>wxr.content-fields</code><br><code>WxrHooks.ContentFields</code></td><td>异步过滤<br>值 <code>IReadOnlyDictionary&lt;string, JsonElement&gt;</code><br>参数 <code>WxrContentFieldsContext</code></td><td>新内容保存前，将来源私有元数据转换为目标类型已声明的字段。常规保存负责字段验证。</td><td></td></tr>
 </table></div>
 
 </article></main>
