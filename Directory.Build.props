@@ -40,7 +40,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
-  <!-- 版本号：从 git 标签（v0.1.0）生成；无标签时为 0.1.0-preview.0.N -->
+  <!-- MinVer 从 v 前缀的 Git 标签读取版本。首次打标签前使用 1.0.0-preview.0 系列。 -->
   <PropertyGroup>
     <MinVerTagPrefix>v</MinVerTagPrefix>
     <MinVerMinimumMajorMinor>1.0</MinVerMinimumMajorMinor>

@@ -1,5 +1,7 @@
 # Total Cache 对象缓存定时清理 · 2026-11-19
 
+- 宿主与插件的下一份统一预览使用本地标签 `v1.0.0-preview.0.794`。此前 Total Cache 已交付 `.790`，站点 SEO 已交付 `.793`。从带标签的同一提交直接构建与打包，MinVer 为宿主、CLI、SDK 和插件生成同一版本。插件清单的最低宿主要求分别沿用 Total Cache 的 `.790` 和站点 SEO 的 `.793`。制品和隔离站验收记录位于 `/Volumes/NetPress-TotalCache/total-cache-latest-evidence/`。
+
 - 直接在共享工作区现有的 `codex/redirection` 整合。提交 `499de6ef` 接入此前验收过的缓存基座，`19f8ebdc` 提供可重试的站点对象失效，`ed8b8d4e` 接入定时作业、设置页和场景测试。`818df0ba` 包含并行会话已提交的 Query Monitor 更新、两版后台 SDK 的防伪反馈兼容和当前翻译模板位置，是本批打包及实测采用的提交。
 - 先在独立 WordPress 7.1.3 站复核 W3 Total Cache 2.11.0。默认关闭、站点时间 00:00、每日一次。首次清理可选 48 个半小时时刻，支持 1、12、24、168 小时间隔。同值保存保留原事件。关闭对象缓存取消事件，重开后恢复原偏好。普通匿名请求到期触发原版执行，普通对象失效，数据库 transient 保留。详见[定时清理对照](total-cache-reference.html#object-scheduled-purge)。
 - 插件用已有作业队列、分布式锁和设置批处理维护排期。每个计划和到期时刻共用一个作业唯一键。宿主的 `ISharedObjectCacheControl.InvalidateIfOlderAsync` 将已经覆盖的清理请求合并，手工清理仍立即推进版本。后台显示站点时区和下次清理时间。延迟、Redis 写入前断线，以及版本写入后应答丢失的重试均有回归覆盖。
