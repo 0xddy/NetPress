@@ -141,6 +141,7 @@
 <tr><th scope="row">静态 CDN</th><td>Generic Mirror 把 CSS、JS 和上传图指到实测的 Pull 代理，页面保留源站。边缘出现 MISS → HIT。原版 Mirror 清理回执后仍有边缘旧对象。Reverse Proxy 可发精确和全站 PURGE，接口 503 记入原版 Debug。</td><td>公开静态链接可按类别改址并保留目录和参数。Varnish 用经过认证的 BAN 清理精确路径的所有变体或本站静态对象。手动清理使用真实接口回执，媒体变化使用同一控制面和现有作业。</td></tr>
 </tbody></table></div>
 <p>本批覆盖本地按需转换及 Pull 型静态 CDN。原版云转换的单项和批量入口、供应商推送及整站 CDN 分别记录在自己的台账。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_ImageService_Api.php">原版图片接口</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/CdnEngine_Mirror.php">原版 Mirror</a> · <a href="../../plugins/TotalCache/README.md">NetPress 配置</a></p>
+<p>正式版 <code>1.0.0-preview.0.811</code> 在 Twenty Twenty-Five、两个宿主、PostgreSQL 与 Varnish 7.7.3 上完成中英文 166 次 HTTP 请求。第二节点复用编码字节。首图提前加载，后续图和内联背景在滚动后加载，禁用 JavaScript 时背景也可从 CDN 读取。精确清理覆盖查询和 Accept 的四种变体。主题更新后新资源在边缘重新取得，清理后旧路径返回 404。实际媒体旋转和删除各完成一次清理作业。<a href="context-handoff.md">正式验收记录</a></p>
 </article></main>
 </body>
 </html>

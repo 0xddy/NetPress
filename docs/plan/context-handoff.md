@@ -1,3 +1,12 @@
+# Total Cache 本地图片交付、懒加载与 CDN · 2026-11-19
+
+- 开发与提交在当前共享工作区完成。产品源码 `cb65220e`，正式宿主、插件、SDK 和 CLI 为 `1.0.0-preview.0.811`。原版独立 WordPress 7.1.3 / W3 Total Cache 2.11.0 Free 已核对云 WebP 转换、撤回、图片和背景延迟加载、Generic Mirror 实际命中及原版 Varnish 清理请求。结束后恢复参考站。[原版与实现对照](total-cache-reference.html#media-delivery-and-cdn)
+- 主管负责公共图片交付契约、宿主和插件接线、HTML 改写、边缘适配与发布。独立任务负责原版勘察、宿主 NetVips 编码器和协议回归、两页双语后台与 API，以及真实双节点和 Varnish 的安装包验收。插件复用公开 HTML 变换、输出存储、媒体钩子和 Jobs。编码器、标记处理、配置和边缘控制面各有独立职责。
+- 本地 JPEG 和静态 PNG 可按需交付 WebP/AVIF，按 Accept 质量协商，保留原件和强制原图入口。输入超过 20 MiB 或 2400 万像素、动画 PNG 和无法编码的原件沿用来源。源码内容和设置参与缓存键。浏览器原生懒加载与可选内联背景观察器可独立启用。静态 Pull CDN 按类别映射，通过认证 Varnish BAN 清理精确路径或本站静态对象。[部署与配置](../../plugins/TotalCache/README.md)
+- 正式包共 166 次 HTTP 请求，使用真正的 Twenty Twenty-Five、PostgreSQL、双宿主和 Varnish 7.7.3。示例原图 332,461 字节，AVIF 146,614，WebP 88,350。第二节点共享命中。截断 JPEG 返回来源字节且边缘连续 MISS，二帧 APNG 保留。桌面、手机及禁用脚本均查到正确图片和背景。精确清理覆盖四种变体，更新后新主题资源回源，清理后旧 URL 404。媒体旋转和删除各运行一次清理作业。
+- Debug 和 Release 编译零警告。全部 8 个测试项目在每种配置的合并结果均为 1,024 项通过、6 项条件跳过。首次运行各有生成钩子参考和 Vimeo 页面加载两项失败。用正式 CLI 更新两份参考，在同一构建上复验文档；在独立 Chromium 中隔离 Vimeo 域名后复验编辑器。原始和复验 TRX 均保留。45 个包、模板验证、23 项宿主兼容约束及宿主档案校验完成。
+- 合入 Query Monitor 的共享提交 `e2671904` 用 `.812` 宿主加载同一 `.811` 包，通过 83 次请求的额外双节点复验。证据根目录为 `/Volumes/NetPress-TotalCache/total-cache-media-cdn/`。原版在 `reference/README.md`，正式双语在 `live/run.ua6kKZ/` 与 `live/run.sqrfR6/`，合入复验在 `live/run.WALdzD/`。发布统计、编码和接口回退、NetVips 许可与 AngleSharp 随附许可均可从 `delivery/` 或 `codec/` 追溯。
+
 # 站点 SEO 八轮内链排序、经典主术语和 WXR 映射 · 2026-11-19
 
 - 用户优先要求入链和出链跨页排序、关闭时隐藏列、经典编辑器主术语、WordPress 导入映射。四项具备常用入口和中英文实站验证。Yoast AI 按要求排除。[八轮移植台账](seo-tools-port.md#八轮内链排序经典主术语和-wxr-映射)
