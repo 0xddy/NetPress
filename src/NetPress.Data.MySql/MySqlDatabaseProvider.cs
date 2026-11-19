@@ -70,6 +70,14 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         DatabaseCacheRevision.ForPublicPages(new MySqlConnection(connectionString));
 
     /// <inheritdoc />
+    public void ConfigureReplica(DbContextOptionsBuilder options, string connectionString)
+    {
+        // 取消可能落在设置下一事务的访问模式与 BEGIN 之间。归池后的下一个借用者使用干净会话。
+        var replica = new MySqlConnectionStringBuilder(connectionString) { ConnectionReset = true };
+        Configure(options, replica.ConnectionString);
+    }
+
+    /// <inheritdoc />
     public async Task<IDbContextTransaction> BeginReplicaReadAsync(NetPressDbContext database, CancellationToken cancellationToken)
     {
         // 访问模式只作用于下一次事务。驱动随后单独设置该事务的隔离级别。

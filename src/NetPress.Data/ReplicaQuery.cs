@@ -81,7 +81,7 @@ public sealed partial class ReplicaQuery
         ArgumentOutOfRangeException.ThrowIfLessThan(timeoutSeconds, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timeoutSeconds, 30);
         var options = new DbContextOptionsBuilder<NetPressDbContext>();
-        provider.Configure(options, connectionString);
+        reader.ConfigureReplica(options, connectionString);
         shell.AddSingleton(new ReplicaTarget(reader, options.Options, TimeSpan.FromSeconds(timeoutSeconds)));
         shell.AddScoped(static sp => new ReplicaQuery(sp.GetRequiredService<ReplicaTarget>(), sp.GetRequiredService<NetPressDbContext>(),
             sp.GetRequiredService<SiteSnapshotProvider>(), sp.GetRequiredKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider)),
