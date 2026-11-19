@@ -22,7 +22,10 @@
     <HeadOutlet />
 </head>
 <body>
-    <AdminRoutes />
+    @if (_ready)
+    {
+        <AdminRoutes />
+    }
     <div id="np-related-pattern-editors" data-permanent></div>
     @* 共享依赖（react、prosemirror、编辑器 SDK…）由后台提供一份 import map：JS 应用页与区块编辑模块里只写说明符，不各带一份副本。
        必须排在所有模块脚本前面。 *@
@@ -37,6 +40,7 @@
 @code {
     private string _csrf = "";
     private string _nonce = "";
+    private bool _ready;
 
     /// <summary>当前请求。</summary>
     [CascadingParameter]
@@ -46,7 +50,8 @@
     {
         _csrf = HttpContext is { } http ? Antiforgery.GetAndStoreTokens(http).RequestToken ?? "" : "";
         _nonce = HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
-        // 日期 / 时间格式：根组件先读一遍，页面与组件里的 AdminClock 就能同步用（谁改的设置都在下一个页面生效）
+        // 静态 SSR 可在根组件第一次 await 时渲染子组件。先加载日期和时间格式，再让路由组件查询同一请求作用域的数据。
         await Clock.ReadFormatsAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _ready = true;
     }
 }
