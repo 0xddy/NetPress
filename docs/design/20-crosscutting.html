@@ -167,6 +167,11 @@
 </table></div>
 <p>这些数字在阶段 2 有了基准测试之后再校准，之后每晚的性能测试与基线比较，回退超过 10% 视为问题。</p>
 
+<h2 id="page-regeneration-and-read-replica">页面再生与数据库读副本</h2>
+<p><code>PublicPageCacheRule.KeepDuringEditorialChanges</code> 允许已缓存匿名页面在原有效期内跨过普通文案编辑。已提交公开版本和连续编辑起点出自同一事务快照。撤回、删除、密码、访问条件或其他公开依赖变更会切换旧页的查找键。页面仍经过现有的路由、授权和缓存候选检查。显式匿名 <code>Cache-Control: no-cache</code> 可在适用策略下重新渲染，来自早期版本的并发请求不能覆盖新输出。</p>
+<p>扩展可用既有 <code>ContentHooks.Saved</code>、<code>RequestHooks.Completed</code> 和 Jobs 队列安排再生。<code>IJobQueue.MakeDueAsync</code> 提前尚未执行的作业，并保留尝试次数、租约和去重。可预期的短期外部访问失败可使用 <code>JobRetryException</code> 交给原有退避和死信记录。</p>
+<p>数据库副本由 <code>ConnectionStrings:netpressReplica</code> 按部署启用。宿主仅将显式公开、可重放且在返回前已物化的内容查询交给副本。它先采样主库的已提交版本，再在同一个只读重复读事务内核对副本站点与版本、计数和获取结果。事务及主库 EF 写入后的同作用域读取沿用原连接。副本延迟、连接异常或读取超时会回到主库，所有迁移和写入也使用主库。</p>
+
 </article></main>
 </body>
 </html>

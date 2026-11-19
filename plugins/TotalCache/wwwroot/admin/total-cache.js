@@ -1,13 +1,15 @@
 import { ApiError, apiFetch, pluginApi } from "@netpress/editor-sdk";
 import { objectCachePanel } from "./object-cache.js";
 import { readCachePanel } from "./read-cache.js";
+import { regenerationPanel } from "./regeneration.js";
 import {
   button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minLifetime,
-  isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
+  isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, regenerationUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
 } from "./shared.js";
 
 const maxSitemapLength = 1024;
 const maxBatchSize = 50;
+const maxRegenerationDelay = 3600;
 
 function assertSettings(settings) {
   if (!settings || typeof settings.enabled !== "boolean" || typeof settings.canConfigure !== "boolean" ||
@@ -15,7 +17,9 @@ function assertSettings(settings) {
       typeof settings.storage !== "string" || !Array.isArray(settings.availableStorage) ||
       typeof settings.cacheArchives !== "boolean" || !Array.isArray(settings.excludedPaths) ||
       typeof settings.preloadEnabled !== "boolean" || typeof settings.sitemapPath !== "string" ||
-      !inRange(settings.preloadBatchSize, 1, maxBatchSize) || typeof settings.preloadAvailable !== "boolean") {
+      !inRange(settings.preloadBatchSize, 1, maxBatchSize) || typeof settings.preloadAvailable !== "boolean" ||
+      typeof settings.regenerationEnabled !== "boolean" || typeof settings.regenerationAvailable !== "boolean" ||
+      !inRange(settings.regenerationDelaySeconds, 1, maxRegenerationDelay)) {
     throw new ApiError(t("The server returned invalid page cache settings."), 0);
   }
   return settings;
@@ -37,6 +41,7 @@ export default function mount(el, ctx) {
   const activeUrl = new URL(ctx.page.url, location.href).pathname.replace(/\/$/, "");
   const isSettings = activeUrl === settingsUrl;
   const isObjectCache = activeUrl === objectCacheUrl;
+  const isRegeneration = activeUrl === regenerationUrl;
   const isDashboard = activeUrl === dashboardUrl;
   const api = pluginApi(ctx, ctx.page);
   const numberFormat = new Intl.NumberFormat(ctx.locale);
@@ -46,7 +51,9 @@ export default function mount(el, ctx) {
   const dashboardTab = tab(dashboardUrl, t("Dashboard"), activeUrl);
   const settingsTab = tab(settingsUrl, t("General settings"), activeUrl);
   const objectTab = tab(objectCacheUrl, t("Object Cache"), activeUrl);
+  const regenerationTab = tab(regenerationUrl, t("Page regeneration"), activeUrl);
   navigation.append(dashboardTab, objectTab);
+  if (isRegeneration) navigation.append(regenerationTab);
   const loadStatus = node("div");
   loadStatus.setAttribute("aria-live", "polite");
   const pagePanel = node("div");
@@ -57,14 +64,16 @@ export default function mount(el, ctx) {
   host.append(navigation, content);
   el.append(host);
   let loading = false;
-  const settingsAccess = { page: false, object: false, read: false };
+  const settingsAccess = { page: false, object: false, read: false, regeneration: false };
 
   function setSettingsAccess(panel, canConfigure) {
     settingsAccess[panel] = canConfigure;
     if (Object.values(settingsAccess).some(Boolean)) {
       if (!settingsTab.parentNode) navigation.insertBefore(settingsTab, objectTab);
+      if (!regenerationTab.parentNode) navigation.append(regenerationTab);
     } else {
       settingsTab.remove();
+      if (!isRegeneration) regenerationTab.remove();
     }
   }
 
@@ -114,8 +123,10 @@ export default function mount(el, ctx) {
 
     const storageSummary = node("dd");
     const lifetimeSummary = node("dd");
+    const regenerationSummary = node("dd");
     const summary = node("dl", "total-cache-summary");
     summary.append(summaryRow(t("Storage"), storageSummary), summaryRow(t("Cache lifetime"), lifetimeSummary));
+    summary.append(summaryRow(t("Page regeneration"), regenerationSummary));
     cardBody.append(summary);
 
     const form = node("form");
@@ -140,6 +151,12 @@ export default function mount(el, ctx) {
     const sitemapHelp = t("Enter a site-relative path starting with /, such as /sitemap.xml.");
     const batch = numberField("preloadBatchSize", "preload-batch-size", 1, maxBatchSize);
     const batchHelp = t("Enter a whole number from 1 to 50.");
+    const regenerationEnabled = field("input", "regenerationEnabled", "regeneration-enabled");
+    regenerationEnabled.id = "tc-regeneration-enabled";
+    const regenerationDelay = numberField("regenerationDelaySeconds", "regeneration-delay", 1, maxRegenerationDelay);
+    regenerationDelay.id = "tc-regeneration-delay";
+    const regenerationReason = node("p", "np-help");
+    const regenerationDelayHelp = t("Enter a whole number from 1 to 3,600 seconds.");
     fields.append(
       switchRow(t("Enable page cache"), enabled),
       settingsRow(t("Storage"), storage, storageHelp),
@@ -149,6 +166,8 @@ export default function mount(el, ctx) {
       switchRow(t("Enable scheduled preloading"), preloadEnabled, node("p", "np-help", t("Checks the sitemap every hour when page caching and preloading are available."))),
       settingsRow(t("Sitemap path"), sitemap, node("p", "np-help", sitemapHelp)),
       settingsRow(t("Pages per preload batch"), batch, node("p", "np-help", batchHelp)),
+      switchRow(t("Enable page regeneration"), regenerationEnabled, regenerationReason),
+      settingsRow(t("Regeneration delay (seconds)"), regenerationDelay, node("p", "np-help", regenerationDelayHelp)),
     );
     const save = button(t("Save settings"), true, "submit");
     const saveBar = node("div", "np-savebar");
@@ -203,10 +222,21 @@ export default function mount(el, ctx) {
       return "";
     }
 
+    function syncRegeneration() {
+      regenerationEnabled.disabled = !enabled.checked || (!settings.regenerationAvailable && !regenerationEnabled.checked);
+      regenerationDelay.disabled = !enabled.checked || !regenerationEnabled.checked || !settings.regenerationAvailable;
+      regenerationReason.textContent = !settings.regenerationAvailable
+        ? t("A trusted site origin must be configured in the deployment to regenerate pages.")
+        : !enabled.checked ? t("Enable page caching to use page regeneration.")
+        : t("Visitors can receive an eligible cached page while an editorial update waits for the background refresh.");
+    }
+
     function syncSettings() {
       cacheState.textContent = settings.enabled ? t("Enabled") : t("Disabled");
       cacheState.className = settings.enabled ? "np-badge np-badge--success" : "np-badge";
       lifetimeSummary.textContent = duration(settings.lifetimeSeconds, numberFormat);
+      regenerationSummary.textContent = !settings.regenerationEnabled || !settings.enabled ? t("Disabled")
+        : settings.regenerationAvailable ? t("Enabled") : t("Unavailable");
       const storageLabel = storageLabels.get(settings.storage) ?? settings.storage;
       storageSummary.textContent = settings.availableStorage.includes(settings.storage)
         ? storageLabel : t("{0} (unavailable)", storageLabel);
@@ -229,6 +259,9 @@ export default function mount(el, ctx) {
       preloadEnabled.checked = settings.preloadEnabled;
       sitemap.value = settings.sitemapPath;
       batch.value = String(settings.preloadBatchSize);
+      regenerationEnabled.checked = settings.regenerationEnabled;
+      regenerationDelay.value = String(settings.regenerationDelaySeconds);
+      syncRegeneration();
       preloadReason.textContent = preloadBlockReason();
       syncAccess();
     }
@@ -251,9 +284,11 @@ export default function mount(el, ctx) {
     }
 
     if (isSettings) {
-      for (const control of [storage, lifetime, exclusions, sitemap, batch]) {
+      for (const control of [storage, lifetime, exclusions, sitemap, batch, regenerationDelay]) {
         control.addEventListener("input", () => control.removeAttribute("aria-invalid"), { signal });
       }
+      enabled.addEventListener("change", syncRegeneration, { signal });
+      regenerationEnabled.addEventListener("change", syncRegeneration, { signal });
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (pending || !settings.canConfigure) return;
@@ -266,6 +301,8 @@ export default function mount(el, ctx) {
           preloadEnabled: preloadEnabled.checked,
           sitemapPath: sitemap.value,
           preloadBatchSize: batch.valueAsNumber,
+          regenerationEnabled: regenerationEnabled.checked,
+          regenerationDelaySeconds: regenerationDelay.disabled ? settings.regenerationDelaySeconds : regenerationDelay.valueAsNumber,
         };
         const invalid = [
           [storage, settings.availableStorage.includes(draft.storage), t("Choose an available cache storage.")],
@@ -274,6 +311,7 @@ export default function mount(el, ctx) {
             t("Use up to 64 valid site paths, each no longer than 200 characters. Only an ending /* wildcard is supported.")],
           [sitemap, draft.sitemapPath.length <= maxSitemapLength && isSitePath(draft.sitemapPath), sitemapHelp],
           [batch, inRange(draft.preloadBatchSize, 1, maxBatchSize), batchHelp],
+          [regenerationDelay, inRange(draft.regenerationDelaySeconds, 1, maxRegenerationDelay), regenerationDelayHelp],
         ].find(([, valid]) => !valid);
         if (invalid) {
           const [invalidControl, , message] = invalid;
@@ -365,6 +403,15 @@ export default function mount(el, ctx) {
     } finally {
       loading = false;
     }
+  }
+
+  if (isRegeneration) {
+    content.append(regenerationPanel({ request, signal, locale: ctx.locale,
+      onAccess: (canConfigure) => setSettingsAccess("regeneration", canConfigure) }));
+    return () => {
+      controller.abort();
+      host.remove();
+    };
   }
 
   if (!isObjectCache) content.append(pagePanel);

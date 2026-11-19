@@ -31,7 +31,12 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<FieldValidator>();
             shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>(),
                 sp.GetService<DatabaseCacheRevision>(), sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), null));
-            shell.AddScoped<IContentStore, ContentStore>();
+            shell.AddScoped<IContentStore>(static sp =>
+            {
+                var store = ActivatorUtilities.CreateInstance<ContentStore>(sp);
+                store.Replica = sp.GetService<ReplicaQuery>();
+                return store;
+            });
             shell.AddScoped<IContentGroupCreator, ContentGroupCreator>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();

@@ -29,6 +29,7 @@ internal static class TotalCacheApi
         api.MapGet("/preload/{id:long}", PreloadStatusAsync).RequireCapability(TotalCachePlugin.Manage);
         ObjectCacheApi.Map(api);
         ReadCacheApi.Map(api);
+        RegenerationApi.Map(api);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, PageCacheSettingsStore settings, ICapabilityChecker capabilities)
@@ -45,6 +46,7 @@ internal static class TotalCacheApi
             return Results.BadRequest();
         }
         if (edit?.Enabled is null || edit.LifetimeSeconds is null or < 1 or > 86400 || edit.PreloadBatchSize is < 1 or > 50
+            || edit.RegenerationDelaySeconds is < 1 or > 3600
             || (edit.Storage is { } storage && settings.Output(storage) is null)
             || (edit.SitemapPath is { } sitemap && (!CachePathRules.IsSitePath(sitemap) || sitemap.Contains('*', StringComparison.Ordinal)))
             || (edit.ExcludedPaths is { } paths && (paths.Length > 64 || paths.Any(static path => !CachePathRules.IsExclusion(path)))))
@@ -68,7 +70,8 @@ internal static class TotalCacheApi
         var available = SitemapPreloadAddress.Resolve(http.RequestServices) is not null;
         return Results.Json(new PageCacheView(configuration.Enabled, configuration.LifetimeSeconds, canConfigure, canPurge,
             configuration.Storage, settings.AvailableStorage(), configuration.CacheArchives, configuration.ExcludedPaths,
-            configuration.PreloadEnabled, configuration.SitemapPath, configuration.PreloadBatchSize, available), TotalCacheJson.Default.PageCacheView);
+            configuration.PreloadEnabled, configuration.SitemapPath, configuration.PreloadBatchSize, available,
+            configuration.RegenerationEnabled, configuration.RegenerationDelaySeconds, available), TotalCacheJson.Default.PageCacheView);
     }
 
     private static async Task<IResult> StartPreloadAsync(HttpContext http, PageCacheSettingsStore settings, IJobQueue queue)

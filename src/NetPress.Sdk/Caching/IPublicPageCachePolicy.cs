@@ -15,6 +15,9 @@ public sealed record PublicPageCacheRule(TimeSpan Lifetime, string Partition = "
 
     /// <summary>本分区使用的请求头，用于向下游缓存声明 Vary。</summary>
     public IReadOnlyList<string> VaryByHeaders { get; init; } = [];
+
+    /// <summary>普通文案编辑后，允许在条目原有有效期内使用旧输出。访问条件或其它公开依赖发生变化时立即失效。</summary>
+    public bool KeepDuringEditorialChanges { get; init; }
 }
 
 /// <summary>公开只读数据使用的缓存区域，扩展可用自己的区域名。</summary>

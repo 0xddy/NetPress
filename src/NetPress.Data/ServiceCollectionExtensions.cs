@@ -47,6 +47,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<CoreMigrator>();
         var trackWrites = configuration?.GetValue<bool>("Caching:TrackDatabaseWrites") == true
             || configuration?.GetValue<bool>("Caching:Pages:Enabled") == true;
+        var replica = configuration?.GetConnectionString("netpressReplica");
+        var replicaTimeout = configuration?.GetValue<int?>("Data:ReadReplicaTimeoutSeconds") ?? 1;
         // 每个 Shell 的容器里也要有 DbContext（请求作用域）与数据库提供者
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
         {
@@ -56,7 +58,14 @@ public static class ServiceCollectionExtensions
                 shell.AddSingleton(_ => revisionProvider.CreateCacheRevision(connectionString));
             if (provider is IPublicPageRevisionProvider pageRevision)
                 shell.AddKeyedSingleton<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider), (_, _) => pageRevision.CreatePageRevision(connectionString));
-            shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
+            shell.AddDbContext<NetPressDbContext>(options =>
+            {
+                provider.Configure(options, connectionString);
+                if (!string.IsNullOrWhiteSpace(replica))
+                    options.AddInterceptors(PrimaryCommandInterceptor.Instance);
+            });
+            if (!string.IsNullOrWhiteSpace(replica))
+                ReplicaQuery.Register(shell, provider, replica, replicaTimeout);
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);
             shell.AddSingleton<SiteSnapshotProvider>();

@@ -270,7 +270,8 @@ public sealed class JobRunner : IJobRunner
                 JobLog.Failed(_logger, reason, job.Id, job.Type, job.Attempts, retryAt);
             }
 
-            ReportFault(definition, reason);
+            if (reason is not JobRetryException)
+                ReportFault(definition, reason);
         }
 
         return true;

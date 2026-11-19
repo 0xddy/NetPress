@@ -110,6 +110,16 @@
 <p>双节点使用同一站点 Host、PostgreSQL 和 Memcached。A 的冷查询执行 2 条内容 SQL，B 首次复用时为 0 条。公开内容提交后，B 首读取得新内容并可再命中。只清一个片段组时，同页另一组保持热状态。停止两个宿主到 Memcached 的连接期间两端都能返回源数据。真实 Kestrel 的暖 HEAD 返回空正文并保留 GET 的 ETag。中英文后台分别验证了桌面与窄屏保存和重载。</p>
 <p>正式安装包 <code>1.0.0-preview.0.803</code> 与宿主来自提交 <code>3f97a697</code>。156 个 HTTP 请求覆盖两节点与独立站。片段共享从 Memcached 切换至节点内存、再切回后均按所选范围命中；断连清组返回 503，恢复后返回 204，另一组仍命中。原始请求与两种语言的浏览器报告见<a href="context-handoff.md">批次接续记录</a>。</p>
 <p>原版入口见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/DbCache_WpdbInjection_QueryCaching.php">数据库读写处理</a>、<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_ContentGrabber.php">请求分组与 REST 输出</a>及<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_FragmentCache_Api.php">片段接口</a>。部署配置、标签写法与清理入口见 <a href="../../plugins/TotalCache/README.md">Total Cache 使用说明</a>。</p>
+<h2 id="regeneration-and-read-replica">Always Cached 与数据库读副本</h2>
+<p>独立 WordPress 7.1.3 站点安装 W3 Total Cache 2.11.0，在管理员、订阅者、匿名请求和 WP-CLI 下检查入口与行为。Always Cached 的队列实际运行和数据库集群实际选路要求 Pro。本轮对这两项保留免费站 HTTP 证据与固定版本源码结论。NetPress 的页面再生及数据库读副本免费开放，启用由本站设置和部署控制。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">原版功能</th><th scope="col">原版入口与结果</th><th scope="col">NetPress 实现</th></tr></thead>
+<tbody>
+<tr><th scope="row">Always Cached</th><td>Free 扩展行显示授权要求，CLI 帮助可见、执行返回功能未启用。Pro 源码会把合格 URL 的清理改为保留缓存并入队，支持定时、处理和清队列。没有找到撤回或加密会立即绕过保留策略的独立分支。</td><td>公开标题、正文和摘要编辑后可在原 TTL 内继续提供旧页，后台 Jobs 按保存后的可配延迟再生，也可人工提前执行或清理队列。撤回、私密、密码、改链和其他硬失效随事务提交生效。页排除沿用现有配置，分组变体按普通缓存规则更新。</td></tr>
+<tr><th scope="row">数据库读副本</th><td>Free 管理员可经 General Settings 参数查看集群 PHP 样例，独立入口为 403。Pro 源码按 SQL 前缀和读写池分流，候选连接失败再试主库。事务和写后读没有通用的主库绑定。</td><td>主库和副本使用部署连接配置。只将显式公开的已发布内容查询交给同版本的只读快照。事务、同作用域写后读和明确要求实时的读取走主库。复制滞后或断连时改用主库。</td></tr>
+</tbody>
+</table></div>
+<p>原版依据见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_AlwaysCached_Plugin.php">Always Cached</a> 和 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Enterprise_Dbcache_WpdbInjection_Cluster.php">数据库集群</a>。完整后台截图与 HTTP 记录由 <a href="context-handoff.md">接续记录</a> 索引。</p>
 </article></main>
 </body>
 </html>

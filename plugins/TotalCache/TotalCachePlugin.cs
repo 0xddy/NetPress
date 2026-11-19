@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Caching;
+using NetPress.Contents;
 using NetPress.Routing;
 using NetPress.Users;
 
@@ -20,6 +21,7 @@ public sealed class TotalCachePlugin : Plugin
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
+        services.AddScoped<PageRegeneration>();
         services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
         services.AddScoped<ReadCacheSettingsStore>();
         services.AddScoped<IPublicReadCachePolicy, SiteReadPolicy>();
@@ -64,8 +66,18 @@ public sealed class TotalCachePlugin : Plugin
             Style = "admin/total-cache.css",
         });
         shell.Admin.Menu.AddChild(Id, Id + ":objects", "Object Cache", AdminPath + "/object-cache", order: 20, capability: [Manage, Purge]);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/regeneration",
+            Title = "Page regeneration",
+            Capabilities = [Manage],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":regeneration", "Page regeneration", AdminPath + "/regeneration", order: 30, capability: Manage);
         shell.Api.Map("v1", TotalCacheApi.Map);
         SitemapPreload.Register(shell.Jobs);
+        shell.Jobs.Add<PageRegenerationJob, RegenerationJobPayload>(PageRegeneration.Type);
         shell.Jobs.Add<ObjectCachePurgeJob, ObjectPurgeOccurrence>(ObjectCachePurgeJob.Type);
         shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>
         {
@@ -85,5 +97,19 @@ public sealed class TotalCachePlugin : Plugin
             }
             return ValueTask.CompletedTask;
         }, id: "public-pages");
+        shell.Hooks.On(ContentHooks.Saved, static (saved, context) =>
+            context.Services.GetRequiredService<PageRegeneration>().SavedAsync(saved, context.CancellationToken), id: "regenerate-content");
+        shell.Hooks.On(RequestHooks.Completed, static (completed, context) =>
+        {
+            var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext;
+            if (completed.StatusCode == StatusCodes.Status200OK && http is not null
+                && http.Items[typeof(SitePagePolicy)] is PageCacheConfiguration config && PageRegeneration.IsEnabled(config)
+                && SitemapPreloadHttp.IsEditorialStale(http.Response.Headers["Cache-Status"]))
+            {
+                return context.Services.GetRequiredService<PageRegeneration>().StaleAsync(config, http.Request.Path, context.CancellationToken);
+            }
+
+            return ValueTask.CompletedTask;
+        }, id: "regenerate-stale");
     }
 }

@@ -4009,3 +4009,8 @@ NetPress.Caching.IPublicReadEntry
 NetPress.Caching.IPublicReadEntry.VaryByHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Caching.IPublicReadEntry.ReadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<byte[]?>
 NetPress.Caching.IPublicReadEntry.WriteAsync(byte[]! value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.PublicPageCacheRule.KeepDuringEditorialChanges.get -> bool
+NetPress.Caching.PublicPageCacheRule.KeepDuringEditorialChanges.init -> void
+NetPress.Jobs.IJobQueue.MakeDueAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Jobs.JobRetryException
+NetPress.Jobs.JobRetryException.JobRetryException(string! message, System.Exception! innerException) -> void

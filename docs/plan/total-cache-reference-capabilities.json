@@ -1637,6 +1637,11 @@
           "#/cli/runtime/helpSubcommands/alwayscached_process"
         ],
         "note": "实际队列菜单依赖扩展启用。CLI 帮助仅证明队列命令已注册。"
+      },
+      "netpressImplementation": {
+        "summary": "普通已发布文案编辑后的页面保留、延迟再生、队列查看和手动处理由既有 Jobs 与通用 SDK 提供，提交撤回或私密保护立即失效。",
+        "reference": "total-cache-reference.html#regeneration-and-read-replica",
+        "access": "free"
       }
     },
     {
@@ -1718,6 +1723,11 @@
           "replica-database"
         ],
         "note": "集群 Pro 页面入口和服务端调用保持源码证据，执行需要主库及副本。"
+      },
+      "netpressImplementation": {
+        "summary": "部署级主从连接。公开内容的物化查询可用同版本的 PostgreSQL 或 MySQL 只读快照。事务、写后读取及副本落后或故障时走主库。",
+        "reference": "total-cache-reference.html#regeneration-and-read-replica",
+        "access": "free"
       }
     },
     {

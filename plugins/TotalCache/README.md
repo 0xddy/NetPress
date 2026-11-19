@@ -40,4 +40,20 @@ Total Cache 管理 NetPress 的匿名页面、共享对象、公开查询、REST
 
 `netpress job list --type total-cache.preload-batch` 可查看实际执行的批次，`netpress job retry <id>` 可重排失败任务。批次日志记录已确认命中与跳过的数量。前台匿名响应有 `Cache-Status: NetPress; hit` 时已从输出缓存读取。预热通过相同标记核验回填，存储故障由作业队列退避重试。
 
+## 页面再生
+
+在「性能 → 常规设置」启用页面缓存和页面再生。工作节点沿用 `TotalCache__Preload__Origin` 的本站 HTTP 地址，并启用 `Jobs__Worker=true`。再生延迟默认 60 秒，可设为 1 至 3600 秒。使用共享 Redis、Memcached 或同机共享磁盘时，两个节点可复用同一份页面；内存仍是各自的本地存储。
+
+普通已发布内容的标题、正文和摘要编辑可保留上一版匿名页面，保留时间以旧条目原有的有效期为限。撤回、私密化、密码、固定链接和其他公开依赖提交后立即使用新版本。后台、预览、需要身份的请求沿用原来的实时权限检查。再生面向可重复访问的默认匿名分区。指定了请求组的其它变体按提交版本直接失效。
+
+同网址活动任务由现有 Jobs 队列去重。页面再生界面可查看状态、提前处理和清理队列。清理队列只处理任务记录，清理页面缓存仍走原页面清理入口。后台暂时无法访问来源时记录失败并按队列策略重试。旧输出响应带有 `Cache-Status: NetPress; hit; detail=editorial-stale`，已再生页面回复 `NetPress; hit`。
+
+## 数据库读副本
+
+在每个宿主的部署环境保留 `ConnectionStrings__netpress` 指向主库，增加 `ConnectionStrings__netpressReplica` 指向同一个站点数据库的只读副本。支持 PostgreSQL 和 MySQL 的只读事务，SQLite 使用原有本地读取。数据安装、迁移、管理与写入使用主连接。建议为副本连接使用只读账号。可用 `Data__ReadReplicaTimeoutSeconds` 设置单次副本尝试预算，缺省为 1 秒。
+
+匿名且显式声明公开已发布类型的内容查询可以使用已追平的副本。主库采样最新的已提交版本，副本在一个只读一致性快照中核对站点及同一版本，并在该快照完成查询。事务、同作用域经宿主 EF 写入后的读取、`ContentQuery.NoCache` 和登录请求使用主库。副本落后、断连或超出预算时直接回主库。共享查询缓存若已经命中，就直接复用结果。
+
+页面再生和数据库读副本随插件及宿主免费提供。功能启用由本站管理员和部署配置控制。
+
 插件依赖含 `IPublicPageCachePolicy` 和公开页面版本跟踪的宿主。SQLite、PostgreSQL 和 MySQL 站点应先完成宿主迁移。停用插件会暂停其作业，重新启用会读取此前保存的设置。原版 W3 Total Cache 2.11.0 对照见仓库的 `docs/plan/total-cache-reference.html`。

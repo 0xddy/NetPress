@@ -6,11 +6,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:211
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:221
 msgid "A trusted site origin must be configured in the deployment to preload the sitemap."
 msgstr "A trusted site origin must be configured in the deployment to preload the sitemap."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:318
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:347
 msgid "All cached pages for this site were purged."
 msgstr "All cached pages for this site were purged."
 
@@ -26,27 +26,27 @@ msgstr "Available"
 msgid "Backend status"
 msgstr "Backend status"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:156
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:164
 msgid "Cache archive pages"
 msgstr "Cache archive pages"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:127
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:128
 msgid "Cache lifetime"
 msgstr "Cache lifetime"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:155
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:163
 msgid "Cache lifetime (seconds)"
 msgstr "Cache lifetime (seconds)"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:158
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:166
 msgid "Checks the sitemap every hour when page caching and preloading are available."
 msgstr "Checks the sitemap every hour when page caching and preloading are available."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:210
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:220
 msgid "Choose an available cache storage and save settings to preload the sitemap."
 msgstr "Choose an available cache storage and save settings to preload the sitemap."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:280
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:308
 msgid "Choose an available cache storage."
 msgstr "Choose an available cache storage."
 
@@ -58,15 +58,15 @@ msgstr "Configure a shared object cache provider in the deployment to enable sha
 msgid "Daily"
 msgstr "Daily"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:56
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:51
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/total-cache.js:216
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/total-cache.js:235 plugins/TotalCache/wwwroot/admin/total-cache.js:238 plugins/TotalCache/wwwroot/admin/regeneration.js:75
 msgid "Disabled"
 msgstr "Disabled"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:113
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:112
 msgid "Disk"
 msgstr "Disk"
 
@@ -74,7 +74,7 @@ msgstr "Disk"
 msgid "Enable and save object caching to purge the shared object cache."
 msgstr "Enable and save object caching to purge the shared object cache."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:209
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:219
 msgid "Enable and save page caching to preload the sitemap."
 msgstr "Enable and save page caching to preload the sitemap."
 
@@ -82,11 +82,11 @@ msgstr "Enable and save page caching to preload the sitemap."
 msgid "Enable object cache"
 msgstr "Enable object cache"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:153
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:161
 msgid "Enable page cache"
 msgstr "Enable page cache"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:158
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:166
 msgid "Enable scheduled preloading"
 msgstr "Enable scheduled preloading"
 
@@ -94,27 +94,27 @@ msgstr "Enable scheduled preloading"
 msgid "Enable scheduled purging"
 msgstr "Enable scheduled purging"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/total-cache.js:216
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/total-cache.js:235 plugins/TotalCache/wwwroot/admin/total-cache.js:239 plugins/TotalCache/wwwroot/admin/regeneration.js:75
 msgid "Enabled"
 msgstr "Enabled"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:149
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:151
 msgid "Enter a site-relative path starting with /, such as /sitemap.xml."
 msgstr "Enter a site-relative path starting with /, such as /sitemap.xml."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:151
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:153
 msgid "Enter a whole number from 1 to 50."
 msgstr "Enter a whole number from 1 to 50."
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:158 plugins/TotalCache/wwwroot/admin/total-cache.js:137
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:158 plugins/TotalCache/wwwroot/admin/total-cache.js:139
 msgid "Enter a whole number from 1 to 86,400 seconds."
 msgstr "Enter a whole number from 1 to 86,400 seconds."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:142
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:144
 msgid "Enter one site path per line, up to 64 rules. Use /exact for one path or /path/* for a directory and its descendants."
 msgstr "Enter one site path per line, up to 64 rules. Use /exact for one path or /path/* for a directory and its descendants."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:157
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:165
 msgid "Excluded paths"
 msgstr "Excluded paths"
 
@@ -122,7 +122,7 @@ msgstr "Excluded paths"
 msgid "First purge time"
 msgstr "First purge time"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:57 plugins/TotalCache/TotalCachePlugin.cs:47 plugins/TotalCache/TotalCachePlugin.cs:55
+#: plugins/TotalCache/TotalCachePlugin.cs:47 plugins/TotalCache/TotalCachePlugin.cs:55 plugins/TotalCache/wwwroot/admin/total-cache.js:52 plugins/TotalCache/wwwroot/admin/regeneration.js:79
 msgid "General settings"
 msgstr "General settings"
 
@@ -130,7 +130,7 @@ msgstr "General settings"
 msgid "Hourly"
 msgstr "Hourly"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:112
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:111
 msgid "In-process memory"
 msgstr "In-process memory"
 
@@ -138,7 +138,7 @@ msgstr "In-process memory"
 msgid "Loading object cache settings…"
 msgstr "Loading object cache settings…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:364
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:393
 msgid "Loading page cache settings…"
 msgstr "Loading page cache settings…"
 
@@ -182,7 +182,7 @@ msgstr "Not configured"
 msgid "Not currently registered"
 msgstr "Not currently registered"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:123 plugins/TotalCache/wwwroot/admin/total-cache.js:58 plugins/TotalCache/TotalCachePlugin.cs:59 plugins/TotalCache/TotalCachePlugin.cs:64
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:123 plugins/TotalCache/TotalCachePlugin.cs:59 plugins/TotalCache/TotalCachePlugin.cs:64 plugins/TotalCache/wwwroot/admin/total-cache.js:53
 msgid "Object Cache"
 msgstr "Object Cache"
 
@@ -206,15 +206,15 @@ msgstr "Object caching is disabled. Refresh the status to check the current sett
 msgid "Page Cache"
 msgstr "Page Cache"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:301
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:330
 msgid "Page cache settings saved."
 msgstr "Page cache settings saved."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:344
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:373
 msgid "Page caching, its storage, or the trusted site origin is unavailable. Reload the page to check the current settings."
 msgstr "Page caching, its storage, or the trusted site origin is unavailable. Reload the page to check the current settings."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:160
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:168
 msgid "Pages per preload batch"
 msgstr "Pages per preload batch"
 
@@ -230,11 +230,11 @@ msgstr "Performance"
 msgid "Performance dashboard"
 msgstr "Performance dashboard"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:55
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:50
 msgid "Performance navigation"
 msgstr "Performance navigation"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:186 plugins/TotalCache/wwwroot/admin/total-cache.js:255
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:196 plugins/TotalCache/wwwroot/admin/total-cache.js:279
 msgid "Preload sitemap"
 msgstr "Preload sitemap"
 
@@ -254,7 +254,7 @@ msgstr "Purge interval"
 msgid "Purge object cache"
 msgstr "Purge object cache"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:171 plugins/TotalCache/wwwroot/admin/total-cache.js:254
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:181 plugins/TotalCache/wwwroot/admin/total-cache.js:278
 msgid "Purge page cache"
 msgstr "Purge page cache"
 
@@ -262,27 +262,27 @@ msgstr "Purge page cache"
 msgid "Purge site caches"
 msgstr "Purge site caches"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:242 plugins/TotalCache/wwwroot/admin/object-cache.js:243 plugins/TotalCache/wwwroot/admin/total-cache.js:254
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:242 plugins/TotalCache/wwwroot/admin/object-cache.js:243 plugins/TotalCache/wwwroot/admin/total-cache.js:278
 msgid "Purging…"
 msgstr "Purging…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:184
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:194
 msgid "Queue a sitemap discovery job to find pages for the background preload batches."
 msgstr "Queue a sitemap discovery job to find pages for the background preload batches."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:255
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:279
 msgid "Queueing discovery…"
 msgstr "Queueing discovery…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:114
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:113
 msgid "Redis"
 msgstr "Redis"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:233
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:254
 msgid "Redis requires a connection configured in the deployment."
 msgstr "Redis requires a connection configured in the deployment."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:189 plugins/TotalCache/wwwroot/admin/total-cache.js:256
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:199 plugins/TotalCache/wwwroot/admin/total-cache.js:280
 msgid "Refresh discovery status"
 msgstr "Refresh discovery status"
 
@@ -290,11 +290,11 @@ msgstr "Refresh discovery status"
 msgid "Refresh object cache status"
 msgstr "Refresh object cache status"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:241 plugins/TotalCache/wwwroot/admin/total-cache.js:256
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:241 plugins/TotalCache/wwwroot/admin/total-cache.js:280
 msgid "Refreshing…"
 msgstr "Refreshing…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:370
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:399
 msgid "Retry"
 msgstr "Retry"
 
@@ -306,11 +306,11 @@ msgstr "Reuse data from registered cache groups across requests."
 msgid "Save object cache settings"
 msgstr "Save object cache settings"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:162 plugins/TotalCache/wwwroot/admin/total-cache.js:253
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:172 plugins/TotalCache/wwwroot/admin/total-cache.js:277
 msgid "Save settings"
 msgstr "Save settings"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:240 plugins/TotalCache/wwwroot/admin/total-cache.js:253
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:240 plugins/TotalCache/wwwroot/admin/total-cache.js:277
 msgid "Saving…"
 msgstr "Saving…"
 
@@ -338,43 +338,43 @@ msgstr "Shared cache purging may fail until storage is available."
 msgid "Site time zone"
 msgstr "Site time zone"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:40
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:34
 msgid "Sitemap discovery failed after all retry attempts."
 msgstr "Sitemap discovery failed after all retry attempts."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:39
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:33
 msgid "Sitemap discovery failed and is waiting for a retry."
 msgstr "Sitemap discovery failed and is waiting for a retry."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:38
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:32
 msgid "Sitemap discovery finished. The job queue handles page warming in separate batches."
 msgstr "Sitemap discovery finished. The job queue handles page warming in separate batches."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:36
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:30
 msgid "Sitemap discovery has been queued."
 msgstr "Sitemap discovery has been queued."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:37
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:31
 msgid "Sitemap discovery is running."
 msgstr "Sitemap discovery is running."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:159
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:167
 msgid "Sitemap path"
 msgstr "Sitemap path"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:180
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:190
 msgid "Sitemap preloading"
 msgstr "Sitemap preloading"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:127 plugins/TotalCache/wwwroot/admin/total-cache.js:154
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:128 plugins/TotalCache/wwwroot/admin/total-cache.js:162
 msgid "Storage"
 msgstr "Storage"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:345
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:374
 msgid "The discovery job is no longer available."
 msgstr "The discovery job is no longer available."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:348
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:377
 msgid "The discovery status could not be loaded."
 msgstr "The discovery status could not be loaded."
 
@@ -390,27 +390,27 @@ msgstr "The object cache settings could not be loaded."
 msgid "The object cache settings could not be saved."
 msgstr "The object cache settings could not be saved."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:321
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:350
 msgid "The page cache could not be purged."
 msgstr "The page cache could not be purged."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:372
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:401
 msgid "The page cache settings could not be loaded."
 msgstr "The page cache settings could not be loaded."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:304
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:333
 msgid "The page cache settings could not be saved."
 msgstr "The page cache settings could not be saved."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:100
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:99
 msgid "The security token is invalid or has expired. Reload the page and try again."
 msgstr "The security token is invalid or has expired. Reload the page and try again."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:84
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:83
 msgid "The security token is missing. Reload the page and try again."
 msgstr "The security token is missing. Reload the page and try again."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:336
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:365
 msgid "The server returned an invalid discovery status."
 msgstr "The server returned an invalid discovery status."
 
@@ -418,7 +418,7 @@ msgstr "The server returned an invalid discovery status."
 msgid "The server returned invalid object cache settings."
 msgstr "The server returned invalid object cache settings."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:29
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:23
 msgid "The server returned invalid page cache settings."
 msgstr "The server returned invalid page cache settings."
 
@@ -438,11 +438,11 @@ msgstr "The shared object cache for this site was purged."
 msgid "The site caches could not be purged."
 msgstr "The site caches could not be purged."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:347
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:376
 msgid "The sitemap discovery job could not be queued."
 msgstr "The sitemap discovery job could not be queued."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:82
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:81
 msgid "The Total Cache API is unavailable."
 msgstr "The Total Cache API is unavailable."
 
@@ -450,11 +450,11 @@ msgstr "The Total Cache API is unavailable."
 msgid "Twice daily"
 msgstr "Twice daily"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:209
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:209 plugins/TotalCache/wwwroot/admin/total-cache.js:239 plugins/TotalCache/wwwroot/admin/regeneration.js:75
 msgid "Unavailable"
 msgstr "Unavailable"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:283
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:311
 msgid "Use up to 64 valid site paths, each no longer than 200 characters. Only an ending /* wildcard is supported."
 msgstr "Use up to 64 valid site paths, each no longer than 200 characters. Only an ending /* wildcard is supported."
 
@@ -474,11 +474,11 @@ msgstr "You do not have permission or your session has expired."
 msgid "You do not have permission to change object cache settings."
 msgstr "You do not have permission to change object cache settings."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:168
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:178
 msgid "You do not have permission to change page cache settings."
 msgstr "You do not have permission to change page cache settings."
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:221 plugins/TotalCache/wwwroot/admin/total-cache.js:225
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:242 plugins/TotalCache/wwwroot/admin/total-cache.js:246
 msgid "{0} (unavailable)"
 msgstr "{0} (unavailable)"
 
@@ -554,7 +554,7 @@ msgstr "Loading read cache settings…"
 msgid "Match patterns"
 msgstr "Match patterns"
 
-#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/total-cache.js:116
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/total-cache.js:114
 msgid "Memcached"
 msgstr "Memcached"
 
@@ -653,3 +653,135 @@ msgstr "The fragment group was purged."
 #: plugins/TotalCache/wwwroot/admin/read-cache.js:100
 msgid "Use 1 to 64 lowercase letters, digits, dots, hyphens, or underscores. Use default for fragments without a named group."
 msgstr "Use 1 to 64 lowercase letters, digits, dots, hyphens, or underscores. Use default for fragments without a named group."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:229 plugins/TotalCache/wwwroot/admin/regeneration.js:83
+msgid "A trusted site origin must be configured in the deployment to regenerate pages."
+msgstr "A trusted site origin must be configured in the deployment to regenerate pages."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:46
+msgid "Clear regeneration jobs"
+msgstr "Clear regeneration jobs"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:50
+msgid "Each action handles up to 100 jobs. Running jobs continue when the queue is cleared."
+msgstr "Each action handles up to 100 jobs. Running jobs continue when the queue is cleared."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:84
+msgid "Enable page caching and regeneration to run queued jobs."
+msgstr "Enable page caching and regeneration to run queued jobs."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:230
+msgid "Enable page caching to use page regeneration."
+msgstr "Enable page caching to use page regeneration."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:169
+msgid "Enable page regeneration"
+msgstr "Enable page regeneration"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:159
+msgid "Enter a whole number from 1 to 3,600 seconds."
+msgstr "Enter a whole number from 1 to 3,600 seconds."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:19
+msgid "Failed"
+msgstr "Failed"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:19
+msgid "Finished"
+msgstr "Finished"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:90
+msgid "Inactive configuration"
+msgstr "Inactive configuration"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:137
+msgid "Jobs cleared ({0})"
+msgstr "Jobs cleared ({0})"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:137
+msgid "Jobs moved forward for processing ({0})"
+msgstr "Jobs moved forward for processing ({0})"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:35
+msgid "Next page"
+msgstr "Next page"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:143
+msgid "Page caching or the trusted site origin is unavailable. Check the current settings."
+msgstr "Page caching or the trusted site origin is unavailable. Check the current settings."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:54 plugins/TotalCache/wwwroot/admin/total-cache.js:129 plugins/TotalCache/TotalCachePlugin.cs:72 plugins/TotalCache/TotalCachePlugin.cs:77
+msgid "Page regeneration"
+msgstr "Page regeneration"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:26
+msgid "Page regeneration queue"
+msgstr "Page regeneration queue"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:103
+msgid "Page {0} of {1}"
+msgstr "Page {0} of {1}"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:34
+msgid "Previous page"
+msgstr "Previous page"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:19
+msgid "Queued"
+msgstr "Queued"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:42
+msgid "Refresh queue"
+msgstr "Refresh queue"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:170
+msgid "Regeneration delay (seconds)"
+msgstr "Regeneration delay (seconds)"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:44
+msgid "Run queued jobs now"
+msgstr "Run queued jobs now"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:19
+msgid "Running"
+msgstr "Running"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:99
+msgid "The page refresh failed. Check the configured site origin and cache storage."
+msgstr "The page refresh failed. Check the configured site origin and cache storage."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:142
+msgid "The regeneration jobs could not be cleared."
+msgstr "The regeneration jobs could not be cleared."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:141
+msgid "The regeneration jobs could not be moved forward."
+msgstr "The regeneration jobs could not be moved forward."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:118
+msgid "The regeneration queue could not be loaded."
+msgstr "The regeneration queue could not be loaded."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:12 plugins/TotalCache/wwwroot/admin/regeneration.js:134
+msgid "The server returned an invalid regeneration queue."
+msgstr "The server returned an invalid regeneration queue."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:32
+msgid "There are no page regeneration jobs."
+msgstr "There are no page regeneration jobs."
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:231
+msgid "Visitors can receive an eligible cached page while an editorial update waits for the background refresh."
+msgstr "Visitors can receive an eligible cached page while an editorial update waits for the background refresh."
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:19
+msgid "Waiting to retry"
+msgstr "Waiting to retry"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:94
+msgid "{0} attempt"
+msgstr "{0} attempt"
+
+#: plugins/TotalCache/wwwroot/admin/regeneration.js:95
+msgid "{0} attempts"
+msgstr "{0} attempts"

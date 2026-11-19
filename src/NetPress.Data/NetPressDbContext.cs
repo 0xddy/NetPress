@@ -14,6 +14,14 @@ namespace NetPress.Data;
 /// </summary>
 public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> options, TimeProvider timeProvider) : IdentityDbContext<UserRecord, RoleRecord, long>(options)
 {
+    private bool _primaryCommand;
+
+    /// <summary>当前作用域曾用于写入，或当前正在参与事务，读取须使用原主库上下文。</summary>
+    public bool RequiresPrimaryRead =>
+        _primaryCommand || Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null;
+
+    internal void MarkPrimaryCommand() => _primaryCommand = true;
+
     /// <summary>由提供者绑定的 SQL 兼容层。</summary>
     public DatabaseDialect Dialect { get; } = DatabaseDialect.FromOptions(options);
 

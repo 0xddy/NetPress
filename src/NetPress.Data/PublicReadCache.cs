@@ -111,18 +111,24 @@ public sealed class PublicReadCache(IServiceProvider services, IEnumerable<IPubl
             StoreKey = stores.FirstOrDefault(),
             PublicCookies = rules.Skip(1).Aggregate(rules[0].PublicCookies, static (names, r) => names.Intersect(r.PublicCookies, StringComparer.Ordinal).ToArray()),
             VaryByHeaders = rules.SelectMany(static r => r.VaryByHeaders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+            KeepDuringEditorialChanges = rules.All(static r => r.KeepDuringEditorialChanges),
         };
     }
 
     /// <summary>只考虑无身份的常规 GET。条件请求交回正常端点处理。</summary>
-    public static bool AllowsRequest(HttpContext http, bool allowHead = false)
+    public static bool AllowsRequest(HttpContext http, bool allowHead = false, bool allowRevalidation = false)
     {
         var req = http.Request;
         return (HttpMethods.IsGet(req.Method) || allowHead && HttpMethods.IsHead(req.Method)) && !http.User.Identities.Any(static i => i.IsAuthenticated)
             && !req.Headers.ContainsKey(HeaderNames.Authorization) && !req.Headers.ContainsKey(HeaderNames.Range)
-            && !req.Headers.ContainsKey(HeaderNames.CacheControl) && !req.Headers.ContainsKey(HeaderNames.Pragma)
+            && (!req.Headers.ContainsKey(HeaderNames.CacheControl) || allowRevalidation && IsRevalidation(req))
+            && !req.Headers.ContainsKey(HeaderNames.Pragma)
             && !req.Headers.Keys.Any(static k => k.StartsWith("If-", StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>整页重新验证使用普通的匿名 GET 及明确的 no-cache 指令。</summary>
+    public static bool IsRevalidation(HttpRequest request) =>
+        string.Equals(request.Headers.CacheControl.ToString().Trim(), "no-cache", StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public async ValueTask InvalidateGroupAsync(string area, string group, string? storeKey, CancellationToken cancellationToken = default)

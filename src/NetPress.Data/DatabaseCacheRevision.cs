@@ -20,6 +20,11 @@ public interface IPublicPageRevisionProvider
     DatabaseCacheRevision CreatePageRevision(string connectionString);
 }
 
+/// <summary>同一已提交快照内的公开版本及上一次必须立即失效的版本。</summary>
+/// <param name="Revision">当前公开版本。</param>
+/// <param name="ImmediateRevision">页面创建版本须大于或等于此值才可继续使用。</param>
+public readonly record struct PublicOutputVersion(long Revision, long ImmediateRevision);
+
 /// <summary>按顺序比较同一连接上读取的数据库标记，返回本 Shell 内单调递增的缓存代数。</summary>
 public sealed class DatabaseCacheRevision(DbConnection connection, string query) : IDisposable
 {
@@ -28,6 +33,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
     private long _generation;
     private long _startedRead;
     private long _completedRead;
+    private long? _immediateRevision;
     private readonly bool _sharedCounter;
 
     private DatabaseCacheRevision(DbConnection connection, string query, bool sharedCounter) : this(connection, query) =>
@@ -40,7 +46,25 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
 
     /// <summary>读取已提交视图。连接重开后即使底层标记相同，也从新代开始。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
-    public async ValueTask<long> ReadAsync(CancellationToken cancellationToken = default)
+    public async ValueTask<long> ReadAsync(CancellationToken cancellationToken = default) =>
+        (await ReadAsync(includeEditorial: false, cancellationToken)).Revision;
+
+    /// <summary>在同一条读取中取得页面版本和普通编辑边界。尚未升级的数据库保持立即失效。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    public async ValueTask<PublicOutputVersion> ReadPageVersionAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await ReadAsync(_sharedCounter, cancellationToken);
+        }
+        catch (DbException) when (_sharedCounter && !cancellationToken.IsCancellationRequested)
+        {
+            var revision = await ReadAsync(cancellationToken);
+            return new PublicOutputVersion(revision, revision);
+        }
+    }
+
+    private async ValueTask<PublicOutputVersion> ReadAsync(bool includeEditorial, CancellationToken cancellationToken)
     {
         var startedAtEntry = Volatile.Read(ref _startedRead);
         await _reader.WaitAsync(cancellationToken);
@@ -48,8 +72,8 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
         {
             // 只有在本次调用进入后才开始的成功查询，才能覆盖本次观察。
             // 已经开始的查询可能看不到调用进入前刚提交的写入。
-            if (_completedRead > startedAtEntry)
-                return _generation;
+            if (_completedRead > startedAtEntry && (!includeEditorial || _immediateRevision.HasValue))
+                return new PublicOutputVersion(_generation, _immediateRevision ?? _generation);
             var read = Interlocked.Increment(ref _startedRead);
             if (connection.State != ConnectionState.Open)
             {
@@ -57,26 +81,29 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                 await connection.OpenAsync(cancellationToken);
             }
             await using var command = connection.CreateCommand();
-            command.CommandText = query;
-            var value = await command.ExecuteScalarAsync(cancellationToken);
-            if (value is null or DBNull)
-                throw new InvalidOperationException("数据库未返回有效的缓存版本。");
+            _immediateRevision = null;
             if (_sharedCounter)
             {
-                _generation = Convert.ToInt64(value, CultureInfo.InvariantCulture);
-                if (_generation == 0)
+                var version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
+                if (version.Revision == 0)
                 {
                     // 首个实际缓存请求激活观察。数据库负责等候此前已经写入、尚未提交的业务事务。
                     command.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET observing = 1 WHERE id = 1 AND observing = 0";
                     await command.ExecuteNonQueryAsync(cancellationToken);
-                    command.CommandText = query;
-                    _generation = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
-                    if (_generation < 1)
+                    version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
+                    if (version.Revision < 1)
                         throw new InvalidOperationException("数据库未能启用公开输出版本。");
                 }
+                _generation = version.Revision;
+                if (includeEditorial)
+                    _immediateRevision = version.ImmediateRevision;
             }
             else
             {
+                command.CommandText = query;
+                var value = await command.ExecuteScalarAsync(cancellationToken);
+                if (value is null or DBNull)
+                    throw new InvalidOperationException("数据库未返回有效的缓存版本。");
                 var marker = Convert.ToString(value, CultureInfo.InvariantCulture);
                 if (!string.Equals(marker, _previous, StringComparison.Ordinal))
                 {
@@ -85,7 +112,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                 }
             }
             _completedRead = read;
-            return _generation;
+            return new PublicOutputVersion(_generation, _immediateRevision ?? _generation);
         }
         catch (DbException)
         {
@@ -97,6 +124,29 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
         {
             _reader.Release();
         }
+    }
+
+    private async ValueTask<PublicOutputVersion> ReadVersionAsync(DbCommand command, bool includeEditorial, CancellationToken cancellationToken)
+    {
+        if (!includeEditorial)
+        {
+            command.CommandText = query;
+            var value = await command.ExecuteScalarAsync(cancellationToken);
+            if (value is null or DBNull)
+                throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
+            var revision = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            return new PublicOutputVersion(revision, revision);
+        }
+        command.CommandText = $"""
+            SELECT CASE WHEN observing = 1 THEN revision ELSE 0 END,
+                   CASE WHEN editorial_revision = revision THEN editorial_base ELSE revision END
+            FROM {PublicOutputRevisionTables.Name} WHERE id = 1
+            """;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
+        return new PublicOutputVersion(Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),
+            Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
     }
 
     /// <inheritdoc />

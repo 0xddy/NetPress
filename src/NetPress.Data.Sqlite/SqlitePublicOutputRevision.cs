@@ -10,6 +10,7 @@ namespace NetPress.Data.Sqlite;
 internal static class SqlitePublicOutputRevision
 {
     private static readonly string[] Actions = ["INSERT", "UPDATE", "DELETE"];
+    private static readonly string[] EditorialColumns = ["editorial_base", "editorial_revision"];
 
     internal static async Task EnsureAsync(DbContext database, CancellationToken cancellationToken)
     {
@@ -25,18 +26,32 @@ internal static class SqlitePublicOutputRevision
             return command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        async Task<List<string>> ColumnsAsync(string table)
+        {
+            var names = new List<string>();
+            command.CommandText = $"PRAGMA main.table_xinfo({sql.DelimitIdentifier(table)})";
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                names.Add(reader.GetString(1));
+            return names;
+        }
+
         await ExecuteAsync($"""
             CREATE TABLE IF NOT EXISTS main.{revision} (
-                id INTEGER NOT NULL PRIMARY KEY, revision INTEGER NOT NULL, observing INTEGER NOT NULL DEFAULT 0);
+                id INTEGER NOT NULL PRIMARY KEY, revision INTEGER NOT NULL, observing INTEGER NOT NULL DEFAULT 0,
+                editorial_base BIGINT NOT NULL DEFAULT 0, editorial_revision BIGINT NOT NULL DEFAULT 0);
             INSERT INTO main.{revision} (id, revision) VALUES (1, 1) ON CONFLICT (id) DO NOTHING;
             """);
+        var columns = await ColumnsAsync(PublicOutputRevisionTables.Name);
+        foreach (var field in EditorialColumns.Except(columns, StringComparer.Ordinal))
+            await ExecuteAsync($"ALTER TABLE main.{revision} ADD COLUMN {field} BIGINT NOT NULL DEFAULT 0");
 
-        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        command.CommandText = "SELECT name FROM main.sqlite_master WHERE type = 'trigger'";
+        var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        command.CommandText = "SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'";
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
-                existing.Add(reader.GetString(0));
+                existing.Add(reader.GetString(0), reader.GetString(1));
         }
 
         var installed = false;
@@ -44,17 +59,37 @@ internal static class SqlitePublicOutputRevision
         {
             var tableName = sql.DelimitIdentifier(table.Name);
             var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(table.Name)))[..32];
+            string? editable = null;
+            if (database is NetPressDbContext && table.Name == "contents")
+            {
+                var compared = PublicOutputRevisionTables.StrictContentColumns(await ColumnsAsync(table.Name)).Select(sql.DelimitIdentifier);
+                editable = "OLD.status COLLATE BINARY = 'published' AND OLD.password IS NULL AND " +
+                    string.Join(" AND ", compared.Select(column => $"OLD.{column} COLLATE BINARY IS NEW.{column}"));
+            }
             foreach (var action in Actions)
             {
                 var triggerName = $"np_public_{hash}_{action.ToLowerInvariant()}";
-                if (!existing.Add(triggerName))
+                var assignments = "revision = revision + 1";
+                if (action == "UPDATE" && editable is not null)
+                {
+                    assignments = $"""
+                        editorial_base = CASE WHEN ({editable}) AND editorial_revision <> revision THEN revision ELSE editorial_base END,
+                        editorial_revision = CASE WHEN ({editable}) THEN revision + 1 ELSE editorial_revision END, revision = revision + 1
+                        """;
+                }
+                else if (database is NetPressDbContext && table.Name == "content_revisions")
+                {
+                    assignments = PublicOutputRevisionTables.EditorialAssignments;
+                }
+                if (existing.TryGetValue(triggerName, out var definition) && definition.Contains("SET " + assignments + " WHERE", StringComparison.Ordinal))
                     continue;
                 var trigger = sql.DelimitIdentifier(triggerName);
-                // SQLite 的持久触发器体内禁止限定目标表名，且只能写本触发器所在数据库。
+                // SQLite 的触发器体内禁止限定目标表名，替换与一次严格版本推进在同一迁移事务提交。
                 await ExecuteAsync($"""
+                    DROP TRIGGER IF EXISTS main.{trigger};
                     CREATE TRIGGER main.{trigger} AFTER {action} ON {tableName}
                     BEGIN
-                        UPDATE {revision} SET revision = revision + 1 WHERE id = 1 AND observing = 1;
+                        UPDATE {revision} SET {assignments} WHERE id = 1 AND observing = 1;
                     END;
                     """);
                 installed = true;

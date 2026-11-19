@@ -59,6 +59,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
     private readonly PublicReadCache? _publicReads;
+    internal ReplicaQuery? Replica { get; set; }
     private readonly ICurrentUser? _currentUser;
     private readonly ICapabilityChecker? _capabilities;
     private readonly IContentPasswordGate? _passwords;
@@ -292,11 +293,8 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             (type.Name != "page" && (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments));
 
         var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
-        var affectedTerms = new HashSet<long>(draft.Terms.Values.SelectMany(static ids => ids));
-        if (before is not null)
-        {
-            affectedTerms.UnionWith(before.Terms.Values.SelectMany(static ids => ids));
-        }
+        var changeTerms = before is null || !SameTerms(before.Terms, draft.Terms);
+        var changeSlug = before is null || before.Slug != row.Slug;
 
         ContentRevisionRecord? revisionRow = null;
         ContentSaved change;
@@ -314,39 +312,43 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
             await _db.SaveChangesAsync(cancellationToken);
             var contentId = row.Id;
-            if (before is not null)
+            // 文案更新不覆盖未发生变化的关联行。真实索引变化仍可独立于原字段 JSON 被发现。
+            if (before is null || !await IndexMatchesAsync(contentId, type.Name, indexRows, cancellationToken))
             {
-                await _db.ContentFieldIndex.Where(i => i.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
-                await _db.ContentTerms.Where(l => l.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                if (before is not null)
+                    await _db.ContentFieldIndex.Where(i => i.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                foreach (var (field, value) in indexRows)
+                {
+                    _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
+                    {
+                        ContentId = contentId,
+                        Type = type.Name,
+                        Field = field,
+                        ValueText = value.Text,
+                        ValueNumber = value.Number,
+                        ValueTime = value.Time?.UtcDateTime,
+                        ValueRef = value.Reference,
+                    });
+                }
             }
 
-            foreach (var (field, value) in indexRows)
+            if (changeTerms)
             {
-                _db.ContentFieldIndex.Add(new ContentFieldIndexRecord
+                if (before is not null)
+                    await _db.ContentTerms.Where(l => l.ContentId == contentId).ExecuteDeleteAsync(cancellationToken);
+                foreach (var (_, ids) in draft.Terms)
                 {
-                    ContentId = contentId,
-                    Type = type.Name,
-                    Field = field,
-                    ValueText = value.Text,
-                    ValueNumber = value.Number,
-                    ValueTime = value.Time?.UtcDateTime,
-                    ValueRef = value.Reference,
-                });
-            }
-
-            foreach (var (_, ids) in draft.Terms)
-            {
-                for (var i = 0; i < ids.Count; i++)
-                {
-                    _db.ContentTerms.Add(new ContentTermRecord { ContentId = contentId, TermId = ids[i], SortOrder = i });
+                    for (var i = 0; i < ids.Count; i++)
+                        _db.ContentTerms.Add(new ContentTermRecord { ContentId = contentId, TermId = ids[i], SortOrder = i });
                 }
             }
 
             // 旧 slug：改了 slug 就记下旧的；新内容或新 slug 占用了别人的旧 slug，那条历史作废
             var currentSlug = row.Slug;
             var typeName = type.Name;
-            await _db.ContentSlugHistory.Where(h => h.Type == typeName && h.Slug == currentSlug).ExecuteDeleteAsync(cancellationToken);
-            if (before is not null && before.Slug != row.Slug)
+            if (changeSlug)
+                await _db.ContentSlugHistory.Where(h => h.Type == typeName && h.Slug == currentSlug).ExecuteDeleteAsync(cancellationToken);
+            if (before is not null && changeSlug)
             {
                 _db.ContentSlugHistory.Add(new ContentSlugHistoryRecord { ContentId = contentId, Type = typeName, Slug = before.Slug, ChangedAt = now.UtcDateTime });
                 ContentLog.SlugChanged(_logger, contentId, before.Slug, row.Slug);
@@ -395,7 +397,13 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
 
-            await RecountTermsAsync(affectedTerms, cancellationToken);
+            if (changeTerms || before?.IsPublished != (row.Status == ContentStatus.Published))
+            {
+                var affected = draft.Terms.Values.SelectMany(static ids => ids);
+                if (before is not null)
+                    affected = affected.Concat(before.Terms.Values.SelectMany(static ids => ids));
+                await RecountTermsAsync(affected.ToHashSet(), cancellationToken);
+            }
             change = new ContentSaved(Map(row, draft.Terms), before, before is null);
             foreach (var participant in _commitParticipants)
                 await participant.PrepareSaveAsync(change, cancellationToken);
@@ -522,20 +530,22 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, PublicQueryJson.Default.ContentOutlinePage, cancellationToken);
 
     private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
-        Func<ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute,
+        Func<NetPressDbContext, ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute,
         JsonTypeInfo<T> serializer, CancellationToken cancellationToken) where T : class
     {
         ArgumentNullException.ThrowIfNull(query);
         query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
-        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null
-            || _db.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null;
+        var bypass = query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null || _db.RequiresPrimaryRead;
+        var publicQuery = query.Statuses is [ContentStatus.Published] && query.Types.Count > 0
+            && query.Types.All(type => _types.Find(type)?.IsPublic == true);
+        var replica = publicQuery ? Replica : null;
+        bypass |= replica is { AllowsRequest: false };
         var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
         var key = bypass ? null : keyPrefix + dateScope + QueryCacheKey(query, user);
         PublicReadCache.Entry? shared = null;
-        if (!bypass && _publicReads is not null && query.Statuses is [ContentStatus.Published]
-            && query.Types.Count > 0 && query.Types.All(type => _types.Find(type)?.IsPublic == true))
+        if (!bypass && publicQuery && _publicReads is not null)
         {
             var selection = await _publicReads.SelectAsync(PublicReadAreas.Query, key!, null, cancellationToken);
             shared = selection.Entry;
@@ -553,20 +563,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 }
             }
         }
-        var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
-        foreach (var filter in query.TermFilters)
+        if (bypass)
+            replica = null;
+        if (bypass || shared is not null || replica is not null)
         {
-            termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken, bypass || shared is not null));
-        }
-
-        if (bypass || shared is not null)
-        {
-            var result = await execute(query, user, visitor, termIds, cancellationToken);
+            var result = replica is null ? await ReadAsync(_db, cancellationToken) : await replica.ReadAsync(ReadAsync, cancellationToken);
             if (shared is not null && (result is not ContentPage page || !page.Items.Any(static item => item.IsProtected)))
                 await shared.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(result, serializer), cancellationToken);
             return result;
         }
 
+        var termIds = await ReadTermIdsAsync(_db, bypassCache: false, cancellationToken);
         var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
         if (query.Types.Count == 0)
         {
@@ -585,7 +592,18 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         tags.AddRange(query.AuthorIds.Distinct().Select(CacheTags.Author));
 
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        return await _cache.GetOrCreateAsync(key!, ct => new ValueTask<T>(execute(query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        return await _cache.GetOrCreateAsync(key!, ct => new ValueTask<T>(execute(_db, query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+
+        async Task<T> ReadAsync(NetPressDbContext database, CancellationToken ct) =>
+            await execute(database, query, user, visitor, await ReadTermIdsAsync(database, bypassCache: true, ct), ct);
+
+        async Task<IReadOnlyList<IReadOnlyList<long>>> ReadTermIdsAsync(NetPressDbContext database, bool bypassCache, CancellationToken ct)
+        {
+            var resolved = new List<IReadOnlyList<long>>(query.TermFilters.Count);
+            foreach (var filter in query.TermFilters)
+                resolved.Add(await ResolveTermIdsAsync(filter, ct, bypassCache, database));
+            return resolved;
+        }
     }
 
     // 密码凭据只留在本次数据库查询中；带角色的结果不进入共享对象缓存。
@@ -615,12 +633,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
     private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, VisitorScope? visitor = null) =>
-        BuildRows(query, user, termIds, applyStatuses, ParseBodySearch(query), visitor);
+        BuildRows(_db, query, user, termIds, applyStatuses, ParseBodySearch(query), visitor);
 
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor)
+    private IQueryable<IContentRow> BuildRows(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor)
     {
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
-        IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
+        IQueryable<IContentRow> rows = database.Contents.AsNoTracking();
         if (query.Types.Count == 1)
         {
             var type = query.Types[0];
@@ -716,7 +734,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         if (search is not null)
         {
-            rows = ApplyBodySearch(rows, search, visitor);
+            rows = ApplyBodySearch(database, rows, search, visitor);
         }
         else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
         {
@@ -803,29 +821,29 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         foreach (var filter in query.FieldFilters)
         {
-            rows = rows.Where(FieldPredicate(query.Types, filter));
+            rows = rows.Where(FieldPredicate(database, query.Types, filter));
         }
 
         for (var i = 0; i < termIds.Count; i++)
         {
-            rows = ApplyTermFilter(rows, termIds[i], query.TermFilters[i]);
+            rows = ApplyTermFilter(database, rows, termIds[i], query.TermFilters[i]);
         }
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
-        rows = RewriteFieldMatches(rows, query.Types);
+        rows = RewriteFieldMatches(database, rows, query.Types);
         foreach (var filter in query.DocumentFilters)
-            rows = FilterDocument(rows, filter);
+            rows = FilterDocument(database, rows, filter);
         return rows;
     }
 
-    private IQueryable<IContentRow> FilterDocument(IQueryable<IContentRow> rows, ContentDocumentFilter filter)
+    private static IQueryable<IContentRow> FilterDocument(NetPressDbContext database, IQueryable<IContentRow> rows, ContentDocumentFilter filter)
     {
         if (filter.Slot is < 1 or > 3 || string.IsNullOrWhiteSpace(filter.Token) || filter.Token.Contains(':'))
             throw new ArgumentException("必须指定有效的文档索引槽位与标记。", nameof(filter));
 
         var slot = filter.Slot;
         var marker = ":" + filter.Token + ":";
-        var documents = _db.Documents.Where(d => d.PluginId == filter.PluginId && d.Collection == filter.Collection)
+        var documents = database.Documents.Where(d => d.PluginId == filter.PluginId && d.Collection == filter.Collection)
             .Select(d => new { d.Key, Value = slot == 1 ? d.Index1 : slot == 2 ? d.Index2 : d.Index3 });
 #pragma warning disable CA1305 // 数字由数据库转换为固定的十进制文本；带区域参数的重载不能翻译为 SQL。
         return rows.Where(row => documents.Any(d => d.Key == row.Id.ToString() && d.Value != null
@@ -851,32 +869,32 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
-    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    private async Task<ContentPage> ExecuteQueryAsync(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
-        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
+        var window = await ReadQueryWindowAsync(database, query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentPage([], window.Page, window.Size, window.Total);
         var records = (await window.Rows.ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
-        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
+        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken, database);
         return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], window.Page, window.Size, window.Total);
     }
 
-    private async Task<ContentOutlinePage> ExecuteOutlineAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    private async Task<ContentOutlinePage> ExecuteOutlineAsync(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
-        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
+        var window = await ReadQueryWindowAsync(database, query, user, visitor, termIds, cancellationToken);
         if (window.Rows is null)
             return new ContentOutlinePage([], window.Page, window.Size, window.Total);
         var items = await window.Rows.Select(row => new ContentOutline(row.Id, row.ParentId, row.Type, row.Slug, row.Title)).ToListAsync(cancellationToken);
         return new ContentOutlinePage(items, window.Page, window.Size, window.Total);
     }
 
-    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
+    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(NetPressDbContext database, ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
         IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
         var search = ParseBodySearch(query);
-        var rows = BuildRows(query, user, termIds, applyStatuses: true, search, visitor);
+        var rows = BuildRows(database, query, user, termIds, applyStatuses: true, search, visitor);
 
         var rawTotal = await rows.CountAsync(cancellationToken);
         var offset = Math.Max(query.Offset, 0);
@@ -890,7 +908,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         IOrderedQueryable<IContentRow> ordered;
         if (query.OrderByField is { } fieldOrder)
         {
-            ordered = OrderByField(rows, query.Types, fieldOrder);
+            ordered = OrderByField(database, rows, query.Types, fieldOrder);
         }
         else
         {
@@ -899,7 +917,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
             if (query.Order == ContentOrder.SearchRelevance && search is not null)
             {
-                var rank = SearchRank(search, visitor);
+                var rank = SearchRank(database, search, visitor);
                 var ranked = query.StickyFirst
                     ? rows.OrderByDescending(c => c.Sticky).ThenBy(rank)
                     : rows.OrderBy(rank);
@@ -1331,18 +1349,36 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         return Map(row, terms.GetValueOrDefault(row.Id) ?? EmptyTerms);
     }
 
-    /// <summary>一批内容的术语关联：内容 ID → 分类法 → 术语 ID（按关联顺序）。</summary>
-    private async Task<Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<long>>>> LoadTermsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken)
+    private static bool SameTerms(IReadOnlyDictionary<string, IReadOnlyList<long>> before, IReadOnlyDictionary<string, IReadOnlyList<long>> after) =>
+        before.Count == after.Count && before.All(pair => after.TryGetValue(pair.Key, out var ids) && pair.Value.SequenceEqual(ids));
+
+    private sealed record IndexedValue(string Type, string Field, string? Text, decimal? Number, DateTime? Time, long? Reference);
+
+    private async Task<bool> IndexMatchesAsync(long id, string type, List<(string Field, FieldIndexValue Value)> expected, CancellationToken cancellationToken)
     {
+        var actual = await _db.ContentFieldIndex.AsNoTracking().Where(row => row.ContentId == id)
+            .Select(row => new IndexedValue(row.Type, row.Field, row.ValueText, row.ValueNumber, row.ValueTime, row.ValueRef))
+            .ToListAsync(cancellationToken);
+        if (actual.Count != expected.Count)
+            return false;
+        var counts = actual.ToLookup(static row => row);
+        return expected.Select(item => new IndexedValue(type, item.Field, item.Value.Text, item.Value.Number, item.Value.Time?.UtcDateTime, item.Value.Reference))
+            .GroupBy(static row => row).All(group => counts[group.Key].Count() == group.Count());
+    }
+
+    /// <summary>一批内容的术语关联：内容 ID → 分类法 → 术语 ID（按关联顺序）。</summary>
+    private async Task<Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<long>>>> LoadTermsAsync(IReadOnlyList<long> contentIds, CancellationToken cancellationToken, NetPressDbContext? database = null)
+    {
+        var source = database ?? _db;
         var result = new Dictionary<long, IReadOnlyDictionary<string, IReadOnlyList<long>>>();
         if (contentIds.Count == 0)
         {
             return result;
         }
 
-        var rows = await _db.ContentTerms.AsNoTracking()
+        var rows = await source.ContentTerms.AsNoTracking()
             .Where(l => contentIds.Contains(l.ContentId))
-            .Join(_db.Terms.AsNoTracking(), static l => l.TermId, static t => t.Id, static (l, t) => new { l.ContentId, l.SortOrder, t.Taxonomy, TermId = t.Id })
+            .Join(source.Terms.AsNoTracking(), static l => l.TermId, static t => t.Id, static (l, t) => new { l.ContentId, l.SortOrder, t.Taxonomy, TermId = t.Id })
             .OrderBy(static x => x.ContentId).ThenBy(static x => x.Taxonomy).ThenBy(static x => x.SortOrder)
             .ToListAsync(cancellationToken);
         foreach (var group in rows.GroupBy(static x => x.ContentId))
@@ -1500,8 +1536,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。包含与排除共用解析结果。</summary>
-    private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken, bool bypass = false)
+    private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken, bool bypass = false, NetPressDbContext? database = null)
     {
+        var source = database ?? _db;
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
         var key = string.Create(CultureInfo.InvariantCulture, $"terms:resolve:{taxonomy.Name}:{(filter.IncludeChildren ? 1 : 0)}:{string.Join(',', filter.Slugs)}:{string.Join(',', filter.Ids)}");
         return bypass ? await ReadAsync(cancellationToken) : await _cache.GetOrCreateAsync(key, ReadAsync, [CacheTags.Terms], TermResolveTtl, cancellationToken);
@@ -1513,12 +1550,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             if (filter.Slugs.Count > 0)
             {
                 var slugs = filter.Slugs;
-                ids.UnionWith(await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && slugs.Contains(t.Slug)).Select(static t => t.Id).ToListAsync(ct));
+                ids.UnionWith(await source.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && slugs.Contains(t.Slug)).Select(static t => t.Id).ToListAsync(ct));
             }
 
             if (ids.Count > 0 && filter.IncludeChildren && taxonomy.Hierarchical)
             {
-                var parents = await _db.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && t.ParentId != null).Select(static t => new { t.Id, ParentId = t.ParentId!.Value }).ToListAsync(ct);
+                var parents = await source.Terms.AsNoTracking().Where(t => t.Taxonomy == taxonomyName && t.ParentId != null).Select(static t => new { t.Id, ParentId = t.ParentId!.Value }).ToListAsync(ct);
                 var byParent = parents.ToLookup(static t => t.ParentId, static t => t.Id);
                 var frontier = new Queue<long>(ids);
                 while (frontier.Count > 0)
@@ -1538,14 +1575,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>术语过滤翻译成关联表的 EXISTS / NOT EXISTS 子查询。</summary>
-    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids, TermFilter filter)
+    private static IQueryable<IContentRow> ApplyTermFilter(NetPressDbContext database, IQueryable<IContentRow> rows, IReadOnlyList<long> ids, TermFilter filter)
     {
         var exclude = filter.Exclude;
         if (filter.MatchUnassigned)
         {
             var taxonomy = filter.Taxonomy;
-            var assigned = _db.ContentTerms.Join(_db.Terms.Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id, static (link, term) => link.ContentId);
-            var matching = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(static link => link.ContentId);
+            var assigned = database.ContentTerms.Join(database.Terms.Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id, static (link, term) => link.ContentId);
+            var matching = database.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(static link => link.ContentId);
             return exclude
                 ? rows.Where(row => assigned.Contains(row.Id) && !matching.Contains(row.Id))
                 : rows.Where(row => !assigned.Contains(row.Id) || matching.Contains(row.Id));
@@ -1555,7 +1592,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             return exclude ? rows : rows.Where(static c => false);
         }
 
-        var matches = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(link => link.ContentId);
+        var matches = database.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(link => link.ContentId);
         return exclude ? rows.Where(row => !matches.Contains(row.Id)) : rows.Where(row => matches.Contains(row.Id));
     }
 
@@ -1578,12 +1615,12 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
     /// <summary>字段过滤翻译成索引表的子查询：存在一行（字段名相同、值满足比较）；「不等于」是不存在相等的行。</summary>
     [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
-    private Expression<Func<IContentRow, bool>> FieldPredicate(IReadOnlyList<string> types, FieldFilter filter)
+    private Expression<Func<IContentRow, bool>> FieldPredicate(NetPressDbContext database, IReadOnlyList<string> types, FieldFilter filter)
     {
         var kind = ResolveIndexKind(types, filter.Field);
         var field = filter.Field;
         // 先按 (内容类型、字段、索引值) 找出匹配 ID；重复字段值和缺失字段都遵循原有集合语义。
-        var index = _db.ContentFieldIndex.Where(i => i.Field == field);
+        var index = database.ContentFieldIndex.Where(i => i.Field == field);
         if (types.Count == 1)
         {
             var type = types[0];
@@ -1680,17 +1717,17 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>把表达式钩子留下的 <see cref="ContentFieldMatch.Matches"/> 占位换成索引表的子查询。</summary>
-    private IQueryable<IContentRow> RewriteFieldMatches(IQueryable<IContentRow> rows, IReadOnlyList<string> types)
+    private IQueryable<IContentRow> RewriteFieldMatches(NetPressDbContext database, IQueryable<IContentRow> rows, IReadOnlyList<string> types)
     {
-        var rewritten = new FieldMatchRewriter(this, types).Visit(rows.Expression);
+        var rewritten = new FieldMatchRewriter(this, database, types).Visit(rows.Expression);
         return ReferenceEquals(rewritten, rows.Expression) ? rows : rows.Provider.CreateQuery<IContentRow>(rewritten);
     }
 
     /// <summary>按字段排序：取该内容此字段索引值里最小的一个做键（多值字段按最小值），没有索引行的排在一头，再按 ID 稳定。</summary>
-    private IOrderedQueryable<IContentRow> OrderByField(IQueryable<IContentRow> rows, IReadOnlyList<string> types, FieldOrder order)
+    private IOrderedQueryable<IContentRow> OrderByField(NetPressDbContext database, IQueryable<IContentRow> rows, IReadOnlyList<string> types, FieldOrder order)
     {
         var field = order.Field;
-        var index = _db.ContentFieldIndex;
+        var index = database.ContentFieldIndex;
         return ResolveIndexKind(types, field) switch
         {
             FieldIndexKind.Text => Order(rows, c => index.Where(i => i.ContentId == c.Id && i.Field == field).Min(i => i.ValueText), order.Descending),
@@ -1724,14 +1761,14 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
     }
 
     /// <summary>把 <see cref="ContentFieldMatch.Matches"/> 调用换成对应的谓词体（参数替换成调用里的内容行）。字段名、比较符、值可以是常量或捕获的变量。</summary>
-    private sealed class FieldMatchRewriter(ContentStore store, IReadOnlyList<string> types) : ExpressionVisitor
+    private sealed class FieldMatchRewriter(ContentStore store, NetPressDbContext database, IReadOnlyList<string> types) : ExpressionVisitor
     {
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
             if (node.Method.DeclaringType == typeof(ContentFieldMatch) && node.Method.Name == nameof(ContentFieldMatch.Matches))
             {
                 var filter = new FieldFilter(Evaluate<string>(node.Arguments[1]), Evaluate<FieldOp>(node.Arguments[2]), Evaluate<string>(node.Arguments[3]));
-                var predicate = store.FieldPredicate(types, filter);
+                var predicate = store.FieldPredicate(database, types, filter);
                 return new ParameterReplacer(predicate.Parameters[0], Visit(node.Arguments[0])).Visit(predicate.Body);
             }
 

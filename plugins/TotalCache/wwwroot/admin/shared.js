@@ -5,6 +5,7 @@ export const t = (message, ...args) => localizer.sprintf(localizer.__(message), 
 export const dashboardUrl = "/admin/total-cache";
 export const settingsUrl = `${dashboardUrl}/settings`;
 export const objectCacheUrl = `${dashboardUrl}/object-cache`;
+export const regenerationUrl = `${dashboardUrl}/regeneration`;
 export const minLifetime = 1;
 export const maxLifetime = 86400;
 export const maxExclusionCount = 64;

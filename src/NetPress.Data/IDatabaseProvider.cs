@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using NetPress.Plugins;
 
 namespace NetPress.Data;
@@ -53,4 +54,13 @@ public interface IDatabaseFeatures
 
     /// <summary>是否支持多个并发写入者；SQLite 为单写者。</summary>
     bool SupportsConcurrentWriters { get; }
+}
+
+/// <summary>支持在同类数据库的副本连接上开始只读的可重复读取快照。</summary>
+public interface IDatabaseReadReplicaProvider
+{
+    /// <summary>为读取版本、站点和业务结果建立同一个只读事务。</summary>
+    /// <param name="database">任务独占且绑定副本连接的上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task<IDbContextTransaction> BeginReplicaReadAsync(NetPressDbContext database, CancellationToken cancellationToken);
 }

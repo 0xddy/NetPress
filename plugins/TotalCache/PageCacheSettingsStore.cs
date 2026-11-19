@@ -19,6 +19,8 @@ internal sealed record PageCacheConfiguration
     public bool PreloadEnabled { get; set; }
     public string SitemapPath { get; set; } = "/sitemap.xml";
     public int PreloadBatchSize { get; set; } = 20;
+    public bool RegenerationEnabled { get; set; }
+    public int RegenerationDelaySeconds { get; set; } = 60;
     public Guid Generation { get; set; }
 
     public string Tag => TotalCachePlugin.Id + ":" + Generation.ToString("N");
@@ -28,7 +30,7 @@ internal sealed record PageCacheConfiguration
 internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDistributedLock writeLock, IServiceProvider services,
     ILogger<PageCacheSettingsStore> logger)
 {
-    private const string Key = TotalCachePlugin.Id + ".page-cache";
+    internal const string Key = TotalCachePlugin.Id + ".page-cache";
     private static readonly string[] StorageKeys = ["memory", "disk", "redis", "memcached"];
 
     public async Task<PageCacheConfiguration> ReadAsync(CancellationToken cancellationToken) =>
@@ -57,6 +59,8 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
             PreloadEnabled = edit?.PreloadEnabled ?? previous.PreloadEnabled,
             SitemapPath = edit?.SitemapPath ?? previous.SitemapPath,
             PreloadBatchSize = edit?.PreloadBatchSize ?? previous.PreloadBatchSize,
+            RegenerationEnabled = edit?.RegenerationEnabled ?? previous.RegenerationEnabled,
+            RegenerationDelaySeconds = edit?.RegenerationDelaySeconds ?? previous.RegenerationDelaySeconds,
         };
         if (edit is not null && (next with { ExcludedPaths = previous.ExcludedPaths }) == previous
             && next.ExcludedPaths.SequenceEqual(previous.ExcludedPaths, StringComparer.Ordinal))
@@ -105,6 +109,11 @@ internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheS
             StoreKey = config.Storage == "memory" ? null : config.Storage,
             PublicCookies = variant.Cookies,
             VaryByHeaders = vary,
+            KeepDuringEditorialChanges = PageRegeneration.IsEnabled(config) && variant.Partition.Length == 0
+                && !http.Request.PathBase.HasValue && http.Request.Headers.Authorization.Count == 0
+                && http.User.Identity?.IsAuthenticated != true && !http.Request.QueryString.HasValue
+                && SitemapPreloadAddress.ValidatePath(http.Request.Path.ToUriComponent(), config.ExcludedPaths) is not null
+                && SitemapPreloadAddress.Resolve(http.RequestServices) is not null,
         };
     }
 }
@@ -119,11 +128,13 @@ internal sealed record PageCacheEdit
     public bool? PreloadEnabled { get; set; }
     public string? SitemapPath { get; set; }
     public int? PreloadBatchSize { get; set; }
+    public bool? RegenerationEnabled { get; set; }
+    public int? RegenerationDelaySeconds { get; set; }
 }
 
 internal sealed record PageCacheView(bool Enabled, int LifetimeSeconds, bool CanConfigure, bool CanPurge, string Storage,
     string[] AvailableStorage, bool CacheArchives, string[] ExcludedPaths, bool PreloadEnabled, string SitemapPath, int PreloadBatchSize,
-    bool PreloadAvailable);
+    bool PreloadAvailable, bool RegenerationEnabled, int RegenerationDelaySeconds, bool RegenerationAvailable);
 
 internal sealed record PreloadJobView(long Id, string Status);
 
@@ -132,6 +143,9 @@ internal sealed record PreloadJobView(long Id, string Status);
 [JsonSerializable(typeof(PageCacheEdit))]
 [JsonSerializable(typeof(PageCacheView))]
 [JsonSerializable(typeof(PreloadJobView))]
+[JsonSerializable(typeof(RegenerationJobPayload))]
+[JsonSerializable(typeof(RegenerationQueueView))]
+[JsonSerializable(typeof(RegenerationQueueChange))]
 [JsonSerializable(typeof(ObjectCacheConfiguration))]
 [JsonSerializable(typeof(ObjectCacheEdit))]
 [JsonSerializable(typeof(ObjectCacheView))]
