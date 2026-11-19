@@ -108,6 +108,7 @@
 <tr><th scope="row">模板片段</th><td>免费站的扩展页标明需要 Pro，详情返回 403。源码可核实组注册、片段读写、清理与 TTL。</td><td>Liquid 页面、partial、区块使用同一 cache 标签。模板位置、表达式键和区块实例参与分区，支持单组清理。包含逐请求标记或渲染副作用的结果直接渲染。</td></tr>
 </tbody></table></div>
 <p>双节点使用同一站点 Host、PostgreSQL 和 Memcached。A 的冷查询执行 2 条内容 SQL，B 首次复用时为 0 条。公开内容提交后，B 首读取得新内容并可再命中。只清一个片段组时，同页另一组保持热状态。停止两个宿主到 Memcached 的连接期间两端都能返回源数据。真实 Kestrel 的暖 HEAD 返回空正文并保留 GET 的 ETag。中英文后台分别验证了桌面与窄屏保存和重载。</p>
+<p>正式安装包 <code>1.0.0-preview.0.803</code> 与宿主来自提交 <code>3f97a697</code>。156 个 HTTP 请求覆盖两节点与独立站。片段共享从 Memcached 切换至节点内存、再切回后均按所选范围命中；断连清组返回 503，恢复后返回 204，另一组仍命中。原始请求与两种语言的浏览器报告见<a href="context-handoff.md">批次接续记录</a>。</p>
 <p>原版入口见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/DbCache_WpdbInjection_QueryCaching.php">数据库读写处理</a>、<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_ContentGrabber.php">请求分组与 REST 输出</a>及<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_FragmentCache_Api.php">片段接口</a>。部署配置、标签写法与清理入口见 <a href="../../plugins/TotalCache/README.md">Total Cache 使用说明</a>。</p>
 </article></main>
 </body>
