@@ -31,6 +31,7 @@ internal static class TotalCacheApi
         ReadCacheApi.Map(api);
         RegenerationApi.Map(api);
         AssetDeliveryApi.Map(api);
+        ResourceDeliveryApi.Map(api);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, PageCacheSettingsStore settings, ICapabilityChecker capabilities)

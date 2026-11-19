@@ -1,10 +1,11 @@
 import { ApiError, apiFetch, pluginApi } from "@netpress/editor-sdk";
 import { assetDeliveryPanel } from "./assets.js";
+import { resourceDeliveryPanel } from "./delivery.js";
 import { objectCachePanel } from "./object-cache.js";
 import { readCachePanel } from "./read-cache.js";
 import { regenerationPanel } from "./regeneration.js";
 import {
-  browserCacheUrl, button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minifyUrl, minLifetime,
+  browserCacheUrl, button, cdnUrl, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, mediaDeliveryUrl, minifyUrl, minLifetime,
   isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, regenerationUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
 } from "./shared.js";
 
@@ -45,6 +46,8 @@ export default function mount(el, ctx) {
   const isRegeneration = activeUrl === regenerationUrl;
   const isMinify = activeUrl === minifyUrl;
   const isBrowserCache = activeUrl === browserCacheUrl;
+  const isMediaDelivery = activeUrl === mediaDeliveryUrl;
+  const isCdn = activeUrl === cdnUrl;
   const isDashboard = activeUrl === dashboardUrl;
   const api = pluginApi(ctx, ctx.page);
   const numberFormat = new Intl.NumberFormat(ctx.locale);
@@ -57,10 +60,13 @@ export default function mount(el, ctx) {
   const regenerationTab = tab(regenerationUrl, t("Page regeneration"), activeUrl);
   const minifyTab = tab(minifyUrl, t("Minify"), activeUrl);
   const browserCacheTab = tab(browserCacheUrl, t("Browser cache"), activeUrl);
+  const mediaDeliveryTab = tab(mediaDeliveryUrl, t("Media delivery"), activeUrl);
+  const cdnTab = tab(cdnUrl, t("CDN"), activeUrl);
   navigation.append(dashboardTab, objectTab);
   if (isRegeneration) navigation.append(regenerationTab);
   navigation.append(minifyTab);
   if (isBrowserCache) navigation.append(browserCacheTab);
+  navigation.append(mediaDeliveryTab, cdnTab);
   const loadStatus = node("div");
   loadStatus.setAttribute("aria-live", "polite");
   const pagePanel = node("div");
@@ -71,14 +77,14 @@ export default function mount(el, ctx) {
   host.append(navigation, content);
   el.append(host);
   let loading = false;
-  const settingsAccess = { page: false, object: false, read: false, regeneration: false, assets: false };
+  const settingsAccess = { page: false, object: false, read: false, regeneration: false, assets: false, delivery: false };
 
   function setSettingsAccess(panel, canConfigure) {
     settingsAccess[panel] = canConfigure;
     if (Object.values(settingsAccess).some(Boolean)) {
       if (!settingsTab.parentNode) navigation.insertBefore(settingsTab, objectTab);
       if (!regenerationTab.parentNode) navigation.insertBefore(regenerationTab, minifyTab);
-      if (!browserCacheTab.parentNode) navigation.append(browserCacheTab);
+      if (!browserCacheTab.parentNode) navigation.insertBefore(browserCacheTab, mediaDeliveryTab);
     } else {
       settingsTab.remove();
       if (!isRegeneration) regenerationTab.remove();
@@ -414,7 +420,10 @@ export default function mount(el, ctx) {
     }
   }
 
-  if (isMinify || isBrowserCache) {
+  if (isMediaDelivery || isCdn) {
+    content.append(resourceDeliveryPanel({ request, signal, isCdn,
+      onAccess: (canConfigure) => setSettingsAccess("delivery", canConfigure) }));
+  } else if (isMinify || isBrowserCache) {
     content.append(assetDeliveryPanel({ request, signal, isMinify,
       onAccess: (canConfigure) => setSettingsAccess("assets", canConfigure) }));
   } else if (isRegeneration) {

@@ -35,6 +35,7 @@ public sealed class TotalCachePlugin : Plugin
         services.AddObjectCacheGroup<ObjectCacheConfiguration, ObjectCacheSettingsStore>(SiteObjectCachePolicy.SettingsGroup);
         services.AddScoped<ISharedObjectCachePolicy, SiteObjectCachePolicy>();
         SitemapPreload.ConfigureServices(services);
+        ResourceDeliveryFeature.ConfigureServices(services);
     }
 
     /// <inheritdoc />
@@ -99,7 +100,26 @@ public sealed class TotalCachePlugin : Plugin
             Style = "admin/total-cache.css",
         });
         shell.Admin.Menu.AddChild(Id, Id + ":browser", "Browser cache", AdminPath + "/browser-cache", order: 50, capability: Manage);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/media-delivery",
+            Title = "Media delivery",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":media-delivery", "Media delivery", AdminPath + "/media-delivery", order: 60, capability: [Manage, Purge]);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/cdn",
+            Title = "CDN",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":cdn", "CDN", AdminPath + "/cdn", order: 70, capability: [Manage, Purge]);
         shell.Api.Map("v1", TotalCacheApi.Map);
+        ResourceDeliveryFeature.Register(shell);
         SitemapPreload.Register(shell.Jobs);
         shell.Jobs.Add<PageRegenerationJob, RegenerationJobPayload>(PageRegeneration.Type);
         shell.Jobs.Add<ObjectCachePurgeJob, ObjectPurgeOccurrence>(ObjectCachePurgeJob.Type);

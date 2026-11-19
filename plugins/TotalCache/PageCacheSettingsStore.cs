@@ -90,7 +90,7 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
 }
 
 internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheSettingsStore reads,
-    AssetDeliverySettingsStore assets) : IPublicPageCachePolicy
+    AssetDeliverySettingsStore assets, ResourceDeliverySettingsStore delivery) : IPublicPageCachePolicy
 {
     public async ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default)
     {
@@ -109,6 +109,11 @@ internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheS
         if (assetGeneration != Guid.Empty)
         {
             partition += $":{assetGeneration:N}";
+        }
+        var deliveryGeneration = (await delivery.ReadAsync(cancellationToken)).Generation;
+        if (deliveryGeneration != Guid.Empty)
+        {
+            partition += $":{deliveryGeneration:N}";
         }
         http.Items[typeof(SitePagePolicy)] = config;
         return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), partition)

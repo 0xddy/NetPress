@@ -4047,3 +4047,14 @@ NetPress.Assets.PublicAssetTransform.StoreKey.get -> string?
 NetPress.Assets.PublicAssetTransform.StoreKey.init -> void
 NetPress.Routing.PermalinkHooks
 static readonly NetPress.Routing.PermalinkHooks.PrimaryTerm -> NetPress.Hooks.KeyedFilterHook<long, NetPress.Contents.Content!>!
+NetPress.Media.IPublicImageVariantPolicy
+NetPress.Media.IPublicImageVariantPolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! sourceContentType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Media.PublicImageVariant?>
+NetPress.Media.PublicImageVariant
+NetPress.Media.PublicImageVariant.PublicImageVariant(string? contentType, string! partition, System.TimeSpan lifetime) -> void
+NetPress.Media.PublicImageVariant.ContentType.get -> string?
+NetPress.Media.PublicImageVariant.Lifetime.get -> System.TimeSpan
+NetPress.Media.PublicImageVariant.Partition.get -> string!
+NetPress.Media.PublicImageVariant.Quality.get -> int
+NetPress.Media.PublicImageVariant.Quality.init -> void
+NetPress.Media.PublicImageVariant.StoreKey.get -> string?
+NetPress.Media.PublicImageVariant.StoreKey.init -> void

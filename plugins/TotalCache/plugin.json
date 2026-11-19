@@ -3,10 +3,10 @@
   "id": "netpress.total-cache",
   "name": "Total Cache",
   "version": "0.0.0",
-  "description": "Cache public pages, objects, read-only queries, REST responses and template fragments.",
+  "description": "Page and object caching, public read caches, resource minification, image delivery and static CDN.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.808" },
+  "requires": { "netpress": ">=1.0.0-preview.0.811" },
   "assembly": "NetPress.Plugins.TotalCache.dll",
   "category": "tools"
 }

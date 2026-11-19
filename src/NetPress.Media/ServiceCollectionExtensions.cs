@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
             });
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
+            shell.AddSingleton<PublicImageCodec>();
             shell.AddScoped<IMediaLibrary, MediaLibrary>();
             shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
@@ -156,7 +157,8 @@ public static class ServiceCollectionExtensions
                     entityTag: tag, enableRangeProcessing: AllowsRange(http, rule));
                 await PublicResponseDelivery.ExecuteAsync(http, rule, output.ExecuteAsync);
             });
-            if (policies.IsService(typeof(IPublicResponsePolicy)))
+            var imageVariants = policies.IsService(typeof(IPublicImageVariantPolicy));
+            if (policies.IsService(typeof(IPublicResponsePolicy)) || imageVariants)
             {
                 app.Use(async (http, next) =>
                 {
@@ -164,8 +166,14 @@ public static class ServiceCollectionExtensions
                         http.GetEndpoint()?.RequestDelegate is not null ||
                         !http.Request.Path.StartsWithSegments(publicPath, out var relative) ||
                         !types.TryGetContentType(relative.Value ?? "", out var mime) ||
-                        files.GetFileInfo(relative.Value ?? "") is not { Exists: true, IsDirectory: false } file ||
-                        await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted) is not { } rule)
+                        files.GetFileInfo(relative.Value ?? "") is not { Exists: true, IsDirectory: false } file)
+                    {
+                        await next(http);
+                        return;
+                    }
+                    if (imageVariants && await PublicImageDelivery.TryServeAsync(http, file, mime, DefaultCacheControl))
+                        return;
+                    if (await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted) is not { } rule)
                     {
                         await next(http);
                         return;
@@ -207,7 +215,7 @@ public static class ServiceCollectionExtensions
                 ServeUnknownFileTypes = false,
                 OnPrepareResponse = static response =>
                 {
-                    response.Context.Response.Headers.CacheControl = DefaultCacheControl;
+                    response.Context.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
                     SetFileSafetyHeaders(response.Context.Response, response.Context.Response.ContentType ?? "");
                 },
             });

@@ -5,9 +5,11 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" Private="false" />
+    <PackageReference Include="AngleSharp" PrivateAssets="all" />
     <PackageReference Include="NUglify" PrivateAssets="all" GeneratePathProperty="true" />
     <None Include="$(PkgNUglify)/license.txt" Pack="true" PackagePath="licenses/NUglify.txt" />
     <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
     <Content Include="languages/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+    <None Update="examples/varnish.vcl" Pack="true" PackagePath="examples/varnish.vcl" />
   </ItemGroup>
 </Project>

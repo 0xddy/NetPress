@@ -2001,7 +2001,12 @@
             "scope": "向导里的图片懒加载步骤"
           }
         ],
-        "note": "保存和页面图片实际行为按适配验收核对。"
+        "note": "独立站保存启停、图片与背景开关、排除、有效阈值和脚本位置。Chromium 记录首屏、滚动加载、排除项及禁用脚本行为。"
+      },
+      "netpressImplementation": {
+        "summary": "原生图片懒加载，含首图数量、显式优先级和排除。内联单图背景可独立延迟，提供无脚本显示。浏览器控制图片阈值。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2223,7 +2228,12 @@
           "external-service",
           "pro-license-for-avif"
         ],
-        "note": "本地证据覆盖扩展入口和开关。转换服务、用量及 AVIF 依据相应服务与授权条件。"
+        "note": "已实测 Free 匿名 WebP 官方调用、用量计数、产物、Apache 格式协商和撤回。AVIF 在 Free 后台禁用，运行依据 Pro 条件。"
+      },
+      "netpressImplementation": {
+        "summary": "通过宿主本地编码器按需交付 JPEG/静态 PNG 的 WebP 或 AVIF，保留原件，支持来源回退、Accept 权重和派生缓存清理。供应商批量队列和配额不适用于本地路径。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2258,8 +2268,13 @@
         "cliHelp": [
           "#/cli/runtime/helpSubcommands/cdn_purge"
         ],
-        "note": "供应商实际分发、上传和清理取决于有权限的凭据、域名或镜像源。",
+        "note": "实测 Generic Mirror 配置、排除、CSS/JS/上传图改址和真实 Pull 命中。原版全清及 CLI 清理均未删除 Mirror 边缘对象。",
         "providerReview": "#/providerReview/staticCdn"
+      },
+      "netpressImplementation": {
+        "summary": "通用 Pull 站点静态资源分发，以 Varnish 实现和验证精确及本站静态清理。主题与插件按版本换址，媒体变化后台清理。供应商推送与整站配送分别登记。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {
@@ -2324,7 +2339,12 @@
         "requirements": [
           "reverse-proxy"
         ],
-        "note": "后台可以定位选项。清理执行要有 Varnish 实例和准入配置。"
+        "note": "独立站协议观察器见全量 PURGE /.*、精确 URL 与查询；503 写 Debug。NetPress 用真实 Varnish 验证缓存对象已清除。"
+      },
+      "netpressImplementation": {
+        "summary": "固定部署控制面、认证、按 CDN 主机和静态路径范围发 BAN。手动确认真实状态，媒体更新委托现有 Jobs。",
+        "reference": "total-cache-reference.html#media-delivery-and-cdn",
+        "access": "free"
       }
     },
     {

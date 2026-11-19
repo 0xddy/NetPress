@@ -9,10 +9,21 @@
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="AWSSDK.S3" />
+    <!-- 公开图片的 WebP、AVIF 编码器。原生库由宿主按发布平台选择。 -->
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native" />
+    <!-- 各平台的声明与组件版本文件一致；取元包已依赖的一份随宿主发布。 -->
+    <PackageReference Include="NetVips.Native.linux-x64" GeneratePathProperty="true" />
     <!-- 派生尺寸的图像库：SkiaSharp（MIT）。Linux 要带上不依赖系统字体库的原生包。 -->
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="z440.atl.core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="THIRD-PARTY-NetVips.md" Link="licenses/NetVips/README.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgNetVips_Native_linux-x64)/THIRD-PARTY-NOTICES.md" Link="licenses/NetVips/THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PkgNetVips_Native_linux-x64)/versions.json" Link="licenses/NetVips/versions.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

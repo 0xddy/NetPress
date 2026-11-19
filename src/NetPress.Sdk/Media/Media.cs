@@ -379,7 +379,7 @@ public static class MediaHooks
     /// <summary>上传完成、已入库。相当于 WordPress 的 <c>add_attachment</c>。</summary>
     public static readonly ActionHook<MediaUploaded> Uploaded = new("media.uploaded");
 
-    /// <summary>媒体资料或附件归属改变后，数据已经持久化时调用。</summary>
+    /// <summary>媒体资料、附件归属或文件表示改变后，数据已经持久化时调用。</summary>
     public static readonly ActionHook<MediaUpdated> Updated = new("media.updated");
 
     /// <summary>动态图库渲染所用的附件集合标签。</summary>

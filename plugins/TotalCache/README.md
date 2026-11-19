@@ -65,4 +65,19 @@ Total Cache 管理 NetPress 的匿名页面、共享对象、公开查询、REST
 - **浏览器缓存**。CSS/JS、HTML/XML 和媒体分别设置有效期、Expires、ETag、Last-Modified、gzip 和 Brotli。静态文件使用来源时间，公开动态文档在字节稳定时支持 ETag 条件读取。需要本次安全随机数的页面使用本次表示的标签。零秒表示客户端每次重新验证，整页输出缓存仍按自己的期限工作。
 - **压缩**。可独立启用 gzip 和 Brotli。遵循客户端的 `Accept-Encoding` 及质量值，压缩字节在写出时生成。未压缩与压缩表示使用 `Vary: Accept-Encoding`，静态 Range 使用原始表示。私密响应、带身份或 Cookie 的文档、禁止转换的响应保留原发送规则。已压缩的图片、音视频和字体沿用原始编码。
 
-插件依赖含 `IPublicPageCachePolicy` 和公开页面版本跟踪的宿主。SQLite、PostgreSQL 和 MySQL 站点应先完成宿主迁移。停用插件会暂停其作业，重新启用会读取此前保存的设置。原版 W3 Total Cache 2.11.0 对照见仓库的 `docs/plan/total-cache-reference.html`。
+## 本地图片交付
+
+在「性能 → 媒体交付」分别启用 WebP、AVIF 和懒加载。图片类型、质量、存储和懒加载均由本站控制，各功能默认关闭。
+
+- **格式转换**。本地媒体目录的静态 JPEG、PNG 保留原文件，首次按请求协商生成 WebP 或 AVIF。根据显式 `Accept` 质量选格式，平局优先 AVIF，`q=0` 禁止该格式。地址加 `?type=original` 可强制取原图。既有动画与无法编码的图片继续使用原件，编码失败的回源响应标记为 `no-store`。源字节、质量、设置和编码器版本参与派生缓存键。图片清理会更新站点世代。
+- **懒加载**。保留首屏指定数量的图片为 eager，并尊重已有 eager、`fetchpriority="high"`、`no-lazy` 和自定义排除词。后续图片使用浏览器的 `loading="lazy"`。内联单图 `background-image` 可独立启用，在接近视口时加载，关闭 JavaScript 时仍可显示。主题样式表中的背景规则沿用原样。
+
+## CDN 静态分发和清理
+
+「性能 → CDN」接受独立的 HTTPS 静态分发域名，可分别选择主题、插件和本地媒体。回环 HTTP 地址可用于本机联调。保持源站路径及已有参数，加入站点交付版本后指向边缘。相对 CSS 图片和字体仍沿对应目录加载，主题的 `current` 地址遵循源站每次重新验证的要求。ES 模块与带完整性校验的标签保留原地址，页面、后台及私密响应走原有路径。边缘应保留查询串，并按 `Vary: Accept` 和 `Vary: Accept-Encoding` 区分表示。使用自定义 CSP 时，把 CDN 域加入相关资源指令。[Varnish 配置示例](examples/varnish.vcl)
+
+部署侧用 `TotalCache__Cdn__PurgeEndpoint` 指定 Varnish 管理监听器的 HTTP(S) 根地址，用 `TotalCache__Cdn__PurgeToken` 注入共享访问令牌。示例需要配置 CDN 主机、源站、管理 ACL 与令牌。管理 API 使用站点配置的 CDN authority 作为 Host，发出带 Bearer 认证的 BAN。带路径时清除该路径的所有查询和编码变体，留空时清除该 CDN 主机的静态对象。仅在边缘返回成功后显示清理完成。
+
+媒体编辑、还原、派生尺寸变更和删除使用现有后台作业清理相关资源。用于自动清理的节点启用 `Jobs__Worker=true`。可用 `netpress job list --type total-cache.cdn-media-purge` 查看处理状态。主题与插件的版本化路径在正常部署时切换，新资源自然回源。精确清理也可回收仍在边缘的旧路径。
+
+插件依赖含 `IPublicImageVariantPolicy`、`IPublicPageCachePolicy` 和公开页面版本跟踪的宿主。SQLite、PostgreSQL 和 MySQL 站点应先完成宿主迁移。停用插件会暂停其作业，重新启用会读取此前保存的设置。原版 W3 Total Cache 2.11.0 对照见仓库的 `docs/plan/total-cache-reference.html`。

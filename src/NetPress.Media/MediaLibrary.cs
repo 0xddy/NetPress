@@ -524,7 +524,10 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 
         await _db.SaveChangesAsync(cancellationToken);
         _db.Entry(row).State = EntityState.Detached;
-        return await GetAsync(id, cancellationToken);
+        var regenerated = await GetAsync(id, cancellationToken);
+        if (regenerated is not null)
+            await NotifyUpdatedAsync(item, regenerated);
+        return regenerated;
     }
 
     private MediaItem Map(Content content, MediaFileRecord file)
@@ -729,6 +732,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 
         var edited = (await GetAsync(id, cancellationToken))!;
         MediaLog.Edited(_logger, id, edited.Path, edit.Target);
+        await NotifyUpdatedAsync(item, edited);
         await _hooks.DoAsync(MediaHooks.Edited, edited, cancellationToken);
         return edited;
     }
@@ -770,6 +774,7 @@ public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 
         var restored = (await GetAsync(id, cancellationToken))!;
         MediaLog.Restored(_logger, id, restored.Path);
+        await NotifyUpdatedAsync(item, restored);
         await _hooks.DoAsync(MediaHooks.Edited, restored, cancellationToken);
         return restored;
     }
