@@ -43,7 +43,10 @@ internal static class Catalog
         "NetPress.Samples.HelloHooks",
         "NetPress.Samples.Events",
         "NetPress.Samples.EventReminders",
+        "NetPress.Samples.Forms",
+        "NetPress.Samples.Membership",
         "NetPress.Samples.ReadingTime",
+        "NetPress.Samples.SeoEnhancements",
     ];
 
     private static readonly Dictionary<string, Assembly> ByName = new(StringComparer.Ordinal)
@@ -88,7 +91,10 @@ internal static class Catalog
         ["NetPress.Samples.Events"] = typeof(Samples.Events.EventsPlugin).Assembly,
         ["NetPress.Samples.Events.Contracts"] = typeof(Samples.Events.Contracts.IEventCalendar).Assembly,
         ["NetPress.Samples.EventReminders"] = typeof(Samples.EventReminders.EventRemindersPlugin).Assembly,
+        ["NetPress.Samples.Forms"] = typeof(Samples.Forms.FormsPlugin).Assembly,
+        ["NetPress.Samples.Membership"] = typeof(Samples.Membership.MembershipPlugin).Assembly,
         ["NetPress.Samples.ReadingTime"] = typeof(Samples.ReadingTime.ReadingTimePlugin).Assembly,
+        ["NetPress.Samples.SeoEnhancements"] = typeof(Samples.SeoEnhancements.SeoEnhancementsPlugin).Assembly,
     };
 
     public static Assembly Get(string name) => ByName[name];
