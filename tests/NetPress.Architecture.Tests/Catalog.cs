@@ -25,6 +25,7 @@ internal static class Catalog
 
     public static readonly string[] Modules =
     [
+        "NetPress.Plugins.QueryMonitor",
         "NetPress.Plugins.Redirection",
         "NetPress.Plugins.SeoTools",
         "NetPress.Modules.Posts",
@@ -47,6 +48,7 @@ internal static class Catalog
 
     private static readonly Dictionary<string, Assembly> ByName = new(StringComparer.Ordinal)
     {
+        ["NetPress.Plugins.QueryMonitor"] = typeof(Plugins.QueryMonitor.QueryMonitorPlugin).Assembly,
         ["NetPress.Plugins.Redirection"] = typeof(Plugins.Redirection.RedirectionPlugin).Assembly,
         ["NetPress.Plugins.SeoTools"] = typeof(Plugins.SeoTools.SeoToolsPlugin).Assembly,
         ["NetPress.Sdk"] = typeof(Plugin).Assembly,

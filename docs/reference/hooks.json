@@ -31,6 +31,19 @@
       ]
     },
     {
+      "name": "admin.toolbar",
+      "kind": "filter",
+      "keyed": false,
+      "value": "IReadOnlyList<AdminMenuItem>",
+      "args": "AdminMenuArgs",
+      "owner": "AdminHooks",
+      "namespace": "NetPress.Admin",
+      "field": "Toolbar",
+      "assembly": "NetPress.Sdk",
+      "summary": "后台管理栏的站内快捷链接。服务端渲染时依处理器顺序追加，按当前能力筛选；支持指向与当前请求有关的页面。",
+      "wordPress": []
+    },
+    {
       "name": "api.content-response",
       "kind": "asyncFilter",
       "keyed": true,
@@ -685,6 +698,18 @@
       "field": "AttachmentPages",
       "assembly": "NetPress.Sdk",
       "summary": "决定已通过访问检查的媒体是显示附件页，还是重定向到原文件。",
+      "wordPress": []
+    },
+    {
+      "name": "request.authenticated",
+      "kind": "action",
+      "keyed": false,
+      "args": "HttpContext",
+      "owner": "RequestHooks",
+      "namespace": "NetPress.Routing",
+      "field": "Authenticated",
+      "assembly": "NetPress.Sdk",
+      "summary": "Shell 完成 HTTP 身份认证后、进入后台、API 或前台管线前触发。匿名请求同样经过；通过响应回调可观察最终状态。",
       "wordPress": []
     },
     {

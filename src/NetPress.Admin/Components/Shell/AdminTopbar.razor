@@ -1,5 +1,6 @@
 @* 管理栏（WordPress #wpadminbar）：左边 标志 / 站点名（查看站点）/ 更新数 / 命令面板 / 待审评论数 / 「新建」，右边「您好，名字」+ 头像。
    下拉是悬停 / 聚焦展开的纯 CSS；手机上最左边多一个菜单按钮，打开左侧菜单。 *@
+@using Microsoft.Extensions.DependencyInjection
 @inject AdminContext Admin
 @inject IContentTypeRegistry Types
 @inject NetPress.Kernel.Plugins.IPluginUpdater Updater
@@ -67,6 +68,18 @@
         </div>
       </li>
     }
+    @foreach (var link in _links)
+    {
+      <li class="np-ab__item">
+        <a class="np-ab__link" href="@link.Url" data-enhance-nav="false" title="@link.Label" aria-label="@link.Label">
+          @if (link.Icon is not null)
+          {
+            <span class="np-ab__icon"><NpIcon Name="@link.Icon" Size="18" /></span>
+          }
+          <span class="np-ab__label">@link.Label</span>
+        </a>
+      </li>
+    }
   </ul>
   <ul class="np-ab np-ab--end">
     <li class="np-ab__item np-ab__item--account">
@@ -92,6 +105,10 @@
 
 @code {
     private IReadOnlyList<ContentTypeDefinition> _create = [];
+    private IReadOnlyList<AdminMenuItem> _links = [];
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
     private bool _canUpload;
     private bool _canCreateUser;
     private bool _canModerate;
@@ -112,6 +129,12 @@
     {
         var owned = await Admin.GetCapabilitiesAsync();
         _create = [.. Types.All.Where(t => t.ShowInAdmin && owned.Contains(Users.Capabilities.Content(t.EffectiveCapabilityType, Users.Capabilities.Create))).OrderBy(static t => t.MenuOrder)];
+        if (HttpContext?.RequestServices.GetService<NetPress.Hooks.IHooks>() is { } hooks && hooks.HasHandlers(AdminHooks.Toolbar))
+        {
+            var links = hooks.Apply(AdminHooks.Toolbar, Array.Empty<AdminMenuItem>(), new AdminMenuArgs(Admin.Principal, owned));
+            _links = [.. links.Where(link => link.Url?.StartsWith("/admin/", StringComparison.Ordinal) == true &&
+                (link.Capabilities.Count == 0 || link.Capabilities.Any(owned.Contains)))];
+        }
         _canUpload = owned.Contains(Users.Capabilities.MediaUpload);
         _canCreateUser = owned.Contains(Users.Capabilities.UsersCreate);
         _canModerate = owned.Contains(Users.Capabilities.CommentsModerate);

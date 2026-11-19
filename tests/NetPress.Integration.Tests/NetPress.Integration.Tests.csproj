@@ -28,6 +28,7 @@
     <ProjectReference Include="../../src/NetPress.Api/NetPress.Api.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
   </ItemGroup>
 

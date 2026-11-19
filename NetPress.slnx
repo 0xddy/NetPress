@@ -69,6 +69,7 @@
     <Project Path="samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </Folder>
   <Folder Name="/plugins/">
+    <Project Path="plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <Project Path="plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
     <Project Path="plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <Project Path="plugins/Redirection/Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
