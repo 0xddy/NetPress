@@ -26,6 +26,8 @@ namespace NetPress.Blocks;
 /// </remarks>
 public sealed class CoreBlockRenderer : IBlockRenderer
 {
+    private static readonly System.Diagnostics.ActivitySource Activities = new("NetPress.Blocks");
+
     private static readonly IReadOnlyDictionary<string, object?> EmptyContext = new Dictionary<string, object?>(StringComparer.Ordinal);
 
     private readonly IBlockRegistry _registry;
@@ -162,6 +164,15 @@ public sealed class CoreBlockRenderer : IBlockRenderer
             if (_owner._registry.Find(block.Type) is not { } definition)
             {
                 return _hooks is null ? Html.Empty : _hooks.Apply(BlockHooks.Unknown, Html.Empty, new BlockUnknownArgs(block, Options));
+            }
+
+            using var activity = Activities.StartActivity("block.render");
+            if (activity?.IsAllDataRequested == true)
+            {
+                activity.SetTag("netpress.block.type", definition.Name);
+                activity.SetTag("netpress.plugin.id", definition.PluginId);
+                if (block.Attrs is { ValueKind: JsonValueKind.Object } attributes)
+                    activity.SetTag("netpress.block.attributes", string.Join(", ", attributes.EnumerateObject().Take(32).Select(static a => a.Name)));
             }
 
             // 2. 属性：迁移、缺省值、Blocks.Attributes

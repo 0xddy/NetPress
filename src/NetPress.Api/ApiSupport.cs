@@ -1,12 +1,15 @@
 using System.Buffers.Text;
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using NetPress.Contents;
 using NetPress.Localization;
@@ -108,6 +111,29 @@ public static class Problems
     /// <param name="translator">翻译器。</param>
     /// <returns>结果。</returns>
     public static IResult PreconditionFailed(ITranslator translator) => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: translator["版本已变化"], detail: translator["If-Match 指定的版本不是当前版本，请重新读取后再改"]);
+
+    internal static string GetTraceId(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
+
+    internal static void SetProblemMetadata(HttpContext context, ProblemDetails problem)
+    {
+        var traceId = GetTraceId(context);
+        context.Response.Headers["X-Request-ID"] = traceId;
+        problem.Extensions["traceId"] = traceId;
+        if (!problem.Extensions.ContainsKey("code"))
+        {
+            var status = problem.Status ?? context.Response.StatusCode;
+            problem.Extensions["code"] = status switch
+            {
+                StatusCodes.Status400BadRequest => "Errors.BadRequest",
+                StatusCodes.Status401Unauthorized => "Errors.Unauthenticated",
+                StatusCodes.Status403Forbidden => "Errors.Forbidden",
+                StatusCodes.Status404NotFound => "Errors.NotFound",
+                StatusCodes.Status409Conflict => "Errors.Conflict",
+                StatusCodes.Status500InternalServerError => "Errors.Unexpected",
+                _ => "Errors.Http" + status.ToString(CultureInfo.InvariantCulture),
+            };
+        }
+    }
 }
 
 /// <summary>分页：<c>page / pageSize</c> 参数，响应带 <c>X-Total-Count</c>、<c>X-Total-Pages</c> 与 <c>Link</c> 头。</summary>
@@ -389,46 +415,87 @@ public static class JsonFields
     }
 }
 
-/// <summary>把 <see cref="ProblemDetails"/> 之外的领域异常翻译成 Problem Details 的端点过滤器。</summary>
-public sealed class DomainExceptionFilter : IEndpointFilter
+/// <summary>将核心和插件的领域异常转换为 REST Problem Details。</summary>
+public sealed partial class DomainExceptionFilter : IEndpointFilter
 {
     /// <inheritdoc />
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
-        var translator = context.HttpContext.RequestServices.GetRequiredService<ITranslator>();
+        var http = context.HttpContext;
+        object? result;
         try
         {
-            return await next(context);
+            result = await next(context);
         }
-        catch (ContentNotFoundException ex)
+        catch (Exception exception) when (!http.Response.HasStarted && !http.RequestAborted.IsCancellationRequested)
         {
-            return Problems.NotFound(translator, ex.Message);
+            result = MapException(http, exception);
         }
-        catch (UserNotFoundException ex)
+
+        if (result is ProblemHttpResult problem)
         {
-            return Problems.NotFound(translator, ex.Message);
+            Problems.SetProblemMetadata(http, problem.ProblemDetails);
         }
-        catch (ContentConflictException ex)
-        {
-            return Problems.Conflict(translator, ex.Message);
-        }
-        catch (ContentException ex)
-        {
-            return Problems.BadRequest(translator, ex.Message);
-        }
-        catch (UserException ex)
-        {
-            return Problems.BadRequest(translator, ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            return Problems.BadRequest(translator, ex.Message);
-        }
-        catch (JsonException ex)
-        {
-            return Problems.BadRequest(translator, translator["请求体不是合法的 JSON：{0}", ex.Message]);
-        }
+
+        return result;
     }
+
+    private static IResult MapException(HttpContext http, Exception exception)
+    {
+        try
+        {
+            foreach (var mapper in http.RequestServices.GetServices<IExceptionProblemMapper>())
+            {
+                if (mapper.Map(exception) is not { } problem)
+                {
+                    continue;
+                }
+
+                if (problem.StatusCode is < 400 or > 599 || string.IsNullOrWhiteSpace(problem.Code) ||
+                    string.IsNullOrWhiteSpace(problem.Detail) || problem.RetryAfterSeconds is < 0)
+                {
+                    throw new InvalidOperationException("异常映射器返回的 Problem Details 无效。"); // i18n: ignore
+                }
+
+                if (problem.RetryAfterSeconds is { } retryAfter)
+                {
+                    http.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
+                }
+
+                var extensions = new Dictionary<string, object?> { ["code"] = problem.Code };
+                if (problem.FieldErrors is { Count: > 0 } fields)
+                {
+                    extensions.Add("fieldErrors", fields);
+                }
+
+                return Results.Problem(statusCode: problem.StatusCode, detail: problem.Detail, extensions: extensions);
+            }
+        }
+        catch (Exception mappingFailure) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            return Unexpected(http, new AggregateException(exception, mappingFailure));
+        }
+
+        var translator = http.RequestServices.GetRequiredService<ITranslator>();
+        return exception switch
+        {
+            ContentNotFoundException or UserNotFoundException => Problems.NotFound(translator, exception.Message),
+            ContentConflictException => Problems.Conflict(translator, exception.Message),
+            ContentException or UserException or ArgumentException => Problems.BadRequest(translator, exception.Message),
+            JsonException => Problems.BadRequest(translator, translator["请求体不是合法的 JSON：{0}", exception.Message]),
+            _ => Unexpected(http, exception),
+        };
+    }
+
+    private static IResult Unexpected(HttpContext http, Exception exception)
+    {
+        var logger = http.RequestServices.GetRequiredService<ILogger<DomainExceptionFilter>>();
+        LogUnexpected(logger, Problems.GetTraceId(http), exception);
+        return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "REST 请求失败，编号 {TraceId}")] // i18n: ignore
+    private static partial void LogUnexpected(ILogger logger, string traceId, Exception exception);
 }

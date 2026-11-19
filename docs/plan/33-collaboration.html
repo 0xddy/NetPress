@@ -46,6 +46,7 @@
   <li><strong>下发</strong>：并行派叶子任务，每个一张任务卡、一个代理；一级活给 Sonnet，二级活给 Opus（high）。</li>
   <li><strong>接线与门禁</strong>：主管合并各家改动，跑 Release 零警告、Debug 与 Release 全部测试、<code>dotnet format</code>、命令行与宿主冒烟。</li>
   <li><strong>返修</strong>：没过的把错误原样回给原代理修，最多两轮；再不过主管接手。</li>
+  <li><strong>公共基座</strong>：公共 SDK、内核和宿主的修改及时合入 NetPress 主线，按主线的依赖构建和验证，再由插件分支接入。交付记录注明主线提交和实站实际使用的版本。</li>
   <li><strong>收尾</strong>：主管验收，写 <a href="32-progress.html">32</a>（验收对照、做了什么、决定与发现、下一步）、设计文档的实现状态、README 与记忆，提交到 main（中文提交信息，不推送）。</li>
 </ol>
 

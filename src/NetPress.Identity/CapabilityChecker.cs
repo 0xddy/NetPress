@@ -14,6 +14,8 @@ namespace NetPress.Identity;
 /// </summary>
 public sealed class CapabilityChecker : ICapabilityChecker
 {
+    private static readonly System.Diagnostics.ActivitySource Activities = new("NetPress.Identity");
+
     private readonly NetPressDbContext _db;
     private readonly ICapabilityRegistry _registry;
     private readonly IHooks _hooks;
@@ -85,7 +87,8 @@ public sealed class CapabilityChecker : ICapabilityChecker
     public async ValueTask<bool> HasAsync(ClaimsPrincipal principal, string capability, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(capability);
-        return (await CapabilitiesAsync(principal, cancellationToken)).Contains(capability);
+        var owned = await CapabilitiesAsync(principal, cancellationToken);
+        return Check(owned, capability);
     }
 
     /// <inheritdoc />
@@ -100,13 +103,22 @@ public sealed class CapabilityChecker : ICapabilityChecker
         var owned = await CapabilitiesAsync(principal, cancellationToken);
         foreach (var capability in capabilities)
         {
-            if (!owned.Contains(capability))
+            if (!Check(owned, capability))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static bool Check(IReadOnlySet<string> owned, string capability)
+    {
+        using var activity = Activities.StartActivity("capability.check");
+        var granted = owned.Contains(capability);
+        activity?.SetTag("netpress.capability.name", capability);
+        activity?.SetTag("netpress.capability.granted", granted ? "allow" : "deny");
+        return granted;
     }
 }
 

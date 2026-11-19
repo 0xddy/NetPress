@@ -25,6 +25,9 @@ public readonly record struct QueryBuildArgs(RouteValues Route, bool IsMain)
 /// <summary>前端控制器的钩子，顺序见 13「前端控制器」。</summary>
 public static class RequestHooks
 {
+    /// <summary>Shell 完成 HTTP 身份认证后、进入后台、API 或前台管线前触发。匿名请求同样经过；通过响应回调可观察最终状态。</summary>
+    public static readonly ActionHook<HttpContext> Authenticated = new("request.authenticated");
+
     /// <summary>路径匹配成路由值之后。参数：请求上下文。相当于 <c>parse_request</c>。</summary>
     public static readonly FilterHook<RouteValues, HttpContext> Routing = new("request.routing");
 

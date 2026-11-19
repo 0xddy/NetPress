@@ -291,6 +291,9 @@ public sealed record AdminNotice(string Id, AdminNoticeTone Tone, string Title, 
 /// <summary>后台钩子。</summary>
 public static class AdminHooks
 {
+    /// <summary>后台管理栏的站内快捷链接。服务端渲染时依处理器顺序追加，按当前能力筛选；支持指向与当前请求有关的页面。</summary>
+    public static readonly FilterHook<IReadOnlyList<AdminMenuItem>, AdminMenuArgs> Toolbar = new("admin.toolbar");
+
     /// <summary>侧栏菜单组装之后、按能力过滤之前：增删改节点、加角标（评论模块用它挂待审数）。处理器拿到的是可改的树。相当于 WordPress 的 <c>admin_menu</c>。</summary>
     public static readonly AsyncFilterHook<IList<AdminMenuEntry>, AdminMenuArgs> Menu = new("admin.menu");
 

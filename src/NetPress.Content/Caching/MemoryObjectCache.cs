@@ -8,6 +8,8 @@ namespace NetPress.Caching;
 /// </summary>
 public sealed class MemoryObjectCache : IObjectCache
 {
+    private static readonly System.Diagnostics.ActivitySource Activities = new("NetPress.Cache");
+
     private const int SweepThreshold = 2048;
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
@@ -43,12 +45,15 @@ public sealed class MemoryObjectCache : IObjectCache
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(tags);
+        using var activity = Activities.StartActivity("cache.read");
         var now = _time.GetUtcNow().UtcTicks;
         if (_entries.TryGetValue(key, out var existing) && existing.ExpiresAt > now && existing.Value is T hit)
         {
+            activity?.SetTag("netpress.cache.result", "hit");
             return hit;
         }
 
+        activity?.SetTag("netpress.cache.result", "miss");
         var value = await factory(cancellationToken);
         var entry = new Entry(value, now + (ttl ?? _defaultTtl).Ticks);
         _entries[key] = entry;

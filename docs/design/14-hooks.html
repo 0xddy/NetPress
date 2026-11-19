@@ -173,6 +173,8 @@ public sealed class NotifySubscribers(ISubscriberStore store, IMailSender mail) 
 
 <h2>可发现性与诊断</h2>
 <ul>
+  <li><strong>HTTP 请求与管理栏</strong>：<code>RequestHooks.Authenticated</code> 在认证之后触发，匿名请求也会经过。处理器可以在这个阶段登记响应完成回调。<code>AdminHooks.Toolbar</code> 接收当前用户和能力集合，返回管理栏的站内链接。</li>
+  <li><strong>处理器计时</strong>：订阅 .NET 的 <code>NetPress.Hooks</code> ActivitySource 可观察处理器的持续时间、钩子名、插件 ID 和处理器 ID。后台工具、跟踪导出器和其他插件可以共享同一组观测点。</li>
   <li><strong>钩子目录</strong>：源生成器扫描所有 <code>*Hook</code> 静态字段及 XML 注释，生成 <code>hooks.json</code>（名字、类型、参数、键含义、所属程序集、版本）。CI 用它生成“钩子参考”文档，后台的开发者页面也读它。</li>
   <li><strong>实现状态（阶段 8 第 1 周，<a href="../plan/42-ecosystem-phase8.html">42</a>）</strong>：没有用源生成器——源生成器写不了文件，改成运行时反射：内核 <code>HookCatalog</code> 扫描程序集里公开的钩子静态字段（带键钩子算一条，槽位不另列），读程序集旁的 XML 注释（<code>XmlDocs</code>），「相当于 / 近似 <code>x</code>」解析成 WordPress 对应。三处读它：命令行 <code>netpress docs reference</code> 生成 <a href="../reference/hooks.json">hooks.json</a> 与<a href="../reference/hooks.html">钩子参考</a>（输出确定，测试重新生成后与仓库逐字比对）；诊断页「信息 → 钩子目录」（含订阅数）；<code>GET /api/v1/admin/diagnostics/hook-catalog</code>。SDK 的 62 个钩子都有说明，54 个写了 WordPress 对应。</li>
   <li><strong>诊断页</strong>：每个钩子的处理器列表——插件、ID、优先级、约束、被谁移除、调用次数、平均耗时、错误数。</li>

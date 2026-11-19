@@ -88,7 +88,7 @@ msgstr ""
 msgid "ID #{0}：{1}"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:110
+#: src/NetPress.Api/ApiSupport.cs:113
 msgid "If-Match 指定的版本不是当前版本，请重新读取后再改"
 msgstr ""
 
@@ -105,7 +105,7 @@ msgstr ""
 msgid "NP/UI 规范"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:107
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:124
 #, csharp-format
 msgid "NetPress {0}"
 msgstr ""
@@ -362,7 +362,7 @@ msgstr ""
 msgid "{0} 个插件已成功更新。"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:36
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:37
 #, csharp-format
 msgid "{0} 个插件更新"
 msgstr ""
@@ -581,7 +581,7 @@ msgid "{0} 条评论已从回收站中恢复。"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:207
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:45
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:46
 #, csharp-format
 msgid "{0} 条评论待审"
 msgstr ""
@@ -1369,7 +1369,7 @@ msgstr ""
 msgid "不在观察期。"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:99
+#: src/NetPress.Api/ApiSupport.cs:102
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:210
 msgid "不存在"
 msgstr ""
@@ -2079,7 +2079,7 @@ msgstr ""
 msgid "保存菜单"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:90
+#: src/NetPress.Api/ApiSupport.cs:93
 msgid "保存被拒绝"
 msgstr ""
 
@@ -2514,7 +2514,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:429
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:446
-#: src/NetPress.Api/ApiSupport.cs:105
+#: src/NetPress.Api/ApiSupport.cs:108
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:213
 #: src/NetPress.Api/Endpoints/AdminEndpoints.cs:223
 msgid "冲突"
@@ -3266,7 +3266,7 @@ msgid "命令"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Shell/AdminCommandPalette.razor:5
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:40
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:41
 msgid "命令面板"
 msgstr ""
 
@@ -3699,7 +3699,7 @@ msgid "如果这个账号存在，重置链接已发到它的邮箱。"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:72
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:60
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:61
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:154
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:180
 #: src/NetPress.Admin/Services/AuditListService.cs:283
@@ -4190,7 +4190,7 @@ msgstr ""
 msgid "工具"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:6
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:7
 msgid "工具栏"
 msgstr ""
 
@@ -5090,7 +5090,7 @@ msgstr ""
 msgid "您好！请上传您的 WordPress eXtended RSS (WXR) 文件，我们会把其中的文章、页面、评论、自定义字段、分类目录和标签导入到本站。"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:73
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:86
 msgid "您好，"
 msgstr ""
 
@@ -6144,7 +6144,7 @@ msgstr ""
 msgid "新尺寸："
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:51
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:52
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40
 msgid "新建"
 msgstr ""
@@ -7013,7 +7013,7 @@ msgid "查看的版本"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:29
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:29
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:30
 msgid "查看站点"
 msgstr ""
 
@@ -7901,7 +7901,7 @@ msgstr ""
 msgid "注意："
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:84
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:97
 msgid "注销"
 msgstr ""
 
@@ -8086,7 +8086,7 @@ msgstr ""
 msgid "版本号不对：{0}。"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:110
+#: src/NetPress.Api/ApiSupport.cs:113
 msgid "版本已变化"
 msgstr ""
 
@@ -8229,7 +8229,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/UserList.razor:13
 #: src/NetPress.Admin/Components/Pages/UserList.razor:16
 #: src/NetPress.Admin/Components/Pages/UserList.razor:60
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:64
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:65
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:169
 #: src/NetPress.Admin/Services/AuditListService.cs:182
 #: src/NetPress.Admin/Services/AuditListService.cs:282
@@ -8717,7 +8717,7 @@ msgstr ""
 msgid "站点的 X 账号"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:20
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:21
 msgid "站点诊断"
 msgstr ""
 
@@ -8980,7 +8980,7 @@ msgstr ""
 msgid "编辑下一媒体项目"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:79
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:92
 msgid "编辑个人资料"
 msgstr ""
 
@@ -9082,7 +9082,7 @@ msgid "缺少 contentId"
 msgstr ""
 
 #: src/NetPress.Api/Endpoints/CommentEndpoints.cs:103
-#: src/NetPress.Api/ServiceCollectionExtensions.cs:181
+#: src/NetPress.Api/ServiceCollectionExtensions.cs:196
 msgid "缺少或无效的防伪令牌"
 msgstr ""
 
@@ -9266,7 +9266,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:16
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:19
 #: src/NetPress.Admin/Components/Pages/MenuEditor.razor:36
-#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:9
+#: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:10
 msgid "菜单"
 msgstr ""
 
@@ -9873,12 +9873,12 @@ msgstr ""
 msgid "请提供有效链接。"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:60
-#: src/NetPress.Api/ApiSupport.cs:67
+#: src/NetPress.Api/ApiSupport.cs:63
+#: src/NetPress.Api/ApiSupport.cs:70
 msgid "请求不合法"
 msgstr ""
 
-#: src/NetPress.Api/ApiSupport.cs:431
+#: src/NetPress.Api/ApiSupport.cs:487
 #, csharp-format
 msgid "请求体不是合法的 JSON：{0}"
 msgstr ""

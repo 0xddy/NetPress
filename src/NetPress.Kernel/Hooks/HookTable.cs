@@ -13,6 +13,7 @@ namespace NetPress.Kernel.Hooks;
 /// </summary>
 public sealed class HookTable
 {
+    private static readonly ActivitySource Activities = new("NetPress.Hooks");
     private static readonly AsyncLocal<int> AsyncDepth = new();
 
     [ThreadStatic]
@@ -197,6 +198,7 @@ public sealed class HookTable
         {
             foreach (var entry in entries)
             {
+                using var activity = StartHandler(hook, entry.Info);
                 var started = _statistics ? Stopwatch.GetTimestamp() : 0;
                 try
                 {
@@ -205,6 +207,7 @@ public sealed class HookTable
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // 丢弃这个处理器的结果，把它收到的值原样传给下一个
+                    activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                     if (!HandleFailure(hook, entry, ex))
                     {
                         throw;
@@ -230,6 +233,7 @@ public sealed class HookTable
         foreach (var entry in entries)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
+            using var activity = StartHandler(hook, entry.Info);
             var started = _statistics ? Stopwatch.GetTimestamp() : 0;
             try
             {
@@ -237,6 +241,7 @@ public sealed class HookTable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                 if (!HandleFailure(hook, entry, ex))
                 {
                     throw;
@@ -255,6 +260,7 @@ public sealed class HookTable
         foreach (var entry in entries)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
+            using var activity = StartHandler(hook, entry.Info);
             var started = _statistics ? Stopwatch.GetTimestamp() : 0;
             try
             {
@@ -262,6 +268,7 @@ public sealed class HookTable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                 if (!HandleFailure(hook, entry, ex))
                 {
                     throw;
@@ -282,6 +289,7 @@ public sealed class HookTable
         foreach (var entry in entries)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
+            using var activity = StartHandler(hook, entry.Info);
             var started = _statistics ? Stopwatch.GetTimestamp() : 0;
             try
             {
@@ -294,6 +302,7 @@ public sealed class HookTable
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // 视为「未处理」，交给下一个处理器或核心默认实现
+                activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
                 if (!HandleFailure(hook, entry, ex))
                 {
                     throw;
@@ -306,6 +315,18 @@ public sealed class HookTable
         }
 
         return Takeover.Unhandled<TResult>();
+    }
+
+    private static Activity? StartHandler(HookKey hook, HookHandlerInfo info)
+    {
+        var activity = Activities.StartActivity("hook.handler");
+        if (activity?.IsAllDataRequested == true)
+        {
+            activity.SetTag("netpress.hook.name", hook.ToString());
+            activity.SetTag("netpress.plugin.id", info.PluginId);
+            activity.SetTag("netpress.handler.id", info.Id);
+        }
+        return activity;
     }
 
     /// <summary>异步调度的嵌套深度：AsyncLocal 的修改只向被调用方流动，处理器返回后自动恢复，不需要递减。</summary>

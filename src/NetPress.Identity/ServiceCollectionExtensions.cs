@@ -9,7 +9,10 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
+using NetPress.Hooks;
+using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Routing;
 using NetPress.Users;
 
 namespace NetPress.Identity;
@@ -148,6 +151,18 @@ public static class ServiceCollectionExtensions
     {
         public int Order => -1000;
 
-        public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseAuthentication();
+        public void Configure(IApplicationBuilder app, ShellBuildContext context)
+        {
+            app.UseAuthentication();
+            if (app.ApplicationServices.GetRequiredService<HookTable>().HasHandlers(RequestHooks.Authenticated))
+            {
+                app.Use(static async (http, next) =>
+                {
+                    var hooks = http.RequestServices.GetRequiredService<IHooks>();
+                    await hooks.DoAsync(RequestHooks.Authenticated, http, http.RequestAborted);
+                    await next(http);
+                });
+            }
+        }
     }
 }
