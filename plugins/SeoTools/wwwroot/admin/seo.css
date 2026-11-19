@@ -107,10 +107,25 @@
 .seo-admin .seo-missing-fields { display: flex; flex-wrap: wrap; gap: 4px 10px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .seo-admin .seo-missing-fields legend { margin-bottom: 4px; }
 .seo-admin :is(.seo-bulk-actions, .seo-pagination) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
-.seo-admin .seo-bulk-table { width: 100%; min-width: 620px; }
-.seo-admin .seo-bulk-table .seo-bulk-item { width: 27%; min-width: 175px; }
+.seo-admin .seo-bulk-table { width: 100%; min-width: 990px; }
+.seo-admin .seo-bulk-table .seo-bulk-item { width: 19%; min-width: 175px; }
 .seo-admin .seo-bulk-item > * { display: block; }
 .seo-admin .seo-bulk-table .seo-bulk-cell { min-width: 135px; }
+.seo-admin .seo-bulk-assessment { min-width: 104px; }
+.seo-admin .seo-bulk-assessment:last-child { min-width: 150px; }
+.seo-admin .seo-bulk-score { display: inline-flex; align-items: baseline; gap: 6px; }
+.seo-admin .seo-bulk-score::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--seo-score-tone, var(--seo-muted));
+}
+.seo-admin .seo-bulk-score[data-level="good"] { --seo-score-tone: var(--npa-success-solid, #008a20); }
+.seo-admin .seo-bulk-score[data-level="ok"] { --seo-score-tone: var(--npa-warning-solid, #996800); }
+.seo-admin .seo-bulk-score[data-level="bad"] { --seo-score-tone: var(--npa-danger-solid, #b32d2e); }
+.seo-admin .seo-bulk-image-issues { margin: 0; padding-inline-start: 14px; }
 .seo-admin .seo-bulk-table tr.seo-has-draft > :first-child { box-shadow: inset 3px 0 var(--npa-accent); }
 .seo-admin .seo-conflict { margin-top: 7px; }
 .seo-admin .seo-conflict summary { cursor: pointer; }

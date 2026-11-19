@@ -139,12 +139,14 @@
             }
           </select>
         }
-        @if (_model.Filters.Count > 0)
+        @foreach (var (group, index) in _model.Filters.GroupBy(static filter => (filter.Group, Plugin: filter.Group is null ? "" : filter.PluginId)).Select(static (group, index) => (group, index)))
         {
-          <label class="np-sr" for="np-filter-extra">@T["ContentList.MoreFilters"].Value</label>
-          <select class="np-select" id="np-filter-extra" name="filter">
-            <option value="">@T["ContentList.MoreFilters"].Value</option>
-            @foreach (var filter in _model.Filters)
+          var id = index == 0 ? "np-filter-extra" : FormattableString.Invariant($"np-filter-extra-{index}");
+          var label = group.Key.Group ?? T["ContentList.MoreFilters"].Value;
+          <label class="np-sr" for="@id">@label</label>
+          <select class="np-select" id="@id" name="filter">
+            <option value="">@label</option>
+            @foreach (var filter in group)
             {
               <option value="@filter.Id" selected="@(_model.Query.Filters.Contains(filter.Id))">@filter.Label</option>
             }

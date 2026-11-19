@@ -2,10 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Jobs;
 using NetPress.Kernel.Plugins;
 using NetPress.Modules.Feeds;
 using NetPress.Modules.Posts;
@@ -197,6 +200,116 @@ public sealed class SeoToolsScenarioTests
         var index = await site.SendAsync(ContentPreview.Path(post.Id), users.Admin, Ct);
         Assert.DoesNotContain("A bulk title", index.Body, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("mysql")]
+    [InlineData("postgres")]
+    public async Task 保存草稿预览全量筛选与旧内容回填共用评分(string provider)
+    {
+        await using var database = provider == "postgres"
+            ? await ContentQueryDatabase.CreateExternalPostgreSqlAsync(Ct)
+            : await ContentQueryDatabase.CreateAsync(provider == "mysql", "NETPRESS_SEO_SCORE_SQLITE", new AssessmentInterceptor(), Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        TypePluginSource.Entry[] builtins = [typeof(PostsPlugin)];
+        TypePluginSource.Entry[] enabled = [.. builtins, new(typeof(SeoToolsPlugin), Origin: PluginOrigin.Development)];
+        await using var site = await factory.CreateAsync(enabled, cancellationToken: Ct);
+        var users = await TestUsers.CreateAsync(site, Ct);
+        Assert.True((await site.ReloadAsync(builtins, Ct)).Succeeded);
+        var legacy = (await site.Content.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Existing post",
+            Status = ContentStatus.Published,
+            Body = BlockTree.Parse("""{"v":1,"blocks":[{"type":"core/paragraph","attrs":{"text":"A simple note. It predates the score."}}]}"""),
+        }, Ct)).Content!;
+        Assert.True((await site.ReloadAsync(enabled, Ct)).Succeeded);
+
+        const string bodyJson = """
+            {"v":1,"blocks":[{"type":"core/paragraph","attrs":{"text":"A bicycle is easy to ride. Check both tires."}},
+            {"type":"core/image","attrs":{"url":"/one.png","alt":"Photo of a bicycle"}},
+            {"type":"core/image","attrs":{"url":"/two.png","alt":"Photo of a bicycle"}},
+            {"type":"core/image","attrs":{"url":"/three.png","alt":"IMG_003.png"}},
+            {"type":"core/image","attrs":{"url":"/four.png","alt":"bicycle bicycle bicycle"}},
+            {"type":"core/image","attrs":{"url":"/decorative.png","alt":"image","isDecorative":true}}]}
+            """;
+        var post = (await site.Content.SaveAsync(new ContentDraft("post")
+        {
+            Title = "Bicycle guide",
+            Slug = "bicycle-guide",
+            Locale = "en-US",
+            Status = ContentStatus.Published,
+            Body = BlockTree.Parse(bodyJson),
+            Fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["seo_focus_keyphrase"] = Text("bicycle") },
+        }, Ct)).Content!;
+        var assessmentUrl = Api + $"/assessment/{post.Id}";
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var score = await db.Documents.AsNoTracking().SingleAsync(row => row.PluginId == "netpress.seo-tools" && row.Collection == "content-assessment", Ct);
+            Assert.NotNull(score.Index1);
+            Assert.Contains("v1.alt-duplicate:", score.Index3, StringComparison.Ordinal);
+        }
+        Assert.Equal(401, (await site.SendAsync(assessmentUrl, Ct)).StatusCode);
+        Assert.Equal(403, (await ApiClient.GetAsync(site, assessmentUrl, users.Author, cancellationToken: Ct)).StatusCode);
+        var savedResponse = await ApiClient.GetAsync(site, assessmentUrl, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, savedResponse.StatusCode);
+        var saved = ApiClient.Json(savedResponse);
+        Assert.Equal(post.Version, saved.GetProperty("contentVersion").GetInt32());
+        Assert.True(saved.GetProperty("seoScore").GetInt32() > 0);
+        Assert.Equal("good", saved.GetProperty("readabilityLevel").GetString());
+        var imageChecks = saved.GetProperty("images").EnumerateArray().ToDictionary(c => c.GetProperty("code").GetString()!, StringComparer.Ordinal);
+        Assert.Equal(2, imageChecks["alt-duplicate"].GetProperty("count").GetInt32());
+        Assert.True(imageChecks["alt-redundant"].GetProperty("score").GetInt32() < 9);
+        Assert.True(imageChecks["alt-description"].GetProperty("score").GetInt32() < 9);
+        Assert.True(imageChecks["alt-stuffing"].GetProperty("score").GetInt32() < 9);
+
+        var preview = await ApiClient.SendAsync(site, "POST", Api + "/assessment", new
+        {
+            post.Id,
+            post.Type,
+            post.Title,
+            post.Slug,
+            body = JsonNode.Parse(bodyJson),
+            keyphrase = "",
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, preview.StatusCode);
+        Assert.Equal(-1, ApiClient.Json(preview).GetProperty("contentVersion").GetInt32());
+        Assert.Equal("unscored", ApiClient.Json(preview).GetProperty("seoLevel").GetString());
+        var level = saved.GetProperty("seoLevel").GetString();
+        var filterUrl = Api + $"/bulk?type=post&quality={level}&readability=good&image=alt-duplicate&ids={post.Id},{legacy.Id}";
+        var matches = await ApiClient.GetAsync(site, filterUrl, users.Admin, cancellationToken: Ct);
+        Assert.Equal(200, matches.StatusCode);
+        var row = Assert.Single(ApiClient.Json(matches).GetProperty("items").EnumerateArray());
+        Assert.Equal(post.Id, row.GetProperty("id").GetInt64());
+        Assert.Equal(saved.GetRawText(), row.GetProperty("assessment").GetRawText());
+
+        await using (var scope = site.CreateScope())
+        {
+            const string jobType = "seo-tools.assessment-backfill";
+            var services = scope.ServiceProvider;
+            var definition = services.GetRequiredService<IJobRegistry>().Find(jobType)!;
+            var job = await services.GetRequiredService<IJobQueue>().EnqueueAsync(jobType, cancellationToken: Ct);
+            var handler = (IJob)ActivatorUtilities.GetServiceOrCreateInstance(services, definition.HandlerType);
+            await handler.RunAsync(new JobContext { Job = job, Services = services, CancellationToken = Ct });
+        }
+        var preserved = (await site.Content.GetAsync(legacy.Id, Ct))!;
+        Assert.Equal(legacy.Version, preserved.Version);
+        Assert.Equal(legacy.UpdatedAt, preserved.UpdatedAt);
+        Assert.Equal(legacy.Body, preserved.Body);
+        var backfilled = await ApiClient.GetAsync(site, Api + "/bulk?type=post&quality=unscored&readability=good", users.Admin, cancellationToken: Ct);
+        Assert.Equal(legacy.Id, Assert.Single(ApiClient.Json(backfilled).GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+
+        var edited = await ApiClient.SendAsync(site, "POST", Api + "/bulk", new { items = new[] { new { post.Id, post.Version, keyphrase = "" } } }, users.Admin, cancellationToken: Ct);
+        Assert.Equal("saved", ApiClient.Json(edited).GetProperty("items")[0].GetProperty("status").GetString());
+        Assert.Empty(ApiClient.Json(await ApiClient.GetAsync(site, filterUrl, users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray());
+        await using var finalScope = site.CreateScope();
+        Assert.True(await finalScope.ServiceProvider.GetRequiredService<IContentStore>().DeleteAsync(post.Id, Ct));
+        var remaining = await finalScope.ServiceProvider.GetRequiredService<NetPressDbContext>().Documents
+            .CountAsync(row => row.PluginId == "netpress.seo-tools" && row.Collection == "content-assessment", Ct);
+        Assert.Equal(1, remaining);
+    }
+
+    private sealed class AssessmentInterceptor : IInterceptor;
 
     private static JsonElement Text(string value) => JsonSerializer.SerializeToElement(value);
 }

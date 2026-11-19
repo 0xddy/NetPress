@@ -3760,3 +3760,28 @@ override NetPress.Api.ExceptionProblem.GetHashCode() -> int
 override NetPress.Api.ExceptionProblem.ToString() -> string!
 static NetPress.Api.ExceptionProblem.operator !=(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
 static NetPress.Api.ExceptionProblem.operator ==(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
+NetPress.Admin.AdminListFilter.Group.get -> string?
+NetPress.Admin.AdminListFilter.Group.init -> void
+NetPress.Admin.AdminListBuilder.FilterInGroup(string! group, string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
+NetPress.Contents.ContentDocumentFilter
+NetPress.Contents.ContentDocumentFilter.<Clone>$() -> NetPress.Contents.ContentDocumentFilter!
+NetPress.Contents.ContentDocumentFilter.Collection.get -> string!
+NetPress.Contents.ContentDocumentFilter.Collection.init -> void
+NetPress.Contents.ContentDocumentFilter.ContentDocumentFilter(string! PluginId, string! Collection, int Slot, string! Token, bool Exclude = false) -> void
+NetPress.Contents.ContentDocumentFilter.Deconstruct(out string! PluginId, out string! Collection, out int Slot, out string! Token, out bool Exclude) -> void
+NetPress.Contents.ContentDocumentFilter.Equals(NetPress.Contents.ContentDocumentFilter? other) -> bool
+NetPress.Contents.ContentDocumentFilter.Exclude.get -> bool
+NetPress.Contents.ContentDocumentFilter.Exclude.init -> void
+NetPress.Contents.ContentDocumentFilter.PluginId.get -> string!
+NetPress.Contents.ContentDocumentFilter.PluginId.init -> void
+NetPress.Contents.ContentDocumentFilter.Slot.get -> int
+NetPress.Contents.ContentDocumentFilter.Slot.init -> void
+NetPress.Contents.ContentDocumentFilter.Token.get -> string!
+NetPress.Contents.ContentDocumentFilter.Token.init -> void
+NetPress.Contents.ContentQuery.DocumentFilters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDocumentFilter!>!
+NetPress.Contents.ContentQuery.DocumentFilters.init -> void
+override NetPress.Contents.ContentDocumentFilter.Equals(object? obj) -> bool
+override NetPress.Contents.ContentDocumentFilter.GetHashCode() -> int
+override NetPress.Contents.ContentDocumentFilter.ToString() -> string!
+static NetPress.Contents.ContentDocumentFilter.operator !=(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool
+static NetPress.Contents.ContentDocumentFilter.operator ==(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool

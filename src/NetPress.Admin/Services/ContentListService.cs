@@ -467,7 +467,11 @@ public sealed class ContentListService(
             Query = query,
             Tabs = tabs,
             Taxonomies = taxonomyFilters,
-            Filters = definition is null ? [] : [.. definition.Filters.Select(f => f with { Label = admin.Localize(f.PluginId, f.Label) })],
+            Filters = definition is null ? [] : [.. definition.Filters.Select(f => f with
+            {
+                Label = admin.Localize(f.PluginId, f.Label),
+                Group = f.Group is { } group ? admin.Localize(f.PluginId, group) : null,
+            })],
             Authors = authorOptions,
             Chips = chips,
             ClearUrl = query.Without(filterKeys),

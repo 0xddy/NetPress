@@ -81,6 +81,7 @@
 .npseo-checks h4 { margin: 0 0 4px; font: inherit; font-weight: 600; }
 .npseo-checks ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .npseo-checks li { display: flex; align-items: baseline; gap: 7px; }
+.npseo-assessment-error:not([hidden]) { display: grid; justify-items: start; gap: 6px; }
 
 .npseo-dialog {
   width: min(620px, calc(100vw - 24px));

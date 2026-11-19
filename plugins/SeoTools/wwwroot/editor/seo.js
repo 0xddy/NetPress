@@ -1,5 +1,5 @@
 import { createLocalizer } from "@netpress/editor-sdk";
-import { fleschReadingEase, inclusiveChecks, inspectBody, readabilityChecks, seoChecks, seoUrl, units } from "./analysis.js";
+import { assessmentCheckMessage, assessmentLevelLabel, fleschReadingEase, inclusiveChecks, inspectBody, seoUrl, units } from "./analysis.js";
 
 const { __: t, sprintf } = createLocalizer("netpress.seo-tools");
 const pageTypes = ["WebPage", "ItemPage", "AboutPage", "FAQPage", "QAPage", "ProfilePage", "ContactPage", "CollectionPage", "MedicalWebPage", "CheckoutPage", "SearchResultsPage", "RealEstateListing"];
@@ -7,6 +7,8 @@ const articleTypes = ["None", "Article", "BlogPosting", "NewsArticle", "Advertis
 const variables = ["%%title%%", "%%page%%", "%%sep%%", "%%sitename%%", "%%sitedesc%%", "%%excerpt%%"];
 const defaultTitle = "%%title%% %%page%% %%sep%% %%sitename%%";
 const values = (options) => options.map((value) => [value, value]);
+const levelTones = { good: "good", ok: "improvements", bad: "problems", unscored: "pending" };
+const checkTones = { 3: "problems", 6: "improvements", 9: "good" };
 let nextInstance = 0;
 
 /** Mount the document panel. All mutations use the editor's existing save pipeline. */
@@ -24,8 +26,13 @@ export default function mount(el, ctx) {
   let documentAddressSlug = initial.slug;
   const fieldUpdates = [];
   const updates = [];
+  const assessmentUpdates = [];
   const plainText = doc.createElement("textarea");
   let renderFrame = null;
+  let assessmentPayload = null;
+  let assessmentRequest = null;
+  let assessmentTimer = null;
+  let assessmentSequence = 0;
 
   function node(tag, attrs = {}, ...children) {
     const item = doc.createElement(tag);
@@ -123,11 +130,19 @@ export default function mount(el, ctx) {
     return picker;
   }
 
+  function checkGroups(results) {
+    const groups = { problems: t("Problems"), improvements: t("Improvements"), good: t("Good results") };
+    return Object.entries(groups).flatMap(([type, title]) => {
+      const messages = results.filter(([kind]) => kind === type);
+      return messages.length ? [node("section", { "data-tone": type }, node("h4", {}, title),
+        node("ul", {}, ...messages.map(([, message]) => node("li", {}, message))))] : [];
+    });
+  }
+
   function analysisPanel(label, evaluate, pending) {
     const status = node("span", { class: "npseo-status" });
     const output = node("div", { class: "npseo-checks" });
     let previous = "";
-    const groups = { problems: t("Problems"), improvements: t("Improvements"), good: t("Good results") };
     const statusLabels = { pending: t("Pending"), problems: t("Needs attention"), improvements: t("Can improve"), good: t("Good") };
     updates.push((state) => {
       const results = evaluate(state);
@@ -137,11 +152,42 @@ export default function mount(el, ctx) {
       const tone = results.some(([type]) => type === "problems") ? "problems" : results.some(([type]) => type === "improvements") ? "improvements" : results.length ? "good" : "pending";
       status.dataset.tone = tone;
       updateText(status, statusLabels[tone]);
-      output.replaceChildren(...(results.length ? Object.entries(groups).flatMap(([type, title]) => {
-        const messages = results.filter(([kind]) => kind === type);
-        return messages.length ? [node("section", { "data-tone": type }, node("h4", {}, title),
-          node("ul", {}, ...messages.map(([, message]) => node("li", {}, message))))] : [];
-      }) : [node("p", { class: "np-help" }, pending)]));
+      output.replaceChildren(...(results.length ? checkGroups(results) : [node("p", { class: "np-help" }, pending)]));
+    });
+    return accordion(label, output, status);
+  }
+
+  function assessmentPanel(label, kind, empty) {
+    const status = node("span", { class: "npseo-status" });
+    const output = node("div", { class: "npseo-checks", "aria-live": "polite" });
+    assessmentUpdates.push((phase, result) => {
+      output.setAttribute("aria-busy", String(phase === "loading"));
+      if (!result) {
+        status.dataset.tone = phase === "error" ? "problems" : "pending";
+        updateText(status, phase === "error" ? t("Unavailable") : t("Loading…"));
+        output.replaceChildren();
+        return;
+      }
+      const checks = result[kind];
+      const messages = checks.map((check) => {
+        const message = assessmentCheckMessage(check, t);
+        return [checkTones[check.score], check.count > 0 ? sprintf(t("{0} ({1})"), message, formatNumber.format(check.count)) : message];
+      });
+      let hint;
+      if (kind === "images") {
+        const issues = checks.filter(({ score }) => score < 9).length;
+        status.dataset.tone = checks.some(({ score }) => score === 3) ? "problems" : issues ? "improvements" : checks.length ? "good" : "pending";
+        updateText(status, issues ? sprintf(t("Flagged checks: {0}"), formatNumber.format(issues)) : checks.length ? t("Good") : t("Not applicable"));
+        if (!checks.length) hint = empty;
+      } else {
+        const level = result[`${kind}Level`];
+        const score = result[`${kind}Score`];
+        const levelLabel = assessmentLevelLabel(level, t);
+        status.dataset.tone = levelTones[level] ?? "pending";
+        updateText(status, level === "unscored" ? levelLabel : sprintf(t("{0} ({1})"), levelLabel, formatNumber.format(score)));
+        if (level === "unscored") hint = empty;
+      }
+      output.replaceChildren(...(hint ? [node("p", { class: "np-help" }, hint)] : []), ...checkGroups(messages));
     });
     return accordion(label, output, status);
   }
@@ -323,13 +369,14 @@ export default function mount(el, ctx) {
   const search = metaPreview();
   const keyphrase = textField("seo_focus_keyphrase", t("Focus keyphrase"), 120);
   if (features.seoAnalysis !== false) {
-    root.append(keyphrase.root, analysisPanel(t("SEO analysis"), ({ fields, preview, body, slug }) => seoChecks({
-      keyphrase: fields.seo_focus_keyphrase ?? "", title: preview.title, description: preview.description,
-      slug: slug ?? "", body, cornerstone: fields.seo_cornerstone === true, base,
-    }, t), t("Enter a focus keyphrase to start the SEO analysis.")));
+    root.append(keyphrase.root, assessmentPanel(t("SEO analysis"), "seo", t("Add a focus keyphrase to get an SEO score.")));
   }
-  if (features.readability !== false) root.append(analysisPanel(t("Readability"), ({ body, fields }) =>
-    readabilityChecks(body, fields.seo_cornerstone === true, t), t("Add body text to see readability suggestions.")));
+  if (features.readability !== false) root.append(assessmentPanel(t("Readability"), "readability", t("Add body text to see readability suggestions.")));
+  if (features.seoAnalysis !== false) root.append(assessmentPanel(t("Image alt text"), "images", t("No image alt text is available for these checks.")));
+  const assessmentError = node("div", { class: "npseo-assessment-error", hidden: "" });
+  const assessmentErrorMessage = node("p", { class: "np-field-error", role: "alert" });
+  assessmentError.append(assessmentErrorMessage, button(t("Retry"), () => queueAssessment(ctx.get(), true)));
+  if (assessmentUpdates.length) root.append(assessmentError);
   if (features.inclusiveLanguage === true) root.append(analysisPanel(t("Inclusive language"), ({ body, title }) =>
     inclusiveChecks(`${title ?? ""} ${body.text}`, ctx.locale, t), t("Add text to see inclusive language suggestions.")));
   root.append(node("div", { class: "npseo-panel-action" }, search.open), search.dialog);
@@ -377,6 +424,67 @@ export default function mount(el, ctx) {
   });
   root.append(accordion(t("Insights"), stats));
 
+  function paintAssessment(phase, result, error) {
+    assessmentError.hidden = phase !== "error";
+    updateText(assessmentErrorMessage, error ?? "");
+    for (const paint of assessmentUpdates) paint(phase, result);
+  }
+
+  function cancelAssessment() {
+    if (assessmentTimer !== null) view.clearTimeout(assessmentTimer);
+    assessmentTimer = null;
+    assessmentRequest?.abort();
+    assessmentRequest = null;
+    return ++assessmentSequence;
+  }
+
+  function queueAssessment(state, retry = false) {
+    if (!assessmentUpdates.length) return;
+    const { fields } = state;
+    const payload = {
+      id: state.id ?? 0, type: state.type, title: state.title ?? "", slug: state.slug ?? "",
+      seoTitle: fields.seo_title ?? "", description: fields.seo_description ?? "", keyphrase: fields.seo_focus_keyphrase ?? "",
+      cornerstone: fields.seo_cornerstone === true, body: state.body,
+    };
+    if (!retry && assessmentPayload && Object.keys(payload).every((key) => payload[key] === assessmentPayload[key])) return;
+    assessmentPayload = payload;
+    const sequence = cancelAssessment();
+    paintAssessment("loading");
+    if (retry) void assess(payload, sequence);
+    else assessmentTimer = view.setTimeout(() => {
+      assessmentTimer = null;
+      void assess(payload, sequence);
+    }, 350);
+  }
+
+  async function assess(payload, sequence) {
+    const request = new view.AbortController();
+    assessmentRequest = request;
+    try {
+      const csrf = doc.querySelector('meta[name="np-csrf"]');
+      if (!csrf?.content || !csrf.dataset.header) {
+        paintAssessment("error", undefined, t("The security token is missing. Reload the page and try again."));
+        return;
+      }
+      const response = await view.fetch("/api/netpress.seo-tools/v1/assessment", {
+        method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", signal: request.signal,
+        headers: { Accept: "application/json", "Content-Type": "application/json", [csrf.dataset.header]: csrf.content },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        if (sequence === assessmentSequence) paintAssessment("error", undefined, t(problem?.detail || problem?.title || "The analysis could not be loaded."));
+        return;
+      }
+      const result = await response.json();
+      if (sequence === assessmentSequence) paintAssessment("ready", result);
+    } catch {
+      if (sequence === assessmentSequence) paintAssessment("error", undefined, t("The analysis could not be loaded."));
+    } finally {
+      if (assessmentRequest === request) assessmentRequest = null;
+    }
+  }
+
   function update() {
     const state = ctx.get();
     for (const updater of fieldUpdates) updater(state);
@@ -385,6 +493,7 @@ export default function mount(el, ctx) {
   }
 
   function schedule() {
+    queueAssessment(ctx.get());
     if (renderFrame !== null) return;
     renderFrame = view.requestAnimationFrame(() => {
       renderFrame = null;
@@ -395,8 +504,10 @@ export default function mount(el, ctx) {
   el.append(root);
   const unsubscribe = ctx.subscribe(schedule);
   update();
+  queueAssessment(initial);
   return () => {
     unsubscribe();
+    cancelAssessment();
     if (renderFrame !== null) view.cancelAnimationFrame(renderFrame);
     if (search.dialog.open) search.dialog.close();
     root.remove();

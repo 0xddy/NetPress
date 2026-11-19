@@ -63,6 +63,9 @@ public sealed record AdminListFilter
     /// <summary>显示名。</summary>
     public required string Label { get; init; }
 
+    /// <summary>筛选组的显示名。每组渲染一个下拉，未分组项沿用「更多筛选」。</summary>
+    public string? Group { get; init; }
+
     /// <summary>变换查询。</summary>
     public required Func<ContentQuery, IServiceProvider, ContentQuery> Apply { get; init; }
 
@@ -228,6 +231,20 @@ public sealed class AdminListBuilder
     {
         ArgumentNullException.ThrowIfNull(apply);
         return Filter(id, label, (query, services) => apply(query, services.GetRequiredService<TService>()));
+    }
+
+    /// <summary>登记分组内的一项筛选，不同组的选择可以同时生效。</summary>
+    /// <param name="group">组标题。</param>
+    /// <param name="id">筛选 ID。</param>
+    /// <param name="label">选项显示名。</param>
+    /// <param name="apply">变换查询。</param>
+    /// <returns>构建器。</returns>
+    public AdminListBuilder FilterInGroup(string group, string id, string label, Func<ContentQuery, IServiceProvider, ContentQuery> apply)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(group);
+        Filter(id, label, apply);
+        _filters[^1] = _filters[^1] with { Group = group };
+        return this;
     }
 
     /// <summary>加一个批量操作。</summary>

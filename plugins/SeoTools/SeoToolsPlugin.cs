@@ -7,12 +7,14 @@ using NetPress.Admin;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Documents;
 using NetPress.Hooks;
 using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.Users;
+using NuGet.Versioning;
 
 namespace NetPress.Plugins.SeoTools;
 
@@ -34,6 +36,8 @@ public sealed class SeoToolsPlugin : Plugin
         services.AddScoped<SeoBreadcrumbs>();
         services.AddScoped<SeoTransfer>();
         services.AddScoped<SeoContentAdmin>();
+        services.AddScoped<SeoAssessmentStore>();
+        services.AddDocumentStore(context, SeoJson.Default.SeoAssessment, SeoAssessmentStore.Indexes);
     }
 
     /// <inheritdoc />
@@ -48,16 +52,15 @@ public sealed class SeoToolsPlugin : Plugin
         foreach (var type in shell.ContentTypes.All.Where(IsManagedType).ToArray())
         {
             shell.ContentTypes.Modify(type.Name, static builder => builder.Fields(SeoFields.Declare));
-            shell.Admin.Lists.For(type.Name, static list => list
-                .Column(SeoFields.Title, "SEO title", hidden: true)
-                .Column(SeoFields.Keyphrase, "Focus keyphrase", hidden: true)
-                .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk));
+            shell.Admin.Lists.For(type.Name, RegisterList);
         }
         foreach (var taxonomy in shell.Taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null).ToArray())
             shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
 
         shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
         shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
+        shell.Hooks.On(ContentHooks.Saved, ScoreSavedAsync, id: "score-saved");
+        shell.Hooks.On(ContentHooks.Deleted, RemoveScoreAsync, id: "score-deleted");
         shell.Hooks.On(TermHooks.Saving, ValidateTermAsync, id: "validate-term-fields");
         shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
         shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
@@ -70,6 +73,7 @@ public sealed class SeoToolsPlugin : Plugin
         shell.Hooks.FilterAsync(FeedHooks.Discovery, static async (advertise, route, context) =>
             advertise && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-links");
         shell.Liquid.Tag("seo_breadcrumbs", SeoBreadcrumbs.TagAsync);
+        shell.Jobs.AddRecurring<SeoAssessmentBackfill>(SeoAssessmentBackfill.JobType, "*/5 * * * *");
         SeoStructuredBlocks.Configure(shell);
         shell.Api.Map("v1", SeoApi.Map);
     }
@@ -83,9 +87,75 @@ public sealed class SeoToolsPlugin : Plugin
             _ = await context.Services.GetRequiredService<IRoleDirectory>()
                 .GrantAsync(CoreRoles.Editor, [Bulk, Advanced], context.CancellationToken);
         }
+        _ = await SeoAssessmentBackfill.QueueAsync(context);
     }
 
+    /// <inheritdoc />
+    public override Task OnUpgradedAsync(PluginLifecycleContext context, SemanticVersion from, SemanticVersion to) =>
+        SeoAssessmentBackfill.QueueAsync(context);
+
     internal static bool IsManagedType(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.ShowInAdmin && type.Name != "attachment";
+
+    private static void RegisterList(AdminListBuilder list)
+    {
+        list.Column(SeoFields.Title, "SEO title", hidden: true)
+            .Column(SeoFields.Keyphrase, "Focus keyphrase", hidden: true)
+            .Computed("seo-score", "SEO score", static cell => ScoreCellAsync(cell, readability: false))
+            .Computed("seo-readability", "Readability score", static cell => ScoreCellAsync(cell, readability: true))
+            .Computed("seo-images", "Image alt text issues", ImageCellAsync, hidden: true)
+            .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk);
+        foreach (var level in SeoAssessmentStore.Levels)
+        {
+            list.FilterInGroup("SEO score", "seo-score-" + level, LevelLabel(level), (query, _) => SeoAssessmentStore.Filter(query, 1, level));
+            list.FilterInGroup("Readability score", "seo-readability-" + level, LevelLabel(level), (query, _) => SeoAssessmentStore.Filter(query, 2, level));
+        }
+        foreach (var issue in SeoAssessmentStore.ImageCodes)
+            list.FilterInGroup("Image alt text issues", "seo-" + issue, ImageLabel(issue), (query, _) => SeoAssessmentStore.Filter(query, 3, issue));
+    }
+
+    internal static string LevelLabel(string level) => level switch
+    {
+        "good" => "Good",
+        "ok" => "Needs improvement",
+        "bad" => "Poor",
+        _ => "Not scored",
+    };
+
+    internal static string ImageLabel(string code) => code switch
+    {
+        "alt-length" => "Alt text length",
+        "alt-duplicate" => "Duplicate alt text",
+        "alt-redundant" => "Redundant phrase",
+        "alt-description" => "Non-descriptive alt text",
+        _ => "Keyphrase stuffing",
+    };
+
+    private static async ValueTask<string?> ScoreCellAsync(AdminCellContext cell, bool readability)
+    {
+        var score = await cell.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(cell.Content, cell.CancellationToken);
+        var localizer = cell.Services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+        var value = readability ? score.ReadabilityScore : score.SeoScore;
+        var text = localizer[LevelLabel(SeoAssessment.Level(value))].Value;
+        return value == 0 ? text : localizer["{0} ({1})", text, value].Value;
+    }
+
+    private static async ValueTask<string?> ImageCellAsync(AdminCellContext cell)
+    {
+        var score = await cell.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(cell.Content, cell.CancellationToken);
+        return score.Images.Length == 0 ? null : score.Images.Count(static check => check.Score < 9).ToString(System.Globalization.CultureInfo.CurrentCulture);
+    }
+
+    private static async ValueTask ScoreSavedAsync(ContentSaved change, HookContext context)
+    {
+        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(change.Content.Type)?.Field(SeoFields.Title) is not null)
+            _ = await context.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(change.Content, context.CancellationToken);
+    }
+
+    private static async ValueTask RemoveScoreAsync(ContentRef content, HookContext context)
+    {
+        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Field(SeoFields.Title) is not null)
+            await context.Services.GetRequiredService<SeoAssessmentStore>().DeleteAsync(content.Id, context.CancellationToken);
+    }
 
     private static async Task<AdminBulkResult> BulkSelectionAsync(AdminBulkContext context)
     {

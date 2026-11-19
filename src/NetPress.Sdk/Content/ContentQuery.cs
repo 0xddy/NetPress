@@ -64,6 +64,14 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
 
+/// <summary>按插件文档的版本化索引标记筛选内容。文档键为内容 ID，索引格式为「内容版本:标记:其他标记:」。</summary>
+/// <param name="PluginId">文档所属的插件。</param>
+/// <param name="Collection">文档集合。</param>
+/// <param name="Slot">文档登记的索引槽位，从 1 到 3。</param>
+/// <param name="Token">完整标记，不含冒号。</param>
+/// <param name="Exclude">是否只查询当前版本文档缺少标记的内容。</param>
+public sealed record ContentDocumentFilter(string PluginId, string Collection, int Slot, string Token, bool Exclude = false);
+
 /// <summary>发布时间排序的定位点；时间相同再比较内容 ID，不包含定位点本身。</summary>
 /// <param name="PublishedAt">发布时间；未发布内容按创建时间。</param>
 /// <param name="Id">内容 ID。</param>
@@ -207,6 +215,9 @@ public sealed record ContentQuery
 
     /// <summary>字段过滤（全部满足）。</summary>
     public IReadOnlyList<FieldFilter> FieldFilters { get; init; } = [];
+
+    /// <summary>插件文档索引过滤（全部满足），仅匹配该内容的当前保存版本。</summary>
+    public IReadOnlyList<ContentDocumentFilter> DocumentFilters { get; init; } = [];
 
     /// <summary>按字段排序；给出时优先于 <see cref="Order"/>（<see cref="Order"/> 作为次序）。</summary>
     public FieldOrder? OrderByField { get; init; }

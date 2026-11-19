@@ -51,25 +51,12 @@ function clean(text) {
 /** Extract authored copy in document order without loading preview markup or media. */
 export function inspectBody(tree, document) {
   const parts = [];
-  const paragraphs = [];
-  const headings = [];
-  const links = [];
-  const images = [];
   const template = document.createElement("template");
-  const addImage = (alt, src) => images.push({ alt: typeof alt === "string" ? clean(alt) : "", src });
   const readMarkup = (value) => {
     if (!value.includes("<") && !value.includes("&")) return clean(value);
     template.innerHTML = value;
     const content = template.content;
     for (const element of content.querySelectorAll("script, style, template, iframe, [hidden]")) element.remove();
-    for (const anchor of content.querySelectorAll("a[href]")) links.push(anchor.getAttribute("href"));
-    for (const image of content.querySelectorAll("img")) {
-      if (!(image.hasAttribute("alt") && image.getAttribute("alt") === "") && image.getAttribute("role") !== "presentation") {
-        addImage(image.getAttribute("alt"), image.getAttribute("src"));
-      }
-    }
-    for (const heading of content.querySelectorAll("h1, h2, h3, h4, h5, h6")) headings.push(clean(heading.textContent));
-    for (const paragraph of content.querySelectorAll("p")) paragraphs.push(clean(paragraph.textContent));
     for (const element of content.querySelectorAll("br, p, li, h1, h2, h3, h4, h5, h6, td, th, div")) element.after(" ");
     return clean(content.textContent);
   };
@@ -82,20 +69,16 @@ export function inspectBody(tree, document) {
   const visit = (blocks) => {
     for (const { type, attrs = {}, visibility, children } of blocks ?? []) {
       if (visibility === false) continue;
-      if (type === "core/image" && !attrs.isDecorative) addImage(attrs.alt, attrs.src);
-      if (type === "core/button" && typeof attrs.url === "string") links.push(attrs.url);
       if (textTypes.has(type) || type.startsWith("netpress.seo-tools/")) {
         const extra = type === "core/html" ? attrs.html : type === "core/table" ? attrs.rows : attrs.items;
         const text = clean([collectValues(attrs), collectValues(extra)].join(" "));
         if (text) parts.push(text);
-        if (type === "core/paragraph" && text) paragraphs.push(text);
-        if (["core/heading", "core/accordion-heading"].includes(type) && text) headings.push(text);
       }
       visit(children);
     }
   };
   visit(tree?.blocks);
-  return { parts, text: parts.join(" "), paragraphs, headings, links, images };
+  return { parts, text: parts.join(" ") };
 }
 
 /** The same URL forms accepted for SEO overrides. Return a normalized preview target. */
@@ -111,96 +94,54 @@ export function seoUrl(raw, base) {
   }
 }
 
-function normalize(text) {
-  return clean(text.normalize("NFKC").toLowerCase());
-}
+export const assessmentLevels = ["good", "ok", "bad", "unscored"];
+export const imageCheckCodes = ["alt-length", "alt-duplicate", "alt-redundant", "alt-description", "alt-stuffing"];
 
-function phraseMatches(text, phrase) {
-  if (!phrase) return 0;
-  const normalized = normalize(text);
-  if (/\p{Script=Han}/u.test(phrase)) return normalized.split(phrase).length - 1;
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return (normalized.match(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu")) ?? []).length;
-}
-
-function quality(ok, success, issue, severity = "improvements") {
-  return [ok ? "good" : severity, ok ? success : issue];
-}
-
-function label(ok, success, issue) {
-  return quality(ok, success, issue, "problems");
-}
-
-function linkTypes(links, base) {
-  const origin = seoUrl(base, base)?.origin;
-  const have = { internal: false, external: false };
-  for (const link of links) {
-    if (!link.trim() || link.startsWith("#")) continue;
-    try {
-      const url = new URL(link, base);
-      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-      have[url.origin === origin ? "internal" : "external"] = true;
-    } catch {
-      // An incomplete link contributes neither check.
-    }
+export function assessmentLevelLabel(level, t) {
+  switch (level) {
+    case "good": return t("Good");
+    case "ok": return t("Needs improvement");
+    case "bad": return t("Poor");
+    default: return t("Not scored");
   }
-  return have;
 }
 
-export function seoChecks({ keyphrase, title, description, slug, body, cornerstone, base }, t) {
-  const phrase = normalize(keyphrase);
-  if (!phrase) return [];
-  const { total, han } = units(body.text);
-  const occurrences = phraseMatches(body.text, phrase);
-  const minSize = han ? (cornerstone ? 800 : 300) : (cornerstone ? 700 : 300);
-  const links = linkTypes(body.links, base);
-  const dehyphenated = slug.replaceAll("-", " ");
-  const checks = [
-    label(phraseMatches(title, phrase), t("The SEO title contains your focus keyphrase."), t("Include the focus keyphrase in the SEO title.")),
-    label(description, t("The search result has a meta description."), t("Write a meta description for this content.")),
-    quality(description && phraseMatches(description, phrase), t("The meta description contains your keyphrase."), t("Work the focus keyphrase into the meta description.")),
-    quality(phraseMatches(dehyphenated, phrase), t("The slug contains your focus keyphrase."), t("Consider using the keyphrase in the slug.")),
-    label(occurrences, t("The body contains your focus keyphrase."), t("Use the focus keyphrase in your content.")),
-    quality(phraseMatches(body.paragraphs[0] ?? body.parts[0] ?? "", phrase), t("The focus keyphrase appears in the introduction."), t("Introduce the focus keyphrase near the beginning.")),
-    quality(total >= minSize, t("There is enough text for an initial SEO review."), t("Expand the content where readers would benefit from more detail.")),
-    quality(links.internal, t("The content links to another page on this site."), t("Add an internal link where it helps readers.")),
-    quality(links.external, t("The content links to an external source."), t("Link to a relevant external source when one adds context.")),
-  ];
-  if (occurrences > 0) checks.push(quality(occurrences * units(phrase).total / total <= (han ? 0.065 : 0.04),
-    t("The keyphrase appears at a natural frequency."), t("The keyphrase repeats frequently. Review the wording for natural variation.")));
-  if (body.headings.length) checks.push(quality(body.headings.some((heading) => phraseMatches(heading, phrase)),
-    t("A subheading mentions the focus keyphrase."), t("Use the keyphrase in a relevant subheading if it reads naturally.")));
-  if (body.images.length) {
-    const alts = body.images.map(({ alt }) => normalize(alt)).filter(Boolean);
-    checks.push(label(alts.length === body.images.length, t("Content images have alternative text."), t("Add alternative text to informative images.")));
-    if (alts.length) checks.push(
-      quality(alts.every((alt) => [...alt].length <= 200 && [...alt].length >= (units(alt).han ? 4 : 10)),
-        t("Image descriptions have a useful length."), t("Review very short or very long image descriptions.")),
-      quality(new Set(alts).size === alts.length, t("Image descriptions are distinct."), t("Review images that share identical alternative text.")),
-      quality(alts.every((alt) => !/^(?:image of|picture of|photo of)\b|^(?:这是|这是一张|一张|图像为)/iu.test(alt)),
-        t("Image descriptions avoid redundant introductions."), t("Describe the image directly, without phrases such as ‘image of’.")),
-      quality(alts.every((alt) => !/^(?:(?:image|photo|picture|graphic|untitled|图像|图片|照片|未命名)\s*\d*|[^ ]+\.(?:png|jpe?g|webp|gif|svg))$/iu.test(alt)),
-        t("Image descriptions avoid generic labels."), t("Replace placeholder text or filenames with a description of the image.")),
-      quality(alts.every((alt) => phraseMatches(alt, phrase) < 2),
-        t("Image descriptions avoid repeating the keyphrase."), t("Avoid repeating the focus keyphrase in an image description.")),
-    );
+export function imageCheckLabel(code, t) {
+  switch (code) {
+    case "alt-length": return t("Alt text length");
+    case "alt-duplicate": return t("Duplicate alt text");
+    case "alt-redundant": return t("Redundant phrase");
+    case "alt-description": return t("Non-descriptive alt text");
+    case "alt-stuffing": return t("Keyphrase stuffing");
+    default: return code;
   }
-  return checks;
 }
 
-export function readabilityChecks(body, cornerstone, t) {
-  const { han, total } = units(body.text);
-  if (!total) return [];
-  const sentences = body.parts.flatMap((part) => part.split(/[。！？!?]+|\.(?=\s|$)/u)).map(units).filter((part) => part.total);
-  const tooLong = sentences.filter((part) => part.total > (part.han ? 48 : 24)).length;
-  const limit = cornerstone ? 0.2 : 0.25;
-  const checks = [quality(tooLong / sentences.length <= limit,
-    t("Most sentences are a manageable length."), t("Break up some long sentences into shorter, clearer ones."))];
-  if (body.paragraphs.length) checks.push(quality(body.paragraphs.every((paragraph) => units(paragraph).total <= (han ? 220 : 150)),
-    t("Paragraph lengths make the content easy to scan."), t("Split long paragraphs where the main idea changes.")));
-  if (total >= (han ? 360 : 300)) checks.push(quality(body.headings.length >= Math.max(1, Math.floor(total / (han ? 450 : 350))),
-    t("Subheadings help organize the text."), t("Use more descriptive subheadings to organize longer sections.")));
-  return checks;
+/** Present server checks in the editor without using their display strings as identifiers. */
+export function assessmentCheckMessage({ code, score }, t) {
+  const good = score === 9;
+  switch (code) {
+    case "seo-title-length": return good ? t("The title has a suitable length.") : t("Use a title between 1 and 60 characters.");
+    case "seo-description-length": return good ? t("The meta description has a suitable length.") : t("Write a meta description between 80 and 160 characters.");
+    case "seo-text-length": return good ? t("There is enough text for an initial SEO review.") : t("Expand the content where readers would benefit from more detail.");
+    case "seo-links": return good ? t("The content contains a link.") : t("Add a relevant link where it helps readers.");
+    case "seo-title-keyphrase": return good ? t("The SEO title contains your focus keyphrase.") : t("Include the focus keyphrase in the SEO title.");
+    case "seo-description-keyphrase": return good ? t("The meta description contains your keyphrase.") : t("Work the focus keyphrase into the meta description.");
+    case "seo-slug-keyphrase": return good ? t("The slug contains your focus keyphrase.") : t("Consider using the keyphrase in the slug.");
+    case "seo-introduction-keyphrase": return good ? t("The focus keyphrase appears in the introduction.") : t("Introduce the focus keyphrase near the beginning.");
+    case "seo-keyphrase-density":
+      if (good) return t("The keyphrase appears at a natural frequency.");
+      return score === 3 ? t("Use the focus keyphrase in your content.") : t("The keyphrase repeats frequently. Review the wording for natural variation.");
+    case "read-sentence-length": return good ? t("Most sentences are a manageable length.") : t("Break up some long sentences into shorter, clearer ones.");
+    case "read-paragraph-length": return good ? t("Paragraph lengths make the content easy to scan.") : t("Split long paragraphs where the main idea changes.");
+    case "read-subheadings": return good ? t("Subheadings help organize the text.") : t("Use more descriptive subheadings to organize longer sections.");
+    case "alt-length": return good ? t("Image descriptions have a useful length.") : t("Review very short or very long image descriptions.");
+    case "alt-duplicate": return good ? t("Image descriptions are distinct.") : t("Review images that share identical alternative text.");
+    case "alt-redundant": return good ? t("Image descriptions avoid redundant introductions.") : t("Describe the image directly, without phrases such as ‘image of’.");
+    case "alt-description": return good ? t("Image descriptions avoid generic labels.") : t("Replace placeholder text or filenames with a description of the image.");
+    case "alt-stuffing": return good ? t("Image descriptions avoid repeating the keyphrase.") : t("Avoid repeating the focus keyphrase in an image description.");
+    default: return code;
+  }
 }
 
 export function inclusiveChecks(text, locale, t) {

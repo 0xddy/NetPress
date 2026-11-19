@@ -1,5 +1,6 @@
 import { base, button, field, heading, help, input, link, node, notice, number, qualityName, query, row, safeUrl,
   select, showError, stack, statusHost, statusName, t, textarea } from "./shared.js";
+import { assessmentLevelLabel, assessmentLevels, imageCheckCodes, imageCheckLabel } from "../editor/analysis.js";
 
 function fields(tab) {
   return tab === "social" ? [
@@ -13,7 +14,7 @@ function fields(tab) {
 }
 
 const statusValues = ["published", "draft", "pending", "future", "private"];
-const qualityValues = ["optimized", "needs-attention", "unscored", "noindex", "cornerstone"];
+const qualityValues = [...assessmentLevels, "needs-attention", "noindex", "cornerstone"];
 const missingFields = (tab) => tab === "social"
   ? [["missing-social-title", t("Missing social title")], ["missing-social-description", t("Missing social description")]]
   : [["missing-title", t("Missing SEO title")], ["missing-description", t("Missing meta description")]];
@@ -27,7 +28,9 @@ function getState(params, types) {
     tab,
     search: params.get("search") ?? "",
     status: statusValues.includes(params.get("status")) ? params.get("status") : "",
-    quality: qualityValues.includes(params.get("quality")) ? params.get("quality") : "",
+    quality: params.get("quality") === "optimized" ? "good" : qualityValues.includes(params.get("quality")) ? params.get("quality") : "",
+    readability: assessmentLevels.includes(params.get("readability")) ? params.get("readability") : "",
+    image: imageCheckCodes.includes(params.get("image")) ? params.get("image") : "",
     taxonomy,
     term: taxonomy && /^[1-9]\d{0,18}$/.test(params.get("term")) ? params.get("term") : "",
     field: missingFields(tab).filter(([id]) => requestedFields.includes(id)).map(([id]) => id).join(","),
@@ -43,10 +46,23 @@ function bulkUrl(state) {
 function qualityLabel(value) {
   if (value === "noindex") return t("Excluded from indexing");
   if (value === "cornerstone") return t("Cornerstone content");
-  return qualityName(value);
+  return value === "needs-attention" ? qualityName(value) : assessmentLevelLabel(value, t);
 }
 
 const qualityChoices = () => [["", t("All quality levels")], ...qualityValues.map((name) => [name, qualityLabel(name)])];
+
+function scoreCell(level, score) {
+  const label = assessmentLevelLabel(level, t);
+  return node("td", { class: "seo-bulk-assessment" },
+    level ? node("span", { class: "seo-bulk-score", "data-level": level }, score ? t("{0} ({1})", label, number(score)) : label) : t("Unavailable"));
+}
+
+function imageCell(checks) {
+  const issues = checks?.filter(({ score }) => score < 9) ?? [];
+  return node("td", { class: "seo-bulk-assessment" }, issues.length
+    ? node("ul", { class: "seo-bulk-image-issues" }, issues.map(({ code, count }) => node("li", {}, t("{0} ({1})", imageCheckLabel(code, t), number(count)))))
+    : checks?.length ? t("No issues") : checks ? t("Not applicable") : t("Unavailable"));
+}
 
 function resultText(result) {
   switch (result.status) {
@@ -143,6 +159,10 @@ export function bulkPage(app) {
     const search = input("search", state.search, { type: "search" });
     const status = select("status", state.status, [["", t("All statuses")], ...statusValues.map((name) => [name, statusName(name)])]);
     const quality = select("quality", state.quality, qualityChoices());
+    const readability = select("readability", state.readability,
+      [["", t("All readability levels")], ...assessmentLevels.map((name) => [name, assessmentLevelLabel(name, t)])]);
+    const image = select("image", state.image,
+      [["", t("All image alt text results")], ...imageCheckCodes.map((code) => [code, imageCheckLabel(code, t)])]);
     const missing = missingFields(state.tab).map(([id, label]) => node("label", { class: "np-check" },
       input("field", id, { class: "", type: "checkbox", checked: state.field.split(",").includes(id) }),
       node("span", { class: "np-check__text" }, label)));
@@ -150,9 +170,11 @@ export function bulkPage(app) {
     const form = node("form", { class: "seo-filters", onSubmit(event) {
       event.preventDefault();
       const field = new FormData(form).getAll("field").join(",");
-      change({ search: search.value.trim(), status: status.value, quality: quality.value, field, page: 1 }, ".seo-bulk-apply");
+      change({ search: search.value.trim(), status: status.value, quality: quality.value,
+        readability: readability.value, image: image.value, field, page: 1 }, ".seo-bulk-apply");
     } },
-    field(t("Search content"), search), field(t("Status"), status), field(t("SEO quality"), quality),
+    field(t("Search content"), search), field(t("Status"), status), field(t("SEO score"), quality),
+    field(t("Readability score"), readability), field(t("Image alt text issues"), image),
     node("fieldset", { class: "seo-missing-fields" }, node("legend", { class: "np-label" }, t("Missing fields")), missing), apply);
     const activeTaxonomy = app.data.taxonomies?.find(({ name }) => name === state.taxonomy)?.label ?? state.taxonomy;
     const scope = state.ids || state.taxonomy ? row(
@@ -231,7 +253,8 @@ export function bulkPage(app) {
       });
       const head = node("thead", {}, node("tr", {},
         node("th", { scope: "col", class: "np-col-check" }, headerCheck),
-        node("th", { scope: "col" }, t("Content")), columns.map(([, label]) => node("th", { scope: "col" }, label))));
+        node("th", { scope: "col" }, t("Content")), columns.map(([, label]) => node("th", { scope: "col" }, label)),
+        [t("SEO score"), t("Readability score"), t("Image alt text issues")].map((label) => node("th", { scope: "col" }, label))));
       const body = node("tbody", {}, currentRows.map((item) => {
         const tr = node("tr", {});
         const draftStatus = statusHost();
@@ -247,6 +270,7 @@ export function bulkPage(app) {
         controlRows.push([item, control, tr]);
         const editUrl = safeUrl(item.editUrl, true);
         const url = safeUrl(item.url);
+        const assessment = item.assessment?.contentVersion === item.version ? item.assessment : null;
         tr.append(node("td", { class: "np-col-check" }, control),
           node("th", { scope: "row", class: "seo-bulk-item" }, node("strong", {}, editUrl ? link(item.title, editUrl) : item.title),
             node("span", { class: "seo-muted" }, statusName(item.status), item.cornerstone ? ` · ${t("Cornerstone content")}` : ""),
@@ -258,7 +282,10 @@ export function bulkPage(app) {
             const field = maxLength === 1000 ? textarea(key, value, { ...attrs, rows: 2 }) : input(key, value, attrs);
             field.addEventListener("input", () => { updateDraft(item, key, field.value, draftStatus, tr); });
             return node("td", { class: "seo-bulk-cell" }, field);
-          }));
+          }),
+          scoreCell(assessment?.seoLevel, assessment?.seoScore),
+          scoreCell(assessment?.readabilityLevel, assessment?.readabilityScore),
+          imageCell(assessment?.images));
         return tr;
       }));
       const table = node("table", { class: "np-table np-table--plain seo-bulk-table" }, head, body);
@@ -282,11 +309,11 @@ export function bulkPage(app) {
     loading?.abort();
     const request = new AbortController();
     loading = request;
-    const { type, page, search, status, quality, taxonomy, term, field, ids } = state;
+    const { type, page, search, status, quality, readability, image, taxonomy, term, field, ids } = state;
     response = null;
     content.replaceChildren(notice(t("Loading…")));
     try {
-      const result = await app.request(`/bulk${query({ type, page, search, status, quality, taxonomy, term, field, ids })}`, { signal: request.signal });
+      const result = await app.request(`/bulk${query({ type, page, search, status, quality, readability, image, taxonomy, term, field, ids })}`, { signal: request.signal });
       if (app.disposed || request.signal.aborted) return;
       if (ids) {
         for (const { id } of result.items) {

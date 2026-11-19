@@ -2092,3 +2092,119 @@ msgstr "已选择 {0} 个页面"
 #: plugins/SeoTools/wwwroot/admin/overview.js:61
 msgid "{0} published items have neither a custom meta description nor a description template."
 msgstr "有 {0} 条已发布内容既没有自定义元描述，也没有可用的描述模板。"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:139 plugins/SeoTools/wwwroot/editor/seo.js:174 plugins/SeoTools/wwwroot/admin/bulk.js:57
+msgid "{0} ({1})"
+msgstr "{0}（{1}）"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:372
+msgid "Add a focus keyphrase to get an SEO score."
+msgstr "添加焦点关键词后即可获得 SEO 评分。"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:127
+msgid "Add a relevant link where it helps readers."
+msgstr "在能帮助读者的地方添加相关链接。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:165
+msgid "All image alt text results"
+msgstr "全部图片替代文本结果"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:163
+msgid "All readability levels"
+msgstr "全部可读性等级"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:126 plugins/SeoTools/wwwroot/editor/analysis.js:111
+msgid "Alt text length"
+msgstr "替代文本长度"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:127 plugins/SeoTools/wwwroot/editor/analysis.js:112
+msgid "Duplicate alt text"
+msgstr "替代文本重复"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:180
+msgid "Flagged checks: {0}"
+msgstr "发现问题的检查项：{0}"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:375
+msgid "Image alt text"
+msgstr "图片替代文本"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:105 plugins/SeoTools/wwwroot/admin/bulk.js:177
+msgid "Image alt text issues"
+msgstr "图片替代文本问题"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:130 plugins/SeoTools/wwwroot/editor/analysis.js:115
+msgid "Keyphrase stuffing"
+msgstr "关键词堆砌"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:119 plugins/SeoTools/wwwroot/editor/analysis.js:103
+msgid "Needs improvement"
+msgstr "有待改进"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:375
+msgid "No image alt text is available for these checks."
+msgstr "没有适用于这些检查的图片替代文本。"
+
+#: plugins/SeoTools/wwwroot/admin/bulk.js:64
+msgid "No issues"
+msgstr "未发现问题"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:129 plugins/SeoTools/wwwroot/editor/analysis.js:114
+msgid "Non-descriptive alt text"
+msgstr "替代文本缺少描述"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:180 plugins/SeoTools/wwwroot/admin/bulk.js:64
+msgid "Not applicable"
+msgstr "不适用"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:121 plugins/SeoTools/wwwroot/editor/analysis.js:105
+msgid "Not scored"
+msgstr "未评分"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:120 plugins/SeoTools/wwwroot/editor/analysis.js:104
+msgid "Poor"
+msgstr "较差"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:104 plugins/SeoTools/wwwroot/admin/bulk.js:177
+msgid "Readability score"
+msgstr "可读性评分"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:128 plugins/SeoTools/wwwroot/editor/analysis.js:113
+msgid "Redundant phrase"
+msgstr "冗余措辞"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:103 plugins/SeoTools/wwwroot/admin/bulk.js:176
+msgid "SEO score"
+msgstr "SEO 评分"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:476
+msgid "The analysis could not be loaded."
+msgstr "无法加载分析结果。"
+
+#: plugins/SeoTools/SeoApi.cs:79
+msgid "The analysis draft is invalid."
+msgstr "分析所用的草稿无效。"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:127
+msgid "The content contains a link."
+msgstr "正文包含链接。"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:125
+msgid "The meta description has a suitable length."
+msgstr "元描述的长度合适。"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:124
+msgid "The title has a suitable length."
+msgstr "标题的长度合适。"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:167 plugins/SeoTools/wwwroot/admin/bulk.js:57
+msgid "Unavailable"
+msgstr "暂不可用"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:124
+msgid "Use a title between 1 and 60 characters."
+msgstr "请将标题长度保持在 1 至 60 个字符。"
+
+#: plugins/SeoTools/wwwroot/editor/analysis.js:125
+msgid "Write a meta description between 80 and 160 characters."
+msgstr "请撰写长度为 80 至 160 个字符的元描述。"

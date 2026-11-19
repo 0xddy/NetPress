@@ -6,7 +6,7 @@
   "description": "Search appearance, content analysis, structured data, sitemaps and SEO migration.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.767" },
+  "requires": { "netpress": ">=1.0.0-preview.0.786" },
   "dependencies": { "netpress.posts": "*" },
   "assembly": "NetPress.Plugins.SeoTools.dll",
   "category": "seo"

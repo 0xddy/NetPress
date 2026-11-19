@@ -7,6 +7,7 @@ using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Plugins;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
@@ -40,6 +41,29 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
     }
 
     public ValueTask DisposeAsync() => cleanup is null ? ValueTask.CompletedTask : cleanup();
+
+    public static async Task<ContentQueryDatabase> CreateExternalPostgreSqlAsync(CancellationToken cancellationToken)
+    {
+        var external = Environment.GetEnvironmentVariable("NETPRESS_TEST_POSTGRES");
+        Assert.SkipUnless(!string.IsNullOrWhiteSpace(external), "设 NETPRESS_TEST_POSTGRES 才运行 PostgreSQL 内容查询场景");
+        var settings = new NpgsqlConnectionStringBuilder(external!) { Pooling = false };
+        if (string.IsNullOrWhiteSpace(settings.Database))
+            settings.Database = "postgres";
+        var server = settings.ConnectionString;
+        settings.Database = $"np_content_{Guid.NewGuid():N}";
+        var name = settings.Database;
+        await ExecuteAsync($"CREATE DATABASE \"{name}\"", cancellationToken);
+        return new ContentQueryDatabase(new PostgreSqlDatabaseProvider(), settings.ConnectionString,
+            () => ExecuteAsync($"DROP DATABASE IF EXISTS \"{name}\"", CancellationToken.None));
+
+        async ValueTask ExecuteAsync(string sql, CancellationToken cancellation)
+        {
+            await using var connection = new NpgsqlConnection(server);
+            await connection.OpenAsync(cancellation);
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync(cancellation);
+        }
+    }
 
     private static async Task<ContentQueryDatabase> CreateMySqlAsync(IInterceptor capture, CancellationToken cancellationToken)
     {

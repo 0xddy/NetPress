@@ -12,7 +12,8 @@ namespace NetPress.Plugins.SeoTools;
 
 /// <summary>后台汇总和元数据批量修改。每行沿用内容授权与版本检查。</summary>
 internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IContentTypeRegistry types, IPermalinkRouter router,
-    ITaxonomyRegistry taxonomies, ITermStore terms, ICurrentUser current, IContentAuthorizer authorizer, ICapabilityChecker capabilities)
+    ITaxonomyRegistry taxonomies, ITermStore terms, ICurrentUser current, IContentAuthorizer authorizer, ICapabilityChecker capabilities,
+    SeoAssessmentStore assessments)
 {
     private const int PageSize = 20;
     private static readonly string[] Statuses = [ContentStatus.Published, ContentStatus.Draft, ContentStatus.Pending, ContentStatus.Private, ContentStatus.Scheduled];
@@ -39,7 +40,6 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         var cornerstone = 0;
         var optimised = 0;
         var needsAttention = 0;
-        var unscored = 0;
         var unindexed = 0;
         var missingTitle = 0;
         var missingDescription = 0;
@@ -57,20 +57,19 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
                     missingTitle++;
                 if (MissingDescription(content, rule))
                     missingDescription++;
-                switch (Quality(content, rule, settings.Features.SeoAnalysis))
+            }
+            if (settings.Features.SeoAnalysis)
+            {
+                var scoredTypes = query.Types.Where(name => settings.ForType(name).Controls).ToArray();
+                if (scoredTypes.Length > 0)
                 {
-                    case "optimized":
-                        optimised++;
-                        break;
-                    case "needs-attention":
-                        needsAttention++;
-                        break;
-                    default:
-                        unscored++;
-                        break;
+                    var scored = query with { Types = scoredTypes };
+                    optimised = (await contents.CountByStatusAsync(SeoAssessmentStore.Filter(scored, 1, "good"), cancellationToken)).GetValueOrDefault(ContentStatus.Published);
+                    needsAttention = (await contents.CountByStatusAsync(SeoAssessmentStore.Filter(scored, 1, "needs-attention"), cancellationToken)).GetValueOrDefault(ContentStatus.Published);
                 }
             }
         }
+        var unscored = Math.Max(0, published - optimised - needsAttention);
 
         return new JsonObject
         {
@@ -90,7 +89,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         };
     }
 
-    public async Task<JsonObject> BulkListAsync(string? type, string? search, string? status, string? quality,
+    public async Task<JsonObject> BulkListAsync(string? type, string? search, string? status, string? quality, string? readability, string? image,
         string? taxonomy, long? term, string? field, string? ids, int page, CancellationToken cancellationToken)
     {
         var definition = types.Find(type ?? "post");
@@ -100,7 +99,11 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         var states = Split(status).Select(static value => value == "future" ? ContentStatus.Scheduled : value).ToArray();
         var fields = Split(field);
         if (states.Any(state => !Statuses.Contains(state, StringComparer.Ordinal)) || search?.Length > 250
-            || fields.Any(key => !MetadataFilters.Contains(key, StringComparer.Ordinal)))
+            || fields.Any(key => !MetadataFilters.Contains(key, StringComparer.Ordinal))
+            || quality is { Length: > 0 } && quality is not ("all" or "optimized" or "needs-attention" or "noindex" or "cornerstone")
+                && !SeoAssessmentStore.Levels.Contains(quality, StringComparer.Ordinal)
+            || readability is { Length: > 0 } && !SeoAssessmentStore.Levels.Contains(readability, StringComparer.Ordinal)
+            || image is { Length: > 0 } && !SeoAssessmentStore.ImageCodes.Contains(image, StringComparer.Ordinal))
         {
             throw new InvalidDataException("The content filter is invalid.");
         }
@@ -111,6 +114,12 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
             Ids = SelectedIds(ids),
         };
         query = await FilterTermAsync(query, GetTaxonomy(taxonomy, query.Types, term), term, cancellationToken);
+        if (quality is { Length: > 0 } && quality is not ("all" or "noindex" or "cornerstone"))
+            query = SeoAssessmentStore.Filter(query, 1, quality == "optimized" ? "good" : quality);
+        if (readability is { Length: > 0 })
+            query = SeoAssessmentStore.Filter(query, 2, readability);
+        if (image is { Length: > 0 })
+            query = SeoAssessmentStore.Filter(query, 3, image);
         var capabilityType = definition.CapabilityType ?? definition.Name;
         var editOthers = await capabilities.HasAsync(current.Principal, Capabilities.Content(capabilityType, Capabilities.EditOthers), cancellationToken);
         var editPrivate = await capabilities.HasAsync(current.Principal, Capabilities.Content(capabilityType, Capabilities.ReadPrivate), cancellationToken);
@@ -123,27 +132,27 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         var total = 0;
         var offset = (page - 1) * PageSize;
         var rule = settings.ForType(definition.Name);
-        if (quality is (null or "" or "all") && fields.Length == 0 && editOthers && editPrivate)
+        if (quality is not ("noindex" or "cornerstone") && fields.Length == 0 && editOthers && editPrivate)
         {
             var result = await contents.QueryAsync(query.Paged(page, PageSize), cancellationToken);
             total = result.Total;
             foreach (var content in result.Items)
             {
                 if (await authorizer.CanAsync(current.Principal, ContentOperation.Edit, content, cancellationToken))
-                    items.Add(Row(content));
+                    items.Add(await RowAsync(content, cancellationToken));
             }
         }
         else
         {
             await foreach (var content in ReadAsync(query, cancellationToken))
             {
-                if (!Matches(content, rule, settings.Features.SeoAnalysis, quality) || !MatchesField(content, rule, fields)
+                if (!Matches(content, rule, quality) || !MatchesField(content, rule, fields)
                     || !await authorizer.CanAsync(current.Principal, ContentOperation.Edit, content, cancellationToken))
                 {
                     continue;
                 }
                 if (total >= offset && items.Count < PageSize)
-                    items.Add(Row(content));
+                    items.Add(await RowAsync(content, cancellationToken));
                 total++;
             }
         }
@@ -289,7 +298,7 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         AllowCustomCss = true,
     };
 
-    private JsonObject Row(Content content) => new()
+    private async Task<JsonObject> RowAsync(Content content, CancellationToken cancellationToken) => new()
     {
         ["id"] = content.Id,
         ["type"] = content.Type,
@@ -304,25 +313,14 @@ internal sealed class SeoContentAdmin(SeoStore store, IContentStore contents, IC
         ["ogTitle"] = content.Fields.GetText(SeoFields.OpenGraphTitle) ?? "",
         ["ogDescription"] = content.Fields.GetText(SeoFields.OpenGraphDescription) ?? "",
         ["cornerstone"] = content.Fields.GetBoolean(SeoFields.Cornerstone) ?? false,
+        ["assessment"] = JsonSerializer.SerializeToNode(await assessments.GetAsync(content, cancellationToken), SeoJson.Default.SeoAssessment),
     };
 
-    private static string Quality(Content content, SeoRule rule, bool analyze)
+    private static bool Matches(Content content, SeoRule rule, string? quality) => quality switch
     {
-        var keyphrase = SeoText.Plain(content.Fields.GetText(SeoFields.Keyphrase));
-        if (!analyze || !rule.Controls || keyphrase is null)
-            return "unscored";
-        var title = SeoText.Plain(content.Fields.GetText(SeoFields.Title)) ?? content.Title;
-        var description = SeoText.Plain(content.Fields.GetText(SeoFields.Description));
-        return title.Contains(keyphrase, StringComparison.OrdinalIgnoreCase) && description?.Contains(keyphrase, StringComparison.OrdinalIgnoreCase) == true
-            ? "optimized" : "needs-attention";
-    }
-
-    private static bool Matches(Content content, SeoRule rule, bool analyze, string? quality) => quality switch
-    {
-        null or "" or "all" => true,
         "noindex" => content.IsProtected || !SeoFields.Indexable(content.Fields, rule),
         "cornerstone" => content.Fields.GetBoolean(SeoFields.Cornerstone) == true,
-        _ => Quality(content, rule, analyze) == quality,
+        _ => true,
     };
 
     private static bool MissingDescription(Content content, SeoRule rule)

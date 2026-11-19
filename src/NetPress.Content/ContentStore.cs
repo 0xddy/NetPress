@@ -531,7 +531,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
         }
 
-        if (query.NoCache || visitor is not null)
+        if (query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null)
         {
             return await execute(query, user, visitor, termIds, cancellationToken);
         }
@@ -783,7 +783,24 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
         rows = RewriteFieldMatches(rows, query.Types);
+        foreach (var filter in query.DocumentFilters)
+            rows = FilterDocument(rows, filter);
         return rows;
+    }
+
+    private IQueryable<IContentRow> FilterDocument(IQueryable<IContentRow> rows, ContentDocumentFilter filter)
+    {
+        if (filter.Slot is < 1 or > 3 || string.IsNullOrWhiteSpace(filter.Token) || filter.Token.Contains(':'))
+            throw new ArgumentException("必须指定有效的文档索引槽位与标记。", nameof(filter));
+
+        var slot = filter.Slot;
+        var marker = ":" + filter.Token + ":";
+        var documents = _db.Documents.Where(d => d.PluginId == filter.PluginId && d.Collection == filter.Collection)
+            .Select(d => new { d.Key, Value = slot == 1 ? d.Index1 : slot == 2 ? d.Index2 : d.Index3 });
+#pragma warning disable CA1305 // 数字由数据库转换为固定的十进制文本；带区域参数的重载不能翻译为 SQL。
+        return rows.Where(row => documents.Any(d => d.Key == row.Id.ToString() && d.Value != null
+            && d.Value.StartsWith(EF.Property<int>(row, nameof(ContentRecord.Version)).ToString() + ":") && d.Value.Contains(marker)) != filter.Exclude);
+#pragma warning restore CA1305
     }
 
     /// <inheritdoc />
