@@ -1,5 +1,8 @@
+using System.Data.Common;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +13,7 @@ using NetPress.Data.PostgreSql;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.Modules.Seo;
 using NetPress.Settings;
 using Testcontainers.PostgreSql;
 
@@ -19,6 +23,68 @@ namespace NetPress.Contents.Tests;
 public sealed class SiteOptionsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("postgresql")]
+    [InlineData("mysql")]
+    public async Task 首页路由与SEO共用阅读设置且写入和回滚后读取当前值(string engine)
+    {
+        var reads = new ReadingSettingsReads();
+        await using var database = engine == "postgresql"
+            ? await ContentQueryDatabase.CreateExternalPostgreSqlAsync(Ct, reads)
+            : await ContentQueryDatabase.CreateAsync(engine == "mysql", "NETPRESS_READING_SETTINGS_POSTGRES", reads, Ct);
+        await using var factory = new SiteFactory(database.Provider, database.ConnectionString);
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin)], cancellationToken: Ct);
+
+        reads.Count = 0;
+        Assert.Equal(200, (await site.SendAsync("/", Ct)).StatusCode);
+        Assert.Equal(1, reads.Count);
+
+        await using var scope = site.CreateScope();
+        var services = scope.ServiceProvider;
+        var options = services.GetRequiredService<ISiteOptions>();
+        var store = services.GetRequiredService<ISettingStore>();
+        var batch = services.GetRequiredService<ISettingBatch>();
+        var accessor = services.GetRequiredService<IHttpContextAccessor>();
+        var http = new DefaultHttpContext();
+        http.Request.Method = HttpMethods.Get;
+        accessor.HttpContext = http;
+        try
+        {
+            reads.Count = 0;
+            var initial = await options.ReadingAsync(Ct);
+            Assert.Equal(initial, await options.ReadingAsync(Ct));
+            Assert.Equal(1, reads.Count);
+
+            var saved = initial with { PostsPerPage = 7, SearchEngineVisible = false };
+            await options.SaveReadingAsync(saved, Ct);
+            Assert.Equal(saved, await options.ReadingAsync(Ct));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => batch.ExecuteAsync(async ct =>
+            {
+                var edited = saved with { PostsPerPage = 3 };
+                await options.SaveReadingAsync(edited, ct);
+                Assert.Equal(edited, await options.ReadingAsync(ct));
+                throw new InvalidOperationException("回滚测试设置");
+            }, Ct));
+            Assert.Equal(saved, await options.ReadingAsync(Ct));
+
+            Assert.True(await store.DeleteAsync(ReadingSettings.Key, Ct));
+            reads.Count = 0;
+            Assert.Null(await store.GetAsync(ReadingSettings.Key, Ct));
+            Assert.Equal(new ReadingSettings(), await options.ReadingAsync(Ct));
+            Assert.Equal(1, reads.Count);
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+
+        reads.Count = 0;
+        Assert.Equal(200, (await site.SendAsync("/", Ct)).StatusCode);
+        Assert.Equal(1, reads.Count);
+    }
 
     [Fact]
     public async Task 四组设置读写只改自己的属性且隐私页与静态首页在前台生效()
@@ -354,6 +420,23 @@ public sealed class SiteOptionsTests
         Assert.False(page.CommentsOpen);
         var openedPage = await SaveAsync(store, new ContentDraft("page") { Title = "显式开启讨论的页面", Status = ContentStatus.Published, CommentsOpen = true });
         Assert.True(openedPage.CommentsOpen);
+    }
+
+    private sealed class ReadingSettingsReads : DbCommandInterceptor
+    {
+        public int Count { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
+                command.CommandText.Contains("settings", StringComparison.OrdinalIgnoreCase) && command.Parameters.Count == 1 &&
+                Equals(command.Parameters[0].Value, ReadingSettings.Key))
+            {
+                Count++;
+            }
+            return ValueTask.FromResult(result);
+        }
     }
 
     private static async Task<Content> SaveAsync(IContentStore store, ContentDraft draft)

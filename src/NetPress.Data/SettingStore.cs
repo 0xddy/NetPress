@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
+using System.Transactions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
@@ -13,17 +15,24 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
 {
     private readonly NetPressDbContext _db;
     private readonly IHooks _hooks;
+    private readonly IHttpContextAccessor? _requests;
+    private readonly object _readCacheKey = new();
     private List<SettingChanged>? _changes;
 
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
     /// <param name="hooks">钩子。</param>
-    public SettingStore(NetPressDbContext db, IHooks hooks)
+    public SettingStore(NetPressDbContext db, IHooks hooks) : this(db, hooks, null)
+    {
+    }
+
+    internal SettingStore(NetPressDbContext db, IHooks hooks, IHttpContextAccessor? requests)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(hooks);
         _db = db;
         _hooks = hooks;
+        _requests = requests;
     }
 
     /// <summary>设置键是否合法。</summary>
@@ -35,8 +44,15 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
     public async Task<JsonElement?> GetAsync(string key, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var value = await _db.Settings.AsNoTracking().Where(s => s.Key == key).Select(static s => s.Value).SingleOrDefaultAsync(cancellationToken);
-        return value is null ? null : Parse(value);
+        cancellationToken.ThrowIfCancellationRequested();
+        var reads = RequestReads();
+        if (reads is not null && reads.TryGetValue(key, out var cached))
+            return cached;
+
+        var json = await _db.Settings.AsNoTracking().Where(s => s.Key == key).Select(static s => s.Value).SingleOrDefaultAsync(cancellationToken);
+        JsonElement? value = json is null ? null : Parse(json);
+        reads?[key] = value;
+        return value;
     }
 
     /// <inheritdoc />
@@ -56,6 +72,7 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
             throw new ArgumentException($"设置键「{key}」不合法：小写字母开头，只能含字母、数字、点、连字符、下划线", nameof(key));
         }
 
+        ClearRequestReads();
         var json = value.ValueKind == JsonValueKind.Undefined ? "null" : value.GetRawText();
         var row = await _db.Settings.SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
         JsonElement? before = null;
@@ -86,6 +103,7 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
     public async Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ClearRequestReads();
         var row = await _db.Settings.AsNoTracking().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
         if (row is null)
         {
@@ -104,6 +122,7 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
         if (_changes is not null || _db.Database.CurrentTransaction is not null)
             throw new InvalidOperationException("不能在已有事务中开启另一批设置写入。");
 
+        ClearRequestReads();
         var changes = new List<SettingChanged>();
         await using (var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken))
         {
@@ -121,6 +140,28 @@ public sealed partial class SettingStore : ISettingStore, ISettingBatch
         foreach (var change in changes)
             await ChangedAsync(change, CancellationToken.None);
     }
+
+    private Dictionary<string, JsonElement?>? RequestReads()
+    {
+        if (_requests?.HttpContext is not { } http || !(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)))
+            return null;
+
+        // 事务中的读取从数据库取值，回滚后也不会沿用事务开始前的快照。
+        if (_db.Database.CurrentTransaction is not null || Transaction.Current is not null)
+        {
+            http.Items.Remove(_readCacheKey);
+            return null;
+        }
+
+        if (http.Items.TryGetValue(_readCacheKey, out var existing) && existing is Dictionary<string, JsonElement?> reads)
+            return reads;
+
+        var snapshot = new Dictionary<string, JsonElement?>(StringComparer.Ordinal);
+        http.Items[_readCacheKey] = snapshot;
+        return snapshot;
+    }
+
+    private void ClearRequestReads() => _requests?.HttpContext?.Items.Remove(_readCacheKey);
 
     private async Task ChangedAsync(SettingChanged change, CancellationToken cancellationToken)
     {

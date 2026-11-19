@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using NetPress.Data.Documents;
 using NetPress.Data.Plugins;
 using NetPress.Data.Shells;
+using NetPress.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
@@ -66,7 +68,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
             shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
-            shell.AddScoped<SettingStore>();
+            shell.AddScoped(static sp => new SettingStore(sp.GetRequiredService<NetPressDbContext>(),
+                sp.GetRequiredService<IHooks>(), sp.GetService<IHttpContextAccessor>()));
             shell.AddScoped<Settings.ISettingStore>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.ISettingBatch>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
