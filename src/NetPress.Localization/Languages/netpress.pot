@@ -1742,18 +1742,18 @@ msgstr ""
 msgid "AuditLogPage.To"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:568
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:575
 #: src/NetPress.Admin/Services/AuditListService.cs:376
 msgid "AuditWriter.AuthorName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:566
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:573
 #: src/NetPress.Admin/Components/Pages/DiscussionSettingsPage.razor:108
 #: src/NetPress.Admin/Services/AuditListService.cs:374
 msgid "AuditWriter.Avatar"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:565
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:572
 #: src/NetPress.Admin/Services/AuditListService.cs:373
 msgid "AuditWriter.BiographicalInfo"
 msgstr ""
@@ -1778,12 +1778,12 @@ msgstr ""
 msgid "AuditWriter.CreatedTerm"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:564
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:571
 #: src/NetPress.Admin/Services/AuditListService.cs:372
 msgid "AuditWriter.DisplayName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:563
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:570
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:74
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:199
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:46
@@ -1794,12 +1794,12 @@ msgstr ""
 msgid "AuditWriter.Email"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:558
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:565
 #: src/NetPress.Admin/Services/AuditListService.cs:366
 msgid "AuditWriter.FeaturedImage"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:570
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:577
 #: src/NetPress.Admin/Components/Pages/AuditLogPage.razor:144
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:455
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:875
@@ -1816,12 +1816,12 @@ msgstr ""
 msgid "AuditWriter.Login"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:562
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:569
 #: src/NetPress.Admin/Services/AuditListService.cs:370
 msgid "AuditWriter.LoginName"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:560
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:567
 #: src/NetPress.Admin/Components/Pages/AccountPage.razor:223
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:27
 #: src/NetPress.Admin/Components/Pages/ApplicationsPage.razor:168
@@ -1842,15 +1842,15 @@ msgstr ""
 msgid "AuditWriter.NewCommentOnContent"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:454
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:461
 msgid "AuditWriter.NoTheme"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:577
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:584
 msgid "AuditWriter.Pending"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:550
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:557
 #: src/NetPress.Admin/ServiceCollectionExtensions.cs:203
 #: src/NetPress.Admin/Services/AuditListService.cs:358
 msgid "AuditWriter.Permalinks"
@@ -1878,8 +1878,8 @@ msgstr ""
 msgid "AuditWriter.RoleUnchanged"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:431
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:443
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:438
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:450
 msgid "AuditWriter.RuntimeRebuilt"
 msgstr ""
 
@@ -1887,7 +1887,7 @@ msgstr ""
 msgid "AuditWriter.Status"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:455
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:462
 msgid "AuditWriter.Theme"
 msgstr ""
 
@@ -1895,7 +1895,7 @@ msgstr ""
 msgid "AuditWriter.To"
 msgstr ""
 
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:588
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:595
 msgid "AuditWriter.Token"
 msgstr ""
 
@@ -3424,7 +3424,7 @@ msgid "Classic.SaveAsPending"
 msgstr ""
 
 #: client/npui/src/behaviors/classic.ts:421
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:578
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:585
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:135
 msgid "Classic.Schedule"
 msgstr ""
@@ -3562,7 +3562,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:266
 #: client/npui/src/behaviors/media-picker.ts:276
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:224
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:455
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:462
 #: src/NetPress.Admin/Components/Fields/ChoiceFieldEditor.razor:41
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:158
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:150
@@ -5058,7 +5058,7 @@ msgstr ""
 #: client/editor/src/schema/definitions.ts:946
 #: client/editor/src/schema/definitions.ts:1185
 #: client/editor/src/schema/definitions.ts:1481
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:561
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:568
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:898
 #: src/NetPress.Admin/Services/AuditListService.cs:369
 #: src/NetPress.Blocks/Core/CoreBlocks.AudioPlaylist.cs:15
@@ -5183,7 +5183,7 @@ msgstr ""
 #: client/editor/src/toolbar/LanguagePopover.tsx:76
 #: client/editor/src/toolbar/format-options.ts:13
 #: client/editor/src/toolbar/segments.tsx:919
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:555
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:562
 #: src/NetPress.Admin/Components/Pages/SetupPage.razor:119
 #: src/NetPress.Admin/Services/AuditListService.cs:363
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:242
@@ -6758,7 +6758,7 @@ msgstr ""
 
 #: client/editor/src/canvas/create.ts:597
 #: client/editor/src/classic/main.ts:239
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:552
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:559
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:402
 #: src/NetPress.Admin/Services/AuditListService.cs:360
 msgid "Create.Content"
@@ -6812,7 +6812,7 @@ msgstr ""
 
 #: client/editor/src/patterns/CreatePatternDialog.tsx:217
 #: client/editor/src/patterns/CreatePatternDialog.tsx:287
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:569
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:576
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:76
 #: modules/NetPress.Modules.Posts/PostsPlugin.cs:169
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:134
@@ -7397,7 +7397,7 @@ msgstr ""
 #: client/editor/src/schema/post-definitions.ts:25
 #: client/npui/src/behaviors/media-library.ts:1001
 #: client/npui/src/behaviors/media-picker.ts:593
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:549
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:556
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:327
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:368
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:328
@@ -8971,7 +8971,7 @@ msgstr ""
 #: client/editor/src/canvas/views/embed.ts:53
 #: client/editor/src/schema/definitions.ts:1094
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:447
-#: src/NetPress.Blocks/Embeds/WordPressTvEmbedResolver.cs:42
+#: src/NetPress.Blocks/Embeds/WordPressTvEmbedResolver.cs:48
 msgid "Embed.WordPressTvTitle"
 msgstr ""
 
@@ -9700,7 +9700,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:15
 #: client/editor/src/inspector/SharedNavigationControl.tsx:100
 #: client/editor/src/toolbar/InlineLinkPreview.tsx:120
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:576
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:583
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:496
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:632
 #: src/NetPress.Admin/Components/Pages/ExportPage.razor:101
@@ -9803,7 +9803,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:63
 #: client/editor/src/app/sidebar/post/rows.tsx:699
 #: client/npui/src/behaviors/classic.ts:335
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:580
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:587
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:552
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:947
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:413
@@ -9853,7 +9853,7 @@ msgid "Format.TomorrowAt"
 msgstr ""
 
 #: client/editor/src/app/sidebar/post/format.ts:49
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:581
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:588
 #: src/NetPress.Admin/Components/Pages/SiteEditorPages.razor:303
 #: src/NetPress.Admin/Services/CommentListService.cs:264
 #: src/NetPress.Admin/Services/CommentListService.cs:351
@@ -13062,7 +13062,7 @@ msgstr ""
 
 #: client/editor/src/toolbar/BlockToolbar.tsx:416
 #: client/editor/src/toolbar/BlockTools.tsx:456
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:567
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:574
 #: src/NetPress.Admin/Services/AuditListService.cs:375
 msgid "ListView.Locked"
 msgstr ""
@@ -19007,7 +19007,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/PostSummary.tsx:193
 #: client/editor/src/revisions/RevisionsApp.tsx:866
 #: client/editor/src/schema/post-definitions.ts:27
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:551
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:558
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:447
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:448
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:870
@@ -19746,7 +19746,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/format.ts:43
 #: client/npui/src/behaviors/classic.ts:477
 #: modules/NetPress.Modules.Audit/AuditWriter.cs:135
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:579
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:586
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:966
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:492
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:628
@@ -21236,7 +21236,7 @@ msgstr ""
 #: client/editor/src/inspector/PostLeafSettingsPanel.tsx:27
 #: client/editor/src/inspector/query/QueryPanel.tsx:304
 #: client/editor/src/inspector/query/QueryPanel.tsx:680
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:556
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:563
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:64
 #: src/NetPress.Admin/Components/Pages/CommentList.razor:239
 #: src/NetPress.Admin/Components/Pages/CommentModerate.razor:43
@@ -21380,7 +21380,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:584
 #: client/editor/src/app/sidebar/post/rows.tsx:589
 #: client/editor/src/schema/query-definitions.ts:34
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:559
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:566
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:734
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:454
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:405
@@ -21397,7 +21397,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:552
 #: client/editor/src/app/sidebar/post/rows.tsx:554
 #: client/editor/src/app/sidebar/post/rows.tsx:558
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:557
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:564
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:713
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:442
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:584
@@ -21458,7 +21458,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:166
 #: client/editor/src/app/sidebar/post/rows.tsx:175
 #: client/npui/src/behaviors/media-library.ts:1004
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:553
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:560
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:509
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:488
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:623
@@ -21514,7 +21514,7 @@ msgstr ""
 #: client/editor/src/app/sidebar/post/rows.tsx:411
 #: client/editor/src/app/sidebar/post/rows.tsx:414
 #: client/editor/src/app/sidebar/post/rows.tsx:449
-#: modules/NetPress.Modules.Audit/AuditWriter.cs:554
+#: modules/NetPress.Modules.Audit/AuditWriter.cs:561
 #: src/NetPress.Admin/Components/Pages/ContentEdit.razor:724
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:459
 #: src/NetPress.Admin/Components/Pages/ContentList.razor:598

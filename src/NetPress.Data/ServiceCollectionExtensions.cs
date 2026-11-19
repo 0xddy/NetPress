@@ -54,6 +54,8 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(provider.Features);
             if (trackWrites && provider is IDatabaseCacheRevisionProvider revisionProvider)
                 shell.AddSingleton(_ => revisionProvider.CreateCacheRevision(connectionString));
+            if (provider is IPublicPageRevisionProvider pageRevision)
+                shell.AddKeyedSingleton<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider), (_, _) => pageRevision.CreatePageRevision(connectionString));
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
             if (provider is IContentIdReservation contentIds)
                 shell.AddSingleton(contentIds);

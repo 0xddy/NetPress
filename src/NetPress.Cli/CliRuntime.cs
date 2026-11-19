@@ -154,7 +154,7 @@ internal sealed class CliRuntime : IAsyncDisposable
                 }))
             .AddNetPressContent()
             .AddNetPressRouting()
-            .AddNetPressTheming(configuration)
+            .AddNetPressTheming(configuration, dataDirectory)
             .AddNetPressBlocks()
             .AddNetPressIdentity(identity =>
             {

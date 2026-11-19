@@ -3785,3 +3785,81 @@ override NetPress.Contents.ContentDocumentFilter.GetHashCode() -> int
 override NetPress.Contents.ContentDocumentFilter.ToString() -> string!
 static NetPress.Contents.ContentDocumentFilter.operator !=(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool
 static NetPress.Contents.ContentDocumentFilter.operator ==(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool
+NetPress.Caching.IPublicPageCachePolicy
+NetPress.Caching.IPublicPageCachePolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicPageCacheRule?>
+NetPress.Caching.PublicPageCacheRule
+NetPress.Caching.PublicPageCacheRule.<Clone>$() -> NetPress.Caching.PublicPageCacheRule!
+NetPress.Caching.PublicPageCacheRule.Deconstruct(out System.TimeSpan Lifetime, out string! Partition) -> void
+NetPress.Caching.PublicPageCacheRule.Equals(NetPress.Caching.PublicPageCacheRule? other) -> bool
+NetPress.Caching.PublicPageCacheRule.Lifetime.get -> System.TimeSpan
+NetPress.Caching.PublicPageCacheRule.Lifetime.init -> void
+NetPress.Caching.PublicPageCacheRule.Partition.get -> string!
+NetPress.Caching.PublicPageCacheRule.Partition.init -> void
+NetPress.Caching.PublicPageCacheRule.PublicPageCacheRule(System.TimeSpan Lifetime, string! Partition = "") -> void
+override NetPress.Caching.PublicPageCacheRule.Equals(object? obj) -> bool
+override NetPress.Caching.PublicPageCacheRule.GetHashCode() -> int
+override NetPress.Caching.PublicPageCacheRule.ToString() -> string!
+static NetPress.Caching.PublicPageCacheRule.operator !=(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+NetPress.Caching.PublicPageCacheRule.StoreKey.get -> string?
+NetPress.Caching.PublicPageCacheRule.StoreKey.init -> void
+NetPress.Caching.CacheLookup<T>
+NetPress.Caching.CacheLookup<T>.CacheLookup() -> void
+NetPress.Caching.CacheLookup<T>.CacheLookup(bool Found, T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Deconstruct(out bool Found, out T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Equals(NetPress.Caching.CacheLookup<T> other) -> bool
+NetPress.Caching.CacheLookup<T>.Found.get -> bool
+NetPress.Caching.CacheLookup<T>.Found.init -> void
+NetPress.Caching.CacheLookup<T>.Value.get -> T?
+NetPress.Caching.CacheLookup<T>.Value.init -> void
+NetPress.Caching.IGroupedObjectCache
+NetPress.Caching.IGroupedObjectCache.GetOrCreateAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.IGroupedObjectCache.InvalidateGroupAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.RemoveAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, T value, System.TimeSpan? ttl = null, string? sourceVersion = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SharedEnabled.get -> bool
+NetPress.Caching.IGroupedObjectCache.TryGetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.CacheLookup<T>>
+NetPress.Caching.IObjectCacheLoader<T>
+NetPress.Caching.IObjectCacheLoader<T>.LoadAsync(string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.ObjectCacheGroup<T>
+NetPress.Caching.ObjectCacheGroup<T>.ContractVersion.get -> int
+NetPress.Caching.ObjectCacheGroup<T>.DefaultTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.Id.get -> string!
+NetPress.Caching.ObjectCacheGroup<T>.MaximumTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.ObjectCacheGroup(string! owner, string! name, NetPress.Caching.ObjectCacheScope scope, System.TimeSpan defaultTtl, System.TimeSpan? maximumTtl = null, int contractVersion = 1) -> void
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string?>>?
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.init -> void
+NetPress.Caching.ObjectCacheGroup<T>.Scope.get -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Request = 0 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Shell = 1 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.SiteShared = 2 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheServiceExtensions
+override NetPress.Caching.CacheLookup<T>.GetHashCode() -> int
+static NetPress.Caching.CacheLookup<T>.operator !=(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.CacheLookup<T>.operator ==(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.ObjectCacheServiceExtensions.AddObjectCacheGroup<T, TLoader>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.Caching.ObjectCacheGroup<T>! group) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~override NetPress.Caching.CacheLookup<T>.Equals(object obj) -> bool
+~override NetPress.Caching.CacheLookup<T>.ToString() -> string
+NetPress.Caching.IObjectCacheGroup
+NetPress.Caching.IObjectCacheGroup.Id.get -> string!
+NetPress.Caching.IObjectCacheGroup.Scope.get -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ISharedObjectCacheControl
+NetPress.Caching.ISharedObjectCacheControl.Provider.get -> string?
+NetPress.Caching.ISharedObjectCacheControl.InvalidateAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.ISharedObjectCachePolicy
+NetPress.Caching.ISharedObjectCachePolicy.EvaluateAsync(string! groupId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.SharedObjectCacheRule?>
+NetPress.Caching.SharedObjectCacheRule
+NetPress.Caching.SharedObjectCacheRule.<Clone>$() -> NetPress.Caching.SharedObjectCacheRule!
+NetPress.Caching.SharedObjectCacheRule.Deconstruct(out System.TimeSpan MaximumLifetime, out string! Partition) -> void
+NetPress.Caching.SharedObjectCacheRule.Equals(NetPress.Caching.SharedObjectCacheRule? other) -> bool
+NetPress.Caching.SharedObjectCacheRule.MaximumLifetime.get -> System.TimeSpan
+NetPress.Caching.SharedObjectCacheRule.MaximumLifetime.init -> void
+NetPress.Caching.SharedObjectCacheRule.Partition.get -> string!
+NetPress.Caching.SharedObjectCacheRule.Partition.init -> void
+NetPress.Caching.SharedObjectCacheRule.SharedObjectCacheRule(System.TimeSpan MaximumLifetime, string! Partition = "") -> void
+override NetPress.Caching.SharedObjectCacheRule.Equals(object? obj) -> bool
+override NetPress.Caching.SharedObjectCacheRule.GetHashCode() -> int
+override NetPress.Caching.SharedObjectCacheRule.ToString() -> string!
+static NetPress.Caching.SharedObjectCacheRule.operator !=(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
+static NetPress.Caching.SharedObjectCacheRule.operator ==(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool

@@ -7,7 +7,7 @@ using MySql.Data.MySqlClient;
 namespace NetPress.Data.MySql;
 
 /// <summary>官方驱动的 MySQL 8.4 提供者；使用 InnoDB、原生 JSON 与 UTC 时间。</summary>
-public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
+public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
 {
     private readonly MySqlDialect _dialect = new MySqlDialect();
 
@@ -54,6 +54,7 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         }
         await database.Database.MigrateAsync(cancellationToken);
         await MySqlWriteTracking.EnsureAsync(database, cancellationToken);
+        await MySqlPublicOutputRevision.EnsureAsync(database, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -62,6 +63,10 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
         new(new MySqlConnection(connectionString), "SELECT revision FROM __netpress_cache_revision WHERE id = 1");
+
+    /// <inheritdoc />
+    public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
+        DatabaseCacheRevision.ForPublicPages(new MySqlConnection(connectionString));
 
     /// <inheritdoc />
     public async Task<long[]> ReserveContentIdsAsync(NetPressDbContext database, int count, CancellationToken cancellationToken)

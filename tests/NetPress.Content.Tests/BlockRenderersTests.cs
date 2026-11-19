@@ -3,10 +3,16 @@ using System.Net;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
 using NetPress.Blocks;
 using NetPress.Caching;
+using NetPress.Kernel.Shells;
 using NetPress.Media;
 using NetPress.Theming.Assets;
 
@@ -2067,6 +2073,65 @@ public sealed class EmbedResolverTests
         async Task AssertLinkFallbackAsync(string url) =>
             Assert.Equal($"<p><a href=\"{url}\" rel=\"noopener noreferrer\" target=\"_blank\">{url}</a></p>\n", await RenderEmbedAsync(url));
     }
+
+    [Fact]
+    public async Task 站点共享视频元数据供嵌入与播放复用()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        const string address = "https://wordpress.tv/2025/06/20/sample-talk/";
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ObjectCache:Provider"] = "test.video",
+        }).Build();
+        using var handler = new PlaybackHandler
+        {
+            Body = """{"type":"video","width":600,"height":338,"html":"<iframe src='https://video.wordpress.com/embed/Zx98Yw76'></iframe>"}""",
+        };
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([], null, null, null, true, ct, hostServices: host =>
+        {
+            host.AddSingleton<IConfiguration>(configuration);
+            host.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
+            {
+                shell.AddKeyedSingleton<IDistributedCache>("test.video", new VideoCache());
+                shell.Replace(ServiceDescriptor.Singleton(sp => new WordPressTvEmbedResolver(sp.GetRequiredService<IObjectCache>(),
+                    new HttpClient(handler, disposeHandler: false), scopes: sp.GetRequiredService<IServiceScopeFactory>())));
+            }));
+        });
+        var resolver = site.Services.GetRequiredService<WordPressTvEmbedResolver>();
+        var cache = site.Services.GetRequiredService<IGroupedObjectCache>();
+        Assert.True(cache.SharedEnabled);
+        var embed = Assert.IsType<EmbedResult>(await resolver.ResolveAsync(address + "?share=1", ct));
+        Assert.Contains("Zx98Yw76", embed.Html.Value, StringComparison.Ordinal);
+        var group = WordPressTvEmbedResolver.VideoGroup;
+        var stored = await ReadStoredAsync(address);
+        Assert.Equal(new CacheLookup<WordPressTvEmbedResolver.Video>(true, new("Zx98Yw76", 600, 338)), stored);
+        Assert.Equal(new EmbedPlayback(address, 600, 338, "video"), await resolver.PlaybackAsync(address, ct));
+        Assert.Single(handler.Requests);
+
+        const string missing = "https://wordpress.tv/2025/06/20/missing/";
+        handler.Status = HttpStatusCode.Gone;
+        Assert.Null(await resolver.PlaybackAsync(missing, ct));
+        Assert.Equal(new CacheLookup<WordPressTvEmbedResolver.Video>(true, default), await ReadStoredAsync(missing));
+        Assert.Null(await resolver.ResolveAsync(missing, ct));
+        Assert.Equal(2, handler.Requests.Count);
+
+        async Task<CacheLookup<WordPressTvEmbedResolver.Video>> ReadStoredAsync(string key)
+        {
+            // HybridCache 把结果交给等待方后完成 L2 填充。
+            for (var attempt = 0; attempt < 200; attempt++)
+            {
+                var entry = await cache.TryGetAsync(group, key, ct);
+                if (entry.Found)
+                    return entry;
+
+                await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
+            }
+            return default;
+        }
+    }
+
+    private sealed class VideoCache() : MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
 
     private sealed class PlaybackHandler : HttpMessageHandler
     {

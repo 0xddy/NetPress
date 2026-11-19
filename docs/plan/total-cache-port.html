@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Total Cache 独立插件开发计划 · NetPress</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/total-cache-port.html" data-root="../">
+<main class="main"><article class="page">
+<h1>Total Cache 独立插件开发计划</h1>
+<p class="lead">以 W3 Total Cache 2.11.0 为基线，用 C# 实现可单独安装、启停和升级的 NetPress 插件 <code>netpress.total-cache</code>。免费版功能、可独立实现的 Pro 功能和适用的服务商集成纳入同一次发布。后台沿用原版栏目和操作顺序，使用 NetPress 的组件、权限与中英文翻译。</p>
+<p>2026 年 11 月 18 日，已在独立 WordPress 参考站逐项记录后台及运行证据。清单列出原版实测结果、受条件限制的入口和 NetPress 各批次的验收场景。<a href="total-cache-reference.html">查阅参考站核对结果</a> · <a href="https://cn.wordpress.org/plugins/w3-total-cache/">官方插件页</a> · <a href="https://github.com/BoldGrid/w3-total-cache/tree/2.11.0">2.11.0 源码</a> · <a href="https://downloads.wordpress.org/plugin/w3-total-cache.2.11.0.zip">对应发布包</a></p>
+
+<h2 id="source-scope">源码功能与依赖</h2>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">功能</th><th scope="col">可核对的上游行为</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">页面缓存与预热</th><td><code>advanced-cache.php</code> 接入早期页面读取。按 URL、允许的查询参数、设备、来源和 Cookie 分组或绕过。增强磁盘模式可由 Web 服务器直接供页。文章变更联动清理详情、首页、归档和订阅源，站点地图可分批预热。Pro 的 Always Cached 支持在重新生成期间保留旧页。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_ContentGrabber.php">页面读取与写入</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/PgCache_Plugin_Admin.php#L313">预热</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_AlwaysCached_Plugin.php">队列再生成</a></td></tr>
+    <tr><th scope="row">数据库、对象与片段</th><td><code>db.php</code> 接入数据库查询，按 SQL 和表组复用结果。<code>object-cache.php</code> 接入对象缓存，支持全局组及非持久组。磁盘、Redis、Memcached 和 PHP 进程缓存是不同后端。Pro 含片段缓存、REST 响应缓存和有数据库副本时的读写分流。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/DbCache_WpdbInjection_QueryCaching.php">查询缓存</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_FragmentCache_Plugin_Admin.php#L31-L60">片段缓存启用条件</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Enterprise_Dbcache_WpdbInjection_Cluster.php">数据库路由</a></td></tr>
+    <tr><th scope="row">浏览器与前端资源</th><td>按资源类型设置过期、ETag、压缩和版本标记。HTML、CSS、JS 支持自动或手动精简，CSS/JS 可按模板分组、排序和排除。Pro 增加消除阻塞 CSS、延迟脚本、资源预加载、按规则移除指定资源和地图懒加载。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/BrowserCache_Environment.php">浏览器缓存</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Minify_Plugin.php">精简流程</a></td></tr>
+    <tr><th scope="row">媒体</th><td>图片懒加载和格式转换有各自的执行入口。原版在上传或按需转换时调用外部服务，免费版提供限额 WebP，AVIF 受 Pro 条件控制。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_ImageService_Api.php#L103-L209">图像转换请求</a></td></tr>
+    <tr><th scope="row">CDN 与多节点</th><td>包含静态 URL 改写、镜像回源、异步上传、Varnish 清理、Cloudflare 扩展、整站 HTML 分发（Pro）和 Amazon SNS 跨节点清理。文件清理、全量清理、实时清理和上传分别由供应商能力决定。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Cdn_Util.php#L89-L163">CDN 能力表</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Cdnfsd_Plugin.php#L39-L55">整站分发</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/CacheFlush.php#L39-L47">跨节点清理</a></td></tr>
+    <tr><th scope="row">后台、运维与扩展</th><td>包含设置向导、仪表盘、缓存分组、配置预览与发布、JSON 导入导出、PageSpeed、命令行、Pro 统计及缓存清除记录。扩展还包括 New Relic、AMP、Yoast SEO、WPML、Genesis、Swarmify 和 CloudLinux MAx Cache，部分依赖主题、插件或服务器模块。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Root_AdminMenu.php#L42">后台栏目</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Root_Loader.php">按配置加载模块</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Cli.php">命令行操作</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="architecture">公共契约与插件职责</h2>
+<p>公共钩子描述宿主中真实发生的领域操作。以保存文章为例，<code>ContentHooks.Saved</code> 已被审计模块用于记录变更，也被 Redirection 用于跟踪 URL。Total Cache 可订阅同一事件，结合修改前后的内容计算失效范围。哪些页面该清理、向哪家 CDN 发请求、失败多久再试，都由插件决定。<a href="../design/14-hooks.html#public-hook-design">公共钩子设计</a> · <a href="../design/15-plugins.html#plugin-development-standard">插件开发标准</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">宿主已有能力</th><th scope="col">本插件如何接入</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">内容、评论与设置生命周期</th><td>复用 <code>ContentHooks</code>、<code>CommentHooks</code> 和 <code>SettingsHooks.Changed</code>，按旧 URL、新 URL 和依赖标签定位失效范围。需要与文章变更一起持久化的清理任务，使用现有 <code>IContentCommitParticipant</code> 和同作用域的 <code>IJobQueue</code> 入队，提交后再调用 CDN。后台清理与自动失效共用执行逻辑。</td></tr>
+    <tr><th scope="row">页面与对象缓存</th><td><code>IPageCacheFeature</code> 支持排除请求和登记依赖，<code>IObjectCache</code> 提供按键与标签操作。强类型组使用 <code>IGroupedObjectCache</code>，插件从已登记的组中选择共享期限和非持久组，清理时调用 <code>ISharedObjectCacheControl</code>。宿主的显式路径保留一分钟有效期。首批新增的 <code>IPublicPageCachePolicy</code> 允许扩展声明匿名请求的共享期限与分区，复用同一套主题渲染、输出存储及版本检查。身份检查、CSP 随机数和响应允许条件由宿主执行。<a href="../design/20-crosscutting.html#public-page-cache">页面缓存契约</a></td></tr>
+    <tr><th scope="row">媒体与资源输出</th><td><code>MediaHooks.Uploaded</code>、<code>Edited</code> 和 <code>Deleted</code> 驱动派生图片的生成、更新和清理。<code>AssetHooks.Enqueue</code> 可调整本页排队的已注册资源。最终 URL 输出和受控 HTML 转换须到实际渲染位置核查。CDN 地址规则、压缩器选项和供应商协议位于插件内部。</td></tr>
+    <tr><th scope="row">插件装配与运维</th><td>插件入口只登记能力、模块页、API、作业与订阅。后台、命令行和定时作业调用相同的清理、预热、配置发布用例。用普通方法表达内部流程，在存储后端、编码器和外部服务确实存在不同实现时设置适配接口。站点设置、任务状态及凭据有明确的存储归属和生命周期。</td></tr>
+  </tbody>
+</table></div>
+<p>每个候选 SDK 变更先列出现有扩展点、缺少的宿主行为和独立使用场景，再选择补充现有服务、注册表或生命周期钩子。过滤器适合在同一阶段对一个强类型值按序变换，契约需定义输入、输出、顺序、空订阅、异常及取消的行为。类型、调用方和配置只使用所属领域的概念。供应商名称、产品开关及后台字段留在插件。<a href="../reference/hooks.html">现有钩子目录</a> · <a href="../reference/registries.html">注册表目录</a></p>
+
+<h2 id="milestones">交付批次</h2>
+<ol>
+  <li><strong>冻结功能清单。</strong> 在隔离的 WordPress 参考站安装固定版本，将可达菜单、字段、源码入口、运行依赖与验收场景逐项对应。PHP 专属缓存引擎注明 .NET 后端映射，WordPress 网络后台注明 NetPress 单实例单站的适用边界。记录每一项 Pro 和云服务的证据来源。</li>
+  <li><strong>交付第一条完整请求链。</strong> 在已有匿名页面缓存上走通后台启用、首页命中、文章修改、首页及详情失效、停用恢复。缓存使用跨节点稳定的站点命名空间及内容版本。管理员清理期间，旧渲染结果须被拒绝回填。将影响公开内容的提交与预热、统计等运维写入区分，验证预热作业完成后下一次访问仍能命中。主管负责这一批涉及宿主边界的设计、实现及编译验收。</li>
+  <li><strong>补齐缓存与一致性。</strong> 实现内存、磁盘、Redis、Memcached，区分对象命中与可缓存的只读数据库查询。补齐请求分组、公开 REST、Liquid 与区块片段、站点地图预热、Always Cached 与副本读路由。有副本时事务及写后读走主库。对普通编辑允许排队再生，撤回发布或切换为私密时立即作废公开版本，并跟踪边缘清理结果。</li>
+  <li><strong>完成资源和服务商适配。</strong> 接入精简、浏览器缓存、压缩、媒体本地编码及授权云转换。按固定版本逐家实现静态分发、推送上传、清理和适用的整站分发。用真实主题首页验证边缘命中。需要逐请求随机数或会话状态的页面回源，供应商故障可查询并重试，资源尚未就绪时使用源站地址。</li>
+  <li><strong>完成后台并统一打包。</strong> 还原栏目、向导、分组规则、配置预览与发布、导入预览与导出、统计、日志和诊断。管理 API 前缀为 <code>/api/netpress.total-cache/v1</code>。写操作使用宿主能力与防伪校验，凭据加密保存，备份只含可迁移设置。核心契约稳定后，可并行交付资源与媒体、服务商适配、后台操作。最后在同一冻结版本交付 nupkg、对照台账和验证报告。</li>
+</ol>
+
+<p>第二批交付了页面磁盘与 Redis 存储、失效规则和站点地图预热。对象缓存管理接入宿主的 C# 分组契约，可管理公开分类法路径、WordPress.tv 播放器元数据及第三方共享组。仪表盘提供对象清理与本站全部清理。<a href="total-cache-reference.html#second-batch">第二批实现与验收</a> · <a href="total-cache-reference.html#object-management">对象缓存后台对照</a> · <a href="../design/21-object-cache.html#site-management">站点对象缓存契约</a></p>
+
+<h2 id="acceptance">发布验收</h2>
+<ul>
+  <li><strong>契约与生命周期。</strong> 用宿主默认配置、启用插件、与其他订阅者并用、停用插件四种状态跑同一条场景。核对原有调用方、处理器顺序、故障和取消结果。验证升级读取已有配置、清理和预热可重试、停用释放 Shell 资源、卸载保留设置及显式删除数据。变更 SDK 公开 API 时同步 <code>PublicAPI.Unshipped.txt</code>、中文 XML 文档与相应参考目录。</li>
+  <li><strong>缓存正确性。</strong> 在 SQLite、MySQL、PostgreSQL 验证内容写入、评论审核、主题切换和缓存失效。用两个站点验证共享后端隔离，用同站两个节点验证清理传播。检查并发回填、跨连接提交、故障回源、撤回后匿名访问、登录与预览隔离，以及相同查询实际执行的 SQL 次数。</li>
+  <li><strong>界面与外部服务。</strong> 桌面与窄屏分别用中英文操作后台。前台实测 GET/HEAD、ETag/304、压缩、脚本依赖顺序、CSP、图片回退与 CDN 路径。每家适用供应商验证正常响应、权限不足、限流和超时，有测试账号的追加实际访问或清理记录。交付表逐家标明协议测试与真实联调的证据。</li>
+  <li><strong>性能与工程检查。</strong> 用相同内容集和硬件对照停用、冷缓存及热缓存，记录首字节耗时 P50/P95、主题渲染次数、SQL 次数、传输字节与清理传播时间。统一运行 Release 零警告构建、Debug/Release 全套测试、格式与架构检查、CLI 安装升级和真实宿主冒烟。</li>
+</ul>
+<details><summary>2026 年 11 月 18 日设计核查记录</summary>
+<p>上游缓存主流程、上游扩展和 NetPress 宿主接入分别由三项只读探查核对。主管复核源码、确定功能范围和公共契约边界，通用规范由独立文档任务补入插件与钩子设计。合并后按官方发布包核验源码坐标，并用桌面和窄屏浏览器检查计划页的导航与章节链接。本次实机对照与首批实现的验收结果见<a href="total-cache-reference.html#first-batch">参考站核对与首批验收</a>。</p>
+</details>
+</article></main>
+</body>
+</html>

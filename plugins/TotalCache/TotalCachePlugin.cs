@@ -1,0 +1,86 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Admin;
+using NetPress.Caching;
+using NetPress.Routing;
+using NetPress.Users;
+
+namespace NetPress.Plugins.TotalCache;
+
+/// <summary>把页面缓存策略、后台与管理 API 装入当前 Shell。</summary>
+public sealed class TotalCachePlugin : Plugin
+{
+    internal const string Id = "netpress.total-cache";
+    internal const string Manage = "total-cache:manage";
+    internal const string Purge = "total-cache:purge";
+    internal const string AdminPath = "/admin/total-cache";
+
+    /// <inheritdoc />
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<PageCacheSettingsStore>();
+        services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
+        services.AddScoped<ObjectCacheSettingsStore>();
+        services.AddObjectCacheGroup<ObjectCacheConfiguration, ObjectCacheSettingsStore>(SiteObjectCachePolicy.SettingsGroup);
+        services.AddScoped<ISharedObjectCachePolicy, SiteObjectCachePolicy>();
+        SitemapPreload.ConfigureServices(services);
+    }
+
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Capabilities.Add(Manage, "Manage performance settings", CoreRoles.Administrator);
+        shell.Capabilities.Add(Purge, "Purge site caches", CoreRoles.Administrator);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath,
+            Title = "Performance dashboard",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/settings",
+            Title = "General settings",
+            Capabilities = [Manage],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+            IsPluginSettings = true,
+        });
+        shell.Admin.Menu.Add(Id, "Performance", AdminPath, icon: "chart", order: 80, capability: [Manage, Purge]);
+        shell.Admin.Menu.AddChild(Id, Id + ":dashboard", "Performance dashboard", AdminPath, order: 0, capability: [Manage, Purge]);
+        shell.Admin.Menu.AddChild(Id, Id + ":settings", "General settings", AdminPath + "/settings", order: 10, capability: Manage);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/object-cache",
+            Title = "Object Cache",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":objects", "Object Cache", AdminPath + "/object-cache", order: 20, capability: [Manage, Purge]);
+        shell.Api.Map("v1", TotalCacheApi.Map);
+        SitemapPreload.Register(shell.Jobs);
+        shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>
+        {
+            var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext;
+            if (http?.Items[typeof(SitePagePolicy)] is PageCacheConfiguration config && http.Features.Get<IPageCacheFeature>() is { } page)
+            {
+                var kind = resolved.Request.Route.Kind;
+                if (kind is RouteKind.FrontPage or RouteKind.Singular
+                    || (config.CacheArchives && kind is RouteKind.Archive or RouteKind.TermArchive or RouteKind.AuthorArchive or RouteKind.DateArchive))
+                {
+                    page.AddTag(config.Tag);
+                }
+                else
+                {
+                    page.Exclude();
+                }
+            }
+            return ValueTask.CompletedTask;
+        }, id: "public-pages");
+    }
+}

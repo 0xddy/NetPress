@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Caching;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Blocks;
@@ -26,6 +27,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(EmbedResolver.DefaultProviders);
             shell.AddSingleton<EmbedResolver>();
             shell.AddSingleton<WordPressTvEmbedResolver>();
+            shell.AddObjectCacheGroup<WordPressTvEmbedResolver.Video, WordPressTvEmbedResolver.VideoLoader>(WordPressTvEmbedResolver.VideoGroup);
             shell.AddSingleton<ReverbNationEmbedResolver>();
             shell.AddSingleton<VisualEmbedResolver>();
             shell.AddSingleton<PublicationEmbedResolver>();

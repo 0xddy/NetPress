@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace NetPress.Data.Sqlite;
 
 /// <summary>SQLite：零部署、单写者、JSON 存文本、全文检索用 FTS5。</summary>
-public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
+public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
 {
     private static readonly SqliteDialect Dialect = new SqliteDialect();
 
@@ -58,11 +58,23 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider, IDatabaseCacheRe
     }
 
     /// <inheritdoc />
+    public async Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        await database.Database.MigrateAsync(cancellationToken);
+        await SqlitePublicOutputRevision.EnsureAsync(database, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => null;   // SQLite 只有单实例：进程内锁就够
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
         new(new Microsoft.Data.Sqlite.SqliteConnection(connectionString), "PRAGMA main.data_version");
+
+    /// <inheritdoc />
+    public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
+        DatabaseCacheRevision.ForPublicPages(new Microsoft.Data.Sqlite.SqliteConnection(connectionString));
 
     private sealed class SqliteFeatures : IDatabaseFeatures
     {

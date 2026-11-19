@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace NetPress.Data.PostgreSql;
 
 /// <summary>PostgreSQL：一等公民。jsonb + GIN、全文检索、<c>SKIP LOCKED</c> 任务队列。</summary>
-public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IContentIdReservation
+public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRevisionProvider, IPublicPageRevisionProvider, IContentIdReservation
 {
     private static readonly PostgreSqlDialect Dialect = new PostgreSqlDialect();
 
@@ -46,11 +46,23 @@ public sealed class PostgreSqlDatabaseProvider : IDatabaseProvider, IDatabaseCac
     }
 
     /// <inheritdoc />
+    public async Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        await database.Database.MigrateAsync(cancellationToken);
+        await PostgreSqlPublicOutputRevision.EnsureAsync(database, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public NetPress.Plugins.IDistributedLock? CreateLock(string connectionString) => new PostgresAdvisoryLock(connectionString);
 
     /// <inheritdoc />
     public DatabaseCacheRevision CreateCacheRevision(string connectionString) =>
         new(new Npgsql.NpgsqlConnection(connectionString), "SELECT pg_current_snapshot()::text");
+
+    /// <inheritdoc />
+    public DatabaseCacheRevision CreatePageRevision(string connectionString) =>
+        DatabaseCacheRevision.ForPublicPages(new Npgsql.NpgsqlConnection(connectionString));
 
     private sealed class PostgreSqlFeatures : IDatabaseFeatures
     {

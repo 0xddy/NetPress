@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
@@ -26,42 +27,105 @@ internal sealed class PublicPageCachePipeline(IEnumerable<string> paths) : IShel
 
     public void Configure(IApplicationBuilder app, ShellBuildContext context)
     {
-        var shellKey = Guid.NewGuid().ToString("N");
+        var policiesInstalled = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IPublicPageCachePolicy));
+        if (_paths.Count == 0 && !policiesInstalled)
+            return;
+        var legacyShellKey = Guid.NewGuid().ToString("N");
+        var logger = app.ApplicationServices.GetRequiredService<ILogger<PublicPageCachePipeline>>();
         app.Use(async (http, next) =>
         {
             var req = http.Request;
-            if (!_paths.Contains(req.Path.Value ?? "") || !HttpMethods.IsGet(req.Method)
+            var listed = _paths.Contains(req.Path.Value ?? "");
+            if ((!listed && !policiesInstalled) || !HttpMethods.IsGet(req.Method)
                 || http.User.Identities.Any(static identity => identity.IsAuthenticated) || req.QueryString.HasValue
                 || req.Headers.ContainsKey(HeaderNames.Cookie) || req.Headers.ContainsKey(HeaderNames.Authorization)
                 || req.Headers.ContainsKey(HeaderNames.Range) || req.Headers.ContainsKey(HeaderNames.CacheControl)
                 || req.Headers.ContainsKey(HeaderNames.Pragma)
-                || req.Headers.Keys.Any(static key => key.StartsWith("If-", StringComparison.OrdinalIgnoreCase))
-                || http.RequestServices.GetService<DatabaseCacheRevision>() is not { } database)
+                || req.Headers.Keys.Any(static key => key.StartsWith("If-", StringComparison.OrdinalIgnoreCase)))
             {
                 await next(http);
                 return;
             }
 
-            var store = http.RequestServices.GetRequiredService<IOutputCacheStore>();
-            var fromHost = http.RequestServices.GetRequiredService<IOptions<SiteOptions>>().Value.UrlFromRequest;
+            var services = http.RequestServices;
+            var rule = await SelectAsync(http, listed);
+            var shared = services.GetKeyedService<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider));
+            var database = shared ?? (listed ? services.GetService<DatabaseCacheRevision>() : null);
+            if (rule is null || database is null)
+            {
+                await next(http);
+                return;
+            }
+            var store = rule.StoreKey is { } storeKey
+                ? services.GetKeyedService<IOutputCacheStore>(storeKey)
+                : services.GetRequiredService<IOutputCacheStore>();
+            if (store is null)
+            {
+                http.Response.Headers.Append("Cache-Status", "NetPress; fwd=bypass; detail=store-unavailable");
+                await next(http);
+                return;
+            }
+            var fromHost = services.GetRequiredService<IOptions<SiteOptions>>().Value.UrlFromRequest;
             var generation = await database.ReadAsync(http.RequestAborted);
-            await http.RequestServices.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation);
-            var key = string.Join('|', shellKey, generation.ToString(CultureInfo.InvariantCulture),
-                Uri.EscapeDataString((req.PathBase + req.Path).ToString()), fromHost ? $"{req.Scheme}://{req.Host}" : "",
-                CultureInfo.CurrentUICulture.Name);
-            var page = new PublicPageCacheRequest(store, key);
+            await services.GetRequiredService<PublicPageCacheState>().RefreshAsync(http, generation, shared is not null);
+            var site = services.GetRequiredService<SiteSnapshotProvider>().Current;
+            if (shared is not null && site.Uid == Guid.Empty)
+            {
+                await next(http);
+                return;
+            }
+            var scope = shared is null ? legacyShellKey : FormattableString.Invariant($"page:v2|{site.Uid:N}|{context.Descriptor.Version}");
+            var versionKey = string.Concat(scope, "|", generation.ToString(CultureInfo.InvariantCulture));
+            var versionTag = "netpress.page-version:" + versionKey;
+            var key = string.Join('|', versionKey, rule.Partition,
+                Uri.EscapeDataString(req.PathBase.ToString()), Uri.EscapeDataString(req.Path.ToString()),
+                fromHost ? $"{req.Scheme}://{req.Host}" : "", CultureInfo.CurrentUICulture.Name);
+            var page = new PublicPageCacheRequest(store, key, rule.Lifetime, logger);
+            page.AddTag(versionTag);
             http.Features.Set<IPageCacheFeature>(page);
             try
             {
                 await next(http);
                 if (page.HasCandidate && PublicPageCacheRequest.CanShare(http) && generation == await database.ReadAsync(http.RequestAborted))
-                    await page.StoreAsync(http.Response, http.RequestAborted);
+                {
+                    try
+                    {
+                        await page.StoreAsync(http.Response, http.RequestAborted);
+                        // 共享后端的写入可能跨越一次清理。仅回收写入时已经退役的那一代。
+                        if (generation != await database.ReadAsync(http.RequestAborted))
+                            await store.EvictByTagAsync(versionTag, http.RequestAborted);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        PageOutputCacheLog.StoreFailed(logger, "写入或回收", error);
+                    }
+                }
             }
             finally
             {
                 http.Features.Set<IPageCacheFeature>(null);
             }
         });
+    }
+
+    private static async ValueTask<PublicPageCacheRule?> SelectAsync(HttpContext http, bool listed)
+    {
+        TimeSpan? lifetime = listed ? TimeSpan.FromMinutes(1) : null;
+        var partitions = new List<string>();
+        string? storeKey = null;
+        foreach (var policy in http.RequestServices.GetServices<IPublicPageCachePolicy>())
+        {
+            var rule = await policy.EvaluateAsync(http, http.RequestAborted);
+            if (rule is null)
+                continue;
+            if (rule.Lifetime <= TimeSpan.Zero || (storeKey is not null && rule.StoreKey is not null && storeKey != rule.StoreKey))
+                return null;
+            storeKey ??= rule.StoreKey;
+            if (lifetime is null || rule.Lifetime < lifetime)
+                lifetime = rule.Lifetime;
+            partitions.Add(Uri.EscapeDataString(rule.Partition));
+        }
+        return lifetime is { } selected ? new PublicPageCacheRule(selected, string.Join(',', partitions)) { StoreKey = storeKey } : null;
     }
 }
 
@@ -71,7 +135,7 @@ internal sealed class PublicPageCacheState : IDisposable
     private readonly SemaphoreSlim _refresh = new(1, 1);
     private long _generation;
 
-    public async Task RefreshAsync(HttpContext http, long generation)
+    public async Task RefreshAsync(HttpContext http, long generation, bool refreshObjects)
     {
         if (Volatile.Read(ref _generation) >= generation)
             return;
@@ -81,6 +145,8 @@ internal sealed class PublicPageCacheState : IDisposable
             if (_generation >= generation)
                 return;
             var services = http.RequestServices;
+            if (refreshObjects)
+                services.GetService<IObjectCache>()?.Clear();
             services.GetRequiredService<SiteSnapshotProvider>().Refresh();
             services.GetRequiredService<PermalinkSettingsProvider>().Refresh();
             var runtime = services.GetRequiredService<ThemeRuntime>();
@@ -99,7 +165,7 @@ internal sealed class PublicPageCacheState : IDisposable
 }
 
 /// <summary>本次渲染的候选输出。存储中携带旧随机数，命中时替换为当次请求新生成的随机数。</summary>
-internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey) : IPageCacheFeature
+internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pathKey, TimeSpan lifetime, ILogger logger) : IPageCacheFeature
 {
     private const int NonceLength = 32;
     private const int MaximumBytes = 256 * 1024;
@@ -146,12 +212,24 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         // 同一路径的查询钩子可能选出不同的内容。只共享相同的一页结果。
         _key = string.Concat(pathKey, "|", request.Contents.Total.ToString(CultureInfo.InvariantCulture), "|",
             string.Join(',', request.Contents.Items.Select(static item => $"{item.Id}.{item.Version}")));
-        var bytes = await store.GetAsync(_key, cancellationToken);
+        byte[]? bytes;
+        try
+        {
+            bytes = await store.GetAsync(_key, cancellationToken);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            http.Response.Headers.Append("Cache-Status", "NetPress; fwd=bypass; detail=store-unavailable");
+            PageOutputCacheLog.StoreFailed(logger, "读取", error);
+            return null;
+        }
         if (bytes is null || bytes.Length < NonceLength)
         {
+            http.Response.Headers.Append("Cache-Status", "NetPress; fwd=uri-miss");
             _headers = RenderHeaders(http.Response);
             return null;
         }
+        http.Response.Headers.Append("Cache-Status", "NetPress; hit");
         var original = Encoding.ASCII.GetString(bytes, 0, NonceLength);
         return Encoding.UTF8.GetString(bytes, NonceLength, bytes.Length - NonceLength).Replace(original, nonce, StringComparison.Ordinal);
     }
@@ -189,12 +267,18 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         string[] tags;
         lock (_tags)
             tags = [.. _tags];
-        var lifetime = TimeSpan.FromMinutes(1);
+        var expiry = lifetime;
         var policy = response.GetTypedHeaders().CacheControl;
-        if (policy?.MaxAge is { } maxAge && maxAge < lifetime)
-            lifetime = maxAge;
-        if (policy?.SharedMaxAge is { } sharedMaxAge && sharedMaxAge < lifetime)
-            lifetime = sharedMaxAge;
-        return store.SetAsync(_key!, _candidate!, tags, lifetime, cancellationToken);
+        if (policy?.MaxAge is { } maxAge && maxAge < expiry)
+            expiry = maxAge;
+        if (policy?.SharedMaxAge is { } sharedMaxAge && sharedMaxAge < expiry)
+            expiry = sharedMaxAge;
+        return store.SetAsync(_key!, _candidate!, tags, expiry, cancellationToken);
     }
+}
+
+internal static partial class PageOutputCacheLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "页面输出缓存{Operation}遇到存储故障。")]
+    public static partial void StoreFailed(ILogger logger, string operation, Exception error);
 }

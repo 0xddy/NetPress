@@ -53,7 +53,7 @@ public static class CacheTags
 }
 
 /// <summary>
-/// 对象缓存：按键取或建，按标签失效。每个 Shell 一份、进程内（相当于 HybridCache 的 L1）；分布式 L2 随多节点部署加入，接口不变。
+/// 对象缓存：按键取或建，按标签失效。每个 Shell 一份，作用于进程内对象。具名分组见 <see cref="IGroupedObjectCache"/>。
 /// 缓存的对象在多个请求间共享，只放不可变对象。
 /// </summary>
 public interface IObjectCache

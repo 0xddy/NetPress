@@ -9,6 +9,7 @@
     <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
     <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
+    <ProjectReference Include="../../plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
   </ItemGroup>
