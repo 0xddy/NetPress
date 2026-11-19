@@ -22,12 +22,16 @@ public sealed class ContentImageRendererTests
         using var stream = new MemoryStream(ApiClient.Pixel);
         var upload = await media.UploadAsync(new MediaUpload
         {
-            FileName = "bridge.png", Content = stream, Alt = "Stone bridge",
+            FileName = "bridge.png",
+            Content = stream,
+            Alt = "Stone bridge",
         }, Ct);
         var photo = Assert.IsType<MediaItem>(upload.Item);
         var saved = await site.Content.SaveAsync(new ContentDraft("post")
         {
-            Title = "River walk", Slug = "river-walk", Status = ContentStatus.Published,
+            Title = "River walk",
+            Slug = "river-walk",
+            Status = ContentStatus.Published,
             Body = new BlockTree
             {
                 Blocks =
