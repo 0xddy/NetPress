@@ -7,7 +7,7 @@
  * - 正文模式切到「纯文本」时停下（纯文本框的内容由表单提交，编辑器的树不是最新的）；表单正式提交时取消排着的那次。
  * 新建（还没有 id）的内容没有自动保存，与之前的行为一致。
  */
-import { sprintf, __ } from "@netpress/editor-sdk";
+import { ApiError, isAbortError, readApiError, sprintf, __ } from "@netpress/editor-sdk";
 import type { BlockTree } from "@netpress/editor-sdk";
 import type { MountContext } from "../context";
 
@@ -29,7 +29,7 @@ export interface AutosaveOptions {
   readonly getFields?:
     (() => { readonly title?: string; readonly excerpt?: string | null; readonly customFields?: Readonly<Record<string, readonly string[]>> }) | undefined;
   /** 开始发 / 发完（外壳的「正在保存…」）。 */
-  readonly onState?: ((saving: boolean, ok: boolean) => void) | undefined;
+  readonly onState?: ((saving: boolean, ok: boolean, error?: string) => void) | undefined;
   /** 有尚未提交的编辑草稿时暂缓；不得在后台夺取输入焦点。 */
   readonly beforeSave?: (() => boolean) | undefined;
 }
@@ -93,8 +93,12 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     return !checked || checked.value !== "text";
   };
   const say = (text: string) => {
+    if (destroyed) return;
     options.announce?.(text);
     showStatus(status, text);
+  };
+  const state = (saving: boolean, ok: boolean, error?: string) => {
+    if (!destroyed) options.onState?.(saving, ok, error);
   };
   const claim = () => {
     if (!form) return;
@@ -121,35 +125,52 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     const body = payload();
     const key = JSON.stringify(body);
     dirty = false;
-    if (key === lastSaved) return Promise.resolve(true);
+    if (key === lastSaved) {
+      state(false, true);
+      return Promise.resolve(true);
+    }
     submittedDuringSave = false;
     let failed = false;
     inflight = (async () => {
-      options.onState?.(true, true);
+      state(true, true);
       try {
-        const response = await fetcher(
-          `${context.apiBase}/content/${content.type}/${content.id}/autosave`,
-          {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              [context.csrf.header]: context.csrf.token,
+        let response: Response;
+        try {
+          response = await fetcher(
+            `${context.apiBase}/content/${content.type}/${content.id}/autosave`,
+            {
+              method: "POST",
+              credentials: "same-origin",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                [context.csrf.header]: context.csrf.token,
+              },
+              body: key,
             },
-            body: key,
-          },
-        );
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          );
+        } catch (error) {
+          if (isAbortError(error)) throw error;
+          throw new ApiError(__("Service.NetworkUnavailablePleaseTryAgainLater"), 0, {
+            code: "network.unavailable", cause: error,
+          });
+        }
+        if (!response.ok) throw await readApiError(response, failedMessage(), __("Errors.Reference"));
         lastSaved = key;
         say(sprintf(__("Autosave.Autosaved"), hhmm(now())));
-        options.onState?.(false, true);
+        state(false, true);
         return true;
       } catch (error) {
         failed = true;
+        if (isAbortError(error)) {
+          state(false, false);
+          throw error;
+        }
         console.warn("[editor] 自动保存失败", error); // i18n: ignore — 开发者诊断。
-        say(failedMessage());
-        options.onState?.(false, false);
+        const message = error instanceof ApiError && error.message !== failedMessage()
+          ? sprintf(__("Autosave.FailedWithReason"), error.message) : failedMessage();
+        say(message);
+        state(false, false, message);
         return false;
       }
     })().finally(() => {
@@ -166,7 +187,10 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      void save();
+      // 定时保存的取消无需报错；显式 flush 仍把原始取消交还调用方。
+      void save().catch((error: unknown) => {
+        if (!isAbortError(error)) console.warn("[editor] 自动保存失败", error); // i18n: ignore — 开发者诊断。
+      });
     }, delay);
   };
 
@@ -262,6 +286,10 @@ export function interceptPreview(form: HTMLFormElement, autosave: Autosave): () 
           return;
         }
       } catch (error) {
+        if (isAbortError(error)) {
+          opened?.close();
+          return;
+        }
         console.warn("[editor] 预览失败", error); // i18n: ignore — 开发者诊断。
       }
       opened?.close();

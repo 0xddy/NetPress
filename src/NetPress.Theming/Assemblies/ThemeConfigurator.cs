@@ -8,7 +8,7 @@ using NetPress.Themes;
 namespace NetPress.Theming.Assemblies;
 
 /// <summary>Shell 构建的第 7 步：父先子后登记主题声明的区块样式，并为有程序集的主题执行 <see cref="Theme.Configure"/>；登记记在主题 ID 名下（钩子完整 ID 是 <c>{主题 ID}.{id}</c>）。</summary>
-public sealed class ThemeConfigurator(ThemeDirectory directory, ThemeAssemblyLoader loader, ILogger<ThemeConfigurator> logger) : IShellThemeContributor
+public sealed class ThemeConfigurator(ThemeAssemblyLoader loader, ILogger<ThemeConfigurator> logger) : IShellThemeContributor
 {
     /// <inheritdoc />
     public void ConfigureTheme(ShellBuildContext context, HookTableBuilder hooks, RegistrySet registries)
@@ -16,21 +16,7 @@ public sealed class ThemeConfigurator(ThemeDirectory directory, ThemeAssemblyLoa
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(registries);
-        if (context.Descriptor.Theme is not { } themeId)
-        {
-            return;
-        }
-
-        IReadOnlyList<ThemeInfo> chain;
-        try
-        {
-            chain = directory.ForShell(context).ResolveChain(themeId);
-        }
-        catch (InvalidOperationException)
-        {
-            return;   // 主题缺失由运行时报告，不让 Shell 构建失败
-        }
-
+        var chain = registries.Get<ThemeExtensionRegistry>().Chain;
         foreach (var theme in chain.Reverse())
         {
             var plugin = new PluginContext(theme.Id, theme.Version, theme.Directory, IsBuiltIn: false);

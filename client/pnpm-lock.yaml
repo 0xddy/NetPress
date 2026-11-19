@@ -121,6 +121,9 @@ importers:
 
   npui:
     dependencies:
+      '@netpress/editor-sdk':
+        specifier: workspace:*
+        version: link:../editor-sdk
       '@netpress/i18n':
         specifier: workspace:*
         version: link:../i18n

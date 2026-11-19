@@ -29064,3 +29064,63 @@ msgstr "请检查括号、引号和注释是否正确配对。"
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
 msgid "ThemeDesignCss.Length"
 msgstr "请输入不超过 8,192 个字符。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unexpected"
+msgstr "操作未完成，请稍后重试；如仍失败，请向管理员提供错误编号。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unavailable"
+msgstr "服务暂时不可用，请稍后重试。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unauthenticated"
+msgstr "登录已失效，请重新登录。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Forbidden"
+msgstr "你没有执行此操作的权限。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.PayloadTooLarge"
+msgstr "提交的内容超过大小限制。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.UnsupportedMediaType"
+msgstr "不支持提交内容的格式。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.TooManyRequests"
+msgstr "请求过于频繁，请稍后重试。"
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Reference"
+msgstr "错误编号"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.Retry"
+msgstr "重试自动保存"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.Retrying"
+msgstr "正在重试自动保存…"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.FailedWithReason"
+msgstr "自动保存失败：{0}"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupSaving"
+msgstr "正在备份你的改动，请稍候。"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupFailed"
+msgstr "你的改动尚未备份。请重试备份，或取消以继续编辑。"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupSaved"
+msgstr "你的这版已自动保存。"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupRetry"
+msgstr "重试备份"

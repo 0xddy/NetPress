@@ -201,7 +201,8 @@ public sealed class JobRunner : IJobRunner
             {
                 var payload = JsonSerializer.Deserialize(job.Payload, definition.PayloadType, _json.Options) ?? throw new InvalidOperationException("负载为空");
                 var invoke = _invokeCache.GetOrAdd(definition.PayloadType, static t => InvokeHandlerMethod.MakeGenericMethod(t));
-                await (Task)invoke.Invoke(null, [handler, payload, context])!;
+                // DoNotWrapExceptions 让同步抛出与异步失败走同一条取消 / 失败分支，并保留原始堆栈。
+                await (Task)invoke.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [handler, payload, context], CultureInfo.InvariantCulture)!;
             }
 
             var finished = _time.GetUtcNow().UtcDateTime;
@@ -275,10 +276,10 @@ public sealed class JobRunner : IJobRunner
         return true;
     }
 
-    /// <summary>任务失败计入插件熔断：插件的任务（非核心、非内置模块）失败时上报，达到阈值由熔断器停用它。取消不算失败。</summary>
+    /// <summary>任务失败计入插件熔断；真正的宿主停止已在取消分支归还租约，不进入这里。</summary>
     private void ReportFault(JobDefinition definition, Exception reason)
     {
-        if (_faults is null || reason is OperationCanceledException)
+        if (_faults is null)
         {
             return;
         }

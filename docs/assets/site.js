@@ -29,6 +29,7 @@
       { href: "design/18-blocks-editor.html", num: "18", title: "区块与编辑器" },
       { href: "design/19-admin-api.html", num: "19", title: "后台、API 与权限" },
       { href: "design/20-crosscutting.html", num: "20", title: "横切关注点" },
+      { href: "design/21-errors.html", num: "21", title: "异常与错误处理" },
     ]},
     { group: "三、实施", items: [
       { href: "plan/30-roadmap.html", num: "30", title: "分步路线图" },
@@ -49,6 +50,8 @@
       { href: "plan/45-editor-issue-audit.html", num: "45", title: "块编辑器全量巡检与问题台账" },
       { href: "plan/46-page-parity-audit.html", num: "46", title: "后台侧边导航逐页对照" },
       { href: "plan/47-twentytwentyfive.html", num: "47", title: "Twenty Twenty-Five 默认主题移植" },
+      { href: "plan/total-cache-port.html", num: "", title: "Total Cache 独立插件开发计划" },
+      { href: "plan/total-cache-reference.html", num: "", title: "Total Cache 2.11.0 参考站核对" },
     ]},
     { group: "四、指南", items: [
       { href: "guide/writing-a-block.html", num: "", title: "怎么写一个区块" },

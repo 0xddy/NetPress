@@ -6,6 +6,9 @@ namespace NetPress.Kernel.Plugins;
 /// <summary>插件目录与加载的日志。</summary>
 internal static partial class PluginLog
 {
+    [LoggerMessage(EventId = 153, Level = LogLevel.Error, Message = "插件 {Plugin} 的熔断部分完成：{Message}")]
+    public static partial void SuspensionIncomplete(ILogger logger, string plugin, string message);
+
     [LoggerMessage(EventId = 100, Level = LogLevel.Debug, Message = "插件目录已刷新：{Count} 个插件，{Problems} 个问题")]
     public static partial void CatalogRefreshed(ILogger logger, int count, int problems);
 

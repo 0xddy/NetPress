@@ -19,7 +19,8 @@ export type {
   BlockEditProps,
   BlockEditorDefinition,
 } from "./editor.js";
-export { ApiError, apiFetch, controlId, pluginApi } from "./helpers.js";
+export { ApiError, apiFetch, controlId, pluginApi, isAbortError, readApiError } from "./helpers.js";
+export type { ApiErrorDetails, FieldErrors } from "./errors.js";
 export { defineBlockEditor, isBlockEditor } from "./editor.js";
 export type {
   PreviewClient,

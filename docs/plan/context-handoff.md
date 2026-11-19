@@ -102,11 +102,38 @@
 
 ---
 
+# 架构改动复查 · 2026-11-18
+
+- 范围：复查架构提交 `f97d9713`，保持底层精干，问题先用场景复现再修复。
+- 主题升级：描述冲突后按当前 Shell 实际使用的主题目录判断是否生效，仍使用旧目录就走既有文件与共享包回滚。覆盖回读失败、成功收敛，以及并发胜者在换包前构建、换包后发布的交错。
+- 精简主题路径：沿用 `ThemeExtensionRegistry` 保存构建时的主题链，主题配置、延迟创建的运行时和静态资源共用该快照，目录解析由四处减为一处；预览与安全模式来源不变。
+- Shell 失败结果：在等待重建锁并完成构建后读取仍在服务的版本，避免并发切换时返回过期版本号。
+- 小幅精简：内容提交参与者与保存后钩子共用同一 `ContentSaved`；CLI 删除冲突后容易误导的“站点描述未改动”重复提示。
+- 并行衔接：另发现暂停原因可能覆盖重新启用状态；当前主工作区的另一批修改已加入 `TrySuspendAsync` 条件写入。本轮保留该实现，撤销替代的锁内回调和专用测试，避免叠加机制；其余并行后台服务、API、前端改动未纳入本轮运行时验证。
+- 验证：本批隔离副本 Debug 全套与 Release 全套加最终 Kernel 复验均为 896 通过、61 条件跳过（含浏览器 E2E 57 项）；两种配置构建均零警告、零错误；作用域内 `dotnet format` 校验通过、改写 0 文件；CLI 安装/插件启停/主题切换与宿主健康/安装向导/首页/404 冒烟通过。
+- Git：本批独立提交在 `codex/architecture-lean`，接续 `f97d9713`；9 个源码/测试文件及本接续记录，生产代码净减少 26 行，没有新增 SDK 接口。补丁单独同步回主工作区，保留其他任务改动和暂存区。当前分支与并行任务完成情况以 Git 为准。
+- 证据：`/Volumes/NetPress-Mac/docker-tt5/architecture-lean/review/` 保存红绿测试、构建/格式/冒烟日志、TRX、补丁与验证清单；产物继续在外置盘，复用数据库容器与命名卷。
+
+---
+
 # 当前批次已完成：MySQL 8.4（2026-11-18）
 
 `codex/mysql-84` 已实现官方 MySQL 驱动、三库查询兼容层、独立迁移及宿主/CLI 接线，保留 SQLite/PostgreSQL。三库共用测试覆盖插件钩子顺序、提交可见性、否决回滚、并发冲突、插件自建表和整数主键外键。Debug/Release 构建零警告；两轮全测各 885 成功、61 条件跳过，末次插件修复另有 Release 三库复验，格式、模型一致性、真实 CLI/宿主冒烟通过。详细范围与证据见 [MySQL 实施记录](mysql-support.md)。
 
 用户存储约束已写入 `agent.md`：构建测试用 Docker，产物及报告在外置盘；数据库用 Docker 本地专用卷并持续复用，删除容器时同时删专用卷。MySQL/PG 测试容器继续保留。已有 `docs/plan/33-collaboration.html` 及并行架构任务同步回来的工作区改动未包含在本批提交中；当前分支和提交状态以 Git 为准。下方旧编辑器记录供后续任务使用。
+
+---
+
+# 架构精简改进 · 2026-11-18
+
+- 用户约束：底层高效、短小精干，业务规则留在所属模块；本轮优先修正真实一致性问题。
+- Shell：候选构建成功后先持久化描述，再发布运行时；保存失败释放候选并保留旧 Shell；刷新只接收更新版本。CLI、安装向导、插件熔断及恢复均走同一路径，删除原先失败后补偿状态的逻辑。
+- 内容：删除、术语计数和待投递任务共用事务；批量删除通知等到整组提交；回滚清除 EF 跟踪状态，支持同一作用域继续写入。普通同步钩子保留原取消与异常策略。
+- Webhook：SDK 只新增两方法的 IContentCommitParticipant；内容发布/删除的任务经现有 IJobQueue 在内容事务内入队，沿用 jobs 表和投递重试。事件选择、设置和 HTTP 逻辑仍留在 Webhooks 模块；评论钩子语义未扩展。
+- 架构门禁：补齐 Forms、Membership、SeoEnhancements，并比对解决方案与实际插件项目，防止新增插件漏检。
+- 保留边界：发布入口的业务动作、编辑器 schema/codec 格式语义继续由各自模块负责。数据库方言由并行 MySQL 任务维护，不纳入本批独立提交。验证副本同步了该任务的最新搜索 SQL 修复。
+- 验证：Debug 全套和 Release 全套加相关项目复验均为 895 通过、61 条件跳过（其中浏览器 E2E 57 项）；两种配置全量构建均零警告、零错误；本批格式与分析器检查、CLI 安装/启停插件/主题切换、宿主安装向导/首页/404 冒烟通过。
+- Git 与证据：本批使用 codex/architecture-lean 独立提交；主仓 codex/mysql-84 的并行 MySQL 暂存及未提交修改保持，架构补丁单独同步回工作区；本批生产代码净增 71 行。日志、TRX、独立补丁与验证清单在 /Volumes/NetPress-Mac/docker-tt5/architecture-lean/，正式构建产物仍在外置盘，临时测试库使用容器专用目录。
 
 ---
 
@@ -962,6 +989,19 @@ W07-A 元素和调色板在设计侧栏操作，支持正文、背景、链接�
 Debug 全量与 Release 首轮全量各通过 773 项、64 项按条件跳过。Debug 首次编译与格式工具争用生成器，分开后 Debug 全方案零警告。最终字体清单事务修正后 Release 宿主编译零警告，Release 站点集成场景复验 1 项通过。NP/UI 247 项通过。编辑器首轮 982 项通过，数学区块和术语查询首轮失败，定向复验两项通过。工作区类型、前端正式资源、双语生成、格式、CLI 与宿主健康通过。
 
 下一批从原版排版内页的字号、外观、行高、字距、大小写、对齐，以及渐变色标拖动和更多配色细节继续集中核对。已验证的字体库与复核流程保留作为回归证据，整站核对继续按页面推进。
+
+
+## 2026-11-18 异常处理架构（ERR-01–10）
+
+用户要求设计高效精炼的异常架构，独立复审后实施。`docs/design/21-errors.html` 已记录设计、复审修正和最终验收；ERR-01–10 全部实施。主会话完成 SDK、HTTP、Jobs、CLI、后台服务和熔断核心，子代理完成独立客户端与场景测试。保留现有业务结果与异常签名，仅增加 ExceptionProblem / IExceptionProblemMapper、客户端纯 errors 入口。
+
+HTTP 统一安全 Problem Details / HTML、code / traceId / X-Request-ID，覆盖绑定与结果输出，区分取消与断流；输入 JSON 使用绑定异常，服务端 JSON 失败为 500；保留端点已有 no-store 策略。自动保存、冲突备份和正式保存失败持续可见、保留内容并可重试；旧备份结果不能覆盖正式保存成功。后台 ExecuteTask 被观察；熔断有限退避、停止等待，旧 Shell 事件和排队动作不影响新 Shell，提交后的暂停记录单独条件补偿。Job 同步反射取消保留原异常，真实停止归还租约且不计故障，自行抛出的取消按失败处理。CLI 不再将数据库故障伪装成未安装，插件加载保留堆栈。客户端请求序列化失败不再误报为断网。
+
+最终门禁：Release / Debug 全方案构建均 0 警告 / 0 错误；每种配置全量 903 项通过、62 项条件跳过、0 失败。dotnet format、前端 lint / typecheck / build 通过。相关前端 66 项通过（恢复 50、npui API 11、helpers 5）。真实浏览器独立错误恢复场景通过，包含 CLI 安装、宿主启动、登录、错误编号、自动保存重试、正式保存重试、重开内容；1440px 与 390px 截图已查看。条件跳过的全量 E2E、基准与 S3 专项未冒充已验证；未做性能基准。
+
+验证副本 `/Volumes/NetPress-Mac/docker-tt5/errors/work`（复用容器 `netpress-tt5-dev-1`，容器内 `/lab/errors/work`）。证据在 `errors/logs`：`verified-release-build.log`、`verified-release-tests.log`、`full-debug-build.log`、`full-debug-tests.log`、`verified-format.log`、`error-recovery-e2e-final.log`、`editor-recovery-final-verified.log`、`helpers-final.log`、`frontend-{lint,typecheck,build}.log`。npui 11 项测试的成功证据仅在子代理工具会话 15817，无独立日志文件。截图在 `errors/work/artifacts/error-recovery`。构建使用 `flock --close /lab/errors/build.lock`、MSBUILDDISABLENODEREUSE=1、DOTNET_CLI_USE_MSBUILD_SERVER=0；前端使用 frontend.lock。数据库复用已有实例，测试连接配置在权限 600 的 test-env.sh，不输出秘密。Vitest 外置盘 worker 启动偶发超时，相关验收用单 threads worker，未修改产品配置。
+
+源码、设计、资源和测试已写回主仓；本批没有执行 Git 提交。当前工作区仍有其他架构任务的并行改动，不应整体暂存。CliRuntime.cs 只有 CurrentDescriptorAsync 异常传播变更属于本任务；PublicAPI.Unshipped.txt 只有 ExceptionProblem / IExceptionProblemMapper 条目属于本任务；本接续记录仅本节属于本任务。验收基于包含并行改动的当前工作树。
 
 ## 2026-11-19 站点 SEO 前台替代文本
 

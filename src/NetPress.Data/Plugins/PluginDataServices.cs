@@ -60,6 +60,22 @@ public sealed class PluginStateStore(IServiceScopeFactory scopes) : IPluginState
     }
 
     /// <inheritdoc />
+    public async Task<bool> TrySuspendAsync(PluginState expected, DateTimeOffset suspendedAt, string reason, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        if (expected.IsActive)
+            return false;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var version = expected.Version.ToNormalizedString();
+        var activatedAt = expected.ActivatedAt.UtcDateTime;
+        var at = suspendedAt.UtcDateTime;
+        return await db.PluginStates.Where(row => row.Id == expected.Id && !row.IsActive && row.Version == version && row.ActivatedAt == activatedAt)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(static row => row.SuspendedAt, at)
+                .SetProperty(static row => row.SuspendedReason, reason), cancellationToken) > 0;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> RemoveAsync(string pluginId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pluginId);

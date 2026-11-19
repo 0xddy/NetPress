@@ -128,25 +128,15 @@ public static class ServiceCollectionExtensions
         var logger = shell.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Theming");
         var site = shell.GetRequiredService<SiteSnapshotProvider>().Current;
 
-        IReadOnlyList<ThemeInfo> chain = [];
-        if (context.Descriptor.Theme is { } themeId)
+        var extensions = (ThemeExtensionRegistry)shell.GetRequiredService<IThemeExtensions>();
+        var chain = extensions.Chain;
+        if (chain.Count == 0 && context.Descriptor.Theme is { } themeId)
         {
-            try
-            {
-                chain = directory.ResolveChain(themeId);
-                if (chain.Count == 0)
-                {
-                    ThemingLog.ThemeMissing(logger, themeId, $"{Path.Combine(directory.Root, themeId)} 里没有合法的 theme.json");
-                }
-            }
-            catch (InvalidOperationException ex)
-            {
-                ThemingLog.ThemeMissing(logger, themeId, ex.Message);
-            }
+            ThemingLog.ThemeMissing(logger, themeId, extensions.ChainError ?? $"{Path.Combine(directory.Root, themeId)} 里没有合法的 theme.json");
         }
 
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
-        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories, shell.GetService<Microsoft.Extensions.Localization.IStringLocalizer>(), shell.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
+        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), extensions.PatternDirectories, shell.GetService<Microsoft.Extensions.Localization.IStringLocalizer>(), shell.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.AssetVersion}")), runtime.Files.LayerCount);
@@ -176,16 +166,17 @@ public static class ServiceCollectionExtensions
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
             var assets = new AssetRegistry();
+            IReadOnlyList<ThemeInfo> chain = [];
+            string? chainError = null;
             if (context.Descriptor.Theme is { } themeId)
             {
-                IReadOnlyList<ThemeInfo> chain = [];
                 try
                 {
                     chain = directory.ForShell(context).ResolveChain(themeId);
                 }
-                catch (InvalidOperationException)
+                catch (InvalidOperationException ex)
                 {
-                    // 主题缺失由运行时报告；这里不登记
+                    chainError = ex.Message; // 主题缺失由运行时报告；这里不登记。
                 }
 
                 string? parentStyle = null;
@@ -208,7 +199,7 @@ public static class ServiceCollectionExtensions
             }
 
             registries.Add(typeof(IAssetRegistry), assets, RegistrySet.CorePluginId);
-            registries.Add(typeof(IThemeExtensions), new ThemeExtensionRegistry(), RegistrySet.CorePluginId);
+            registries.Add(typeof(IThemeExtensions), new ThemeExtensionRegistry { Chain = chain, ChainError = chainError }, RegistrySet.CorePluginId);
         }
     }
 
@@ -292,28 +283,19 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>主题资源：<c>/_themes/{id}/{assetVersion}/…</c> → 主题目录的 <c>assets/…</c>，主题链里每个主题一份，长期缓存（版本段见 <see cref="ThemeInfo.AssetVersion"/>）。</summary>
-    private sealed class ThemeAssetsPipeline(ThemeDirectory directory) : IShellPipelineContributor
+    private sealed class ThemeAssetsPipeline : IShellPipelineContributor
     {
         public int Order => 100;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
         {
             // 静态文件中间件要 IWebHostEnvironment；命令行与测试没有 Web 宿主，也不需要出资源
-            if (context.Descriptor.Theme is not { } themeId || context.HostServices.GetService<IWebHostEnvironment>() is null)
+            if (context.Descriptor.Theme is null || context.HostServices.GetService<IWebHostEnvironment>() is null)
             {
                 return;
             }
 
-            IReadOnlyList<ThemeInfo> chain;
-            try
-            {
-                chain = directory.ForShell(context).ResolveChain(themeId);
-            }
-            catch (InvalidOperationException)
-            {
-                return;
-            }
-
+            var chain = ((ThemeExtensionRegistry)app.ApplicationServices.GetRequiredService<IThemeExtensions>()).Chain;
             foreach (var theme in chain)
             {
                 var assets = theme.Path("assets");

@@ -86,7 +86,7 @@ internal static class InstallCommand
 
             if (result.Descriptor is { } next)
             {
-                await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.Select(static p => p.Id))}");
+                await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.OrderBy(static p => p.Id, StringComparer.Ordinal).Select(static p => p.Id))}");
             }
 
             if (result.Roles.Count > 0)

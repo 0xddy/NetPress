@@ -51,7 +51,7 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
     {
         await OpenBlockEditorAsync(page);
         await FillTitleAsync(page, "自定义颜色验收 " + Guid.NewGuid().ToString("N")[..8]);
-        await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
         await page.Locator("#npe-code-editor-body").FillAsync(Fixture);
         await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
         await SaveDraftAsync(page);
@@ -204,7 +204,7 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Escape");
         var beforePaste = expected.DeepClone();
         await SelectTopLevelBlockAsync(page, 1);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 标题。");
         BlockAttrs(expected, 1).Remove("textColor");
         BlockAttrs(expected, 1).Remove("customFontSize");

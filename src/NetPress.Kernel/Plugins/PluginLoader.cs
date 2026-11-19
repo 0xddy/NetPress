@@ -326,7 +326,11 @@ public sealed class PluginLoader : IDisposable
                 lease.Dispose();
                 CleanShadowCopies(descriptor.Id);
             }
-            throw ex is PluginLoadException ? ex : new PluginLoadException($"加载插件 {descriptor.Key} 的程序集 {mainPath} 失败：{ex.Message}", ex);
+            if (ex is PluginLoadException)
+            {
+                throw;
+            }
+            throw new PluginLoadException($"加载插件 {descriptor.Key} 的程序集 {mainPath} 失败：{ex.Message}", ex);
         }
     }
 

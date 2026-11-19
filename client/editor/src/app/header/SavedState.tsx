@@ -6,7 +6,7 @@
 import { __ } from "@netpress/editor-sdk";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { openWorkspaceReview, pendingWorkspaceChanges, siteWorkspace } from "../../../../site-workspace";
-import { isPublished, saveDraft, workspaceNeedsReview } from "../actions";
+import { isPublished, retryAutosave, saveDraft, workspaceNeedsReview } from "../actions";
 import { Button } from "../components/Button";
 import { useApp, useAutosave, usePost } from "../services";
 
@@ -23,6 +23,15 @@ export function SavedState() {
     return () => workspace.events.removeEventListener("change", update);
   }, [workspace]);
   const status = post.record.status;
+  if (autosave.error && status !== "trashed") {
+    const label = autosave.retrying ? __("Autosave.Retrying") : __("Autosave.Retry");
+    return <Button class="npe-header__save-draft" icon="cloud-upload" label={label}
+      variant="tertiary" size="compact" destructive busy={autosave.retrying}
+      disabled={autosave.saving || post.saving !== null || workspace.reviewing}
+      onClick={() => void retryAutosave(app)}>
+      <span class="npe-saved-state__text">{label}</span>
+    </Button>;
+  }
   if (isPublished(status) || status === "trashed") return null;
   const dirty = app.post.isDirty();
   const review = post.record.id !== null && workspaceNeedsReview(app, pendingWorkspaceChanges().length);

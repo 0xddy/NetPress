@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>异常与错误处理 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/21-errors.html" data-root="../">
+<main class="main"><article class="page">
+<p class="eyebrow">二、.NET 方案设计 · 21</p>
+<h1>异常与错误处理</h1>
+<p class="lead">预期失败用现有业务结果表达；异常只在负责恢复或最终呈现的边界处理。用户得到准确的状态、可执行的说明和错误编号，开发者用同一编号定位完整异常。成功路径不做异常映射、序列化或额外数据库操作。</p>
+
+<h2>责任与契约</h2>
+<div class="tbl-wrap"><table>
+<tr><th>层次</th><th>责任</th><th>边界</th></tr>
+<tr><td>领域 / SDK</td><td>保留 ContentSaveResult 等否决结果及已有异常类型；新增 ExceptionProblem 和 IExceptionProblemMapper，插件可在 Shell DI 注册自身异常翻译。</td><td>不引入通用 Result 包装所有返回值，不强迫现有插件更换异常基类。</td></tr>
+<tr><td>HTTP</td><td>Shell 内统一处理 API、页面、绑定及结果执行异常；宿主边界兜住 Shell 进入与退出故障。JSON 使用 RFC 9457；浏览器页面使用编码后的简洁错误页。</td><td>同一故障只记一次；响应开始后不追加 JSON / HTML；客户端取消不当作服务器故障。</td></tr>
+<tr><td>客户端</td><td>共用解析器保留 status、code、traceId、errors / fieldErrors、Retry-After；旧构造调用兼容。区分取消、断网、冲突、业务校验与服务器错误。</td><td>失败保留编辑内容；关键保存错误持续可见；恢复按钮不提前承诺成功。</td></tr>
+<tr><td>后台执行</td><td>观察插件 BackgroundService 的执行任务；Jobs 保持租约、退避、死信与人工重放；熔断动作失败有受控恢复。</td><td>正常停止不报故障；不自动重试普通 HTTP 写请求；不自动重启未知副作用的插件服务。</td></tr>
+<tr><td>CLI</td><td>真实未安装与数据库故障分开；stderr 与非零退出码保留真实原因，详细日志按现有 verbose 开关输出。</td><td>不将连接、权限或查询错误伪装成“未安装”。</td></tr>
+</table></div>
+
+<h2>最小扩展面</h2>
+<pre data-title="SDK 契约"><code class="cs">public sealed record ExceptionProblem(int StatusCode, string Code, string Detail)
+{
+    public IReadOnlyDictionary&lt;string, string[]&gt;? FieldErrors { get; init; }
+    public int? RetryAfterSeconds { get; init; }
+}
+public interface IExceptionProblemMapper
+{
+    ExceptionProblem? Map(Exception exception);
+}</code></pre>
+<p>映射器仅在异常发生后解析，按注册顺序首个非空结果生效；未知异常进入默认 500。StatusCode 必须为 400–599，Code 为稳定机器码，Detail 必须是允许对用户公开的说明。插件可注入本地化器。无效映射、映射器自身失败均按未预期故障处理，日志保留原异常。FieldErrors 为新增字段，兼容现有 errors 字符串数组，不改变已发布结果或异常签名。</p>
+
+<h2>HTTP 与诊断</h2>
+<ul>
+<li>已知内容 / 用户不存在 → 404；内容 / 用户版本冲突 → 409；If-Match 失败维持 412；业务否决维持 422；请求格式错误 → 对应 400 / 413 / 415；未预期异常 → 500。旧 ArgumentException 输入路径暂保持 400，但不回显原始异常消息。</li>
+<li>未预期异常只向用户显示通用本地化说明。日志记录异常对象、稳定事件号、请求方法、路径与 traceId，不记录请求体、Cookie、令牌或连接串的额外副本。</li>
+<li>Problem Details 保留现有 code 与详情，补齐缺失的状态码级 code、traceId；响应头 X-Request-ID 使用相同标识。客户端保留编号，服务器错误提示可用于报障。</li>
+<li>全局边界同时覆盖端点调用前的参数绑定和调用后的结果序列化。Shell 内边界使用当前 Shell 服务；宿主兜底不依赖成功构建的 Shell。</li>
+<li>已经开始的响应只记录并终止连接；客户端取消不写错误正文。空的 4xx / 5xx 响应补齐标准错误体，已有领域响应不二次包装。</li>
+</ul>
+
+<h2>用户状态与恢复</h2>
+<p>自动保存状态包含 saving、retrying、savedAt 和 error；失败保留 pending，并明确显示未保存及重试入口。冲突备份状态分为保存中 / 已保存 / 保存失败；只有 flush 返回 true 且没有待保存改动后显示已备份与对比入口。冲突覆盖读取最新版本失败时保留对话框与输入，显示错误并允许重试。手工保存失败通知持续显示，成功重试后由相同通知标识清除或替换；正式保存成功后，旧自动保存请求不能覆盖新的状态。网络取消原样传播，不改写成断网。</p>
+
+<h2>冻结的实施清单</h2>
+<ol>
+<li>ERR-01：统一 HTTP 最终边界、非 JSON 页面错误、响应已开始及取消处理。</li>
+<li>ERR-02：SDK 可扩展异常映射、用户冲突 409、稳定代码和安全详情。</li>
+<li>ERR-03：错误编号贯通响应、客户端与日志；客户端共用协议解析。</li>
+<li>ERR-04：自动保存失败可见；冲突备份承诺准确；覆盖失败可恢复。</li>
+<li>ERR-05：关键保存错误通知持续存在，重试成功后清除。</li>
+<li>ERR-06：插件后台执行任务的故障被观察并记录；保持正常停止语义。</li>
+<li>ERR-07：自动熔断动作暂时失败后的有限退避重试及停止清理。</li>
+<li>ERR-08：泛型 Job 同步反射异常解包后再区分取消 / 失败，保留堆栈。</li>
+<li>ERR-09：CLI 数据库故障不再静默回退成未安装。</li>
+<li>ERR-10：插件加载已有异常用原始重抛保留堆栈。</li>
+</ol>
+
+<h2>复审与验收</h2>
+<p>状态：已于 2026-11-18 完成独立设计复审，按修正实施。复审要求：插件映射先于宽泛内置映射；映射器解析或执行失败保留原异常且不递归处理；只有实际取消的请求 / 停止令牌可静默处理；HEAD 不写正文。主会话先实现并编译 SDK / HTTP / 内核核心，再派发独立客户端和场景测试；按完整站点场景验证错误、保留数据与恢复。</p>
+<p>熔断动作最多三次，使用 TimeProvider 退避；只对原 Shell 尚在服务时的失败重新尝试。自动停用与回滚取得锁后复核故障所属 Shell，使用同一快照构造变更；过期故障终止，不降级为停用。自定义 IPluginUpdater 保持公开接口兼容，无法提供内部 Shell 条件保护时自动路径使用受保护的停用，手工回滚保留。Shell 变更已提交后，单独对暂停记录做有限补偿，补偿前核对当前插件仍未启用；绝不重跑提交动作或覆盖重新启用后的状态。补偿耗尽必须明确报告“已停用、暂停记录未保存”的部分完成状态，并提示通过正常插件启用入口恢复。停止时取消并等待在途自动动作；任务创建与登记同锁，停止快照不会漏等。</p>
+<p>实施后独立复审已通过。复审修正了结果序列化 JsonException 被误报为输入 400 的问题：请求绑定使用框架 BadHttpRequestException 的状态；服务端 JSON 失败属于 500。还补齐了旧 Shell 排队动作、自动回滚和停止登记的并发保护。</p>
+<p>必验场景：未知异常不泄露内部细节且日志编号可关联；插件扩展映射；用户版本过时；绑定失败；已开始响应；请求取消；断网、恢复与取消；自动保存失败后重试；冲突备份慢 / 失败；后台服务延迟抛错；熔断动作失败后恢复；同步与异步 Job 取消；CLI 缺表与真实数据库错误。代码冻结后执行 Release 零警告、Debug / Release 测试、格式与宿主 / CLI 冒烟。性能评价以成功路径无新增 I/O 和按需分配为准，未做基准测试时不宣称吞吐提升。</p>
+<h2>实施与验证结果 · 2026-11-18</h2>
+<p>ERR-01–ERR-10 全部实施并通过验收。错误处理复用已有业务结果、日志、任务租约和插件故障窗口；没有新增外部运行时依赖。SDK 公开 API 清单、双语资源和生成资源已同步。</p>
+<div class="tbl-wrap"><table>
+<tr><th>验证</th><th>结果</th></tr>
+<tr><td>全方案 Release / Debug 构建</td><td>均为 0 警告、0 错误。</td></tr>
+<tr><td>Release / Debug 全量测试</td><td>每种配置 903 项通过、62 项条件跳过、0 失败；复用已有 MySQL / PostgreSQL 进行集成验证。</td></tr>
+<tr><td>格式与前端门禁</td><td>dotnet format、前端 lint、类型检查、正式资源构建通过。</td></tr>
+<tr><td>前端相关测试</td><td>恢复流程 50 项、后台 API 11 项、SDK helpers 5 项通过；包含序列化失败、断网和取消的区别。</td></tr>
+<tr><td>真实宿主 / CLI / 浏览器</td><td>CLI 安装临时站点、启动宿主、登录与保存恢复流程通过；自动保存和正式保存错误均显示编号，重试成功后重开内容仍在，桌面与 390px 手机布局已检查。</td></tr>
+</table></div>
+<p>常规全量测试中的条件跳过包括独立 E2E、基准和 S3 专项；本次另显式启用了真实浏览器错误恢复场景，不把条件跳过计为已验证。构建与日志位于外置工作目录 <code>/Volumes/NetPress-Mac/docker-tt5/errors</code>，最终证据为 <code>logs/verified-release-build.log</code>、<code>logs/verified-release-tests.log</code>、<code>logs/full-debug-build.log</code>、<code>logs/full-debug-tests.log</code>、<code>logs/verified-format.log</code> 和 <code>logs/error-recovery-e2e-final.log</code>；截图在 <code>work/artifacts/error-recovery</code>。</p>
+</article></main>
+</body>
+</html>

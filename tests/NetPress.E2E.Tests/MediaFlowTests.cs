@@ -169,7 +169,7 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
         await tiles.Nth(0).ClickAsync();
         await tiles.Nth(2).ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
         await Assertions.Expect(page.Locator("[data-np-media-id][aria-checked=true]")).ToHaveCountAsync(3);
-        await tiles.Nth(1).ClickAsync(new() { Modifiers = [KeyboardModifier.Control] });
+        await tiles.Nth(1).ClickAsync(new() { Modifiers = [KeyboardModifier.ControlOrMeta] });
         await Assertions.Expect(tiles.Nth(1)).ToHaveAttributeAsync("aria-checked", "false");
         await tiles.Nth(1).PressAsync("Shift+Space");
         await Assertions.Expect(page.Locator("[data-np-media-id][aria-checked=true]")).ToHaveCountAsync(3);

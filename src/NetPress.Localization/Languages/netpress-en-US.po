@@ -29064,3 +29064,63 @@ msgstr "Check that brackets, quotes, and comments are balanced."
 #: src/NetPress.Admin/Components/Shared/ThemeDesignSettings.razor src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor
 msgid "ThemeDesignCss.Length"
 msgstr "Use 8,192 characters or fewer."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unexpected"
+msgstr "The operation could not be completed. Try again later; if it still fails, give the error reference to your administrator."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unavailable"
+msgstr "The service is temporarily unavailable. Please try again later."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Unauthenticated"
+msgstr "Your session has expired. Please sign in again."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Forbidden"
+msgstr "You do not have permission to perform this action."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.PayloadTooLarge"
+msgstr "The submitted content exceeds the size limit."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.UnsupportedMediaType"
+msgstr "The submitted content type is not supported."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.TooManyRequests"
+msgstr "Too many requests. Please try again later."
+
+#: src/NetPress.Api/RequestErrors.cs
+msgid "Errors.Reference"
+msgstr "Error reference"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.Retry"
+msgstr "Retry autosave"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.Retrying"
+msgstr "Retrying autosave…"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "Autosave.FailedWithReason"
+msgstr "Autosave failed: {0}"
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupSaving"
+msgstr "Backing up your changes. Please wait."
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupFailed"
+msgstr "Your changes have not been backed up. Retry the backup or cancel to continue editing."
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupSaved"
+msgstr "Your version has been autosaved."
+
+#: client/editor/src/app/canvas/ConflictDialog.tsx
+msgid "ConflictDialog.BackupRetry"
+msgstr "Retry backup"

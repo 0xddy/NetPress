@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
         var options = new ApiOptions();
         configure?.Invoke(options);
         services.AddSingleton(options);
+        services.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
         services.AddSingleton<IShellRegistryContributor, ApiRegistryContributor>();
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
         {
@@ -68,7 +69,7 @@ public static class ServiceCollectionExtensions
                 antiforgery.Cookie.Name = settings.CsrfCookieName;
                 antiforgery.Cookie.SameSite = SameSiteMode.Lax;
             });
-            shell.AddProblemDetails();
+            shell.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
             shell.AddSingleton<LinkPreviewReader>();
@@ -82,8 +83,17 @@ public static class ServiceCollectionExtensions
                 shell.AddOpenApi("v1", static openApi => openApi.AddDocumentTransformer<ContentSchemaTransformer>());
             }
         }));
+        services.AddSingleton<IShellPipelineContributor, ErrorPipeline>();
         services.AddSingleton<IShellPipelineContributor, ApiPipeline>();
         return services;
+    }
+
+    private sealed class ErrorPipeline : IShellPipelineContributor
+    {
+        // 请求语言选定后进入，涵盖路由绑定、端点、页面和结果输出。
+        public int Order => -899;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseNetPressErrors();
     }
 
     private sealed class ApiRegistryContributor : IShellRegistryContributor
@@ -129,7 +139,7 @@ public static class ServiceCollectionExtensions
             app.UseAntiforgery();
             app.UseEndpoints(endpoints =>
             {
-                var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<CookieCsrfFilter>();
                 ContentEndpoints.Map(api);
                 EditorNoteEndpoints.Map(api);
                 TermEndpoints.Map(api);
@@ -158,7 +168,7 @@ public static class ServiceCollectionExtensions
                 AccountPages.Map(endpoints);
                 foreach (var mapping in registry.All)
                 {
-                    var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                    var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<CookieCsrfFilter>();
                     mapping.Configure(group);
                 }
 

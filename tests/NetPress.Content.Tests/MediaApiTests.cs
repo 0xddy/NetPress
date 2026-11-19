@@ -462,10 +462,12 @@ public sealed class MediaApiTests
         {
             await PatchIdentity(invalid, StatusCodes.Status400BadRequest, users.Admin);
         }
-        // 测试宿主启用 ThrowOnBadRequest，类型错误以带 400 状态的异常回传。
-        var malformed = await Assert.ThrowsAsync<BadHttpRequestException>(() => ApiClient.SendAsync(site, "PATCH", identityUrl,
-            new { logoId = "0; DROP TABLE sites;--", previousLogoId = 0 }, users.Admin, cancellationToken: Ct));
+        // 即使测试宿主启用 ThrowOnBadRequest，绑定错误也由统一边界翻译成安全的 400。
+        var malformed = await ApiClient.SendAsync(site, "PATCH", identityUrl,
+            new { logoId = "0; DROP TABLE sites;--", previousLogoId = 0 }, users.Admin, cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status400BadRequest, malformed.StatusCode);
+        Assert.Equal("Errors.BadRequest", ApiClient.Json(malformed).GetProperty("code").GetString());
+        Assert.DoesNotContain("DROP TABLE", malformed.Body, StringComparison.Ordinal);
         await AssertImages(0, 0);
 
         // 非图片附件不能被选作标识；验证失败也不能落库同一请求里的标题和另一张图。

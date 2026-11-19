@@ -49,7 +49,7 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
     {
         await OpenBlockEditorAsync(page);
         await FillTitleAsync(page, "最小尺寸验收 " + Guid.NewGuid().ToString("N")[..8]);
-        await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
         await page.Locator("#npe-code-editor-body").FillAsync(Fixture);
         await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
         await SaveDraftAsync(page);
@@ -111,7 +111,7 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
         await ExpectSnackbarAsync(page, "样式已复制到剪贴板。");
         await page.Keyboard.PressAsync("Escape");
         await SelectTopLevelBlockAsync(page, 1);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 组。");
         BlockAttrs(expected, 1)["minHeight"] = "320px";
         BlockAttrs(expected, 1)["minWidth"] = "75%";
@@ -119,7 +119,7 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
 
         await SelectTopLevelBlockAsync(page, 3);
         await Assertions.Expect(Number(page, "最小宽度")).ToBeDisabledAsync();
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 组。");
         BlockAttrs(expected, 3)["minHeight"] = "320px";
         await SaveAndAssertAsync(page, id, expected);
@@ -174,7 +174,7 @@ public sealed class EditorDimensionsTests(HostFixture host) : E2EFlow(host)
 
     private static async Task SaveAndAssertAsync(IPage page, long id, JsonNode expected)
     {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
+        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+KeyS"),
             response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
         Assert.True(response.Ok, await response.TextAsync());
         await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");

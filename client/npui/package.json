@@ -12,6 +12,7 @@
     "icons": "python -I icons/filled.py && node scripts/icons.mjs"
   },
   "dependencies": {
+    "@netpress/editor-sdk": "workspace:*",
     "@netpress/i18n": "workspace:*"
   },
   "devDependencies": {

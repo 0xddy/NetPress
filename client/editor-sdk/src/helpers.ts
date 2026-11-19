@@ -4,6 +4,9 @@
  */
 import type { BlockDefinitionInfo, BlockEditContext, BlockEditProps } from "./editor.js";
 import { __, sprintf } from "./i18n.js";
+import { ApiError, isAbortError, readApiError } from "./errors.js";
+export { ApiError, isAbortError, readApiError } from "./errors.js";
+export type { ApiErrorDetails, FieldErrors } from "./errors.js";
 
 /** 控件的表单元素 id：与编辑器自动生成的那组同一套规则（`npe-{区块 id}-{属性名}`），不会撞。 */
 export function controlId(props: Pick<BlockEditProps, "id">, name: string): string {
@@ -21,17 +24,6 @@ export function pluginApi(
   const id = definition.pluginId;
   if (!id || id === "netpress") return null;
   return `${context.apiBase.replace(/\/v1$/, "")}/${id}/v1`;
-}
-
-/** 请求出错时抛的错，带状态码。 */
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
 }
 
 /**
@@ -58,22 +50,23 @@ export async function apiFetch<T = unknown>(
   };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.ifMatch !== undefined) headers["If-Match"] = init.ifMatch;
-  const response = await fetcher(url, {
-    method,
-    credentials: "same-origin",
-    headers,
-    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-    ...(init.signal ? { signal: init.signal } : {}),
-  });
+  // 请求尚未发出时的序列化错误保留原样，不能误报为断网。
+  const body = init.body === undefined ? undefined : JSON.stringify(init.body);
+  let response: Response;
+  try {
+    response = await fetcher(url, {
+      method,
+      credentials: "same-origin",
+      headers,
+      ...(body !== undefined ? { body } : {}),
+      ...(init.signal ? { signal: init.signal } : {}),
+    });
+  } catch (error) {
+    if (init.signal?.aborted || isAbortError(error)) throw error;
+    throw new ApiError(__("Service.NetworkUnavailablePleaseTryAgainLater"), 0, { code: "network.unavailable", cause: error });
+  }
   if (!response.ok) {
-    let message = sprintf(__("Helpers.RequestFailedHTTP"), response.status);
-    try {
-      const problem = (await response.json()) as { detail?: string; title?: string };
-      message = problem.detail ?? problem.title ?? message;
-    } catch {
-      // 不是 JSON 就用默认那句
-    }
-    throw new ApiError(message, response.status);
+    throw await readApiError(response, sprintf(__("Helpers.RequestFailedHTTP"), response.status), __("Errors.Reference"));
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

@@ -70,6 +70,7 @@
 - 中文 XML 注释、中文提交信息；`TreatWarningsAsErrors`，Release 构建零警告。
 - `RS0030` 禁用 `DateTimeOffset.UtcNow`，一律用 `TimeProvider`。
 - 子系统之间只经 SDK 交流，内置模块只引用 SDK；`tests/NetPress.Architecture.Tests` 会把关依赖方向。
+- 开发插件时优先复用现有 SDK。公共钩子和过滤器表达可复用的宿主行为，插件自己的步骤和供应商细节留在插件内部。参见[公共钩子设计](docs/design/14-hooks.html#public-hook-design)和[插件开发标准](docs/design/15-plugins.html#plugin-development-standard)。
 - 改动 SDK 公开 API 必须同步 `src/NetPress.Sdk/PublicAPI.Unshipped.txt`。
 - 从 WordPress 复刻或移植插件时，按[插件复刻与移植手册](docs/guide/wordpress-plugin-porting.md)完成原版勘察、范围与核心缺口判断，并按功能台账验收。
 - 源生成 JSON 的 DTO 属性用 `set`。

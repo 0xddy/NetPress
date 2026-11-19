@@ -34,7 +34,9 @@
 <h3 id="public-page-cache">匿名页面缓存配置</h3>
 <p>在 <code>Caching:Pages:Enabled</code> 打开后，将可以向所有匿名访客交付同一份 HTML 的路径列入 <code>Caching:Pages:Paths</code>。例如配置路径数组 <code>["/", "/hello-world"]</code>。路径逐个精确匹配；主题编辑预览、草稿预览、后台和账户操作不应列入。请求仍经过当前路由、权限检查、拦截与结束钩子。缓存只复用主题渲染的正文，默认有效一分钟，单页上限 256 KiB，每个 Shell 的输出存储默认上限 32 MiB。</p>
 <p>带身份、Cookie、查询串、条件或范围头的请求绕过共享输出。表单首次需要防伪令牌才写 Cookie；有私有响应头或个性化渲染副作用的页面不会写入缓存。命中时替换 HTML 中本次渲染的随机数，并用相同的新值生成 CSP 头。插件按请求决定显示内容时，应在路由或拦截钩子中调用 <code>http.Features.Get&lt;IPageCacheFeature&gt;()?.Exclude()</code>。插件可以用 <code>AddTag</code> 登记依赖；文章、主查询、区块及对象缓存依赖也会加入输出条目的标签。</p>
-<p>启用页面缓存会同时观察数据库的已提交变更。只需让对象缓存识别其他进程写入时，可单独打开 <code>Caching:TrackDatabaseWrites</code>。SQLite 用一条专用只读观察连接比较 <code>PRAGMA main.data_version</code>；PostgreSQL 比较 <code>pg_current_snapshot()</code> 的完整事务快照。数据库标记变化时保守地更新整库缓存代数，可能因不相关的事务重建缓存。依赖外部服务、时钟或用户位置的路径，须由插件逐请求排除，或留在允许共享的路径清单之外。配置和测试依据见 <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a>。</p>
+<p>扩展可以在 Shell 中注册 <code>IPublicPageCachePolicy</code>。宿主按注册顺序调用 <code>EvaluateAsync</code>，传入当前匿名请求和取消令牌。返回 <code>null</code> 表示此策略未选择该请求，非正寿命否决共享。命中多条允许规则时，宿主采用最短寿命，把每条规则的稳定分区加入键。启动配置中的显式路径也参与判断，寿命为一分钟。空策略集合沿用启动配置。策略异常与取消按请求管线传播。身份、权限、CSP 与最终响应条件继续由宿主验证。</p>
+<p>SQLite、PostgreSQL 和 MySQL 的核心及插件迁移为业务表设置事务内版本跟踪。首次实际使用公开页面缓存才激活版本计数。站点 UUID、Shell 描述版本、已提交的数据库版本、路径及区域性共同限定输出，使用共享后端时，同站节点可以读取相同条目。后台任务与审计日志写入不推进公开版本。依赖这些表、外部服务、时间或用户位置的页面应调用 <code>Exclude()</code>，或提供能区分输出的有效分区。渲染回填会复查版本并回收跨过失效的旧代写入。</p>
+<p><code>Caching:TrackDatabaseWrites</code> 可独立开启对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。<a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
 
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
@@ -130,7 +132,7 @@
 <h2>可观测性</h2>
 <ul>
   <li><strong>OpenTelemetry</strong>：请求、数据库、HTTP 客户端、任务、Shell 构建、（采样的）异步钩子产生 trace；指标包括渲染耗时、缓存命中率、队列长度、各插件钩子耗时和错误数。</li>
-  <li><strong>日志</strong>：结构化日志，类别带插件 ID，便于按插件筛选。</li>
+  <li><strong>日志</strong>：结构化日志，类别带插件 ID，便于按插件筛选。统一错误边界、用户提示、请求编号和恢复规则见 <a href="21-errors.html">异常与错误处理</a>。</li>
   <li><strong>Query Monitor</strong>：安装并启用插件后，获得 <code>query-monitor:view</code> 的用户可打开前台诊断面板，或在后台工具页查看本人的近期请求。采集涵盖 EF Core 命令、钩子、HTTP 客户端、区块、对象缓存和模板。插件将本地短期记录限制在当前 Shell；需要匿名调试时可显式签发浏览器授权。<a href="../plan/query-monitor-port.md">移植记录</a></li>
   <li><strong>站点健康</strong>：检查项注册表（数据库版本、时区、缓存后端、任务积压、插件故障、磁盘空间……），插件可加检查项；<code>/health</code> 供负载均衡探活。</li>
 </ul>

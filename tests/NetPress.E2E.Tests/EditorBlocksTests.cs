@@ -153,9 +153,10 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await panel.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器" }).ClickAsync();
             await sections.Last.DblClickAsync(new() { Position = new() { X = 300, Y = 10 } });
             await Assertions.Expect(canvas).Not.ToHaveClassAsync(new Regex("is-zoomed-out"));
-            await page.Keyboard.PressAsync("Control+Alt+Shift+Digit0");
+            var zoomShortcut = await UsesAppleKeyboardAsync(page) ? "Meta+Shift+Digit0" : "Control+Alt+Shift+Digit0";
+            await page.Keyboard.PressAsync(zoomShortcut);
             await Assertions.Expect(canvas).ToHaveClassAsync(new Regex("is-zoomed-out"));
-            await page.Keyboard.PressAsync("Control+Alt+Shift+Digit0");
+            await page.Keyboard.PressAsync(zoomShortcut);
             await Assertions.Expect(canvas).Not.ToHaveClassAsync(new Regex("is-zoomed-out"));
             await SaveDraftAsync(page);
             await page.ReloadAsync();
@@ -385,7 +386,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await session.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"], new() { Origin = Host.BaseUrl });
         await page.EvaluateAsync("text => navigator.clipboard.writeText(text)", source);
         await page.Locator(".npe-doc pre[data-np-markdown]").ClickAsync();
-        await page.Keyboard.PressAsync("Control+V");
+        await page.Keyboard.PressAsync("ControlOrMeta+KeyV");
         // 系统剪贴板可能转换换行格式；先验证输入完整，再以实际粘贴值检查持久化的逐字往返。
         await Assertions.Expect(code).ToHaveTextAsync(new Regex("^" + Regex.Escape(source.ReplaceLineEndings("\n")).Replace("\\n", "\\r?\\n", StringComparison.Ordinal) + "$"));
         var pastedSource = await code.TextContentAsync();
@@ -671,7 +672,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         // 从文字末尾用 Shift + 方向键扩展到右下格，覆盖两行两列。
         await table.Locator("td").First.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.PressAsync("Shift+ArrowRight");
         await page.Keyboard.PressAsync("Shift+ArrowDown");
         await tableMenu.ClickAsync();
@@ -1199,7 +1200,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             Assert.Equal(initialHeight, await cover.EvaluateAsync<string>("el => el.style.minHeight"));
             await Assertions.Expect(cover).ToHaveCSSAsync("min-height", initialComputedHeight);
             await paragraph.ClickAsync();
-            await page.Keyboard.PressAsync("End");
+            await MoveEditorCaretAsync(page, "End");
             await page.Keyboard.TypeAsync("：真实封面正文");
             const string text = "封面说明：真实封面正文";
             await Assertions.Expect(paragraph).ToHaveTextAsync(text);
@@ -1415,9 +1416,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(dialog.GetByRole(AriaRole.Button, new() { Name = "键盘快捷键", Exact = true })).ToBeFocusedAsync();
             await page.Keyboard.PressAsync("Shift+Tab");
             await Assertions.Expect(save).ToBeFocusedAsync();
-            await page.Keyboard.PressAsync("Control+z");
+            await page.Keyboard.PressAsync("ControlOrMeta+z");
             await Assertions.Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true })).ToHaveValueAsync("free");
-            await page.Keyboard.PressAsync("Control+Shift+z");
+            await page.Keyboard.PressAsync("ControlOrMeta+Shift+z");
             await Assertions.Expect(dialog.GetByRole(AriaRole.Combobox, new() { Name = "纵横比", Exact = true })).ToHaveValueAsync("1:1");
             await CaptureViewportAsync(page, artifacts, "crop-square.png");
             var edited = page.WaitForResponseAsync(r => r.Request.Method == "POST" && new Uri(r.Url).AbsolutePath == $"/api/v1/media/{sourceId}/edit-copy");

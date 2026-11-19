@@ -27,6 +27,76 @@ public sealed class ThemeInstallerTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 主题升级冲突未换上新文件时回滚_收敛成功时保留新包()
+    {
+        var descriptors = new UnreadableDescriptorStore();
+        var source = new ObservingPluginSource();
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)],
+            configure: kernel => kernel.AddPluginSource(source), theme: null, themesPath: null, install: true, cancellationToken: Ct,
+            hostServices: services => services.AddSingleton<IShellDescriptorStore>(descriptors));
+        await descriptors.SaveAsync(site.Shell.Descriptor, Ct);
+        var installer = Installer(site);
+        var v1 = Theme("live", marker: "冲突前的主题");
+        var installed = await installer.InstallAsync(new MemoryStream(v1), cancellationToken: Ct);
+        Assert.True(installed.Succeeded, Describe(installed));
+        Assert.True((await ActivateAsync(site, "live")).Succeeded);
+        var original = site.Shell;
+
+        // 其他节点先写入下一版，冲突后暂时无法回读：本节点仍在用旧文件。
+        await descriptors.SaveAsync(original.Descriptor with { Version = original.Descriptor.Version + 1 }, Ct);
+        descriptors.FailRead = true;
+        var v2 = Theme("live", "1.1.0", marker: "冲突后的主题");
+        var failed = await installer.InstallAsync(new MemoryStream(v2), new ThemeInstallOptions { Replace = true }, Ct);
+        Assert.False(failed.Succeeded);
+        Assert.Equal(ShellChangeKind.Conflict, failed.Shell!.Kind);
+        Assert.Contains(failed.Errors, static finding => finding.Code == "conflict");
+        Assert.Same(original, site.Shell);
+        Assert.Equal(installed.Directory, Themes(site).Find("live")!.Directory);
+        Assert.Contains("冲突前的主题", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(Sha256(v1), Assert.Single(await site.HostServices.GetRequiredService<IPluginPackageStore>().ListAsync(Ct)).Sha256);
+
+        // 同一个版本冲突能够回读并重建时，新运行时已经使用新包，不应撤销文件。
+        descriptors.FailRead = false;
+        var updated = await installer.InstallAsync(new MemoryStream(v2), new ThemeInstallOptions { Replace = true }, Ct);
+        Assert.True(updated.Succeeded, Describe(updated));
+        Assert.Equal(ShellChangeKind.Conflict, updated.Shell!.Kind);
+        Assert.NotSame(original, site.Shell);
+        Assert.Equal(updated.Directory, Themes(site).Find("live")!.Directory);
+        Assert.Contains("冲突后的主题", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(Sha256(v2), Assert.Single(await site.HostServices.GetRequiredService<IPluginPackageStore>().ListAsync(Ct)).Sha256);
+
+        // 并发胜者提前用旧文件构建、稍后才发布：Shell 引用虽然变了，主题升级仍未生效。
+        var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        descriptors.BeforeSave = async () =>
+        {
+            saving.TrySetResult();
+            await release.Task.WaitAsync(Ct);
+        };
+        var current = site.Shell.Descriptor;
+        var winner = ShellSwitch.ApplyAsync(site.ShellHost, descriptors, current with { Version = current.Version + 1 }, Ct);
+        await saving.Task.WaitAsync(Ct);
+        var rebuilding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.OnDiscover = () =>
+        {
+            if (Themes(site).Find("live")!.Manifest.Version == "1.2.0")
+                rebuilding.TrySetResult();
+        };
+        var v3 = Theme("live", "1.2.0", marker: "未生效的新主题");
+        var upgrading = installer.InstallAsync(new MemoryStream(v3), new ThemeInstallOptions { Replace = true }, Ct);
+        await rebuilding.Task.WaitAsync(Ct);
+        release.SetResult();
+        Assert.True((await winner).Succeeded);
+        var raced = await upgrading;
+        Assert.False(raced.Succeeded);
+        Assert.Equal(ShellChangeKind.Conflict, raced.Shell!.Kind);
+        Assert.Equal(updated.Directory, Themes(site).Find("live")!.Directory);
+        Assert.Contains("冲突后的主题", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(Sha256(v2), Assert.Single(await site.HostServices.GetRequiredService<IPluginPackageStore>().ListAsync(Ct)).Sha256);
+    }
+
+    [Fact]
     public async Task 被拒的包删除规则与zip和nupkg的安装暂存替换降级()
     {
         await using var factory = new SiteFactory();
@@ -588,6 +658,38 @@ public sealed class ThemeInstallerTests
     }
 
     private static IThemeInstaller Installer(TestSite site) => site.HostServices.GetRequiredService<IThemeInstaller>();
+
+    private sealed class UnreadableDescriptorStore : IShellDescriptorStore
+    {
+        private readonly InMemoryShellDescriptorStore _inner = new();
+        public bool FailRead { get; set; }
+        public Func<Task>? BeforeSave { get; set; }
+
+        public Task<ShellDescriptor?> LoadAsync(CancellationToken cancellationToken = default) =>
+            FailRead ? throw new IOException("冲突后读取失败") : _inner.LoadAsync(cancellationToken);
+
+        public Task<long?> GetVersionAsync(CancellationToken cancellationToken = default) =>
+            _inner.GetVersionAsync(cancellationToken);
+
+        public async Task SaveAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+        {
+            if (BeforeSave is not null)
+                await BeforeSave();
+            await _inner.SaveAsync(descriptor, cancellationToken);
+        }
+    }
+
+    private sealed class ObservingPluginSource : IPluginSource
+    {
+        public string Name => "theme-update-observer";
+        public Action? OnDiscover { get; set; }
+
+        public ValueTask<IReadOnlyList<PluginDescriptor>> DiscoverAsync(ICollection<PluginDiscoveryProblem> problems, CancellationToken cancellationToken)
+        {
+            OnDiscover?.Invoke();
+            return ValueTask.FromResult<IReadOnlyList<PluginDescriptor>>([]);
+        }
+    }
 
     private static ThemeDirectory Themes(TestSite site) => site.HostServices.GetRequiredService<ThemeDirectory>();
 

@@ -29,6 +29,9 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 207, Level = LogLevel.Error, Message = "Shell {Version} 的后台服务 {Service} {Action}失败")]
     public static partial void HostedServiceFailed(ILogger logger, string action, string service, long version, Exception exception);
 
+    [LoggerMessage(EventId = 212, Level = LogLevel.Error, Message = "Shell {Version} 的后台服务 {Service}（插件 {PluginId}）执行失败，服务已停止")]
+    public static partial void HostedServiceFaulted(ILogger logger, string service, long version, string pluginId, Exception exception);
+
     [LoggerMessage(EventId = 208, Level = LogLevel.Warning, Message = "Shell {Version} 的后台服务 {Service} 停止超时")]
     public static partial void HostedServiceStopTimedOut(ILogger logger, string service, long version);
 

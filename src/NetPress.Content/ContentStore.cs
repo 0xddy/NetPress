@@ -293,7 +293,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         }
 
         ContentRevisionRecord? revisionRow = null;
-        Content content;
+        ContentSaved change;
         try
         {
             // 内容行、索引行、术语关联、旧 slug、修订同一事务：先存内容拿到 ID，再整体替换从属行
@@ -390,13 +390,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             }
 
             await RecountTermsAsync(affectedTerms, cancellationToken);
-            content = Map(row, draft.Terms);
-            if (_commitParticipants.Length > 0)
-            {
-                var change = new ContentSaved(content, before, before is null);
-                foreach (var participant in _commitParticipants)
-                    await participant.PrepareSaveAsync(change, cancellationToken);
-            }
+            change = new ContentSaved(Map(row, draft.Terms), before, before is null);
+            foreach (var participant in _commitParticipants)
+                await participant.PrepareSaveAsync(change, cancellationToken);
             if (transaction is not null)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -419,10 +415,11 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             throw;
         }
 
+        var content = change.Content;
         async Task NotifyAsync(CancellationToken token)
         {
             ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
-            await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), new ContentSaved(content, before, before is null), token);
+            await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), change, token);
             if (before is null || before.Status != content.Status)
             {
                 await _hooks.DoAsync(ContentHooks.StatusChanged.For(type.Name), new ContentStatusChanged(content, before?.Status, content.Status), token);

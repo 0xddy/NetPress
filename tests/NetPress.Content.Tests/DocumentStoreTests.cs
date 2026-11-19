@@ -182,7 +182,21 @@ public sealed class DocumentStoreTests
         Assert.Equal(now, state.ActivatedAt);
 
         await states.SaveAsync(state with { IsActive = false }, Ct);
-        Assert.False((await states.LoadAsync(Ct))[PluginA].IsActive);
+        var inactive = (await states.LoadAsync(Ct))[PluginA];
+        Assert.False(inactive.IsActive);
+        Assert.True(await states.TrySuspendAsync(inactive, now, "后台服务失败", Ct));
+        var suspended = (await states.LoadAsync(Ct))[PluginA];
+        Assert.Equal(now, suspended.SuspendedAt);
+        Assert.Equal("后台服务失败", suspended.SuspendedReason);
+
+        // 故障补偿持有旧快照；重新启用及之后再次停用均不能被这次旧故障覆盖。
+        var reactivated = state with { ActivatedAt = now.AddSeconds(1) };
+        await states.SaveAsync(reactivated, Ct);
+        Assert.False(await states.TrySuspendAsync(inactive, now, "过期故障", Ct));
+        Assert.Equal(reactivated, (await states.LoadAsync(Ct))[PluginA]);
+        await states.SaveAsync(reactivated with { IsActive = false }, Ct);
+        Assert.False(await states.TrySuspendAsync(inactive, now, "过期故障", Ct));
+        Assert.Null((await states.LoadAsync(Ct))[PluginA].SuspendedAt);
         Assert.True(await states.RemoveAsync(PluginA, Ct));
         Assert.False(await states.RemoveAsync(PluginA, Ct));
         Assert.DoesNotContain(PluginA, (await states.LoadAsync(Ct)).Keys);

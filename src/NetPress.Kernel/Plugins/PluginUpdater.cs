@@ -197,7 +197,14 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     }
 
     /// <inheritdoc />
-    public async Task<PluginUpdateResult> RollbackAsync(string pluginId, CancellationToken cancellationToken = default)
+    public Task<PluginUpdateResult> RollbackAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        RollbackCoreAsync(pluginId, null, cancellationToken);
+
+    /// <summary>自动故障恢复只允许改变故障所属 Shell，排队期间换代即停止。</summary>
+    internal Task<PluginUpdateResult> RollbackAsync(string pluginId, ShellContext expectedShell, CancellationToken cancellationToken) =>
+        RollbackCoreAsync(pluginId, expectedShell, cancellationToken);
+
+    private async Task<PluginUpdateResult> RollbackCoreAsync(string pluginId, ShellContext? expectedShell, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         if (!shells.IsReady)
@@ -205,7 +212,12 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             return new PluginUpdateResult(false, "站点还没就绪", Code: "not-ready");
         }
 
-        var current = shells.Current.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId);
+        var currentShell = shells.Current;
+        if (expectedShell is not null && !ReferenceEquals(currentShell, expectedShell))
+        {
+            return new PluginUpdateResult(false, "故障所属 Shell 已被替换，忽略旧故障回滚", Code: "superseded");
+        }
+        var current = currentShell.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId);
         if (current.Id is null)
         {
             return new PluginUpdateResult(false, $"插件 {pluginId} 没有启用", Code: "not-enabled");
@@ -229,7 +241,7 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
             return new PluginUpdateResult(false, $"上一版本 {previous.ToNormalizedString()} 的包已经不在了，没法回滚", current.Version, previous, "not-installed");
         }
 
-        var switched = await SwitchAsync(pluginId, current.Version, previous, cancellationToken);
+        var switched = await SwitchAsync(pluginId, current.Version, previous, cancellationToken, expectedShell);
         if (!switched.Succeeded)
         {
             return switched;
@@ -263,18 +275,19 @@ public sealed class PluginUpdater(IPluginInstaller installer, IPluginCatalog cat
     }
 
     /// <summary>把站点描述里的版本换掉并重建 Shell（<see cref="ShellSwitch"/>）；构建失败则描述不动（旧 Shell 照常服务），保存冲突则这次切换不算数（码 <c>conflict</c>）。</summary>
-    private async Task<PluginUpdateResult> SwitchAsync(string pluginId, SemanticVersion from, SemanticVersion to, CancellationToken cancellationToken)
+    private async Task<PluginUpdateResult> SwitchAsync(string pluginId, SemanticVersion from, SemanticVersion to, CancellationToken cancellationToken, ShellContext? expectedShell = null)
     {
         await using var packageMutation = packageLock is null ? null : await packageLock.AcquireAsync(PluginInstaller.LockPrefix + pluginId, cancellationToken);
         await _switching.WaitAsync(cancellationToken);
         try
         {
-            var descriptor = shells.Current.Descriptor;
-            if (descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version != from)
+            var currentShell = shells.Current;
+            if ((expectedShell is not null && !ReferenceEquals(currentShell, expectedShell)) ||
+                currentShell.Descriptor.Plugins.FirstOrDefault(p => p.Id == pluginId).Version != from)
             {
                 return new PluginUpdateResult(false, "站点已切换该插件，请按当前版本重试", Code: "superseded");
             }
-
+            var descriptor = currentShell.Descriptor;
             var plugins = descriptor.Plugins.Select(p => p.Id == pluginId ? new PluginRef(p.Id, to) : p).ToList();
             var next = descriptor with { Version = descriptor.Version + 1, Plugins = plugins };
             var result = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);

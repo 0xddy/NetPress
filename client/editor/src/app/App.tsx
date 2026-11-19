@@ -32,7 +32,8 @@ import { Header } from "./header/Header";
 import { KeyboardShortcuts } from "./header/KeyboardShortcuts";
 import { CommandPalette } from "./header/CommandPalette";
 import { SecondarySidebar } from "./secondary/SecondarySidebar";
-import { AppContext, usePost, type AppServices } from "./services";
+import { AppContext, useAutosave, usePost, type AppServices } from "./services";
+import { retryAutosave } from "./actions";
 import { PublishPanel } from "./sidebar/PublishPanel";
 import { blockGlobals } from "./block-global";
 import { Sidebar } from "./sidebar/Sidebar";
@@ -126,6 +127,7 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     if (services.ui.get().notesAvailable !== available) services.ui.set({ notesAvailable: available });
   }, [services.ui]);
   const post = usePost(services.post);
+  const autosave = useAutosave(services.autosave);
   useContentTemplate(services, post, relatedOpen);
   const templateHistory = services.data.region?.historyPath;
   const revisions = useRevisionNavigation(
@@ -195,13 +197,6 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [services]);
 
-  // 冲突时先把这版自动保存一份（对话框里「对比两个版本」要用）
-  useEffect(() => {
-    if (!post.conflict) return;
-    services.autosave.current?.markChanged();
-    void services.autosave.current?.flush();
-  }, [post.conflict, services]);
-
   const classes = [
     "npe-app",
     navigationPanel ? navigationBrowsing ? "npe-app--navigation-browser" : "npe-app--navigation-canvas" : "",
@@ -236,6 +231,13 @@ export function App({ services, canvasHost, navigationPanel }: AppProps) {
               tabIndex={-1}
             >
               <AppContext.Provider value={services}>
+                {autosave.error && <div class="npe-notice npe-notice--error" role="alert">
+                  <span class="npe-notice__text">{autosave.error}</span>
+                  <Button variant="link" busy={autosave.retrying} disabled={autosave.saving || post.saving !== null}
+                    onClick={() => void retryAutosave(services)}>
+                    {autosave.retrying ? __("Autosave.Retrying") : __("Autosave.Retry")}
+                  </Button>
+                </div>}
                 {services.data.postsPage && <div class="npe-notice npe-notice--warning" role="status">
                   <span class="npe-notice__text">{__("Rows.PostsPageNotice")}</span>
                 </div>}

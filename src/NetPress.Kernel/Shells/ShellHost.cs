@@ -187,6 +187,14 @@ public sealed class ShellHost : IAsyncDisposable
         return ReloadCoreAsync(next, null, cancellationToken);
     }
 
+    /// <summary>候选构建成功后先保存描述，再发布运行时；保存失败时释放候选并保留当前 Shell。</summary>
+    internal Task<ShellReloadResult> ReloadAsync(ShellDescriptor next, IShellDescriptorStore? store, CancellationToken cancellationToken) =>
+        ReloadCoreAsync(next, null, cancellationToken, store);
+
+    /// <summary>只接收更大的已持久化版本；在重建锁内判断，避免轮询或冲突恢复覆盖较新的运行时。</summary>
+    internal Task<ShellReloadResult> RefreshAsync(ShellDescriptor next, CancellationToken cancellationToken) =>
+        ReloadCoreAsync(next, null, cancellationToken, onlyNewer: true);
+
     /// <summary>停机：当前 Shell 下线并释放。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>完成任务。</returns>
@@ -408,11 +416,14 @@ public sealed class ShellHost : IAsyncDisposable
         _reload.Dispose();
     }
 
-    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken)
+    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken, IShellDescriptorStore? store = null, bool onlyNewer = false)
     {
         await _reload.WaitAsync(cancellationToken);
         try
         {
+            if (onlyNewer && _current is { } current && next.Version <= current.Descriptor.Version)
+                return ShellReloadResult.Success(current, TimeSpan.Zero, TimeSpan.Zero, null);
+
             var started = Stopwatch.GetTimestamp();
             ShellContext candidate;
             try
@@ -427,10 +438,17 @@ public sealed class ShellHost : IAsyncDisposable
                 return ShellReloadResult.Failed(ex, Stopwatch.GetElapsedTime(started));
             }
 
-            if (cancellationToken.IsCancellationRequested)
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // 描述写入是持久化切换的提交点；一旦开始，完成保存与发布，不再受请求取消影响。
+                if (store is not null)
+                    await store.SaveAsync(candidate.Descriptor, CancellationToken.None);
+            }
+            catch
             {
                 await candidate.DisposeAsync();
-                cancellationToken.ThrowIfCancellationRequested();
+                throw;
             }
 
             candidate.IsSafeMode = safeMode is not null;
@@ -443,7 +461,7 @@ public sealed class ShellHost : IAsyncDisposable
             Task<ShellRetireReport>? retirement = null;
             try
             {
-                // 原子交换是提交点：请求取消不能中断已经生效的激活、生命周期记录和旧 Shell 回收。
+                // 已经发布：完成激活、生命周期记录和旧 Shell 回收，不再受请求取消影响。
                 var options = _options.Value;
                 await candidate.ActivateAsync(options.StartTimeout, _time, CancellationToken.None);
                 await RunLifecycleAsync(old, candidate, CancellationToken.None);

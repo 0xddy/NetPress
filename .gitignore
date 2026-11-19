@@ -25,7 +25,12 @@ appsettings.*.local.json
 # 编辑器与系统
 .idea/
 .DS_Store
+._*
 Thumbs.db
+
+# 本地缓存、日志与临时测试站
+/tmp/
+__pycache__/
 
 # 后台设计稿构建产物（画布副本、截图、无头浏览器配置）
 docs/prototype/ui/_src/out/

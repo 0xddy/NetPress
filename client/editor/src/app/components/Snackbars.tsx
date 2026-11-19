@@ -1,7 +1,7 @@
 /**
  * 提示条（照 WordPress 的 SnackbarList）：画布底部居中，rgba(0,0,0,.85) 底白字 13px、圆角 4、padding 12 20，右边可带链接
  * （「查看预览 ↗」）。出现：高度 0→实际高 300ms、透明度 0→1 250ms（延迟 50ms），cubic-bezier(0,0,.2,1)；
- * 消失淡出 100ms。点一下关掉；10 秒后自己走。最多同时三条。
+ * 消失淡出 100ms。点一下关掉；普通通知 10 秒后自己走，关键错误持续保留。
  */
 import { __ } from "@netpress/editor-sdk";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -10,6 +10,7 @@ export interface SnackbarNotice {
   readonly id: number;
   readonly key?: string | undefined;
   readonly text: string;
+  readonly persistent?: boolean | undefined;
   readonly action?:
     | {
         readonly label: string;
@@ -28,9 +29,10 @@ export interface SnackbarNotice {
 
 /** 提示条的发出端。 */
 export interface Notices {
-  notify(text: string, action?: SnackbarNotice["action"], key?: string): void;
+  notify(text: string, action?: SnackbarNotice["action"], key?: string, options?: { readonly persistent?: boolean }): void;
   subscribe(listener: (list: readonly SnackbarNotice[]) => void): () => void;
   dismiss(id: number): void;
+  dismissKey(key: string): void;
 }
 
 const LIFETIME = 10_000;
@@ -45,12 +47,15 @@ export function createNotices(): Notices {
     for (const listener of listeners) listener(list);
   };
   const notices: Notices = {
-    notify(text, action, key) {
-      const notice = { id: ++seq, text, action, key };
+    notify(text, action, key, options) {
+      const notice = { id: ++seq, text, action, key, persistent: options?.persistent };
       // 同类状态替换旧通知；新实例保留完整寿命，不被旧计时器提前关闭。
-      list = [...list.filter((item) => key === undefined || item.key !== key), notice].slice(-MAX);
+      const next = [...list.filter((item) => key === undefined || item.key !== key), notice];
+      let ordinary = Math.max(0, MAX - next.filter((item) => item.persistent).length);
+      // 新的普通消息不能挤走尚未处理的保存错误。
+      list = next.reverse().filter((item) => item.persistent || ordinary-- > 0).reverse();
       emit();
-      window.setTimeout(() => notices.dismiss(notice.id), LIFETIME);
+      if (!notice.persistent) window.setTimeout(() => notices.dismiss(notice.id), LIFETIME);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -60,6 +65,11 @@ export function createNotices(): Notices {
     dismiss(id) {
       if (!list.some((n) => n.id === id)) return;
       list = list.filter((n) => n.id !== id);
+      emit();
+    },
+    dismissKey(key) {
+      if (!list.some((notice) => notice.key === key)) return;
+      list = list.filter((notice) => notice.key !== key);
       emit();
     },
   };

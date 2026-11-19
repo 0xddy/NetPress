@@ -3,7 +3,7 @@
  * 顶栏、发布面板、快捷键（Ctrl S）都走这里。成功后底部出提示条（「草稿已保存。查看预览 ↗」「文章已发布。查看文章」），
  * 失败也是提示条（WP 是错误通知；这里同样放在底部）。
  */
-import { __, sprintf } from "@netpress/editor-sdk";
+import { __, isAbortError, sprintf } from "@netpress/editor-sdk";
 import { flushBlockHtml } from "../canvas/inline-html";
 import { isTemplatePartContentOnly } from "../canvas/editing-mode";
 import type { AppServices } from "./services";
@@ -62,12 +62,29 @@ export function previewUrl(id: number): string {
   return `/_np/preview/${id}`;
 }
 
-function failed(app: AppServices, message: string | undefined) {
+function failed(app: AppServices, message: string | undefined, key = "editor-save") {
   app.notices.notify(
     message ? sprintf(__("Errors.SaveFailedWithReason"), message) : __("Actions.SavingFailed"),
     undefined,
-    "editor-save",
+    key,
+    { persistent: true },
   );
+}
+
+/** 由作者重试自动保存；源码仍经过既有提交门禁，取消不显示为断网。 */
+export async function retryAutosave(app: AppServices): Promise<boolean> {
+  const saver = app.autosave.current;
+  if (!saver || app.autosave.get().saving || !flushCodeDraft(app.ui) ||
+    !flushBlockHtml(app.store.canvas.view, app.store.canvas.codec)) return false;
+  saver.markChanged();
+  try {
+    return await saver.flush();
+  } catch (error) {
+    if (!isAbortError(error)) app.autosave.set({
+      saving: false, retrying: false, error: __("Autosave.AutosaveFailedPleaseTryAgainLater"),
+    });
+    return false;
+  }
 }
 
 /** 只有当前模板之外的实体待保存时才需要站点更改复核。 */
@@ -240,6 +257,7 @@ export function openPreview(app: AppServices): void {
   const currentId = app.post.get().record.id;
   // 无需保存时直接打开最终地址，避免空白页导航与紧接着的地址写入相互竞争。
   if (currentId !== null && !app.post.isDirty()) {
+    app.notices.dismissKey("editor-preview");
     window.open(previewUrl(currentId), "np-preview");
     return;
   }
@@ -260,7 +278,7 @@ export function openPreview(app: AppServices): void {
         autosaved = (await saver?.flush()) ?? false;
         if (!autosaved && saver?.pending) {
           popup?.close();
-          failed(app, undefined);
+          failed(app, app.autosave.get().error ?? undefined, "editor-preview");
           return;
         }
       }
@@ -269,12 +287,13 @@ export function openPreview(app: AppServices): void {
         return;
       }
       const url = `${previewUrl(id)}${autosaved ? "?autosave=1" : ""}`;
+      app.notices.dismissKey("editor-preview");
       if (popup) {
         if (!popup.closed) popup.location.href = url;
       } else window.open(url, "np-preview");
-    } catch {
+    } catch (error) {
       popup?.close();
-      failed(app, undefined);
+      if (!isAbortError(error)) failed(app, undefined, "editor-preview");
     }
   })();
 }

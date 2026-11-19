@@ -76,6 +76,10 @@ shell.Hooks.On(ContentHooks.Saving.For("event"), (e, ctx) =&gt;
 public readonly record struct ContentRef(long Id, string Type);
 public sealed record ContentSaved(Content Content, Content? Before, bool IsNew);</code></pre>
 
+<h3 id="public-hook-design">公共钩子与过滤器的设计</h3>
+<p>扩展功能先复用已有钩子、生命周期回调、注册表、SDK 服务和可替换实现。单个插件的内部流程用普通方法、服务或适配器组织。框架新增的公共钩子应表达宿主领域操作，在同一操作阶段有可独立说明的实际用途，并能在不同插件实现之间保持同一语义。例如 <code>ContentHooks.Saved</code> 表达内容已保存，审计模块据此记录变更，Redirection 据此追踪网址变化。</p>
+<p>公共钩子的参数和过滤值使用强类型，按领域操作及其阶段命名。契约文档写清触发位置、权限边界、输入和输出、处理器顺序、无处理器时的默认行为，以及异常和取消的处理方式。</p>
+
 <h3>带键的钩子</h3>
 <p>对应 WordPress 的 <code>save_post_{type}</code> 这类动态钩子名。四种钩子都有带键版本（<code>KeyedActionHook</code>、<code>KeyedFilterHook</code>、<code>KeyedAsyncFilterHook</code>、<code>KeyedTakeoverHook</code>），既能整体订阅，也能按键订阅：</p>
 <pre><code class="cs">shell.Hooks.On(ContentHooks.Saved, Reindex);                  // 所有类型

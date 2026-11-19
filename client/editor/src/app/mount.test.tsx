@@ -2752,18 +2752,19 @@ it("预览复用已自动保存的正文，保存失败保留改动并允许重�
   await reply(503);
   expect(popup.close).toHaveBeenCalledOnce();
   expect(popup.location.href).toBe("about:blank");
-  expect(host.querySelector(".npe-c-snackbar")?.textContent).toContain("保存失败");
+  expect(host.querySelector(".npe-c-snackbar-list")?.textContent).toContain("保存失败");
   expect(app.post.current().title).toBe("重试时仍要保留的标题");
   expect(app.autosave.current!.pending).toBe(true);
   await preview();
   await reply(200);
   expect(popup.location.href).toBe("/_np/preview/7?autosave=1");
+  expect(host.querySelector(".npe-c-snackbar-list")?.textContent ?? "").not.toContain("保存失败");
   warn.mockRestore();
 
   vi.spyOn(app.autosave.current!, "flush").mockRejectedValue(new Error("预览保存中断"));
   await preview();
   expect(popup.close).toHaveBeenCalledTimes(2);
-  expect(host.querySelector(".npe-c-snackbar")?.textContent).toContain("保存失败");
+  expect(host.querySelector(".npe-c-snackbar-list")?.textContent).toContain("保存失败");
 });
 
 it("手机预览链接先存新草稿，失败关闭空白页，键盘重试后取得真实地址并遵守源码门禁", async () => {

@@ -227,11 +227,16 @@ export function startApp(
         return { title: current.title, excerpt: current.excerpt, customFields: current.customFields ?? {} };
       },
       announce: announcer.announce,
-      onState: (saving, ok) =>
+      onState: (saving, ok, error) =>
         autosave.set(
           saving
-            ? { saving: true }
-            : { saving: false, savedAt: ok ? Date.now() : autosave.get().savedAt },
+            ? { saving: true, retrying: autosave.get().error !== null }
+            : {
+                saving: false,
+                retrying: false,
+                savedAt: ok ? Date.now() : autosave.get().savedAt,
+                error: ok ? null : error ?? autosave.get().error,
+              },
         ),
     });
   };
@@ -269,8 +274,14 @@ export function startApp(
       // 同原生正式保存：成功后结束当前历史组，下一次编辑可撤销至刚保存的状态。
       // 自动保存不经过这里；失败或已卸载的编辑器不改变历史。
       if (result.ok && !canvas.view.isDestroyed) {
-        canvas.view.dispatch(closeHistory(canvas.view.state.tr));
         const saved = persistedPost.get().record;
+        if (!persistedPost.isDirty() && !hasPendingSource()) {
+          // 正式保存已经包含当前输入，旧备份请求的结果不能再覆盖新的保存状态。
+          if (autosave.current && saved.id !== null) startAutosave(saved.id);
+          autosave.set({ saving: false, error: null, retrying: false });
+        }
+        services.notices.dismissKey("editor-preview");
+        canvas.view.dispatch(closeHistory(canvas.view.state.tr));
         if (saved.type === "pattern" && saved.id !== null) {
           refreshPattern(saved.id);
           patternUpdates?.postMessage(saved.id);

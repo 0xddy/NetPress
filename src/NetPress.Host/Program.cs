@@ -134,6 +134,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.UseNetPressErrors();
 
 // 宿主端点：健康检查与状态页；其余请求（含 /）由 Shell 中间件交给当前 Shell 的管线，前端控制器按主题渲染
 app.MapHealthChecks("/health");

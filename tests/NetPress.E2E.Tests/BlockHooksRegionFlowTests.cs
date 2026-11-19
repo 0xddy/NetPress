@@ -100,7 +100,7 @@ public sealed partial class BlockHooksRegionFlowTests(HostFixture host) : E2EFlo
             await Assertions.Expect(doc).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
             await Assertions.Expect(page.Locator(".npe-header__save-draft")).ToHaveCountAsync(0);
-            await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+            await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
             await page.Locator("#npe-code-editor-body").FillAsync("""{"v":1,"blocks":[{"id":"footer-e2e","type":"core/paragraph","attrs":{"text":"页脚试稿一行。"}}]}""");
             await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
             await Assertions.Expect(doc.Locator(":scope > p")).ToHaveTextAsync("页脚试稿一行。");

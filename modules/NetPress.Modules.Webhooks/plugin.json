@@ -3,7 +3,7 @@
   "id": "netpress.webhooks",
   "name": "Webhook",
   "version": "0.0.0",
-  "description": "把选定的 Action 钩子转成 HMAC 签名的 HTTP 回调，失败进任务队列重试。",
+  "description": "将选定的站点事件通过任务队列投递为 HMAC 签名的 HTTP 回调，失败自动重试。",
   "authors": [ "NetPress" ],
   "license": "Apache-2.0",
   "requires": { "netpress": ">=0.1.0" },

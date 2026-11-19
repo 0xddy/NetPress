@@ -10,7 +10,7 @@ const CTX: MountContext = {
   page: { url: "/admin/content/post/7", title: "编辑", pluginId: "netpress.core" },
 };
 
-const TREE = { v: 1, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "你好" } }] };
+const TREE = { v: 1 as const, blocks: [{ id: "a", type: "core/paragraph", attrs: { text: "你好" } }] };
 
 function form(): HTMLFormElement {
   document.body.innerHTML = `
@@ -171,6 +171,28 @@ describe("自动保存", () => {
     expect(warn).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(5000);
     expect(calls).toHaveLength(1);
+  });
+
+  it("作者取消自动保存时保留改动并传播原取消，随后手动重试成功", async () => {
+    const el = form();
+    const aborted = new DOMException("作者取消", "AbortError");
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(aborted).mockResolvedValue(new Response());
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const onState = vi.fn();
+    const saver = createAutosave({ context: CTX, content: { id: 7, type: "post" },
+      getTree: () => TREE, form: el, fetcher, onState });
+    created.push(saver);
+    saver.markChanged();
+    await expect(saver.flush()).rejects.toBe(aborted);
+    expect(saver.pending).toBe(true);
+    expect(el.querySelector("[data-np-autosave-status]")?.textContent).toBe("");
+    expect(onState).toHaveBeenLastCalledWith(false, false, undefined);
+    expect(warn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await saver.flush()).toBe(true);
+    expect(saver.pending).toBe(false);
+    expect(onState).toHaveBeenLastCalledWith(false, true, undefined);
   });
 
   it("存上了与没存上都播报给读屏", async () => {

@@ -17,8 +17,11 @@ import type { WorkspaceTemplatePart } from "./workspace-template-part";
 /** 自动保存的状态（顶栏「正在保存…」）。 */
 export interface AutosaveState {
   readonly saving: boolean;
+  /** 失败后的显式或新编辑重试仍保留原错误，成功后再清除。 */
+  readonly retrying: boolean;
   /** 最近一次自动保存成功的时间。 */
   readonly savedAt: number | null;
+  readonly error: string | null;
 }
 
 /** 自动保存的状态源。 */
@@ -32,7 +35,7 @@ export interface AutosaveHub {
 
 /** 建自动保存状态源。 */
 export function createAutosaveHub(): AutosaveHub {
-  let state: AutosaveState = { saving: false, savedAt: null };
+  let state: AutosaveState = { saving: false, retrying: false, savedAt: null, error: null };
   const listeners = new Set<() => void>();
   return {
     get: () => state,

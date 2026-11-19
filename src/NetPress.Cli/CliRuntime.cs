@@ -211,16 +211,8 @@ internal sealed class CliRuntime : IAsyncDisposable
     /// <returns>描述与是否来自库。</returns>
     public async Task<(ShellDescriptor Descriptor, bool Stored)> CurrentDescriptorAsync(CancellationToken cancellationToken)
     {
-        ShellDescriptor? stored = null;
-        try
-        {
-            stored = await Descriptors.LoadAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
-        {
-            // 没有表：按未安装处理
-        }
-
+        // 描述存储已将尚未迁移表达为 null；连接、权限与查询故障必须向命令边界传播。
+        var stored = await Descriptors.LoadAsync(cancellationToken);
         return stored is null ? (await ShellHost.CreateDefaultDescriptorAsync(0, cancellationToken), false) : (stored, true);
     }
 
@@ -252,6 +244,16 @@ internal sealed class CliRuntime : IAsyncDisposable
 
         var error = result.Error!;
         await Error.WriteLineAsync($"Shell 构建失败（步骤 {error.Step}，插件 {error.PluginId ?? "-"}）：{error.Message}");
+        return false;
+    }
+
+    /// <summary>构建并保存新的站点描述，成功后才发布 Shell。</summary>
+    public async Task<bool> ApplyAsync(ShellDescriptor descriptor, CancellationToken cancellationToken)
+    {
+        var result = await ShellSwitch.ApplyAsync(ShellHost, Descriptors, descriptor, cancellationToken);
+        if (result.Succeeded)
+            return true;
+        await Error.WriteLineAsync($"Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}");
         return false;
     }
 

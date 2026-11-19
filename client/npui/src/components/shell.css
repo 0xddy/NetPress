@@ -116,17 +116,17 @@
   font-size: var(--npa-fs-lg);
   line-height: 1.3;
   text-decoration: none;
+  transition: background-color var(--npa-dur-1) var(--npa-ease), box-shadow var(--npa-dur-1) linear;
 }
 :where(.np-app) .np-menu__link, :where(.np-app) .np-menu__link:hover { color: var(--npa-chrome-text); }
 .np-menu__icon { position: absolute; top: 0; left: 0; width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--npa-chrome-icon); transition: color var(--npa-dur-1) var(--npa-ease); }
 .np-menu__name { display: block; padding: 8px 8px 8px 36px; overflow-wrap: break-word; }
-/* 悬停：主题色底 + 左侧 4 宽的白条（WordPress #adminmenu a:hover 的 inset 竖线，0.1s 过渡）；
-   弹出中的项（is-open，由 npui.js 按 hoverIntent 加上，离开后还保留 200ms）也保持高亮——从一项滑到下一项时两项会同时亮一下 */
-.np-menu__top:hover > .np-menu__link, .np-menu__top.is-open > .np-menu__link, .np-menu__link:focus-visible { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
-/* 竖条的 0.1s 过渡只写在悬停态上（同 WordPress）：移入时渐出、移出时立刻消失 */
-.np-menu__link:hover, .np-menu__link:focus-visible { box-shadow: var(--npa-bar-hover); transition: box-shadow var(--npa-dur-1) linear; }
-.np-menu__top:hover > .np-menu__link .np-menu__icon, .np-menu__top.is-current .np-menu__icon { color: var(--npa-chrome-text); }
-.np-menu__top.is-current > .np-menu__link { background: var(--npa-chrome-current); color: var(--npa-chrome-text); }
+/* 子菜单保持弹出时，父项继续高亮。底色与竖条在各自的状态切换时淡入淡出。 */
+.np-menu__top:is(:hover, .is-open, .is-current) > .np-menu__link,
+.np-menu__link:focus-visible { background-color: var(--npa-chrome-current); }
+.np-menu__link:hover, .np-menu__link:focus-visible { box-shadow: var(--npa-bar-hover); }
+.np-menu__top:is(:hover, .is-open, .is-current) > .np-menu__link .np-menu__icon,
+.np-menu__link:focus-visible .np-menu__icon { color: var(--npa-chrome-text); }
 /* 当前项指向主区的小三角（页面底色） */
 .np-menu__top.is-current > .np-menu__link::after {
   content: "";
