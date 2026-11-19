@@ -72,6 +72,18 @@
 <p>磁盘的 2 批和 Redis 的 4 批预热作业经 CLI 确认为成功，页面公开版本分别保持为 12 和 47。上述 CLI 查询完成后，B 对每种后端的两篇文章都在首次匿名请求中命中缓存。专用 Redis 停机时两个节点均能正常回源，恢复后再次共享命中。独立 SQLite 界面站另实测了定时预热，并确认首页首次匿名访问命中。</p>
 <p>中文站从 <code>.767</code> 升级后保留了启用状态和 277 秒有效期，英文站通过干净安装验收。两个后台均用桌面和 390 像素宽度验证了保存、刷新、发现任务和清理。发布包、截图、测试摘要与脱敏请求明细在 <code>artifacts/total-cache/second-batch/</code>，安装包位于同级 <code>packages/</code>。</p>
 <p>集成副本的 Debug 和 Release 各通过 936 项测试、失败 0 项，各跳过 63 个默认关闭的场景。两种配置构建零警告，格式检查通过。从干净源码可独立构建宿主、CLI 和插件。全解决方案在干净检出时依然受原分支 Redirection 引用的三个未入库 SDK 类型阻断。验证详情见 <code>artifacts/total-cache/second-batch/verification.json</code>。</p>
+<h2 id="object-management">对象缓存后台与清理</h2>
+<p>2026 年 11 月 19 日在独立参考站复核了 W3 Total Cache 2.11.0 的 General Settings、Object Cache、Dashboard 及顶部 Performance 菜单。用独立请求写入并读取一个对象，同时比对已预热页面的磁盘文件。仅清对象后，对象未命中，页面文件仍有效。清全部后两者均失效。仪表盘和顶栏的四个入口都返回原页面并显示对应成功提示。Redis、Memcached 和 APC 在原站核对了选项与条件表单，持久化实测使用 Disk。</p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">原版操作</th><th scope="col">NetPress 对应行为</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">启用与查看状态</th><td>原版初始关闭，默认引擎为 Disk。NetPress 从部署选择具名后端，首次使用继承已有的显式选择。性能仪表盘和对象设置分别显示开关及当前节点的后端连接状态。连接凭据由部署提供。</td></tr>
+    <tr><th scope="row">对象期限与非持久组</th><td>原版默认期限为 180 秒，默认非持久组为 <code>counts</code> 和 <code>plugins</code>。NetPress 的 180 秒是共享上限，各组可使用更短期限。按实际登记的 <code>所有者/组名</code> 选择非持久组，组内对象仅在当前请求或任务内复用。</td></tr>
+    <tr><th scope="row">只清对象、清全部</th><td>NetPress 仪表盘和对象页提供两种操作，沿用站点清理权限。清对象切换本站的共享对象版本。清全部还会清页面。已启用但后端不可用时，前台对象读取回源，管理端报告清理失败并允许重试。</td></tr>
+    <tr><th scope="row">平台与后续范围</th><td>原版的 Disk 风险确认、GC、PHP drop-in 与数据库 transient 对应其 PHP 存储实现。NetPress 的组边界由 SDK 登记，跨站全局组属于后续网络作用域。原版的 WP-CLI 磁盘开关、WP-Cron 定时清对象及其它持久后端已登记，本批提供手工清理与宿主已选的共享后端。</td></tr>
+  </tbody>
+</table></div>
+<p>原版勘察对照 <code>inc/options/objectcache.php</code>、<code>ObjectCache_Plugin_Admin.php</code> 和 <code>Generic_AdminActions_Flush.php</code>。逐步结果与截图保存在本批独立证据目录的 <code>reference/</code>。<a href="../design/21-object-cache.html#site-management">宿主分组与站点级失效</a></p>
 </article></main>
 </body>
 </html>

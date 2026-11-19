@@ -21,6 +21,9 @@ public sealed class TotalCachePlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
         services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
+        services.AddScoped<ObjectCacheSettingsStore>();
+        services.AddObjectCacheGroup<ObjectCacheConfiguration, ObjectCacheSettingsStore>(SiteObjectCachePolicy.SettingsGroup);
+        services.AddScoped<ISharedObjectCachePolicy, SiteObjectCachePolicy>();
         SitemapPreload.ConfigureServices(services);
     }
 
@@ -29,7 +32,7 @@ public sealed class TotalCachePlugin : Plugin
     {
         ArgumentNullException.ThrowIfNull(shell);
         shell.Capabilities.Add(Manage, "Manage performance settings", CoreRoles.Administrator);
-        shell.Capabilities.Add(Purge, "Purge page cache", CoreRoles.Administrator);
+        shell.Capabilities.Add(Purge, "Purge site caches", CoreRoles.Administrator);
         shell.Admin.Pages.Module(new AdminModulePage
         {
             Url = AdminPath,
@@ -50,6 +53,15 @@ public sealed class TotalCachePlugin : Plugin
         shell.Admin.Menu.Add(Id, "Performance", AdminPath, icon: "chart", order: 80, capability: [Manage, Purge]);
         shell.Admin.Menu.AddChild(Id, Id + ":dashboard", "Performance dashboard", AdminPath, order: 0, capability: [Manage, Purge]);
         shell.Admin.Menu.AddChild(Id, Id + ":settings", "General settings", AdminPath + "/settings", order: 10, capability: Manage);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/object-cache",
+            Title = "Object Cache",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":objects", "Object Cache", AdminPath + "/object-cache", order: 20, capability: [Manage, Purge]);
         shell.Api.Map("v1", TotalCacheApi.Map);
         SitemapPreload.Register(shell.Jobs);
         shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>

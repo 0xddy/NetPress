@@ -27,6 +27,7 @@ internal static class TotalCacheApi
         }).RequireCapability(TotalCachePlugin.Purge);
         api.MapPost("/preload", StartPreloadAsync).RequireCapability(TotalCachePlugin.Manage);
         api.MapGet("/preload/{id:long}", PreloadStatusAsync).RequireCapability(TotalCachePlugin.Manage);
+        ObjectCacheApi.Map(api);
     }
 
     private static async Task<IResult> SaveAsync(HttpContext http, PageCacheSettingsStore settings, ICapabilityChecker capabilities)

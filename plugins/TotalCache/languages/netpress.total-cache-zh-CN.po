@@ -6,274 +6,434 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:286
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:205
 msgid "A trusted site origin must be configured in the deployment to preload the sitemap."
 msgstr "请在部署配置中设置受信站点源，再预热站点地图。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:393
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:312
 msgid "All cached pages for this site were purged."
 msgstr "已清除本站的全部页面缓存。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:230
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:286
+msgid "All caches for this site were purged."
+msgstr "已清除本站的全部缓存。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:108
+msgid "Available"
+msgstr "可用"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:48
+msgid "Backend status"
+msgstr "后端状态"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:150
 msgid "Cache archive pages"
 msgstr "缓存归档页面"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:201
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:121
 msgid "Cache lifetime"
 msgstr "缓存有效期"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:229
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:149
 msgid "Cache lifetime (seconds)"
 msgstr "缓存有效期（秒）"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:232
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:152
 msgid "Checks the sitemap every hour when page caching and preloading are available."
 msgstr "页面缓存和预热可用时，每小时检查一次站点地图。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:285
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:204
 msgid "Choose an available cache storage and save settings to preload the sitemap."
 msgstr "请选择可用的缓存存储方式并保存设置，再预热站点地图。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:355
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:274
 msgid "Choose an available cache storage."
 msgstr "请选择可用的缓存存储方式。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:151
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:112
+msgid "Configure a shared object cache provider in the deployment to enable shared caching."
+msgstr "请在部署配置中设置对象缓存提供者，再启用共享缓存。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:56
 msgid "Dashboard"
 msgstr "仪表盘"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:291
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:197 plugins/TotalCache/wwwroot/admin/total-cache.js:210
 msgid "Disabled"
 msgstr "已停用"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:187
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:107
 msgid "Disk"
 msgstr "磁盘"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:284
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:115
+msgid "Enable and save object caching to purge the shared object cache."
+msgstr "请启用对象缓存并保存设置，再清除共享对象缓存。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:203
 msgid "Enable and save page caching to preload the sitemap."
 msgstr "请启用页面缓存并保存设置，再预热站点地图。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:227
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:58
+msgid "Enable object cache"
+msgstr "启用对象缓存"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:147
 msgid "Enable page cache"
 msgstr "启用页面缓存"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:232
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:152
 msgid "Enable scheduled preloading"
 msgstr "启用定时预热"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:291
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:197 plugins/TotalCache/wwwroot/admin/total-cache.js:210
 msgid "Enabled"
 msgstr "已启用"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:223
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:143
 msgid "Enter a site-relative path starting with /, such as /sitemap.xml."
 msgstr "请输入以 / 开头的站内路径，例如 /sitemap.xml。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:225
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:145
 msgid "Enter a whole number from 1 to 50."
 msgstr "请输入 1 至 50 之间的整数。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:211
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:61 plugins/TotalCache/wwwroot/admin/total-cache.js:131
 msgid "Enter a whole number from 1 to 86,400 seconds."
 msgstr "请输入 1 至 86400 之间的整数秒。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:216
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:136
 msgid "Enter one site path per line, up to 64 rules. Use /exact for one path or /path/* for a directory and its descendants."
 msgstr "每行输入一条站内路径，最多 64 条。用 /exact 匹配单个路径，用 /path/* 匹配目录及其下的路径。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:231
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:151
 msgid "Excluded paths"
 msgstr "排除路径"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:152 plugins/TotalCache/TotalCachePlugin.cs:39 plugins/TotalCache/TotalCachePlugin.cs:44
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:57 plugins/TotalCache/TotalCachePlugin.cs:47 plugins/TotalCache/TotalCachePlugin.cs:55
 msgid "General settings"
 msgstr "常规设置"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:186
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:106
 msgid "In-process memory"
 msgstr "进程内存"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:439
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:218
+msgid "Loading object cache settings…"
+msgstr "正在加载对象缓存设置…"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:358
 msgid "Loading page cache settings…"
 msgstr "正在加载页面缓存设置…"
 
-#: plugins/TotalCache/TotalCachePlugin.cs:30
+#: plugins/TotalCache/TotalCachePlugin.cs:34
 msgid "Manage performance settings"
 msgstr "管理性能设置"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:195
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:46
+msgid "Maximum shared lifetime"
+msgstr "共享缓存最长有效期"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:77
+msgid "Maximum shared lifetime (seconds)"
+msgstr "共享缓存最长有效期（秒）"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:113
+msgid "NetPress loads data from its source when shared storage is unavailable."
+msgstr "共享存储不可用时，NetPress 会从原始数据源读取数据。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:154
+msgid "No shared object cache groups are registered."
+msgstr "当前没有已登记的共享对象缓存组。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:66
+msgid "Non-persistent groups"
+msgstr "非持久组"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:110 plugins/TotalCache/wwwroot/admin/object-cache.js:200
+msgid "Not configured"
+msgstr "未配置"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:171
+msgid "Not currently registered"
+msgstr "当前未登记"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:26 plugins/TotalCache/wwwroot/admin/total-cache.js:58 plugins/TotalCache/TotalCachePlugin.cs:59 plugins/TotalCache/TotalCachePlugin.cs:64
+msgid "Object Cache"
+msgstr "对象缓存"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:128
+msgid "Object cache settings"
+msgstr "对象缓存设置"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:264
+msgid "Object cache settings saved."
+msgstr "已保存对象缓存设置。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:223
+msgid "Object cache status refreshed."
+msgstr "已刷新对象缓存状态。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:291
+msgid "Object caching is disabled. Refresh the status to check the current settings."
+msgstr "对象缓存已停用。请刷新状态查看当前设置。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:115
 msgid "Page Cache"
 msgstr "页面缓存"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:376
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:295
 msgid "Page cache settings saved."
 msgstr "已保存页面缓存设置。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:419
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:338
 msgid "Page caching, its storage, or the trusted site origin is unavailable. Reload the page to check the current settings."
 msgstr "页面缓存、缓存存储或受信站点源当前不可用。请刷新页面查看当前设置。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:234
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:154
 msgid "Pages per preload batch"
 msgstr "每批预热页数"
 
-#: plugins/TotalCache/TotalCachePlugin.cs:42
+#: plugins/TotalCache/TotalCachePlugin.cs:53
 msgid "Performance"
 msgstr "性能"
 
-#: plugins/TotalCache/TotalCachePlugin.cs:34 plugins/TotalCache/TotalCachePlugin.cs:43
+#: plugins/TotalCache/TotalCachePlugin.cs:39 plugins/TotalCache/TotalCachePlugin.cs:54
 msgid "Performance dashboard"
 msgstr "性能仪表盘"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:150
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:55
 msgid "Performance navigation"
 msgstr "性能导航"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:260 plugins/TotalCache/wwwroot/admin/total-cache.js:330
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:180 plugins/TotalCache/wwwroot/admin/total-cache.js:249
 msgid "Preload sitemap"
 msgstr "预热站点地图"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:245 plugins/TotalCache/wwwroot/admin/total-cache.js:329 plugins/TotalCache/TotalCachePlugin.cs:31
+#: plugins/TotalCache/plugin.json:6
+msgid "Public page caching, shared object caching and site performance settings."
+msgstr "提供公开页面缓存、共享对象缓存和站点性能设置。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:98 plugins/TotalCache/wwwroot/admin/object-cache.js:142
+msgid "Purge all caches"
+msgstr "清除全部缓存"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:96 plugins/TotalCache/wwwroot/admin/object-cache.js:141
+msgid "Purge object cache"
+msgstr "清除对象缓存"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:165 plugins/TotalCache/wwwroot/admin/total-cache.js:248
 msgid "Purge page cache"
 msgstr "清除页面缓存"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:329
+#: plugins/TotalCache/TotalCachePlugin.cs:35
+msgid "Purge site caches"
+msgstr "清除站点缓存"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:141 plugins/TotalCache/wwwroot/admin/object-cache.js:142 plugins/TotalCache/wwwroot/admin/total-cache.js:248
 msgid "Purging…"
 msgstr "正在清除…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:258
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:178
 msgid "Queue a sitemap discovery job to find pages for the background preload batches."
 msgstr "将站点地图发现任务加入队列，后台按批次预热发现的页面。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:330
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:249
 msgid "Queueing discovery…"
 msgstr "正在提交发现任务…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:188
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:108
 msgid "Redis"
 msgstr "Redis"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:308
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:227
 msgid "Redis requires a connection configured in the deployment."
 msgstr "使用 Redis 需要在部署配置中设置连接。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:263 plugins/TotalCache/wwwroot/admin/total-cache.js:331
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:183 plugins/TotalCache/wwwroot/admin/total-cache.js:250
 msgid "Refresh discovery status"
 msgstr "刷新发现状态"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:331
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:94 plugins/TotalCache/wwwroot/admin/object-cache.js:140
+msgid "Refresh object cache status"
+msgstr "刷新对象缓存状态"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:140 plugins/TotalCache/wwwroot/admin/total-cache.js:250
 msgid "Refreshing…"
 msgstr "正在刷新…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:448
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:364
 msgid "Retry"
 msgstr "重试"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:236 plugins/TotalCache/wwwroot/admin/total-cache.js:328
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:59
+msgid "Reuse data from registered cache groups across requests."
+msgstr "在不同请求之间复用已登记缓存组的数据。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:79 plugins/TotalCache/wwwroot/admin/object-cache.js:139
+msgid "Save object cache settings"
+msgstr "保存对象缓存设置"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:156 plugins/TotalCache/wwwroot/admin/total-cache.js:247
 msgid "Save settings"
 msgstr "保存设置"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:328
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:139 plugins/TotalCache/wwwroot/admin/total-cache.js:247
 msgid "Saving…"
 msgstr "正在保存…"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:137
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:70
+msgid "Selected groups reuse data within a request. Group IDs use owner/name."
+msgstr "所选组仅在同一次请求内复用数据。组 ID 采用 owner/name 格式。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:48
+msgid "Shared cache provider"
+msgstr "共享缓存提供者"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:114
+msgid "Shared cache purging may fail until storage is available."
+msgstr "共享存储恢复前，清除共享缓存可能失败。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:40
 msgid "Sitemap discovery failed after all retry attempts."
 msgstr "站点地图发现任务在用完重试次数后失败。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:136
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:39
 msgid "Sitemap discovery failed and is waiting for a retry."
 msgstr "站点地图发现任务失败，正在等待重试。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:135
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:38
 msgid "Sitemap discovery finished. The job queue handles page warming in separate batches."
 msgstr "站点地图发现任务已完成。页面预热由任务队列分批处理。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:133
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:36
 msgid "Sitemap discovery has been queued."
 msgstr "站点地图发现任务已入队。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:134
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:37
 msgid "Sitemap discovery is running."
 msgstr "正在执行站点地图发现任务。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:233
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:153
 msgid "Sitemap path"
 msgstr "站点地图路径"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:254
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:174
 msgid "Sitemap preloading"
 msgstr "站点地图预热"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:201 plugins/TotalCache/wwwroot/admin/total-cache.js:228
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:121 plugins/TotalCache/wwwroot/admin/total-cache.js:148
 msgid "Storage"
 msgstr "存储方式"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:420
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:339
 msgid "The discovery job is no longer available."
 msgstr "该发现任务已不可用。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:423
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:342
 msgid "The discovery status could not be loaded."
 msgstr "无法读取发现状态。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:173
-msgid "The page cache API is unavailable."
-msgstr "页面缓存 API 尚不可用。"
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:296
+msgid "The object cache could not be purged."
+msgstr "无法清除对象缓存。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:396
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:227
+msgid "The object cache settings could not be loaded."
+msgstr "无法加载对象缓存设置。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:268
+msgid "The object cache settings could not be saved."
+msgstr "无法保存对象缓存设置。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:315
 msgid "The page cache could not be purged."
 msgstr "无法清除页面缓存。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:450
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:366
 msgid "The page cache settings could not be loaded."
 msgstr "无法加载页面缓存设置。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:379
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:298
 msgid "The page cache settings could not be saved."
 msgstr "无法保存页面缓存设置。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:166
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:86
 msgid "The security token is invalid or has expired. Reload the page and try again."
 msgstr "安全令牌无效或已过期。请刷新页面再试。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:175
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:95
 msgid "The security token is missing. Reload the page and try again."
 msgstr "安全令牌缺失。请刷新页面再试。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:411
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:330
 msgid "The server returned an invalid discovery status."
 msgstr "服务器返回的发现状态无效。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:126
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:15
+msgid "The server returned invalid object cache settings."
+msgstr "服务器返回的对象缓存设置无效。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:29
 msgid "The server returned invalid page cache settings."
 msgstr "服务器返回的页面缓存设置无效。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:422
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:294
+msgid "The shared backend could not complete the purge. NetPress loads data from its source when shared storage is unavailable."
+msgstr "共享缓存后端未能完成清除。共享存储不可用时，NetPress 会从原始数据源读取数据。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:293
+msgid "The shared cache could not be fully purged. The page cache was retained. Use Purge page cache on the dashboard to clear it separately."
+msgstr "共享缓存未能全部清除。页面缓存仍保留，可到仪表盘单独清除。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:287
+msgid "The shared object cache for this site was purged."
+msgstr "已清除本站的共享对象缓存。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:295
+msgid "The site caches could not be purged."
+msgstr "无法清除本站缓存。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:341
 msgid "The sitemap discovery job could not be queued."
 msgstr "无法将站点地图发现任务加入队列。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:358
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:93
+msgid "The Total Cache API is unavailable."
+msgstr "Total Cache API 尚不可用。"
+
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:109
+msgid "Unavailable"
+msgstr "不可用"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:277
 msgid "Use up to 64 valid site paths, each no longer than 200 characters. Only an ending /* wildcard is supported."
 msgstr "请输入最多 64 条有效站内路径，每条不超过 200 个字符。通配符只支持末尾的 /*。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:49
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:128
+msgid "View object cache"
+msgstr "查看对象缓存"
+
+#: plugins/TotalCache/wwwroot/admin/shared.js:46
 msgid "You do not have permission or your session has expired."
 msgstr "权限不足，或登录会话已过期。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:242
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:87
+msgid "You do not have permission to change object cache settings."
+msgstr "你没有权限更改对象缓存设置。"
+
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:162
 msgid "You do not have permission to change page cache settings."
 msgstr "你没有权限更改页面缓存设置。"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:296 plugins/TotalCache/wwwroot/admin/total-cache.js:300
+#: plugins/TotalCache/wwwroot/admin/total-cache.js:215 plugins/TotalCache/wwwroot/admin/total-cache.js:219
 msgid "{0} (unavailable)"
 msgstr "{0}（不可用）"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:55
+#: plugins/TotalCache/wwwroot/admin/shared.js:52
 msgid "{0} second"
 msgstr "{0} 秒"
 
-#: plugins/TotalCache/wwwroot/admin/total-cache.js:55
+#: plugins/TotalCache/wwwroot/admin/shared.js:52
 msgid "{0} seconds"
 msgstr "{0} 秒"

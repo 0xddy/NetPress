@@ -90,6 +90,10 @@ services.AddHybridCache(options =&gt;
 <h3>按 TTL 过期</h3>
 <p>共享组的默认方式。读取直接访问缓存后端，适用于 RSS、外部 API 响应等允许短暂陈旧的数据。写入覆盖当前键，删除后同键可重新回填。与写入或删除重叠的加载结果按 TTL 过期，需要在业务提交后立即淘汰旧值的组可选择数据版本。</p>
 
+<h3 id="site-management">站点管理与清理</h3>
+<p><code>ISharedObjectCacheControl</code> 提供已选后端名称与站点级失效。每个共享条目的键都包含读取开始时取得的站点版本与组版本。清本站只更新一个后端版本键，位于其它节点的组同时失效。清单组只更新其组版本。正在回源的旧请求仍写入旧键，条目由原 TTL 回收。</p>
+<p>扩展可通过 DI 枚举 <code>IObjectCacheGroup</code> 的稳定标识与作用域，并通过 <code>ISharedObjectCachePolicy</code> 为共享组提供期限和分区。宿主取各策略与条目的最短期限，组合分区以隔离设置变更。期限不大于零时使用请求内缓存。Total Cache 用请求组复用本作用域的设置快照，从主库读取一次，使新请求能观察另一节点保存的设置。权限、配置表单及后端连通性提示由管理插件处理。</p>
+
 <h3>按数据版本失效</h3>
 <p>组从业务登记的数据源取得已提交版本。缓存层在读取和回填时使用同一次取得的版本。预计算后的 <code>SetAsync</code> 须带上计算该值时的 <code>sourceVersion</code>。业务提交新版后开始的读会取得新版本，较早开始的加载仍写入旧版本的键。</p>
 <p>首个试点可复用 <code>DatabaseCacheRevision.ForPublicPages</code> 的事务计数。计数与其跟踪的业务写入一起提交或回滚。使用这个版本源的组承担主库读取成本。<a href="https://github.com/dotnet/extensions/blob/v10.11.0/src/Libraries/Microsoft.Extensions.Caching.Hybrid/Internal/DefaultHybridCache.StampedeStateT.cs">HybridCache 回填实现</a></p>

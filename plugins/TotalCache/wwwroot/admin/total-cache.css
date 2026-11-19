@@ -90,3 +90,38 @@
     align-self: flex-start;
   }
 }
+
+.total-cache-object-actions > [aria-live] {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.total-cache-object-form > [aria-live]:not(:empty) {
+  margin-top: var(--npa-sp-3);
+}
+
+.total-cache-object-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--npa-sp-1) var(--npa-sp-3);
+}
+
+.total-cache-object-group code,
+#total-cache-object-provider {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1050px) {
+  .total-cache-panels--dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .total-cache-panels--dashboard .total-cache-preload-panel {
+    grid-column: 1 / -1;
+  }
+
+  .total-cache-panels--dashboard .total-cache-summary__row {
+    grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr);
+  }
+}

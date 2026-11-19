@@ -1,111 +1,14 @@
-import { ApiError, apiFetch, createLocalizer, pluginApi } from "@netpress/editor-sdk";
+import { ApiError, apiFetch, pluginApi } from "@netpress/editor-sdk";
+import { objectCachePanel } from "./object-cache.js";
+import {
+  button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minLifetime,
+  node, numberField, objectCacheUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
+} from "./shared.js";
 
-const localizer = createLocalizer("netpress.total-cache");
-const t = (message, ...args) => localizer.sprintf(localizer.__(message), ...args);
-const dashboardUrl = "/admin/total-cache";
-const settingsUrl = `${dashboardUrl}/settings`;
-const minLifetime = 1;
-const maxLifetime = 86400;
 const maxExclusionCount = 64;
 const maxExclusionLength = 200;
 const maxSitemapLength = 1024;
 const maxBatchSize = 50;
-
-function node(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
-function tab(url, label, activeUrl) {
-  const link = node("a", "np-tabs__item", label);
-  link.href = url;
-  link.dataset.enhanceNav = "false";
-  if (url === activeUrl) link.setAttribute("aria-current", "page");
-  return link;
-}
-
-function button(label, primary = false, type = "button") {
-  const control = node("button", primary ? "np-btn np-btn--primary" : "np-btn", label);
-  control.type = type;
-  return control;
-}
-
-function feedback(host, message, tone, detail, action) {
-  const alert = node("div", `np-inline-alert np-inline-alert--${tone}`);
-  if (tone === "danger") alert.setAttribute("role", "alert");
-  const content = node("div", "total-cache-feedback");
-  content.append(node("div", "", message));
-  if (detail) content.append(node("div", "np-help", detail));
-  if (action) content.append(action);
-  alert.append(content);
-  host.replaceChildren(alert);
-}
-
-function failure(host, message, error, action, explanation) {
-  const denied = error.status === 401 || error.status === 403;
-  const detail = explanation ?? (denied
-    ? t("You do not have permission or your session has expired.")
-    : error.status === 0 ? error.message : undefined);
-  feedback(host, message, "danger", detail, action);
-}
-
-function duration(value, format) {
-  return value === 1 ? t("{0} second", format.format(value)) : t("{0} seconds", format.format(value));
-}
-
-function settingsRow(label, control, description, labelled = control) {
-  const row = node("div", "np-settings__row");
-  const caption = node("label", "np-settings__label", label);
-  caption.htmlFor = labelled.id;
-  const body = node("div", "np-settings__control");
-  body.append(control);
-  if (description) {
-    description.id = `${labelled.id}-help`;
-    labelled.setAttribute("aria-describedby", description.id);
-    body.append(description);
-  }
-  row.append(caption, body);
-  return row;
-}
-
-function summaryRow(label, value) {
-  const row = node("div", "total-cache-summary__row");
-  row.append(node("dt", "", label), value);
-  return row;
-}
-
-function field(tag, name, id, className) {
-  const control = node(tag, className);
-  control.id = `total-cache-${id}`;
-  control.name = name;
-  return control;
-}
-
-function switchRow(label, control, description) {
-  control.type = "checkbox";
-  control.setAttribute("role", "switch");
-  const wrap = node("label", "np-switch");
-  const track = node("span", "np-switch__track");
-  track.setAttribute("aria-hidden", "true");
-  wrap.append(control, track);
-  return settingsRow(label, wrap, description, control);
-}
-
-function numberField(name, id, min, max) {
-  const control = field("input", name, id, "np-input total-cache-number");
-  control.type = "number";
-  control.min = String(min);
-  control.max = String(max);
-  control.step = "1";
-  control.required = true;
-  return control;
-}
-
-function inRange(value, min, max) {
-  return Number.isInteger(value) && value >= min && value <= max;
-}
 
 function isSitePath(path) {
   return path.startsWith("/") && !path.includes("//") && !/[?#\\%*]|\p{Cc}/u.test(path) &&
@@ -143,6 +46,8 @@ export default function mount(el, ctx) {
   const { signal } = controller;
   const activeUrl = new URL(ctx.page.url, location.href).pathname.replace(/\/$/, "");
   const isSettings = activeUrl === settingsUrl;
+  const isObjectCache = activeUrl === objectCacheUrl;
+  const isDashboard = activeUrl === dashboardUrl;
   const api = pluginApi(ctx, ctx.page);
   const numberFormat = new Intl.NumberFormat(ctx.locale);
   const host = node("div", "total-cache-admin");
@@ -150,13 +55,28 @@ export default function mount(el, ctx) {
   navigation.setAttribute("aria-label", t("Performance navigation"));
   const dashboardTab = tab(dashboardUrl, t("Dashboard"), activeUrl);
   const settingsTab = tab(settingsUrl, t("General settings"), activeUrl);
-  navigation.append(dashboardTab);
+  const objectTab = tab(objectCacheUrl, t("Object Cache"), activeUrl);
+  navigation.append(dashboardTab, objectTab);
   const loadStatus = node("div");
   loadStatus.setAttribute("aria-live", "polite");
-  const content = node("div");
-  host.append(navigation, loadStatus, content);
+  const pagePanel = node("div");
+  pagePanel.append(loadStatus);
+  const preloadPanel = node("div", "total-cache-preload-panel");
+  preloadPanel.hidden = true;
+  const content = node("div", isDashboard ? "total-cache-panels total-cache-panels--dashboard" : "total-cache-panels");
+  host.append(navigation, content);
   el.append(host);
   let loading = false;
+  const settingsAccess = { page: false, object: false };
+
+  function setSettingsAccess(panel, canConfigure) {
+    settingsAccess[panel] = canConfigure;
+    if (settingsAccess.page || settingsAccess.object) {
+      if (!settingsTab.parentNode) navigation.insertBefore(settingsTab, objectTab);
+    } else {
+      settingsTab.remove();
+    }
+  }
 
   async function fetchMutation(input, options) {
     const response = await fetch(input, options);
@@ -170,7 +90,7 @@ export default function mount(el, ctx) {
   }
 
   function request(path, method = "GET", body) {
-    if (!api) throw new ApiError(t("The page cache API is unavailable."), 0);
+    if (!api) throw new ApiError(t("The Total Cache API is unavailable."), 0);
     if (method !== "GET" && (!ctx.csrf?.header || !ctx.csrf.token)) {
       throw new ApiError(t("The security token is missing. Reload the page and try again."), 0);
     }
@@ -267,17 +187,16 @@ export default function mount(el, ctx) {
     preloadStatus.setAttribute("aria-live", "polite");
     preloadFooter.append(preload, refresh, preloadStatus);
     preloadCard.append(preloadHead, preloadBody, preloadFooter);
-    content.className = "total-cache-panels";
-    content.replaceChildren(card, preloadCard);
+    pagePanel.replaceChildren(card);
+    preloadPanel.replaceChildren(preloadCard);
 
     function syncAccess() {
-      if (settings.canConfigure) navigation.append(settingsTab);
-      else settingsTab.remove();
+      setSettingsAccess("page", settings.canConfigure);
       form.hidden = !settings.canConfigure;
       permission.hidden = settings.canConfigure;
       summary.hidden = isSettings && settings.canConfigure;
       footer.hidden = !settings.canPurge;
-      preloadCard.hidden = !settings.canConfigure;
+      preloadPanel.hidden = !settings.canConfigure;
     }
 
     function preloadBlockReason() {
@@ -439,10 +358,7 @@ export default function mount(el, ctx) {
     feedback(loadStatus, t("Loading page cache settings…"), "info");
     try {
       const settings = assertSettings(await request("/settings"));
-      if (!signal.aborted) {
-        render(settings);
-        loadStatus.replaceChildren();
-      }
+      if (!signal.aborted) render(settings);
     } catch (error) {
       if (!signal.aborted) {
         const retry = button(t("Retry"));
@@ -454,7 +370,19 @@ export default function mount(el, ctx) {
     }
   }
 
-  void load();
+  if (!isObjectCache) content.append(pagePanel);
+  content.append(objectCachePanel({
+    request,
+    signal,
+    numberFormat,
+    isSettings,
+    isObjectCache,
+    onAccess: (canConfigure) => setSettingsAccess("object", canConfigure),
+  }));
+  if (!isObjectCache) {
+    content.append(preloadPanel);
+    void load();
+  }
   return () => {
     controller.abort();
     host.remove();

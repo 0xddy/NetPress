@@ -125,4 +125,7 @@ internal sealed record PreloadJobView(long Id, string Status);
 [JsonSerializable(typeof(PageCacheEdit))]
 [JsonSerializable(typeof(PageCacheView))]
 [JsonSerializable(typeof(PreloadJobView))]
+[JsonSerializable(typeof(ObjectCacheConfiguration))]
+[JsonSerializable(typeof(ObjectCacheEdit))]
+[JsonSerializable(typeof(ObjectCacheView))]
 internal sealed partial class TotalCacheJson : JsonSerializerContext;

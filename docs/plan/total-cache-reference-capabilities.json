@@ -1711,7 +1711,7 @@
       "config": [
         "objectcache.*"
       ],
-      "acceptance": "复用 IObjectCache，验收按键/标签读写、全局及非持久组、后台绕过、临时对象回退与清理正确性",
+      "acceptance": "复用 IGroupedObjectCache，验收站点共享与非持久组、作用域与 TTL、管理状态、单独清对象及全清、双节点命中与故障回源。跨站全局组随网络作用域实现。",
       "sources": [
         "inc/options/objectcache.php",
         "ObjectCache_Plugin.php",
@@ -1746,7 +1746,7 @@
             "scope": "恢复默认界面采集条件"
           }
         ],
-        "note": "后端命中和全局或非持久组行为按适配验收核对。"
+        "note": "2026-11-19 在独立站实测两处只清对象入口及两处清全部入口。Disk 上的跨请求对象和已热页面分别核对清理范围，数据库 transient 保留。引擎选择、条件表单及 NetPress 对应设置见 total-cache-reference.html#object-management。"
       }
     },
     {
