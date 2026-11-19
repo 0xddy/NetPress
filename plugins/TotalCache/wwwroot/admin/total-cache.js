@@ -78,23 +78,20 @@ export default function mount(el, ctx) {
     }
   }
 
-  async function fetchMutation(input, options) {
-    const response = await fetch(input, options);
-    if (response.status === 403) {
-      const problem = await response.clone().json().catch(() => null);
-      if (problem?.code === "Comment.MissingOrInvalidAntiForgeryToken") {
-        throw new ApiError(t("The security token is invalid or has expired. Reload the page and try again."), 0);
-      }
-    }
-    return response;
-  }
-
-  function request(path, method = "GET", body) {
+  async function request(path, method = "GET", body) {
     if (!api) throw new ApiError(t("The Total Cache API is unavailable."), 0);
     if (method !== "GET" && (!ctx.csrf?.header || !ctx.csrf.token)) {
       throw new ApiError(t("The security token is missing. Reload the page and try again."), 0);
     }
-    return apiFetch(ctx, api + path, { method, body, signal, fetcher: method === "GET" ? undefined : fetchMutation });
+    try {
+      return await apiFetch(ctx, api + path, { method, body, signal });
+    } catch (error) {
+      if (method !== "GET" && error instanceof ApiError && error.status === 403 &&
+          error.code === "Comment.MissingOrInvalidAntiForgeryToken") {
+        throw new ApiError(t("The security token is invalid or has expired. Reload the page and try again."), 0);
+      }
+      throw error;
+    }
   }
 
   function render(initial) {

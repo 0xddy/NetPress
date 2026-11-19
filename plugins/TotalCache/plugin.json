@@ -6,7 +6,7 @@
   "description": "Public page caching, shared object caching and site performance settings.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.777" },
+  "requires": { "netpress": ">=1.0.0-preview.0.790" },
   "assembly": "NetPress.Plugins.TotalCache.dll",
   "category": "tools"
 }

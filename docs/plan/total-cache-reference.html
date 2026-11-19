@@ -80,11 +80,21 @@
     <tr><th scope="row">启用与查看状态</th><td>原版初始关闭，默认引擎为 Disk。NetPress 从部署选择具名后端，首次使用继承已有的显式选择。性能仪表盘和对象设置分别显示开关及当前节点的后端连接状态。连接凭据由部署提供。</td></tr>
     <tr><th scope="row">对象期限与非持久组</th><td>原版默认期限为 180 秒，默认非持久组为 <code>counts</code> 和 <code>plugins</code>。NetPress 的 180 秒是共享上限，各组可使用更短期限。按实际登记的 <code>所有者/组名</code> 选择非持久组，组内对象仅在当前请求或任务内复用。</td></tr>
     <tr><th scope="row">只清对象、清全部</th><td>NetPress 仪表盘和对象页提供两种操作，沿用站点清理权限。清对象切换本站的共享对象版本。清全部还会清页面。已启用但后端不可用时，前台对象读取回源，管理端报告清理失败并允许重试。</td></tr>
-    <tr><th scope="row">平台与后续范围</th><td>原版的 Disk 风险确认、GC、PHP drop-in 与数据库 transient 对应其 PHP 存储实现。NetPress 的组边界由 SDK 登记，跨站全局组属于后续网络作用域。原版的 WP-CLI 磁盘开关、WP-Cron 定时清对象及其它持久后端已登记，本批提供手工清理与宿主已选的共享后端。</td></tr>
+    <tr><th scope="row">平台与后续范围</th><td>原版的 Disk 风险确认、GC、PHP drop-in 与数据库 transient 对应其 PHP 存储实现。NetPress 的组边界由 SDK 登记，跨站全局组属于后续网络作用域。WP-CLI 磁盘开关及其它持久后端保留在功能台账中。定时清理的对照见下节。</td></tr>
   </tbody>
 </table></div>
 <p>冻结提交 <code>e0e6f1ed</code> 的 <code>1.0.0-preview.0.779</code> 安装包经真实 PostgreSQL 和 Redis 双节点验证。节点 A 填充对象后，B 首读的加载次数为 0。单清对象保留热页面，B 两次读取的加载次数为 1、0。全清使两类缓存失效，独立站点保留原值。中断两个运行中节点的 Redis 连接时，两者均回源成功，清理返回 503。恢复后清理返回 204，B 再次首次命中。浏览器在中英文站点及 390 和 1440 像素宽度通过设置和清理核对。<a href="context-handoff.md">完整验收与证据目录</a></p>
 <p>原版勘察对照 <code>inc/options/objectcache.php</code>、<code>ObjectCache_Plugin_Admin.php</code> 和 <code>Generic_AdminActions_Flush.php</code>。逐步结果与截图保存在本批独立证据目录的 <code>reference/</code>。<a href="../design/21-object-cache.html#site-management">宿主分组与站点级失效</a></p>
+<h2 id="object-scheduled-purge">定时清理对象缓存</h2>
+<p>在独立的 WordPress 7.1.3 参考站逐项操作 W3 Total Cache 2.11.0，将后台保存结果与实际的 <code>w3tc_objectcache_purge_wpcron</code> 事件比对。一次自然到期由普通匿名访问触发，磁盘共享对象由命中变为未命中，数据库 transient 保留，下一次每小时事件比本次晚 3600 秒。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/inc/options/objectcache.php#L195-L275">原版字段</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/ObjectCache_Plugin_Admin.php#L43-L67">原版排期</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">后台操作</th><th scope="col">参考站结果与 NetPress 行为</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">启用和保存</th><td>默认关闭，预设 00:00、每天。启用后可选时间和间隔，保存后登记首轮。关闭定时清理会取消待办并保留选值。关闭对象缓存也会取消待办，重开时恢复原定时偏好。</td></tr>
+    <tr><th scope="row">时刻和间隔</th><td>按站点时区提供 00:00 至 23:30 的 48 个时刻。首轮取当天所选时刻，已到或已过则将该 UTC 时刻顺延 24 小时。后续间隔为 1、12、24 或 168 小时。改变时刻或间隔会替换排期，重复保存或单改站点时区会保留现有 UTC 事件。</td></tr>
+    <tr><th scope="row">NetPress 执行</th><td>插件使用现有 Jobs 队列、延迟作业、唯一键和失败重试。当前轮先登记下一轮。两个节点同时处理或重复投递时，宿主合并已完成的对象失效。已预热的页面继续从页面缓存读取。后台显示站点时区与下次执行时间。</td></tr>
+  </tbody>
+</table></div>
 </article></main>
 </body>
 </html>

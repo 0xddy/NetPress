@@ -64,6 +64,7 @@ public sealed class TotalCachePlugin : Plugin
         shell.Admin.Menu.AddChild(Id, Id + ":objects", "Object Cache", AdminPath + "/object-cache", order: 20, capability: [Manage, Purge]);
         shell.Api.Map("v1", TotalCacheApi.Map);
         SitemapPreload.Register(shell.Jobs);
+        shell.Jobs.Add<ObjectCachePurgeJob, ObjectPurgeOccurrence>(ObjectCachePurgeJob.Type);
         shell.Hooks.On(RequestHooks.Resolved, static (resolved, context) =>
         {
             var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext;

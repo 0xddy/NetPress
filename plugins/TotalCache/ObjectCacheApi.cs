@@ -34,14 +34,14 @@ internal static class ObjectCacheApi
             return Results.BadRequest();
         }
         if (edit?.Enabled is not { } enabled || edit.LifetimeSeconds is < 1 or > 86400
-            || edit.NonPersistentGroups?.Any(static id => !IsGroupId(id)) == true)
+            || edit.PurgeSchedule?.IsValid() == false || edit.NonPersistentGroups?.Any(static id => !IsGroupId(id)) == true)
         {
             return Results.BadRequest();
         }
         if (enabled && settings.Provider is null)
             return Results.Conflict();
         var excluded = edit.NonPersistentGroups?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        var config = await settings.SaveAsync(enabled, edit.LifetimeSeconds, excluded, http.RequestAborted);
+        var config = await settings.SaveAsync(enabled, edit.LifetimeSeconds, excluded, edit.PurgeSchedule, http.RequestAborted);
         return await ViewAsync(http, settings, capabilities, config);
     }
 
@@ -63,7 +63,8 @@ internal static class ObjectCacheApi
             return CapabilityEndpointExtensions.Forbidden([]);
         configuration ??= await settings.ReadAsync(token);
         return Results.Json(new ObjectCacheView(configuration.Enabled, configuration.LifetimeSeconds, configuration.NonPersistentGroups,
-            settings.GroupIds(), settings.Provider, await settings.BackendStatusAsync(token), canConfigure, canPurge),
+            settings.GroupIds(), settings.Provider, await settings.BackendStatusAsync(token), canConfigure, canPurge,
+            configuration.PurgeSchedule, settings.TimeZone, await settings.NextPurgeAtAsync(configuration, token)),
             TotalCacheJson.Default.ObjectCacheView);
     }
 

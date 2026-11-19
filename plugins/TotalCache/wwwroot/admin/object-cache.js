@@ -5,16 +5,113 @@ import {
 } from "./shared.js";
 
 const backendStatuses = ["available", "unavailable", "unconfigured"];
+const purgeTimes = Array.from({ length: 48 }, (_, index) => {
+  const hour = String(Math.floor(index / 2)).padStart(2, "0");
+  return `${hour}:${index % 2 === 0 ? "00" : "30"}`;
+});
+const purgeIntervals = new Map([
+  ["hourly", t("Hourly")],
+  ["twicedaily", t("Twice daily")],
+  ["daily", t("Daily")],
+  ["weekly", t("Weekly")],
+]);
 
 function assertSettings(settings) {
+  const schedule = settings?.purgeSchedule;
   if (!settings || typeof settings.enabled !== "boolean" || typeof settings.canConfigure !== "boolean" ||
       typeof settings.canPurge !== "boolean" || !inRange(settings.lifetimeSeconds, minLifetime, maxLifetime) ||
       !Array.isArray(settings.groups) || !settings.groups.every((id) => typeof id === "string") ||
       !Array.isArray(settings.nonPersistentGroups) || !settings.nonPersistentGroups.every((id) => typeof id === "string") ||
-      (settings.provider !== null && typeof settings.provider !== "string") || !backendStatuses.includes(settings.backendStatus)) {
+      (settings.provider !== null && typeof settings.provider !== "string") || !backendStatuses.includes(settings.backendStatus) ||
+      typeof schedule?.enabled !== "boolean" || !purgeTimes.includes(schedule.time) || !purgeIntervals.has(schedule.interval) ||
+      typeof settings.timeZone !== "string" || !settings.timeZone ||
+      (settings.nextPurgeAt !== null &&
+        (typeof settings.nextPurgeAt !== "string" || !Number.isFinite(Date.parse(settings.nextPurgeAt))))) {
     throw new ApiError(t("The server returned invalid object cache settings."), 0);
   }
   return settings;
+}
+
+function scheduledTime(utc, timeZone, locale) {
+  const time = node("time");
+  time.dateTime = utc;
+  const format = { dateStyle: "medium", timeStyle: "short", timeZone };
+  const date = new Date(utc);
+  try {
+    time.textContent = new Intl.DateTimeFormat(locale, format).format(date);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    time.textContent = t("{0} UTC", new Intl.DateTimeFormat(locale, { ...format, timeZone: "UTC" }).format(date));
+  }
+  return time;
+}
+
+function purgeScheduleEditor(locale) {
+  const enabled = field("input", "scheduledPurgeEnabled", "object-schedule-enabled");
+  const time = field("select", "scheduledPurgeTime", "object-schedule-time", "np-select");
+  const interval = field("select", "scheduledPurgeInterval", "object-schedule-interval", "np-select");
+  for (const value of purgeTimes) {
+    const option = node("option", "", value);
+    option.value = value;
+    time.append(option);
+  }
+  for (const [value, label] of purgeIntervals) {
+    const option = node("option", "", label);
+    option.value = value;
+    interval.append(option);
+  }
+
+  const enabledText = node("dd");
+  const timeText = node("dd");
+  const intervalText = node("dd");
+  const scheduleRows = [
+    summaryRow(t("Scheduled purging"), enabledText),
+    summaryRow(t("First purge time"), timeText),
+    summaryRow(t("Purge interval"), intervalText),
+  ];
+  const zone = node("dd");
+  zone.id = "total-cache-object-time-zone";
+  const nextRun = node("dd");
+  nextRun.id = "total-cache-object-next-purge";
+  nextRun.setAttribute("aria-live", "polite");
+  const summary = [
+    ...scheduleRows,
+    summaryRow(t("Site time zone"), zone),
+    summaryRow(t("Next scheduled purge"), nextRun),
+  ];
+  const fields = [
+    switchRow(t("Enable scheduled purging"), enabled, node("p", "np-help",
+      t("Scheduled purges use the site time zone and run only while object caching is enabled."))),
+    settingsRow(t("First purge time"), time),
+    settingsRow(t("Purge interval"), interval),
+  ];
+
+  function readDraft() {
+    return { enabled: enabled.checked, time: time.value, interval: interval.value };
+  }
+
+  function apply(settings, previous) {
+    const saved = settings.purgeSchedule;
+    const draft = readDraft();
+    enabled.checked = previous && draft.enabled !== previous.enabled ? draft.enabled : saved.enabled;
+    time.value = previous && draft.time !== previous.time ? draft.time : saved.time;
+    interval.value = previous && draft.interval !== previous.interval ? draft.interval : saved.interval;
+    enabledText.textContent = saved.enabled ? (settings.enabled ? t("Enabled") : t("Paused")) : t("Disabled");
+    timeText.textContent = saved.time;
+    intervalText.textContent = purgeIntervals.get(saved.interval);
+    zone.textContent = settings.timeZone;
+    nextRun.replaceChildren(settings.nextPurgeAt === null
+      ? t("No purge scheduled")
+      : scheduledTime(settings.nextPurgeAt, settings.timeZone, locale));
+  }
+
+  function sync(objectEnabled, canConfigure) {
+    enabled.disabled = !objectEnabled;
+    time.disabled = interval.disabled = !objectEnabled || !enabled.checked;
+    for (const row of scheduleRows) row.hidden = canConfigure;
+  }
+
+  return { enabled, fields, summary, readDraft, apply, sync };
 }
 
 export function objectCachePanel({ request, signal, numberFormat, isSettings, isObjectCache, onAccess }) {
@@ -61,7 +158,8 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
   const lifetimeHelp = t("Enter a whole number from 1 to 86,400 seconds.");
   const groups = node("div", "total-cache-object-groups");
   groups.id = "total-cache-object-groups";
-  if (isObjectCache) {
+  const schedule = isObjectCache ? purgeScheduleEditor(numberFormat.resolvedOptions().locale) : null;
+  if (schedule) {
     const groupsRow = node("div", "np-settings__row");
     const groupCaption = node("div", "np-settings__label", t("Non-persistent groups"));
     groupCaption.id = "total-cache-object-groups-label";
@@ -74,7 +172,9 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
     groups.setAttribute("aria-describedby", groupHelp.id);
     groupBody.append(groups, groupHelp);
     groupsRow.append(groupCaption, groupBody);
-    fields.append(settingsRow(t("Maximum shared lifetime (seconds)"), lifetime, node("p", "np-help", lifetimeHelp)), groupsRow);
+    fields.append(settingsRow(t("Maximum shared lifetime (seconds)"), lifetime, node("p", "np-help", lifetimeHelp)),
+      groupsRow, ...schedule.fields);
+    summary.append(...schedule.summary);
   }
   const save = button(t("Save object cache settings"), true, "submit");
   save.id = "total-cache-object-save";
@@ -129,6 +229,7 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
     refresh.disabled = busy;
     fields.disabled = pending === "save";
     enabled.disabled = needsProvider;
+    schedule?.sync(enabled.checked, canConfigure);
     save.disabled = busy || (isSettings && needsProvider);
     purge.hidden = purgeAll.hidden = isSettings || !canPurge;
     purge.disabled = busy || !settings?.enabled;
@@ -187,11 +288,13 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
     const groupsChanged = settings && (checked.length !== settings.nonPersistentGroups.length ||
       !checked.every((id) => settings.nonPersistentGroups.includes(id)));
     const draftGroups = preserveDraft && groupsChanged ? checked : next.nonPersistentGroups;
+    const previousSchedule = preserveDraft ? settings?.purgeSchedule : undefined;
     settings = next;
     enabled.checked = draftEnabled;
-    if (isObjectCache) {
+    if (schedule) {
       lifetime.value = draftLifetime;
       renderGroups(draftGroups);
+      schedule.apply(next, previousSchedule);
     }
     enabledState.className = settings.enabled ? "np-badge np-badge--success" : "np-badge";
     enabledState.textContent = settings.enabled ? t("Enabled") : t("Disabled");
@@ -233,13 +336,19 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
     }
   }
 
+  if (schedule) {
+    const syncSchedule = () => schedule.sync(enabled.checked, settings.canConfigure);
+    enabled.addEventListener("change", syncSchedule, { signal });
+    schedule.enabled.addEventListener("change", syncSchedule, { signal });
+  }
+
   if (hasEditor) {
     lifetime.addEventListener("input", () => lifetime.removeAttribute("aria-invalid"), { signal });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (pending || !settings?.canConfigure) return;
       const draft = { enabled: enabled.checked };
-      if (isObjectCache) {
+      if (schedule) {
         const seconds = lifetime.valueAsNumber;
         if (!inRange(seconds, minLifetime, maxLifetime)) {
           lifetime.setAttribute("aria-invalid", "true");
@@ -249,6 +358,7 @@ export function objectCachePanel({ request, signal, numberFormat, isSettings, is
         }
         draft.lifetimeSeconds = seconds;
         draft.nonPersistentGroups = selectedGroups();
+        draft.purgeSchedule = schedule.readDraft();
       }
       if (draft.enabled && !settings.provider) {
         feedback(saveStatus, unconfigured, "danger");
