@@ -156,11 +156,23 @@ public sealed record UserQuery
     /// <summary>登录名、显示名或邮箱包含。</summary>
     public string? Search { get; init; }
 
+    /// <summary>仅按显示名搜索，不匹配登录名或邮箱；用于作者等公开资料选择。</summary>
+    public string? DisplayNameSearch { get; init; }
+
+    /// <summary>按公开展示名或作者短名搜索；不匹配邮箱，筛选先于分页与计数。</summary>
+    public string? PublicNameSearch { get; init; }
+
     /// <summary>只要有这个角色的。</summary>
     public string? Role { get; init; }
 
+    /// <summary>属于任一指定角色的账户；空时不限，可与 <see cref="Role"/> 组合限制。</summary>
+    public IReadOnlyList<string> Roles { get; init; } = [];
+
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];
+
+    /// <summary>排除这些账户，筛选先于总数统计与分页。</summary>
+    public IReadOnlyList<long> ExcludeIds { get; init; } = [];
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
@@ -359,6 +371,13 @@ public interface IUserDirectory
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>令牌；用户不存在为 <see langword="null"/>。</returns>
     Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>不消费令牌地确认当前用户的重置入口仍有效。实际改密码时会再次验证。</summary>
+    /// <param name="id">用户 ID。</param>
+    /// <param name="token">密码重置令牌。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>令牌可用于重置时为 <see langword="true"/>。</returns>
+    Task<bool> VerifyPasswordResetTokenAsync(long id, string token, CancellationToken cancellationToken = default);
 
     /// <summary>用「找回密码」的令牌改密码：令牌不对或过期算拒绝（信息里说明），改成后安全戳更新、所有会话失效。</summary>
     /// <param name="id">用户 ID。</param>

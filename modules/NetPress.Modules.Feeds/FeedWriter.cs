@@ -15,14 +15,21 @@ internal sealed record FeedChannel(string Title, string Link, string SelfLink, s
 
 /// <summary>一条内容。</summary>
 /// <param name="Title">标题。</param>
-/// <param name="Link">绝对地址（同时作 GUID）。</param>
+/// <param name="Link">绝对地址，未提供稳定标识时用作条目标识。</param>
 /// <param name="Published">发布时间。</param>
 /// <param name="Updated">更新时间。</param>
 /// <param name="Author">作者名；没有为 <see langword="null"/>。</param>
 /// <param name="Categories">术语名。</param>
 /// <param name="Summary">摘要（纯文本）；没有为 <see langword="null"/>。</param>
 /// <param name="ContentHtml">全文 HTML；没有为 <see langword="null"/>。</param>
-internal sealed record FeedItem(string Title, string Link, DateTimeOffset Published, DateTimeOffset Updated, string? Author, IReadOnlyList<string> Categories, string? Summary, string? ContentHtml);
+internal sealed record FeedItem(string Title, string Link, DateTimeOffset Published, DateTimeOffset Updated, string? Author, IReadOnlyList<string> Categories, string? Summary, string? ContentHtml)
+{
+    internal bool SummaryIsHtml { get; init; }
+    internal string? StableId { get; init; }
+    internal FeedReply? ReplyTo { get; init; }
+}
+
+internal sealed record FeedReply(string Id, string Link);
 
 /// <summary>把 feed 写成 RSS 2.0 或 Atom 1.0。</summary>
 internal static class FeedWriter
@@ -30,6 +37,7 @@ internal static class FeedWriter
     private const string AtomNamespace = "http://www.w3.org/2005/Atom";
     private const string ContentNamespace = "http://purl.org/rss/1.0/modules/content/";
     private const string DcNamespace = "http://purl.org/dc/elements/1.1/";
+    private const string ThreadNamespace = "http://purl.org/syndication/thread/1.0";
     private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
     /// <summary>RSS 2.0（带 atom:link self、dc:creator、content:encoded）。</summary>
@@ -63,9 +71,10 @@ internal static class FeedWriter
                 xml.WriteStartElement("item");
                 xml.WriteElementString("title", item.Title);
                 xml.WriteElementString("link", item.Link);
+                var stableId = item.StableId is { Length: > 0 } id ? id : null;
                 xml.WriteStartElement("guid");
-                xml.WriteAttributeString("isPermaLink", "true");
-                xml.WriteString(item.Link);
+                xml.WriteAttributeString("isPermaLink", stableId is null ? "true" : "false");
+                xml.WriteString(stableId ?? item.Link);
                 xml.WriteEndElement();
                 xml.WriteElementString("pubDate", Rfc1123(item.Published));
                 if (item.Author is not null)
@@ -123,9 +132,18 @@ internal static class FeedWriter
             foreach (var item in channel.Items)
             {
                 xml.WriteStartElement("entry", AtomNamespace);
-                xml.WriteElementString("id", AtomNamespace, item.Link);
+                xml.WriteElementString("id", AtomNamespace, item.StableId ?? item.Link);
                 xml.WriteElementString("title", AtomNamespace, item.Title);
                 Link(xml, "alternate", item.Link, "text/html");
+                if (item.ReplyTo is { } reply)
+                {
+                    xml.WriteStartElement("thr", "in-reply-to", ThreadNamespace);
+                    xml.WriteAttributeString("ref", reply.Id);
+                    xml.WriteAttributeString("href", reply.Link);
+                    xml.WriteAttributeString("type", "text/html");
+                    xml.WriteEndElement();
+                }
+
                 xml.WriteElementString("published", AtomNamespace, Rfc3339(item.Published));
                 xml.WriteElementString("updated", AtomNamespace, Rfc3339(item.Updated));
                 if (item.Author is not null)
@@ -144,7 +162,11 @@ internal static class FeedWriter
 
                 if (item.Summary is not null)
                 {
-                    xml.WriteElementString("summary", AtomNamespace, item.Summary);
+                    xml.WriteStartElement("summary", AtomNamespace);
+                    if (item.SummaryIsHtml)
+                        xml.WriteAttributeString("type", "html");
+                    xml.WriteString(item.Summary);
+                    xml.WriteEndElement();
                 }
 
                 if (item.ContentHtml is not null)

@@ -11,6 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- WXR 与历史区块树共用字段声明的内部存储格式。 -->
+    <InternalsVisibleTo Include="NetPress.Transfer" />
+    <!-- 区块渲染与 WordPress 导入共用同步样板的属性映射。 -->
+    <InternalsVisibleTo Include="NetPress.Blocks" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NuGet.Versioning" />
   </ItemGroup>
@@ -22,6 +26,8 @@
 
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NetPressPackAnalyzers</TargetsForTfmSpecificContentInPackage>
+    <!-- 跳过构建时只解析生成器的输出路径。 -->
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
 
   <Target Name="NetPressPackAnalyzers" DependsOnTargets="ResolveProjectReferences">

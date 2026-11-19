@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Routing;
@@ -62,12 +63,16 @@ public sealed class CoreBlockRendererTests
         Assert.Contains("<h2>标题 <em>强调</em></h2>", html, StringComparison.Ordinal);
         Assert.Contains("<p>第一段</p>", html, StringComparison.Ordinal);
         Assert.Contains("<ol>\n<li>甲</li>\n<li>乙</li>\n</ol>", html, StringComparison.Ordinal);
-        Assert.Contains("<blockquote><p>引文</p><cite>出处 &lt;b&gt;</cite></blockquote>", html, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"np-block-quote\"><p>引文</p><cite>出处 &lt;b&gt;</cite></blockquote>", html, StringComparison.Ordinal);
         Assert.Contains("<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>", html, StringComparison.Ordinal);
-        Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
-        Assert.Contains("<hr>", html, StringComparison.Ordinal);
+        Assert.Contains("<img src=\"/a.webp\" alt=\"图 &quot;a&quot;\" style=\"width:640px;height:360px\" width=\"640\" height=\"360\" loading=\"lazy\" decoding=\"async\">", html, StringComparison.Ordinal);
+        Assert.Contains("<hr class=\"np-block-separator\">", html, StringComparison.Ordinal);
         Assert.Contains("<div class=\"raw\">x</div>", html, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"np-columns\">\n<div class=\"np-column\">\n<p>栏</p>", html, StringComparison.Ordinal);
+        using var document = new HtmlParser().ParseDocument(html);
+        var columns = Assert.Single(document.QuerySelectorAll("div.np-columns"));
+        var column = Assert.Single(columns.Children);
+        Assert.Contains("np-column", column.ClassList);
+        Assert.Equal("栏", Assert.Single(column.Children).TextContent);
         Assert.DoesNotContain("不该出现", html, StringComparison.Ordinal);
         Assert.Equal(10, tree.Flatten().Count() - 2);
 

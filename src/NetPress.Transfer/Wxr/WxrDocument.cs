@@ -21,6 +21,9 @@ internal static class WxrNamespaces
 
     /// <summary>自定义字段：正文区块树 JSON（NetPress 之间往返时一字不差）。</summary>
     public const string BlocksMeta = "_netpress_blocks";
+    public const string BodyProjectionMeta = "_netpress_body_projection";
+    /// <summary>WordPress 的文章级脚注 JSON 数组。</summary>
+    public const string FootnotesMeta = "footnotes";
 
     /// <summary>自定义字段：字段值 JSON。</summary>
     public const string FieldsMeta = "_netpress_fields";
@@ -51,7 +54,7 @@ internal static class WxrNamespaces
 internal sealed record WxrAuthorRecord(long Id, string Login, string? Email, string DisplayName);
 
 /// <summary><c>wp:category</c> / <c>wp:tag</c> / <c>wp:term</c>：一个术语。</summary>
-internal sealed record WxrTermRecord(string Taxonomy, string Slug, string Name, string? ParentSlug, string? Description);
+internal sealed record WxrTermRecord(long SourceId, string Taxonomy, string Slug, string Name, string? ParentSlug, string? Description);
 
 /// <summary><c>item</c> 上挂的一个术语（<c>category domain="…" nicename="…"</c>）。</summary>
 internal sealed record WxrItemTerm(string Domain, string Slug, string Name);
@@ -85,6 +88,8 @@ internal sealed record WxrComment
     public long Parent { get; init; }
 
     public long UserId { get; init; }
+
+    public IReadOnlyList<WxrMeta> Meta { get; init; } = [];
 }
 
 /// <summary><c>item</c>。</summary>
@@ -99,6 +104,8 @@ internal sealed record WxrItem
     public string? Guid { get; init; }
 
     public string Content { get; init; } = "";
+
+    public bool HasContent { get; init; }
 
     public string? Excerpt { get; init; }
 
@@ -203,22 +210,24 @@ internal sealed record WxrDocument
         var terms = new List<WxrTermRecord>();
         foreach (var category in channel.Elements(wp + "category"))
         {
-            terms.Add(new WxrTermRecord("category", Text(category.Element(wp + "category_nicename")?.Value) ?? "", Text(category.Element(wp + "cat_name")?.Value) ?? "", Text(category.Element(wp + "category_parent")?.Value), Text(category.Element(wp + "category_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(category.Element(wp + "term_id")?.Value), "category", Text(category.Element(wp + "category_nicename")?.Value) ?? "", Text(category.Element(wp + "cat_name")?.Value) ?? "", Text(category.Element(wp + "category_parent")?.Value), Text(category.Element(wp + "category_description")?.Value)));
         }
 
         foreach (var tag in channel.Elements(wp + "tag"))
         {
-            terms.Add(new WxrTermRecord("post_tag", Text(tag.Element(wp + "tag_slug")?.Value) ?? "", Text(tag.Element(wp + "tag_name")?.Value) ?? "", null, Text(tag.Element(wp + "tag_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(tag.Element(wp + "term_id")?.Value), "post_tag", Text(tag.Element(wp + "tag_slug")?.Value) ?? "", Text(tag.Element(wp + "tag_name")?.Value) ?? "", null, Text(tag.Element(wp + "tag_description")?.Value)));
         }
 
         foreach (var term in channel.Elements(wp + "term"))
         {
-            terms.Add(new WxrTermRecord(Text(term.Element(wp + "term_taxonomy")?.Value) ?? "", Text(term.Element(wp + "term_slug")?.Value) ?? "", Text(term.Element(wp + "term_name")?.Value) ?? "", Text(term.Element(wp + "term_parent")?.Value), Text(term.Element(wp + "term_description")?.Value)));
+            terms.Add(new WxrTermRecord(Long(term.Element(wp + "term_id")?.Value), Text(term.Element(wp + "term_taxonomy")?.Value) ?? "", Text(term.Element(wp + "term_slug")?.Value) ?? "", Text(term.Element(wp + "term_name")?.Value) ?? "", Text(term.Element(wp + "term_parent")?.Value), Text(term.Element(wp + "term_description")?.Value)));
         }
 
         var items = new List<WxrItem>();
         foreach (var item in channel.Elements("item"))
         {
+            var type = Text(item.Element(wp + "post_type")?.Value) ?? "post";
+            var commentStatus = Text(item.Element(wp + "comment_status")?.Value) ?? (type == "page" ? "closed" : "open");
             var comments = item.Elements(wp + "comment").Select(c => new WxrComment
             {
                 Id = Long(c.Element(wp + "comment_id")?.Value),
@@ -232,25 +241,29 @@ internal sealed record WxrDocument
                 Type = Text(c.Element(wp + "comment_type")?.Value) ?? "",
                 Parent = Long(c.Element(wp + "comment_parent")?.Value),
                 UserId = Long(c.Element(wp + "comment_user_id")?.Value),
+                Meta = c.Elements(wp + "commentmeta").Select(m => new WxrMeta(
+                    m.Element(wp + "meta_key")?.Value ?? "", m.Element(wp + "meta_value")?.Value ?? "")).ToList(),
             }).ToList();
 
+            var body = item.Element(content + "encoded");
             items.Add(new WxrItem
             {
                 Title = Text(item.Element("title")?.Value) ?? "",
                 Link = Text(item.Element("link")?.Value),
                 Creator = Text(item.Element(dc + "creator")?.Value),
                 Guid = Text(item.Element("guid")?.Value),
-                Content = item.Element(content + "encoded")?.Value ?? "",
+                Content = body?.Value ?? "",
+                HasContent = body is not null,
                 Excerpt = Text(item.Element(excerpt + "encoded")?.Value),
                 Id = Long(item.Element(wp + "post_id")?.Value),
                 Date = Date(item.Element(wp + "post_date_gmt")?.Value, item.Element(wp + "post_date")?.Value, zone),
                 Modified = Date(item.Element(wp + "post_modified_gmt")?.Value, item.Element(wp + "post_modified")?.Value, zone),
-                CommentsOpen = !string.Equals(Text(item.Element(wp + "comment_status")?.Value), "closed", StringComparison.OrdinalIgnoreCase),
+                CommentsOpen = !string.Equals(commentStatus, "closed", StringComparison.OrdinalIgnoreCase),
                 Slug = Text(item.Element(wp + "post_name")?.Value),
                 Status = Text(item.Element(wp + "status")?.Value) ?? "publish",
                 Parent = Long(item.Element(wp + "post_parent")?.Value),
                 MenuOrder = (int)Long(item.Element(wp + "menu_order")?.Value),
-                Type = Text(item.Element(wp + "post_type")?.Value) ?? "post",
+                Type = type,
                 Password = Text(item.Element(wp + "post_password")?.Value),
                 Sticky = Long(item.Element(wp + "is_sticky")?.Value) == 1,
                 AttachmentUrl = Text(item.Element(wp + "attachment_url")?.Value),

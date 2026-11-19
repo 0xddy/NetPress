@@ -23,7 +23,7 @@
   <tr><td>ADR-004</td><td>插件 = nupkg + <code>plugin.json</code>，每个插件独立 <code>AssemblyLoadContext</code>，共享程序集白名单</td><td>私有依赖隔离；复用 NuGet 的版本与分发</td><td><a href="../design/15-plugins.html">15</a></td></tr>
   <tr><td>ADR-005</td><td>核心功能以内置模块实现，只能使用公开 SDK</td><td>保证 SDK 的能力上限等于核心</td><td><a href="../design/10-principles.html">10</a></td></tr>
   <tr><td>ADR-006</td><td>前台模板用 Liquid（Fluid）；主题程序集只能做呈现相关注册</td><td>沙箱、可在线编辑；杜绝主题绑架功能</td><td><a href="../design/16-themes.html">16</a></td></tr>
-  <tr><td>ADR-007</td><td>EF Core 10；PostgreSQL 为主、SQLite 为辅；字段存 JSON + 可查询字段索引表</td><td>兼顾易部署与可扩展；避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
+  <tr><td>ADR-007</td><td>EF Core 10，支持 PostgreSQL、SQLite 和 MySQL。字段存 JSON，可查询字段写入索引表</td><td>兼顾易部署与可扩展，避免 EAV 性能墙</td><td><a href="../design/17-content-data.html">17</a></td></tr>
   <tr><td>ADR-008</td><td>区块内容存 JSON 树，全部服务端渲染</td><td>改标记即全站生效；可查询；无校验失败问题</td><td><a href="../design/18-blocks-editor.html">18</a></td></tr>
   <tr><td>ADR-009</td><td>后台用 Blazor（静态 SSR + 交互式服务端），声明式界面优先</td><td>插件携带后台组件；大多数插件零 UI 代码</td><td><a href="../design/19-admin-api.html">19</a></td></tr>
   <tr><td>ADR-010</td><td>自研数据库任务队列（租约、重试、Cron），接口可替换</td><td>插件归属、Shell 生命周期、SQLite 单机可用</td><td><a href="../design/20-crosscutting.html">20</a></td></tr>
@@ -47,15 +47,12 @@
 <p>选项：自研外壳 + TipTap / ProseMirror（建议）｜自研外壳 + Lexical｜嵌入 Gutenberg（需 D1 选 GPL）。由原型 S4 的工作量数据决定。</p>
 <p>2026-10-24：S4 没有单独做。<a href="38-block-editor-phase7.html">38</a> 给出方案——自研外壳 + ProseMirror 直用（一棵 ProseMirror 文档就是一棵区块树），阶段 7 第 1 周在仓库里做技术验证后 go / no-go；2026-10-24 用户确认，<strong>D2 关闭</strong>：自研外壳 + ProseMirror 直用；界面运行时 Preact（以 <code>react</code> 名义进 import map）。</p>
 
-<h3 data-toc="1">D3 · 后台组件库（原型定）</h3>
+<h3 data-toc="1">D3 · 后台组件库（已采用自研组件层）</h3>
 <p>选项：MudBlazor｜Fluent UI Blazor｜自研薄组件层。由原型 S5 决定。倾向于“现成组件库 + 自己的设计令牌”，后台视觉统一由令牌控制。</p>
+<p>后续后台页面实际采用自研薄组件层。<code>src/NetPress.UI</code> 提供 Blazor 控件，<code>client/npui</code> 维护样式、图标和设计令牌。区块编辑器另用 Preact 组件。当前组件库的 234 项前端测试已通过。</p>
 
-<h3 data-toc="1">D4 · 是否支持 MySQL（你定）</h3>
-<div class="tbl-wrap"><table>
-  <tr><th>选项</th><th>影响</th></tr>
-  <tr><td><strong>v1 不支持，留接口</strong>（建议）</td><td>少一套迁移和测试矩阵；EF Core 的 MySQL 提供者跟进新版本通常滞后</td></tr>
-  <tr><td>v1 支持</td><td>覆盖国内虚拟主机、宝塔等面板环境的常见配置；测试和维护成本增加约三分之一</td></tr>
-</table></div>
+<h3 data-toc="1">D4 · 支持 MySQL 8.4+（已关闭）</h3>
+<p>2026-11-17 确认采用官方 <code>MySql.EntityFrameworkCore</code> 10.0.12（传递依赖 <code>MySql.Data</code>），适用于 .NET 10 与 EF Core 10。保持 SQLite 和 PostgreSQL 选项，MySQL 使用独立核心迁移，并纳入 CI 的真实数据库测试。MariaDB 尚未验证。<a href="../design/17-content-data.html">17 · 内容与数据</a></p>
 
 <h3 data-toc="1">D5 · 多站点做到什么程度（已关闭）</h3>
 <p>结论（2026-10-22）：<strong>单站点</strong>。不做多租户，不做站群，不预留 <code>site_id</code> 与站点解析中间件；需要多个站就部署多个实例。保留的只有「一个站点多个域名」：<code>site.url</code> 默认固定为主域名，部署配置 <code>NetPress:Site:UrlFromRequest</code> 打开后随请求（见 <a href="../design/20-crosscutting.html">20</a>）。理由：多租户要求每张表带站点维度并处处过滤，漏一处就是跨站泄露，而单站运行时测不出来，缓存、任务、插件静态状态也都要带站点上下文；站群（域名绑定频道，或按表前缀分表）需求少、实现面大，弊大于利。</p>
@@ -63,11 +60,12 @@
 <h3 data-toc="1">D6 · 插件自建表的迁移写法（原型定 · 已关闭）</h3>
 <div class="tbl-wrap"><table>
   <tr><th>选项</th><th>影响</th></tr>
-  <tr><td><strong>EF 迁移，一套，使用中立列类型辅助方法，测试工具双库验证</strong>（已采纳）</td><td>插件作者只学 EF；需要 SDK 提供辅助方法和测试工具</td></tr>
+  <tr><td><strong>一套 EF 迁移，用中立列类型辅助方法及多库测试</strong>（已采纳）</td><td>插件作者只学 EF，SDK 提供辅助方法和测试工具</td></tr>
   <tr><td>EF 迁移，按数据库各一套</td><td>最“标准”，但插件作者负担翻倍</td></tr>
   <tr><td>FluentMigrator</td><td>天然跨库；插件作者要多学一个工具，与核心的 EF 迁移是两套体系</td></tr>
 </table></div>
 <p>结论（原型 S1，2026-10-22）：插件在自己的加载上下文里用 EF Core 可行。唯一的技术风险「EF 的静态内部服务容器缓存让插件卸不掉」有干净的解法：<code>UseInternalServiceProvider(Shell 容器)</code>，由 Shell 容器注册 EF 提供者并随 Shell 释放，实测 5/5 可回收（默认配置 0/5；<code>EnableServiceProviderCaching(false)</code> 也 5/5 但每个实例重建内部容器）。前提是共享白名单包含 EF 提供者及其原生绑定（<code>Npgsql*</code>、<code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>），否则插件会私有加载一份提供者导致类型不一致。所以不需要为跨库引入 FluentMigrator，按建议采纳；SDK 的 <code>AddPluginDbContext&lt;T&gt;()</code> 在内部完成这些配置，插件作者不碰 <code>DbContextOptions</code>。中立列类型辅助方法在阶段 3 第一个自建表插件出现时随测试工具一起落地。</p>
+<p>加入 MySQL 后，同一套插件迁移可在三个数据库上验证。共享白名单同步加入 <code>MySql.EntityFrameworkCore</code> 和 <code>MySql.Data</code>，迁移通过 <code>IPluginDatabase.MigrateAsync</code> 执行。<a href="../design/15-plugins.html">15 · 插件系统</a></p>
 
 <h3 data-toc="1">D7 · 后台运行期安装插件默认开还是关（你定）</h3>
 <p>建议：<strong>默认开</strong>（这是 WordPress 式自由度的核心体验），并默认只允许签名包；提供 <code>AllowRuntimeInstall=false</code> 的不可变部署模式给企业和容器环境。</p>
@@ -92,13 +90,13 @@
 <p>建议：核心不提供，保留 <code>ITemplateEngine</code> 接口，需要时由插件实现。避免主题生态分裂成两种写法。</p>
 
 <h2>阶段 0 原型结论</h2>
-<p>2026-10-22 完成 S1–S3（纯技术验证），三个都通过；S4、S5 涉及产品判断，待你定时间。原型代码在主仓库之外的 <code>G:\Development\Project\NetPress-prototypes\</code>，每个原型目录有一份 <code>RESULT.md</code>（环境、数据、建议、复现命令）；完整数据表见 <a href="32-progress.html">32 · 实施日志</a>。</p>
+<p>2026-10-22 完成 S1–S3（纯技术验证），三个都通过。S4、S5 在当时未排期，其技术选择见下表与 D2、D3 的后续记录。原型代码在主仓库之外的 <code>G:\Development\Project\NetPress-prototypes\</code>，每个原型目录有一份 <code>RESULT.md</code>（环境、数据、建议、复现命令）；完整数据表见 <a href="32-progress.html">32 · 实施日志</a>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>原型</th><th>通过标准</th><th>结果</th><th>关键数据</th><th>决定 / 对设计的修正</th></tr>
   <tr><td>S1 插件加载</td><td>共存成功；页面可路由；列出泄漏点清单及规避方法</td><td><strong>通过</strong></td><td>Newtonsoft.Json 12.0.3 / 13.0.3 / 13.0.4 三份同时在进程里，各在自己的上下文；插件里的 <code>@page</code> 经 <code>MapRazorComponents().AddAdditionalAssemblies()</code> 路由，200；纯逻辑插件 20/20 卸载成功（1–2 轮 GC），带 Razor 组件只加载不渲染也 20/20；经 Blazor 渲染、<code>Validator</code>、<code>TypeDescriptor</code>、EF 默认缓存、<code>JsonSerializerOptions.Default</code> 处理过的类型 0/N 卸不掉</td><td>关闭 D6；15 的白名单补 EF 提供者与原生绑定；15「卸载程序集与重启」的泄漏点换成实测清单；卸载判定延迟 ≥ 15 s（STJ 访问器缓存滑动过期）；SDK 规则：<code>AddPluginDbContext</code> 用 Shell 容器做 EF 内部服务容器、Shell 自己的 JSON 选项、不对插件类型走 <code>Validator</code> / <code>TypeDescriptor</code></td></tr>
   <tr><td>S2 Shell 切换</td><td>2000 rps 下零失败请求，切换 &lt; 1 s</td><td><strong>通过</strong></td><td>五个场景 1,300 次切换、520 万请求，失败 0；2000 rps 下切换（构建 + 交换）p50 0.27 ms、p99 0.42 ms，交换本身 0.1–0.6 µs；构建拉到 500 ms 时切换 513 ms 且构建期间请求延迟无变化；16 万 rps 下 281 次切换零失败；每请求 20 ms 的慢请求场景每次下线约 40 个在途请求，排空 20–34 ms；486 个旧 Shell 回收 485 个</td><td>13 的 <code>ShellContext</code>：请求计数与下线标记合并为一个原子量（<code>TryEnter</code> / <code>Exit</code> / <code>RetireAsync</code>）；切换耗时等于构建耗时，阶段 2 把构建各步计时做进 <code>ShellReloadResult</code>；排空与停后台服务加超时；<code>ReloadAsync</code> 不暴露旧 Shell</td></tr>
   <tr><td>S3 Liquid 渲染</td><td>单核渲染 &gt; 2000 页 / 秒（不含数据库）</td><td><strong>通过</strong></td><td>典型文章页（子主题 + 布局 + 5 个片段 + <code>head</code> / <code>footer</code> 标签 + 懒加载正文）31.4 µs ≈ 31,800 页 / 秒，66 KB 分配，输出 9.6 KB；不访问正文 25.4 µs；<code>{% render %}</code> 裸接 <code>PhysicalFileProvider</code> 慢 8.5 倍；默认编码器把中文编成实体后输出 +21%、慢 13%</td><td>16：布局标签来自 <code>Fluid.ViewEngine</code> 2.40（包版本表要加）；层叠文件提供者缓存查找与内容快照、按层版本失效；编码器用 <code>HtmlEncoder.Create(UnicodeRanges.All)</code>；视图模型只暴露视图类型 / 基元 / 字典 / 列表，<code>AllowModelMembers=false</code>，兜底转换器把未放行类型变 nil；模板超过 <code>MaxSteps</code> 抛异常，按模板错误处理；通过标准改成工程基线「文章页 &lt; 50 µs、&lt; 100 KB」</td></tr>
-  <tr><td>S4 编辑器、S5 后台组件库</td><td>见 <a href="30-roadmap.html">30</a></td><td>待做</td><td>—</td><td>关闭 D2、D3</td></tr>
+  <tr><td>S4 编辑器、S5 后台组件库</td><td>见 <a href="30-roadmap.html">30</a></td><td>后续阶段已采用正式实现</td><td>编辑器采用 Preact 与 ProseMirror；后台使用 NetPress.UI 和 NPUI。两项均未单独运行最初提议的对比原型。</td><td>见 D2、D3 及<a href="43-block-editor-wp.html">编辑器实测记录</a></td></tr>
 </table></div>
 
 <h2>风险</h2>
@@ -113,10 +111,11 @@
   <tr><td>范围蔓延</td><td>迟迟不能发布</td><td>三个里程碑各自可发布；新需求先进待定项，不直接进当前阶段</td></tr>
 </table></div>
 
-<h2>下一步</h2>
+<h2>阶段 0 当时的安排</h2>
+<p>以下保留最初的任务分配。当前进度以<a href="30-roadmap.html">总路线图</a>和<a href="32-progress.html">实施日志</a>为准。</p>
 <ol>
   <li>你确认 ADR-001 到 ADR-012，回答 D1、D4、D5、D7、D8、D9（D10、D11 无异议就按建议执行）；</li>
-  <li>阶段 0：S1–S3 已完成，D6 已关闭；S4 编辑器与 S5 后台组件库待你定时间，用结果关闭 D2、D3；</li>
+  <li>阶段 0：S1–S3 已完成，D6 已关闭；S4、S5 的原型安排已由后续正式编辑器与后台组件实现接续，见 D2、D3；</li>
   <li>原型发现的设计修正（13 的原子计数、15 的白名单与泄漏清单、16 的 Fluid 细节、11 的包版本）在阶段 2 实现对应部分时同步更新设计文档。</li>
 </ol>
 

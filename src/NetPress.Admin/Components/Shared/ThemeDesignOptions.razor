@@ -1,0 +1,148 @@
+@using System.Text.Json
+@using NetPress.Contents.Fields
+
+<div class="pg-td-choices">
+  @foreach (var group in Model.Groups)
+  {
+    <section class="pg-td-choices__group">
+      @if (Model.Groups.Count > 1)
+      {
+        <h2 class="np-settings__title">@T[group.Label].Value</h2>
+      }
+      @foreach (var field in group.Fields)
+      {
+        var hint = field.Name is "articleLayout" or "showSidebar" ? "post" : null;
+        var error = Model.FieldErrors.GetValueOrDefault(field.Name);
+        var defaultHint = ThemeSettingsService.DefaultHint(Model, field.Name);
+        @if (field.Name is "blogLayout" or "articleLayout" or "headerStyle" or "footerStyle" &&
+            field.Type == FieldTypes.Select && AdminFieldReaders.Settings(field) is { Multiple: false, Options.Count: > 0 } settings)
+        {
+          var id = AdminFieldForm.IdOf(field);
+          var name = AdminFieldForm.NameOf(field);
+          var current = Model.Values.TryGetValue(field.Name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+          var errorId = error is null ? null : id + "-error";
+          <fieldset class="np-fieldset pg-td-choices__field" aria-describedby="@errorId" aria-invalid="@(error is null ? null : "true")" data-np-theme-target-hint="@hint">
+            <legend>@T[FieldLabel(field)].Value@if (field.Required)
+              {<span class="np-label__req" aria-hidden="true">*</span>}</legend>
+            @if (field.Description is { Length: > 0 } description)
+            {
+              <p class="np-help">@T[description].Value</p>
+            }
+            <div class="pg-td-choices__grid">
+              @foreach (var option in settings.Options)
+              {
+                var drawing = Drawing(field.Name, option);
+                <label class="pg-td-choices__choice">
+                  <input class="pg-td-choices__radio" type="radio" name="@name" value="@option" checked="@(option == current)" required="@field.Required" />
+                  <span class="pg-td-choices__tile">
+                    <svg class="pg-td-choices__wireframe" viewBox="0 0 96 56" aria-hidden="true" focusable="false">
+                      <rect class="pg-td-choices__page" x="6" y="3" width="84" height="50" rx="2" />
+                      <path class="pg-td-choices__blocks" d="@drawing.Blocks" />
+                      <path class="pg-td-choices__lines" d="@drawing.Lines" />
+                    </svg>
+                    <span class="pg-td-choices__label">@(ChoiceLabel(field.Name, option) ?? (settings.Labels is { } labels && labels.TryGetValue(option, out var label) ? T[label].Value : option))</span>
+                  </span>
+                </label>
+              }
+            </div>
+            @if (!field.Required)
+            {
+              <label class="np-check pg-td-choices__none">
+                <input type="radio" name="@name" value="" checked="@string.IsNullOrEmpty(current)" />
+                <span class="np-check__text">@T["ColorControl.None"].Value</span>
+              </label>
+            }
+            @if (error is not null)
+            {
+              <p class="np-field-error" id="@errorId"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@error</p>
+            }
+            @Hints(field.Name, ChoiceLabel(field.Name, defaultHint) ?? defaultHint)
+          </fieldset>
+        }
+        else
+        {
+          <div class="pg-td-choices__field" data-np-theme-target-hint="@hint">
+            <FieldPanel Fields="@(new[] { field with { Label = FieldLabel(field) } })" Values="Model.Values" Errors="Model.FieldErrors" />
+            @Hints(field.Name, defaultHint)
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@code {
+    /// <summary>当前主题选项、有效值及上次提交的错误。</summary>
+    [Parameter, EditorRequired]
+    public ThemeSettingsModel Model { get; set; } = null!;
+
+    private static string FieldLabel(FieldDefinition field) => field.Name switch
+    {
+        "blogLayout" => I18n.Mark("ThemeDesignOptions.BlogLayout"),
+        "articleLayout" => I18n.Mark("ThemeDesignOptions.ArticleLayout"),
+        "headerStyle" => I18n.Mark("ThemeDesignOptions.HeaderStyle"),
+        "footerStyle" => I18n.Mark("ThemeDesignOptions.FooterStyle"),
+        "showSidebar" => I18n.Mark("ThemeDesignOptions.ShowSidebar"),
+        _ => field.Label,
+    };
+
+    private RenderFragment Hints(string name, string? defaultHint) =>
+        @<text>
+          @if (Model.Customized.Contains(name) || defaultHint is not null)
+          {
+            <p class="pg-ftable__hint">
+              @if (Model.Customized.Contains(name))
+              {
+                <span>@T["ThemeSettingsPage.Customized"].Value</span>
+              }
+              @if (defaultHint is not null)
+              {
+                <span>@T["ThemeSettingsPage.Default", defaultHint].Value</span>
+              }
+            </p>
+          }
+        </text>;
+
+    private string? ChoiceLabel(string field, string? value) => (field, value) switch
+    {
+        ("blogLayout", "default") => T["ThemeDesignOptions.BlogDefault"].Value,
+        ("blogLayout", "text") => T["ThemeDesignOptions.BlogText"].Value,
+        ("blogLayout", "photo") => T["ThemeDesignOptions.BlogPhoto"].Value,
+        ("blogLayout", "news") => T["ThemeDesignOptions.BlogNews"].Value,
+        ("blogLayout", "news-grid") => T["ThemeDesignOptions.BlogNewsGrid"].Value,
+        ("blogLayout", "news-sidebar") => T["ThemeDesignOptions.BlogNewsSidebar"].Value,
+        ("blogLayout", "vertical") => T["ThemeDesignOptions.BlogVertical"].Value,
+        ("articleLayout", "default") => T["ThemeDesignOptions.ArticleDefault"].Value,
+        ("articleLayout", "left") => T["ThemeDesignOptions.ArticleLeft"].Value,
+        ("articleLayout", "offset") => T["ThemeDesignOptions.ArticleOffset"].Value,
+        ("headerStyle", "header") => T["ThemeDesignOptions.HeaderStandard"].Value,
+        ("headerStyle", "header-large-title") => T["ThemeDesignOptions.HeaderLargeTitle"].Value,
+        ("headerStyle", "vertical-header") => T["ThemeDesignOptions.HeaderVertical"].Value,
+        ("footerStyle", "footer") => T["ThemeDesignOptions.FooterStandard"].Value,
+        ("footerStyle", "footer-columns") => T["ThemeDesignOptions.FooterColumns"].Value,
+        ("footerStyle", "footer-newsletter") => T["ThemeDesignOptions.FooterNewsletter"].Value,
+        _ => null,
+    };
+
+    // 图块与文字线条分开，便于在任意后台配色下保持同一图形。
+    private static (string Blocks, string Lines) Drawing(string field, string value) => (field, value) switch
+    {
+        ("blogLayout", "default") => ("M22 20h52v14H22z", "M13 10h14m40 0h16M22 15h22m-22 24h30m-30 5h50m-50 4h42"),
+        ("blogLayout", "text") => ("", "M13 10h14m40 0h16M23 17h50m-50 7h30m-30 4h47m-47 4h40m-40 7h28m-28 4h48m-48 4h36"),
+        ("blogLayout", "photo") => ("M12 15h34v30H12z M50 15h34v30H50z", "M13 9h14m40 0h16M14 42l9-12 8 7 6-5 7 10m8 0 10-15 8 9 5-4 7 10m-68 6h18m20 0h18"),
+        ("blogLayout", "news") => ("M13 19h43v17H13z M61 19h22v8H61z M61 34h22v8H61z", "M13 9h16m34 0h20M13 14h70m-70 27h43m-43 5h32m16-16h22m-22 16h22"),
+        ("blogLayout", "news-grid") => ("M13 18h21v9H13z M38 18h21v9H38z M63 18h21v9H63z M13 35h21v9H13z M38 35h21v9H38z M63 35h21v9H63z", "M13 9h16m34 0h20M13 14h71M13 30h17m8 0h17m8 0h17M13 47h17m8 0h17m8 0h17"),
+        ("blogLayout", "news-sidebar") => ("M13 19h43v18H13z M62 19h22v29H62z", "M13 9h16m34 0h20M13 14h71m-71 28h43m-43 5h31m22-23h13m-13 5h13m-13 5h9"),
+        ("blogLayout", "vertical") => ("M11 7h18v42H11z M34 20h48v17H34z", "M15 13h9m-9 8h9m-9 5h9m-9 5h9m10-16h23m-23 26h31m-31 5h48"),
+        ("articleLayout", "default") => ("M22 21h52v13H22z", "M13 10h14m40 0h16M31 16h34m-40 23h46m-46 4h46m-46 4h33"),
+        ("articleLayout", "left") => ("M15 21h46v13H15z", "M13 10h14m40 0h16M15 16h33m-33 23h46m-46 4h46m-46 4h32"),
+        ("articleLayout", "offset") => ("M40 21h43v13H40z", "M13 10h14m40 0h16M15 17h45m-20 22h43m-43 4h43m-43 4h29"),
+        ("headerStyle", "header") => ("M7 5h82v13H7z", "M13 11h19m26 0h6m4 0h6m4 0h5M24 27h31m-31 7h48m-48 5h42m-42 5h30"),
+        ("headerStyle", "header-large-title") => ("M7 5h82v22H7z", "M56 10h6m5 0h6m5 0h5M15 18h52m-52 3h44m-35 14h48m-48 5h42m-42 5h30"),
+        ("headerStyle", "vertical-header") => ("M7 5h23v46H7z", "M12 12h12m-12 8h11m-11 5h8m-8 5h10m15-15h23m-23 9h44m-44 5h39m-39 5h42m-42 5h32"),
+        ("footerStyle", "footer") => ("M7 37h82v14H7z", "M24 13h31m-31 6h48m-48 5h42m-42 5h30m-42 13h19m-19 5h12m39-5h7m4 0h10"),
+        ("footerStyle", "footer-columns") => ("M7 31h82v20H7z", "M24 13h31m-31 6h48m-48 5h42M13 36h15m-15 5h13m-13 5h10m17-10h16m-16 5h13m-13 5h9m17-10h16m-16 5h13m-13 5h10"),
+        ("footerStyle", "footer-newsletter") => ("M7 28h82v23H7z M60 39h20v6H60z", "M24 13h31m-31 6h48m-48 5h42M16 33h40m-40 6h40v6H16z m47 3h14"),
+        _ => ("M23 22h50v14H23z", "M13 10h17m36 0h17M23 17h31m-31 24h50m-50 5h38"),
+    };
+}

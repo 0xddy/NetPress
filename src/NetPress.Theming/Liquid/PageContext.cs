@@ -22,7 +22,7 @@ public sealed class PageContext
     public string? Description { get; init; }
 
     /// <summary>canonical URL。</summary>
-    public required string Canonical { get; init; }
+    public required string? Canonical { get; init; }
 
     /// <summary>令牌 CSS（<c>:root { --np-… }</c>）；没有为 <see langword="null"/>。</summary>
     public string? TokensCss { get; init; }
@@ -32,6 +32,9 @@ public sealed class PageContext
 
     /// <summary>全局样式表地址（<c>/_themes/_styles/{hash}.css</c>）；没有样式为 <see langword="null"/>。</summary>
     public string? StylesHref { get; init; }
+
+    /// <summary>仅用于当前预览请求的全局样式。</summary>
+    public string? PreviewStylesCss { get; init; }
 
     /// <summary><c>Render.Head</c> 累积的 HTML。</summary>
     public required Html HeadHtml { get; init; }
@@ -57,8 +60,12 @@ public sealed class PageContext
     /// <summary>当前请求上下文。</summary>
     public IRequestContext? Request { get; init; }
 
+    internal bool UseTemplateExamples { get; init; }
+
     /// <summary>防伪字段（<c>{% csrf %}</c> 与 <c>{% form %}</c> 输出）。</summary>
-    public Html? CsrfField { get; init; }
+    public Html? CsrfField { get => field ?? DeferredCsrfField?.Value; init; }
+
+    internal Lazy<Html>? DeferredCsrfField { get; init; }
 
     /// <summary>取消令牌。</summary>
     public CancellationToken CancellationToken { get; init; }

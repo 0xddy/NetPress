@@ -56,7 +56,7 @@ public sealed class ThemeScreenshotsPipeline : IShellPipelineContributor
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(context);
-        var directory = context.HostServices.GetRequiredService<ThemeDirectory>();
+        var directory = context.HostServices.GetRequiredService<ThemeDirectory>().ForShell(context);
         app.Use(async (http, next) =>
         {
             if (!(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)) || Match(directory, http.Request.Path.Value) is not { } file)

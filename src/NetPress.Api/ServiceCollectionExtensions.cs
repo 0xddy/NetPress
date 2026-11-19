@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using NetPress.Abilities;
+using NetPress.Api.Abilities;
 using NetPress.Api.Endpoints;
 using NetPress.Api.Models;
 using NetPress.Api.OpenApi;
@@ -36,6 +38,7 @@ public static class ServiceCollectionExtensions
         var options = new ApiOptions();
         configure?.Invoke(options);
         services.AddSingleton(options);
+        services.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
         services.AddSingleton<IShellRegistryContributor, ApiRegistryContributor>();
         services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
         {
@@ -43,6 +46,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(settings);
             // 没接翻译子系统的宿主：端点与 Problem Details 用源语言翻译器兜底（接了的话 AddNetPressLocalization 已经登记）
             shell.TryAddSingleton(I18n.Source);
+            shell.TryAddSingleton(I18n.SourceFactory);
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddSingleton(host.GetRequiredService<IShellDescriptorStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginCatalog>());
@@ -65,25 +69,42 @@ public static class ServiceCollectionExtensions
                 antiforgery.Cookie.Name = settings.CsrfCookieName;
                 antiforgery.Cookie.SameSite = SameSiteMode.Lax;
             });
-            shell.AddProblemDetails();
+            shell.AddProblemDetails(static details => details.CustomizeProblemDetails = RequestErrors.Customize);
             // 找回密码与注册的限速（每个 Shell 一份，只在内存里）
             shell.AddSingleton<AccountThrottle>();
+            shell.AddSingleton<LinkPreviewReader>();
             shell.ConfigureHttpJsonOptions(static json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
             shell.AddScoped<ContentJson>();
+            shell.AddSingleton(static sp => (AbilityRegistry)sp.GetRequiredService<IAbilityRegistry>());
+            shell.AddScoped<IAbilityService, AbilityService>();
             if (settings.Docs)
             {
                 shell.AddEndpointsApiExplorer();
                 shell.AddOpenApi("v1", static openApi => openApi.AddDocumentTransformer<ContentSchemaTransformer>());
             }
         }));
+        services.AddSingleton<IShellPipelineContributor, ErrorPipeline>();
         services.AddSingleton<IShellPipelineContributor, ApiPipeline>();
         return services;
     }
 
+    private sealed class ErrorPipeline : IShellPipelineContributor
+    {
+        // 请求语言选定后进入，涵盖路由绑定、端点、页面和结果输出。
+        public int Order => -899;
+
+        public void Configure(IApplicationBuilder app, ShellBuildContext context) => app.UseNetPressErrors();
+    }
+
     private sealed class ApiRegistryContributor : IShellRegistryContributor
     {
-        public void AddRegistries(RegistrySet registries, ShellBuildContext context) =>
+        public void AddRegistries(RegistrySet registries, ShellBuildContext context)
+        {
             registries.Add(typeof(IApiRegistry), new ApiRegistry(), RegistrySet.CorePluginId);
+            var abilities = new AbilityRegistry();
+            CoreAbilities.Register(abilities);
+            registries.Add(typeof(IAbilityRegistry), abilities, RegistrySet.CorePluginId);
+        }
     }
 
     /// <summary>路由 → 授权 → 防伪 → 端点；没匹配的请求继续往后走到前端控制器。其他子系统的端点（后台页面）经 <see cref="IShellEndpointContributor"/> 映射进同一张端点表。</summary>
@@ -118,16 +139,22 @@ public static class ServiceCollectionExtensions
             app.UseAntiforgery();
             app.UseEndpoints(endpoints =>
             {
-                var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<CookieCsrfFilter>();
                 ContentEndpoints.Map(api);
+                EditorNoteEndpoints.Map(api);
                 TermEndpoints.Map(api);
                 MediaEndpoints.Map(api);
                 UserEndpoints.Map(api);
+                OAuthApplicationEndpoints.Map(api);
                 RoleEndpoints.Map(api);
                 TypeEndpoints.Map(api);
+                AbilityEndpoints.Map(api);
                 MenuEndpoints.Map(api);
+                SharedNavigationEndpoints.Map(api);
                 SiteEndpoints.Map(api);
+                LinkPreviewEndpoints.Map(api);
                 PatternEndpoints.Map(api);
+                IconEndpoints.Map(api);
                 SetupEndpoints.Map(api);
                 AdminEndpoints.Map(api);
                 TransferEndpoints.Map(api);
@@ -141,7 +168,7 @@ public static class ServiceCollectionExtensions
                 AccountPages.Map(endpoints);
                 foreach (var mapping in registry.All)
                 {
-                    var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<DomainExceptionFilter>().AddEndpointFilter<CookieCsrfFilter>();
+                    var group = endpoints.MapGroup(mapping.Prefix).AddEndpointFilter<CookieCsrfFilter>();
                     mapping.Configure(group);
                 }
 
@@ -183,7 +210,6 @@ public sealed class CookieCsrfFilter : IEndpointFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
         var http = context.HttpContext;
-        var translator = http.RequestServices.GetRequiredService<ITranslator>();
         var method = http.Request.Method;
         if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method) && IsCookieAuthenticated(http))
         {
@@ -193,7 +219,7 @@ public sealed class CookieCsrfFilter : IEndpointFilter
             }
             catch (AntiforgeryValidationException ex)
             {
-                return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["缺少或无效的防伪令牌"], detail: ex.Message);
+                return Problems.Detail(StatusCodes.Status403Forbidden, "Comment.MissingOrInvalidAntiForgeryToken", ex.Message);
             }
         }
 

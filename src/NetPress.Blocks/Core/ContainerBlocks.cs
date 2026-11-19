@@ -23,10 +23,15 @@ public abstract class ContainerBlockRenderer : BlockRenderer
     /// <returns>类名，空或 <see langword="null"/> 表示没有。</returns>
     protected virtual string? ExtraClass(BlockRenderContext context) => null;
 
-    /// <summary>按属性算出来的额外属性串，以空格开头（如栏宽的 <c> style="flex-basis:30%"</c>）；缺省没有。</summary>
+    /// <summary>按属性算出来的额外非样式属性串，以空格开头；缺省没有。</summary>
     /// <param name="context">上下文。</param>
     /// <returns>属性串，空串表示没有。</returns>
     protected virtual string ExtraAttributes(BlockRenderContext context) => "";
+
+    /// <summary>渲染器已校验的额外样式，与通用外观合并成一个 style 属性。</summary>
+    /// <param name="context">上下文。</param>
+    /// <returns>样式声明；没有时为空引用。</returns>
+    protected virtual string? ExtraStyle(BlockRenderContext context) => null;
 
     /// <inheritdoc />
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
@@ -34,7 +39,10 @@ public abstract class ContainerBlockRenderer : BlockRenderer
         ArgumentNullException.ThrowIfNull(context);
         var tag = Tag(context);
         var className = ExtraClass(context) is { Length: > 0 } extra ? "np-" + ClassName + " " + extra : "np-" + ClassName;
-        return ValueTask.FromResult(new Html($"<{tag}{context.Wrapper(className)}{ExtraAttributes(context)}>\n{context.ChildrenHtml.Value}</{tag}>\n"));
+        var wrapper = context.WrapperAttributes;
+        if (ExtraStyle(context) is { Length: > 0 } style)
+            wrapper = wrapper with { Style = wrapper.Style is { Length: > 0 } existing ? existing + ";" + style : style };
+        return ValueTask.FromResult(new Html($"<{tag}{wrapper.ToAttributes(className)}{ExtraAttributes(context)}>\n{context.ChildrenHtml.Value}</{tag}>\n"));
     }
 
     /// <summary>读一个字符串属性；没有或不是字符串为 <see langword="null"/>。</summary>
@@ -62,8 +70,15 @@ public sealed class ColumnsBlock : ContainerBlockRenderer
     protected override string ClassName => "columns";
 
     /// <inheritdoc />
-    protected override string? ExtraClass(BlockRenderContext context) =>
-        StringAttr(context, "verticalAlign") is { } align && align is "center" or "bottom" ? "is-vertically-aligned-" + align : null;
+    protected override string? ExtraClass(BlockRenderContext context)
+    {
+        var classes = new List<string>();
+        if (StringAttr(context, "verticalAlign") is ("center" or "bottom") and var align)
+            classes.Add("is-vertically-aligned-" + align);
+        if (!context.Block.GetBoolean("isStackedOnMobile", true))
+            classes.Add("is-not-stacked-on-mobile");
+        return string.Join(' ', classes);
+    }
 }
 
 /// <summary>
@@ -77,23 +92,36 @@ public sealed partial class ColumnBlock : ContainerBlockRenderer
     protected override string ClassName => "column";
 
     /// <inheritdoc />
-    protected override string ExtraAttributes(BlockRenderContext context) =>
-        StringAttr(context, "width") is { Length: > 0 } width && Width().IsMatch(width)
-            ? $" style=\"flex-basis:{width}\""
-            : "";
+    protected override string? ExtraClass(BlockRenderContext context) =>
+        StringAttr(context, "verticalAlign") is ("top" or "center" or "bottom" or "stretch") and var align ? "is-vertically-aligned-" + align : null;
 
-    /// <summary>只认数字加 <c>%</c> / <c>px</c> / <c>rem</c> / <c>em</c>（百分比最常见）：进 style 的值必须自己可控。</summary>
-    [GeneratedRegex(@"^\d+(\.\d+)?(%|px|rem|em)$")]
+    /// <inheritdoc />
+    protected override string? ExtraStyle(BlockRenderContext context) => WidthValue(StringAttr(context, "width")) is { } width ? "flex-basis:" + width : null;
+
+    private static string? WidthValue(string? value) => value is { Length: > 0 and <= 64 } && Width().IsMatch(value) ? value : null;
+
+    /// <summary>接受无单位的零以及编辑器支持的非负长度。</summary>
+    [GeneratedRegex(@"\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px|rem|em|vw|vh))\z")]
     private static partial Regex Width();
 }
 
 /// <summary><c>core/group</c> 的渲染器：<c>tagName</c> 决定根元素标签（只认定义里枚举的那几个，其余一律 <c>div</c>）。</summary>
 public sealed class GroupBlock : ContainerBlockRenderer
 {
-    private static readonly string[] Tags = ["div", "section", "aside", "header", "footer"];
+    private static readonly string[] Tags = ["div", "header", "main", "section", "article", "aside", "footer", "nav"];
 
     /// <inheritdoc />
     protected override string ClassName => "group";
+
+    /// <inheritdoc />
+    protected override string ExtraAttributes(BlockRenderContext context)
+    {
+        if (context.Block.GetString("tagName") == "nav" && context.Block.GetString("ariaLabel") is { } label && !string.IsNullOrWhiteSpace(label))
+            return " aria-label=\"" + Html.Escape(label) + "\"";
+
+        return context.WrapperAttributes.Id == "main" && context.WrapperAttributes.Classes.Contains("np-template-main", StringComparer.Ordinal)
+            ? " tabindex=\"-1\"" : "";
+    }
 
     /// <inheritdoc />
     protected override string Tag(BlockRenderContext context)

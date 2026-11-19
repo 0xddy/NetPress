@@ -12,16 +12,11 @@
 //   垃圾 / 回收站先红底淡出（350），前面插一行「某某的评论已移动至回收站。撤销」淡入（300）；撤销绿底淡出、原评论淡入。
 //   请求回来按 JSON 更新各处计数；失败时恢复原样。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { FAST, NORMAL, SWING, fadeIn, fadeOut, reducedMotion } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, isShown, make } from "./util";
-
-const SAVED_ORDER = "模块顺序已保存。";
-const SAVED_SCREEN = "屏幕选项已更新。";
-const FIRST = "模块已位于顶端位置";
-const LAST = "模块已位于尾端位置";
-const EMPTY_SOME = "拖动模块至此";
-const EMPTY_ALL = "自显示选项菜单中新增模块";
 
 /** 拖动开始前要移动的距离（jQuery UI sortable 的 distance: 2）。 */
 const DISTANCE = 2;
@@ -77,7 +72,9 @@ function boxesIn(area: HTMLElement): HTMLElement[] {
 }
 
 function visibleBoxes(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>("[data-np-dash-box]")].filter((box) => !box.hidden && !box.classList.contains("is-drag-source"));
+  return [...root.querySelectorAll<HTMLElement>("[data-np-dash-box]")].filter(
+    (box) => !box.hidden && !box.classList.contains("is-drag-source"),
+  );
 }
 
 /** 空列标记（postboxes._mark_area）：只有一个可见框时哪列都不算空；全都空着时提示改成「自显示选项菜单中新增模块」。 */
@@ -85,7 +82,9 @@ export function markAreas(root: HTMLElement): void {
   const total = visibleBoxes(root).length;
   let allEmpty = true;
   for (const area of areas(root)) {
-    const has = boxesIn(area).some((box) => !box.hidden && !box.classList.contains("is-drag-source"));
+    const has = boxesIn(area).some(
+      (box) => !box.hidden && !box.classList.contains("is-drag-source"),
+    );
     const empty = total !== 1 && !has;
     area.classList.toggle("is-empty", empty);
     if (!empty) {
@@ -94,7 +93,9 @@ export function markAreas(root: HTMLElement): void {
   }
 
   for (const area of areas(root)) {
-    area.dataset["empty"] = allEmpty ? EMPTY_ALL : EMPTY_SOME;
+    area.dataset["empty"] = allEmpty
+      ? __("Dashboard.AddModulesFromTheScreenOptionsMenu")
+      : __("Dashboard.DragWidgetsHere");
   }
 }
 
@@ -110,14 +111,20 @@ export function updateOrderButtons(root: HTMLElement): void {
   for (const box of root.querySelectorAll<HTMLElement>("[data-np-dash-box]")) {
     const upDisabled = box === first && first.parentElement === shown[0];
     const downDisabled = box === last && last.parentElement === shown[shown.length - 1];
-    box.querySelector<HTMLElement>("[data-np-dash-up]")?.setAttribute("aria-disabled", upDisabled ? "true" : "false");
-    box.querySelector<HTMLElement>("[data-np-dash-down]")?.setAttribute("aria-disabled", downDisabled ? "true" : "false");
+    box
+      .querySelector<HTMLElement>("[data-np-dash-up]")
+      ?.setAttribute("aria-disabled", upDisabled ? "true" : "false");
+    box
+      .querySelector<HTMLElement>("[data-np-dash-down]")
+      ?.setAttribute("aria-disabled", downDisabled ? "true" : "false");
   }
 }
 
 function setClosed(box: HTMLElement, closed: boolean): void {
   box.classList.toggle("is-closed", closed);
-  box.querySelector<HTMLElement>("[data-np-dash-toggle]")?.setAttribute("aria-expanded", closed ? "false" : "true");
+  box
+    .querySelector<HTMLElement>("[data-np-dash-toggle]")
+    ?.setAttribute("aria-expanded", closed ? "false" : "true");
 }
 
 function onClick(event: MouseEvent): void {
@@ -134,7 +141,10 @@ function onClick(event: MouseEvent): void {
     return;
   }
 
-  const target = closestFrom(event.target, "[data-np-dash-toggle], [data-np-dash-up], [data-np-dash-down], .pg-dash__handle");
+  const target = closestFrom(
+    event.target,
+    "[data-np-dash-toggle], [data-np-dash-up], [data-np-dash-down], .pg-dash__handle",
+  );
   const box = target?.closest<HTMLElement>("[data-np-dash-box]") ?? null;
   const root = box?.closest<HTMLElement>("[data-np-dashboard]") ?? null;
   if (target === null || box === null || root === null) {
@@ -150,13 +160,15 @@ function onClick(event: MouseEvent): void {
     }
 
     setClosed(box, !box.classList.contains("is-closed"));
-    save(root, SAVED_SCREEN);
+    save(root, __("Columns.ScreenOptionsUpdated"));
     return;
   }
 
   const up = target.hasAttribute("data-np-dash-up");
   if (target.getAttribute("aria-disabled") === "true") {
-    speak(up ? FIRST : LAST);
+    speak(
+      up ? __("Dashboard.ThePanelIsAlreadyAtTheTop") : __("Dashboard.PanelIsAlreadyAtTheBottom"),
+    );
     return;
   }
 
@@ -164,7 +176,7 @@ function onClick(event: MouseEvent): void {
   target.focus();
   updateOrderButtons(root);
   markAreas(root);
-  save(root, SAVED_ORDER);
+  save(root, __("Dashboard.PanelOrderSaved"));
 }
 
 /** 上移 / 下移（postboxes.handleOrder）：同一列里越过前 / 后一个可见框；到了列边就挪进相邻的可见列。 */
@@ -217,7 +229,7 @@ function onScreenChange(event: Event): void {
   box.hidden = !input.checked;
   markAreas(root);
   updateOrderButtons(root);
-  speak(SAVED_SCREEN);
+  speak(__("Columns.ScreenOptionsUpdated"));
 }
 
 /** 存排布：各列的键与收起的框。 */
@@ -229,9 +241,19 @@ function save(root: HTMLElement, message: string): void {
 
   const data = new FormData();
   areas(root).forEach((area, i) => {
-    data.append(String(i + 1), boxesIn(area).map((box) => box.dataset["npDashBox"] ?? "").join(","));
+    data.append(
+      String(i + 1),
+      boxesIn(area)
+        .map((box) => box.dataset["npDashBox"] ?? "")
+        .join(","),
+    );
   });
-  data.append("closed", [...root.querySelectorAll<HTMLElement>("[data-np-dash-box].is-closed")].map((box) => box.dataset["npDashBox"] ?? "").join(","));
+  data.append(
+    "closed",
+    [...root.querySelectorAll<HTMLElement>("[data-np-dash-box].is-closed")]
+      .map((box) => box.dataset["npDashBox"] ?? "")
+      .join(","),
+  );
   appendToken(data);
   void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true }).then(
     (response) => {
@@ -246,7 +268,9 @@ function save(root: HTMLElement, message: string): void {
 }
 
 function appendToken(data: FormData): void {
-  const token = document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  const token = document.querySelector<HTMLInputElement>(
+    "input[name='__RequestVerificationToken']",
+  )?.value;
   if (token !== undefined) {
     data.append("__RequestVerificationToken", token);
   }
@@ -323,7 +347,10 @@ function onPointerMove(event: PointerEvent): void {
   }
 
   if (!state.started) {
-    if (Math.abs(event.clientX - state.startX) < DISTANCE && Math.abs(event.clientY - state.startY) < DISTANCE) {
+    if (
+      Math.abs(event.clientX - state.startX) < DISTANCE &&
+      Math.abs(event.clientY - state.startY) < DISTANCE
+    ) {
       return;
     }
 
@@ -410,7 +437,7 @@ function onPointerUp(event: PointerEvent): void {
   document.documentElement.classList.remove("np-is-dragging-boxes");
   markAreas(root);
   updateOrderButtons(root);
-  save(root, SAVED_ORDER);
+  save(root, __("Dashboard.PanelOrderSaved"));
 }
 
 // ───────────── 快速草稿 ─────────────
@@ -431,26 +458,40 @@ interface QuickDraftResponse {
 
 function onSubmit(event: SubmitEvent): void {
   const form = event.target;
-  if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-np-quick-draft") || typeof fetch !== "function") {
+  if (
+    !(form instanceof HTMLFormElement) ||
+    !form.hasAttribute("data-np-quick-draft") ||
+    typeof fetch !== "function"
+  ) {
     return;
   }
 
   event.preventDefault();
-  const button = form.querySelector<HTMLButtonElement>("button[type='submit'], input[type='submit']");
+  const button = form.querySelector<HTMLButtonElement>(
+    "button[type='submit'], input[type='submit']",
+  );
   if (button !== null) {
     button.disabled = true;
   }
 
   const data = new FormData(form);
   data.append("ajax", "1");
-  void fetch(form.action, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } })
+  void fetch(form.action, {
+    method: "POST",
+    body: data,
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+  })
     .then(async (response) => (await response.json()) as QuickDraftResponse)
     .then(
       (result) => {
         showQuickDraft(form, result);
       },
       () => {
-        showQuickDraft(form, { ok: false, message: "无法提交此表单，请刷新并重试。" });
+        showQuickDraft(form, {
+          ok: false,
+          message: __("Dashboard.ThisFormCannotBeSubmittedPleaseReloadThePageAnd"),
+        });
       },
     )
     .finally(() => {
@@ -462,7 +503,10 @@ function onSubmit(event: SubmitEvent): void {
 
 function showQuickDraft(form: HTMLFormElement, result: QuickDraftResponse): void {
   form.querySelector(".pg-dash__quick-notice")?.remove();
-  const notice = make("div", `np-banner np-banner--${result.ok === true ? "success" : "danger"} pg-dash__quick-notice`);
+  const notice = make(
+    "div",
+    `np-banner np-banner--${result.ok === true ? "success" : "danger"} pg-dash__quick-notice`,
+  );
   notice.setAttribute("role", "alert");
   const body = make("div", "np-banner__body");
   body.append(make("span", "np-banner__text", result.message ?? ""));
@@ -475,7 +519,9 @@ function showQuickDraft(form: HTMLFormElement, result: QuickDraftResponse): void
   }
 
   if (result.ok === true) {
-    for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[type='text'], textarea")) {
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input[type='text'], textarea",
+    )) {
       field.value = "";
       field.style.removeProperty("height");
     }
@@ -499,7 +545,7 @@ function renderDrafts(drafts: QuickDraftItem[]): void {
       const title = make("div", "pg-dash__draft-title");
       const link = make("a", undefined, draft.title);
       link.href = draft.editUrl;
-      link.setAttribute("aria-label", `编辑「${draft.title}」`);
+      link.setAttribute("aria-label", sprintf(__("Dashboard.Edit"), draft.title));
       const time = make("time", undefined, draft.date);
       time.dateTime = draft.at;
       title.append(link, time);
@@ -559,7 +605,11 @@ interface CommentResponse {
 }
 
 function commentUrl(): string | null {
-  return document.querySelector<HTMLElement>("[data-np-dashboard-comment]")?.dataset["npDashboardComment"] ?? null;
+  return (
+    document.querySelector<HTMLElement>("[data-np-dashboard-comment]")?.dataset[
+      "npDashboardComment"
+    ] ?? null
+  );
 }
 
 async function post(fields: Record<string, string>): Promise<CommentResponse> {
@@ -574,7 +624,12 @@ async function post(fields: Record<string, string>): Promise<CommentResponse> {
   }
 
   appendToken(data);
-  const response = await fetch(url, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+  const response = await fetch(url, {
+    method: "POST",
+    body: data,
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+  });
   const json = (await response.json()) as CommentResponse;
   if (!response.ok || json.error !== undefined) {
     throw new Error(json.error ?? String(response.status));
@@ -586,7 +641,12 @@ async function post(fields: Record<string, string>): Promise<CommentResponse> {
 function onCommentAction(event: MouseEvent, act: HTMLElement): void {
   const item = act.closest<HTMLElement>("[data-np-dash-comment]");
   const action = act.dataset["npDashAct"];
-  if (item === null || action === undefined || commentUrl() === null || typeof fetch !== "function") {
+  if (
+    item === null ||
+    action === undefined ||
+    commentUrl() === null ||
+    typeof fetch !== "function"
+  ) {
     return;
   }
 
@@ -631,12 +691,20 @@ function dim(item: HTMLElement, pending: boolean): void {
   }
 
   setPending(item, !pending);
-  const flash = getComputedStyle(document.documentElement).getPropertyValue("--npa-flash-dim").trim() || after;
-  const first = item.animate([{ backgroundColor: before }, { backgroundColor: flash }], { duration: FAST, easing: SWING, fill: "forwards" });
+  const flash =
+    getComputedStyle(document.documentElement).getPropertyValue("--npa-flash-dim").trim() || after;
+  const first = item.animate([{ backgroundColor: before }, { backgroundColor: flash }], {
+    duration: FAST,
+    easing: SWING,
+    fill: "forwards",
+  });
   void first.finished.then(
     () => {
       setPending(item, pending);
-      const second = item.animate([{ backgroundColor: flash }, { backgroundColor: after }], { duration: NORMAL, easing: SWING });
+      const second = item.animate([{ backgroundColor: flash }, { backgroundColor: after }], {
+        duration: NORMAL,
+        easing: SWING,
+      });
       first.cancel();
       return second.finished;
     },
@@ -675,7 +743,7 @@ function undoRow(item: HTMLElement, id: string, kind: "spam" | "trash", was: str
   }
 
   const link = make("span", "pg-dash__undo-link");
-  const button = make("button", "np-btn np-btn--link", "撤销");
+  const button = make("button", "np-btn np-btn--link", __("Header.Undo"));
   button.type = "button";
   button.dataset["npDashUndo"] = id;
   button.dataset["npDashWas"] = was;
@@ -694,9 +762,12 @@ function onUndo(button: HTMLElement): void {
     return;
   }
 
-  post({ action: "restore", id, status: button.dataset["npDashWas"] ?? "pending" }).then(updateCounts, (error: unknown) => {
-    speak(error instanceof Error ? error.message : String(error), "assertive");
-  });
+  post({ action: "restore", id, status: button.dataset["npDashWas"] ?? "pending" }).then(
+    updateCounts,
+    (error: unknown) => {
+      speak(error instanceof Error ? error.message : String(error), "assertive");
+    },
+  );
   row.classList.add("is-undoing");
   void fadeOut(row, 350).then(() => {
     row.remove();
@@ -722,7 +793,9 @@ function updateCounts(response: CommentResponse): void {
     row.hidden = counts.pending === 0;
   }
 
-  const bar = document.querySelector<HTMLElement>(".np-ab a[href='/admin/comments?status=pending']");
+  const bar = document.querySelector<HTMLElement>(
+    ".np-ab a[href='/admin/comments?status=pending']",
+  );
   const label = bar?.querySelector(".np-ab__label");
   const sr = bar?.querySelector(".np-sr");
   if (label !== null && label !== undefined) {
@@ -730,6 +803,6 @@ function updateCounts(response: CommentResponse): void {
   }
 
   if (sr !== null && sr !== undefined) {
-    sr.textContent = `${String(counts.pending)} 条评论待审`;
+    sr.textContent = sprintf(__("Comments.CommentsPendingReview"), String(counts.pending));
   }
 }

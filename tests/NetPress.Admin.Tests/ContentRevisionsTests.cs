@@ -16,12 +16,12 @@ public sealed partial class ContentRevisionsTests
     [Fact]
     public async Task 修订页编辑页入口与能力()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
 
         // —— 步骤：修订页给脚本修订列表与挂载点并留兜底列表 ——
         var id = await SeedPostAsync(site, "第一版", site.Admin);
-        await SaveAgainAsync(site, id, "第二版");
-        await SaveAgainAsync(site, id, "第三版");
+        await SaveAgainAsync(site, id, "第二版", site.Editor.GetUserId());
+        await SaveAgainAsync(site, id, "第三版", site.Admin.GetUserId());
 
         var page = await site.GetAsync($"/admin/content/post/{id}/revisions", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
@@ -59,7 +59,8 @@ public sealed partial class ContentRevisionsTests
             Assert.False(revisions[^1].GetProperty("isCurrent").GetBoolean());
             Assert.Equal("修订", revisions[0].GetProperty("kindLabel").GetString());
             Assert.True(revisions[0].GetProperty("id").GetInt64() > 0);
-            Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("author").GetString()));
+            Assert.Equal("admin显示名", revisions[0].GetProperty("author").GetString());
+            Assert.Equal("editor显示名", revisions.Single(r => r.GetProperty("title").GetString() == "第二版").GetProperty("author").GetString());
             Assert.False(string.IsNullOrEmpty(revisions[0].GetProperty("at").GetString()));
             // 作者卡片上的「N 分 前」与「2026年10月25日 @ 17:20」，恢复提示里的「2026年10月25日 17:20:36」
             Assert.EndsWith(" 前", revisions[0].GetProperty("ago").GetString(), StringComparison.Ordinal);
@@ -78,20 +79,22 @@ public sealed partial class ContentRevisionsTests
         var path = $"/admin/content/post/{linked}";
         await SaveAgainAsync(site, linked, "改过一次");
 
-        // 区块编辑器的版式：侧栏「修订」里的「对比与恢复」；经典编辑器：「发布」框里「修订版本：N 浏览」
+        // 区块编辑页：修订页地址在页面数据里（前端「文章」标签的「修订」行用它）；经典编辑器：「发布」框里「修订版本：N 浏览」
         var edit = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, edit.StatusCode);
-        Assert.Contains($"href=\"/admin/content/post/{linked}/revisions\"", edit.Body, StringComparison.Ordinal);
-        Assert.Contains("对比与恢复", edit.Body, StringComparison.Ordinal);
+        var editorData = JsonDocument.Parse(EditorDataPattern().Match(edit.Body).Groups[1].Value).RootElement;
+        Assert.Equal("/admin/content/post/{id}/revisions", editorData.GetProperty("urls").GetProperty("revisions").GetString());
+        Assert.Equal(linked, editorData.GetProperty("contentId").GetInt64());
         var classic = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);
         Assert.Matches($"修订版本：<strong>[0-9]+</strong></span>\\s*<a href=\"/admin/content/post/{linked}/revisions\">浏览</a>", classic.Body);
         // 编辑器拿到内容类型与 ID（自动保存与服务端预览的上下文）
         Assert.Contains($"data-np-content-type=\"post\" data-np-content-id=\"{linked}\"", edit.Body, StringComparison.Ordinal);
 
         // 冲突：我拿着旧版本号保存，别人先改了 → 对话框里有「对比两个版本」，指向 ?compare=mine
-        var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
+        var classicPath = path + "?editor=classic";
+        var (mine, headers) = await FormAsync(site, classicPath, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
         await SaveAgainAsync(site, linked, "别人的标题");
-        var conflicted = await site.FormAsync(path, mine, site.Admin, headers, Ct);
+        var conflicted = await site.FormAsync(classicPath, mine, site.Admin, headers, Ct);
         Assert.Equal(StatusCodes.Status200OK, conflicted.StatusCode);
         Assert.Contains("被改过", conflicted.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{linked}/revisions?compare=mine\"", conflicted.Body, StringComparison.Ordinal);
@@ -128,12 +131,12 @@ public sealed partial class ContentRevisionsTests
     }
 
     /// <summary>再存一版（上一版成为修订）。</summary>
-    private static async Task SaveAgainAsync(AdminSite site, long id, string title)
+    private static async Task SaveAgainAsync(AdminSite site, long id, string title, long? authorId = null)
     {
         await using var scope = site.Site.CreateScope();
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var current = (await contents.GetAsync(id, Ct))!;
-        var result = await contents.SaveAsync(current.ToDraft() with { Title = title, Version = current.Version }, Ct);
+        var result = await contents.SaveAsync(current.ToDraft() with { Title = title, Version = current.Version, AuthorId = authorId ?? current.AuthorId }, Ct);
         Assert.False(result.Vetoed, string.Join("；", result.Messages));
     }
 
@@ -166,6 +169,9 @@ public sealed partial class ContentRevisionsTests
 
     [GeneratedRegex("name=\"_handler\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex HandlerPattern();
+
+    [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex EditorDataPattern();
 
     [GeneratedRegex("name=\"version\"[^>]*value=\"([0-9]+)\"")]
     private static partial Regex VersionPattern();

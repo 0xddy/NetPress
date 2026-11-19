@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Data.Entities;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
@@ -9,13 +10,13 @@ using NetPress.Users;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>用户的两个管理端点（35 P13 里标「缺」的两处）：<c>POST /users/{id}/unlock</c> 解锁、<c>POST /users/{id}/password</c> 管理员重置别人的密码，在一个站点上先后走完。</summary>
+/// <summary>在一个站点上走完用户解锁、管理员重置密码、删除与内容作者改派，并验证权限边界。</summary>
 public sealed class UserApiTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task 解锁清掉锁定与失败计数且管理员能重置别人的密码()
+    public async Task 解锁清掉锁定与失败计数且管理员能重置密码和删除改派作者()
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
@@ -62,6 +63,68 @@ public sealed class UserApiTests
         Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "POST", $"/api/v1/users/{authorId}/password", new { password = fresh }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.NotNull(await site.Users.CheckPasswordAsync("author", fresh, Ct));
         Assert.Null(await site.Users.CheckPasswordAsync("author", TestUsers.Password, Ct));
+
+        // —— 步骤：删除与作者改派 ——
+        var temporaryName = "delete-author-" + Guid.NewGuid().ToString("N");
+        var createdUser = await ApiClient.SendAsync(site, "POST", "/api/v1/users", new
+        {
+            userName = temporaryName,
+            email = temporaryName + "@example.com",
+            password = TestUsers.Password,
+            roles = new[] { CoreRoles.Author },
+        }, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status201Created, createdUser.StatusCode);
+        var temporaryId = ApiClient.Json(createdUser).GetProperty("id").GetInt64();
+        var userPath = $"/api/v1/users/{temporaryId}";
+        var deletePath = $"{userPath}?reassignTo={adminId}";
+        long postId;
+        await using (var scope = site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(new ContentDraft("post")
+            {
+                Title = "删除用户后保留的文章",
+                Excerpt = "作者改派不能丢失摘要",
+                Body = BlockTree.FromText("删除用户后仍需完整保留的正文"),
+                AuthorId = temporaryId,
+                Status = ContentStatus.Published,
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            postId = saved.Content!.Id;
+        }
+
+        var contentPath = $"/api/v1/content/post/{postId}";
+        var originalResponse = await ApiClient.GetAsync(site, contentPath, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, originalResponse.StatusCode);
+        var original = ApiClient.Json(originalResponse);
+        Assert.Equal(temporaryId, original.GetProperty("authorId").GetInt64());
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.SendAsync(site, "DELETE", deletePath, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.GetAsync(site, userPath, users.Admin, cancellationToken: Ct)).StatusCode);
+        foreach (var deniedUser in new[] { users.Editor, users.Subscriber })
+        {
+            Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.SendAsync(site, "DELETE", deletePath, user: deniedUser, cancellationToken: Ct)).StatusCode);
+            var retainedUser = await ApiClient.GetAsync(site, userPath, users.Admin, cancellationToken: Ct);
+            Assert.Equal(StatusCodes.Status200OK, retainedUser.StatusCode);
+            Assert.Equal(temporaryId, ApiClient.Json(retainedUser).GetProperty("id").GetInt64());
+        }
+
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/users/{adminId}?reassignTo={temporaryId}", user: users.Admin, cancellationToken: Ct)).StatusCode);
+        var retainedAdmin = await ApiClient.GetAsync(site, $"/api/v1/users/{adminId}", users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, retainedAdmin.StatusCode);
+        Assert.Equal(adminId, ApiClient.Json(retainedAdmin).GetProperty("id").GetInt64());
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.SendAsync(site, "DELETE", $"/api/v1/users/987654?reassignTo={adminId}", user: users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(temporaryId, ApiClient.Json(await ApiClient.GetAsync(site, contentPath, users.Admin, cancellationToken: Ct)).GetProperty("authorId").GetInt64());
+
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(site, "DELETE", deletePath, user: users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status404NotFound, (await ApiClient.GetAsync(site, userPath, users.Admin, cancellationToken: Ct)).StatusCode);
+        var reassignedResponse = await ApiClient.GetAsync(site, contentPath, users.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, reassignedResponse.StatusCode);
+        var reassigned = ApiClient.Json(reassignedResponse);
+        Assert.Equal(adminId, reassigned.GetProperty("authorId").GetInt64());
+        foreach (var property in new[] { "id", "uid", "type", "status", "slug", "title", "excerpt", "body" })
+        {
+            Assert.Equal(original.GetProperty(property).GetRawText(), reassigned.GetProperty(property).GetRawText());
+        }
     }
 
     private static async Task LockAsync(TestSite site, long id)

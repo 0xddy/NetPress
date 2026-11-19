@@ -1,0 +1,148 @@
+@page "/admin/themes/{Id}/design/templates/edit"
+@page "/admin/site-editor/templates/edit"
+@inherits AdminPage
+@using System.Text.Json.Nodes
+@using NetPress.Admin.Endpoints
+@using NetPress.Themes
+@inject IServiceProvider Services
+@inject TemplateWorkspaceService Workspace
+@inject TemplateDraftService Drafts
+@inject TemplateDesignService Designs
+@inject SiteTemplatePartsService Parts
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
+@inject ICapabilityChecker Capabilities
+@inject NetPress.Settings.ISiteOptions SiteOptions
+@inject WritingSettingsService Writing
+
+<PageTitle>@(_title ?? T["Rows.Templates"].Value) · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["Rows.Templates"].Value" />
+  <ForbiddenPanel Required="@RequiredCapabilities" />
+  return;
+}
+@if (_title is null)
+{
+  return;
+}
+
+<div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-enhance-nav="false" data-np-template-canvas>
+  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
+  <noscript>
+    <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value</NpBanner>
+  </noscript>
+</div>
+<script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
+
+@code {
+    [Parameter]
+    public string? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "path")]
+    private string? TemplatePath { get; set; }
+
+    private string? _title;
+    private string _editorContext = "{}";
+    private string _editorData = "{}";
+    private string _nonce = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _title = null;
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
+
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var theme = Admin.Descriptor.Theme;
+        var siteEditor = Id is null;
+        if (theme is null || (Id is { } id && id != "current" && id != theme) || TemplatePath is not { Length: > 0 and <= 240 } path ||
+            Services.GetService(typeof(IVisualTemplateStore)) is not IVisualTemplateStore visuals)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var snapshot = await visuals.OpenAsync(path, ct);
+        var draft = HttpContext is { } request ? TemplateDraftRequest.Read(request.Request.Query) : null;
+        var creating = snapshot is null && draft is not null;
+        if (creating)
+            snapshot = await Drafts.SeedAsync(theme, draft!, ct);
+        if (snapshot is null || creating && snapshot.Path != path)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var entry = (await Workspace.ListAsync(theme, ct))?.FirstOrDefault(item => item.File.Path == path);
+        _title = snapshot.Document.Title ?? entry?.Title ?? Path.GetFileNameWithoutExtension(path);
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        var route = Id is { } requested ? AdminPaths.ThemeTemplateWorkspace(requested) : AdminPaths.SiteEditorTemplates;
+        var pathQuery = QueryString.Create("path", path);
+        _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, ct);
+        var media = await SiteOptions.MediaAsync(ct);
+        var reading = await SiteOptions.ReadingAsync(ct);
+        var unfiltered = await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, ct);
+        var shell = new RegionEditModel(theme, "", "template", _title, null, snapshot.Document.Body);
+        var data = JsonNode.Parse(BlockEditorPage.WriteRegion(shell, Admin.Site, Clock.Formats, Clock.Zone.Id,
+            unfiltered, T, media.ImageDefaultSize, Writing.Supported("post"), reading.PostsPerPage))!.AsObject();
+        data["type"]!["label"] = T["TemplateWorkbench.Template"].Value;
+        var directory = QueryString.Empty;
+        var backToDesign = false;
+        string? siteEditorBack = null;
+        if (HttpContext is { } currentRequest)
+        {
+            backToDesign = siteEditor && currentRequest.Request.Query["from"] == "design";
+            if (siteEditor)
+                siteEditorBack = AdminPaths.SiteEditorReturn(currentRequest.Request.Query["siteEditorBack"]);
+            foreach (var key in TemplateWorkspaceService.DirectoryQueryKeys)
+            {
+                if (currentRequest.Request.Query[key].ToString() is { Length: > 0 and <= 240 } value)
+                    directory = directory.Add(key, value);
+            }
+        }
+        var back = creating || siteEditor ? directory : pathQuery.Add(directory);
+        if (siteEditor)
+        {
+            data["siteEditor"] = true;
+            data["urls"]!["patterns"] = AdminPaths.SiteEditorPatterns + "?kind=patterns";
+        }
+        data["urls"]!["list"] = siteEditorBack ?? (backToDesign ? AdminPaths.SiteEditor : route + back);
+        data["urls"]!["new"] = route;
+        var editorReturn = siteEditorBack is not null ? QueryString.Create("siteEditorBack", siteEditorBack)
+            : backToDesign ? QueryString.Create("from", "design") : directory;
+        data["urls"]!["edit"] = route + "/edit" + pathQuery.Add(editorReturn);
+        var region = data["region"]!.AsObject();
+        var query = QueryString.Create("path", snapshot.Path);
+        region["templateSlug"] = Path.GetFileNameWithoutExtension(snapshot.Path);
+        region["apiPath"] = TemplateWorkbenchEndpoints.ApiPath + (creating ? query.Add(draft!.Query()) : query);
+        region["saved"] = true;
+        region["versioned"] = true;
+        region["newTemplate"] = creating;
+        var designs = await Designs.ListAsync(snapshot.Path, creating, ct);
+        if (designs.Count > 0)
+        {
+            region["templateDesigns"] = TemplateDesignService.Write(designs, snapshot.Document);
+            if (creating && draft!.Starter && !snapshot.Document.Body.IsEmpty && HttpContext is { } current && current.Request.Query["chooseDesign"] == "1")
+                region["templateDesignFallback"] = T["TemplateWorkbench.FallbackContent"].Value;
+        }
+        region["historyPath"] = TemplateWorkbenchEndpoints.ApiPath + "/history" + query;
+        region["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions" + query;
+        region["previewUrl"] = TemplateWorkspaceService.PreviewUrl(snapshot.Path);
+        region["parts"] = new JsonArray([.. (await Parts.ListAsync(theme, ct)).Where(part => part.Area != SiteTemplatePartsService.OverlayArea).Select(part => new JsonObject
+        {
+            ["name"] = part.Slug,
+            ["label"] = part.Title,
+            ["area"] = part.Area,
+            ["apiPath"] = TemplateWorkbenchEndpoints.PartPath(part.Slug),
+            ["historyPath"] = TemplateWorkbenchEndpoints.PartHistoryPath(part.Slug),
+            ["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(part.Slug),
+            ["previewUrl"] = TemplateWorkbenchEndpoints.PartPreviewPath(part.Slug),
+        })]);
+        if (entry is { UseSingleCanvasExamples: false } && await Workspace.SampleAsync(entry, ct) is { Content: { } sample })
+            region["sampleContentId"] = sample.Id;
+        _editorData = data.ToJsonString();
+    }
+}

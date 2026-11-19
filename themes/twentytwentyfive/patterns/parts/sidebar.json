@@ -1,0 +1,146 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "ed749192d4f2eb8dc72f1618e36a680a",
+      "type": "core/heading",
+      "attrs": {
+        "text": "Other Posts",
+        "level": 2,
+        "fontSize": "small",
+        "fontStyle": "normal",
+        "fontWeight": "600",
+        "letterSpacing": "1.6px",
+        "textTransform": "uppercase"
+      },
+      "children": []
+    },
+    {
+      "id": "bde4dd70c7c80953c1006cd4556df15c",
+      "type": "core/spacer",
+      "attrs": {
+        "height": "var:preset|spacing|40"
+      },
+      "children": []
+    },
+    {
+      "id": "d23f52cfb9832c7395d4099988a3c136",
+      "type": "core/query",
+      "attrs": {
+        "postType": "post",
+        "perPage": 4,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": false,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 4,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": false,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": ""
+      },
+      "children": [
+        {
+          "id": "8149399adf38d047005440273ac8937c",
+          "type": "core/post-template",
+          "attrs": {},
+          "children": [
+            {
+              "id": "35e4ec1bab1ab6db5b76b85c0e61c1cd",
+              "type": "core/group",
+              "attrs": {
+                "blockGap": "20",
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical"
+                }
+              },
+              "children": [
+                {
+                  "id": "b8a6e0607a8f3cb985d9d61acf68cc60",
+                  "type": "core/post-title",
+                  "attrs": {
+                    "fontSize": "medium",
+                    "isLink": true,
+                    "linkTarget": "_self"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "454303688b110808da8af3921ba9c5a9",
+                  "type": "core/post-date",
+                  "attrs": {
+                    "fontSize": "small",
+                    "isLink": true
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "086d972ecb579e1deb5b3fa5afd6d765",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|20"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "1624ee3358ba42bb9bcfc58808fea7a4",
+          "type": "core/query-no-results",
+          "attrs": {},
+          "children": [
+            {
+              "id": "c8d75ec66d5a64a0ce2a67c8d222ca6a",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Sorry, but nothing was found. Please try a search with different keywords.",
+                "fontSize": "medium"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/parts/sidebar",
+  "title": "sidebar",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "parts/sidebar.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

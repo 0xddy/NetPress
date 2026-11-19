@@ -65,6 +65,9 @@ describe("日期选择器", () => {
     const input = page('<input class="np-input" type="date" name="d" value="2026-10-25" />');
     input.click();
     expect(panel()).not.toBeNull();
+    expect(input.getAttribute("role")).toBe("combobox");
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    expect(input.getAttribute("aria-controls")).toBe(panel()!.id);
     expect(panel()!.querySelectorAll(".np-day")).toHaveLength(42);
     expect(panel()!.querySelector(".np-day")!.getAttribute("aria-label")).toBe(
       "2026 年 9 月 28 日 星期一",
@@ -74,6 +77,8 @@ describe("日期选择器", () => {
     click('[data-key="d:2026-10-28"]');
     expect(input.value).toBe("2026-10-28");
     expect(panel()).toBeNull();
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(input.hasAttribute("aria-controls")).toBe(false);
     expect(document.activeElement).toBe(input);
   });
 

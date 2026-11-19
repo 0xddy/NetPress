@@ -1,0 +1,364 @@
+{
+  "title": "配色 · Noon",
+  "settings": {
+    "color": {
+      "defaultDuotone": false,
+      "defaultGradients": false,
+      "defaultPalette": false,
+      "palette": [
+        {
+          "name": "Base",
+          "slug": "base",
+          "value": "#F8F7F5"
+        },
+        {
+          "name": "Contrast",
+          "slug": "contrast",
+          "value": "#191919"
+        },
+        {
+          "name": "Accent 1",
+          "slug": "accent-1",
+          "value": "#FFFFFF"
+        },
+        {
+          "name": "Accent 2",
+          "slug": "accent-2",
+          "value": "#F5B684"
+        },
+        {
+          "name": "Accent 3",
+          "slug": "accent-3",
+          "value": "#191919"
+        },
+        {
+          "name": "Accent 4",
+          "slug": "accent-4",
+          "value": "#5F5F5F"
+        },
+        {
+          "name": "Accent 5",
+          "slug": "accent-5",
+          "value": "#F1EEE9"
+        },
+        {
+          "name": "Accent 6",
+          "slug": "accent-6",
+          "value": "#19191933"
+        }
+      ]
+    },
+    "layout": {
+      "contentSize": "645px",
+      "wideSize": "1340px"
+    },
+    "spacing": {
+      "defaultSpacingSizes": false,
+      "spacingSizes": [
+        {
+          "name": "Tiny",
+          "slug": "20",
+          "value": "10px"
+        },
+        {
+          "name": "X-Small",
+          "slug": "30",
+          "value": "20px"
+        },
+        {
+          "name": "Small",
+          "slug": "40",
+          "value": "30px"
+        },
+        {
+          "name": "Regular",
+          "slug": "50",
+          "value": "clamp(30px, 5vw, 50px)"
+        },
+        {
+          "name": "Large",
+          "slug": "60",
+          "value": "clamp(30px, 7vw, 70px)"
+        },
+        {
+          "name": "X-Large",
+          "slug": "70",
+          "value": "clamp(50px, 7vw, 90px)"
+        },
+        {
+          "name": "XX-Large",
+          "slug": "80",
+          "value": "clamp(70px, 10vw, 140px)"
+        }
+      ],
+      "units": [
+        "%",
+        "px",
+        "em",
+        "rem",
+        "vh",
+        "vw"
+      ]
+    },
+    "typography": {
+      "writingMode": true,
+      "defaultFontSizes": false,
+      "fluid": true,
+      "fontSizes": [
+        {
+          "name": "Small",
+          "slug": "small",
+          "value": "0.875rem"
+        },
+        {
+          "name": "Medium",
+          "slug": "medium",
+          "value": "clamp(1rem, 1rem + ((1vw - 0.2rem) * 0.196), 1.125rem)"
+        },
+        {
+          "name": "Large",
+          "slug": "large",
+          "value": "clamp(1.125rem, 1.125rem + ((1vw - 0.2rem) * 0.392), 1.375rem)"
+        },
+        {
+          "name": "Extra Large",
+          "slug": "x-large",
+          "value": "clamp(1.75rem, 1.75rem + ((1vw - 0.2rem) * 0.392), 2rem)"
+        },
+        {
+          "name": "Extra Extra Large",
+          "slug": "xx-large",
+          "value": "clamp(2.15rem, 2.15rem + ((1vw - 0.2rem) * 1.333), 3rem)"
+        }
+      ],
+      "fontFamilies": [
+        {
+          "name": "Manrope",
+          "slug": "manrope",
+          "value": "Manrope, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", sans-serif"
+        },
+        {
+          "name": "Fira Code",
+          "slug": "fira-code",
+          "value": "\"Fira Code\", \"Sarasa Mono SC\", \"Microsoft YaHei\", monospace"
+        }
+      ]
+    },
+    "position": {
+      "sticky": true
+    }
+  },
+  "styles": {
+    "color": {
+      "background": "var(--np-color-base)",
+      "text": "var(--np-color-accent-4)"
+    },
+    "typography": {
+      "fontFamily": "var(--np-font-family-manrope)",
+      "fontSize": "var(--np-font-size-large)",
+      "fontWeight": "300",
+      "letterSpacing": "-0.1px",
+      "lineHeight": "1.4"
+    },
+    "spacing": {
+      "blockGap": "1.2rem"
+    },
+    "elements": {
+      "heading": {
+        "color": "var(--np-color-accent-3)",
+        "fontWeight": "400",
+        "lineHeight": "1.125",
+        "letterSpacing": "-0.1px"
+      },
+      "button": {
+        "background": "var(--np-color-contrast)",
+        "color": "var(--np-color-base)",
+        "fontSize": "var(--np-font-size-medium)",
+        "paddingBottom": "1rem",
+        "paddingLeft": "2.25rem",
+        "paddingRight": "2.25rem",
+        "paddingTop": "1rem"
+      },
+      "caption": {
+        "fontSize": "var(--np-font-size-small)",
+        "lineHeight": "1.4"
+      },
+      "h1": {
+        "fontSize": "var(--np-font-size-xx-large)"
+      },
+      "h2": {
+        "fontSize": "var(--np-font-size-x-large)"
+      },
+      "h3": {
+        "fontSize": "var(--np-font-size-large)"
+      },
+      "h4": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "h5": {
+        "fontSize": "var(--np-font-size-small)",
+        "letterSpacing": "0.5px"
+      },
+      "h6": {
+        "fontSize": "var(--np-font-size-small)",
+        "fontWeight": "700",
+        "letterSpacing": "1.4px",
+        "textTransform": "uppercase"
+      },
+      "link": {
+        "color": "currentColor"
+      }
+    },
+    "blocks": {
+      "core/avatar": {
+        "borderRadius": "100px"
+      },
+      "core/button": {
+        "fontFamily": "inherit",
+        "lineHeight": "inherit",
+        "borderStyle": "var(--np-tt5-button-border-style)",
+        "borderWidth": "var(--np-tt5-button-border-width)",
+        "borderRadius": "9999px",
+        "borderColor": "var(--np-color-tt5-button-border-color)",
+        "boxShadow": "var(--np-tt5-button-box-shadow)",
+        "background": "var(--np-color-tt5-button-background-color)",
+        "color": "var(--np-color-tt5-button-color)",
+        "fontSize": "var(--np-font-size-medium)",
+        "paddingBottom": "var(--np-spacing-tt5-button-padding-bottom)",
+        "paddingLeft": "var(--np-spacing-tt5-button-padding-left)",
+        "paddingRight": "var(--np-spacing-tt5-button-padding-right)",
+        "paddingTop": "var(--np-spacing-tt5-button-padding-top)"
+      },
+      "core/columns": {
+        "gap": "var(--np-spacing-50)",
+        "blockGap": "var(--np-spacing-50)"
+      },
+      "core/buttons": {
+        "gap": "16px",
+        "blockGap": "16px"
+      },
+      "core/code": {
+        "background": "var(--np-color-accent-5)",
+        "color": "var(--np-color-contrast)",
+        "fontFamily": "var(--np-font-family-fira-code)",
+        "fontSize": "var(--np-font-size-medium)",
+        "fontWeight": "300",
+        "paddingRight": "var(--np-spacing-40)",
+        "paddingBottom": "var(--np-spacing-40)",
+        "paddingLeft": "var(--np-spacing-40)",
+        "paddingTop": "var(--np-spacing-40)"
+      },
+      "core/comment-author-name": {
+        "color": "var(--np-color-accent-4)",
+        "fontSize": "var(--np-font-size-small)",
+        "marginTop": "5px",
+        "marginBottom": "0px"
+      },
+      "core/comment-content": {
+        "fontSize": "var(--np-font-size-medium)",
+        "marginTop": "var(--np-spacing-30)",
+        "marginBottom": "var(--np-spacing-30)"
+      },
+      "core/comment-date": {
+        "color": "var(--np-color-contrast)",
+        "fontSize": "var(--np-font-size-small)"
+      },
+      "core/comment-edit-link": {
+        "fontSize": "var(--np-font-size-small)"
+      },
+      "core/comment-reply-link": {
+        "fontSize": "var(--np-font-size-small)"
+      },
+      "core/post-comments-form": {
+        "fontSize": "var(--np-font-size-medium)",
+        "paddingTop": "var(--np-spacing-40)",
+        "paddingBottom": "var(--np-spacing-40)"
+      },
+      "core/comments-pagination": {
+        "fontSize": "var(--np-font-size-medium)",
+        "marginTop": "var(--np-spacing-40)",
+        "marginBottom": "var(--np-spacing-40)"
+      },
+      "core/comments-pagination-next": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/comments-pagination-numbers": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/comments-pagination-previous": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/post-date": {
+        "color": "var(--np-color-accent-4)",
+        "fontSize": "var(--np-font-size-small)"
+      },
+      "core/post-navigation-link": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/post-terms": {
+        "fontSize": "var(--np-font-size-small)",
+        "fontWeight": "600"
+      },
+      "core/post-title": {
+        "color": "var(--np-color-accent-3)"
+      },
+      "core/quote": {
+        "fontSize": "var(--np-font-size-large)",
+        "fontWeight": "300",
+        "gap": "var(--np-spacing-30)",
+        "marginLeft": "0",
+        "marginRight": "0",
+        "paddingTop": "var(--np-spacing-30)",
+        "paddingRight": "var(--np-spacing-40)",
+        "paddingBottom": "var(--np-spacing-30)",
+        "paddingLeft": "var(--np-spacing-40)",
+        "borderStyle": "solid",
+        "borderWidth": "0 0 0 2px",
+        "borderColor": "currentColor",
+        "blockGap": "var(--np-spacing-30)"
+      },
+      "core/pullquote": {
+        "color": "var(--np-color-accent-3)",
+        "fontSize": "var(--np-font-size-xx-large)",
+        "fontWeight": "300",
+        "lineHeight": "1.2",
+        "paddingBottom": "var(--np-spacing-30)",
+        "paddingTop": "var(--np-spacing-30)"
+      },
+      "core/query-pagination": {
+        "fontSize": "var(--np-font-size-medium)",
+        "fontWeight": "500"
+      },
+      "core/search": {
+        "fontSize": "var(--np-font-size-medium)",
+        "lineHeight": "1.6"
+      },
+      "core/separator": {
+        "color": "var(--np-color-accent-6)",
+        "borderColor": "currentColor",
+        "borderStyle": "solid",
+        "borderWidth": "0 0 1px 0"
+      },
+      "core/site-tagline": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/site-title": {
+        "fontWeight": "700",
+        "letterSpacing": "-.5px"
+      },
+      "core/term-description": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/navigation": {
+        "fontSize": "var(--np-font-size-medium)"
+      },
+      "core/list": {
+        "css": ".np-block-list li{margin-top: 0.5rem;}\n"
+      },
+      "core/query-title": {
+        "color": "var(--np-color-accent-3)"
+      }
+    },
+    "css": ":where(.np-button,.np-block-button){--np-tt5-button-border-style:solid;--np-tt5-button-border-width:0;--np-color-tt5-button-border-color:var(--np-color-contrast);--np-tt5-button-box-shadow:none;--np-color-tt5-button-background-color:var(--np-color-contrast);--np-color-tt5-button-color:var(--np-color-base);--np-spacing-tt5-button-padding-bottom:1rem;--np-spacing-tt5-button-padding-left:2.25rem;--np-spacing-tt5-button-padding-right:2.25rem;--np-spacing-tt5-button-padding-top:1rem}\nbody{padding-left:var(--np-spacing-50);padding-right:var(--np-spacing-50)}\n.np-button,.np-block-button{--np-color-tt5-button-background-color:var(--np-color-contrast);--np-color-tt5-button-color:var(--np-color-base);--np-spacing-tt5-button-padding-bottom:1rem;--np-spacing-tt5-button-padding-left:2.25rem;--np-spacing-tt5-button-padding-right:2.25rem;--np-spacing-tt5-button-padding-top:1rem}\n.np-button:focus,.np-block-button:focus{outline-color:var(--np-color-accent-4);outline-offset:2px}\n.np-button:hover,.np-block-button:hover{--np-color-tt5-button-background-color:color-mix(in srgb, var(--np-color-contrast) 85%, transparent);--np-color-tt5-button-color:var(--np-color-base);--np-color-tt5-button-border-color:transparent}\n:where(.wp-element-button,input[type=submit]){background-color:var(--np-color-contrast);color:var(--np-color-base);font-size:var(--np-font-size-medium);padding-bottom:1rem;padding-left:2.25rem;padding-right:2.25rem;padding-top:1rem}\n:where(.wp-element-button,input[type=submit]):focus{outline-color:var(--np-color-accent-4);outline-offset:2px}\n:where(.wp-element-button,input[type=submit]):hover{background-color:color-mix(in srgb, var(--np-color-contrast) 85%, transparent);color:var(--np-color-base);border-color:transparent}\na:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:none}\n.np-button.is-style-outline,.np-block-button.is-style-outline{--np-spacing-tt5-button-padding-bottom:calc(1rem - 1px);--np-spacing-tt5-button-padding-left:calc(2.25rem - 1px);--np-spacing-tt5-button-padding-right:calc(2.25rem - 1px);--np-spacing-tt5-button-padding-top:calc(1rem - 1px);--np-color-tt5-button-border-color:currentColor;--np-tt5-button-border-width:1px}\n.np-button.is-style-outline:not(.has-background):hover,.np-block-button.is-style-outline:not(.has-background):hover{--np-color-tt5-button-background-color:color-mix(in srgb, var(--np-color-contrast) 5%, transparent);}\n.np-columns{--np-child-block-gap:var(--np-spacing-50)}\n.np-buttons,.np-block-buttons{--np-child-block-gap:16px}\n.np-comment-author-name,.wp-block-comment-author-name{color:var(--np-color-accent-4);font-size:var(--np-font-size-small);margin-top:5px;margin-bottom:0px}\n:where(.is-layout-flow,.is-layout-constrained)>.np-comment-author-name,:where(.is-layout-flow,.is-layout-constrained)>.wp-block-comment-author-name{margin-top:var(--np-parent-flow-margin-start,var(--np-flow-first-child-margin,5px));margin-bottom:var(--np-parent-flow-margin-end,var(--np-flow-last-child-margin,0px))}\n.np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:var(--np-color-accent-4);text-decoration:none}\n.np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover,.wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-comment-content,.wp-block-comment-content{font-size:var(--np-font-size-medium);margin-top:var(--np-spacing-30);margin-bottom:var(--np-spacing-30)}\n:where(.is-layout-flow,.is-layout-constrained)>.np-comment-content,:where(.is-layout-flow,.is-layout-constrained)>.wp-block-comment-content{margin-top:var(--np-parent-flow-margin-start,var(--np-flow-first-child-margin,var(--np-spacing-30)));margin-bottom:var(--np-parent-flow-margin-end,var(--np-flow-last-child-margin,var(--np-spacing-30)))}\n.np-comment-date,.wp-block-comment-date{color:var(--np-color-contrast);font-size:var(--np-font-size-small)}\n.np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:var(--np-color-contrast)}\n.np-comment-edit-link,.wp-block-comment-edit-link{font-size:var(--np-font-size-small)}\n.np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:var(--np-color-contrast)}\n.np-comment-reply-link,.wp-block-comment-reply-link{font-size:var(--np-font-size-small)}\n.np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:var(--np-color-contrast)}\n.np-post-comments-form,.np-block-post-comments-form{font-size:var(--np-font-size-medium);padding-top:var(--np-spacing-40);padding-bottom:var(--np-spacing-40)}\n.np-post-comments-form textarea,.np-block-post-comments-form textarea,.np-post-comments-form input:not([type=submit]),.np-block-post-comments-form input:not([type=submit]){border-radius:.25rem; border-color: var(--np-color-accent-6) !important;}\n.np-post-comments-form input[type=checkbox],.np-block-post-comments-form input[type=checkbox]{margin:0 .2rem 0 0 !important;}\n.np-post-comments-form label,.np-block-post-comments-form label{font-size: var(--np-font-size-small);}\n.np-comments-pagination,.wp-block-comments-pagination{font-size:var(--np-font-size-medium);margin-top:var(--np-spacing-40);margin-bottom:var(--np-spacing-40)}\n.wp-block-comments-pagination-next{font-size:var(--np-font-size-medium)}\n.wp-block-comments-pagination-numbers{font-size:var(--np-font-size-medium)}\n.wp-block-comments-pagination-previous{font-size:var(--np-font-size-medium)}\n.np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:var(--np-color-accent-4);text-decoration:none}\n.np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-block-post-navigation-link{font-size:var(--np-font-size-medium)}\n.np-post-terms{font-size:var(--np-font-size-small);font-weight:600}\n.np-post-terms a{white-space: nowrap;}\n.np-post-title{color:var(--np-color-accent-3)}\n.np-post-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor;text-decoration:none}\n.np-post-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-block-quote.has-text-align-right{border-width: 0 2px 0 0;}\n.np-block-quote.has-text-align-center{border-width: 0;border-inline: 0; padding-inline: 0;}\n.np-block-quote cite{font-size:var(--np-font-size-small);font-style:normal;font-weight:300}\n.np-block-quote cite sub{font-size: 0.65em}\n.np-block-quote.is-style-plain{padding-top:0;padding-right:0;padding-bottom:0;padding-left:0;border-color:transparent;border-style:none;border-width:0;border-radius:0}\n.np-block-pullquote{color:var(--np-color-accent-3);font-size:var(--np-font-size-xx-large);font-weight:300;line-height:1.2;padding-bottom:var(--np-spacing-30);padding-top:var(--np-spacing-30)}\n.np-block-pullquote p:last-of-type{margin-bottom: var(--np-spacing-30);}\n.np-block-pullquote cite{font-size:var(--np-font-size-small);font-style:normal}\n.np-block-pullquote a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-block-search{font-size:var(--np-font-size-medium);line-height:1.6}\n.np-block-search .wp-block-search__input{border-radius:3.125rem;padding-left:1.5625rem;padding-right:1.5625rem;border-color:var(--np-color-accent-6);}\n.np-block-search .np-button:hover,.np-block-search .np-block-button:hover{--np-color-tt5-button-border-color:transparent}\n.np-block-search .wp-element-button,.np-block-search input[type=submit]{margin-left:1.125rem;border-radius:3.125rem}\n.np-block-search .wp-element-button:hover,.np-block-search input[type=submit]:hover{border-color:transparent}\n.np-separator.is-style-wide:not(.alignfull),.np-block-separator.is-style-wide:not(.alignfull){max-width: var(--np-layout-wide) !important;}\n.np-site-tagline{font-size:var(--np-font-size-medium)}\n.np-site-title{font-weight:700;letter-spacing:-.5px}\n.np-site-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){text-decoration:none}\n.np-site-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-term-description,.np-block-term-description{font-size:var(--np-font-size-medium)}\n.np-navigation a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){text-decoration:none}\n.np-navigation a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-block-list li{margin-top: 0.5rem;}\n.np-block-query-title{color:var(--np-color-accent-3)}\n.np-block-query-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n/* styles/sections/section-1.json */\n.np-group.is-style-section-1,.np-columns.is-style-section-1,.np-column.is-style-section-1{background-color:var(--np-color-accent-5);color:var(--np-color-contrast)}\n.np-group.is-style-section-1 .np-separator,.np-group.is-style-section-1 .np-block-separator,.np-columns.is-style-section-1 .np-separator,.np-columns.is-style-section-1 .np-block-separator,.np-column.is-style-section-1 .np-separator,.np-column.is-style-section-1 .np-block-separator{color:color-mix(in srgb, currentColor 25%, transparent)}\n.np-group.is-style-section-1 .np-site-title,.np-columns.is-style-section-1 .np-site-title,.np-column.is-style-section-1 .np-site-title{color:currentColor}\n.np-group.is-style-section-1 .np-site-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-site-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-site-title a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-post-author-name,.np-columns.is-style-section-1 .np-post-author-name,.np-column.is-style-section-1 .np-post-author-name{color:currentColor}\n.np-group.is-style-section-1 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-post-date,.np-columns.is-style-section-1 .np-post-date,.np-column.is-style-section-1 .np-post-date{color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-1 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-1 .np-post-terms,.np-columns.is-style-section-1 .np-post-terms,.np-column.is-style-section-1 .np-post-terms{color:currentColor}\n.np-group.is-style-section-1 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-comment-author-name,.np-group.is-style-section-1 .wp-block-comment-author-name,.np-columns.is-style-section-1 .np-comment-author-name,.np-columns.is-style-section-1 .wp-block-comment-author-name,.np-column.is-style-section-1 .np-comment-author-name,.np-column.is-style-section-1 .wp-block-comment-author-name{color:currentColor}\n.np-group.is-style-section-1 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-1 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-comment-date,.np-group.is-style-section-1 .wp-block-comment-date,.np-columns.is-style-section-1 .np-comment-date,.np-columns.is-style-section-1 .wp-block-comment-date,.np-column.is-style-section-1 .np-comment-date,.np-column.is-style-section-1 .wp-block-comment-date{color:currentColor}\n.np-group.is-style-section-1 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-1 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-comment-edit-link,.np-group.is-style-section-1 .wp-block-comment-edit-link,.np-columns.is-style-section-1 .np-comment-edit-link,.np-columns.is-style-section-1 .wp-block-comment-edit-link,.np-column.is-style-section-1 .np-comment-edit-link,.np-column.is-style-section-1 .wp-block-comment-edit-link{color:currentColor}\n.np-group.is-style-section-1 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-1 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-comment-reply-link,.np-group.is-style-section-1 .wp-block-comment-reply-link,.np-columns.is-style-section-1 .np-comment-reply-link,.np-columns.is-style-section-1 .wp-block-comment-reply-link,.np-column.is-style-section-1 .np-comment-reply-link,.np-column.is-style-section-1 .wp-block-comment-reply-link{color:currentColor}\n.np-group.is-style-section-1 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-1 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-1 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-1 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-1 .np-block-pullquote,.np-columns.is-style-section-1 .np-block-pullquote,.np-column.is-style-section-1 .np-block-pullquote{color:currentColor}\n.np-group.is-style-section-1 .np-block-quote,.np-columns.is-style-section-1 .np-block-quote,.np-column.is-style-section-1 .np-block-quote{color:currentColor}\n/* styles/sections/section-2.json */\n.np-group.is-style-section-2,.np-columns.is-style-section-2,.np-column.is-style-section-2{background-color:var(--np-color-accent-2);color:var(--np-color-contrast)}\n.np-group.is-style-section-2 .np-separator,.np-group.is-style-section-2 .np-block-separator,.np-columns.is-style-section-2 .np-separator,.np-columns.is-style-section-2 .np-block-separator,.np-column.is-style-section-2 .np-separator,.np-column.is-style-section-2 .np-block-separator{color:color-mix(in srgb, currentColor 25%, transparent)}\n.np-group.is-style-section-2 .np-post-author-name,.np-columns.is-style-section-2 .np-post-author-name,.np-column.is-style-section-2 .np-post-author-name{color:currentColor}\n.np-group.is-style-section-2 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-post-date,.np-columns.is-style-section-2 .np-post-date,.np-column.is-style-section-2 .np-post-date{color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-2 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-2 .np-post-terms,.np-columns.is-style-section-2 .np-post-terms,.np-column.is-style-section-2 .np-post-terms{color:currentColor}\n.np-group.is-style-section-2 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-comment-author-name,.np-group.is-style-section-2 .wp-block-comment-author-name,.np-columns.is-style-section-2 .np-comment-author-name,.np-columns.is-style-section-2 .wp-block-comment-author-name,.np-column.is-style-section-2 .np-comment-author-name,.np-column.is-style-section-2 .wp-block-comment-author-name{color:currentColor}\n.np-group.is-style-section-2 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-2 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-comment-date,.np-group.is-style-section-2 .wp-block-comment-date,.np-columns.is-style-section-2 .np-comment-date,.np-columns.is-style-section-2 .wp-block-comment-date,.np-column.is-style-section-2 .np-comment-date,.np-column.is-style-section-2 .wp-block-comment-date{color:currentColor}\n.np-group.is-style-section-2 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-2 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-comment-edit-link,.np-group.is-style-section-2 .wp-block-comment-edit-link,.np-columns.is-style-section-2 .np-comment-edit-link,.np-columns.is-style-section-2 .wp-block-comment-edit-link,.np-column.is-style-section-2 .np-comment-edit-link,.np-column.is-style-section-2 .wp-block-comment-edit-link{color:currentColor}\n.np-group.is-style-section-2 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-2 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-comment-reply-link,.np-group.is-style-section-2 .wp-block-comment-reply-link,.np-columns.is-style-section-2 .np-comment-reply-link,.np-columns.is-style-section-2 .wp-block-comment-reply-link,.np-column.is-style-section-2 .np-comment-reply-link,.np-column.is-style-section-2 .wp-block-comment-reply-link{color:currentColor}\n.np-group.is-style-section-2 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-2 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-2 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-2 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-2 .np-block-pullquote,.np-columns.is-style-section-2 .np-block-pullquote,.np-column.is-style-section-2 .np-block-pullquote{color:currentColor}\n.np-group.is-style-section-2 .np-block-quote,.np-columns.is-style-section-2 .np-block-quote,.np-column.is-style-section-2 .np-block-quote{color:currentColor}\n/* styles/sections/section-3.json */\n.np-group.is-style-section-3,.np-columns.is-style-section-3,.np-column.is-style-section-3{background-color:var(--np-color-accent-1);color:var(--np-color-contrast)}\n.np-group.is-style-section-3 .np-separator,.np-group.is-style-section-3 .np-block-separator,.np-columns.is-style-section-3 .np-separator,.np-columns.is-style-section-3 .np-block-separator,.np-column.is-style-section-3 .np-separator,.np-column.is-style-section-3 .np-block-separator{color:color-mix(in srgb, currentColor 25%, transparent)}\n.np-group.is-style-section-3 .np-post-author-name,.np-columns.is-style-section-3 .np-post-author-name,.np-column.is-style-section-3 .np-post-author-name{color:currentColor}\n.np-group.is-style-section-3 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-post-date,.np-columns.is-style-section-3 .np-post-date,.np-column.is-style-section-3 .np-post-date{color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-3 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-3 .np-post-terms,.np-columns.is-style-section-3 .np-post-terms,.np-column.is-style-section-3 .np-post-terms{color:currentColor}\n.np-group.is-style-section-3 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-comment-author-name,.np-group.is-style-section-3 .wp-block-comment-author-name,.np-columns.is-style-section-3 .np-comment-author-name,.np-columns.is-style-section-3 .wp-block-comment-author-name,.np-column.is-style-section-3 .np-comment-author-name,.np-column.is-style-section-3 .wp-block-comment-author-name{color:currentColor}\n.np-group.is-style-section-3 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-3 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-comment-date,.np-group.is-style-section-3 .wp-block-comment-date,.np-columns.is-style-section-3 .np-comment-date,.np-columns.is-style-section-3 .wp-block-comment-date,.np-column.is-style-section-3 .np-comment-date,.np-column.is-style-section-3 .wp-block-comment-date{color:currentColor}\n.np-group.is-style-section-3 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-3 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-comment-edit-link,.np-group.is-style-section-3 .wp-block-comment-edit-link,.np-columns.is-style-section-3 .np-comment-edit-link,.np-columns.is-style-section-3 .wp-block-comment-edit-link,.np-column.is-style-section-3 .np-comment-edit-link,.np-column.is-style-section-3 .wp-block-comment-edit-link{color:currentColor}\n.np-group.is-style-section-3 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-3 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-comment-reply-link,.np-group.is-style-section-3 .wp-block-comment-reply-link,.np-columns.is-style-section-3 .np-comment-reply-link,.np-columns.is-style-section-3 .wp-block-comment-reply-link,.np-column.is-style-section-3 .np-comment-reply-link,.np-column.is-style-section-3 .wp-block-comment-reply-link{color:currentColor}\n.np-group.is-style-section-3 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-3 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-3 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-3 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-3 .np-block-pullquote,.np-columns.is-style-section-3 .np-block-pullquote,.np-column.is-style-section-3 .np-block-pullquote{color:currentColor}\n.np-group.is-style-section-3 .np-block-quote,.np-columns.is-style-section-3 .np-block-quote,.np-column.is-style-section-3 .np-block-quote{color:currentColor}\n/* styles/sections/section-4.json */\n.np-group.is-style-section-4,.np-columns.is-style-section-4,.np-column.is-style-section-4{background-color:var(--np-color-accent-3);color:var(--np-color-accent-2)}\n.np-group.is-style-section-4 h1,.np-group.is-style-section-4 h2,.np-group.is-style-section-4 h3,.np-group.is-style-section-4 h4,.np-group.is-style-section-4 h5,.np-group.is-style-section-4 h6,.np-columns.is-style-section-4 h1,.np-columns.is-style-section-4 h2,.np-columns.is-style-section-4 h3,.np-columns.is-style-section-4 h4,.np-columns.is-style-section-4 h5,.np-columns.is-style-section-4 h6,.np-column.is-style-section-4 h1,.np-column.is-style-section-4 h2,.np-column.is-style-section-4 h3,.np-column.is-style-section-4 h4,.np-column.is-style-section-4 h5,.np-column.is-style-section-4 h6{color:currentColor}\n.np-group.is-style-section-4 .np-button,.np-group.is-style-section-4 .np-block-button,.np-columns.is-style-section-4 .np-button,.np-columns.is-style-section-4 .np-block-button,.np-column.is-style-section-4 .np-button,.np-column.is-style-section-4 .np-block-button{--np-color-tt5-button-background-color:var(--np-color-accent-2);--np-color-tt5-button-color:var(--np-color-accent-3)}\n.np-group.is-style-section-4 .np-button:hover,.np-group.is-style-section-4 .np-block-button:hover,.np-columns.is-style-section-4 .np-button:hover,.np-columns.is-style-section-4 .np-block-button:hover,.np-column.is-style-section-4 .np-button:hover,.np-column.is-style-section-4 .np-block-button:hover{--np-color-tt5-button-background-color:color-mix(in srgb, var(--np-color-accent-2) 85%, transparent);--np-color-tt5-button-color:var(--np-color-accent-3)}\n.np-group.is-style-section-4 .wp-element-button,.np-group.is-style-section-4 input[type=submit],.np-columns.is-style-section-4 .wp-element-button,.np-columns.is-style-section-4 input[type=submit],.np-column.is-style-section-4 .wp-element-button,.np-column.is-style-section-4 input[type=submit]{background-color:var(--np-color-accent-2);color:var(--np-color-accent-3)}\n.np-group.is-style-section-4 .wp-element-button:hover,.np-group.is-style-section-4 input[type=submit]:hover,.np-columns.is-style-section-4 .wp-element-button:hover,.np-columns.is-style-section-4 input[type=submit]:hover,.np-column.is-style-section-4 .wp-element-button:hover,.np-column.is-style-section-4 input[type=submit]:hover{background-color:color-mix(in srgb, var(--np-color-accent-2) 85%, transparent);color:var(--np-color-accent-3)}\n.np-group.is-style-section-4 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-separator,.np-group.is-style-section-4 .np-block-separator,.np-columns.is-style-section-4 .np-separator,.np-columns.is-style-section-4 .np-block-separator,.np-column.is-style-section-4 .np-separator,.np-column.is-style-section-4 .np-block-separator{color:color-mix(in srgb, currentColor 25%, transparent)}\n.np-group.is-style-section-4 .np-post-author-name,.np-columns.is-style-section-4 .np-post-author-name,.np-column.is-style-section-4 .np-post-author-name{color:currentColor}\n.np-group.is-style-section-4 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-post-date,.np-columns.is-style-section-4 .np-post-date,.np-column.is-style-section-4 .np-post-date{color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-4 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-4 .np-post-terms,.np-columns.is-style-section-4 .np-post-terms,.np-column.is-style-section-4 .np-post-terms{color:currentColor}\n.np-group.is-style-section-4 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-comment-author-name,.np-group.is-style-section-4 .wp-block-comment-author-name,.np-columns.is-style-section-4 .np-comment-author-name,.np-columns.is-style-section-4 .wp-block-comment-author-name,.np-column.is-style-section-4 .np-comment-author-name,.np-column.is-style-section-4 .wp-block-comment-author-name{color:currentColor}\n.np-group.is-style-section-4 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-4 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-comment-date,.np-group.is-style-section-4 .wp-block-comment-date,.np-columns.is-style-section-4 .np-comment-date,.np-columns.is-style-section-4 .wp-block-comment-date,.np-column.is-style-section-4 .np-comment-date,.np-column.is-style-section-4 .wp-block-comment-date{color:currentColor}\n.np-group.is-style-section-4 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-4 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-comment-edit-link,.np-group.is-style-section-4 .wp-block-comment-edit-link,.np-columns.is-style-section-4 .np-comment-edit-link,.np-columns.is-style-section-4 .wp-block-comment-edit-link,.np-column.is-style-section-4 .np-comment-edit-link,.np-column.is-style-section-4 .wp-block-comment-edit-link{color:currentColor}\n.np-group.is-style-section-4 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-4 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-comment-reply-link,.np-group.is-style-section-4 .wp-block-comment-reply-link,.np-columns.is-style-section-4 .np-comment-reply-link,.np-columns.is-style-section-4 .wp-block-comment-reply-link,.np-column.is-style-section-4 .np-comment-reply-link,.np-column.is-style-section-4 .wp-block-comment-reply-link{color:currentColor}\n.np-group.is-style-section-4 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-4 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-4 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-4 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-4 .np-block-pullquote,.np-columns.is-style-section-4 .np-block-pullquote,.np-column.is-style-section-4 .np-block-pullquote{color:currentColor}\n.np-group.is-style-section-4 .np-block-quote,.np-columns.is-style-section-4 .np-block-quote,.np-column.is-style-section-4 .np-block-quote{color:currentColor}\n/* styles/sections/section-5.json */\n.np-group.is-style-section-5,.np-columns.is-style-section-5,.np-column.is-style-section-5{background-color:var(--np-color-contrast);color:var(--np-color-base)}\n.np-group.is-style-section-5 h1,.np-group.is-style-section-5 h2,.np-group.is-style-section-5 h3,.np-group.is-style-section-5 h4,.np-group.is-style-section-5 h5,.np-group.is-style-section-5 h6,.np-columns.is-style-section-5 h1,.np-columns.is-style-section-5 h2,.np-columns.is-style-section-5 h3,.np-columns.is-style-section-5 h4,.np-columns.is-style-section-5 h5,.np-columns.is-style-section-5 h6,.np-column.is-style-section-5 h1,.np-column.is-style-section-5 h2,.np-column.is-style-section-5 h3,.np-column.is-style-section-5 h4,.np-column.is-style-section-5 h5,.np-column.is-style-section-5 h6{color:var(--np-color-base)}\n.np-group.is-style-section-5 .np-button,.np-group.is-style-section-5 .np-block-button,.np-columns.is-style-section-5 .np-button,.np-columns.is-style-section-5 .np-block-button,.np-column.is-style-section-5 .np-button,.np-column.is-style-section-5 .np-block-button{--np-color-tt5-button-background-color:var(--np-color-base);--np-color-tt5-button-color:var(--np-color-contrast)}\n.np-group.is-style-section-5 .np-button:hover,.np-group.is-style-section-5 .np-block-button:hover,.np-columns.is-style-section-5 .np-button:hover,.np-columns.is-style-section-5 .np-block-button:hover,.np-column.is-style-section-5 .np-button:hover,.np-column.is-style-section-5 .np-block-button:hover{--np-color-tt5-button-background-color:color-mix(in srgb, var(--np-color-base) 85%, transparent);--np-color-tt5-button-color:var(--np-color-contrast)}\n.np-group.is-style-section-5 .wp-element-button,.np-group.is-style-section-5 input[type=submit],.np-columns.is-style-section-5 .wp-element-button,.np-columns.is-style-section-5 input[type=submit],.np-column.is-style-section-5 .wp-element-button,.np-column.is-style-section-5 input[type=submit]{background-color:var(--np-color-base);color:var(--np-color-contrast)}\n.np-group.is-style-section-5 .wp-element-button:hover,.np-group.is-style-section-5 input[type=submit]:hover,.np-columns.is-style-section-5 .wp-element-button:hover,.np-columns.is-style-section-5 input[type=submit]:hover,.np-column.is-style-section-5 .wp-element-button:hover,.np-column.is-style-section-5 input[type=submit]:hover{background-color:color-mix(in srgb, var(--np-color-base) 85%, transparent);color:var(--np-color-contrast)}\n.np-group.is-style-section-5 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-separator,.np-group.is-style-section-5 .np-block-separator,.np-columns.is-style-section-5 .np-separator,.np-columns.is-style-section-5 .np-block-separator,.np-column.is-style-section-5 .np-separator,.np-column.is-style-section-5 .np-block-separator{color:color-mix(in srgb, currentColor 25%, transparent)}\n.np-group.is-style-section-5 .np-post-author-name,.np-columns.is-style-section-5 .np-post-author-name,.np-column.is-style-section-5 .np-post-author-name{color:currentColor}\n.np-group.is-style-section-5 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-post-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-post-date,.np-columns.is-style-section-5 .np-post-date,.np-column.is-style-section-5 .np-post-date{color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-5 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-post-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:color-mix(in srgb, currentColor 85%, transparent)}\n.np-group.is-style-section-5 .np-post-terms,.np-columns.is-style-section-5 .np-post-terms,.np-column.is-style-section-5 .np-post-terms{color:currentColor}\n.np-group.is-style-section-5 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-post-terms a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-comment-author-name,.np-group.is-style-section-5 .wp-block-comment-author-name,.np-columns.is-style-section-5 .np-comment-author-name,.np-columns.is-style-section-5 .wp-block-comment-author-name,.np-column.is-style-section-5 .np-comment-author-name,.np-column.is-style-section-5 .wp-block-comment-author-name{color:currentColor}\n.np-group.is-style-section-5 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-5 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .wp-block-comment-author-name a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-comment-date,.np-group.is-style-section-5 .wp-block-comment-date,.np-columns.is-style-section-5 .np-comment-date,.np-columns.is-style-section-5 .wp-block-comment-date,.np-column.is-style-section-5 .np-comment-date,.np-column.is-style-section-5 .wp-block-comment-date{color:currentColor}\n.np-group.is-style-section-5 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-5 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .wp-block-comment-date a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-comment-edit-link,.np-group.is-style-section-5 .wp-block-comment-edit-link,.np-columns.is-style-section-5 .np-comment-edit-link,.np-columns.is-style-section-5 .wp-block-comment-edit-link,.np-column.is-style-section-5 .np-comment-edit-link,.np-column.is-style-section-5 .wp-block-comment-edit-link{color:currentColor}\n.np-group.is-style-section-5 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-5 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .wp-block-comment-edit-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-comment-reply-link,.np-group.is-style-section-5 .wp-block-comment-reply-link,.np-columns.is-style-section-5 .np-comment-reply-link,.np-columns.is-style-section-5 .wp-block-comment-reply-link,.np-column.is-style-section-5 .np-comment-reply-link,.np-column.is-style-section-5 .wp-block-comment-reply-link{color:currentColor}\n.np-group.is-style-section-5 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-group.is-style-section-5 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-columns.is-style-section-5 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .np-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)),.np-column.is-style-section-5 .wp-block-comment-reply-link a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){color:currentColor}\n.np-group.is-style-section-5 .np-block-pullquote,.np-columns.is-style-section-5 .np-block-pullquote,.np-column.is-style-section-5 .np-block-pullquote{color:currentColor}\n.np-group.is-style-section-5 .np-block-quote,.np-columns.is-style-section-5 .np-block-quote,.np-column.is-style-section-5 .np-block-quote{color:currentColor}\n/* styles/blocks/01-display.json */\n.is-style-text-display{font-size:clamp(2.2rem, 2.2rem + ((1vw - 0.2rem) * 1.333), 3.5rem);line-height:1.2}\n/* styles/blocks/02-subtitle.json */\n.is-style-text-subtitle{font-size:clamp(1.5rem, 1.5rem + ((1vw - 0.2rem) * 0.392), 1.75rem);line-height:1.2}\n/* styles/blocks/03-annotation.json */\n.is-style-text-annotation{font-size:var(--np-font-size-small);line-height:1.5;letter-spacing:normal;padding-top:0.2rem;padding-right:0.6rem;padding-bottom:0.25rem;padding-left:0.6rem;border-color:currentColor;border-style:solid;border-width:1px;border-radius:16px}\n.is-style-text-annotation{width: fit-content}\n.is-style-text-annotation a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){text-decoration:none}\n/* styles/blocks/post-terms-1.json */\n.np-post-terms.is-style-post-terms-1 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)){font-weight:400;line-height:2.8;text-decoration:none;padding-top:5px;padding-right:10px;padding-bottom:5px;padding-left:10px;border-color:var(--np-color-accent-6);border-radius:20px;border-width:0.8px;border-style:solid}\n.np-post-terms.is-style-post-terms-1 a:where(:not(.np-button):not(.np-block-button):not(.wp-element-button)):hover{text-decoration:underline}\n.np-button.is-style-outline,.np-block-button.is-style-outline{--np-color-tt5-button-background-color:transparent;--np-color-tt5-button-color:currentColor;--np-tt5-button-border-style:solid}\n.np-button.is-style-outline,.np-block-button.is-style-outline{--np-spacing-tt5-button-padding-bottom:calc(1rem - 1px);--np-spacing-tt5-button-padding-left:calc(2.25rem - 1px);--np-spacing-tt5-button-padding-right:calc(2.25rem - 1px);--np-spacing-tt5-button-padding-top:calc(1rem - 1px);--np-color-tt5-button-border-color:currentColor;--np-tt5-button-border-width:1px}\n.np-button.is-style-outline:not(.has-background):hover,.np-block-button.is-style-outline:not(.has-background):hover{--np-color-tt5-button-background-color:color-mix(in srgb, var(--np-color-contrast) 5%, transparent);}\n"
+  }
+}

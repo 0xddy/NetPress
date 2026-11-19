@@ -1,0 +1,18 @@
+.npe-post-comments-form__description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.npe-post-comments-form .comment-reply-title {
+  margin-bottom: 0;
+}
+
+.npe-post-comments-form input[type="submit"] {
+  box-shadow: none;
+  cursor: default;
+}

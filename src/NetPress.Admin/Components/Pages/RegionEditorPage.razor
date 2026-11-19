@@ -1,0 +1,94 @@
+@* 区域编辑页（42 第 4 周，照 WordPress 站点编辑器编辑模板组件）：与内容的区块编辑页同一个外壳（@netpress/editor），
+   文档栏「区域名 · 区域」，画布是这个区域的区块，右上「保存」走区域的 REST（/api/v1/admin/themes/{id}/regions/{region}）。
+   没在后台存过的区域打开时是主题的缺省内容。页面只给挂载点、上下文与页面数据（script#np-editor-data）。 *@
+@page "/admin/themes/{Id}/regions/{Region}"
+@page "/admin/site-editor/patterns/parts/{Region}"
+@inherits AdminPage
+@using System.Text.Json.Nodes
+@inject RegionAdminService Regions
+@inject SiteTemplatePartsService Parts
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
+@inject ICapabilityChecker Capabilities
+@inject NetPress.Settings.ISiteOptions SiteOptions
+@inject WritingSettingsService Writing
+<PageTitle>@(_title ?? T["RegionEditorPage.Area"].Value) · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["RegionEditorPage.Area"].Value" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_title is null)
+{
+  return;
+}
+<div class="pg-block-editor" data-np-mount="module" data-np-module="@AdminImportMap.EditorSpecifier" data-np-style="@AdminImportMap.EditorStyle" data-np-canvas-style="@AdminImportMap.CanvasStyle" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@_nonce">@((MarkupString)_editorContext)</script>
+  <noscript>
+    <NpBanner Tone="NpTone.Warning">@T["ContentEdit.TheBlockEditorRequiresJavaScript"].Value</NpBanner>
+  </noscript>
+</div>
+<script type="application/json" id="@BlockEditorPage.DataId" nonce="@_nonce">@((MarkupString)_editorData)</script>
+
+@code {
+    private string? _title;
+    private string _editorContext = "{}";
+    private string _editorData = "{}";
+    private string _nonce = "";
+
+    /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
+    [Parameter]
+    public string? Id { get; set; }
+
+    /// <summary>区域名。</summary>
+    [Parameter]
+    public string Region { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "siteEditorBack")]
+    private string? Back { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        var themeId = Id is null or "current" ? Admin.Descriptor.Theme ?? "current" : Id;
+        var model = await Regions.LoadAsync(themeId, Region, cancellationToken);
+        var part = model is null && Id is null ? await Parts.GetAsync(themeId, Region, cancellationToken) : null;
+        if (part is not null)
+            model = new RegionEditModel(themeId, "", part.Slug, part.Title, null, part.Body);
+        if (model is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _title = part?.Title ?? T[model.Label].Value;
+        _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
+        _editorContext = await ModuleContext.WriteAsync(Admin, HttpContext, new Uri(Navigation.Uri).AbsolutePath, _title, NetPress.Kernel.Shells.RegistrySet.CorePluginId, cancellationToken);
+        _editorData = BlockEditorPage.WriteRegion(model, Admin.Site, Clock.Formats, Clock.Zone.Id,
+            await Capabilities.HasAsync(Admin.Principal, NetPress.Users.Capabilities.HtmlUnfiltered, cancellationToken), T,
+            (await SiteOptions.MediaAsync(cancellationToken)).ImageDefaultSize,
+            Writing.Supported("post"), (await SiteOptions.ReadingAsync(cancellationToken)).PostsPerPage);
+        if (Id is null && JsonNode.Parse(_editorData) is JsonObject data)
+        {
+            data["siteEditor"] = true;
+            data["urls"]!["list"] = AdminPaths.PatternWorkspaceReturn(Back) ?? AdminPaths.SiteEditorPatterns + "?kind=parts";
+            data["urls"]!["patterns"] = AdminPaths.SiteEditorPatterns + "?kind=patterns";
+            data["type"]!["label"] = T["Navigation.TemplatePart"].Value;
+            data["region"]!["label"] = _title;
+            data["region"]!["apiPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartPath(model.Region);
+            data["region"]!["versioned"] = true;
+            data["region"]!["partHistory"] = true;
+            data["region"]!["historyPath"] = NetPress.Admin.Endpoints.TemplateWorkbenchEndpoints.PartHistoryPath(model.Region);
+            data["region"]!["classicHistoryUrl"] = AdminPaths.SiteEditor + "/revisions?part=" + Uri.EscapeDataString(model.Region);
+            _editorData = data.ToJsonString();
+        }
+    }
+}

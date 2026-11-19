@@ -6,7 +6,7 @@
   "description": "NetPress 区块编辑器：Preact + ProseMirror，作为后台的 JS 应用页挂进内容编辑页。",
   "scripts": {
     "dev": "vite --config vite.spike.config.ts",
-    "build": "vite build --config vite.vendor.config.ts && vite build --config vite.sdk.config.ts && vite build && vite build --config vite.revisions.config.ts && vite build --config vite.classic.config.ts",
+    "build": "vite build --config vite.vendor.config.ts && vite build --config vite.sdk.config.ts && vite build && vite build --config vite.revisions.config.ts && vite build --config vite.classic.config.ts && vite build --config vite.style-color-picker.config.ts",
     "build:spike": "vite build --config vite.spike.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "stylelint \"src/**/*.css\"",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@netpress/editor-sdk": "workspace:*",
+    "colord": "2.9.3",
     "preact": "^11.0.1",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",
@@ -25,8 +26,10 @@
     "prosemirror-model": "^1.25.12",
     "prosemirror-schema-list": "^1.5.1",
     "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "1.8.5",
     "prosemirror-transform": "^1.12.4",
-    "prosemirror-view": "^1.42.7"
+    "prosemirror-view": "^1.42.7",
+    "temml": "0.10.34"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

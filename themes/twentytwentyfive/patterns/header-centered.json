@@ -1,0 +1,87 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "373209fe812915e622cee6ed90ec32ae",
+      "type": "core/group",
+      "attrs": {
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "9366dcfc56f5680156c3d06b8f8fb582",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "60",
+            "paddingBottom": "30",
+            "align": "wide",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "03949ca5d3445e6cea80ef4d35f44f28",
+              "type": "core/site-title",
+              "attrs": {
+                "align": "wide",
+                "fontSize": "x-large",
+                "textAlign": "center",
+                "level": 0
+              },
+              "children": []
+            },
+            {
+              "id": "d4b97049b1714eb26dd58712ada716fc",
+              "type": "core/group",
+              "attrs": {
+                "align": "wide",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "76b5452df0457360305c1f5aa9e7311f",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "center"
+                    }
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/header-centered",
+  "title": "Centered site header",
+  "description": "Site header with centered site title and navigation.",
+  "categories": [
+    "header"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/header"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/header-centered.php",
+    "categories": [
+      "header"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

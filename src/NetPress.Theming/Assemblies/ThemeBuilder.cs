@@ -21,6 +21,12 @@ public sealed class ThemeExtensionRegistry : IThemeExtensions, IFreezableRegistr
 {
     private readonly List<string> _patternDirectories = [];
 
+    /// <summary>本 Shell 构建时解析的主题链；配置、资源与运行时使用同一份目录快照。</summary>
+    internal IReadOnlyList<ThemeInfo> Chain { get; init; } = [];
+
+    /// <summary>主题链无法解析时，留给运行时报告的原因。</summary>
+    internal string? ChainError { get; init; }
+
     /// <inheritdoc />
     public string Name => "theme-extensions";
 

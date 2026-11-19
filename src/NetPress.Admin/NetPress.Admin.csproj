@@ -3,12 +3,14 @@
   <PropertyGroup>
     <RootNamespace>NetPress.Admin</RootNamespace>
     <IsPackable>true</IsPackable>
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
     <Description>NetPress 管理后台：Blazor 外壳（菜单注册表、顶栏、命令面板、通知）与核心页面，接在每个 Shell 的管线里；页面只用 NP/UI 组件。</Description>
     <PackageTags>netpress;cms;admin;blazor</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AngleSharp" />
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />

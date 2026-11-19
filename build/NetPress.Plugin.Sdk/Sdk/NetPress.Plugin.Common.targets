@@ -4,6 +4,10 @@
     <NetPressSdkVersion Condition="'$(NetPressSdkVersion)' == ''">1.0.0-preview.1</NetPressSdkVersion>
     <_NetPressSyncedManifest>$(IntermediateOutputPath)plugin.json</_NetPressSyncedManifest>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);NetPressIncludePrivateDependencies</TargetsForTfmSpecificContentInPackage>
+    <!-- 未触发编译时，生成 nuspec 的外层项目同样需要从清单取得 PackageId。 -->
+    <GenerateNuspecDependsOn>NetPressValidateManifest;$(GenerateNuspecDependsOn)</GenerateNuspecDependsOn>
+    <!-- 只打包时仍收集私有依赖，但不再次执行引用项目的 Build。 -->
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,6 +41,8 @@
     <NetPressSharedAssemblyPrefix Include="Microsoft.Data.Sqlite" />
     <NetPressSharedAssemblyPrefix Include="SQLitePCLRaw." />
     <NetPressSharedAssemblyPrefix Include="Npgsql" />
+    <NetPressSharedAssemblyPrefix Include="MySql.EntityFrameworkCore" />
+    <NetPressSharedAssemblyPrefix Include="MySql.Data" />
     <NetPressSharedAssemblyPrefix Include="Fluid" />
     <NetPressSharedAssemblyPrefix Include="NuGet.Versioning" />
     <NetPressSharedAssemblyPrefix Include="System." />

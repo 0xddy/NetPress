@@ -125,7 +125,7 @@ describe("区块级对比", () => {
       attrs: [],
     });
     expect(diff.rows[0]?.text).toBeUndefined();
-    expect(diff.rows[2]?.summary).toBe("分隔线");
+    expect(diff.rows[2]?.summary).toBe("分隔符");
   });
 
   it("段落改了文字：一行 changed，文字给字级 diff，属性不列", () => {
@@ -446,6 +446,22 @@ describe("区块级对比", () => {
 });
 
 describe("区块摘要", () => {
+  it("Markdown 源码的标签与实体在摘要、整块新增和字级修改中保留", () => {
+    const markdown = (source: string): Block => ({
+      id: "m",
+      type: "core/markdown",
+      attrs: { source },
+    });
+    const before = markdown("<old> &amp;");
+    const after = markdown("<new> &amp;");
+    expect(blockSummary(before, definitions)).toBe("<old> &amp;");
+    expect(diffTrees(tree(), tree(before), definitions).rows[0]?.text).toEqual([
+      { kind: "ins", text: "<old> &amp;" },
+    ]);
+    expect(diffTrees(tree(before), tree(after), definitions).rows[0]?.text).toEqual(
+      diffText("<old> &amp;", "<new> &amp;"),
+    );
+  });
   it("有文字的区块用文字，截到 120 字", () => {
     expect(blockSummary(para("p", "<strong>报名</strong>须知"), definitions)).toBe("报名须知");
     const long = "字".repeat(130);
@@ -474,8 +490,8 @@ describe("区块摘要", () => {
     ).toBe("嵌入 · https://example.com/v/1");
     expect(
       blockSummary({ id: "g", type: "core/gallery", attrs: { items: [1, 2, 3] } }, definitions),
-    ).toBe("图集 · 3 张");
-    expect(blockSummary({ id: "s", type: "core/separator" }, definitions)).toBe("分隔线");
+    ).toBe("图库 · 3 张");
+    expect(blockSummary({ id: "s", type: "core/separator" }, definitions)).toBe("分隔符");
     expect(blockSummary({ id: "l", type: "core/list" }, definitions)).toBe("列表");
     expect(
       blockSummary({ id: "p", type: "core/paragraph", attrs: { text: "" } }, definitions),

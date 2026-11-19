@@ -7,14 +7,14 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 流程：主题包（第 5 周，照 WordPress theme-install.php → update.php → themes.php）。
 /// 在测试里拼一个小主题 zip（theme.json + layouts/base.liquid + templates/index.liquid + assets/screenshot.png，放在唯一一层顶级目录下）→
-/// 安装主题页上传 → 结果页「主题安装成功。」→ 点结果页的「启用」（长操作）→ 前台首页换成它的模板 → 切回 Aurora →
-/// 主题页打开它的详情浮层点「删除」（confirm 后 Ajax 删，卡片淡出、「主题已删除。」）→ 刷新后卡片没了、前台还是 Aurora。
+/// 安装主题页上传 → 结果页「主题安装成功。」→ 点结果页的「启用」（长操作）→ 前台首页换成它的模板 → 切回 Twenty Twenty-Five →
+/// 主题页打开它的详情浮层点「删除」（confirm 后 Ajax 删，卡片淡出、「主题已删除。」）→ 刷新后卡片没了、前台还是 Twenty Twenty-Five。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class ThemeInstallFlowTests(HostFixture host) : E2EFlow(host)
 {
-    /// <summary>Aurora 在前台页面里的标记：它的约定样式表 <c>assets/main.css</c> 排进了 <c>{% head %}</c>。</summary>
-    private const string AuroraMarker = "link#aurora-css";
+    /// <summary>Twenty Twenty-Five 在前台页面里的标记：它的约定样式表 <c>assets/main.css</c> 排进了 <c>{% head %}</c>。</summary>
+    private const string DefaultThemeMarker = "link#twentytwentyfive-css";
 
     [Fact]
     public async Task 上传主题包装上启用再切回并删除()
@@ -52,17 +52,17 @@ public sealed class ThemeInstallFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await Assertions.Expect(page.Locator($".pg-theme.is-active #pg-theme-{id}")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
-        // 前台首页换成了它的模板：记号在，Aurora 的样式表没了
+        // 前台首页换成了它的模板：记号在，Twenty Twenty-Five 的样式表没了
         var front = await page.Context.NewPageAsync();
         await front.GotoAsync("/");
         await Assertions.Expect(front.Locator(".e2e-theme-marker")).ToHaveTextAsync(id, new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
-        await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
 
-        // 切回 Aurora（当前主题不给删）
+        // 切回 Twenty Twenty-Five（当前主题不给删）
         await page.GotoAsync("/admin/themes");
-        await page.ClickAsync("button[name=action][value='activate:aurora']");
+        await page.ClickAsync("button[name=action][value='activate:twentytwentyfive']");
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("已生效", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-aurora")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".pg-theme.is-active #pg-theme-twentytwentyfive")).ToContainTextAsync("已启用", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
 
         // 详情浮层里的「删除」：confirm 后 Ajax 删，浮层关上、卡片淡出、标题下「主题已删除。」
         await page.GotoAsync("/admin/themes?theme=" + id);
@@ -80,11 +80,11 @@ public sealed class ThemeInstallFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator("#np-flash")).ToContainTextAsync("主题已删除。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         Assert.Equal("您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。", confirmText);
 
-        // 刷新后也没了；前台还是 Aurora
+        // 刷新后也没了；前台还是 Twenty Twenty-Five
         await page.ReloadAsync();
         await Assertions.Expect(page.Locator($"[data-np-theme='{id}']")).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         await front.GotoAsync("/");
-        await Assertions.Expect(front.Locator(AuroraMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(front.Locator(DefaultThemeMarker)).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
     }
 
     /// <summary>拼一个 WordPress 式的主题 zip：所有文件放在唯一一层顶级目录 <c>{id}/</c> 下。</summary>

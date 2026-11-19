@@ -1,0 +1,54 @@
+/*
+ * 插入器（左侧次栏的区块库、悬停预览、样板 / 媒体分类面板、快速插入器、斜杠菜单、插入线）的令牌：
+ * 取 WordPress 7.1 的实测计算样式（参考站 1440×900，见 docs/plan/43-block-editor-wp.html）。
+ * 通用的颜色、字号、圆角、阴影在 wp.css；这里只放插入器自己才用的原始值。
+ */
+:root {
+  /* 搜索框（components-search-control）：1px 灰描边、占位字、聚焦时换主题色再加半像素的环 */
+  --npa-wpi-placeholder: rgb(30 30 30 / 62%);
+  --npa-wpi-ring-input: inset 0 0 0 1px #8d8d8d;
+  --npa-wpi-ring-input-focus-all: inset 0 0 0 1px #3858e9, 0 0 0 0.5px #3858e9;
+
+  /* 同步样板的颜色（WP 的 --wp-block-synced-color） */
+  --npa-wpi-synced: #7a00df;
+
+  /* 样板 / 媒体缩略图的细边：平时、悬停 */
+  --npa-wpi-outline-soft: rgb(0 0 0 / 10%);
+  --npa-wpi-outline-hover: rgb(0 0 0 / 30%);
+
+  /* 快速插入器：四层很淡的投影（四边的 #ccc 线另画） */
+  --npa-wpi-shadow-quick:
+    0 1px 1px rgb(0 0 0 / 3%), 0 1px 2px rgb(0 0 0 / 2%), 0 3px 3px rgb(0 0 0 / 2%),
+    0 4px 4px rgb(0 0 0 / 1%);
+
+  /* 尺寸 */
+  --npa-wpi-width: 350px;
+  --npa-wpi-panel-width: 280px;
+  --npa-wpi-preview-width: 280px;
+  --npa-wpi-preview-inner: 248px;
+  --npa-wpi-preview-height: 144px;
+  --npa-wpi-preview-viewport: 500px;
+  --npa-wpi-pattern-width: 231px;
+  --npa-wpi-item-height: 94px;
+  --npa-wpi-icon-pad: 12px 20px;
+  --npa-wpi-search-height: 40px;
+  --npa-wpi-row-height: 40px;
+  --npa-wpi-head-height: 48px;
+  --npa-wpi-pad: 16px;
+  --npa-wpi-panel-pad: 24px;
+  --npa-wpi-indicator-height: 4px;
+  --npa-wpi-slash-width: 200px;
+  --npa-wpi-slash-item-height: 36px;
+  --npa-wpi-quick-width: 350px;
+  --npa-wpi-quick-max-height: 348px;
+
+  /* 层级：插入线浮在画布区块上面、区块工具栏下面；分类面板在次栏内容上面 */
+  --npa-wpi-z-indicator: 5;
+  --npa-wpi-z-panel: 1;
+  --npa-wpi-z-search: 2;
+
+  /* 动画：分类面板滑出与次栏变宽同 WP 的 defaultTransition；条目悬停 50ms；插入线淡入 300ms */
+  --npa-wpi-panel-duration: 0.25s;
+  --npa-wpi-item-duration: 0.05s;
+  --npa-wpi-indicator-duration: 0.3s;
+}

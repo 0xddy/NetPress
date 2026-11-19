@@ -19,6 +19,7 @@
     <Project Path="src/NetPress.Data/NetPress.Data.csproj" />
     <Project Path="src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <Project Path="src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <Project Path="src/NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <Project Path="src/NetPress.Content/NetPress.Content.csproj" />
     <Project Path="src/NetPress.Routing/NetPress.Routing.csproj" />
     <Project Path="src/NetPress.Theming/NetPress.Theming.csproj" />
@@ -40,12 +41,14 @@
   <Folder Name="/modules/">
     <Project Path="modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <Project Path="modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <Project Path="modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" />
     <Project Path="modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
     <Project Path="modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <Project Path="modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
     <Project Path="modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
     <Project Path="modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <Project Path="modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+    <Project Path="modules/NetPress.Modules.Mcp/NetPress.Modules.Mcp.csproj" />
     <Project Path="modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
     <Project Path="modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
   </Folder>
@@ -60,7 +63,17 @@
     <Project Path="samples/Events/Contracts/NetPress.Samples.Events.Contracts.csproj" />
     <Project Path="samples/Events/NetPress.Samples.Events.csproj" />
     <Project Path="samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
+    <Project Path="samples/Forms/NetPress.Samples.Forms.csproj" />
+    <Project Path="samples/Membership/NetPress.Samples.Membership.csproj" />
     <Project Path="samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
+    <Project Path="samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
+  </Folder>
+  <Folder Name="/plugins/">
+    <Project Path="plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
+    <Project Path="plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
+    <Project Path="plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
+    <Project Path="plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
+    <Project Path="plugins/Redirection/Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/NetPress.Benchmarks/NetPress.Benchmarks.csproj" />

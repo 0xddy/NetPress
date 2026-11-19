@@ -1,0 +1,28 @@
+.npe-read-more-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+.npe-read-more-tabs button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  height: 48px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.npe-read-more-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+
+.ProseMirror a.np-block-read-more {
+  display: block;
+  width: fit-content;
+  min-width: 1px;
+  cursor: text;
+}
+.ProseMirror a.np-block-read-more:empty::before,
+.ProseMirror a.np-block-read-more:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}

@@ -23,34 +23,7 @@
   margin-bottom: 0;
 }
 
-/* 把手（E1 的 np-grip）：悬停 / 选中时出现在区块左侧 */
-.npe-handle {
-  position: absolute;
-  top: 2px;
-  left: calc(-1 * var(--npa-sp-8) + 2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 28px;
-  border-radius: var(--npa-r-xs);
-  color: var(--npa-text-subtle);
-  opacity: 0;
-  cursor: grab;
-  user-select: none;
-}
-
-.npe-handle:hover {
-  background: var(--npa-surface-muted);
-  color: var(--npa-text-2);
-}
-
-.npe-doc > *:hover > .npe-handle,
-.npe-doc > .npe-selected > .npe-handle,
-.npe-doc > .npe-multi > .npe-handle,
-.npe-doc > .ProseMirror-selectednode > .npe-handle {
-  opacity: 1;
-}
+/* 区块左侧不再挂抓手：拖动从区块工具栏的把手开始（同 WordPress） */
 
 .npe-doc .ProseMirror-selectednode {
   outline: 2px solid var(--npa-focus);
@@ -61,26 +34,54 @@
   background: var(--npa-focus);
 }
 
+.npe-canvas:has(> .npe-doc[data-npe-toolbar-drop]) > .npe-dropcursor {
+  display: none;
+}
+
+.npe-toolbar-drop-marker {
+  position: absolute;
+  z-index: var(--npa-z-flyout);
+  height: 2px;
+  pointer-events: none;
+  background: var(--npa-focus);
+}
+
 .npe-columns {
   display: flex;
-  gap: var(--npa-sp-4);
+  box-sizing: border-box;
+  gap: 2em;
+}
+
+:where(.npe-columns.has-background) {
+  padding: 1.25em 2.375em;
 }
 
 .npe-column {
   flex: 1 1 0;
   min-width: 0;
+}
+
+.npe-editor .npe-column {
   padding: var(--npa-sp-2);
   border: 1px dashed var(--npa-border);
   border-radius: var(--npa-r-sm);
 }
 
-.npe-group {
+:where(:root) {
+  --np-font-size-small: 0.875rem;
+  --np-font-size-medium: clamp(1rem, 1rem + ((1vw - 0.2rem) * 0.196), 1.125rem);
+  --np-font-size-large: clamp(1.125rem, 1.125rem + ((1vw - 0.2rem) * 0.392), 1.375rem);
+  --np-font-size-x-large: clamp(1.75rem, 1.75rem + ((1vw - 0.2rem) * 0.392), 2rem);
+  --np-font-size-xx-large: clamp(2.15rem, 2.15rem + ((1vw - 0.2rem) * 1.333), 3rem);
+}
+
+.npe-editor .npe-group {
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border);
   border-radius: var(--npa-r-sm);
 }
 
-.npe-atom {
+.npe-editor .npe-atom {
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border-strong);
   border-radius: var(--npa-r-sm);
@@ -88,6 +89,12 @@
   text-align: center;
 }
 
+.npe-canvas :where(.npe-image, .np-post-featured-image) img {
+  box-sizing: border-box;
+}
+.npe-canvas :where(.npe-image, .np-post-featured-image) img:where(.has-border-color, [style^="border-color"], [style*=";border-color"], [style*="; border-color"], [style^="border-width"], [style*=";border-width"], [style*="; border-width"]) {
+  border-style: solid;
+}
 .npe-image img {
   max-width: 100%;
   height: auto;
@@ -100,6 +107,17 @@
 
 .npe-doc [data-align="right"] {
   text-align: right;
+}
+
+/* ProseMirror 由文档根持有焦点；编辑当前段落时像 WP 一样暂时收起首字下沉。 */
+.npe-doc:focus .has-drop-cap.npe-selected::first-letter {
+  float: none;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  text-transform: inherit;
 }
 
 .npe-doc pre {
@@ -142,24 +160,29 @@
   pointer-events: none;
 }
 
-.npe-doc .npe-selected {
+/* 让占位文字撑开空段落，行布局可点击，窄网格中可自然换行。 */
+.npe-doc :is(.is-layout-flex, .is-layout-grid) > p.npe-empty::before {
+  position: static;
+}
+
+.npe-editor .npe-doc .npe-selected {
   border-color: var(--npa-border-strong);
   box-shadow: var(--npa-shadow-2);
 }
 
 /* 第 5 周：顶层多选 */
-.npe-doc > .npe-multi {
+.npe-editor .npe-doc > .npe-multi {
   border-color: var(--npa-focus);
   background: var(--npa-accent-soft);
 }
 
-.npe-doc > * {
+.npe-editor .npe-doc > * {
   border: 1px solid transparent;
   border-radius: var(--npa-r-md);
   padding: var(--npa-sp-1) var(--npa-sp-2);
 }
 
-.npe-doc > *:hover {
+.npe-editor .npe-doc > *:hover {
   border-color: var(--npa-border);
   background: var(--npa-surface-subtle);
 }
@@ -235,7 +258,7 @@
   gap: var(--npa-sp-1);
 }
 
-.npe-file {
+input.npe-file {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -304,16 +327,10 @@
   background: var(--npa-surface-subtle);
 }
 
-.npe-image__link {
-  position: absolute;
-  top: var(--npa-sp-2);
-  right: var(--npa-sp-2);
-  display: inline-flex;
-  padding: 3px;
-  border-radius: var(--npa-r-xs);
-  background: var(--npa-surface);
-  color: var(--npa-text-2);
-  box-shadow: var(--npa-shadow-1);
+.npe-image__body > a[aria-disabled="true"] {
+  display: inline;
+  cursor: default;
+  pointer-events: none;
 }
 
 .npe-caption {
@@ -326,16 +343,173 @@
 .npe-image[data-state="empty"] .npe-caption,
 .npe-image[data-state="missing"] .npe-caption,
 .npe-image[data-state="uploading"] .npe-caption,
-.npe-gallery[data-state="empty"] .npe-caption {
+.npe-image[data-caption-empty="true"]:not(.npe-editing-image-caption) .npe-caption {
   display: none;
 }
 
-.npe-doc .npe-empty > .npe-caption::before {
-  content: "写一句说明…";
+.npe-doc
+  :is(.npe-image[data-empty-compact], [data-binding-image-compact]):is(
+    .npe-selected,
+    .ProseMirror-selectednode
+  ) {
+  outline: none;
+  box-shadow: none;
+}
+
+.npe-doc [data-binding-image-empty="true"] .npe-caption {
+  display: none;
+}
+
+/* 媒体说明的占位只在实际说明输入区显示。 */
+.npe-doc :is(.npe-image, .npe-bound-block[data-block="core/image"], .npe-embed, .npe-audio, .npe-video)::before {
+  content: none;
+}
+
+.npe-bound-block[data-block="core/image"]:not(.npe-editing-image-caption)
+  .npe-caption:is(:empty, :has(> .ProseMirror-trailingBreak:only-child)) {
+  display: none;
+}
+
+.npe-image-empty-card {
+  position: relative;
+  box-sizing: border-box;
+  gap: 16px;
+  min-height: 0;
+  padding: 24px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-placeholder-shadow);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: normal;
+}
+
+.npe-image-empty-card > :not(.npe-image-empty-card__illustration) {
+  flex-shrink: 0;
+}
+
+/* 原生空图未选中时仍保留卡片尺寸，操作内容由整块斜线占位遮住。 */
+.npe-image-empty-card > :not(.npe-image-empty-card__illustration) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.npe-image-empty-card > .npe-image-empty-card__illustration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.npe-image:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image__body
+  > .npe-image-empty-card
+  > :not(.npe-image-empty-card__illustration),
+.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image-empty-card
+  > :not(.npe-image-empty-card__illustration),
+.npe-image-empty-card:focus-within > :not(.npe-image-empty-card__illustration) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.npe-image:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image__body
+  > .npe-image-empty-card
+  > .npe-image-empty-card__illustration,
+.npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
+  > .npe-image-empty-card
+  > .npe-image-empty-card__illustration,
+.npe-image-empty-card:focus-within > .npe-image-empty-card__illustration {
+  display: none;
+}
+
+.npe-image-empty-card .npe-ph__head {
+  gap: 4px;
+  margin: 0;
+  color: inherit;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-image-empty-card .npe-ph__icon {
+  color: var(--npa-wp-text);
+}
+
+.npe-image-empty-card .npe-ph__hint {
+  margin: 0;
+  color: inherit;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-image-empty-card .npe-ph__actions {
+  gap: 16px;
+}
+
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__hint {
+  display: none;
+}
+
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+:is(.npe-image, .npe-bound-block)[data-empty-size="medium"] .npe-image-empty-card .npe-ph__actions .np-btn {
+  width: 100%;
+}
+
+.npe-image-empty-card .np-btn {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--npa-wp-accent);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-accent);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 400;
+}
+
+.npe-image-empty-card .np-btn--primary {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-image-empty-card__url:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.npe-image-empty-card__url input {
+  flex: 1;
+  min-width: 0;
+}
+
+.npe-image-empty-card__error {
+  width: 100%;
+  color: var(--npa-wp-danger);
+}
+
+.npe-image-empty-placeholder {
+  display: block;
+  max-width: 100%;
+}
+
+.npe-doc .npe-empty > .npe-caption::before,
+.npe-doc
+  .npe-bound-block[data-block="core/image"].npe-empty.npe-editing-image-caption
+  .npe-caption::before {
   position: absolute;
   left: 0;
   right: 0;
   color: var(--npa-text-3);
+  content: attr(data-placeholder);
   pointer-events: none;
 }
 
@@ -345,21 +519,48 @@
   border-collapse: collapse;
 }
 
-.npe-table td {
+.npe-table :is(td, th) {
+  position: relative;
   min-width: 3em;
   padding: var(--npa-sp-1) var(--npa-sp-2);
   border: 1px solid var(--npa-border);
   vertical-align: top;
 }
 
-.npe-doc .npe-table[data-header] tr:first-of-type td {
-  background: var(--npa-surface-subtle);
-  font-weight: var(--npa-fw-semibold);
+/* 单元格选区沿用表格库的标记，半透明覆盖保留文字与光标。 */
+.npe-doc .npe-table :is(td, th).selectedCell::after {
+  position: absolute;
+  z-index: var(--npa-z-raise);
+  inset: 0;
+  border: 1px solid var(--npa-accent);
+  background: color-mix(in srgb, var(--npa-accent) 18%, transparent);
+  content: "";
+  pointer-events: none;
 }
 
-/* 后台 npui 也有 .np-table（列表页的表）：画布里的表不要它的悬停底色 */
-.npe-doc .npe-table tbody tr:hover > td {
-  background: inherit;
+.npe-table [data-table-label]:has(> .ProseMirror-trailingBreak:only-child)::before,
+[data-table-caption] [data-placeholder]:has(> .ProseMirror-trailingBreak:only-child)::before {
+  position: absolute;
+  color: var(--npa-text-2);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.npe-table [data-table-label]:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-table-label);
+}
+
+[data-table-caption] > [contenteditable="true"] {
+  min-block-size: 1lh;
+}
+
+/* 扁平编辑格网把表头和表尾的分隔线画在组边缘的行上。 */
+:where(.npe-doc .npe-table .npe-table__header-end) {
+  border-bottom: 3px solid;
+}
+
+:where(.npe-doc .npe-table .npe-table__footer-start) {
+  border-top: 3px solid;
 }
 
 /* 按钮组：一行里横排；按钮在画布里是 span，样子跟前台（主题样式表）走，这里只给兜底 */
@@ -367,6 +568,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--npa-sp-2);
+}
+
+.npe-buttons.is-vertical {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+:where(button.npe-button) {
+  font: inherit;
+  border-width: 0;
 }
 
 .npe-button {
@@ -378,10 +589,38 @@
   color: var(--npa-text-inverse);
 }
 
-.npe-doc .npe-button.npe-empty::before {
+.npe-buttons > .np-button-box {
+  width: var(--np-button-width, auto);
+  min-width: 0;
+  flex-basis: var(--np-button-basis, auto);
+}
+
+.npe-buttons.is-vertical > .np-button-box {
+  width: var(--np-button-vertical, var(--np-button-width, auto));
+}
+
+.np-button-box > .npe-button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.npe-button:where(.is-style-outline) {
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+.npe-doc .np-button-box.npe-empty::before {
+  content: none;
+}
+
+.npe-doc .np-button-box.npe-empty > .npe-button::before {
+  content: attr(data-placeholder);
   position: static;
   color: inherit;
   opacity: 0.6;
+  pointer-events: none;
 }
 
 /* 多列：垂直对齐 */
@@ -391,6 +630,39 @@
 
 .npe-columns[data-vertical-align="bottom"] {
   align-items: flex-end;
+}
+
+/* 单栏设置覆盖父级的对齐值。 */
+.npe-column.is-vertically-aligned-top {
+  align-self: flex-start;
+}
+
+.npe-column.is-vertically-aligned-center {
+  align-self: center;
+}
+
+.npe-column.is-vertically-aligned-bottom {
+  align-self: flex-end;
+}
+
+.npe-column.is-vertically-aligned-stretch {
+  align-self: stretch;
+}
+
+@container npe-canvas-width (width < 782px) {
+  .npe-columns:not(.is-not-stacked-on-mobile) {
+    flex-wrap: wrap;
+  }
+
+  .npe-columns:not(.is-not-stacked-on-mobile) > .npe-column {
+    /* 窄屏堆叠须覆盖单栏作者的内联 flex-basis。 */
+    /* stylelint-disable-next-line declaration-no-important */
+    flex-basis: 100% !important;
+  }
+
+  .npe-columns.is-not-stacked-on-mobile {
+    flex-wrap: nowrap;
+  }
 }
 
 /* 代码：右上角标语言 */
@@ -410,16 +682,26 @@
 
 /* 图集 / 视频 / 嵌入的外壳在各自的节点视图文件里说明；共用的格子样式 */
 
-/* 前台的 .np-gallery 本身是网格（格子是它的直接孩子）；画布里格子在 .npe-gallery__grid 里，figure 自己不能是网格，
-   否则空态盒、说明都被挤成一列。选择器比画布样式表里的 .npe-canvas .np-gallery 更具体才压得住 */
+/* 画布的行容器在图集外壳内，避免将媒体按钮和占位盒排进图片行。 */
 .npe-canvas .npe-doc .npe-gallery {
   display: block;
 }
 
-.npe-gallery__grid {
-  display: grid;
-  grid-template-columns: repeat(var(--npe-columns, 3), minmax(0, 1fr));
-  gap: var(--npa-sp-2);
+.npe-gallery__grid,
+.npe-gallery__dynamic {
+  --npe-gallery-live-columns: var(--npe-columns, 3);
+
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: inherit;
+  column-gap: inherit;
+}
+
+@container npe-canvas-width (width < 600px) {
+  .npe-gallery__grid,
+  .npe-gallery__dynamic {
+    --npe-gallery-live-columns: min(2, var(--npe-columns, 3));
+  }
 }
 
 .npe-gallery[data-columns="1"] {
@@ -448,6 +730,60 @@
 
 .npe-gallery[data-columns="8"] {
   --npe-columns: 8;
+}
+
+/* 真正子区块的说明仍可编辑，整体说明跨过所有图片列。 */
+.npe-gallery__grid > .npe-gallery__caption {
+  flex: 0 0 100%;
+}
+
+.npe-gallery__grid > .npe-image.npe-gallery__item,
+.npe-gallery__dynamic > .np-image {
+  --npe-gallery-gap: var(--np-gallery-column-gap, var(--np-gallery-gap-default, var(--np-style-block-gap, .5em)));
+
+  display: flex;
+  flex: 1 1 max(0px, calc((100% - (var(--npe-gallery-live-columns) - 1) * var(--npe-gallery-gap)) / var(--npe-gallery-live-columns)));
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: auto;
+  overflow: visible;
+}
+
+.npe-gallery__grid > .npe-image .npe-image__body {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+.npe-gallery__grid > .npe-image .npe-image__body img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: fill;
+}
+.npe-gallery.is-cropped .npe-gallery__grid > .npe-image .npe-image__body,
+.npe-gallery.is-cropped .npe-gallery__grid > .npe-image .npe-image__body img {
+  flex: 1 0 0%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.npe-gallery__media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--npa-sp-2);
+  margin-top: var(--npa-sp-2);
+}
+
+.npe-gallery__media > .npe-gallery__add {
+  flex-direction: row;
+  width: 100%;
+  padding: var(--npa-sp-2);
+  aspect-ratio: auto;
+}
+
+.npe-gallery__media > .npe-gallery__item {
+  width: 96px;
 }
 
 /* 第 7 周：图集 / 视频 / 嵌入（节点视图） */
@@ -527,19 +863,17 @@
   background: var(--npa-surface);
 }
 
-/* 视频：画布里只是一帧静止的预览，中间盖一个播放三角 */
+/* 视频：原生播放器保留鼠标与键盘操作，选块外壳不遮挡浏览器控件。 */
 .npe-video__body {
   position: relative;
   overflow: hidden;
-  border-radius: var(--npa-r-sm);
-  background: var(--npa-surface-subtle);
 }
 
 .npe-video__body video {
   display: block;
   width: 100%;
-  max-height: 60vh;
-  pointer-events: none;
+  max-width: 100%;
+  height: auto;
 }
 
 .npe-video[data-state="empty"] .npe-video__body,
@@ -547,69 +881,38 @@
   background: none;
 }
 
-.npe-video__play {
-  position: absolute;
-  inset: 0;
+.npe-video-url {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  pointer-events: none;
+  padding: 8px;
 }
 
-.npe-video__play-tri {
-  display: block;
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--npa-r-full);
-  background: var(--npa-scrim);
-  box-shadow: var(--npa-shadow-1);
+.npe-video-url input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding-inline: 12px;
 }
 
-.npe-video__play-tri::after {
-  content: "";
-  display: block;
-  width: 1rem;
-  height: 1.1rem;
-  margin: 0.95rem 0 0 1.15rem;
-  background: var(--npa-text-inverse);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+.npe-video-url button {
+  color: var(--npa-wp-accent);
 }
 
-/* 嵌入：头一行是来源 / 标题 / 地址，下面 16:9 的预览框 */
+.npe-video-url [role="alert"] {
+  width: 100%;
+  color: var(--npa-wp-danger);
+}
+
+.npe-video[data-state="empty"] .npe-caption:has(> .ProseMirror-trailingBreak:only-child) {
+  display: none;
+}
+
+/* 嵌入预览和地址表单共用画布宽度。 */
 .npe-embed__body {
   display: flex;
   flex-direction: column;
   gap: var(--npa-sp-2);
-}
-
-.npe-embed__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--npa-sp-2);
-  font-size: var(--npa-fs-sm);
-}
-
-.npe-embed__provider {
-  padding: 0 var(--npa-sp-1-5);
-  border-radius: var(--npa-r-full);
-  background: var(--npa-surface-subtle);
-  color: var(--npa-text-2);
-  font-size: var(--npa-fs-xs);
-}
-
-.npe-embed__title {
-  color: var(--npa-text);
-  font-weight: var(--npa-fw-medium);
-}
-
-.npe-embed__url {
-  overflow: hidden;
-  max-width: 100%;
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .npe-embed__frame {
@@ -618,25 +921,156 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--np-embed-ratio, 16 / 9);
   border-radius: var(--npa-r-sm);
   background: var(--npa-surface-sunken);
 }
 
 .npe-embed__frame iframe {
-  width: 100%;
-  height: 100%;
   border: 0;
   pointer-events: none;
 }
 
-.npe-embed__loading {
-  margin: 0;
-  color: var(--npa-text-3);
-  font-size: var(--npa-fs-sm);
+.npe-embed:not(.np-embed--fixed, .np-embed--rich) .npe-embed__frame:not(.npe-embed__frame--intrinsic, .npe-embed__frame--social) iframe {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
 }
 
-/* 地址表单：输入框 + 嵌入 / 取消排一行 */
+/* 导入的比例在没有同源播放器尺寸时仍可用。 */
+.npe-embed.wp-embed-aspect-21-9 { --np-embed-ratio: 21 / 9; }
+.npe-embed.wp-embed-aspect-18-9 { --np-embed-ratio: 18 / 9; }
+.npe-embed.wp-embed-aspect-16-9 { --np-embed-ratio: 16 / 9; }
+.npe-embed.wp-embed-aspect-4-3 { --np-embed-ratio: 4 / 3; }
+.npe-embed.wp-embed-aspect-1-1 { --np-embed-ratio: 1 / 1; }
+.npe-embed.wp-embed-aspect-9-16 { --np-embed-ratio: 9 / 16; }
+.npe-embed.wp-embed-aspect-1-2 { --np-embed-ratio: 1 / 2; }
+.npe-embed:is(.np-embed--spotify-responsive, .np-embed--mixcloud-responsive) { --np-embed-ratio: 21 / 9; }
+
+/* 固定态沿用 iframe 的尺寸属性，窄画布只限制宽度。 */
+.npe-embed.np-embed--fixed:not([data-provider="wordpress"]) .npe-embed__frame {
+  align-self: flex-start;
+  max-width: 100%;
+  aspect-ratio: auto;
+}
+
+.npe-embed.np-embed--fixed .npe-embed__frame iframe {
+  max-width: 100%;
+}
+
+.npe-embed.np-embed--fixed.np-embed--has-size .npe-embed__frame iframe {
+  width: var(--np-embed-width);
+  height: var(--np-embed-height);
+}
+
+.npe-embed__frame--publication {
+  border-radius: 0;
+  background: transparent;
+}
+
+.npe-embed.np-embed--rich .npe-embed__frame {
+  aspect-ratio: auto;
+}
+
+.npe-embed:is(.np-embed--rich, .np-embed--spotify-responsive) .npe-embed__frame {
+  border-radius: var(--npa-r-xl);
+}
+
+.npe-embed.np-embed--rich .npe-embed__frame iframe {
+  width: 100%;
+}
+
+.npe-embed.np-embed--rich.np-embed--has-size .npe-embed__frame iframe {
+  height: var(--np-embed-height);
+}
+
+/* Pocket Casts 播放器占满宽度，原版外层预留 4px 的行内框间隙。 */
+.npe-embed.np-embed--rich[data-provider="pocket-casts"] .npe-embed__frame {
+  padding-block-end: 4px;
+  background: transparent;
+}
+
+.npe-embed.np-embed--rich[data-provider="pocket-casts"] .npe-embed__frame iframe {
+  height: 450px;
+  border-radius: var(--npa-r-lg);
+}
+
+/* 站内卡片固定模式采用沙箱回报高度，响应式模式沿用预览比例。 */
+.npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame {
+  width: min(600px, 100%);
+}
+
+.npe-embed[data-provider="wordpress"].np-embed--fixed .npe-embed__frame iframe {
+  width: 100%;
+  height: var(--npe-embed-frame-height, 200px);
+}
+
+/* 发现型嵌入按备用引用或沙箱回报的高度撑开预览。 */
+.npe-embed[data-provider="oembed"] .npe-embed__frame:is(.npe-embed__frame--reported-height, :has(> iframe[data-np-embed-fallback="true"])) {
+  aspect-ratio: auto;
+}
+
+.npe-embed[data-provider="oembed"] .npe-embed__frame.npe-embed__frame--reported-height iframe {
+  height: var(--npe-embed-frame-height);
+}
+
+/* 照片和相册按服务端给出的固有尺寸展示，窄画布等比缩小。 */
+.npe-embed__frame--intrinsic {
+  display: block;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.npe-embed__frame--intrinsic :is(img, iframe) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.npe-embed__frame--intrinsic a {
+  pointer-events: none;
+}
+
+/* 社交卡片沿用固有宽度和 iframe 回报的高度。 */
+.npe-embed__frame--social {
+  display: block;
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.npe-embed__frame--social iframe {
+  display: block;
+  max-width: 100%;
+}
+
+.npe-embed__frame--social iframe[data-np-social-embed="tumblr"] {
+  margin-inline: auto;
+}
+
+.npe-embed__frame--social .np-social-embed-source {
+  overflow-wrap: anywhere;
+}
+
+/* 先选中区块，再将鼠标操作交给已加载的远端播放器。 */
+.npe-embed[data-state="ready"]:not([data-provider="wordpress"]).ProseMirror-selectednode .npe-embed__frame iframe {
+  pointer-events: auto;
+}
+
+.npe-embed:not([data-state="ready"]) > .npe-caption,
+.npe-embed[data-caption-empty="true"]:not(.npe-editing-image-caption) > .npe-caption,
+.npe-embed__placeholder[hidden] {
+  display: none;
+}
+
+.npe-embed__loading {
+  display: flex;
+  justify-content: center;
+}
+
+.npe-embed__loading .np-spinner {
+  margin: 5px 0;
+}
+
 .npe-embed__form {
   display: flex;
   flex-wrap: wrap;
@@ -645,8 +1079,113 @@
 }
 
 .npe-embed__form .np-input {
-  flex: 1 1 16rem;
+  flex: 1 1 0;
   min-width: 0;
+}
+
+.npe-embed__placeholder {
+  container: npe-embed-placeholder / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-placeholder-shadow);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.npe-embed__label,
+.npe-embed__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.npe-embed__label {
+  gap: 4px;
+  font-weight: 600;
+}
+
+.npe-embed__description,
+.npe-embed__error .np-field-error {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.npe-embed__placeholder .npe-embed__form {
+  gap: 16px;
+}
+
+.npe-embed__placeholder .np-input {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: inherit;
+  font-size: inherit;
+}
+
+.npe-embed__placeholder .np-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--npa-wp-accent);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-accent);
+  font-size: inherit;
+}
+
+.npe-embed__placeholder .np-btn--primary {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-embed__placeholder .np-btn:disabled {
+  opacity: 0.5;
+}
+
+.npe-embed__help {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  color: var(--npa-wp-accent);
+  text-decoration: underline;
+}
+
+.npe-embed__error {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.npe-embed__actions {
+  flex-wrap: wrap;
+}
+
+@container npe-embed-placeholder (max-width: 300px) {
+  .npe-embed__description {
+    display: none;
+  }
+
+  .npe-embed__placeholder .npe-embed__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .npe-embed__form .np-input {
+    width: 100%;
+  }
 }
 
 /* 第 8 周：插件区块（编辑模块 / 服务端预览）——E1 的「活动卡片 · 插件」 */
@@ -655,6 +1194,40 @@
   padding: var(--npa-sp-3);
   border: 1px dashed var(--npa-border-emphasis);
   border-radius: var(--npa-r-md);
+}
+
+.npe-plugin[data-npe-layout-preview] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.npe-plugin[data-npe-layout-preview] > .npe-plugin__body > :is(.npe-preview, .npe-plugin__static) {
+  white-space: normal;
+}
+
+/* 画布子项被网格或 Flex 拉伸时，预览内容的背景和边框一起填满。 */
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview],
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview] > .npe-plugin__body,
+:is(.is-layout-grid, .is-layout-flex) > .npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview:not(.npe-preview--error), .npe-plugin__static) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 预览的根只负责内容外观，外层节点是父布局中的直接子项。 */
+.npe-canvas .npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview, .npe-plugin__static) >
+  :is(.np-block-avatar, .np-post-date, .np-post-comments-count, .np-post-comments-link,
+      .np-post-time-to-read, .np-post-author-biography, .np-comment-date, .np-comment-author-name,
+      .np-comment-content) {
+  /* stylelint-disable-next-line declaration-no-important -- 覆盖服务端内联和设备间距，防止外层已应用的间距叠加。 */
+  margin: 0 !important;
+}
+
+.npe-plugin[data-npe-layout-preview] > .npe-plugin__body >
+  :is(.npe-preview, .npe-plugin__static) > .np-block-avatar {
+  float: none;
 }
 
 .npe-plugin__tag {
@@ -735,4 +1308,156 @@
     scroll-behavior: auto !important;
   }
   /* stylelint-enable declaration-no-important */
+}
+
+/* 表头与数据格均显式保留列方向。 */
+.npe-doc .np-post-date.has-text-align-left,
+.npe-doc .npe-table :is(td, th).has-text-align-left {
+  text-align: left;
+}
+.npe-doc .np-post-date.has-text-align-center,
+.npe-doc .npe-table :is(td, th).has-text-align-center {
+  text-align: center;
+}
+.npe-doc .np-post-date.has-text-align-right,
+.npe-doc .npe-table :is(td, th).has-text-align-right {
+  text-align: right;
+}
+
+/* 区块主题的宽线越过普通正文宽度，但仍留在画布边距内。 */
+.npe-app .npe-doc > :is(hr, .np-separator).is-style-wide {
+  max-width: none;
+}
+
+.npe-app .npe-doc :is(hr, .np-separator):not(.is-style-dots) {
+  height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.npe-app .npe-doc :is(hr, .np-separator):not(.has-text-color) {
+  color: color-mix(in srgb, var(--npa-wp-canvas-text) 20%, transparent);
+}
+
+/* 封面背景不能遮住内部文字选区；空态把空间留给媒体入口。 */
+.npe-app__canvas .npe-cover {
+  --npe-cover-viewport-height-unit: var(--npe-preview-viewport-height-unit, 1cqh);
+}
+.npe-cover__surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.npe-cover__surface > .np-cover__media,
+.npe-cover__surface > .np-cover__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.npe-cover__surface > .np-cover__media {
+  object-fit: cover;
+}
+.npe-cover__surface > .np-cover__embed {
+  inset: 50% auto auto 50%;
+  width: 100vw;
+  height: 100vh;
+  min-width: 100%;
+  min-height: 100%;
+  transform: translate(-50%, -50%);
+  border: 0;
+  pointer-events: none;
+}
+.npe-cover__surface > .np-cover__overlay {
+  background: black;
+}
+.npe-doc .npe-cover.is-empty-cover {
+  align-items: stretch;
+  min-height: 240px;
+  padding: 0;
+  color: var(--npa-wp-text);
+}
+.npe-doc .npe-cover.is-empty-cover .npe-cover__surface {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.npe-doc .npe-cover.is-empty-cover .npe-ph--media {
+  flex: 1;
+}
+.npe-cover__resize {
+  display: none;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: var(--npa-wp-z-sticky);
+  height: 23px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.npe-cover:is(.npe-selected, .ProseMirror-selectednode) > .npe-cover__resize:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+.npe-doc[contenteditable="false"] .npe-cover__resize {
+  display: none;
+}
+.npe-cover__resize::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--npa-wp-accent);
+  opacity: 0;
+  transform: scaleX(0);
+  content: "";
+}
+.npe-cover__resize:is(:hover, :active)::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .npe-cover__resize::before {
+    transition: transform 0.1s ease-out, opacity 0.1s ease-out;
+  }
+}
+.npe-cover__resize::after {
+  width: 40px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--npa-wp-accent);
+  border-radius: var(--npa-r-full);
+  background: var(--npa-wp-surface);
+  content: "";
+}
+.npe-cover__resize:focus-visible::after {
+  outline: 2px solid var(--npa-wp-surface);
+  outline-offset: 1px;
+}
+.npe-cover__resize-value {
+  position: absolute;
+  inset-block-end: 100%;
+  padding: 2px 6px;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-tooltip-bg);
+  color: var(--npa-wp-surface);
+  font: var(--npa-wp-fs-sm) / 1.5 var(--npa-wp-font-components);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.npe-cover__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.npe-cover__swatches button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-border);
+  border-radius: var(--npa-wp-r-full);
+  cursor: pointer;
 }

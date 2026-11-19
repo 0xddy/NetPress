@@ -1,0 +1,279 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "86de4a0ca093d613a89504641d08093d",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "customBlockGap": "0",
+        "align": "full",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "e07ea05598b82c6001eba8a5ed8cf21f",
+          "type": "core/columns",
+          "attrs": {
+            "customMarginTop": "0",
+            "customMarginBottom": "0",
+            "paddingTop": "40",
+            "paddingRight": "40",
+            "paddingBottom": "80",
+            "paddingLeft": "40",
+            "isStackedOnMobile": false,
+            "align": "full"
+          },
+          "children": [
+            {
+              "id": "eb081e0a570a797e4857329e86b4671b",
+              "type": "core/column",
+              "attrs": {
+                "width": "66.66%"
+              },
+              "children": [
+                {
+                  "id": "b1c23cfd018e88ffb844870c1715795f",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "stretch"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "81552a661f60465ec7e48320722d3014",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "“Stories, <span lang=\"es\">historias</span>, <span lang=\"uk\">iсторії</span>, <span lang=\"el\">iστορίες</span>”",
+                        "level": 2,
+                        "fontSize": "xx-large"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "42ceab6ebcf21882b3c6bd4af4ab038d",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Mon, Jan 1",
+                        "fontSize": "x-large"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "8658e0ad047b400dc2c621854f0f288e",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "0px",
+                        "style": {
+                          "layout": {
+                            "selfStretch": "fixed",
+                            "flexSize": "140px"
+                          }
+                        },
+                        "flexItem": {
+                          "selfStretch": "fixed",
+                          "flexSize": "140px"
+                        }
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "e5e39ec9a8d574b6bb68275f49a25384",
+              "type": "core/column",
+              "attrs": {
+                "width": "12vw"
+              },
+              "children": []
+            },
+            {
+              "id": "2bd3d5c3abb9e32dd03982951ee4b37b",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "8da6f02d4bcb6f0a55cd70bfd21faaf2",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "nowrap",
+                      "justifyContent": "right"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "caa88dffbe788a3cce448063faab63bb",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Free Workshop",
+                        "align": "left",
+                        "lineHeight": "0.6",
+                        "textTransform": "uppercase",
+                        "writingMode": "vertical-rl"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "09e3caa30bb256deb6d65dc16bfe829b",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "0",
+                  "left": "0"
+                }
+              }
+            },
+            "customPaddingTop": "0",
+            "customPaddingBottom": "0",
+            "align": "full",
+            "blockGap": {
+              "top": "0",
+              "left": "0"
+            }
+          },
+          "children": [
+            {
+              "id": "c54a9fb7c184d3ebe0855c8907277a49",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%"
+              },
+              "children": [
+                {
+                  "id": "af5ee8864ffdcf286a9ddff104cba962",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "50",
+                    "paddingRight": "50",
+                    "paddingBottom": "50",
+                    "paddingLeft": "50",
+                    "minHeight": "33vh",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "stretch",
+                      "verticalAlignment": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "fcce84117b7658c0ce4e4b8e202c5345",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "This immersive event celebrates the universal human experience through the lenses of history and ancestry, featuring a diverse array of photographers whose works capture the essence of different cultures and historical moments."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "b532b8b05d3d880c0d4b1e4faa4149bb",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "0px",
+                        "style": {
+                          "layout": {
+                            "flexSize": "100px",
+                            "selfStretch": "fixed"
+                          }
+                        },
+                        "flexItem": {
+                          "selfStretch": "fixed",
+                          "flexSize": "100px"
+                        }
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "86f5d53fe046c5acac03d9fedce70dc9",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "<a href=\"#\">RSVP</a>",
+                        "level": 2,
+                        "fontSize": "xx-large"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "733aa7ad7c92d7715235a2ccaf424131",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%"
+              },
+              "children": [
+                {
+                  "id": "91019d4a39f3cc4caa142f3bca7f1f1a",
+                  "type": "core/cover",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/botany-flowers-closeup.webp",
+                    "alt": "Close up photo of white flowers on a grey background",
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "e25ff68debe7228aacac80923b7bf6cf",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/event-rsvp",
+  "title": "Event RSVP",
+  "description": "RSVP for an upcoming event with a cover image and event details.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [
+    "call-to-action",
+    "rsvp",
+    "event"
+  ],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/event-rsvp.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

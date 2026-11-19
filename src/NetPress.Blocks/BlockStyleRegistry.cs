@@ -7,6 +7,7 @@ namespace NetPress.Blocks;
 public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezableRegistry, IPluginScopedRegistry
 {
     private readonly List<BlockStyleDefinition> _styles = [];
+    private readonly HashSet<(string Block, string Name)> _defaults = [];
 
     /// <inheritdoc />
     public string Name => "block-styles";
@@ -27,12 +28,20 @@ public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezable
     /// <inheritdoc />
     public void AddStyle(string block, string name, string label) => Add(RegistrySet.CorePluginId, block, name, label);
 
+    /// <summary>核心缺省变体允许已有主题或插件以自己的登记替换一次。</summary>
+    internal void AddDefault(string block, string name, string label)
+    {
+        AddStyle(block, name, label);
+        _defaults.Add((block, name));
+    }
+
     /// <inheritdoc />
     public bool RemoveStyle(string block, string name)
     {
         ArgumentNullException.ThrowIfNull(block);
         ArgumentNullException.ThrowIfNull(name);
         EnsureWritable();
+        _defaults.Remove((block, name));
         return _styles.RemoveAll(s => s.Block == block && s.Name == name) > 0;
     }
 
@@ -64,7 +73,12 @@ public sealed partial class BlockStyleRegistry : IBlockStyleRegistry, IFreezable
 
         if (_styles.Find(s => s.Block == block && s.Name == name) is { } existing)
         {
-            throw new InvalidOperationException($"区块 {block} 的样式 {name} 已由 {existing.PluginId} 登记");  // i18n: ignore
+            if (!_defaults.Remove((block, name)))
+            {
+                throw new InvalidOperationException($"区块 {block} 的样式 {name} 已由 {existing.PluginId} 登记");  // i18n: ignore
+            }
+
+            _styles.Remove(existing);
         }
 
         _styles.Add(new BlockStyleDefinition(block, name, label, pluginId));
@@ -104,6 +118,24 @@ internal sealed class BlockStyleRegistryContributor : IShellRegistryContributor
     public void AddRegistries(RegistrySet registries, ShellBuildContext context)
     {
         ArgumentNullException.ThrowIfNull(registries);
-        registries.Add(typeof(IBlockStyleRegistry), new BlockStyleRegistry(), RegistrySet.CorePluginId);
+        var styles = new BlockStyleRegistry();
+        styles.AddDefault("core/separator", "wide", NetPress.Localization.I18n.Mark("Separator.Wide"));
+        styles.AddDefault("core/separator", "dots", NetPress.Localization.I18n.Mark("Separator.Dots"));
+        styles.AddDefault("core/list", "checkmark-list", NetPress.Localization.I18n.Mark("ListInspector.Checkmark"));
+        styles.AddDefault("core/table", "stripes", NetPress.Localization.I18n.Mark("Table.Stripes"));
+        styles.AddDefault("core/quote", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/quote", "plain", NetPress.Localization.I18n.Mark("Quote.Plain"));
+        styles.AddDefault("core/button", "fill", NetPress.Localization.I18n.Mark("Button.Fill"));
+        styles.AddDefault("core/button", "outline", NetPress.Localization.I18n.Mark("Button.Outline"));
+        styles.AddDefault("core/image", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/image", "rounded", NetPress.Localization.I18n.Mark("SiteLogo.Rounded"));
+        styles.AddDefault("core/site-logo", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/site-logo", "rounded", NetPress.Localization.I18n.Mark("SiteLogo.Rounded"));
+        styles.AddDefault("core/tag-cloud", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/tag-cloud", "outline", NetPress.Localization.I18n.Mark("Button.Outline"));
+        styles.AddDefault("core/social-links", "default", NetPress.Localization.I18n.Mark("Common.Default"));
+        styles.AddDefault("core/social-links", "logos-only", NetPress.Localization.I18n.Mark("SocialLinks.LogosOnly"));
+        styles.AddDefault("core/social-links", "pill-shape", NetPress.Localization.I18n.Mark("SocialLinks.PillShape"));
+        registries.Add(typeof(IBlockStyleRegistry), styles, RegistrySet.CorePluginId);
     }
 }

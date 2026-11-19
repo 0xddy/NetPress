@@ -1,0 +1,1588 @@
+{
+  "schemaVersion": 1,
+  "reference": {
+    "wordpress": "7.1.3",
+    "w3TotalCache": "2.11.0",
+    "package": "https://downloads.wordpress.org/plugin/w3-total-cache.2.11.0.zip",
+    "packageSha256": "d73574ef0dc385f44282096e4049c3b5f66db39d0c1bebb4cc33629e460904e1",
+    "site": "http://127.0.0.1:8097",
+    "fixture": "http://127.0.0.1:8097/cache-fixture/",
+    "runtime": "FrankenPHP/Caddy + MySQL 8.4.11",
+    "databaseName": "netpress_total_cache_ref",
+    "scope": "独立站点、私有 Unix 数据库套接字、本机 HTTP。原 8096 对照站未操作。"
+  },
+  "evidence": {
+    "actionTrace": "artifacts/total-cache/reference/operator/actions.json",
+    "screenshots": "artifacts/total-cache/reference/operator/screenshots/",
+    "bootstrap": "artifacts/total-cache/reference/operator/bootstrap-native-local.log",
+    "replay": "artifacts/total-cache/reference/operator/operate.cjs",
+    "setup": "eng/dev/total-cache-reference/README.md",
+    "credentials": "记录仅保存操作、响应状态及安全的配置摘录。认证状态留在临时浏览器会话中。"
+  },
+  "limits": [
+    "OrbStack 创建容器与共享 Docker API 间歇挂起，此次独立站改用 PHP 8.5.12、FrankenPHP/Caddy 和 MySQL 8.4.11，仍使用 WordPress 7.1.3 以及固定版本的原版插件。",
+    "实机只使用本地夹具，阻断浏览器和 WordPress HTTP API 的外部请求。全站 CDN、CDN 上传及清理、图像云转换、PageSpeed、Cloudflare、Swarmify 和其它供应商请求需要有效账号或外部条件。",
+    "免费版保持原版授权状态。Pro 门槛、付款、远端账号交换和受限功能根据界面及源码台账定位。",
+    "Caddy 的静态响应可用于 GET/HEAD/ETag 验证。Apache .htaccess、Nginx 规则和 Disk Enhanced 服务器提前命中另需对应环境。",
+    "已实测 Minify 的开启、弹层、Manual 设置视图和恢复。默认夹具采样未发现生成的精简资源链接。",
+    "单次首字节测量只用于本次冷/热请求追踪。通过文件状态、响应内容和文章写入复查缓存行为。"
+  ],
+  "actions": [
+    {
+      "id": "plugin-activation",
+      "expected": "从 WordPress 插件列表实际停用再激活 W3 Total Cache，确认激活入口和默认配置。",
+      "status": "observed",
+      "observations": {
+        "surveyScreenshot": "screenshots/activation-exit-survey.png",
+        "deactivated": "inactive",
+        "active": "active",
+        "page": "w3tc_setup_guide",
+        "pageCache": {
+          "master": false
+        },
+        "screenshot": "screenshots/activation-dashboard.png"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/plugins.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/plugins.php",
+          "action": "activate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "skip-initial-guide",
+      "expected": "拒绝共享使用数据，通过原版链接跳过初始向导并保持默认缓存开关。",
+      "status": "observed",
+      "observations": {
+        "redirectedTo": "w3tc_dashboard",
+        "pageCache": {
+          "master": false
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_tos_choice",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_wizard_skip",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "setup-guide",
+      "expected": "依次打开向导并运行页面、数据库、对象缓存测试。可选服务维持关闭。",
+      "status": "observed",
+      "observations": {
+        "stages": [
+          {
+            "sequence": 0,
+            "step": "Welcome"
+          },
+          {
+            "sequence": 1,
+            "step": "Page Cache",
+            "results": "Select\tStorage Engine\tLatest (ms)\tAverage (ms)\n\tNone\t22.86\t22.86\n\tDisk: Basic\t0.94\t0.94 -95.89%",
+            "screenshot": "screenshots/wizard-pgcache.png"
+          },
+          {
+            "sequence": 2,
+            "step": "Database Cache",
+            "results": "Select\tStorage Engine\tLatest (ms)\tAverage (ms)\n\tNone\t5.90\t5.90",
+            "screenshot": "screenshots/wizard-dbcache.png"
+          },
+          {
+            "sequence": 3,
+            "step": "Object Cache",
+            "results": "Select\tStorage Engine\tLatest (ms)\tAverage (ms)\n\tNone\t0.67\t0.67\n\tDisk\t1.43\t1.43 113.62%",
+            "screenshot": "screenshots/wizard-objcache.png"
+          },
+          {
+            "sequence": 4,
+            "step": "Image Converter",
+            "imageConverter": false
+          },
+          {
+            "sequence": 5,
+            "step": "Lazy Load",
+            "lazyLoad": false
+          },
+          {
+            "sequence": 6,
+            "step": "More Caching Options",
+            "screenshot": "screenshots/wizard-summary.png"
+          }
+        ],
+        "finalPage": "w3tc_dashboard"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_get_pgcache_settings",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_pgcache",
+          "status": 200,
+          "count": 11
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_test_pgcache",
+          "status": 200,
+          "count": 6
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_get_dbcache_settings",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_dbcache",
+          "status": 200,
+          "count": 10
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_test_dbcache",
+          "status": 200,
+          "count": 5
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_get_objcache_settings",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_objcache",
+          "status": 200,
+          "count": 10
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_test_objcache",
+          "status": 200,
+          "count": 5
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_get_imageservice_settings",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_browsercache",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_get_lazyload_settings",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_imageservice",
+          "status": 200,
+          "count": 2
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_config_lazyload",
+          "status": 200,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_wizard_skip",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "preview-deploy",
+      "expected": "在预览模式修改浏览器缓存，确认主配置未变化。打开预览后发布并停用预览，再恢复原现场设置。",
+      "status": "observed",
+      "observations": {
+        "before": {
+          "master": true,
+          "preview": true
+        },
+        "staged": {
+          "master": true,
+          "preview": false
+        },
+        "previewResult": {
+          "popup": true,
+          "path": "/",
+          "previewRequested": false
+        },
+        "deployed": {
+          "master": false,
+          "preview": false
+        },
+        "previewDisabledByDeploy": true,
+        "disableActionAlsoExercised": true,
+        "restored": {
+          "master": true
+        },
+        "screenshot": "screenshots/preview-staged.png"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_config_preview_enable",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_note",
+          "status": 200,
+          "count": 4
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_config_preview_deploy",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_config_preview_disable",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "export-import",
+      "expected": "从后台下载配置，改动一个布尔字段后上传旧配置，确认上传直接替换并恢复字段。",
+      "status": "observed",
+      "observations": {
+        "byteCount": 33034,
+        "settingCount": 537,
+        "selectedSetting": true,
+        "restored": true,
+        "screenshot": "screenshots/import-success.png"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "enable-page-cache",
+      "expected": "在后台保存 Disk Basic 页面缓存及页面缓存调试开关，再读取保存后的字段。",
+      "status": "observed",
+      "observations": {
+        "engine": {
+          "master": "file"
+        },
+        "enabled": {
+          "master": true
+        },
+        "debug": {
+          "master": true
+        },
+        "screenshot": "screenshots/disk-basic-saved.png"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "flush-cold-warm",
+      "expected": "仪表盘执行 Empty All Caches，匿名重复访问文章及首页，读取磁盘缓存和响应。",
+      "status": "observed",
+      "observations": {
+        "afterPurge": [],
+        "cold": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 364.65,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1794999502.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 10:58:22 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "afterCold": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "updatedTitle": false
+          }
+        ],
+        "warm": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 1.7,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1794999502.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 10:58:22 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "afterWarm": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "updatedTitle": false
+          }
+        ],
+        "home": [
+          {
+            "path": "/",
+            "status": 200,
+            "ttfbMs": 238.27,
+            "bytes": 71250,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          95582f66917378190045071b82cd2677",
+              "Creation Time:      1794999504.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:24 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          },
+          {
+            "path": "/",
+            "status": 200,
+            "ttfbMs": 1.06,
+            "bytes": 71250,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          95582f66917378190045071b82cd2677",
+              "Creation Time:      1794999504.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:24 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          }
+        ],
+        "screenshot": "screenshots/purge-all-feedback.png",
+        "firstNotice": "W3 Total Cache has detected that you do not have a CDN configured. For optimal performance and value, we recommend considering BunnyCDN.",
+        "sameBodySha256": true,
+        "diskEntriesUnchangedOnWarmRequest": true
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_ajax",
+          "status": 200,
+          "count": 2,
+          "subaction": "pagespeed_widgetdata"
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_flush_all",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_note",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "content-invalidates-page-cache",
+      "expected": "通过文章列表 Quick Edit 更新标题，文章与首页都应出现新标题。复原标题后再次检查。",
+      "status": "observed",
+      "observations": {
+        "before": [
+          {
+            "path": "/cache-fixture/",
+            "status": 200,
+            "ttfbMs": 1.86,
+            "bytes": 68572,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+              "Creation Time:      1794999502.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:22 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          },
+          {
+            "path": "/",
+            "status": 200,
+            "ttfbMs": 1.28,
+            "bytes": 71250,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          95582f66917378190045071b82cd2677",
+              "Creation Time:      1794999504.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:24 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          }
+        ],
+        "diskAfterEdit": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/d5d/a38/d5da38b7ab301cc77c362fa9c4b5ff02.php",
+            "bytes": 71533,
+            "updatedTitle": false
+          }
+        ],
+        "after": [
+          {
+            "path": "/cache-fixture/",
+            "status": 200,
+            "ttfbMs": 25.57,
+            "bytes": 68604,
+            "hasFixture": true,
+            "title": "Total Cache Fixture Updated",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+              "Creation Time:      1794999505.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:25 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          },
+          {
+            "path": "/",
+            "status": 200,
+            "ttfbMs": 21.4,
+            "bytes": 71258,
+            "hasFixture": true,
+            "title": "Total Cache Fixture Updated",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          95582f66917378190045071b82cd2677",
+              "Creation Time:      1794999505.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:25 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          },
+          {
+            "path": "/cache-fixture/",
+            "status": 200,
+            "ttfbMs": 1.26,
+            "bytes": 68604,
+            "hasFixture": true,
+            "title": "Total Cache Fixture Updated",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+              "Creation Time:      1794999505.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:25 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          }
+        ],
+        "restored": [
+          {
+            "path": "/cache-fixture/",
+            "status": 200,
+            "ttfbMs": 97.31,
+            "bytes": 68572,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+              "Creation Time:      1794999505.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:25 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          },
+          {
+            "path": "/",
+            "status": 200,
+            "ttfbMs": 27.5,
+            "bytes": 71250,
+            "hasFixture": true,
+            "title": "Total Cache Fixture",
+            "w3tcMarker": true,
+            "debug": [
+              "Page Caching using Disk",
+              "Engine:             Disk",
+              "Cache key:          95582f66917378190045071b82cd2677",
+              "Creation Time:      1794999505.000s",
+              "Served from: 127.0.0.1 @ 2026-11-18 10:58:25 by W3 Total Cache"
+            ],
+            "minifiedAssetReferences": 0,
+            "headers": {
+              "content-type": "text/html; charset=UTF-8",
+              "x-powered-by": "PHP/8.5.12"
+            }
+          }
+        ],
+        "screenshot": "screenshots/post-quick-edit-restored.png"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "inline-save",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "toggle-dbcache",
+      "expected": "从常规设置改变本地模块开关，重新读取保存状态并复原。",
+      "status": "observed",
+      "observations": {
+        "original": false,
+        "originalEngine": "file",
+        "changed": true,
+        "restored": false,
+        "after": {
+          "path": "/cache-fixture/?netpress-reference=module",
+          "status": 200,
+          "ttfbMs": 38.35,
+          "bytes": 68626,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk (Requested URI contains query)",
+            "Engine:             Disk",
+            "Cache key:",
+            "Creation Time:      1794999642.000s",
+            "Database Caching using Disk",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:00:42 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "cacheFiles": 27,
+        "warning": null,
+        "firstNotice": "Warning: Disk-Based Database Caching Selected Using disk as the cache engine for database caching is not recommended due to its potential for slow performance depending on storage device types and server configuration. This setting can potentially create a large number of files. Please be aware of any inode or disk space limits you may have on your"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "toggle-objectcache",
+      "expected": "从常规设置改变本地模块开关，重新读取保存状态并复原。",
+      "status": "observed",
+      "observations": {
+        "original": false,
+        "originalEngine": "file",
+        "changed": true,
+        "restored": false,
+        "after": {
+          "path": "/cache-fixture/?netpress-reference=module",
+          "status": 200,
+          "ttfbMs": 32.57,
+          "bytes": 68638,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Object Caching 12/53 objects using Disk",
+            "Page Caching using Disk (Requested URI contains query)",
+            "Engine:             Disk",
+            "Cache key:",
+            "Creation Time:      1794999645.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:00:45 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "cacheFiles": 60,
+        "warning": "screenshots/objectcache-enable-dialog.png",
+        "firstNotice": "Warning: Disk-Based Object Caching Selected Using disk as the cache engine for object caching is not recommended due to its potential for slow performance depending on storage device types and server configuration. This setting can potentially create a large number of files. Please be aware of any inode or disk space limits you may have on your hos"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_ajax",
+          "status": 200,
+          "count": 1,
+          "subaction": "objectcache_diskpopup"
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "toggle-minify",
+      "expected": "从常规设置改变本地模块开关，重新读取保存状态并复原。",
+      "status": "observed",
+      "observations": {
+        "original": false,
+        "originalEngine": "file",
+        "changed": true,
+        "restored": false,
+        "after": {
+          "path": "/cache-fixture/?netpress-reference=module",
+          "status": 200,
+          "ttfbMs": 33.16,
+          "bytes": 68471,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk (Requested URI contains query)",
+            "Engine:             Disk",
+            "Cache key:",
+            "Creation Time:      1794999650.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:00:50 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "cacheFiles": 0,
+        "warning": "screenshots/minify-enable-dialog.png"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_ajax",
+          "status": 200,
+          "count": 1,
+          "subaction": "minify_help"
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "toggle-browsercache",
+      "expected": "从常规设置改变本地模块开关，重新读取保存状态并复原。",
+      "status": "observed",
+      "observations": {
+        "original": false,
+        "originalEngine": null,
+        "changed": true,
+        "restored": false,
+        "after": {
+          "path": "/cache-fixture/?netpress-reference=module",
+          "status": 200,
+          "ttfbMs": 26.79,
+          "bytes": 68597,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk (Requested URI contains query)",
+            "Engine:             Disk",
+            "Cache key:",
+            "Creation Time:      1794999652.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:00:52 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "cacheFiles": null,
+        "warning": null
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "extension-activate-deactivate",
+      "expected": "启用和停用 Cloudflare 扩展，检查行状态和设置入口。在无账号情况下不发起供应商操作。",
+      "status": "observed",
+      "observations": {
+        "initial": "inactive",
+        "active": "active",
+        "restored": "inactive",
+        "screenshot": "screenshots/cloudflare-active.png"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "activate",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "variants-settings-stage",
+      "expected": "为字段采集切换 Minify Manual、Disk DB、Disk Object，结束后恢复原设置。",
+      "status": "observed",
+      "observations": {
+        "mode": "Manual",
+        "settings": {
+          "minify": {
+            "enabled": true,
+            "engine": "file"
+          },
+          "dbcache": {
+            "enabled": true,
+            "engine": "file"
+          },
+          "objectcache": {
+            "enabled": true,
+            "engine": "file"
+          }
+        }
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_ajax",
+          "status": 200,
+          "count": 1,
+          "subaction": "objectcache_diskpopup"
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "cloudflare-stage",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "active",
+        "hasSettings": true
+      }
+    },
+    {
+      "id": "imageservice-stage",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "active",
+        "hasSettings": true
+      }
+    },
+    {
+      "id": "newrelic-stage",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "active",
+        "hasSettings": true
+      }
+    },
+    {
+      "id": "swarmify-stage",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "active",
+        "hasSettings": true
+      }
+    },
+    {
+      "id": "purge-post",
+      "expected": "从文章列表只清理夹具文章，检查原磁盘条目和匿名重新写盘。",
+      "status": "observed",
+      "observations": {
+        "before": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69239,
+            "expiresAt": 1795003534,
+            "active": true,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/d5d/a38/d5da38b7ab301cc77c362fa9c4b5ff02.php",
+            "bytes": 71533,
+            "expiresAt": 0,
+            "active": false,
+            "updatedTitle": false
+          }
+        ],
+        "purged": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69239,
+            "expiresAt": 0,
+            "active": false,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/d5d/a38/d5da38b7ab301cc77c362fa9c4b5ff02.php",
+            "bytes": 71533,
+            "expiresAt": 0,
+            "active": false,
+            "updatedTitle": false
+          }
+        ],
+        "refill": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 34.19,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1795000061.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:07:41 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "cache-control": "max-age=3600, public",
+            "content-type": "text/html; charset=UTF-8",
+            "etag": "\"60ef7a7128a32a9b4bac8996ae2495ab\"",
+            "last-modified": "Wed, 18 Nov 2026 11:07:41 GMT",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "after": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "expiresAt": 1795003661,
+            "active": true,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/d5d/a38/d5da38b7ab301cc77c362fa9c4b5ff02.php",
+            "bytes": 71533,
+            "expiresAt": 0,
+            "active": false,
+            "updatedTitle": false
+          }
+        ],
+        "screenshot": "screenshots/post-purge.png"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_flush_post",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/edit.php",
+          "action": "w3tc_note",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "cache-groups",
+      "expected": "创建、启用、保存并删除一个仅匹配合成 User-Agent 的分组，对比分组和普通请求。",
+      "status": "observed",
+      "observations": {
+        "saved": {
+          "theme": "",
+          "enabled": true,
+          "redirect": "",
+          "agents": [
+            "netpresscacheprobe"
+          ]
+        },
+        "normalized": "netpresscacheprobe",
+        "plain": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 1.51,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1795000061.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:07:41 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "cache-control": "max-age=3599, public",
+            "content-type": "text/html; charset=UTF-8",
+            "etag": "\"60ef7a7128a32a9b4bac8996ae2495ab\"",
+            "last-modified": "Wed, 18 Nov 2026 11:07:41 GMT",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "grouped": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 33.8,
+          "bytes": 68591,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657_netpress_reference",
+            "Creation Time:      1795000062.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:07:42 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "cache-control": "max-age=3600, public",
+            "content-type": "text/html; charset=UTF-8",
+            "etag": "\"a08b08f758cca0f5785b81a5c7c3eb06\"",
+            "last-modified": "Wed, 18 Nov 2026 11:07:42 GMT",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "fileEntries": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "expiresAt": 1795003661,
+            "active": true,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/d5d/a38/d5da38b7ab301cc77c362fa9c4b5ff02.php",
+            "bytes": 71533,
+            "expiresAt": 0,
+            "active": false,
+            "updatedTitle": false
+          },
+          {
+            "path": "wp-content/cache/page/fef/722/fef722520eded9ba63b2fa17465373fc.php",
+            "bytes": 69167,
+            "expiresAt": 1795003662,
+            "active": true,
+            "updatedTitle": false
+          }
+        ],
+        "removed": true,
+        "screenshot": "screenshots/cache-group-saved.png"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "preload",
+      "expected": "后台保存本地站点地图选项并运行上游预热，核对 CLI 回执与有效磁盘条目。",
+      "status": "environment-limited",
+      "observations": {
+        "saved": {
+          "enabled": true,
+          "sitemap": "http://127.0.0.1:8097/netpress-reference-sitemap.xml",
+          "max": "2"
+        },
+        "before": [],
+        "commandOutput": [
+          "Priming from sitemap http://127.0.0.1:8097/netpress-reference-sitemap.xml entries 1..2",
+          "Success: PageCache Priming triggered successfully."
+        ],
+        "afterPrime": [],
+        "sitemapHttpStatus": 200,
+        "subsequentAnonymousRequest": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 126.35,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1795000231.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:10:31 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "cache-control": "max-age=3599, public",
+            "content-type": "text/html; charset=UTF-8",
+            "etag": "\"a723ce4a38d13671a31a76ee726a13cc\"",
+            "last-modified": "Wed, 18 Nov 2026 11:10:31 GMT",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "afterAnonymousRequest": [
+          {
+            "path": "wp-content/cache/page/07a/890/07a8903803b9fa3771f61a061285b701.php",
+            "bytes": 69148,
+            "expiresAt": 1795003832,
+            "active": true,
+            "updatedTitle": false
+          }
+        ],
+        "screenshot": "screenshots/preload-saved.png",
+        "limitedBy": "固定版 parse_sitemap() 要求公开主机，拒绝回环地址。WP-CLI 仍提示已触发，随后普通匿名请求才写入有效条目。"
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 2
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin-ajax.php",
+          "action": "w3tc_ajax",
+          "status": 200,
+          "count": 2,
+          "subaction": "pagespeed_widgetdata"
+        },
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_flush_all",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_note",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "purge-log-view",
+      "expected": "打开免费版清除记录视图并确认可见日志与清理入口。",
+      "status": "observed",
+      "observations": {
+        "title": "Purges Log",
+        "clearAvailable": true,
+        "entries": 0,
+        "screenshot": "screenshots/purge-log-view.png"
+      }
+    },
+    {
+      "id": "browser-cache-headers",
+      "expected": "真实匿名 GET、HEAD 和条件请求，记录页面及已有样式资源的缓存响应头。",
+      "status": "observed",
+      "observations": {
+        "pageResult": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 2.25,
+          "bytes": 68572,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Page Caching using Disk",
+            "Engine:             Disk",
+            "Cache key:          e1fb74d4ce12ae7e337bcece4ba9d657",
+            "Creation Time:      1795000066.000s",
+            "Served from: 127.0.0.1 @ 2026-11-18 11:07:46 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "cache-control": "max-age=3598, public",
+            "content-type": "text/html; charset=UTF-8",
+            "etag": "\"f133073b0fc4b6fdc4714ba529b86e17\"",
+            "last-modified": "Wed, 18 Nov 2026 11:07:46 GMT",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "get": {
+          "path": "/wp-includes/blocks/paragraph/style.min.css",
+          "status": 200,
+          "ttfbMs": 0.88,
+          "bytes": 655,
+          "hasFixture": false,
+          "title": "",
+          "w3tcMarker": false,
+          "debug": [],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/css; charset=utf-8",
+            "etag": "\"dfhg5edledls-i7\"",
+            "last-modified": "Tue, 06 Jan 2026 10:50:06 GMT"
+          }
+        },
+        "head": {
+          "path": "/wp-includes/blocks/paragraph/style.min.css",
+          "status": 200,
+          "ttfbMs": 0.69,
+          "bytes": 0,
+          "hasFixture": false,
+          "title": "",
+          "w3tcMarker": false,
+          "debug": [],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/css; charset=utf-8",
+            "etag": "\"dfhg5edledls-i7\"",
+            "last-modified": "Tue, 06 Jan 2026 10:50:06 GMT"
+          }
+        },
+        "conditional": {
+          "path": "/wp-includes/blocks/paragraph/style.min.css",
+          "status": 304,
+          "ttfbMs": 0.84,
+          "bytes": 0,
+          "hasFixture": false,
+          "title": "",
+          "w3tcMarker": false,
+          "debug": [],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "etag": "\"dfhg5edledls-i7\""
+          }
+        },
+        "server": "Caddy",
+        "screenshot": "screenshots/browser-cache-settings.png"
+      }
+    },
+    {
+      "id": "variants-settings-restore",
+      "expected": "为字段采集切换 Minify Manual、Disk DB、Disk Object，结束后恢复原设置。",
+      "status": "observed",
+      "observations": {
+        "mode": "Auto",
+        "settings": {
+          "minify": {
+            "enabled": false,
+            "engine": "file"
+          },
+          "dbcache": {
+            "enabled": false,
+            "engine": "file"
+          },
+          "objectcache": {
+            "enabled": false,
+            "engine": "file"
+          }
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_save_options",
+          "status": 302,
+          "count": 1
+        },
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_message",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "cloudflare-restore",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "inactive",
+        "hasSettings": false
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "imageservice-restore",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "inactive",
+        "hasSettings": false
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "newrelic-restore",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "inactive",
+        "hasSettings": false
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "swarmify-restore",
+      "expected": "切换扩展可见性，保留供应商配置和服务调用的原始状态。",
+      "status": "observed",
+      "observations": {
+        "initial": "active",
+        "actual": "inactive",
+        "hasSettings": false
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "deactivate",
+          "status": 302,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "restore-defaults",
+      "expected": "通过插件 Restore Default Settings 恢复参考站，验证页面、数据库、对象、Minify 等开关和夹具。",
+      "status": "observed",
+      "observations": {
+        "before": {
+          "pgcache.enabled": true,
+          "pgcache.debug": true,
+          "pgcache.prime.enabled": false,
+          "dbcache.enabled": false,
+          "objectcache.enabled": false,
+          "browsercache.enabled": true,
+          "minify.enabled": false,
+          "minify.auto": true,
+          "lazyload.enabled": false
+        },
+        "after": {
+          "pgcache.enabled": false,
+          "pgcache.debug": false,
+          "pgcache.prime.enabled": false,
+          "dbcache.enabled": false,
+          "objectcache.enabled": false,
+          "browsercache.enabled": true,
+          "minify.enabled": false,
+          "minify.auto": true,
+          "lazyload.enabled": false
+        },
+        "activeExtensions": [],
+        "response": {
+          "path": "/cache-fixture/",
+          "status": 200,
+          "ttfbMs": 35.5,
+          "bytes": 67987,
+          "hasFixture": true,
+          "title": "Total Cache Fixture",
+          "w3tcMarker": true,
+          "debug": [
+            "Served from: 127.0.0.1 @ 2026-11-18 11:10:34 by W3 Total Cache"
+          ],
+          "minifiedAssetReferences": 0,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "x-powered-by": "PHP/8.5.12"
+          }
+        },
+        "screenshot": "screenshots/defaults-restored.png"
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/wp-admin/admin.php",
+          "action": "w3tc_note",
+          "status": 200,
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "observed": 28,
+    "environment-limited": 1
+  }
+}

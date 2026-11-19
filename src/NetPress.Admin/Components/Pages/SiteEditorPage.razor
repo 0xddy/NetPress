@@ -1,0 +1,226 @@
+@page "/admin/site-editor"
+@page "/admin/site-editor/pages"
+@page "/admin/site-editor/identity"
+@inherits AdminPage
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.DependencyInjection
+@using NetPress.Kernel.Shells
+@using NetPress.Routing
+@using NetPress.Settings
+@using NetPress.Themes
+@inject NavigationManager Navigation
+@inject ShellBuildContext Shell
+@inject ISiteOptions Options
+@inject IServiceProvider Services
+@inject IContentTypeRegistry Types
+@inject IContentAuthorizer Authorizer
+@inject IContentStore Contents
+@inject ContentListService Lists
+@inject ContentTemplatePreferences TemplatePreferences
+@inject IPermalinkRouter Router
+@inject AdminNonce Nonce
+@inject AdminModuleContextFactory ModuleContext
+
+<PageTitle>@Heading · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@Heading" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (!_ready)
+{
+  return;
+}
+<link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+@if (_pages)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor-quick-fields.css" />
+}
+@if (_identity)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/media-settings.css" />
+}
+<section class="pg-site-editor @(_pages ? "is-pages" : _identity ? "is-identity" : "is-design") @(_pageCanvas is not null ? "is-page-list" : null)" data-site-editor data-np-mount="module"
+         data-site-identity="@(_identity ? "" : null)" data-np-module="@(_identity ? AdminImportMap.EditorSpecifier : "/_content/NetPress.Admin/site-editor.js")"
+         data-np-style="/_content/NetPress.Admin/pages/site-editor.css" data-enhance-nav="false">
+  <script type="application/json" data-np-ctx nonce="@ScriptNonce">@((MarkupString)_context)</script>
+  <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value" data-site-sidebar>
+    <header>
+      @if (_pages)
+      {
+        <a href="@AdminPaths.SiteEditor" aria-label="@T["Navigation.Back"].Value">‹</a>
+      }
+      else
+      {
+        <a href="@AdminPaths.Root" aria-label="@T[I18n.Mark("SiteEditor.GoToDashboard")].Value"><NpIcon Name="chevron-left" Size="24" /></a>
+      }
+      @if (_identity)
+      {
+        <a href="@AdminPaths.SiteEditor" class="pg-site-editor__identity-back" aria-label="@T["SiteEditor.GoToEditor"].Value"><NpIcon Name="chevron-left" Size="24" /></a>
+      }
+      <h1>@Heading</h1>
+    </header>
+    @if (_model is { } model)
+    {
+      <nav aria-label="@T["CommentList.FilterByStatus"].Value">
+        @foreach (var tab in model.Tabs)
+        {
+          <a href="@tab.Url" aria-current="@(tab.IsCurrent ? "page" : null)">@SiteEditorPages.StatusLabel(T, tab, directory: true)</a>
+        }
+      </nav>
+    }
+    else if (!_pages)
+    {
+      <p>@T["SiteEditor.DesignDescription"].Value</p>
+      <SiteEditorDesignLinks CanSettings="_canSettings" CanPages="_canPages" Current="@(_identity ? "identity" : null)"
+                             StylesUrl="@(Shell.Descriptor.Theme == "twentytwentyfive" ? AdminPaths.SiteEditorStyles : AdminPaths.ThemeSettings("current"))" />
+    }
+    <footer><button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
+  </aside>
+  @if (_model is { } directory)
+  {
+    <SiteEditorPages Model="directory" Clock="@Clock" CanSettings="_canSettings" CanChooseMedia="_canChooseMedia" Reading="_reading" SelectedPage="@_selectedPage" />
+    <footer class="pg-site-editor__mobile-footer">
+      <button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
+    </footer>
+    @if (_pageCanvas is { } canvas)
+    {
+      <SiteEditorDirectoryCanvas PreviewUrl="@canvas" EditUrl="@_editHome" />
+    }
+  }
+  else if (!_pages)
+  {
+    @if (_identity)
+    {
+      <SiteIdentityWorkspace Site="@Admin.Site" Theme="@Shell.Descriptor.Theme" CanChooseMedia="_canChooseMedia" />
+      <div class="pg-site-editor__identity-resize" data-identity-resize role="separator" aria-orientation="vertical"
+           aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
+    }
+    @if (_identity)
+    {
+      <div class="pg-site-editor__preview">
+        <iframe title="@T["ThemeDesign.SitePreview"].Value" src="/" data-identity-preview-frame
+                sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+        @if (_editHome is { } edit)
+        {
+          <a href="@edit" class="pg-site-editor__edit-preview" aria-label="@T["SiteEditor.EditSite"].Value" data-enhance-nav="false"></a>
+        }
+      </div>
+    }
+    else
+    {
+      <SiteEditorDirectoryCanvas PreviewUrl="/" EditUrl="@_editHome" EditLabel="@T["SiteEditor.EditSite"].Value" />
+    }
+  }
+</section>
+
+@code {
+    [Inject] private AdminClock Clock { get; set; } = null!;
+    private ContentListModel? _model;
+    private ReadingSettings _reading = new();
+    private bool _ready;
+    private bool _pages;
+    private bool _identity;
+    private bool _canPages;
+    private bool _canSettings;
+    private bool _canChooseMedia;
+    private long? _selectedPage;
+    private string? _pageCanvas;
+    private string? _editHome;
+    private string _context = "{}";
+    private string ScriptNonce => HttpContext is { } current ? AdminNonce.For(current) : Nonce.Value;
+    private string Heading => T[_pages ? "Linkoptions.Pages" : I18n.Mark("SiteEditor.Design")].Value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = new Uri(Navigation.Uri);
+        _pages = uri.AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorPages;
+        _identity = uri.AbsolutePath.TrimEnd('/') == AdminPaths.SiteEditorIdentity;
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+            return;
+
+        var ct = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var capabilities = await Admin.GetCapabilitiesAsync(ct);
+        _canSettings = capabilities.Contains(NetPress.Users.Capabilities.SiteSettings);
+        _canChooseMedia = capabilities.Contains(NetPress.Users.Capabilities.MediaUpload);
+        if (_identity && !_canSettings)
+        {
+            Forbid([NetPress.Users.Capabilities.SiteSettings]);
+            return;
+        }
+        _canPages = capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit))
+            || capabilities.Contains(NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.EditOthers));
+        _reading = await Options.ReadingAsync(ct);
+        if (_pages)
+        {
+            if (!_canPages)
+            {
+                Forbid([NetPress.Users.Capabilities.Content("page", NetPress.Users.Capabilities.Edit)]);
+                return;
+            }
+            if (Types.Find("page") is not { } type)
+            {
+                Navigation.NotFound();
+                return;
+            }
+
+            var (query, _) = await Services.GetRequiredService<DirectoryViewPreferences>().ResolveAsync(DirectoryViewPreferences.Pages, uri, ct);
+            if (query.Order is null)
+                query = ListQuery.Parse(query.With("order", "title", resetPage: false));
+            _model = await Lists.LoadAsync(type, query, ct);
+            if (_model is { } directoryModel && query.Text("view") is not ("grid" or "table"))
+            {
+                var directory = query.With("pageId", null, resetPage: false);
+                var showTemplate = Shell.Descriptor.Theme is { } theme && await TemplatePreferences.ReadAsync(theme, "page", ct) == true;
+                _pageCanvas = "/";
+                if (!directoryModel.InTrash && long.TryParse(query.Text("pageId"), out var pageId) && pageId > 0 &&
+                    await Contents.GetAsync(pageId, ct) is { Type: "page", Status: not ContentStatus.Trashed } page &&
+                    await Authorizer.CanAsync(Admin.Principal, ContentOperation.Edit, page, ct))
+                {
+                    _selectedPage = pageId;
+                    _pageCanvas = PageCanvasUrl(page, showTemplate);
+                    _editHome = AdminPaths.SiteEditorPageEdit(pageId, query.ToString());
+                }
+                else
+                {
+                    _editHome = await HomeEditAsync(directory, ct);
+                    if (_editHome is not null && _reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId is { } frontId)
+                        _pageCanvas = PageCanvasUrl(frontId, showTemplate);
+                }
+            }
+        }
+        else
+        {
+            _editHome = await HomeEditAsync(AdminPaths.SiteEditor, ct);
+        }
+        _context = await ModuleContext.WriteAsync(Admin, HttpContext, uri.AbsolutePath, Heading, RegistrySet.CorePluginId, ct);
+        _ready = true;
+    }
+
+    private string PageCanvasUrl(Content page, bool showTemplate) =>
+        showTemplate && _reading.FrontPage == FrontPageMode.Page && _reading.PostsPageId == page.Id && page.IsPublished
+            ? Router.PermalinkFor(page) ?? PageCanvasUrl(page.Id, showTemplate)
+            : PageCanvasUrl(page.Id, showTemplate);
+
+    private static string PageCanvasUrl(long pageId, bool showTemplate) =>
+        ContentPreview.Path(pageId) + (showTemplate ? "?editorCanvas=1" : "?editorCanvas=1&contentOnly=1");
+
+    private async Task<string?> HomeEditAsync(string back, CancellationToken ct)
+    {
+        if (_reading.FrontPage == FrontPageMode.Page && _reading.FrontPageId is { } id)
+        {
+            if (await Contents.GetAsync(id, ct) is { Type: "page", Status: ContentStatus.Published } page
+                && await Authorizer.CanAsync(Admin.Principal, ContentOperation.Edit, page, ct))
+                return AdminPaths.SiteEditorPageEdit(id, back);
+            return null;
+        }
+        if (Shell.Descriptor.Theme is not null && Services.GetService<IVisualTemplateStore>() is { } store
+            && await store.OpenFrontPageAsync(ct) is { } template)
+        {
+            var url = QueryHelpers.AddQueryString(AdminPaths.SiteEditorTemplates + "/edit", "path", template.Path);
+            return back == AdminPaths.SiteEditor ? url + "&from=design" : QueryHelpers.AddQueryString(url, "siteEditorBack", back);
+        }
+        return null;
+    }
+}

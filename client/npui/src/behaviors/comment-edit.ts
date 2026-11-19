@@ -8,6 +8,8 @@
 // - 正文框上的快捷标签 [data-np-qt]：画按钮（quicktags.ts，只给评论存得下的行内标签）。
 // 没有脚本时 details 照常展开，确定 / 取消不出现（np-hide-if-no-js），改了直接「更新」。
 
+import { __, sprintf, currentLocale } from "@netpress/i18n";
+
 import * as quicktags from "./quicktags";
 import { closeDetails, openDetails } from "./slide";
 import { closestFrom } from "./util";
@@ -131,8 +133,24 @@ function saveDate(details: HTMLDetailsElement, label: HTMLElement | null): boole
       details.querySelector<HTMLOptionElement>(`[name=mm] option[value="${CSS.escape(mm)}"]`)
         ?.dataset["text"] ?? mm;
     const b = document.createElement("b");
-    b.textContent = `${aa} 年 ${month} ${Number.parseInt(jj, 10)} 日 ${`00${hh}`.slice(-2)}:${`00${mn}`.slice(-2)}`;
-    label.replaceChildren("提交于： ", b, " ");
+    b.textContent =
+      currentLocale() === "zh-CN"
+        ? sprintf(
+            __("Commentedit.At"),
+            aa,
+            month,
+            Number.parseInt(jj, 10),
+            `00${hh}`.slice(-2),
+            `00${mn}`.slice(-2),
+          )
+        : at.toLocaleString(currentLocale(), {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+    label.replaceChildren(__("Commentedit.SubmittedOn"), b, " ");
   }
 
   return true;
@@ -144,8 +162,11 @@ function saveParent(details: HTMLDetailsElement, label: HTMLElement | null): boo
   const selected = select === null ? null : (select.options[select.selectedIndex] ?? null);
   if (label !== null && selected !== null) {
     const b = document.createElement("b");
-    b.textContent = selected.value === "0" ? "无" : selected.dataset["author"] || selected.text;
-    label.replaceChildren("回复给：", b);
+    b.textContent =
+      selected.value === "0"
+        ? __("ColorControl.None")
+        : selected.dataset["author"] || selected.text;
+    label.replaceChildren(__("Commentedit.InReplyTo"), b);
   }
 
   return true;

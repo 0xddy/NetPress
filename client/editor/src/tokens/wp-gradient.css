@@ -1,0 +1,12 @@
+/* WordPress 梯度编辑器：260px 弹层、48px 轨道与40px表单。 */
+:root {
+  --npa-wp-gradient-track-height: 48px;
+  --npa-wp-gradient-stop-size: 14px;
+  --npa-wp-gradient-dial-size: 32px;
+  --npa-wp-gradient-dial-dot-size: 6px;
+  --npa-wp-gradient-angle-width: 68px;
+  --npa-wp-gradient-settings-gap: 8px;
+  --npa-wp-gradient-settings-top: 16px;
+  --npa-wp-gradient-stop-ring:
+    0 0 0 2px var(--npa-wp-surface), 0 0 3px 2px var(--npa-wp-text-muted);
+}

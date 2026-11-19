@@ -1,5 +1,5 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
 using NetPress.Api;
@@ -29,13 +29,19 @@ namespace NetPress.Testing;
 /// <summary>完整站点的选项：SQLite 库、主题、上传目录、后台任务。全部缺省时是一个临时目录里的空站点，释放时删除。</summary>
 public sealed class TestSiteOptions
 {
+    /// <summary>数据与主题子系统配置；空时保持默认注册行为。</summary>
+    public IConfiguration? Configuration { get; set; }
+
     /// <summary>SQLite 库文件；空则每个站点一个临时文件（释放时删除）。</summary>
     public string? DatabasePath { get; set; }
+
+    /// <summary>使用调用方提供的测试数据库。调用方负责创建和释放该数据库；缺省使用独立 SQLite 文件。</summary>
+    public (IDatabaseProvider Provider, string ConnectionString)? Database { get; set; }
 
     /// <summary>主题目录（<c>themes/</c>）；空则不加载主题，页面全部由核心兜底模板渲染。</summary>
     public string? ThemesPath { get; set; }
 
-    /// <summary>启用的主题 ID；空则没有主题。给了 <see cref="ThemesPath"/> 一般写 <c>aurora</c>。</summary>
+    /// <summary>启用的主题 ID；空则没有主题。给了 <see cref="ThemesPath"/> 一般写 <c>twentytwentyfive</c>。</summary>
     public string? Theme { get; set; }
 
     /// <summary>上传目录；空则临时目录（释放时删除）。</summary>
@@ -83,14 +89,14 @@ public sealed partial class ShellFixture
         // 站点自己的翻译表目录（{域}-{语言}.po）同样每个站点一个，测试往里放文件就能盖过程序集自带的译文
         var languages = Path.Combine(temporary ?? Path.Combine(Path.GetTempPath(), "netpress-tests"), "languages-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        var connectionString = $"Data Source={databasePath}";
+        var (provider, connectionString) = options.Database ?? (new SqliteDatabaseProvider(), $"Data Source={databasePath}");
 
         // 先建库：插件的 OnActivatedAsync（授予能力）在 Shell 启动时就要用到表
-        await using (var data = new ServiceCollection().AddNetPressData(new SqliteDatabaseProvider(), connectionString).BuildServiceProvider())
+        await using (var data = new ServiceCollection().AddNetPressData(provider, connectionString, options.Configuration).BuildServiceProvider())
         {
             await using (var migrating = data.CreateAsyncScope())
             {
-                await migrating.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+                await provider.MigrateAsync(migrating.ServiceProvider.GetRequiredService<NetPressDbContext>(), cancellationToken);
             }
 
             // 站点行：有它才算装好了（安装向导只在没有它的时候出现）
@@ -112,10 +118,10 @@ public sealed partial class ShellFixture
             hostServices: services =>
             {
                 services
-                    .AddNetPressData(new SqliteDatabaseProvider(), connectionString)
+                    .AddNetPressData(provider, connectionString, options.Configuration)
                     .AddNetPressContent()
                     .AddNetPressRouting()
-                    .AddNetPressTheming()
+                    .AddNetPressTheming(options.Configuration)
                     .AddNetPressBlocks()
                     .AddNetPressIdentity()
                     .AddNetPressJobs(jobs => jobs.Worker = options.RunJobsWorker)
@@ -147,7 +153,7 @@ public sealed partial class ShellFixture
         site.ThemeInstallDirectory = themeInstalls;
         site.MailDirectory = mail;
         site.LanguagesDirectory = languages;
-        site.DatabasePath = databasePath;
+        site.DatabasePath = options.Database is null ? databasePath : null;
         return site;
     }
 }

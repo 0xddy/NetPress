@@ -1,8 +1,11 @@
+import { SocialLinksTools } from "./SocialLinksTools";
+import { postTemplateAllowsWidth } from "../canvas/query-navigation";
 /**
- * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、更多。
- * 多选时换成多选条（E1）：数量、上移下移、包进分组、创建样板、删除。
- * 「更多」与多选条里的「创建样板」打开 CreatePatternDialog（有宿主才有）。
+ * 区块工具栏（E3）：浮在当前区块左上方——类型（点开变换 / 包进）、上移下移、对齐 / 宽度、选项。
+ * 多选时换成多选条（E1）：数量、上移下移、组合、创建新样板、删除。
+ * 「选项」与多选条里的「创建新样板」打开 CreatePatternDialog（有宿主才有）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Command } from "prosemirror-state";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import {
@@ -11,20 +14,27 @@ import {
   blockTarget,
   definitionOf,
   duplicateBlocks,
-  insertParagraph,
+  insertAdjacentBlock,
   moveBlocks,
   removeBlocks,
   setBlockAttr,
   wrapBlocks,
   type BlockTarget,
 } from "../canvas/blocks";
-import { CreatePatternDialog } from "../patterns/CreatePatternDialog";
+import { canChangeBlocks, lockAt } from "../canvas/locks";
+import { CreatePatternDialog, type CreatePatternRequest } from "../patterns/CreatePatternDialog";
+import { usePatternActions } from "../patterns/ResolvedPatternActions";
+import { patternCreationSpan } from "../patterns/commands";
 import type { AttributeSchema } from "../schema/definitions";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, valueLabel, type MenuItem } from "../ui/menu";
 import { px, relativeRect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { copyBlocks, copyBlocksHtml } from "./clipboard";
+import { BlockLockDialog } from "./BlockLockDialog";
+import { groupChoices, groupLayout } from "../inspector/layout/group-layout";
+import { RssTools } from "./RssTools";
+import { LayoutToolbar } from "./LayoutToolbar";
 import { LinkPopover } from "./LinkPopover";
 import { IconButton, Sep } from "./parts";
 import { BlockSegment, type LinkEdit } from "./segments";
@@ -32,16 +42,30 @@ import { hasTransforms, typeMenuItems } from "./typeMenu";
 import "./block-toolbar.css";
 
 const ALIGN_LABELS: Readonly<Record<string, string>> = {
-  none: "不对齐",
-  left: "居左",
-  center: "居中",
-  right: "居右",
+  get none() {
+    return __("BlockToolbar.AlignNone");
+  },
+  get left() {
+    return __("BlockToolbar.AlignLeft");
+  },
+  get center() {
+    return __("Main.AlignCenter");
+  },
+  get right() {
+    return __("BlockToolbar.AlignRight");
+  },
 };
 
 const WIDTH_LABELS: Readonly<Record<string, string>> = {
-  none: "正文宽",
-  wide: "宽",
-  full: "通栏",
+  get none() {
+    return __("BlockToolbar.ContentWidth");
+  },
+  get wide() {
+    return __("Labels.Width");
+  },
+  get full() {
+    return __("Labels.FullWidth");
+  },
 };
 
 export interface BlockToolbarProps {
@@ -50,11 +74,12 @@ export interface BlockToolbarProps {
   readonly container: HTMLElement | null;
   readonly announce: (text: string) => void;
   /**
-   * 打开「创建样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
+   * 打开「创建新样板」：外壳给了就交给外壳画对话框（工具栏会随焦点进出卸掉，对话框不能挂在它里面）；
    * 不给就在工具栏自己里面画（单测）。
    */
-  readonly onCreatePattern?:
-    ((span: { readonly from: number; readonly to: number }) => void) | undefined;
+  readonly onCreatePattern?: ((request: CreatePatternRequest) => void) | undefined;
+  /** 外壳接管锁定弹窗；未提供时在本地显示，供独立使用与测试。 */
+  readonly onLockBlock?: ((id: string) => void) | undefined;
 }
 
 interface Placement {
@@ -64,15 +89,23 @@ interface Placement {
 }
 
 /** 区块工具栏。 */
-export function BlockToolbar({ store, container, announce, onCreatePattern }: BlockToolbarProps) {
+export function BlockToolbar({
+  store,
+  container,
+  announce,
+  onCreatePattern,
+  onLockBlock,
+}: BlockToolbarProps) {
   const state = useEditorState(store);
   const { view, codec } = store.canvas;
   const range = blockRange(state);
   const target = range ? null : blockTarget(state);
+  const patternActions = usePatternActions(store, target?.node ?? null, announce);
   const anchorPos = range ? range.from : target?.pos;
   const [placement, setPlacement] = useState<Placement | null>(null);
   // 「创建样板」对话框：打开时的范围（多选或当前区块）
-  const [creating, setCreating] = useState<{ from: number; to: number } | null>(null);
+  const [creating, setCreating] = useState<CreatePatternRequest | null>(null);
+  const [locking, setLocking] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     if (anchorPos === undefined || !container) {
@@ -90,7 +123,9 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
     let below = rect.top + rect.height + 6;
     const multi = blockRange(state);
     if (multi) {
-      const last = view.nodeDOM(multi.to - state.doc.child(multi.index + multi.count - 1).nodeSize);
+      const last = view.nodeDOM(
+        multi.to - multi.parent.child(multi.index + multi.count - 1).nodeSize,
+      );
       if (last instanceof HTMLElement) {
         const lastRect = relativeRect(last, container);
         below = lastRect.top + lastRect.height + 6;
@@ -113,20 +148,27 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
 
   if (!placement) return null;
 
-  const openCreate = store.canvas.patterns.available
-    ? () => {
-        const span = blockSpan(view.state);
-        if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to });
+  const openCreate = view.editable && store.canvas.patterns.canCreate && patternCreationSpan(codec, state)
+    ? (opener?: HTMLElement, closeMenu?: () => void) => {
+        const span = patternCreationSpan(codec, view.state);
+        if (span) (onCreatePattern ?? setCreating)({ from: span.from, to: span.to, opener, closeMenu });
       }
     : undefined;
-  const dialog = creating && (
-    <CreatePatternDialog
-      store={store}
-      from={creating.from}
-      to={creating.to}
-      onClose={() => setCreating(null)}
-      announce={announce}
-    />
+  const dialog = (
+    <>
+      {creating && (
+        <CreatePatternDialog
+          store={store}
+          {...creating}
+          onClose={() => setCreating(null)}
+          announce={announce}
+        />
+      )}
+      {locking && (
+        <BlockLockDialog store={store} blockId={locking} onClose={() => setLocking(null)} />
+      )}
+      {patternActions.dialog}
+    </>
   );
 
   const run = (command: Command, said?: string) => {
@@ -138,18 +180,28 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
   const copy = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocks(view, span)) ? "已复制" : "复制不了，请用 Ctrl C");
+    announce(
+      (await copyBlocks(view, span))
+        ? __("BlockToolbar.Copied")
+        : __("BlockToolbar.CouldNotCopyUseCtrlC"),
+    );
     view.focus();
   };
   const copyHtml = async () => {
     const span = blockSpan(view.state);
     if (!span) return;
-    announce((await copyBlocksHtml(store, span)) ? "已复制 HTML" : "复制不了");
+    announce(
+      (await copyBlocksHtml(store, span))
+        ? __("BlockToolbar.HTMLCopied")
+        : __("BlockToolbar.CouldNotCopy"),
+    );
     view.focus();
   };
 
   if (range) {
-    const label = `已选 ${range.count} 个区块`;
+    const label = sprintf(__("Create.BlocksSelected"), range.count);
+    const moveLocked = !canChangeBlocks(state, range.from, range.to, "move");
+    const removeLocked = !canChangeBlocks(state, range.from, range.to, "remove");
     return (
       <>
         <div
@@ -158,34 +210,60 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
           aria-label={label}
           style={{ top: px(placement.top), right: px(placement.right) }}
         >
-          <span class="npe-bt__count">{range.count} 个区块</span>
+          <span class="npe-bt__count">{sprintf(__("BlockToolbar.Blocks"), range.count)}</span>
           <Sep />
-          <IconButton
-            label="上移"
-            icon="chevron-up"
-            disabled={!can(moveBlocks(-1))}
-            onClick={() => run(moveBlocks(-1), "已上移")}
-          />
-          <IconButton
-            label="下移"
-            icon="chevron-down"
-            disabled={!can(moveBlocks(1))}
-            onClick={() => run(moveBlocks(1), "已下移")}
-          />
-          <IconButton
-            label="包进分组"
-            icon="package"
-            disabled={!can(wrapBlocks(codec, "core/group"))}
-            onClick={() => run(wrapBlocks(codec, "core/group"), "已包进分组")}
-          />
-          {openCreate && (
-            <IconButton label="创建样板" icon="layout" haspopup="dialog" onClick={openCreate} />
+          {!moveLocked && (
+            <>
+              <IconButton
+                label={__("ListView.MoveUp")}
+                icon="chevron-up"
+                disabled={!can(moveBlocks(-1))}
+                onClick={() => run(moveBlocks(-1), __("Create.MovedUp"))}
+              />
+              <IconButton
+                label={__("ListView.MoveDown")}
+                icon="chevron-down"
+                disabled={!can(moveBlocks(1))}
+                onClick={() => run(moveBlocks(1), __("Create.MovedDown"))}
+              />
+            </>
           )}
-          <IconButton
-            label="删除"
-            icon="trash"
-            onClick={() => run(removeBlocks, `已删除 ${range.count} 个区块`)}
-          />
+          {!removeLocked && (
+            <>
+              {groupChoices("multiSelection").map((item) => (
+                <IconButton
+                  key={item.value}
+                  label={item.label}
+                  icon={item.value === "group" ? "package" : "layout"}
+                  disabled={!can(wrapBlocks(codec, "core/group", groupLayout(null, item.value)!))}
+                  onClick={() =>
+                    run(
+                      wrapBlocks(codec, "core/group", groupLayout(null, item.value)!),
+                      __("BlockToolbar.WrappedInAGroup"),
+                    )
+                  }
+                />
+              ))}
+            </>
+          )}
+          {openCreate && (
+            <IconButton
+              label={__("ListView.CreatePattern")}
+              icon="layout"
+              haspopup="dialog"
+              onClick={() => openCreate()}
+            />
+          )}
+          {!removeLocked && (
+            <IconButton
+              label={__("Common.Delete")}
+              icon="trash"
+              disabled={!can(removeBlocks)}
+              onClick={() =>
+                run(removeBlocks, sprintf(__("BlockToolbar.DeletedBlocks"), range.count))
+              }
+            />
+          )}
         </div>
         {dialog}
       </>
@@ -203,6 +281,9 @@ export function BlockToolbar({ store, container, announce, onCreatePattern }: Bl
         copy={copy}
         copyHtml={copyHtml}
         createPattern={openCreate}
+        patternItems={patternActions.items(target.node, target.pos).map(({ id, label, onSelect, closeOnSelect, hasPopup }) =>
+          ({ id, label, onSelect, closeOnSelect, hasPopup }))}
+        lockBlock={onLockBlock ?? setLocking}
         announce={announce}
       />
       {dialog}
@@ -218,8 +299,10 @@ interface SingleProps {
   readonly can: (command: Command) => boolean;
   readonly copy: () => void;
   readonly copyHtml: () => void;
-  /** 打开「创建样板」；没有宿主时不给（「更多」里不列）。 */
-  readonly createPattern?: (() => void) | undefined;
+  /** 打开「创建新样板」；没有宿主时不给（「选项」里不列）。 */
+  readonly createPattern?: MenuItem["onSelect"];
+  readonly patternItems: readonly MenuItem[];
+  readonly lockBlock: (id: string) => void;
   readonly announce: (text: string) => void;
 }
 
@@ -232,18 +315,23 @@ function SingleToolbar({
   copy,
   copyHtml,
   createPattern,
+  patternItems,
+  lockBlock,
   announce,
 }: SingleProps) {
   const { view, codec } = store.canvas;
   const definition = definitionOf(codec, target.node.type);
-  const title = definition?.title ?? String(target.node.attrs.type ?? "区块");
+  const title = definition?.title ?? String(target.node.attrs.type ?? __("InserterLibrary.Blocks"));
   const icon = definition?.icon ?? "code";
+  const lock = lockAt(view.state, target.pos);
+  const canLock = definition !== undefined && definition.supports?.lock !== false;
+  const openLock = () => lockBlock(String(target.node.attrs.id));
   const focus = () => view.focus();
 
   // 属性模式的链接浮层（图片的链接、按钮的地址）：换了区块就关
   const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
   const targetId = String(target.node.attrs.id ?? target.pos);
-  useEffect(() => setLinkEdit(null), [targetId]);
+  useEffect(() => setLinkEdit(null), [targetId, target.node.attrs.tagName]);
 
   // 变换为 / 包进（与检查器头部共用）
   const typeItems = typeMenuItems(codec, target, run, can);
@@ -251,7 +339,7 @@ function SingleToolbar({
 
   // 对齐 / 宽度（定义里有 align 属性才有）
   const align: AttributeSchema | undefined = definition?.attributes.align;
-  const alignValues = align?.values ?? [];
+  const alignValues = (align?.values ?? []).filter(value => definition?.name !== "core/post-template" || value === "none" || postTemplateAllowsWidth(view.state, target.pos, codec));
   const current = String(target.node.attrs.align ?? align?.default ?? "");
   const alignItems: MenuItem[] = alignValues
     .filter((value) => value in ALIGN_LABELS)
@@ -259,7 +347,8 @@ function SingleToolbar({
       id: `align:${value}`,
       label: ALIGN_LABELS[value]!,
       checked: current === value,
-      onSelect: () => run(setBlockAttr("align", value), `已${ALIGN_LABELS[value]}`),
+      onSelect: () =>
+        run(setBlockAttr("align", value), sprintf(__("BlockToolbar.Applied"), ALIGN_LABELS[value])),
     }));
   const hasWidth = alignValues.includes("wide") || alignValues.includes("full");
   const widthItems: MenuItem[] = hasWidth
@@ -269,54 +358,76 @@ function SingleToolbar({
           id: `width:${value}`,
           label: WIDTH_LABELS[value]!,
           checked: current === value,
-          onSelect: () => run(setBlockAttr("align", value), `宽度：${WIDTH_LABELS[value]}`),
+          onSelect: () =>
+            run(
+              setBlockAttr("align", value),
+              sprintf(__("BlockToolbar.Width"), WIDTH_LABELS[value]),
+            ),
         }))
     : [];
 
   const moreItems: MenuItem[] = [
     {
       id: "before",
-      label: "在前面插入",
+      label: __("ListView.AddBefore"),
       icon: "chevron-up",
       kbd: "Ctrl Alt T",
-      disabled: !can(insertParagraph("before")),
-      onSelect: () => run(insertParagraph("before")),
+      disabled: !can(insertAdjacentBlock(codec, "before")),
+      onSelect: () => run(insertAdjacentBlock(codec, "before")),
     },
     {
       id: "after",
-      label: "在后面插入",
+      label: __("ListView.AddAfter"),
       icon: "chevron-down",
       kbd: "Ctrl Alt Y",
-      disabled: !can(insertParagraph("after")),
-      onSelect: () => run(insertParagraph("after")),
+      disabled: !can(insertAdjacentBlock(codec, "after")),
+      onSelect: () => run(insertAdjacentBlock(codec, "after")),
     },
     SEPARATOR,
-    { id: "copy", label: "复制", icon: "copy", kbd: "Ctrl C", onSelect: copy },
+    { id: "copy", label: __("PublishPanel.Copy"), icon: "copy", kbd: "Ctrl C", onSelect: copy },
     {
       id: "duplicate",
-      label: "重复一份",
+      label: __("ListView.Duplicate"),
       icon: "plus",
       kbd: "Ctrl Shift D",
-      onSelect: () => run(duplicateBlocks, "已重复一份"),
+      disabled: !can(duplicateBlocks),
+      onSelect: () => run(duplicateBlocks, __("ListView.Duplicated")),
     },
   ];
   if (store.context)
-    moreItems.push({ id: "html", label: "复制 HTML", icon: "code", onSelect: copyHtml });
+    moreItems.push({
+      id: "html",
+      label: __("BlockToolbar.CopyAsHTML"),
+      icon: "code",
+      onSelect: copyHtml,
+    });
   if (createPattern)
     moreItems.push(SEPARATOR, {
       id: "pattern",
-      label: "创建样板",
+      label: __("ListView.CreatePattern"),
       icon: "layout",
+      hasPopup: "dialog",
+      closeOnSelect: false,
       onSelect: createPattern,
     });
-  moreItems.push(SEPARATOR, {
-    id: "remove",
-    label: "删除",
-    icon: "trash",
-    kbd: "Del",
-    danger: true,
-    onSelect: () => run(removeBlocks, `已删除${title}`),
-  });
+  if (canLock)
+    moreItems.push(SEPARATOR, {
+      id: "lock",
+      label: lock.move || lock.remove ? __("ListView.Unlock") : __("ListView.Locked"),
+      icon: "lock",
+      onSelect: openLock,
+    });
+  if (patternItems.length) moreItems.push(SEPARATOR, ...patternItems);
+  if (!lock.remove)
+    moreItems.push(SEPARATOR, {
+      id: "remove",
+      label: __("Common.Delete"),
+      icon: "trash",
+      kbd: "Del",
+      danger: true,
+      disabled: !can(removeBlocks),
+      onSelect: () => run(removeBlocks, sprintf(__("ListView.Deleted"), title)),
+    });
 
   return (
     <div
@@ -327,7 +438,11 @@ function SingleToolbar({
     >
       {typeItems.length > 0 ? (
         <DropMenu
-          label={`${title}，${transformable ? "变换为" : "包进"}`}
+          label={sprintf(
+            __("BlockToolbar.Label"),
+            title,
+            transformable ? __("BlockToolbar.TransformTo") : __("BlockPanel.WrapIn"),
+          )}
           items={typeItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm npe-bt__type"
           onClose={focus}
@@ -341,32 +456,60 @@ function SingleToolbar({
         </span>
       )}
       <Sep />
-      <IconButton
-        label="上移"
-        icon="chevron-up"
-        disabled={!can(moveBlocks(-1))}
-        onClick={() => run(moveBlocks(-1), "已上移")}
-      />
-      <IconButton
-        label="下移"
-        icon="chevron-down"
-        disabled={!can(moveBlocks(1))}
-        onClick={() => run(moveBlocks(1), "已下移")}
-      />
+      {lock.move ? (
+        canLock && (
+          <IconButton
+            label={__("ListView.Unlock")}
+            icon="lock"
+            haspopup="dialog"
+            onClick={openLock}
+          />
+        )
+      ) : (
+        <>
+          <IconButton
+            label={__("ListView.MoveUp")}
+            icon="chevron-up"
+            disabled={!can(moveBlocks(-1))}
+            onClick={() => run(moveBlocks(-1), __("Create.MovedUp"))}
+          />
+          <IconButton
+            label={__("ListView.MoveDown")}
+            icon="chevron-down"
+            disabled={!can(moveBlocks(1))}
+            onClick={() => run(moveBlocks(1), __("Create.MovedDown"))}
+          />
+        </>
+      )}
       {(alignItems.length > 0 || widthItems.length > 0) && <Sep />}
       {alignItems.length > 0 && (
-        <DropMenu label="对齐" icon="layout" items={alignItems} onClose={focus} />
+        <DropMenu
+          label={__("Announce.Alignment")}
+          icon="layout"
+          items={alignItems}
+          onClose={focus}
+        />
       )}
       {widthItems.length > 0 && (
         <DropMenu
-          label={valueLabel("宽度", WIDTH_LABELS[current])}
+          label={valueLabel(__("Common.Width"), WIDTH_LABELS[current])}
           items={widthItems}
           buttonClass="np-btn np-btn--ghost np-btn--sm"
           onClose={focus}
         >
-          {WIDTH_LABELS[current] ?? "宽度"}
+          {WIDTH_LABELS[current] ?? __("Common.Width")}
           <Icon name="chevron-down" size={14} />
         </DropMenu>
+      )}
+      {["core/social-links", "core/social-link"].includes(definition?.name ?? "") && <SocialLinksTools store={store} node={target.node} />}
+            {definition?.name === "core/rss" && <RssTools store={store} node={target.node} />}
+      {definition && (
+        <LayoutToolbar
+          definition={definition}
+          node={target.node}
+          onChange={(value) => run(setBlockAttr("layout", value))}
+          onClose={focus}
+        />
       )}
       {definition && (
         <BlockSegment
@@ -379,8 +522,14 @@ function SingleToolbar({
           openLink={setLinkEdit}
         />
       )}
-      <DropMenu label="更多" icon="more-v" items={moreItems} align="end" onClose={focus} />
-      {linkEdit && (
+      <DropMenu
+        label={__("MoreMenu.Options")}
+        icon="more-v"
+        items={moreItems}
+        align="end"
+        onClose={focus}
+      />
+      {linkEdit && target.node.attrs.tagName !== "button" && (
         <LinkPopover
           store={store}
           top={40}
@@ -388,6 +537,9 @@ function SingleToolbar({
           label={linkEdit.label}
           value={linkEdit.value}
           newTab={linkEdit.newTab}
+          newTabDisabled={linkEdit.newTabDisabled}
+          nofollow={linkEdit.nofollow}
+          nofollowDisabled={linkEdit.nofollowDisabled}
           onApply={linkEdit.onApply}
           onRemove={linkEdit.onRemove}
           announce={announce}

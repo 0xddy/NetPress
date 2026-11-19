@@ -16,6 +16,20 @@ jobs:
   dotnet:
     name: .NET：检查、构建、测试、打包
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: netpress-ci
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_INITDB_SKIP_TZINFO: "1"
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysql --protocol=TCP -h 127.0.0.1 -uroot -pnetpress-ci -e 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +48,9 @@ jobs:
       - name: 构建（警告即错误）
         run: dotnet build -c Release --no-restore
 
-      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite）
+      - name: 测试（单元、快照、架构、集成：PostgreSQL + SQLite + MySQL）
+        env:
+          NETPRESS_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};User=root;Password=netpress-ci;SslMode=Disabled
         run: dotnet test -c Release --no-build --report-trx --results-directory artifacts/test-results
 
       - name: 打包（SDK、插件 SDK、模板、内置模块、命令行）
@@ -96,10 +112,16 @@ jobs:
             sleep 1
           done
           curl -fsS http://localhost:8080/_np/hello | tee /tmp/hello.html | grep -q "Hello"
+          # 空数据卷会引导到安装页；先完成真实安装，再核对首页与不存在的路由。
+          cat > /tmp/netpress-setup.json <<'JSON'
+          {"name":"CI smoke","url":"http://localhost:8080","locale":"zh-CN","timeZone":"Asia/Shanghai","userName":"ciadmin","email":"ci@example.test","password":"NetPress-CI-Only!2026"}
+          JSON
+          curl -fsS http://localhost:8080/api/v1/setup > /tmp/setup-check.json
+          test "$(curl -sS -o /tmp/setup-result.json -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @/tmp/netpress-setup.json http://localhost:8080/api/v1/setup)" = 201
           curl -fsS http://localhost:8080/ | tee /tmp/index.html | grep -q "<html"
           curl -fsS -o /dev/null -w '%{http_code}' http://localhost:8080/no-such-page | grep -q 404
           docker logs netpress
 
       - name: 清理
         if: always()
-        run: docker rm -f netpress || true
+        run: docker rm -fv netpress || true

@@ -17,6 +17,6 @@ public sealed class MenusPlugin : Plugin
     public override void Configure(IShellBuilder shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
-        shell.Admin.Menu.AddChild(AdminMenuIds.Appearance, "menus", I18n.Mark("菜单"), AdminPath, order: 30, capability: Capabilities.SiteSettings);
+        shell.Admin.Menu.AddChild(AdminMenuIds.Appearance, "menus", I18n.Mark("MenusPlugin.Menus"), AdminPath, order: 30, capability: Capabilities.SiteSettings);
     }
 }

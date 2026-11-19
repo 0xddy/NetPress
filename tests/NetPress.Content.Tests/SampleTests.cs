@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Assets;
 using NetPress.Blocks;
 using NetPress.Documents;
+using NetPress.Kernel.Plugins;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
 using NetPress.Samples.Events.Contracts;
@@ -102,6 +104,70 @@ public sealed class SampleTests
         Assert.StartsWith("/_plugins/netpress.samples.events/", href, StringComparison.Ordinal);
         Assert.EndsWith("/events.css", href, StringComparison.Ordinal);
 
+        // 插件绑定的字段选择、普通字段保存与两个同值投影共用真实文章上下文。
+        var users = await TestUsers.CreateAsync(site, Ct);
+        var definitions = await ApiClient.GetAsync(site, "/api/v1/blocks", users.Editor, cancellationToken: Ct);
+        var editors = ApiClient.Json(definitions).GetProperty("bindingEditors");
+        var prefix = href[..href.LastIndexOf('/')];
+        Assert.Equal(prefix + "/binding-text.js", editors.GetProperty("netpress.samples.events/text").GetString());
+        Assert.Equal(prefix + "/binding-text-readonly.js", editors.GetProperty("netpress.samples.events/text-readonly").GetString());
+        var etag = definitions.Headers.ETag.ToString();
+        Assert.NotEmpty(etag);
+        Assert.Equal(StatusCodes.Status304NotModified, (await ApiClient.GetAsync(site, "/api/v1/blocks", users.Editor, ApiClient.Headers(("If-None-Match", etag)), Ct)).StatusCode);
+        var bindings = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/bindings", new
+        {
+            block = new { type = "core/paragraph" },
+            context = new { contentId = saved.Content.Id, contentType = "event", draft = new { fields = new { binding_text = "未保存文本", binding_url = "/draft.png", binding_alt = "未保存替代文本" } } },
+        }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, bindings.StatusCode);
+        foreach (var source in ApiClient.Json(bindings).GetProperty("items").EnumerateArray().Where(static item => item.GetProperty("name").GetString()!.StartsWith("netpress.samples.events/", StringComparison.Ordinal)))
+        {
+            var sourceFields = source.GetProperty("fields").EnumerateArray().ToArray();
+            Assert.Equal(["binding_text", "binding_url", "binding_alt"], sourceFields.Select(field => field.GetProperty("args").GetProperty("key").GetString()));
+            Assert.Equal(["未保存文本", "/draft.png", "未保存替代文本"], sourceFields.Select(field => field.GetProperty("value").GetString()));
+        }
+        var newBindings = await ApiClient.SendAsync(site, "POST", "/api/v1/blocks/bindings", new
+        {
+            block = new { type = "core/paragraph" },
+            context = new { contentType = "event" },
+        }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, newBindings.StatusCode);
+        var newSources = ApiClient.Json(newBindings).GetProperty("items").EnumerateArray().Where(static item => item.GetProperty("name").GetString()!.StartsWith("netpress.samples.events/", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, newSources.Length);
+        foreach (var source in newSources)
+            Assert.Equal(["binding_text", "binding_url", "binding_alt"], source.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
+        var boundBody = new BlockTree
+        {
+            Blocks = new[] { "netpress.samples.events/text", "netpress.samples.events/text-readonly" }.SelectMany(source => new Block[]
+            {
+                new()
+                {
+                    Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = "作者回退" }),
+                    Bindings = new Dictionary<string, BlockBinding> { ["text"] = new() { Source = source, Args = JsonSerializer.SerializeToElement(new { key = "binding_text" }) } },
+                },
+                new()
+                {
+                    Type = "core/image", Attrs = JsonSerializer.SerializeToElement(new { src = "/fallback.png", alt = "回退替代文本" }),
+                    Bindings = new Dictionary<string, BlockBinding>
+                    {
+                        ["src"] = new() { Source = source, Args = JsonSerializer.SerializeToElement(new { key = "binding_url" }) },
+                        ["alt"] = new() { Source = source, Args = JsonSerializer.SerializeToElement(new { key = "binding_alt" }) },
+                    },
+                },
+            }).ToList()
+        };
+        var updated = await ApiClient.SendAsync(site, "PUT", $"/api/v1/content/event/{saved.Content.Id}", new
+        {
+            version = saved.Content.Version,
+            fields = new { starts_at = "2026-02-01T10:00:00Z", binding_text = "插件文本 <&🚀", binding_url = "/bound.png", binding_alt = "插件图片 <&🚀" },
+            body = boundBody,
+        }, users.Editor, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, updated.StatusCode);
+        Assert.Equal("插件文本 <&🚀", ApiClient.Json(updated).GetProperty("fields").GetProperty("binding_text").GetString());
+        using var boundDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument((await site.SendAsync("/events/annual-meetup", Ct)).Body);
+        Assert.Equal(2, boundDocument.QuerySelectorAll("p").Count(static element => element.TextContent == "插件文本 <&🚀"));
+        Assert.Equal(2, boundDocument.QuerySelectorAll("img").Count(static element => element.GetAttribute("src") == "/bound.png" && element.GetAttribute("alt") == "插件图片 <&🚀"));
+
         var single = await site.SendAsync("/events/annual-meetup", Ct);
         Assert.Equal(StatusCodes.Status200OK, single.StatusCode);
         Assert.Contains("周年聚会", single.Body, StringComparison.Ordinal);
@@ -152,6 +218,12 @@ public sealed class SampleTests
             Assert.Equal("张三（改）", rows[0].Name);
             Assert.All(rows, static r => Assert.Null(r.Extra));
         }
+        var manifest = TypePluginSource.Describe(new TypePluginSource.Entry(typeof(EventsSample))).Manifest with { Version = "2.0.0" };
+        Assert.True((await site.ReloadAsync([typeof(PostsPlugin), new TypePluginSource.Entry(typeof(EventsSample), manifest)], Ct)).Succeeded);
+        var changed = await ApiClient.GetAsync(site, "/api/v1/blocks", users.Editor, ApiClient.Headers(("If-None-Match", etag)), Ct);
+        Assert.Equal(StatusCodes.Status200OK, changed.StatusCode);
+        Assert.NotEqual(etag, changed.Headers.ETag.ToString());
+        Assert.Equal("/_plugins/netpress.samples.events/2.0.0/binding-text.js", ApiClient.Json(changed).GetProperty("bindingEditors").GetProperty("netpress.samples.events/text").GetString());
     }
 
     [Fact]

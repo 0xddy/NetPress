@@ -3,17 +3,28 @@
  * 只播画布上看不出变化的那几类——对齐、样式变体、间距、开关、枚举；
  * 文字、数字、颜色、媒体、锚点这些眼睛看得见，不播（不然每敲一个字都吵）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import type { ThemePalette } from "./controls/types";
 import { enumLabel } from "./labels";
 
 /** supports 那几组的属性：定义的 attributes 里没有它们，名字是固定的。 */
 const SUPPORTS_TITLES: Readonly<Record<string, string>> = {
-  align: "对齐",
-  style: "样式",
-  padding: "内边距",
-  marginTop: "上外边距",
-  marginBottom: "下外边距",
+  get align() {
+    return __("Announce.Alignment");
+  },
+  get style() {
+    return __("Announce.Style");
+  },
+  get padding() {
+    return __("Announce.Padding");
+  },
+  get marginTop() {
+    return __("Announce.TopMargin");
+  },
+  get marginBottom() {
+    return __("Announce.BottomMargin");
+  },
 };
 
 const SPACING = ["padding", "marginTop", "marginBottom"];
@@ -41,12 +52,25 @@ export function attributeSaid(
   const title = SUPPORTS_TITLES[name] ?? schema?.title;
   if (title === undefined) return null;
   if (name === "style")
-    return `样式：${definition.styles?.find((style) => style.name === value)?.label ?? "默认"}`;
+    return sprintf(
+      __("Editor.StyleAnnouncement"),
+      definition.styles?.find((style) => style.name === value)?.label ?? __("Announce.Default"),
+    );
   if (SPACING.includes(name))
-    return `${title}：${value ? spacingLabel(palette, String(value)) : "无"}`;
-  if (name === "align") return `对齐：${enumLabel("align", String(value ?? "none"))}`;
+    return sprintf(
+      __("Announce.Label"),
+      title,
+      value ? spacingLabel(palette, String(value)) : __("ColorControl.None"),
+    );
+  if (name === "align")
+    return sprintf(__("Editor.AlignmentAnnouncement"), enumLabel("align", String(value ?? "none")));
   if (typeof value === "boolean" || schema?.type === "boolean")
-    return `${title}：${value === true ? "开" : "关"}`;
-  if (schema?.type === "enum") return `${title}：${enumLabel(name, String(value ?? ""))}`;
+    return sprintf(
+      __("Announce.Label"),
+      title,
+      value === true ? __("Announce.On") : __("Announce.Off"),
+    );
+  if (schema?.type === "enum")
+    return sprintf(__("Announce.Label"), title, enumLabel(name, String(value ?? "")));
   return null;
 }

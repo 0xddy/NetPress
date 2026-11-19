@@ -1,0 +1,186 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "8593d9c0e35e0a922f48805003bf55f1",
+      "type": "core/query",
+      "name": "Photo blog posts",
+      "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-photo-blog",
+          "description": "A list of posts, 3 columns, with only featured images.",
+          "categories": [
+            "query"
+          ]
+        },
+        "align": "wide",
+        "layout": {
+          "type": "default"
+        },
+        "postType": "post",
+        "perPage": 9,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": true,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 9,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": true,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": ""
+      },
+      "children": [
+        {
+          "id": "b086cc1a05b6246c71831e408858eaf0",
+          "type": "core/group",
+          "attrs": {
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "21168d4d4ccd425d4a3c4b1d3c9932e5",
+              "type": "core/query-no-results",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "f91822b589d81c6940666de712fe4572",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sorry, but nothing was found. Please try a search with different keywords.",
+                    "align": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "4204ed1d4c295b22e0f46e7af6e61e10",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "ef5295ed3bc4361b323203068a3e1d32",
+              "type": "core/post-template",
+              "attrs": {
+                "blockGap": "50",
+                "layout": {
+                  "type": "grid",
+                  "minimumColumnWidth": "23rem"
+                }
+              },
+              "children": [
+                {
+                  "id": "c6e4cf1ee5690e7ec4636e9d03f6f15a",
+                  "type": "core/post-featured-image",
+                  "attrs": {
+                    "isLink": true,
+                    "aspectRatio": "1"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b3e5cf6a10b2a3da2ec55e1269204693",
+          "type": "core/group",
+          "attrs": {
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "aadd19fbfb86018b5465eee7037dc1c0",
+              "type": "core/query-pagination",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "space-between"
+                },
+                "paginationArrow": "arrow"
+              },
+              "children": [
+                {
+                  "id": "eeb29dec6e3ed5e7ff29fda47ce3e55b",
+                  "type": "core/query-pagination-previous",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "952325da13e06d863b931fd89cbebba1",
+                  "type": "core/query-pagination-numbers",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "e2a19ead4fafb471b3ef4d042670f027",
+                  "type": "core/query-pagination-next",
+                  "attrs": {},
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/template-query-loop-photo-blog",
+  "title": "Photo blog posts",
+  "description": "A list of posts, 3 columns, with only featured images.",
+  "categories": [
+    "query"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/query"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/template-query-loop-photo-blog.php",
+    "categories": [
+      "query"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

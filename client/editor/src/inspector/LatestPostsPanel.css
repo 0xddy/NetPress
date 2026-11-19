@@ -1,0 +1,96 @@
+.npe-latest-posts-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+.npe-latest-posts-tabs button {
+  flex: 1;
+  height: 48px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.npe-latest-posts-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+.npe-latest-posts-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  font-family: var(--npa-wp-font-components);
+  color: var(--npa-wp-text);
+}
+.npe-latest-posts-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.npe-latest-posts-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+.npe-latest-posts-settings__fields > * + *,
+.npe-latest-posts-settings__fields .np-field + .np-field {
+  margin-top: 16px;
+}
+.npe-latest-posts-settings__categories {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.npe-latest-posts-settings__radio {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.npe-latest-posts-settings__radio label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.npe-latest-posts-settings__group {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.npe-latest-posts-settings__dimensions {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+.npe-latest-posts-settings__dimensions > * {
+  flex: 1;
+  min-width: 0;
+}
+.npe-latest-posts-settings__fields .npe-latest-posts-settings__dimensions .np-field {
+  margin-top: 0;
+}
+
+.npe-latest-comments-settings__count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  gap: 8px 16px;
+  align-items: start;
+}
+.npe-latest-comments-settings__count > label {
+  grid-column: 1 / -1;
+}
+.npe-latest-comments-settings__count .np-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.npe-latest-comments-settings__count input[type="range"] {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--npa-wp-accent);
+}

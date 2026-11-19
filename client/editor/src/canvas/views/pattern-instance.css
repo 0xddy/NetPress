@@ -1,0 +1,9 @@
+.npe-plugin[data-pattern-instance-open] > .npe-plugin__body { display: none; }
+.npe-pattern-instance { position: relative; }
+.npe-canvas.npe-pattern-instance__canvas,
+.npe-app .npe-canvas.npe-pattern-instance__canvas { min-height: 0; padding: 0; border: 0; background: transparent; }
+.npe-pattern-instance__canvas > .npe-doc { min-height: 0; padding: 0; }
+.npe-pattern-instance__actions { display: flex; justify-content: end; gap: 4px; }
+.npe-pattern-instance__actions details { position: relative; }
+.npe-pattern-instance__actions details[open] { background: var(--npa-surface); color: var(--npa-text); }
+.npe-pattern-instance__actions details .np-field { padding: 4px; }

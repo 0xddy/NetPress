@@ -1,0 +1,186 @@
+html, body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font: 400 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #646970;
+}
+
+.wp-embed {
+  padding: 25px;
+  background: #fff;
+  border: 1px solid #dcdcde;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 5%);
+  overflow: auto;
+  overflow-wrap: break-word;
+}
+
+.wp-embed a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.wp-embed a:hover {
+  text-decoration: underline;
+}
+
+.wp-embed-heading {
+  margin: 0 0 15px;
+  color: #2c3338;
+}
+
+.wp-embed-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.wp-embed-excerpt p {
+  margin: 0;
+}
+
+.wp-embed-excerpt .np-post-excerpt__more-link {
+  color: #2271b1;
+  text-decoration: underline;
+}
+
+.wp-embed-featured-image {
+  margin-bottom: 20px;
+}
+
+.wp-embed-featured-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.wp-embed-featured-image.square {
+  float: inline-start;
+  width: min(160px, 60%);
+  margin-inline-end: 20px;
+}
+
+.wp-embed-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  clear: both;
+  margin-top: 30px;
+}
+
+.wp-embed-site-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.wp-embed-meta, .wp-embed-comments a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wp-embed-meta {
+  gap: 10px;
+}
+
+.wp-embed-share-dialog-open, .wp-embed-share-dialog-close, .wp-embed-share-tabs button {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.wp-embed-share-dialog-open, .wp-embed-share-dialog-close {
+  padding: 4px;
+  line-height: 0;
+}
+
+.wp-embed-meta a:hover, .wp-embed-share-dialog-open:hover {
+  color: #135e96;
+  text-decoration: none;
+}
+
+.wp-embed :focus-visible, .wp-embed-share-dialog :focus-visible {
+  outline: 2px solid #3858e9;
+  outline-offset: 2px;
+}
+
+.wp-embed-share-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  color: #fff;
+  background: rgb(0 0 0 / 90%);
+  opacity: 1;
+  transition: opacity 0.25s ease-in-out;
+}
+
+.wp-embed-share-dialog[aria-hidden="true"] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.wp-embed-share-dialog-content {
+  margin-top: 25px;
+  padding: 20px;
+}
+
+.wp-embed-share-dialog-close {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+}
+
+.wp-embed-share-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 18px;
+  margin-inline-end: 35px;
+}
+
+.wp-embed-share-tabs button {
+  padding: 0 0 3px;
+  border-bottom: 2px solid transparent;
+  color: #c3c4c7;
+}
+
+.wp-embed-share-tabs button[aria-selected="true"] {
+  color: #fff;
+  border-color: currentColor;
+}
+
+.wp-embed-share-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  color: #1d2327;
+  background: #fff;
+  border: 1px solid #a7aaad;
+  border-radius: 0;
+  font: inherit;
+}
+
+textarea.wp-embed-share-input {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.wp-embed-share-dialog p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-embed-share-dialog {
+    transition: none;
+  }
+}

@@ -1,0 +1,154 @@
+.npc-tools-dialog {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+  color: var(--npa-text-body);
+  box-shadow: var(--npa-shadow-menu);
+  font-family: var(--npa-font);
+}
+.npc-tools-dialog::backdrop {
+  background: var(--npa-scrim);
+}
+.npc-tools-dialog > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--npa-border-light);
+  background: var(--npa-surface);
+}
+.npc-tools-dialog h2,
+.npc-tools-dialog h3 {
+  margin: 0;
+  color: var(--npa-text-heading);
+}
+.npc-tools-dialog h2 {
+  font-size: var(--npa-fs-xl);
+}
+.npc-tools-dialog h3 {
+  margin-bottom: .4rem;
+  font-size: var(--npa-fs-md);
+}
+.npc-tools-dialog button {
+  padding: .3rem .6rem;
+  border: 1px solid var(--npa-border-light);
+  border-radius: var(--npa-r-sm);
+  background: var(--npa-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.npc-tools-dialog button:hover {
+  background: var(--npa-surface-subtle);
+}
+.npc-tools-dialog button:focus-visible {
+  outline: 2px solid var(--npa-accent);
+  outline-offset: 1px;
+}
+.npc-shortcuts {
+  margin: 0;
+  padding: 1rem;
+}
+.npc-character-dialog {
+  width: min(672px, calc(100vw - 24px));
+  max-width: none;
+  border: 0;
+}
+.npc-character-dialog > header {
+  padding: 0 0 0 16px;
+  height: 37px;
+  box-sizing: border-box;
+  z-index: var(--npa-z-raise);
+}
+.npc-character-dialog h2 { font: 600 18px/36px var(--npa-font); }
+.npc-character-dialog > header button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  padding: 0;
+  color: var(--npa-text-3);
+  font-size: var(--npa-fs-2xl);
+}
+.npc-characters {
+  display: grid;
+  grid-template-columns: minmax(0, 476px) minmax(0, 160px);
+  gap: 13px;
+  padding: 13px 10px 13px 13px;
+}
+.npc-characters__grid {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  grid-auto-rows: 23px;
+  border-top: 1px solid var(--npa-border-light);
+  border-left: 1px solid var(--npa-border-light);
+}
+.npc-characters__grid > button,
+.npc-characters__grid > span {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--npa-border-light);
+  border-bottom: 1px solid var(--npa-border-light);
+  border-radius: 0;
+  font: 14px/22px var(--npa-font);
+}
+.npc-characters__grid button:is(:hover, :focus-visible) {
+  background: var(--npa-accent-soft-2);
+  outline-offset: -2px;
+}
+.npc-characters__preview {
+  min-width: 0;
+  margin-top: -3px;
+  padding-inline: 10px;
+  color: var(--npa-text-body);
+  font: 14px/18px var(--npa-font);
+}
+.npc-characters__preview > :first-child {
+  height: 80px;
+  text-align: center;
+  font: 40px/80px var(--npa-font);
+}
+.npc-characters__preview > :last-child { margin-top: 30px; overflow-wrap: anywhere; }
+.npc-character-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--npa-border-light);
+  padding: 10px;
+}
+.npc-character-dialog footer button {
+  height: 30px;
+  padding: 4px 6px;
+  font: 14px/20px var(--npa-font);
+}
+@media (max-width: 700px) {
+  .npc-characters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .npc-characters__grid { grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); }
+  .npc-characters__grid > span { display: none; }
+  .npc-characters__preview { display: flex; align-items: center; gap: 16px; }
+  .npc-characters__preview > :first-child { min-width: 50px; height: 52px; line-height: 52px; }
+  .npc-characters__preview > :last-child { margin-top: 0; }
+}
+.npc-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: .6rem 1rem;
+}
+.npc-shortcuts dd {
+  margin: 0;
+  text-align: end;
+}
+.npc-shortcuts kbd {
+  font-family: var(--npa-font-mono);
+}

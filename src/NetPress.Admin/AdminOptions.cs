@@ -12,6 +12,9 @@ public sealed class AdminOptions
     /// <summary>是否提供规范页 <c>/admin/ui</c>（NP/UI 的活规范：令牌、组件与页面范式，用真组件渲染；需要 <c>site:diagnostics</c>）。</summary>
     public bool UiBoard { get; set; } = true;
 
+    /// <summary>Openverse 单张图片的下载上限（字节）；零关闭这个媒体来源。</summary>
+    public long OpenverseMaxBytes { get; set; } = 20 * 1024 * 1024;
+
     /// <summary>
     /// <c>/admin</c> 下响应的 <c>Content-Security-Policy</c> 头，<c>{nonce}</c> 换成本次请求的随机数（页面上每个 <c>&lt;script&gt;</c> 都带它）。
     /// 默认空：不发（Blazor 自己那条 <c>frame-ancestors 'self'</c> 照旧）。配了就作为另一条同名头追加，浏览器按两条策略的交集执行。
@@ -32,14 +35,11 @@ public static class AdminPaths
     /// <summary>安装向导（站点未安装时的唯一入口，不在 <c>/admin</c> 下）。</summary>
     public const string Setup = "/setup";
 
-    /// <summary>诊断。</summary>
+    /// <summary>站点健康。</summary>
     public const string Diagnostics = "/admin/diagnostics";
 
     /// <summary>媒体库。</summary>
     public const string Media = "/admin/media";
-
-    /// <summary>任务队列。</summary>
-    public const string Jobs = "/admin/jobs";
 
     /// <summary>某条媒体的「编辑图片」页（照 WordPress image-edit.php）。</summary>
     /// <param name="id">媒体 ID。</param>
@@ -92,6 +92,25 @@ public static class AdminPaths
     /// <param name="id">主题 ID。</param>
     /// <returns>路径。</returns>
     public static string ThemeTemplates(string id) => $"/admin/themes/{id}/templates";
+
+    /// <summary>主题的页面模板目录和预览工作区。</summary>
+    /// <param name="id">主题 ID，或当前主题的别名。</param>
+    /// <returns>地址。</returns>
+    public static string ThemeTemplateWorkspace(string id) => $"/admin/themes/{id}/design/templates";
+
+    /// <summary>外观下的样板目录。</summary>
+    public const string PatternWorkspace = "/admin/design/patterns";
+
+    /// <summary>「外观 → 区域」：主题声明的区域列表（<c>current</c> 是当前启用的主题）。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <returns>地址。</returns>
+    public static string Regions(string id) => $"/admin/themes/{id}/regions";
+
+    /// <summary>区域编辑页（区块编辑器外壳）。</summary>
+    /// <param name="id">主题 ID。</param>
+    /// <param name="region">区域名。</param>
+    /// <returns>地址。</returns>
+    public static string RegionEdit(string id, string region) => $"/admin/themes/{id}/regions/{Uri.EscapeDataString(region)}";
 
     /// <summary>新建用户页。</summary>
     public const string UserNew = "/admin/users/new";
@@ -160,6 +179,36 @@ public static class AdminPaths
 
     /// <summary>主题列表。</summary>
     public const string Themes = "/admin/themes";
+
+    internal const string SiteEditor = "/admin/site-editor";
+    internal const string SiteEditorPages = SiteEditor + "/pages";
+    internal const string SiteEditorIdentity = SiteEditor + "/identity";
+    internal const string SiteEditorNavigation = SiteEditor + "/navigation";
+    internal const string SiteEditorTemplates = SiteEditor + "/templates";
+    internal const string SiteEditorStyles = SiteEditor + "/styles";
+    internal const string SiteEditorPatterns = SiteEditor + "/patterns";
+    internal const string SiteEditorPatternParts = SiteEditorPatterns + "/parts";
+
+    internal static string? SiteEditorReturn(string? value) =>
+        Local(value) is { } local && local.Split('?', 2)[0] is SiteEditor or SiteEditorPages ? local : null;
+
+    internal static string SiteEditorPageEdit(long? id, string back) =>
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+            (id is { } page ? ContentEdit("page", page) : ContentNew("page")) + "?editor=block", "siteEditorBack", back);
+
+    internal static string? PatternWorkspaceReturn(string? value) =>
+        Local(value) is { } local && local.Split('?', 2)[0] == SiteEditorPatterns ? local : null;
+
+    internal static string StyleSection(string? value) => value is "variations" or "typography" or "colors" or "background" or "shadows" or "layout" or "blocks" or "css" or "history" ? value : "overview";
+
+    internal static string StyleWorkspace(string? section)
+    {
+        var key = StyleSection(section);
+        return key == "overview" ? SiteEditorStyles : SiteEditorStyles + "?section=" + key;
+    }
+
+    /// <summary>检查并批量升级主题。</summary>
+    public const string ThemeUpdates = "/admin/themes/updates";
 
     /// <summary>某个主题的设置页。</summary>
     /// <param name="id">主题 ID。</param>

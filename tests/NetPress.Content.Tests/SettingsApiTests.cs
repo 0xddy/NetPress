@@ -84,6 +84,9 @@ public sealed class SettingsApiTests
         Assert.Equal("yyyy年M月d日", generalDefaults.GetProperty("dateFormat").GetString());
         Assert.Equal("tth:mm", generalDefaults.GetProperty("timeFormat").GetString());
         Assert.Equal(1, generalDefaults.GetProperty("weekStart").GetInt32());
+        const string SiteSettings = "/api/v1/settings/site";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", SiteSettings, new { locale = "en-US" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("MMMM d, yyyy", ApiClient.Json(await ApiClient.GetAsync(site, General, users.Admin, cancellationToken: Ct)).GetProperty("dateFormat").GetString());
 
         // 往返
         var savedGeneral = await ApiClient.SendAsync(
@@ -101,6 +104,8 @@ public sealed class SettingsApiTests
         Assert.Equal("yyyy-MM-dd", general.GetProperty("dateFormat").GetString());
         Assert.Equal("h:mm tt", general.GetProperty("timeFormat").GetString());
         Assert.Equal(0, general.GetProperty("weekStart").GetInt32());
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", SiteSettings, new { locale = "zh-CN" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal("yyyy-MM-dd", ApiClient.Json(await ApiClient.GetAsync(site, General, users.Admin, cancellationToken: Ct)).GetProperty("dateFormat").GetString());
 
         // 只改给了的字段；管理员邮箱给空串就是不单独指定
         Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", General, new { membership = false }, users.Admin, cancellationToken: Ct)).StatusCode);
@@ -170,6 +175,8 @@ public sealed class SettingsApiTests
         Assert.Equal(5, discussionDefaults.GetProperty("threadDepth").GetInt32());
         Assert.Equal(2, discussionDefaults.GetProperty("maxLinks").GetInt32());
         Assert.Empty(discussionDefaults.GetProperty("moderationKeys").EnumerateArray());
+        Assert.Equal("G", discussionDefaults.GetProperty("avatarRating").GetString());
+        Assert.Equal("mystery", discussionDefaults.GetProperty("avatarDefault").GetString());
 
         var savedDiscussion = ApiClient.Json(await ApiClient.SendAsync(
             site,
@@ -189,6 +196,8 @@ public sealed class SettingsApiTests
                 moderationKeys = new[] { "赌场", " 贷款 ", "", "赌场" },
                 blocklist = new[] { "辣鸡" },
                 showAvatars = false,
+                avatarRating = "PG",
+                avatarDefault = "retro",
                 notifyModeration = false,
             },
             users.Admin,
@@ -202,6 +211,8 @@ public sealed class SettingsApiTests
         // 关键词去空白、去空、去重
         Assert.Equal(["赌场", "贷款"], savedDiscussion.GetProperty("moderationKeys").EnumerateArray().Select(static k => k.GetString()));
         Assert.Equal(["辣鸡"], savedDiscussion.GetProperty("blocklist").EnumerateArray().Select(static k => k.GetString()));
+        Assert.Equal("PG", savedDiscussion.GetProperty("avatarRating").GetString());
+        Assert.Equal("retro", savedDiscussion.GetProperty("avatarDefault").GetString());
         // 没给的字段不动
         Assert.True(ApiClient.Json(await ApiClient.GetAsync(site, Discussion, users.Admin, cancellationToken: Ct)).GetProperty("approveKnown").GetBoolean());
 
@@ -210,7 +221,12 @@ public sealed class SettingsApiTests
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Discussion, new { commentsPerPage = 0 }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Discussion, new { autoCloseDays = -1 }, users.Admin, cancellationToken: Ct)).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Discussion, new { maxLinks = -1 }, users.Admin, cancellationToken: Ct)).StatusCode);
-        Assert.Equal(3, ApiClient.Json(await ApiClient.GetAsync(site, Discussion, users.Admin, cancellationToken: Ct)).GetProperty("threadDepth").GetInt32());
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Discussion, new { avatarRating = "bad" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Discussion, new { avatarDefault = "https://example.invalid/avatar" }, users.Admin, cancellationToken: Ct)).StatusCode);
+        var reopenedDiscussion = ApiClient.Json(await ApiClient.GetAsync(site, Discussion, users.Admin, cancellationToken: Ct));
+        Assert.Equal(3, reopenedDiscussion.GetProperty("threadDepth").GetInt32());
+        Assert.Equal("PG", reopenedDiscussion.GetProperty("avatarRating").GetString());
+        Assert.Equal("retro", reopenedDiscussion.GetProperty("avatarDefault").GetString());
 
         // —— 步骤：媒体设置的读写与校验 ——
         const string Media = "/api/v1/settings/media";

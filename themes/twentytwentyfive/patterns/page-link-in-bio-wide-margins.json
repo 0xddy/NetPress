@@ -1,0 +1,180 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "87181a110af16a106145ccd8dcf68e31",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingRight": "80",
+        "paddingBottom": "80",
+        "paddingLeft": "80",
+        "minHeight": "100vh",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "0ce96757ca0c13a401f98704640ecfde",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|60"
+                }
+              }
+            },
+            "align": "wide",
+            "className": "are-vertically-aligned-center",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|60"
+            },
+            "verticalAlign": "center"
+          },
+          "children": [
+            {
+              "id": "1bca092f173876a6a624abfed20706cd",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "a591644d79255906c37edc4a220bf2d5",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/woman-splashing-water.webp",
+                    "alt": "Woman on beach, splashing water.",
+                    "align": "center",
+                    "size": "full",
+                    "borderRadius": {
+                      "topLeft": "150px",
+                      "bottomRight": "150px"
+                    },
+                    "linkDestination": "none",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "3e18f552a6f5357b254b9e846c81839b",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "592a78f08ca256c84804b913ede37d12",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "stretch"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "7000cb14fa015ab740122c84a835d5a0",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Nora Winslow Keene",
+                        "level": 2,
+                        "align": "left"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "e2d4eca5118d0a40c8086155702f2804",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "I’m Nora, a dedicated public interest attorney based in Denver. I’m a graduate of Stanford University."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "8df16333a489d4c4586da4d2d6b166a3",
+                      "type": "core/social-links",
+                      "attrs": {
+                        "style": "logos-only",
+                        "iconColor": "currentColor",
+                        "iconColorValue": "currentColor"
+                      },
+                      "children": [
+                        {
+                          "id": "ef9b0d97c7281e04f75b7799037e036c",
+                          "type": "core/social-link",
+                          "attrs": {
+                            "url": "#",
+                            "service": "x"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "b2d8706b82217fac2d9a9ed62e21f2cb",
+                          "type": "core/social-link",
+                          "attrs": {
+                            "url": "#",
+                            "service": "instagram"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "97577ce6bb812bc4ef1b7fbc8c6acc1a",
+                          "type": "core/social-link",
+                          "attrs": {
+                            "url": "#",
+                            "service": "whatsapp"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-link-in-bio-wide-margins",
+  "title": "Link in bio with profile, links and wide margins",
+  "description": "A link in bio landing page with social links, a profile photo and a brief description.",
+  "categories": [
+    "twentytwentyfive_page",
+    "banner",
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-link-in-bio-wide-margins.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "banner",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

@@ -30,14 +30,18 @@ public sealed class PublishScheduledJob : IJob
         ArgumentNullException.ThrowIfNull(context);
         var now = _time.GetUtcNow();
         var published = 0;
+        ContentCursor? cursor = null;
         while (true)
         {
-            var due = await _contents.QueryAsync(new ContentQuery { Statuses = [ContentStatus.Scheduled], PublishedBefore = now, PageSize = 100, Order = ContentOrder.PublishedAscending, NoCache = true }, context.CancellationToken);
+            var due = await _contents.QueryAsync(new ContentQuery { Statuses = [ContentStatus.Scheduled], PublishedBefore = now, PublishedAfterCursor = cursor, PageSize = 100, Order = ContentOrder.PublishedAscending, NoCache = true }, context.CancellationToken);
             if (due.Items.Count == 0)
             {
                 break;
             }
 
+            // 本轮按查询时的位置推进：被钩子否决的内容留到下次任务重试，不能挡住后面的内容。
+            var last = due.Items[^1];
+            cursor = new ContentCursor(last.PublishedAt ?? last.CreatedAt, last.Id);
             foreach (var content in due.Items)
             {
                 var result = await _contents.SaveAsync(content.ToDraft() with { Status = ContentStatus.Published }, context.CancellationToken);

@@ -1,0 +1,35 @@
+/* 只约束两类 pre 正文，普通代码块继续使用自己的代码样式。 */
+.npe-doc pre.np-block-preformatted,
+.npe-doc pre.np-block-verse {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: auto;
+}
+
+.npe-doc pre.np-block-preformatted {
+  font-family: var(--npa-font-mono, monospace);
+}
+
+.npe-doc pre.np-block-verse {
+  min-width: 1em;
+  font-family: inherit;
+  word-break: break-word;
+}
+
+.npe-doc pre.np-block-preformatted.has-background {
+  padding: 1.25em 2.375em;
+}
+
+.npe-doc pre.np-block-preformatted:has(> br.ProseMirror-trailingBreak:only-child)::before,
+.npe-doc pre.np-block-verse:has(> br.ProseMirror-trailingBreak:only-child)::before,
+.npe-doc pre.np-block-preformatted:empty::before,
+.npe-doc pre.np-block-verse:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}

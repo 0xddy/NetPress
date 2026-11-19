@@ -1,11 +1,17 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
+using NetPress.Data;
+using NetPress.Data.PostgreSql;
 using NetPress.Media;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
 using NetPress.Settings;
+using Testcontainers.PostgreSql;
 
 namespace NetPress.Contents.Tests;
 
@@ -149,6 +155,75 @@ public sealed class SiteOptionsTests
     }
 
     [Fact]
+    public async Task 阅读入口分页保留正文置顶与日期归档边界()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        var options = scope.ServiceProvider.GetRequiredService<ISiteOptions>();
+        var front = await SaveAsync(store, new ContentDraft("page")
+        {
+            Title = "Front sample",
+            Slug = "reading-front",
+            Status = ContentStatus.Published,
+            Body = new BlockTree { Blocks = [BlockTree.Paragraph("Opening chapter"), new Block { Type = "core/nextpage" }, BlockTree.Paragraph("Closing chapter")] },
+        });
+        var blog = await SaveAsync(store, new ContentDraft("page")
+        {
+            Title = "Reading list",
+            Slug = "reading-list",
+            Status = ContentStatus.Published,
+            Body = BlockTree.FromText("List page's own content"),
+        });
+        foreach (var (daysFromLeapDay, title, sticky) in new[] { (0, "February sticky", true), (1, "March regular", false), (2, "Newest regular", false) })
+        {
+            await SaveAsync(store, new ContentDraft("post")
+            {
+                Title = title,
+                Sticky = sticky,
+                Status = ContentStatus.Published,
+                PublishedAt = new DateTimeOffset(2024, 2, 29, 12, 0, 0, TimeSpan.Zero).AddDays(daysFromLeapDay),
+            });
+        }
+
+        await options.SaveReadingAsync(new ReadingSettings { PostsPerPage = 2 }, Ct);
+        var latest = await site.SendAsync("/", Ct);
+        Assert.Contains("February sticky", latest.Body, StringComparison.Ordinal);
+        Assert.Contains("March regular", latest.Body, StringComparison.Ordinal);
+        Assert.True(latest.Body.IndexOf("February sticky", StringComparison.Ordinal) < latest.Body.IndexOf("Newest regular", StringComparison.Ordinal));
+        var latestSecond = await site.SendAsync("/?paged=2", Ct);
+        Assert.Contains("February sticky", latestSecond.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Newest regular", latestSecond.Body, StringComparison.Ordinal);
+
+        await options.SaveReadingAsync(new ReadingSettings { FrontPage = FrontPageMode.Page, FrontPageId = front.Id, PostsPageId = blog.Id, PostsPerPage = 2 }, Ct);
+        Assert.Contains("href=\"/?page=2\"", (await site.SendAsync("/", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("Closing chapter", (await site.SendAsync("/?paged=2", Ct)).Body, StringComparison.Ordinal);
+        Assert.Contains("Opening chapter", (await site.SendAsync($"/?page_id={front.Id}", Ct)).Body, StringComparison.Ordinal);
+        var invalidPage = await site.SendAsync("/?PAGE=9", Ct);
+        Assert.Equal(301, invalidPage.StatusCode);
+        Assert.Equal("/", invalidPage.Headers.Location.ToString());
+
+        var listed = await site.SendAsync($"/?page_id={blog.Id}", Ct);
+        Assert.Contains("February sticky", listed.Body, StringComparison.Ordinal);
+        Assert.Contains("March regular", listed.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("List page's own content", listed.Body, StringComparison.Ordinal);
+        var listedSecond = await site.SendAsync("/reading-list?paged=2", Ct);
+        Assert.Contains("February sticky", listedSecond.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("March regular", listedSecond.Body, StringComparison.Ordinal);
+
+        var leap = await site.SendAsync("/?year=2024&monthnum=2&day=29", Ct);
+        Assert.Equal(200, leap.StatusCode);
+        Assert.Contains("February sticky", leap.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("March regular", leap.Body, StringComparison.Ordinal);
+        var monthFallback = await site.SendAsync("/?year=2024&monthnum=2&day=30", Ct);
+        Assert.Equal(200, monthFallback.StatusCode);
+        Assert.Contains("February sticky", monthFallback.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("March regular", monthFallback.Body, StringComparison.Ordinal);
+        Assert.Equal(404, (await site.SendAsync("/?year=2023&monthnum=2&day=29", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task 允许评论的缺省关闭自动关闭与名字邮箱登录要求()
     {
         await using var factory = new SiteFactory();
@@ -203,6 +278,82 @@ public sealed class SiteOptionsTests
         var guest = await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "访客", AuthorEmail = "g@example.com", Body = "没登录" }, Ct);
         Assert.True(guest.Vetoed);
         Assert.Contains("必须登录", guest.Messages[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>从旧库升级时只关闭曾带有开启标志的页面，保留已批准评论，并拒绝用旧版本覆盖。</summary>
+    [Fact]
+    public async Task 页面讨论升级关闭旧页并保留评论且新页默认关闭()
+    {
+        var postgres = Environment.GetEnvironmentVariable("NETPRESS_PAGE_DISCUSSION_POSTGRES") == "1";
+        await using var container = postgres ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        if (container is not null)
+            await container.StartAsync(Ct);
+
+        await using var factory = new SiteFactory(postgres ? new PostgreSqlDatabaseProvider() : null, container?.GetConnectionString());
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], cancellationToken: Ct);
+
+        Content legacyOpen;
+        Content legacyClosed;
+        Content legacyPost;
+        Comment approved;
+        await using (var scope = site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var db = services.GetRequiredService<NetPressDbContext>();
+            var migrations = db.Database.GetMigrations().ToArray();
+            var discussionMigration = Array.FindIndex(migrations, static migration => migration.EndsWith("_CloseLegacyPageDiscussion", StringComparison.Ordinal));
+            Assert.InRange(discussionMigration, 1, migrations.Length - 1);
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(migrations[discussionMigration - 1], Ct);
+            var applied = await db.Database.GetAppliedMigrationsAsync(Ct);
+            Assert.Contains(migrations[discussionMigration - 1], applied);
+            Assert.DoesNotContain(migrations[discussionMigration], applied);
+
+            var contents = services.GetRequiredService<IContentStore>();
+            var comments = services.GetRequiredService<ICommentStore>();
+            await services.GetRequiredService<ISiteOptions>().SaveDiscussionAsync(new DiscussionSettings { AllowComments = true }, Ct);
+            legacyOpen = await SaveAsync(contents, new ContentDraft("page") { Title = "旧版开启的页面", Status = ContentStatus.Published, CommentsOpen = true });
+            legacyClosed = await SaveAsync(contents, new ContentDraft("page") { Title = "旧版关闭的页面", Status = ContentStatus.Published, CommentsOpen = false });
+            legacyPost = await SaveAsync(contents, new ContentDraft("post") { Title = "旧版文章", Status = ContentStatus.Published });
+            Assert.True(legacyOpen.CommentsOpen);
+            Assert.False(legacyClosed.CommentsOpen);
+            Assert.True(legacyPost.CommentsOpen);
+
+            var saved = await comments.SaveAsync(new CommentDraft(legacyOpen.Id)
+            {
+                Imported = true,
+                AuthorName = "访客",
+                AuthorEmail = "g@example.com",
+                Body = "升级前已批准的评论",
+                Status = CommentStatus.Approved,
+            }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            approved = Assert.IsType<Comment>(saved.Comment);
+            Assert.Equal(CommentStatus.Approved, approved.Status);
+
+            await migrator.MigrateAsync(migrations[^1], Ct);
+            Assert.Contains(migrations[discussionMigration], await db.Database.GetAppliedMigrationsAsync(Ct));
+        }
+
+        await using var upgraded = site.CreateScope();
+        var store = upgraded.ServiceProvider.GetRequiredService<IContentStore>();
+        var upgradedOpen = Assert.IsType<Content>(await store.GetAsync(legacyOpen.Id, Ct));
+        var upgradedClosed = Assert.IsType<Content>(await store.GetAsync(legacyClosed.Id, Ct));
+        var upgradedPost = Assert.IsType<Content>(await store.GetAsync(legacyPost.Id, Ct));
+        Assert.False(upgradedOpen.CommentsOpen);
+        Assert.Equal(legacyOpen.Version + 1, upgradedOpen.Version);
+        Assert.Equal(legacyOpen.Title, upgradedOpen.Title);
+        Assert.False(upgradedClosed.CommentsOpen);
+        Assert.Equal(legacyClosed.Version, upgradedClosed.Version);
+        Assert.True(upgradedPost.CommentsOpen);
+        Assert.Equal(legacyPost.Version, upgradedPost.Version);
+        Assert.Equal(approved, await upgraded.ServiceProvider.GetRequiredService<ICommentStore>().GetAsync(approved.Id, Ct));
+        await Assert.ThrowsAsync<ContentConflictException>(() => store.SaveAsync(legacyOpen.ToDraft() with { Title = "升级前读到的草稿" }, Ct));
+
+        var page = await SaveAsync(store, new ContentDraft("page") { Title = "新建页面", Status = ContentStatus.Published });
+        Assert.False(page.CommentsOpen);
+        var openedPage = await SaveAsync(store, new ContentDraft("page") { Title = "显式开启讨论的页面", Status = ContentStatus.Published, CommentsOpen = true });
+        Assert.True(openedPage.CommentsOpen);
     }
 
     private static async Task<Content> SaveAsync(IContentStore store, ContentDraft draft)

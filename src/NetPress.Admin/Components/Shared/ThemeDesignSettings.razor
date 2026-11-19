@@ -1,0 +1,502 @@
+@using NetPress.Admin.Endpoints
+@using NetPress.Themes
+@using System.Globalization
+@using System.Text.Json
+@if (InSiteEditor)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-elements.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-typography.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-typography-controls.css" />
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-style-font-sizes.css" />
+}
+<form method="post" @formname="design" @onsubmit="OnSave" data-np-theme-design="@ThemeSettingsPreviewPipeline.Path"
+      data-np-style-color-module="@AdminImportMap.StyleColorPickerSpecifier" data-np-style-color-style="@AdminImportMap.StyleColorPickerStyle"
+      data-np-theme-styles="@(Model.Stored.Styles?.GetRawText() ?? "{}")" data-np-theme-rejected="@RejectedPatches()"
+      data-np-theme-stored-style="@(HasStoredStyle ? "true" : null)"
+      data-np-theme-stored-variation="@Model.Stored.Variation"
+      data-np-confirm-leave data-np-leave-message="@LeaveMessage" class="pg-design @(InSiteEditor ? "pg-site-editor is-styles" : null)"
+      data-site-style-shell="@(InSiteEditor ? AdminPaths.SiteEditorStyles : null)" data-site-style-section="@(InSiteEditor ? StyleSection : null)"
+      data-site-workspace-draft="@(InSiteEditor ? "true" : null)"
+      data-site-style-change-label="@(InSiteEditor ? T["SiteChanges.CustomStyles"].Value : null)"
+      data-enhance-nav="@(InSiteEditor ? "false" : null)">
+  <AntiforgeryToken />
+  <input type="hidden" name="theme" value="@Model.Theme.Id" />
+  <input type="hidden" name="designTab" value="@Model.Tab" />
+  <input type="hidden" name="@ThemeSettingsService.DesignVersionField" value="@Submitted(ThemeSettingsService.DesignVersionField, Model.Timeline?.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+  <input type="hidden" name="@ThemeSettingsService.DesignRevisionField" value="@Submitted(ThemeSettingsService.DesignRevisionField, null)" />
+  @if (InSiteEditor)
+  {
+    <input type="hidden" name="styleSection" value="@StyleSection" />
+    <input type="hidden" name="styleDetail" value="@StyleDetail" />
+    <input type="hidden" name="stylePreview" value="@(StyleBook ? "stylebook" : "")" />
+    <input type="hidden" name="@ThemeSettingsService.ResetStyleField" value="@Submitted(ThemeSettingsService.ResetStyleField, null)" />
+    <input type="hidden" name="@ThemeSettingsService.StylePresetPatchField" value="@Submitted(ThemeSettingsService.StylePresetPatchField, null)" />
+    <aside class="pg-site-editor__sidebar pg-style__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
+      <header>
+        <a href="@AdminPaths.Root" aria-label="@T["SiteEditor.GoToDashboard"].Value" class="pg-style__dashboard"><NpIcon Name="chevron-left" Size="24" /></a>
+        <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile pg-style__mobile-back" aria-label="@T["SiteEditor.GoToEditor"].Value"><NpIcon Name="chevron-left" Size="24" /></a>
+        <h1>@T["SiteEditor.Design"].Value</h1>
+      </header>
+      <p>@T["SiteEditor.DesignDescription"].Value</p>
+      <SiteEditorDesignLinks CanSettings="CanSettings" CanPages="CanPages" Current="styles" />
+      @if (Model.Timeline?.Revisions.Count(static revision => revision.Version >= 0) is > 0 and var revisionCount)
+      {
+        <a href="@AdminPaths.StyleWorkspace("history")" class="pg-style__history-shortcut"
+           data-site-style-link="history" data-style-label="@T["ThemeDesign.StyleHistory"].Value">
+          @T["ThemeDesign.RevisionCount", revisionCount].Value
+        </a>
+      }
+      <footer><button type="button" data-site-style-save data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
+    </aside>
+  }
+  <section class="pg-design__controls" aria-label="@T["Catalog.Design"].Value">
+    @if (InSiteEditor)
+    {
+      <header class="pg-style__header">
+        <h2 tabindex="-1">@T["SiteEditor.Styles"].Value</h2>
+        <NpButton Type="button" Size="NpSize.Sm" class="pg-style__mobile-preview" data-site-style-preview>@T["ThemeDesign.SitePreview"].Value</NpButton>
+        <NpIconButton Type="button" Size="NpSize.Sm" Icon="eye" Label="@T["ThemeDesign.StyleBook"].Value" Pressed="false" data-site-style-book />
+        <details class="pg-style__more" data-site-style-more>
+          <summary aria-label="@T["Common.More"].Value"><NpIcon Name="more" Size="18" /></summary>
+          <div class="pg-style__menu" aria-label="@T["Common.More"].Value">
+            @StyleLink("history", T["ThemeDesign.StyleHistory"].Value)
+            @StyleLink("css", StyleTitle("css"))
+            <button type="button" class="np-btn" data-np-theme-reset-styles disabled="@(!HasStoredStyle)">@T["ThemeDesign.ResetStyles"].Value</button>
+            <button type="button" class="np-btn" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</button>
+          </div>
+        </details>
+      </header>
+      <div data-site-style-screen>
+        <div class="pg-style__subheader" data-site-style-subheader hidden="@HiddenSubheader">
+          <a href="@AdminPaths.SiteEditorStyles" data-site-style-link="overview" aria-label="@T["Navigation.Back"].Value">‹</a>
+          <h3 data-site-style-title tabindex="-1">@StyleTitle(StyleSection)</h3>
+        </div>
+        @if (Model.Errors.Count > 0)
+        {
+          <NpErrorSummary Errors="Model.Errors" />
+        }
+        <div class="pg-style__overview" data-site-style-panel="overview" hidden="@Hidden("overview")">
+          <div class="pg-style__sample" data-site-style-sample aria-hidden="true">
+            <div class="pg-style__specimen">
+              <span class="pg-style__letters"><span>A</span><span>a</span></span>
+              <span class="pg-style__swatches"><i></i><i></i></span>
+            </div>
+          </div>
+          <ul class="pg-style__overview-group">
+            <li>@StyleLink("variations", StyleTitle("variations"))</li>
+          </ul>
+          <ul class="pg-style__overview-group">
+            @foreach (var (section, iconPath) in MainSections)
+            {
+              <li>@StyleLink(section, StyleTitle(section), iconPath, section == "background" ? T["SiteEditor.StyleBackgroundLabel"].Value : null)</li>
+            }
+          </ul>
+          <hr class="pg-style__overview-divider" aria-hidden="true" />
+          <p class="pg-style__overview-note">@T["SiteEditor.StyleBlocksDescription"].Value</p>
+          <ul class="pg-style__overview-group">
+            <li>@StyleLink("blocks", StyleTitle("blocks"))</li>
+          </ul>
+        </div>
+        <div data-site-style-panel="layout" hidden="@Hidden("layout")" class="pg-style__layout">
+          <ThemeDesignLayout Model="Model" Patch="@Submitted(ThemeSettingsService.LayoutPatchField, null)" />
+          @if (Model.Groups.Count > 0)
+          {
+            <details class="pg-design__group pg-style__layout-choices">
+              <summary>@T["ThemeSettingsPage.ThemeSettings"].Value</summary>
+              <ThemeDesignOptions Model="Model" />
+            </details>
+          }
+        </div>
+        <div data-site-style-panel="variations typography" hidden="@(Hidden("variations") && Hidden("typography"))">
+          <ThemeDesignVariations InSiteEditor="true" Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
+        </div>
+        <ThemeDesignElementColors Model="Model" Hidden="@Hidden("colors")" ThemePalette="@TokenGroups("color")" />
+        <ThemeDesignTypography Model="Model" Hidden="@Hidden("typography")" />
+        @StyleGroups()
+      </div>
+    }
+    <div class="pg-design__actions">
+      <div class="pg-design__history">
+        <NpButton Type="button" Size="NpSize.Sm" disabled data-np-theme-undo>@T["ImageDialog.Undo"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" disabled data-np-theme-redo>@T["ImageDialog.Redo"].Value</NpButton>
+      </div>
+      @if (!InSiteEditor)
+      {
+        <NpButton Type="submit" Size="NpSize.Sm" Variant="NpVariant.Primary">@T["DiscussionSettingsPage.SaveChanges"].Value</NpButton>
+      }
+    </div>
+    <div class="pg-design__dirty" data-np-theme-dirty hidden>
+      <span>@T["ThemeDesign.UnsavedChanges"].Value</span>
+      @if (!InSiteEditor)
+      {
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-discard>@T["NpText.DiscardChanges"].Value</NpButton>
+      }
+    </div>
+    @if (!InSiteEditor)
+    {
+    <NpTabs Id="np-theme-design" Label="@T["ThemeSettingsPage.SettingsGroup"].Value" Value="@Model.Tab">
+      <NpTab Value="@ThemeSettingsTabs.Options" Label="@T["ThemeDesign.Layout"].Value">
+        <ThemeDesignOptions Model="Model" />
+      </NpTab>
+      <NpTab Value="@ThemeSettingsTabs.Variation" Label="@T["ThemeSettingsPage.StyleVariations"].Value">
+        <ThemeDesignVariations Model="Model" Value="@Submitted(ThemeSettingsService.VariationField, Model.Stored.Variation)" />
+      </NpTab>
+      <NpTab Value="@ThemeSettingsTabs.Styles" Label="@T["ThemeSettingsPage.GlobalStyles"].Value">
+        @StyleGroups()
+      </NpTab>
+    </NpTabs>
+    @if (Model.Regions.Count > 0)
+    {
+      <a class="pg-design__region-link" href="@RegionsUrl">@T["RegionEditorPage.Area"].Value</a>
+    }
+    }
+  </section>
+  @if (InSiteEditor)
+  {
+    <div class="pg-site-editor__identity-resize" data-site-style-resize role="separator" aria-orientation="vertical"
+         aria-label="@T["SiteEditor.ResizeIdentity"].Value" aria-valuemin="280" aria-valuemax="540" aria-valuenow="380" tabindex="0"></div>
+  }
+  <section class="pg-design__preview" aria-label="@T["ThemeDesign.SitePreview"].Value">
+    <div class="pg-design__preview-bar">
+      <div role="group" aria-label="@T["ThemeDesign.PreviewPage"].Value">
+        @if (InSiteEditor)
+        {
+          <NpButton Type="button" Size="NpSize.Sm" class="pg-style__mobile-preview" data-site-style-controls>@T["SiteEditor.Styles"].Value</NpButton>
+        }
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="home" aria-pressed="true">@T["ThemeDesign.Home"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="post" aria-pressed="false">@T["ThemeDesign.Post"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="page" aria-pressed="false">@T["ThemeDesign.Page"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-target="book" aria-pressed="false">@T["ThemeDesign.StyleBook"].Value</NpButton>
+      </div>
+      <div role="group" aria-label="@T["ThemeDesign.PreviewDevice"].Value">
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-device="desktop" aria-pressed="true">@T["IconLibrary.Desktop"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-device="tablet" aria-pressed="false">@T["IconLibrary.Tablet"].Value</NpButton>
+        <NpButton Type="button" Size="NpSize.Sm" data-np-theme-device="mobile" aria-pressed="false">@T["IconLibrary.Mobile"].Value</NpButton>
+      </div>
+    </div>
+    <div class="pg-design__dirty" data-np-theme-historical hidden role="status">@T["ThemeDesign.ViewingRevision"].Value</div>
+    <div class="pg-design__stage" data-np-theme-stage data-device="desktop">
+      <div class="pg-design__status" data-np-theme-status data-loading="@T["ThemeDesign.PreviewLoading"].Value"
+           data-error="@T["ThemeDesign.PreviewUnavailable"].Value" role="status"></div>
+      <iframe title="@T["ThemeDesign.SitePreview"].Value" name="np-theme-settings-frame" sandbox="allow-same-origin" data-np-theme-frame></iframe>
+    </div>
+  </section>
+  @if (InSiteEditor)
+  {
+    <dialog class="pg-design__review" aria-labelledby="np-theme-revision-confirm-title" data-np-theme-revision-confirm>
+      <h2 id="np-theme-revision-confirm-title">@T["ThemeDesign.ApplyToDraft"].Value</h2>
+      <p>@T["ThemeDesign.ConfirmApplyRevision"].Value</p>
+      <div class="pg-design__review-actions">
+        <NpButton Type="button" data-np-theme-revision-keep>@T["Common.Cancel"].Value</NpButton>
+        <NpButton Type="button" Variant="NpVariant.Primary" data-np-theme-revision-replace>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
+      </div>
+    </dialog>
+  }
+  else
+  {
+    <dialog class="pg-design__review" aria-labelledby="np-theme-review-title" data-np-theme-review>
+      <h2 id="np-theme-review-title">@T["ThemeDesign.ReviewChanges"].Value</h2>
+      <p>@T["ThemeDesign.ReviewDescription"].Value</p>
+      <div class="pg-design__review-actions">
+        <NpButton Type="button" data-np-theme-review-cancel>@T["Common.Cancel"].Value</NpButton>
+        <NpButton Type="button" Variant="NpVariant.Primary" data-np-theme-review-save>@T["Common.Save"].Value</NpButton>
+      </div>
+    </dialog>
+  }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public ThemeSettingsModel Model { get; set; } = default!;
+    [Parameter, EditorRequired] public string LeaveMessage { get; set; } = "";
+    [Parameter, EditorRequired] public string RegionsUrl { get; set; } = "";
+    [Parameter] public IFormCollection? RejectedForm { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public bool InSiteEditor { get; set; }
+    [Parameter] public string StyleSection { get; set; } = "overview";
+    [Parameter] public string StyleDetail { get; set; } = "";
+    [Parameter] public bool StyleBook { get; set; }
+    [Parameter] public bool CanSettings { get; set; }
+    [Parameter] public bool CanPages { get; set; }
+
+    // 与编辑器共用的 WordPress 图标路径，来源和许可见 client/npui/icons/wp-icons/README.md。
+    private static readonly (string Section, string IconPath)[] MainSections =
+    [
+        ("typography", "m8.6 7 3.9 10.8h-1.7l-1-2.8H5.7l-1 2.8H3L6.9 7h1.7Zm-2.4 6.6h3L7.7 9.3l-1.5 4.3ZM17.691 8.879c.473 0 .88.055 1.221.165.352.1.643.264.875.495.274.253.456.572.544.957.088.374.132.83.132 1.37v4.554c0 .274.033.472.099.593.077.11.198.166.363.166.11 0 .215-.028.313-.083.11-.055.237-.137.38-.247l.165.28a3.304 3.304 0 0 1-.71.446c-.23.11-.527.165-.89.165-.352 0-.639-.055-.858-.165-.22-.11-.386-.27-.495-.479-.1-.209-.149-.468-.149-.775-.286.462-.627.814-1.023 1.056-.396.242-.858.363-1.386.363-.462 0-.858-.088-1.188-.264a1.752 1.752 0 0 1-.742-.726 2.201 2.201 0 0 1-.248-1.056c0-.484.11-.875.33-1.172.22-.308.5-.556.841-.742.352-.187.721-.341 1.106-.462.396-.132.765-.253 1.106-.363.351-.121.637-.259.857-.413.232-.154.347-.357.347-.61V10.81c0-.396-.066-.71-.198-.941a1.05 1.05 0 0 0-.511-.511 1.763 1.763 0 0 0-.76-.149c-.253 0-.522.039-.808.116a1.165 1.165 0 0 0-.677.412 1.1 1.1 0 0 1 .595.396c.165.187.247.424.247.71 0 .307-.104.55-.313.726-.198.176-.451.263-.76.263-.34 0-.594-.104-.758-.313a1.231 1.231 0 0 1-.248-.759c0-.297.072-.539.214-.726.154-.187.352-.363.595-.528.264-.176.6-.324 1.006-.445.418-.121.88-.182 1.386-.182Zm.99 3.729a1.57 1.57 0 0 1-.528.462c-.231.121-.479.248-.742.38a5.377 5.377 0 0 0-.76.462c-.23.165-.423.38-.577.643-.154.264-.231.6-.231 1.007 0 .429.11.77.33 1.023.22.242.517.363.891.363.308 0 .594-.088.858-.264.275-.176.528-.44.759-.792v-3.284Z"),
+        ("colors", "M17.2 10.9c-.5-1-1.2-2.1-2.1-3.2-.6-.9-1.3-1.7-2.1-2.6L12 4l-1 1.1c-.6.9-1.3 1.7-2 2.6-.8 1.2-1.5 2.3-2 3.2-.6 1.2-1 2.2-1 3 0 3.4 2.7 6.1 6.1 6.1s6.1-2.7 6.1-6.1c0-.8-.3-1.8-1-3zm-5.1 7.6c-2.5 0-4.6-2.1-4.6-4.6 0-.3.1-1 .8-2.3.5-.9 1.1-1.9 2-3.1.7-.9 1.3-1.7 1.8-2.3.7.8 1.3 1.6 1.8 2.3.8 1.1 1.5 2.2 2 3.1.7 1.3.8 2 .8 2.3 0 2.5-2.1 4.6-4.6 4.6z"),
+        ("background", "M11.53 4.47a.75.75 0 1 0-1.06 1.06l8 8a.75.75 0 1 0 1.06-1.06l-8-8Zm5 1a.75.75 0 1 0-1.06 1.06l2 2a.75.75 0 1 0 1.06-1.06l-2-2Zm-11.06 10a.75.75 0 0 1 1.06 0l2 2a.75.75 0 1 1-1.06 1.06l-2-2a.75.75 0 0 1 0-1.06Zm.06-5a.75.75 0 0 0-1.06 1.06l8 8a.75.75 0 1 0 1.06-1.06l-8-8Zm-.06-3a.75.75 0 0 1 1.06 0l10 10a.75.75 0 1 1-1.06 1.06l-10-10a.75.75 0 0 1 0-1.06Zm3.06-2a.75.75 0 0 0-1.06 1.06l10 10a.75.75 0 1 0 1.06-1.06l-10-10Z"),
+        ("shadows", "M12 8c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4zm0 6.5c-1.4 0-2.5-1.1-2.5-2.5s1.1-2.5 2.5-2.5 2.5 1.1 2.5 2.5-1.1 2.5-2.5 2.5zM12.8 3h-1.5v3h1.5V3zm-1.6 18h1.5v-3h-1.5v3zm6.8-9.8v1.5h3v-1.5h-3zm-12 0H3v1.5h3v-1.5zm9.7 5.6 2.1 2.1 1.1-1.1-2.1-2.1-1.1 1.1zM8.3 7.2 6.2 5.1 5.1 6.2l2.1 2.1 1.1-1.1zM5.1 17.8l1.1 1.1 2.1-2.1-1.1-1.1-2.1 2.1zM18.9 6.2l-1.1-1.1-2.1 2.1 1.1 1.1 2.1-2.1z"),
+        ("layout", "M18 5.5H6a.5.5 0 00-.5.5v3h13V6a.5.5 0 00-.5-.5zm.5 5H10v8h8a.5.5 0 00.5-.5v-7.5zm-10 0h-3V18a.5.5 0 00.5.5h2.5v-8zM6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2z"),
+    ];
+    private const int RevisionsPerPage = 10;
+    private bool Hidden(string section) => InSiteEditor && section != StyleSection;
+    private bool HiddenSubheader => StyleSection == "overview";
+    private bool HasStoredStyle => !string.IsNullOrEmpty(Model.Stored.Variation) ||
+        Model.Stored.Styles is { ValueKind: JsonValueKind.Object } styles && styles.EnumerateObject().Any();
+
+    private static string TokenSection(string token) => token.Split('.')[1] switch
+    {
+        "color" => "colors",
+        "fontFamily" or "fontSize" => "typography",
+        _ => "layout",
+    };
+
+    private string StyleTitle(string section) => T[section switch
+    {
+        "variations" => I18n.Mark("SiteEditor.BrowseStyles"),
+        "typography" => I18n.Mark("ThemeDesignVariations.Typography"),
+        "colors" => I18n.Mark("SiteEditor.StyleColors"),
+        "background" => I18n.Mark("ThemeDesign.Background"),
+        "shadows" => I18n.Mark("ThemeDesign.Shadows"),
+        "layout" => I18n.Mark("ThemeDesign.Layout"),
+        "blocks" => I18n.Mark("SiteEditor.StyleBlocks"),
+        "history" => I18n.Mark("ThemeDesign.StyleHistory"),
+        "css" => I18n.Mark("Separator.AdditionalCss"),
+        _ => I18n.Mark("SiteEditor.Styles"),
+    }].Value;
+
+    private RenderFragment StyleLink(string section, string label, string? iconPath = null, string? accessibleLabel = null) => @<a
+        href="@AdminPaths.StyleWorkspace(section)" data-site-style-link="@section" data-style-label="@label" aria-label="@accessibleLabel">
+      @if (iconPath is not null)
+      {
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="@iconPath" /></svg>
+      }
+      <span>@label</span>
+      @if (iconPath is null)
+      {
+        <NpIcon Name="chevron-right" Size="24" />
+      }
+    </a>;
+
+    private RenderFragment CssEditor() => @<div class="@(InSiteEditor ? "pg-style__css" : "pg-design__fields")"
+        data-site-style-panel="@(InSiteEditor ? "css" : null)" hidden="@Hidden("css")" data-np-css-field>
+      @if (InSiteEditor)
+      {
+        <p id="np-design-css-help" class="pg-style__css-help">@T["ThemeDesignCss.Description"].Value</p>
+        <a class="pg-style__css-link" href="https://developer.wordpress.org/advanced-administration/wordpress/css/"
+           target="_blank" rel="noopener noreferrer">
+          @T["ThemeDesignCss.LearnMore"].Value <NpIcon Name="external" Size="12" />
+          <span class="np-sr">@T["ThemeDesignCss.OpensInNewTab"].Value</span>
+        </a>
+      }
+      <p id="np-design-css-error" class="pg-design__css-error" role="status" aria-atomic="true" data-np-css-error hidden
+         data-markup="@T["ThemeDesignCss.Markup"].Value" data-structure="@T["ThemeDesignCss.Structure"].Value"
+         data-length="@T["ThemeDesignCss.Length"].Value"></p>
+      <label class="@(InSiteEditor ? null : "np-sr")" for="np-design-css">
+        @(InSiteEditor ? StyleTitle("css") : T["ThemeSettingsPage.CustomCSS"].Value)
+      </label>
+      <textarea id="np-design-css" class="np-textarea np-mono" name="@ThemeSettingsService.CssField" rows="8"
+                spellcheck="false" autocapitalize="off" autocomplete="off" data-np-css-editor
+                aria-describedby="@(InSiteEditor ? "np-design-css-help np-design-css-error" : "np-design-css-error")">@Submitted(ThemeSettingsService.CssField, Model.Css)</textarea>
+    </div>;
+
+    private RenderFragment StyleGroups() => @<div class="pg-design__tokens">
+  <details class="pg-design__group" data-np-theme-block-directory data-site-style-panel="blocks" hidden="@Hidden("blocks")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.BlockStyles"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignBlocks InSiteEditor="@InSiteEditor" /></div>
+  </details>
+  <details class="pg-design__group" data-site-style-panel="background" hidden="@Hidden("background")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.Background"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignBackground InSiteEditor="@InSiteEditor" /></div>
+  </details>
+  <details class="pg-design__group" data-site-style-panel="shadows" hidden="@Hidden("shadows")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.Shadows"].Value</summary>
+    <div class="pg-design__fields"><ThemeDesignShadows Model="@Model" /></div>
+  </details>
+  @foreach (var group in Model.Tokens.Where(group => !InSiteEditor || TokenKind(group) is not ("color" or "fontFamily" or "fontSize" or "layout")))
+  {
+    @TokenGroup(group, TokenSection(group.Tokens[0].Name))
+  }
+  @if (InSiteEditor)
+  {
+    @CssEditor()
+  }
+  else
+  {
+    <details class="pg-design__group" data-site-style-panel="css">
+      <summary>@T["ThemeSettingsPage.CustomCSS"].Value</summary>
+      @CssEditor()
+    </details>
+  }
+  <details class="pg-design__group" data-np-theme-revisions data-site-style-panel="history" hidden="@Hidden("history")" open="@InSiteEditor">
+    <summary>@T["ThemeDesign.StyleHistory"].Value</summary>
+    <div class="pg-design__fields">
+      @if (Model.Timeline is not { Revisions.Count: > 0 } timeline)
+      {
+        <p class="pg-design__note">@T["ThemeDesign.NoStyleHistory"].Value</p>
+      }
+      else
+      {
+        <p class="pg-design__note">@T["ThemeDesign.HistoryDescription"].Value</p>
+        var saved = timeline.Revisions.Where(static revision => revision.Version >= 0).ToArray();
+        var pages = Math.Max(1, (saved.Length + RevisionsPerPage - 1) / RevisionsPerPage);
+        var revisions = InSiteEditor ? saved.Append(new ThemeStyleRevision(ThemeSettingsService.DefaultStyleRevision, default, null, null, null)).ToArray()
+            : timeline.Revisions;
+        <div class="pg-design__revisions" role="listbox" aria-label="@T["ThemeDesign.StyleHistory"].Value"
+             data-np-theme-revision-pages="@(InSiteEditor ? pages : null)">
+          @if (InSiteEditor)
+          {
+            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="false" tabindex="-1"
+                    data-np-theme-revision-draft hidden>
+              <span>@T["ThemeDesign.UnsavedChanges"].Value</span>
+              <span class="pg-design__revision-active" data-np-theme-revision-active hidden>@T["ThemeDesign.BlockActive"].Value</span>
+            </button>
+          }
+          @for (var index = 0; index < revisions.Count; index++)
+          {
+            var revision = revisions[index];
+            var isDefault = revision.Version == ThemeSettingsService.DefaultStyleRevision;
+            var page = isDefault ? pages - 1 : index / RevisionsPerPage;
+            var matches = InSiteEditor && MatchesStored(revision);
+            var previous = index + 1 < revisions.Count ? revisions[index + 1] : null;
+            var changes = InSiteEditor && !isDefault ? RevisionChanges(revision, previous).ToArray() : [];
+            <button type="button" class="np-btn pg-design__revision" role="option" aria-selected="@(matches && index == 0 ? "true" : "false")"
+                    tabindex="@(index == 0 ? 0 : -1)" hidden="@(InSiteEditor && page > 0)"
+                    data-np-theme-revision="@revision.Version.ToString(CultureInfo.InvariantCulture)"
+                    data-np-theme-revision-page="@(InSiteEditor ? page : null)"
+                    data-variation="@revision.Variation" data-styles="@(revision.Styles?.GetRawText() ?? "{}")">
+              <span class="pg-design__revision-meta">
+              @if (InSiteEditor && isDefault)
+              {
+                <span>@T["ThemeDesign.DefaultStyles"].Value</span><span>@Model.Theme.Name</span>
+              }
+              else
+              {
+                <time datetime="@revision.SavedAt.ToString("O", CultureInfo.InvariantCulture)">@revision.SavedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+                @if (!string.IsNullOrWhiteSpace(revision.Author))
+                {
+                  <span>@revision.Author</span>
+                }
+              }
+              </span>
+              @if (InSiteEditor)
+              {
+                <span class="pg-design__revision-active" data-np-theme-revision-active hidden="@(!matches || index != 0)">@T["ThemeDesign.BlockActive"].Value</span>
+                @if (changes.Length > 0)
+                {
+                  <span class="pg-design__revision-summary" data-np-theme-revision-summary hidden="@(!matches || index != 0)">@string.Join(", ", changes)</span>
+                }
+              }
+            </button>
+          }
+        </div>
+        @if (InSiteEditor && pages > 1)
+        {
+          <nav class="pg-design__revision-pages" aria-label="@T["ThemeDesign.StyleHistory"].Value">
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="first" aria-label="@T["PatternExplorer.FirstPage"].Value" disabled>«</NpButton>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="previous" aria-label="@T["Querypagination.PreviousPage"].Value" disabled>‹</NpButton>
+            <span aria-live="polite">
+              @for (var page = 0; page < pages; page++)
+              {
+                <span data-np-theme-revision-status="@(page)" hidden="@(page > 0)">@T["NpText.PageOf", page + 1, pages].Value</span>
+              }
+            </span>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="next" aria-label="@T["Querypagination.NextPage"].Value">›</NpButton>
+            <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-nav="last" aria-label="@T["NpText.LastPage"].Value">»</NpButton>
+          </nav>
+        }
+        <div class="pg-design__history" data-np-theme-revision-actions hidden>
+          <NpButton Type="button" Size="NpSize.Sm" data-np-theme-revision-cancel>@T["Common.Cancel"].Value</NpButton>
+          <NpButton Type="button" Size="NpSize.Sm" Variant="NpVariant.Primary" data-np-theme-revision-apply>@T["ThemeDesign.ApplyToDraft"].Value</NpButton>
+        </div>
+      }
+    </div>
+  </details>
+</div>;
+
+    private bool MatchesStored(ThemeStyleRevision revision) =>
+        (revision.Variation ?? "") == (Model.Stored.Variation ?? "") && EqualStyle(revision.Styles, Model.Stored.Styles);
+
+    private IEnumerable<string> RevisionChanges(ThemeStyleRevision revision, ThemeStyleRevision? previous)
+    {
+        if ((revision.Variation ?? "") != (previous?.Variation ?? ""))
+            yield return T["ThemeSettingsPage.StyleVariations"].Value;
+        var groups = new (string Section, string Settings, string Styles)[]
+        {
+            ("colors", "color", "color"), ("typography", "typography", "typography"),
+            ("layout", "layout", "spacing"), ("background", "background", "background"),
+            ("shadows", "shadow", "shadow"), ("blocks", "blocks", "blocks"),
+        };
+        foreach (var (section, settings, styles) in groups)
+        {
+            if (Changed("settings", settings) || Changed("styles", styles) ||
+                (settings is "color" or "typography" && Changed("presetVariations", settings)))
+                yield return StyleTitle(section);
+        }
+        if (Changed("styles", "elements"))
+            yield return T["ThemeDesign.RevisionElements"].Value;
+        if (Changed("styles", "css"))
+            yield return T["ThemeSettingsPage.CustomCSS"].Value;
+
+        bool Changed(string group, string property) =>
+            !EqualStyle(StyleProperty(revision.Styles, group, property), StyleProperty(previous?.Styles, group, property));
+    }
+
+    private static JsonElement? StyleProperty(JsonElement? root, string group, string property) =>
+        root is { ValueKind: JsonValueKind.Object } item && item.TryGetProperty(group, out var section) &&
+        section.ValueKind == JsonValueKind.Object && section.TryGetProperty(property, out var value) ? value : null;
+
+    private static bool EqualStyle(JsonElement? a, JsonElement? b) =>
+        EmptyStyle(a) && EmptyStyle(b) || a is { } first && b is { } second && JsonElement.DeepEquals(first, second);
+
+    private static bool EmptyStyle(JsonElement? value) => value is null or { ValueKind: JsonValueKind.Null } ||
+        value is { ValueKind: JsonValueKind.Object } item && !item.EnumerateObject().Any();
+
+    private static string TokenKind(ThemeTokenGroup group) => group.Tokens[0].Name.Split('.')[1];
+
+    private RenderFragment TokenGroups(string kind) => @<div>
+      @foreach (var group in Model.Tokens.Where(group => TokenKind(group) == kind))
+      {
+        @TokenGroup(group, null)
+      }
+    </div>;
+
+    private RenderFragment TokenGroup(ThemeTokenGroup group, string? panel) => @<details
+              class="pg-design__group" open="@(InSiteEditor || group.Tokens.Any(static token => token.Color))" hidden="@(panel is not null && Hidden(panel))"
+              data-site-style-panel="@panel"
+              data-np-theme-token-group="@TokenKind(group)">
+      <summary>@T[group.Label].Value</summary>
+      <div class="pg-design__fields">
+        @foreach (var token in group.Tokens)
+        {
+          var id = "np-design-" + token.Name;
+          <div class="pg-design__field">
+            <label for="@id">@T[token.Label].Value</label>
+            @if (token.Color)
+            {
+              var value = Submitted(token.Name, token.Value);
+              <div class="pg-design__color">
+                <input id="@id" class="np-input pg-ts__color" type="color" value="@(value.Length == 0 ? token.ThemeValue : value)"
+                       data-default="@token.ThemeValue" data-np-theme-color="@("--np-color-" + token.Name["token.color.".Length..])" />
+                <input type="hidden" name="@token.Name" value="@value" data-np-theme-color-value />
+                <NpButton Type="button" Size="NpSize.Sm" data-np-theme-token-reset aria-label="@T["ThemeDesign.ResetToken", T[token.Label].Value].Value">@T["Common.Reset"].Value</NpButton>
+              </div>
+            }
+            else
+            {
+              <input id="@id" class="np-input np-mono" type="text" name="@token.Name" value="@Submitted(token.Name, token.Value)" placeholder="@token.ThemeValue" />
+            }
+          </div>
+        }
+      </div>
+    </details>;
+
+    private string Submitted(string name, string? fallback) =>
+        RejectedForm is not null && RejectedForm.TryGetValue(name, out var value) ? value.ToString() : fallback ?? "";
+
+    private string? RejectedPatches() => RejectedForm is null ? null : JsonSerializer.Serialize(
+        new Dictionary<string, string>
+        {
+            [ThemeSettingsService.BlockPatchField] = Submitted(ThemeSettingsService.BlockPatchField, null),
+            [ThemeSettingsService.BackgroundPatchField] = Submitted(ThemeSettingsService.BackgroundPatchField, null),
+            [ThemeSettingsService.ShadowPresetsField] = Submitted(ThemeSettingsService.ShadowPresetsField, null),
+            [ThemeSettingsService.ElementColorPatchField] = Submitted(ThemeSettingsService.ElementColorPatchField, null),
+            [ThemeSettingsService.PalettePatchField] = Submitted(ThemeSettingsService.PalettePatchField, null),
+            [ThemeSettingsService.FontPatchField] = Submitted(ThemeSettingsService.FontPatchField, null),
+            [ThemeSettingsService.TypographyPatchField] = Submitted(ThemeSettingsService.TypographyPatchField, null),
+            [ThemeSettingsService.FontSizePresetsField] = Submitted(ThemeSettingsService.FontSizePresetsField, null),
+            [ThemeSettingsService.LayoutPatchField] = Submitted(ThemeSettingsService.LayoutPatchField, null),
+            [ThemeSettingsService.ResetStyleField] = Submitted(ThemeSettingsService.ResetStyleField, null),
+            [ThemeSettingsService.StylePresetPatchField] = Submitted(ThemeSettingsService.StylePresetPatchField, null),
+        }, ThemeDesignDraftJsonContext.Default.BackgroundPatch);
+}

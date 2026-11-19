@@ -1,0 +1,27 @@
+@inject IStringLocalizer T
+
+<section class="pg-site-editor__page-preview" data-site-page-preview aria-label="@T["ThemeDesign.SitePreview"].Value">
+  <div class="pg-site-editor__page-canvas" data-site-page-canvas style="@CanvasStyle">
+    <template data-site-page-preview-template="@(PreviewUrl ?? "")">
+      <iframe title="@T["ThemeDesign.SitePreview"].Value" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+    </template>
+    @if (PreviewUrl is null)
+    {
+      <p class="pg-site-editor__canvas-empty">@(EmptyMessage ?? T["TemplateWorkspace.NoSample"].Value)</p>
+    }
+    @if (EditUrl is { } edit)
+    {
+      <a class="pg-site-editor__edit-preview" href="@edit" aria-label="@(EditLabel ?? T["Common.Edit"].Value)" data-site-page-canvas-edit data-enhance-nav="false"></a>
+    }
+    <button type="button" class="pg-site-editor__page-resize" data-site-page-resize role="separator"
+            aria-label="@T["Canvas.DragToResize"].Value" aria-orientation="vertical" hidden></button>
+  </div>
+</section>
+
+@code {
+    [Parameter] public string? PreviewUrl { get; set; }
+    [Parameter] public string? EditUrl { get; set; }
+    [Parameter] public string? EditLabel { get; set; }
+    [Parameter] public string? EmptyMessage { get; set; }
+    [Parameter] public string? CanvasStyle { get; set; }
+}

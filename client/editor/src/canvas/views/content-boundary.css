@@ -1,0 +1,46 @@
+.npe-content-boundary {
+  position: relative;
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+}
+.npe-content-boundary::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: 3px dashed var(--npa-wp-border-strong);
+  content: "";
+}
+.npe-content-boundary__label {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--npa-wp-r-sm);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text-muted);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.npe-content-boundary[data-block="core/more"] .npe-content-boundary__label {
+  padding: 10px 36px;
+}
+.npe-content-boundary__label input {
+  min-width: 1ch;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  text-transform: inherit;
+}
+.npe-content-boundary__label input::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}

@@ -10,31 +10,53 @@
 @inject IRoleDirectory RoleDir
 @inject NetPress.Routing.IPermalinkRouter Permalinks
 @inject NavigationManager Navigation
-<PageTitle>@T["用户"] · @Admin.Site.Name</PageTitle>
+@inject NetPress.Media.IMediaLibrary Media
+<PageTitle>@T["PatternsPanel.User"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["用户"]" />
+  <NpPageHeader Title="@T["PatternsPanel.User"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
-  return;
-}
-@if (_users is null)
-{
   return;
 }
 @if (_deleting.Count > 0)
 {
   @* 删除确认页（users.php?action=delete）：一句话、被删的人（当前用户不会被删除）、内容归属、「确认删除」 *@
-  <NpPageHeader Title="@T["删除用户"]" />
+  <NpPageHeader Title="@T["UserEdit.DeleteUsers"].Value" />
+  @if (_browseCandidates)
+  {
+    @* 独立 GET 表单不携带 POST 防伪字段；搜索只重置候选页，不改变原用户列表。 *@
+    <form method="get" action="@_base.Path" class="pg-users-delete__search">
+      @foreach (var hidden in _base.Hidden())
+      {
+        <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
+      }
+      @foreach (var key in new[] { "q", "page", "pageSize" })
+      {
+        @if (_base.Text(key) is { } value)
+        {
+          <input type="hidden" name="@key" value="@value" />
+        }
+      }
+      <input type="hidden" name="delete" value="@_deleteIds" />
+      <label for="np-recipient-search">@T["UserList.SearchRecipients"].Value</label>
+      <input type="search" class="np-input" id="np-recipient-search" name="recipientSearch" value="@_recipientSearch" />
+      <NpButton Type="submit">@T["UserList.SearchUsers"].Value</NpButton>
+      @if (_recipientSearch is not null)
+      {
+        <a href="@RecipientClearUrl">@T["UserList.ClearRecipientSearch"].Value</a>
+      }
+    </form>
+  }
   <form method="post" action="@Endpoints.UserActionEndpoints.UsersPath" class="pg-users-delete">
     <AntiforgeryToken />
     <input type="hidden" name="action" value="delete" />
     <input type="hidden" name="confirm" value="1" />
     <input type="hidden" name="returnUrl" value="@_base.ToString()" />
-    <p>@(_deleting.Count + (_selfInDelete ? 1 : 0) == 1 ? T["您已指定删除此用户："] : T["您已指定删除下列用户："])</p>
+    <p>@(_deleting.Count + (_selfInDelete ? 1 : 0) == 1 ? T["UserList.YouHaveSpecifiedThisUserForDeletion"].Value : T["UserList.YouHaveSpecifiedTheseUsersForDeletion"].Value)</p>
     <ul class="pg-users-delete__list">
       @if (_selfInDelete)
       {
-        <li>@T["ID #{0}：{1}", Str(Admin.UserId ?? 0), _selfName] <strong>@T["当前用户不会被删除。"]</strong></li>
+        <li>@T["UserList.ID", Str(Admin.UserId ?? 0), _selfName].Value <strong>@T["UserList.TheCurrentUserWillNotBeDeleted"].Value</strong></li>
       }
       @foreach (var target in _deleting)
       {
@@ -42,33 +64,49 @@
       }
     </ul>
     <fieldset class="pg-users-delete__reassign">
-      <legend>@(_deleting.Count == 1 ? T["该用户拥有的内容要如何处理？"] : T["这些用户拥有的内容要如何处理？"])</legend>
-      <label for="np-user-reassign">@T["将所有内容归属给："]</label>
+      <legend>@(_deleting.Count == 1 ? T["UserList.WhatShouldBeDoneWithTheContentOwnedByThis"].Value : T["UserList.WhatShouldBeDoneWithTheContentOwnedByThese"].Value)</legend>
+      <label for="np-user-reassign">@T["UserList.AttributeAllContentTo"].Value</label>
       <select class="np-select" id="np-user-reassign" name="reassignTo" required>
+        <option value="" selected>@T["UserList.SelectUser"].Value</option>
         @foreach (var option in _candidates)
         {
           <option value="@option.Value">@option.Label</option>
         }
       </select>
+      @if (_candidates.Count == 0)
+      {
+        <p role="status">@T["UserList.NoUsersFound"].Value</p>
+      }
     </fieldset>
     <p class="pg-users-delete__submit">
-      <NpButton Type="submit" Variant="NpVariant.Primary">@T["确认删除"]</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" Disabled="@(_candidates.Count == 0)">@T["RolesPage.ConfirmDeletion"].Value</NpButton>
+      <NpButton Href="@_base.ToString()">@T["Common.Cancel"].Value</NpButton>
     </p>
   </form>
+  @if (_browseCandidates && _candidatePage is { } recipients)
+  {
+    @* 翻页不属于删除 POST，页码框回车不会触发确认删除。 *@
+    <NpPagination Id="np-recipient-pager" Page="@recipients.Page" PageCount="@recipients.TotalPages" Total="@recipients.Total" PageSize="@recipients.PageSize" UrlFor="@RecipientPageUrl" />
+  }
   return;
 }
-<NpPageHeader Title="@T["用户"]">
+@if (_users is null)
+{
+  return;
+}
+<NpPageHeader Title="@T["PatternsPanel.User"].Value">
   <Actions>
     @if (_canCreate)
     {
-      <NpButton Href="/admin/users/new" Size="NpSize.Sm">@T["添加用户"]</NpButton>
+      <NpButton Href="/admin/users/new" Size="NpSize.Sm">@T["UserEdit.AddUser"].Value</NpButton>
     }
     @if (_base.Search is { } search)
     {
-      <span class="pg-users__subtitle">@T["搜索结果："]<strong>@search</strong></span>
+      <span class="pg-users__subtitle">@T["CommentList.SearchResults"].Value<strong>@search</strong></span>
     }
   </Actions>
 </NpPageHeader>
+<SavedListViews List="users" />
 
 @* 批量操作与「更改」共用的 POST 表单：下拉、按钮与勾选框用 form="np-users-actions" 挂上来 *@
 <form method="post" action="@Endpoints.UserActionEndpoints.UsersPath" id="np-users-actions" class="np-sr">
@@ -77,29 +115,29 @@
 </form>
 
 <form method="get" action="@_base.Path" id="np-filters">
-  <section class="np-dataview" aria-label="@T["用户列表"]">
+  <section class="np-dataview pg-users" aria-label="@T["UserList.UsersList"].Value">
     @foreach (var hidden in _base.Hidden())
     {
       <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
     }
     <div class="np-list-head">
-      <NpViews Label="@T["按角色筛选"]" Items="@Views" />
-      <NpSearchBox Button="@T["搜索用户"]" Value="@_base.Search" />
+      <NpViews Label="@T["UserList.FilterByRole"].Value" Items="@Views" />
+      <NpSearchBox Button="@T["UserList.SearchUsers"].Value" Value="@_base.Search" />
     </div>
 
-    <NpToolbar>
+    <NpToolbar class="pg-users__toolbar-top">
       <Bulk>@BulkControls("top")</Bulk>
       <End>
         <NpPagination Id="np-pager-top" Page="@_users.Page" PageCount="@_users.TotalPages" Total="@_users.Total" PageSize="@_users.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
-    <NpTable Caption="@T["用户列表"]" class="np-table--fixed pg-users__table">
+    <NpTable Caption="@T["UserList.UsersList"].Value" class="np-table--fixed pg-list__table pg-users__table">
       <Header>@HeaderRow("np-check-all-top")</Header>
       <ChildContent>
         @if (_users.Items.Count == 0)
         {
-          <NpTableEmpty Columns="@(HasBulk ? 5 : 4)" Title="@T["未找到用户。"]" />
+          <NpTableEmpty Columns="@(HasBulk ? 5 : 4)" Title="@T["UserList.NoUsersFound"].Value" />
         }
         @foreach (var user in _users.Items)
         {
@@ -108,11 +146,10 @@
           <tr>
             @if (HasBulk)
             {
-              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Str(user.Id)" form="np-users-actions" aria-label="@(T["选择{0}", user.UserName])" /></th>
+              <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@Str(user.Id)" form="np-users-actions" aria-label="@(T["BlockTools.Select", user.UserName].Value)" /></th>
             }
-            <td class="pg-users__col-username">
-              @* 头像媒体还没接：一律是灰底剪影（NpAvatar 在没有图片时整块 aria-hidden） *@
-              <NpAvatar Name="@user.DisplayName" class="np-avatar--square pg-users__avatar" />
+            <td class="pg-list__col-title pg-users__col-username" data-np-col-primary>
+              <NpAvatar Name="" Src="@AvatarUrl(user)" class="np-avatar--square pg-users__avatar" />
               <strong>
                 @if (_canEdit)
                 {
@@ -124,27 +161,28 @@
                 }
                 @if (user.IsLockedOut)
                 {
-                  <span class="np-cell-state"> @T["— 已锁定"]</span>
+                  <span class="np-cell-state"> @T["UserList.Locked"].Value</span>
                 }
               </strong>
               <div class="np-row-actions">
                 @if (_canEdit)
                 {
-                  <span><a href="@editUrl">@T["编辑"]</a></span>
+                  <span><a href="@editUrl">@T["Common.Edit"].Value</a></span>
                 }
                 @if (_canDelete && !isSelf)
                 {
-                  <span><a class="is-danger" href="@_base.With("delete", Str(user.Id), resetPage: false)">@T["删除"]</a></span>
+                  <span><a class="is-danger" href="@_base.With("delete", Str(user.Id), resetPage: false)">@T["Common.Delete"].Value</a></span>
                 }
-                <span><a href="@Permalinks.AuthorArchiveFor(user.Slug)" aria-label="@(T["阅读 {0} 的文章", user.DisplayName])" data-enhance-nav="false">@T["查看"]</a></span>
+                <span><a href="@Permalinks.AuthorArchiveFor(user.Slug)" aria-label="@(T["UserList.ReadPostsBy", user.DisplayName].Value)" data-enhance-nav="false">@T["PreviewDropdown.View"].Value</a></span>
               </div>
+              <button type="button" class="pg-list__row-toggle" data-np-row-toggle aria-expanded="false" aria-label="@T["ContentRowView.ShowOrHideDetailsFor", user.UserName].Value"><NpIcon Name="caret-down" Size="20" Filled /></button>
             </td>
-            <td>@user.DisplayName</td>
-            <td><a href="@("mailto:" + user.Email)">@user.Email</a></td>
-            <td class="pg-users__col-role">
+            <td data-np-col="display-name" data-np-column-label="@T["CreatePatternDialog.DisplayName"].Value">@user.DisplayName</td>
+            <td data-np-col="email" data-np-column-label="@T["AuditWriter.Email"].Value"><a href="@("mailto:" + user.Email)">@user.Email</a></td>
+            <td class="pg-users__col-role" data-np-col="role" data-np-column-label="@T["AccountPage.Role"].Value">
               @if (user.Roles.Count == 0)
               {
-                <text>@T["无此站点的角色"]</text>
+                <text>@T["AccountPage.NoRoleForThisSite"].Value</text>
               }
               else
               {
@@ -171,6 +209,11 @@
     private UserPage? _users;
     private IReadOnlyList<Role> _roles = [];
     private IReadOnlyList<NpOption> _candidates = [];
+    private UserPage? _candidatePage;
+    private bool _browseCandidates;
+    private string _deleteIds = "";
+    private string? _recipientSearch;
+    private IReadOnlyDictionary<long, NetPress.Media.MediaItem> _avatars = new Dictionary<long, NetPress.Media.MediaItem>();
     private IReadOnlyList<NpViewLink> _views = [];
     private List<User> _deleting = [];
     private bool _selfInDelete;
@@ -196,30 +239,12 @@
 
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         // 删除确认页的开关只在地址里，不该跟着筛选、翻页与提交后的回跳一起带走
-        _base = ListQuery.Parse(query.Without(["delete"]));
-        _role = _base.Text("role");
-        _canCreate = await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
-        _canEdit = await Admin.HasAsync(NetPress.Users.Capabilities.UsersEdit, cancellationToken);
-        _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
-        _canPromote = await Admin.HasAsync(NetPress.Users.Capabilities.UsersPromote, cancellationToken);
-        _roles = await RoleDir.AllAsync(cancellationToken);
-        _users = await UserDir.QueryAsync(
-            new UserQuery { Search = _base.Search, Role = _role, Order = UserOrder.UserName }.Paged(_base.Page, _base.PageSize),
-            cancellationToken);
-
-        // 视图链接：全部 + 有人的角色（同 WordPress：没人的角色不列），计数不受搜索影响
-        var all = await UserDir.QueryAsync(new UserQuery().Paged(1, 1), cancellationToken);
-        var views = new List<NpViewLink> { new(T["全部"], _base.Without(["role", "q"]), all.Total, _role is null) };
-        foreach (var role in _roles)
+        _base = query;
+        foreach (var key in new[] { "delete", "recipientSearch", "recipientPage" })
         {
-            var count = (await UserDir.QueryAsync(new UserQuery { Role = role.Name }.Paged(1, 1), cancellationToken)).Total;
-            if (count > 0 || role.Name == _role)
-            {
-                views.Add(new NpViewLink(RoleLabel(role.Name), ListQuery.Parse(_base.Without(["q"])).With("role", role.Name), count, role.Name == _role));
-            }
+            _base = ListQuery.Parse(_base.With(key, null, resetPage: false));
         }
-
-        _views = views;
+        _canDelete = await Admin.HasAsync(NetPress.Users.Capabilities.UsersDelete, cancellationToken);
 
         // ?delete=1,2：批量「删除」与行操作「删除」都到这里确认（照 users.php?action=delete&users[]=…）
         if (_canDelete && query.Text("delete") is { } wanted)
@@ -229,6 +254,7 @@
                 .Where(static id => id > 0)
                 .Distinct()
                 .ToList();
+            _deleteIds = string.Join(',', ids.Select(Str));
             _selfInDelete = Admin.UserId is { } self && ids.Contains(self);
             if (_selfInDelete && await UserDir.GetAsync(Admin.UserId!.Value, cancellationToken) is { } me)
             {
@@ -240,10 +266,59 @@
             _deleting = [.. others.Where(found.ContainsKey).Select(id => found[id])];
             if (_deleting.Count > 0)
             {
-                // 接收内容的候选：前 100 位其他用户（用户选择器是缺口，35 §D）
-                var page = await UserDir.QueryAsync(new UserQuery { Order = UserOrder.UserName }.Paged(1, 100), cancellationToken);
-                _candidates = [.. page.Items.Where(u => !others.Contains(u.Id)).Select(u => new NpOption(Str(u.Id), T["{0}（{1}）", u.UserName, u.DisplayName]))];
+                // 先排除实际删除集合再统计分页；批量中的当前登录人仍可接收内容。
+                var candidateQuery = new UserQuery { ExcludeIds = [.. _deleting.Select(u => u.Id)], Order = UserOrder.UserName };
+                var page = await UserDir.QueryAsync(candidateQuery.Paged(1, 100), cancellationToken);
+                _browseCandidates = page.Total > 100;
+                if (_browseCandidates)
+                {
+                    _recipientSearch = query.Text("recipientSearch");
+                    var requestedPage = Math.Clamp(query.Number("recipientPage") ?? 1, 1, Math.Max(1, page.TotalPages));
+                    candidateQuery = candidateQuery with { Search = _recipientSearch };
+                    if (_recipientSearch is not null || requestedPage != 1)
+                    {
+                        page = await UserDir.QueryAsync(candidateQuery.Paged(requestedPage, 100), cancellationToken);
+                        var lastPage = Math.Max(1, page.TotalPages);
+                        if (requestedPage > lastPage)
+                        {
+                            page = await UserDir.QueryAsync(candidateQuery.Paged(lastPage, 100), cancellationToken);
+                        }
+                    }
+                }
+
+                _candidatePage = page;
+                _candidates = [.. page.Items.Select(u => new NpOption(Str(u.Id), u.DisplayName + " (" + u.UserName + ")"))];
+                return;
             }
+        }
+
+        _role = _base.Text("role");
+        _canCreate = await Admin.HasAsync(NetPress.Users.Capabilities.UsersCreate, cancellationToken);
+        _canEdit = await Admin.HasAsync(NetPress.Users.Capabilities.UsersEdit, cancellationToken);
+        _canPromote = await Admin.HasAsync(NetPress.Users.Capabilities.UsersPromote, cancellationToken);
+        _roles = await RoleDir.AllAsync(cancellationToken);
+        _users = await UserDir.QueryAsync(
+            new UserQuery { Search = _base.Search, Role = _role, Order = UserOrder.UserName }.Paged(_base.Page, _base.PageSize),
+            cancellationToken);
+
+        // 视图链接：全部 + 有人的角色（同 WordPress：没人的角色不列），计数不受搜索影响
+        var all = await UserDir.QueryAsync(new UserQuery().Paged(1, 1), cancellationToken);
+        var views = new List<NpViewLink> { new(T["PatternsPanel.All"].Value, _base.Without(["role", "q"]), all.Total, _role is null) };
+        foreach (var role in _roles)
+        {
+            var count = (await UserDir.QueryAsync(new UserQuery { Role = role.Name }.Paged(1, 1), cancellationToken)).Total;
+            if (count > 0 || role.Name == _role)
+            {
+                views.Add(new NpViewLink(RoleLabel(role.Name), ListQuery.Parse(_base.Without(["q"])).With("role", role.Name), count, role.Name == _role));
+            }
+        }
+
+        _views = views;
+
+        var avatarIds = _users.Items.Where(u => u.AvatarMediaId is not null).Select(u => u.AvatarMediaId!.Value).Distinct().ToList();
+        if (avatarIds.Count > 0)
+        {
+            _avatars = await Media.ForIdsAsync(avatarIds, cancellationToken);
         }
     }
 
@@ -251,8 +326,16 @@
 
     private string PageUrl(int page) => _base.With("page", Str(page), resetPage: false);
 
+    private string RecipientClearUrl => _base.With("delete", _deleteIds, resetPage: false);
+
+    private string RecipientPageUrl(int page) => ListQuery.Parse(ListQuery.Parse(RecipientClearUrl)
+        .With("recipientSearch", _recipientSearch, resetPage: false)).With("recipientPage", Str(page), resetPage: false);
+
+    private string? AvatarUrl(User user) => user.AvatarMediaId is { } id && _avatars.TryGetValue(id, out var item) && item.IsImage
+        ? Media.UrlFor(item, NetPress.Media.ImageSizes.Thumbnail) : null;
+
     private string RoleLabel(string name) =>
-        _roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? T[label] : name;
+        _roles.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal))?.Label is { Length: > 0 } label ? T[label].Value : name;
 
     /// <summary>
     /// tablenav 左边：批量操作（删除）+「应用」、「将角色变更为…」+「更改」（照 users.php）。上面那组是真正提交的（name），
@@ -268,27 +351,27 @@
         var top = where == "top";
         if (_canDelete)
         {
-          <label class="np-sr" for="@(top ? "np-bulk-action" : "np-bulk-action-bottom")">@T["选择批量操作"]</label>
+          <label class="np-sr" for="@(top ? "np-bulk-action" : "np-bulk-action-bottom")">@T["CommentList.SelectBulkAction"].Value</label>
           <select class="np-select" id="@(top ? "np-bulk-action" : "np-bulk-action-bottom")" name="@(top ? "action" : null)" form="@(top ? "np-users-actions" : null)" data-np-bulk-mirror="@(top ? null : "np-bulk-action")">
-            <option value="">@T["批量操作"]</option>
-            <option value="delete">@T["删除"]</option>
+            <option value="">@T["CommentList.BulkActions"].Value</option>
+            <option value="delete">@T["Common.Delete"].Value</option>
           </select>
-          <button type="submit" class="np-btn" form="np-users-actions" data-np-bulk-apply="np-bulk-action">@T["应用"]</button>
+          <button type="submit" class="np-btn" form="np-users-actions" data-np-bulk-apply="np-bulk-action">@T["Linktoolbar.Apply"].Value</button>
         }
 
         if (_canPromote)
         {
           <span class="pg-users__role-change">
-            <label class="np-sr" for="@(top ? "np-new-role" : "np-new-role-bottom")">@T["将角色变更为…"]</label>
+            <label class="np-sr" for="@(top ? "np-new-role" : "np-new-role-bottom")">@T["UserList.ChangeRoleTo"].Value</label>
             <select class="np-select" id="@(top ? "np-new-role" : "np-new-role-bottom")" name="@(top ? "newRole" : null)" form="@(top ? "np-users-actions" : null)" data-np-bulk-mirror="@(top ? null : "np-new-role")">
-              <option value="">@T["将角色变更为…"]</option>
+              <option value="">@T["UserList.ChangeRoleTo"].Value</option>
               @foreach (var role in _roles)
               {
                 <option value="@role.Name">@RoleLabel(role.Name)</option>
               }
-              <option value="none">@T["—这个站点没有任何用户角色—"]</option>
+              <option value="none">@T["UserList.ThisSiteHasNoUserRoles"].Value</option>
             </select>
-            <button type="submit" class="np-btn" form="np-users-actions" name="changeit" value="1" data-np-bulk-apply="np-new-role">@T["更改"]</button>
+            <button type="submit" class="np-btn" form="np-users-actions" name="changeit" value="1" data-np-bulk-apply="np-new-role">@T["UserList.Change"].Value</button>
           </span>
         }
     };
@@ -299,12 +382,12 @@
         <tr>
           @if (HasBulk)
           {
-            <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-users-actions" /></td>
+            <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-users-actions" /></td>
           }
-          <NpSortHeader Label="@T["用户名"]" Url="@_base.With("order", null)" Sorted="asc" class="pg-users__col-username" />
-          <th scope="col">@T["显示名称"]</th>
-          <th scope="col">@T["邮箱"]</th>
-          <th scope="col" class="pg-users__col-role">@T["角色"]</th>
+          <NpSortHeader Label="@T["AccountPage.Username"].Value" Url="@_base.With("order", null)" Sorted="asc" class="pg-list__col-title pg-users__col-username" />
+          <th scope="col" data-np-col="display-name">@T["CreatePatternDialog.DisplayName"].Value</th>
+          <th scope="col" data-np-col="email">@T["AuditWriter.Email"].Value</th>
+          <th scope="col" class="pg-users__col-role" data-np-col="role">@T["AccountPage.Role"].Value</th>
         </tr>
     };
 }

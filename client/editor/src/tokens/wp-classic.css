@@ -1,0 +1,11 @@
+/* WordPress TinyMCE 格式菜单的选中底色与快捷键文字。 */
+.npc-format-menu {
+  --npc-menu-active: #2271b1;
+  --npc-shortcut: #aaa;
+}
+.npc-link-toolbar {
+  --npc-link-action: #3582c4;
+  --npc-link-border: #a7aaad;
+  --npa-classic-link-shadow: 0 1px 3px rgba(0, 0, 0, .15);
+}
+.npc-link-caret { --npc-caret-color: #b7e1ff; }

@@ -1,0 +1,14 @@
+/* 编辑态只通过局部装饰控制可见性，不加载访客交互脚本。 */
+.npe-finite[data-npe-expanded="false"] > :not(summary, .wp-block-accordion-heading) { display: none; }
+.npe-finite [data-npe-active="false"] { display: none; }
+.wp-block-tab-list.npe-finite { display: flex; gap: var(--np-finite-global-gap, 0.5em); flex-wrap: wrap; }
+.wp-block-tab-list__tab { padding: 0.5em 1em; border: 1px solid currentcolor; cursor: text; }
+.wp-block-tab-list__tab[aria-selected="true"] { border-bottom-width: 3px; }
+.wp-block-accordion-heading.npe-finite { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }
+.wp-block-accordion-heading__toggle-title { flex: 1; }
+.wp-block-accordion-heading__toggle-icon { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.wp-block-accordion-heading[data-icon-position="left"] .wp-block-accordion-heading__toggle-icon { order: -1; }
+[data-npe-expanded="true"] > .wp-block-accordion-heading .wp-block-accordion-heading__toggle-icon { transform: rotate(45deg); }
+.npe-finite > summary { cursor: text; }
+
+.wp-block-accordion-heading[data-show-icon="false"] .wp-block-accordion-heading__toggle-icon { display: none; }

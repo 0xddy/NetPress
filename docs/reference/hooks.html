@@ -15,8 +15,8 @@
 <h1>钩子参考</h1>
 <p class="lead">SDK 与内置模块声明的全部钩子：名字、种类、值 / 参数 / 结果类型、说明（来自 XML 注释）与 WordPress 的对应。由 <code>netpress docs reference</code> 从代码生成，诊断页「信息 → 钩子目录」与 <code>GET /api/v1/admin/diagnostics/hook-catalog</code> 读的是同一份目录（站点上还会多出已启用插件声明的钩子）。</p>
 
-<p>按名字的第一段分组，共 67 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
-<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#block-binding">block-binding</a>（1） · <a href="#blocks">blocks</a>（4） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（5） · <a href="#query">query</a>（2） · <a href="#render">render</a>（5） · <a href="#request">request</a>（5） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#template">template</a>（2） · <a href="#term">term</a>（3） · <a href="#user">user</a>（6）</p>
+<p>按名字的第一段分组，共 76 个。种类：<strong>事件</strong>（<code>Hooks.On</code> / <code>DoAsync</code>，相当于 <code>add_action</code>）、<strong>过滤</strong>与<strong>异步过滤</strong>（<code>Hooks.Filter</code> / <code>FilterAsync</code>，相当于 <code>add_filter</code>）、<strong>接管</strong>（<code>Hooks.Takeover</code>：第一个给出结果的处理器赢，后面的不再调用）。带键的钩子用 <code>.For(key)</code> 取槽位（如 <code>ContentHooks.Saved.For("post")</code>），不带键的订阅收到全部。机器可读的同一份在 <a href="hooks.json">hooks.json</a>。</p>
+<p><a href="#admin">admin</a>（3） · <a href="#api">api</a>（1） · <a href="#assets">assets</a>（1） · <a href="#auth">auth</a>（2） · <a href="#block-binding">block-binding</a>（1） · <a href="#blocks">blocks</a>（5） · <a href="#comment">comment</a>（6） · <a href="#content">content</a>（11） · <a href="#content-editor">content-editor</a>（1） · <a href="#feed">feed</a>（2） · <a href="#localization">localization</a>（1） · <a href="#mail">mail</a>（3） · <a href="#media">media</a>（5） · <a href="#query">query</a>（2） · <a href="#render">render</a>（6） · <a href="#request">request</a>（7） · <a href="#settings">settings</a>（1） · <a href="#shell">shell</a>（5） · <a href="#sitemap">sitemap</a>（1） · <a href="#template">template</a>（2） · <a href="#term">term</a>（4） · <a href="#user">user</a>（6）</p>
 
 <h2 id="admin">admin</h2>
 <div class="tbl-wrap"><table>
@@ -55,9 +55,10 @@
 <div class="tbl-wrap"><table>
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
   <tr id="blocks.attributes"><td><code>blocks.attributes</code><br><code>BlockHooks.Attributes</code><br>带键</td><td>异步过滤<br>值 <code>JsonObject</code><br>参数 <code>BlockHookArgs</code></td><td>属性（按区块类型分键）：缺省值已补、版本已迁移之后、渲染之前，插件可改属性（如给图片补尺寸、按站点设置改默认对齐）。 值是可写的 JSON 对象；返回同一个对象或新对象都行。 相当于 WordPress 的 <code>render_block_data</code>。</td><td><code>render_block_data</code></td></tr>
+  <tr id="blocks.hooked"><td><code>blocks.hooked</code><br><code>BlockHooks.Hooked</code></td><td>过滤<br>值 <code>IReadOnlyList&lt;string&gt;</code><br>参数 <code>BlockHookedArgs</code></td><td>钩子区块：某个锚点的某个位置上要自动插的区块名（来自各定义的 <code>BlockDefinition.BlockHooks</code>，已去掉锚点忽略表里的）； 插件可以按上下文增删（只在某类内容里插、某些页面不插）。同步、热路径。相当于 WordPress 的 <code>hooked_block_types</code>。</td><td><code>hooked_block_types</code></td></tr>
   <tr id="blocks.rendered"><td><code>blocks.rendered</code><br><code>BlockHooks.Rendered</code><br>带键</td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockHookArgs</code></td><td>渲染后（按区块类型分键）：改这一块的 HTML（加包装、加追踪属性）。同步、热路径，别在这里做 I/O。相当于 WordPress 的 <code>render_block</code>。</td><td><code>render_block</code></td></tr>
   <tr id="blocks.takeover"><td><code>blocks.takeover</code><br><code>BlockHooks.Takeover</code><br>带键</td><td>接管<br>参数 <code>BlockHookArgs</code> → <code>Html</code></td><td>接管（按区块类型分键）：第一个声明「我处理了」的处理器给出整块 HTML，渲染器、supports 包装与缓存都跳过；<code>BlockHooks.Rendered</code> 仍会过。 用于插件替换某个核心区块的输出、或把外部服务的结果直接放进来。 相当于 WordPress 的 <code>pre_render_block</code>。</td><td><code>pre_render_block</code></td></tr>
-  <tr id="blocks.unknown"><td><code>blocks.unknown</code><br><code>BlockHooks.Unknown</code></td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockUnknownArgs</code></td><td>没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。</td><td></td></tr>
+  <tr id="blocks.unknown"><td><code>blocks.unknown</code><br><code>BlockHooks.Unknown</code></td><td>过滤<br>值 <code>Html</code><br>参数 <code>BlockUnknownArgs</code></td><td>没有定义的区块类型：缺省使用已保存子区块的正常渲染结果；插件可替换、清空或按旧格式渲染，未知属性不直接作为 HTML 执行。</td><td></td></tr>
 </table></div>
 
 <h2 id="comment">comment</h2>
@@ -85,6 +86,19 @@
   <tr id="content.saving"><td><code>content.saving</code><br><code>ContentHooks.Saving</code><br>带键</td><td>事件<br>参数 <code>ContentSaving</code></td><td>保存前，可否决。</td><td></td></tr>
   <tr id="content.status-changed"><td><code>content.status-changed</code><br><code>ContentHooks.StatusChanged</code><br>带键</td><td>事件<br>参数 <code>ContentStatusChanged</code></td><td>状态迁移（任意两个状态之间，含新建）。相当于 WordPress 的 <code>transition_post_status</code>。</td><td><code>transition_post_status</code></td></tr>
   <tr id="content.title"><td><code>content.title</code><br><code>ContentHooks.Title</code><br>带键</td><td>过滤<br>值 <code>string</code><br>参数 <code>ContentRef</code></td><td>输出标题前。参数：所属内容的引用。相当于 WordPress 的 <code>the_title</code>。</td><td><code>the_title</code></td></tr>
+</table></div>
+
+<h2 id="content-editor">content-editor</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="content-editor.panels"><td><code>content-editor.panels</code><br><code>ContentEditorHooks.Panels</code></td><td>异步过滤<br>值 <code>IReadOnlyList&lt;ContentEditorPanel&gt;</code><br>参数 <code>ContentTypeDefinition</code></td><td>给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。</td><td></td></tr>
+</table></div>
+
+<h2 id="feed">feed</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="feed.discovery"><td><code>feed.discovery</code><br><code>FeedHooks.Discovery</code></td><td>异步过滤<br>值 <code>bool</code><br>参数 <code>RouteValues</code></td><td>当前页面是否公布其列表订阅链接。全站和评论订阅不受此开关影响。</td><td></td></tr>
+  <tr id="feed.entry"><td><code>feed.entry</code><br><code>FeedHooks.Entry</code></td><td>异步过滤<br>值 <code>FeedEntryText</code><br>参数 <code>FeedEntryArgs</code></td><td>变换 RSS、Atom 条目的摘要和全文。受密码保护的内容不调用此钩子。</td><td></td></tr>
 </table></div>
 
 <h2 id="localization">localization</h2>
@@ -124,6 +138,7 @@
   <tr id="render.body-class"><td><code>render.body-class</code><br><code>RenderHooks.BodyClass</code></td><td>过滤<br>值 <code>string</code><br>参数 <code>IRequestContext</code></td><td><code>&lt;body&gt;</code> 的 class 列表（空格分隔）。相当于 WordPress 的 <code>body_class</code>。</td><td><code>body_class</code></td></tr>
   <tr id="render.footer"><td><code>render.footer</code><br><code>RenderHooks.Footer</code></td><td>异步过滤<br>值 <code>Html</code><br>参数 <code>IRequestContext</code></td><td>追加到 <code>&lt;/body&gt;</code> 前的 HTML：脚本、统计代码。异步、带 <code>HookContext</code>。相当于 WordPress 的 <code>wp_footer</code>。</td><td><code>wp_footer</code></td></tr>
   <tr id="render.head"><td><code>render.head</code><br><code>RenderHooks.Head</code></td><td>异步过滤<br>值 <code>Html</code><br>参数 <code>IRequestContext</code></td><td>追加到 <code>&lt;head&gt;</code> 末尾的 HTML：meta、结构化数据、feed 链接。处理器把自己的片段接在传入值后面；异步、带 <code>HookContext</code>（能查媒体、作者、设置）。相当于 WordPress 的 <code>wp_head</code>。</td><td><code>wp_head</code></td></tr>
+  <tr id="render.metadata"><td><code>render.metadata</code><br><code>RenderHooks.Metadata</code></td><td>接管<br>参数 <code>PageMetadataArgs</code> → <code>PageMetadata</code></td><td>生成整个页面 SEO 元数据。可在默认 SEO 生成器之前接管，避免输出重复标签。</td><td></td></tr>
   <tr id="render.region"><td><code>render.region</code><br><code>RenderHooks.Region</code><br>带键</td><td>过滤<br>值 <code>Html</code><br>参数 <code>RegionArgs</code></td><td>区域的输出（以区域名为键）：值是用户放置的区块渲染结果，插件可往区域里加东西（相当于 WordPress 的小工具与 <code>dynamic_sidebar</code>）。</td><td><code>dynamic_sidebar</code></td></tr>
   <tr id="render.title"><td><code>render.title</code><br><code>RenderHooks.Title</code></td><td>过滤<br>值 <code>string</code><br>参数 <code>IRequestContext</code></td><td>文档标题（<code>&lt;title&gt;</code>）。相当于 WordPress 的 <code>pre_get_document_title</code>。</td><td><code>pre_get_document_title</code></td></tr>
 </table></div>
@@ -131,11 +146,13 @@
 <h2 id="request">request</h2>
 <div class="tbl-wrap"><table>
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="request.attachment-pages"><td><code>request.attachment-pages</code><br><code>RequestHooks.AttachmentPages</code></td><td>异步过滤<br>值 <code>bool</code><br>参数 <code>ContentRef</code></td><td>决定已通过访问检查的媒体是显示附件页，还是重定向到原文件。</td><td></td></tr>
   <tr id="request.authenticated"><td><code>request.authenticated</code><br><code>RequestHooks.Authenticated</code></td><td>事件<br>参数 <code>HttpContext</code></td><td>Shell 完成 HTTP 身份认证后、进入后台、API 或前台管线前触发。匿名请求同样经过；通过响应回调可观察最终状态。</td><td></td></tr>
-  <tr id="request.completed"><td><code>request.completed</code><br><code>RequestHooks.Completed</code></td><td>事件<br>参数 <code>RequestCompleted</code></td><td>响应写完之后。相当于 <code>shutdown</code>。</td><td><code>shutdown</code></td></tr>
+  <tr id="request.completed"><td><code>request.completed</code><br><code>RequestHooks.Completed</code></td><td>事件<br>参数 <code>RequestCompleted</code></td><td>公开请求的响应写完之后；内部重新分派只收尾一次。提前接管时 <code>Request.IsResolved</code> 为假。相当于 <code>shutdown</code>。</td><td><code>shutdown</code></td></tr>
   <tr id="request.intercept"><td><code>request.intercept</code><br><code>RequestHooks.Intercept</code></td><td>接管<br>参数 <code>RequestResolved</code> → <code>IResult</code></td><td>拦截：返回结果（跳转、Feed、站点地图、登录要求）就不再渲染模板。相当于 <code>template_redirect</code>。</td><td><code>template_redirect</code></td></tr>
   <tr id="request.resolved"><td><code>request.resolved</code><br><code>RequestHooks.Resolved</code></td><td>事件<br>参数 <code>RequestResolved</code></td><td>请求上下文就绪（主查询已执行）。相当于 <code>wp</code> / <code>template_redirect</code> 之前。</td><td><code>wp</code> <code>template_redirect</code></td></tr>
   <tr id="request.routing"><td><code>request.routing</code><br><code>RequestHooks.Routing</code></td><td>过滤<br>值 <code>RouteValues</code><br>参数 <code>HttpContext</code></td><td>路径匹配成路由值之后。参数：请求上下文。相当于 <code>parse_request</code>。</td><td><code>parse_request</code></td></tr>
+  <tr id="request.starting"><td><code>request.starting</code><br><code>RequestHooks.Starting</code></td><td>接管<br>参数 <code>HttpContext</code> → <code>IResult</code></td><td>公开前台请求开始、匹配路由之前；返回结果可省去主查询。认证已完成，管理、API、静态文件和预览不经过此入口。</td><td></td></tr>
 </table></div>
 
 <h2 id="settings">settings</h2>
@@ -154,6 +171,12 @@
   <tr id="shell.theme-configured"><td><code>shell.theme-configured</code><br><code>ShellHooks.ThemeConfigured</code></td><td>事件<br>参数 <code>ShellLifecycleArgs</code></td><td>主题配置完毕。近似 <code>after_setup_theme</code>。</td><td><code>after_setup_theme</code></td></tr>
 </table></div>
 
+<h2 id="sitemap">sitemap</h2>
+<div class="tbl-wrap"><table>
+  <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="sitemap.include-taxonomies"><td><code>sitemap.include-taxonomies</code><br><code>SitemapHooks.IncludeTaxonomies</code></td><td>异步过滤<br>值 <code>bool</code><br>参数 <code>SiteInfo</code></td><td>是否生成分类法站点地图，默认开启。索引和子地图在站点允许搜索引擎访问时共用此判定。</td><td></td></tr>
+</table></div>
+
 <h2 id="template">template</h2>
 <div class="tbl-wrap"><table>
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
@@ -164,6 +187,7 @@
 <h2 id="term">term</h2>
 <div class="tbl-wrap"><table>
   <tr><th>钩子</th><th>种类与类型</th><th>说明</th><th>WordPress</th></tr>
+  <tr id="term.admin-fields"><td><code>term.admin-fields</code><br><code>TermHooks.AdminFields</code></td><td>异步过滤<br>值 <code>IReadOnlyList&lt;FieldDefinition&gt;</code><br>参数 <code>TaxonomyDefinition</code></td><td>筛选当前用户可在后台术语表单查看和提交的已声明字段。</td><td></td></tr>
   <tr id="term.deleted"><td><code>term.deleted</code><br><code>TermHooks.Deleted</code><br>带键</td><td>事件<br>参数 <code>TermRef</code></td><td>删除后（子术语已挂到它的父术语下，内容关联已解除）。相当于 WordPress 的 <code>delete_term</code>。</td><td><code>delete_term</code></td></tr>
   <tr id="term.saved"><td><code>term.saved</code><br><code>TermHooks.Saved</code><br>带键</td><td>事件<br>参数 <code>TermSaved</code></td><td>保存后。相当于 WordPress 的 <code>saved_term</code>。</td><td><code>saved_term</code></td></tr>
   <tr id="term.saving"><td><code>term.saving</code><br><code>TermHooks.Saving</code><br>带键</td><td>事件<br>参数 <code>TermSaving</code></td><td>保存前，可否决。相当于 WordPress 的 <code>pre_insert_term</code>。</td><td><code>pre_insert_term</code></td></tr>

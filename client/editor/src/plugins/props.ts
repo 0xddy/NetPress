@@ -4,18 +4,29 @@
  * 节点视图（画布里）、检查器（inspector 插槽）、工具栏（toolbar 插槽）都用这一个函数，保证三处看到同一份。
  */
 import {
+  __,
   ServerPreview,
+  sprintf,
   useServerPreview,
   type BlockEditProps,
   type PreviewClient,
 } from "@netpress/editor-sdk";
 import type { Block } from "@netpress/editor-sdk";
 import { h } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Node } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { BlockDefinition } from "../schema/definitions";
 import { blockOf, type Codec } from "../serialize/json";
-import type { PluginSupport } from "../canvas/views/types";
+import { bindingsOf } from "../bindings/service";
+import type { PluginSupport, TemplatePartPreviews } from "../canvas/views/types";
+import { nodeName } from "../schema/schema";
+import {
+  queryContext,
+  queryContextItem,
+  queryPreviewBlock,
+  type QueryContext,
+} from "../canvas/query";
 
 export interface EditPropsOptions {
   readonly codec: Codec;
@@ -28,6 +39,8 @@ export interface EditPropsOptions {
   readonly selected: boolean;
   /** 预览是空的时候的提示；不给用预览框的缺省说法。 */
   readonly emptyText?: string | undefined;
+  /** 首次请求未完成时显示的原生只读占位，不进入区块存储。 */
+  readonly initialHtml?: string | undefined;
 }
 
 /** 绑定了当前属性的预览元素。 */
@@ -36,9 +49,27 @@ function PreviewOf(props: {
   readonly block: Block;
   readonly title: string;
   readonly emptyText?: string | undefined;
+  readonly initialHtml?: string | undefined;
+  readonly query?: QueryContext | null | undefined;
+  readonly partPreviews?: TemplatePartPreviews | undefined;
+  readonly partSlug?: string | undefined;
 }) {
-  const state = useServerPreview(props.client, props.block);
-  return h(ServerPreview, { state, title: props.title, emptyText: props.emptyText });
+  const { partPreviews, partSlug } = props;
+  const [, setRevision] = useState(0);
+  useLayoutEffect(() => partSlug ? partPreviews?.subscribe(partSlug, () => setRevision(revision => revision + 1)) : undefined,
+    [partPreviews, partSlug]);
+  const part = partSlug ? partPreviews?.get(partSlug) : undefined;
+  const state = useServerPreview(props.client, props.block, undefined, part);
+  const preview = props.query && state.html !== null
+    ? {
+        ...state,
+        html: queryContextItem(state.html, props.query)?.innerHTML ?? "",
+      }
+    : state;
+  const shown = preview.html === null && preview.error === null && props.initialHtml !== undefined
+    ? { ...preview, html: props.initialHtml, loading: false } : preview;
+  const emptyText = partSlug ? sprintf(__("TemplateWorkbench.PartUnavailable"), partSlug) : props.emptyText;
+  return h(ServerPreview, { state: shown, title: props.title, emptyText });
 }
 
 /** 节点的属性（按定义顺序，缺的用缺省；内容属性也带上）。 */
@@ -66,7 +97,7 @@ export function setNodeAttrs(
   const next: Record<string, unknown> = { ...node.attrs };
   let changed = false;
   for (const [name, value] of Object.entries(patch)) {
-    if (!(name in node.attrs) || node.attrs[name] === value) continue;
+    if (!(name in node.attrs) || node.attrs[name] === value || bindingsOf(node)[name]) continue;
     next[name] = value;
     changed = true;
   }
@@ -80,6 +111,13 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
   const { codec, view, plugins, definition, node } = options;
   const block = blockOf(codec, node);
   const attrs = editAttrs(definition, node, block);
+  let query = queryContext(view.state, options.pos());
+  if (definition.name === "core/query-title") {
+    // 查询标题读取循环本身的类型，空结果时也需要预览。
+    if (attrs.type !== "post-type") query = null;
+    while (query && query.node.type.name !== nodeName("core/query")) query = query.parent;
+    if (query) query = { node: query.node, pos: query.pos, template: null, parent: null, index: 0 };
+  }
   return {
     id: block.id,
     name: definition.name,
@@ -92,9 +130,13 @@ export function blockEditProps(options: EditPropsOptions): BlockEditProps {
     preview: () =>
       h(PreviewOf, {
         client: plugins.preview,
-        block,
+        block: query ? queryPreviewBlock(codec, query, block) : block,
+        query,
         title: definition.title,
         emptyText: options.emptyText,
+        initialHtml: options.initialHtml,
+        partPreviews: plugins.templatePartPreviews,
+        partSlug: definition.name === "core/template-part" && typeof attrs.slug === "string" ? attrs.slug : undefined,
         key: block.id,
       }),
     context: plugins.host,

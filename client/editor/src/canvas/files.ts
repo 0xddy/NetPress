@@ -3,31 +3,51 @@
  * 上传完换成媒体库里的地址与 ID；失败就把那块恢复成空态并播报原因。
  * 拖到一个空的图片 / 视频区块上，就填进那块；否则在落点所在区块后面插一块。
  */
-import type { Node } from "prosemirror-model";
-import { NodeSelection, Plugin, type Transaction } from "prosemirror-state";
+import { fileWritable, FILE_REPLACE_KEYS, rememberFileMedia, isPdf } from "./file";
+import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
+import { sprintf, __ } from "@netpress/editor-sdk";
+import type { Node, NodeType } from "prosemirror-model";
+import { NodeSelection, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { MediaInfo, MediaService } from "../media/service";
+import { playlistTrackAttrs } from "../media/audio";
+import { bindingsOf } from "../bindings/service";
+import { parseInline } from "../serialize/inline";
 import { nodeName } from "../schema/schema";
-import { newId } from "../serialize/ids";
+import { findById, newId } from "../serialize/ids";
+import { canInsertAt, setBlockMarkup } from "./blocks";
 
 export interface FilesOptions {
   readonly media: MediaService;
   readonly announce?: ((text: string) => void) | undefined;
 }
 
-export type FileKind = "image" | "video";
+export type FileKind = "image" | "video" | "audio" | "file";
 
 /** 文件按 MIME 分成图片 / 视频；其余不管（交给浏览器默认行为）。 */
 export function fileKind(file: File): FileKind | null {
   if (file.type.startsWith("image/")) return "image";
   if (file.type.startsWith("video/")) return "video";
-  return null;
+  if (file.type.startsWith("audio/")) return "audio";
+  return "file";
 }
 
 const NODE_OF: Readonly<Record<FileKind, string>> = {
   image: nodeName("core/image"),
   video: nodeName("core/video"),
+  audio: nodeName("core/audio"),
+  file: nodeName("core/file"),
 };
+
+interface PastedFileResult {
+  readonly id: string;
+  readonly preview: string;
+  readonly type: NodeType;
+  readonly label: Node | null;
+  readonly info: MediaInfo | null;
+}
+
+const pastedFilesKey = new PluginKey<ReadonlyMap<string, PastedFileResult>>("npe-pasted-files");
 
 /** 本地预览地址（jsdom 没有 createObjectURL，测试里给空串）。 */
 function previewUrl(file: File): string {
@@ -39,6 +59,88 @@ function revoke(url: string): void {
     URL.revokeObjectURL(url);
 }
 
+/** 列表按文件顺序准备区块，整段插入或替换成功后才上传。 */
+export function preparePastedFiles(view: EditorView, files: readonly File[]) {
+  if (!pastedFilesKey.getState(view.state)) return null;
+  const types = files.map(file => view.state.schema.nodes[NODE_OF[fileKind(file)!]]);
+  if (types.some(type => !type)) return null;
+  const pending = files.map((file, index) => {
+    const id = newId();
+    const preview = previewUrl(file);
+    return { file, id, preview, node: createUploadNode(types[index]!, file, id, preview) };
+  });
+  const discard = () => pending.forEach(({ preview }) => revoke(preview));
+  if (pending.some(({ node }) => !node)) {
+    discard();
+    return null;
+  }
+  return {
+    nodes: pending.map(({ node }) => node!),
+    discard,
+    start(options: FilesOptions) {
+      options.announce?.(pending.length === 1 ? __("Files.Uploading") : sprintf(__("Files.UploadingFiles"), pending.length));
+      for (const { file, id, preview, node } of pending) {
+        const finish = (info: MediaInfo | null) => {
+          if (view.isDestroyed || !view.editable) return false;
+          const type = node!.type;
+          if (info && type.name === NODE_OF.file) rememberFileMedia(options.media, info);
+          const result: PastedFileResult = { id, preview, type, label: node!.firstChild, info };
+          const found = findById(view.state.doc, id);
+          const tr = view.state.tr.setMeta(pastedFilesKey, result).setMeta("addToHistory", false);
+          const present = !!found && applyPastedFile(tr, found.node, found.pos, result);
+          view.dispatch(tr);
+          return present;
+        };
+        void options.media.upload(file).then(info => {
+          if (finish(info)) options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
+        }).catch((error: unknown) => {
+          if (finish(null)) options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
+        }).finally(() => revoke(preview));
+      }
+    },
+  };
+}
+
+function applyPastedFile(tr: Transaction, node: Node, pos: number, result: PastedFileResult): boolean {
+  const file = node.type.name === NODE_OF.file;
+  const source = file ? "href" : "src";
+  const bindings = bindingsOf(node);
+  if (node.type !== result.type || node.attrs[source] !== result.preview || node.attrs.media ||
+      bindings.media || bindings[source] || (file && FILE_REPLACE_KEYS.some(key => bindings[key]))) return false;
+  const attrs = result.info ? uploadedAttrs(node, result.info) : { [source]: file ? null : "", media: null };
+  for (const [name, value] of Object.entries(attrs)) {
+    if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
+  }
+  if (result.info && file && result.label && node.firstChild?.eq(result.label))
+    setUploadedLabel(tr, node, pos, result.info.title);
+  if (result.info?.caption && node.type.name === NODE_OF.audio && node.content.size === 0 && !bindings.caption)
+    setUploadedLabel(tr, node, pos, result.info.caption);
+  return true;
+}
+
+function createUploadNode(type: NodeType, file: File, id: string, preview: string): Node | null {
+  const schema = type.schema;
+  const attrs = type.name === NODE_OF.file ? { id, href: preview } : { id, src: preview };
+  if (type.name === NODE_OF.video) return type.createAndFill({ ...attrs, playsInline: false });
+  if (type.name !== NODE_OF.file) return type.createAndFill(attrs);
+  const name = schema.nodes[FILE_NAME]!;
+  const download = schema.nodes[FILE_DOWNLOAD]!;
+  return type.createAndFill(attrs, [
+    name.create(null, file.name ? schema.text(file.name) : undefined),
+    download.create(null, parseInline(schema, __("FileBlock.Download"), download.create())),
+  ]);
+}
+
+function setUploadedLabel(tr: Transaction, node: Node, pos: number, text: string): void {
+  if (node.type.name === NODE_OF.file) {
+    const name = node.firstChild!;
+    const label = name.type.create(null, parseInline(node.type.schema, text, name));
+    if (!label.eq(name)) tr.replaceWith(pos + 1, pos + 1 + name.nodeSize, label);
+  } else {
+    tr.replaceWith(pos + 1, pos + node.nodeSize - 1, parseInline(node.type.schema, text, node));
+  }
+}
+
 /** 这个节点是不是正在上传（预览地址是 blob:）。 */
 export function isUploading(node: Node): boolean {
   return typeof node.attrs.src === "string" && node.attrs.src.startsWith("blob:");
@@ -47,27 +149,21 @@ export function isUploading(node: Node): boolean {
 /** 空的图片 / 视频节点（没有地址也没有媒体）。 */
 export function isEmptyMedia(node: Node): boolean {
   return (
-    (node.type.name === NODE_OF.image || node.type.name === NODE_OF.video) &&
-    !node.attrs.src &&
+    Object.values(NODE_OF).includes(node.type.name) &&
+    !node.attrs.src && !node.attrs.href &&
     !node.attrs.media
   );
 }
 
-function findById(doc: Node, id: string): { node: Node; pos: number } | null {
-  let found: { node: Node; pos: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.attrs.id === id) {
-      found = { node, pos };
-      return false;
-    }
-    return true;
-  });
-  return found;
-}
-
 /** 上传成功后要写进节点的属性。 */
-export function uploadedAttrs(node: Node, info: MediaInfo): Record<string, unknown> {
+export function uploadedAttrs(node: Node, info: MediaInfo, media?: MediaService): Record<string, unknown> {
+  if (node.type.name === NODE_OF.file) {
+    if (media) rememberFileMedia(media, info);
+    const pdf = isPdf(info.url, info.mimeType);
+    return { ...node.attrs, href: info.url, media: info.id, textLinkHref: info.url, fileId: `wp-block-file--media-${node.attrs.id}`, displayPreview: pdf ? node.attrs.displayPreview ?? true : null, previewHeight: pdf ? node.attrs.previewHeight ?? 600 : null };
+  }
+  if (node.type.name === nodeName("core/playlist-track"))
+    return { ...node.attrs, ...playlistTrackAttrs(info) };
   const patch: Record<string, unknown> = { ...node.attrs, media: info.id, src: info.url };
   if ("alt" in node.attrs && !node.attrs.alt && info.alt) patch.alt = info.alt;
   if ("width" in node.attrs && info.width) patch.width = info.width;
@@ -83,27 +179,42 @@ function runUpload(
   preview: string,
   options: FilesOptions,
 ): void {
+  const original = findById(view.state.doc, id)?.node;
+  const locate = () => {
+    if (view.isDestroyed || !view.editable || !original) return null;
+    const found = findById(view.state.doc, id);
+    return found && found.node.type === original.type && (found.node.type.name === NODE_OF.file ? found.node.attrs.href : found.node.attrs.src) === preview && !found.node.attrs.media
+      && !bindingsOf(found.node).media && !bindingsOf(found.node).src && (found.node.type.name !== NODE_OF.file || fileWritable(view, found.node, FILE_REPLACE_KEYS, true)) ? found : null;
+  };
   void options.media
     .upload(file)
     .then((info) => {
-      const found = findById(view.state.doc, id);
+      const found = locate();
       if (!found) return;
-      view.dispatch(
-        view.state.tr.setNodeMarkup(found.pos, undefined, uploadedAttrs(found.node, info)),
-      );
-      options.announce?.(`已上传 ${info.fileName || file.name}`);
+      const selected = view.state.selection instanceof NodeSelection && view.state.selection.from === found.pos;
+      const tr = setBlockMarkup(view.state.tr, found.pos, uploadedAttrs(found.node, info, options.media));
+      if (found.node.type.name === NODE_OF.file) {
+        setUploadedLabel(tr, found.node, found.pos, info.title);
+        if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+      }
+      if (found.node.type.name === NODE_OF.audio && found.node.inlineContent && !bindingsOf(found.node).caption) {
+        setUploadedLabel(tr, found.node, found.pos, info.caption ?? "");
+        if (selected) tr.setSelection(NodeSelection.create(tr.doc, found.pos));
+      }
+      view.dispatch(tr);
+      options.announce?.(sprintf(__("Files.Uploaded"), info.fileName || file.name));
     })
     .catch((error: unknown) => {
-      const found = findById(view.state.doc, id);
+      const found = locate();
       if (found)
         view.dispatch(
-          view.state.tr.setNodeMarkup(found.pos, undefined, {
+          setBlockMarkup(view.state.tr, found.pos, {
             ...found.node.attrs,
-            src: "",
+            ...(found.node.type.name === NODE_OF.file ? { href: null } : { src: "" }),
             media: null,
           }),
         );
-      options.announce?.(error instanceof Error ? error.message : "上传失败");
+      if (found) options.announce?.(error instanceof Error ? error.message : __("Files.UploadFailed"));
     })
     .finally(() => revoke(preview));
 }
@@ -117,15 +228,16 @@ export function uploadInto(
 ): boolean {
   const node = view.state.doc.nodeAt(pos);
   const kind = fileKind(file);
-  if (!node || !kind || node.type.name !== NODE_OF[kind]) return false;
+  if (view.isDestroyed || !view.editable || !node || !kind || (node.type.name !== NODE_OF[kind] && node.type.name !== NODE_OF.file)
+    || bindingsOf(node).media || bindingsOf(node).src || (node.type.name === NODE_OF.file && !fileWritable(view, node, FILE_REPLACE_KEYS, true))) return false;
   if (!options.media.canUpload) {
-    options.announce?.("你没有上传媒体的权限");
+    options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return false;
   }
   const id = typeof node.attrs.id === "string" && node.attrs.id ? node.attrs.id : newId();
   const preview = previewUrl(file);
   view.dispatch(
-    view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, id, src: preview, media: null }),
+    setBlockMarkup(view.state.tr, pos, { ...node.attrs, id, ...(node.type.name === NODE_OF.file ? { href: preview } : { src: preview }), media: null }),
   );
   runUpload(view, id, file, preview, options);
   return true;
@@ -139,14 +251,37 @@ export function insertUploads(
   options: FilesOptions,
 ): boolean {
   const accepted = files.filter((file) => fileKind(file) !== null);
+  if (view.isDestroyed || !view.editable) return false;
   if (accepted.length === 0) return false;
   if (!options.media.canUpload) {
-    options.announce?.("你没有上传媒体的权限");
+    options.announce?.(__("Files.YouDoNotHavePermissionToUploadMedia"));
     return true;
   }
   const { state } = view;
   const tr: Transaction = state.tr;
-  let pos = at ?? afterCurrentBlock(state.doc, state.selection.from);
+  let pos = at ?? (state.selection instanceof NodeSelection
+    ? state.selection.to
+    : afterCurrentBlock(state.doc, state.selection.from));
+  if (accepted.length > 1 && accepted.every((file) => fileKind(file) === "audio")) {
+    const parent = state.schema.nodes[nodeName("core/playlist")];
+    const track = state.schema.nodes[nodeName("core/playlist-track")];
+    if (!parent || !track || !canInsertAt(state, pos, parent)) return true;
+    const pending = accepted.map((file) => ({ file, id: newId(), preview: previewUrl(file) }));
+    const node = parent.createAndFill({ id: newId() }, pending.map(item => track.create({ id: item.id, src: item.preview, title: item.file.name, type: "audio" })));
+    if (!node) { pending.forEach(item => revoke(item.preview)); return true; }
+    view.dispatch(tr.insert(pos, node).setSelection(NodeSelection.create(tr.doc, pos)).scrollIntoView());
+    pending.forEach(item => runUpload(view, item.id, item.file, item.preview, options));
+    options.announce?.(sprintf(__("Files.UploadingFiles"), pending.length));
+    return true;
+  }
+  // 先预检全部文件，禁止的落点不能启动上传或分配 blob 预览。
+  if (
+    accepted.some((file) => {
+      const type = state.schema.nodes[NODE_OF[fileKind(file)!]];
+      return type && !canInsertAt(state, pos, type);
+    })
+  )
+    return true;
   let last = pos;
   const uploads: { id: string; file: File; preview: string }[] = [];
   for (const file of accepted) {
@@ -154,8 +289,11 @@ export function insertUploads(
     if (!type) continue;
     const id = newId();
     const preview = previewUrl(file);
-    const node = type.createAndFill({ id, src: preview });
-    if (!node) continue;
+    const node = createUploadNode(type, file, id, preview);
+    if (!node) {
+      revoke(preview);
+      continue;
+    }
     last = pos;
     tr.insert(pos, node);
     pos += node.nodeSize;
@@ -168,7 +306,11 @@ export function insertUploads(
     tr.setSelection(NodeSelection.create(tr.doc, last));
   view.dispatch(tr.scrollIntoView());
   for (const upload of uploads) runUpload(view, upload.id, upload.file, upload.preview, options);
-  options.announce?.(uploads.length === 1 ? "正在上传…" : `正在上传 ${uploads.length} 个文件…`);
+  options.announce?.(
+    uploads.length === 1
+      ? __("Files.Uploading")
+      : sprintf(__("Files.UploadingFiles"), uploads.length),
+  );
   return true;
 }
 
@@ -186,6 +328,28 @@ function filesOf(transfer: DataTransfer | null): File[] {
 /** 拖入 / 粘贴文件的插件。 */
 export function filesPlugin(options: FilesOptions): Plugin {
   return new Plugin({
+    key: pastedFilesKey,
+    state: {
+      init: () => new Map<string, PastedFileResult>(),
+      apply(tr, previous) {
+        const result: PastedFileResult | undefined = tr.getMeta(pastedFilesKey);
+        return result ? new Map(previous).set(result.id, result) : previous;
+      },
+    },
+    appendTransaction(transactions, _old, state) {
+      const results = pastedFilesKey.getState(state);
+      if (!results?.size || !transactions.some(tr => tr.docChanged)) return null;
+      const update = state.tr.setMeta("addToHistory", false);
+      state.doc.descendants((node, pos) => {
+        const result = results.get(node.attrs.id);
+        if (result) {
+          applyPastedFile(update, node, update.mapping.map(pos), result);
+          return false;
+        }
+        return true;
+      });
+      return update.docChanged ? update : null;
+    },
     props: {
       handleDrop(view, event, _slice, moved) {
         if (moved) return false;

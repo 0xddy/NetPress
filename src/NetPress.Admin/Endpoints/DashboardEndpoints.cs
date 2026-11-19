@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
 using NetPress.Comments;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -39,7 +39,7 @@ public static class DashboardEndpoints
         endpoints.MapPost(CommentPath, CommentAsync).DisableAntiforgery().ExcludeFromDescription();
     }
 
-    private static async Task LayoutAsync(HttpContext http, IAntiforgery antiforgery, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task LayoutAsync(HttpContext http, IAntiforgery antiforgery, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!await ValidAsync(http, antiforgery, translator))
         {
@@ -57,7 +57,7 @@ public static class DashboardEndpoints
         http.Response.StatusCode = StatusCodes.Status204NoContent;
     }
 
-    private static async Task CommentAsync(HttpContext http, IAntiforgery antiforgery, ICapabilityChecker checker, IServiceProvider services, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task CommentAsync(HttpContext http, IAntiforgery antiforgery, ICapabilityChecker checker, IServiceProvider services, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!await ValidAsync(http, antiforgery, translator))
         {
@@ -66,14 +66,14 @@ public static class DashboardEndpoints
 
         if (!await checker.HasAsync(http.User, Capabilities.CommentsModerate, cancellationToken) || services.GetService(typeof(ICommentStore)) is not ICommentStore comments)
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, new DashboardCommentResponse { Error = translator["抱歉，您不能管理评论。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, new DashboardCommentResponse { Error = translator["Dashboard.SorryYouAreNotAllowedToManageComments"].Value }, cancellationToken);
             return;
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         if (!long.TryParse(form["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["无效的评论 ID。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["Dashboard.InvalidCommentID"].Value }, cancellationToken);
             return;
         }
 
@@ -89,7 +89,7 @@ public static class DashboardEndpoints
         };
         if (status is null)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["不认识的操作。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["AccountAction.UnrecognizedAction"].Value }, cancellationToken);
             return;
         }
 
@@ -100,7 +100,7 @@ public static class DashboardEndpoints
         }
         catch (ContentException)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, new DashboardCommentResponse { Error = translator["这条评论已不存在。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, new DashboardCommentResponse { Error = translator["CommentAction.ThisCommentNoLongerExists"].Value }, cancellationToken);
         }
     }
 
@@ -115,7 +115,7 @@ public static class DashboardEndpoints
         return new DashboardCommentCounts(pending + approved + spam, pending, approved, spam, trashed);
     }
 
-    private static async Task<bool> ValidAsync(HttpContext http, IAntiforgery antiforgery, ITranslator translator)
+    private static async Task<bool> ValidAsync(HttpContext http, IAntiforgery antiforgery, IStringLocalizer translator)
     {
         if (http.User.Identity?.IsAuthenticated != true)
         {
@@ -130,7 +130,7 @@ public static class DashboardEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["表单已过期，请刷新页面后重试。"] }, http.RequestAborted);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new DashboardCommentResponse { Error = translator["Dashboard.TheFormHasExpiredPleaseRefreshThePageAndTry"].Value }, http.RequestAborted);
             return false;
         }
     }

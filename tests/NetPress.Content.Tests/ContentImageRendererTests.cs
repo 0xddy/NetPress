@@ -19,14 +19,19 @@ public sealed class ContentImageRendererTests
         await using var scope = site.CreateScope();
         var services = scope.ServiceProvider;
         var media = services.GetRequiredService<IMediaLibrary>();
-        using var stream = new MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPuoAAAAASUVORK5CYII="));
-        var photo = (await media.UploadAsync(new MediaUpload
+        using var stream = new MemoryStream(ApiClient.Pixel);
+        var upload = await media.UploadAsync(new MediaUpload
         {
-            FileName = "bridge.png", Content = stream, Alt = "Stone bridge",
-        }, Ct)).Item!;
-        var entry = (await site.Content.SaveAsync(new ContentDraft("post")
+            FileName = "bridge.png",
+            Content = stream,
+            Alt = "Stone bridge",
+        }, Ct);
+        var photo = Assert.IsType<MediaItem>(upload.Item);
+        var saved = await site.Content.SaveAsync(new ContentDraft("post")
         {
-            Title = "River walk", Slug = "river-walk", Status = ContentStatus.Published,
+            Title = "River walk",
+            Slug = "river-walk",
+            Status = ContentStatus.Published,
             Body = new BlockTree
             {
                 Blocks =
@@ -35,7 +40,7 @@ public sealed class ContentImageRendererTests
                     new Block
                     {
                         Type = "core/image",
-                        Attrs = JsonSerializer.SerializeToElement(new { url = "/river.png" }),
+                        Attrs = JsonSerializer.SerializeToElement(new { src = "/river.png" }),
                         Bindings = new Dictionary<string, BlockBinding>(StringComparer.Ordinal)
                         {
                             ["alt"] = new() { Source = "test/image" },
@@ -43,7 +48,8 @@ public sealed class ContentImageRendererTests
                     },
                 ],
             },
-        }, Ct)).Content!;
+        }, Ct);
+        var entry = Assert.IsType<Content>(saved.Content);
         var renderer = services.GetRequiredService<IContentImageRenderer>();
         var before = await renderer.RenderAsync(entry, Ct);
         Assert.Equal(["Stone bridge", "A boat on the river"], before.Images.Select(static image => image.Alt));

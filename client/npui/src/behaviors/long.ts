@@ -2,6 +2,8 @@
 // 提交时弹一个阻塞的对话框「正在重建站点运行时…」，响应回来整页换掉它就自然消失。挂载：提交按钮或表单上的 data-np-long="文字"。
 // 没有 JS 时就是普通提交；取消（data-np-confirm 被拒）时不弹。
 
+import { __ } from "@netpress/i18n";
+
 import { closestFrom, make } from "./util";
 
 let installed = false;
@@ -26,12 +28,16 @@ function onSubmit(event: SubmitEvent): void {
   }
 
   const submitter = event.submitter;
-  const source = (submitter !== null && submitter !== undefined && submitter.hasAttribute("data-np-long") ? submitter : null) ?? (form.hasAttribute("data-np-long") ? form : closestFrom(submitter, "[data-np-long]"));
+  const source =
+    (submitter !== null && submitter !== undefined && submitter.hasAttribute("data-np-long")
+      ? submitter
+      : null) ??
+    (form.hasAttribute("data-np-long") ? form : closestFrom(submitter, "[data-np-long]"));
   if (source === null) {
     return;
   }
 
-  const text = source.getAttribute("data-np-long") ?? "正在重建站点运行时…";
+  const text = source.getAttribute("data-np-long") ?? __("Long.RebuildingTheSiteRuntime");
   open(text);
   if (submitter instanceof HTMLButtonElement) {
     // 防止重复点击；表单已经在提交，禁用按钮不影响已收集的字段

@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetPress.Blocks;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Modules.Posts;
 using NetPress.Routing;
@@ -57,7 +59,7 @@ public sealed class TaxonomyRegistryTests
     }
 }
 
-/// <summary>术语与修订：术语保存生成 slug、同分类法内唯一、分层与父术语校验、字段、查询与删除；内容挂术语的校验、关联与计数；按术语查询含后代、多条过滤取交集；保存生成修订、发布记为 publish、没变化不记、自动保存每人一条、可恢复、删内容连带删；不支持修订的类型不记，按类型保留条数。</summary>
+/// <summary>术语与修订：术语保存生成 slug、同分类法内唯一、分层与父术语校验、字段、查询与删除；内容挂术语的校验、关联与计数；多分类法包含排除、后代、状态计数与缓存失效；保存生成修订、发布记为 publish、没变化不记、自动保存每人一条、可恢复、删内容连带删；不支持修订的类型不记，按类型保留条数。</summary>
 public sealed class TermStoreAndRevisionTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -229,7 +231,14 @@ public sealed class TermStoreAndRevisionTests
         var p4 = await Create("p4", null, x.Id);
         var query = new ContentQuery { Types = ["post"], Order = ContentOrder.TitleAscending };
 
-        async Task<List<long>> Ids(ContentQuery q) => [.. (await contents.QueryAsync(q, Ct)).Items.Select(static c => c.Id)];
+        async Task<List<long>> Ids(ContentQuery q)
+        {
+            var full = await contents.QueryAsync(q, Ct);
+            var outline = await Assert.IsAssignableFrom<IContentOutlineStore>(contents).QueryOutlineAsync(q, Ct);
+            Assert.Equal(full.Total, outline.Total);
+            Assert.Equal(full.Items.Select(static c => c.Id), outline.Items.Select(static c => c.Id));
+            return [.. full.Items.Select(static c => c.Id)];
+        }
 
         Assert.Equal([p1, p2], await Ids(query.InTerm("category", "tech")));
         Assert.Equal([p1], await Ids(query.InTerm("category", "tech", includeChildren: false)));
@@ -241,6 +250,106 @@ public sealed class TermStoreAndRevisionTests
         Assert.Empty(await Ids(query.InTerm("category", "life").InTerms("tag", "x")));
         Assert.Equal(2, (await contents.QueryAsync(query.InTerm("category", "tech").Paged(1, 1), Ct)).Total);
         await Assert.ThrowsAsync<ContentException>(() => contents.QueryAsync(query.InTerm("nope", "x"), Ct));
+
+        // 同一站点交叉筛选：条件之间取交集，单项的 ID 与 slug 取并集，排除也包含没有该分类法关联的文章。
+        var includeTech = new TermFilter("category", ["tech"], []);
+        var includeLife = new TermFilter("category", [], [life.Id]);
+        var includeTag = new TermFilter("tag", [], [x.Id]);
+        Assert.False(includeTech.Exclude);
+        Assert.True(includeTech.IncludeChildren);
+        foreach (var selection in new (TermFilter[] Filters, long[] Expected)[]
+        {
+            ([includeTech, includeTag], [p2]),
+            ([includeTech, includeTag with { Exclude = true }], [p1]),
+            ([includeTech, new("category", ["dotnet"], []) { Exclude = true }], [p1]),
+            ([includeTech with { Exclude = true }, includeTag], [p4]),
+            ([includeTech with { Exclude = true }, includeTag with { Exclude = true }], [p3]),
+            ([includeTech, includeTech with { Exclude = true }], []),
+            ([includeTech, includeTech with { Exclude = true, IncludeChildren = false }], [p2]),
+            ([includeTech with { Exclude = true }], [p3, p4]),
+            ([includeTech with { Exclude = true, IncludeChildren = false }], [p2, p3, p4]),
+            ([new("category", ["life"], [child.Id])], [p2, p3]),
+            ([new("category", ["life"], [child.Id]) { Exclude = true }], [p1, p4]),
+            ([new("category", [], [root.Id, life.Id], false)], [p1, p3]),
+            ([new("category", ["tech", "life"], [])], [p1, p2, p3]),
+            ([new("tag", [], []) { Exclude = true }], [p1, p2, p3, p4]),
+            ([new("tag", ["missing"], []) { Exclude = true }], [p1, p2, p3, p4]),
+            ([new("tag", [], [long.MaxValue]) { Exclude = true }], [p1, p2, p3, p4]),
+            ([includeTech, new("tag", ["missing"], []) { Exclude = true }], [p1, p2]),
+            ([new("tag", [], [])], []),
+            ([new("tag", ["missing"], [long.MaxValue])], []),
+        })
+        {
+            await AssertSelectionAsync(query with { TermFilters = selection.Filters }, selection.Expected);
+        }
+
+        // 连续复用同一条件的包含与排除结果，避免缓存键漏掉 Exclude 后相互串用。
+        var techQuery = query with { TermFilters = [includeTech] };
+        var withoutTech = query with { TermFilters = [includeTech with { Exclude = true }] };
+        var lifeQuery = query with { TermFilters = [includeLife] };
+        var withoutLife = query with { TermFilters = [includeLife with { Exclude = true }] };
+        var taggedTech = query with { TermFilters = [includeTech, includeTag] };
+        var untaggedTech = query with { TermFilters = [includeTech, includeTag with { Exclude = true }] };
+        await AssertSelectionAsync(techQuery, [p1, p2]);
+        await AssertSelectionAsync(withoutTech, [p3, p4]);
+        await AssertSelectionAsync(techQuery, [p1, p2]);
+        await AssertSelectionAsync(lifeQuery, [p3]);
+        await AssertSelectionAsync(withoutLife, [p1, p2, p4]);
+
+        // 移动子分类后，原父级和新父级的包含、排除查询以及术语解析缓存都刷新。
+        var movedChild = await store.SaveAsync(child.ToDraft() with { ParentId = life.Id }, Ct);
+        Assert.False(movedChild.Vetoed, string.Join("；", movedChild.Messages));
+        await AssertSelectionAsync(techQuery, [p1]);
+        await AssertSelectionAsync(withoutTech, [p2, p3, p4]);
+        await AssertSelectionAsync(lifeQuery, [p2, p3]);
+        await AssertSelectionAsync(withoutLife, [p1, p4]);
+        Assert.False((await store.SaveAsync(movedChild.Term!.ToDraft() with { ParentId = root.Id }, Ct)).Vetoed);
+        await AssertSelectionAsync(techQuery, [p1, p2]);
+        await AssertSelectionAsync(withoutTech, [p3, p4]);
+        await AssertSelectionAsync(lifeQuery, [p3]);
+        await AssertSelectionAsync(withoutLife, [p1, p2, p4]);
+
+        // 同一篇同时挂排除标签与其他标签也必须被排除；换关联后两种方向的查询立即刷新。
+        await AssertSelectionAsync(taggedTech, [p2]);
+        await AssertSelectionAsync(untaggedTech, [p1]);
+        var originalP1 = (await contents.GetAsync(p1, Ct))!;
+        var retagged = await contents.SaveAsync(originalP1.ToDraft() with
+        {
+            Terms = new Dictionary<string, IReadOnlyList<long>> { ["category"] = [root.Id], ["tag"] = [x.Id, b.Id] },
+        }, Ct);
+        Assert.False(retagged.Vetoed, string.Join("；", retagged.Messages));
+        await AssertSelectionAsync(taggedTech, [p1, p2]);
+        await AssertSelectionAsync(untaggedTech, []);
+
+        // 状态计数忽略状态选择与分页，但保留同一组分类法条件。
+        var unpublished = await contents.SaveAsync(retagged.Content!.ToDraft() with { Status = ContentStatus.Draft }, Ct);
+        Assert.False(unpublished.Vetoed, string.Join("；", unpublished.Messages));
+        await AssertSelectionAsync(taggedTech, [p1, p2]);
+        await AssertSelectionAsync(untaggedTech, []);
+        var publishedTagged = taggedTech.WithStatus(ContentStatus.Published).Paged(1, 1);
+        Assert.Equal([p2], await Ids(publishedTagged));
+        var statusCounts = await contents.CountByStatusAsync(publishedTagged, Ct);
+        Assert.Equal(2, statusCounts.Count);
+        Assert.Equal(1, statusCounts[ContentStatus.Published]);
+        Assert.Equal(1, statusCounts[ContentStatus.Draft]);
+
+        Assert.False((await contents.SaveAsync(unpublished.Content!.ToDraft() with { Status = originalP1.Status, Terms = originalP1.Terms }, Ct)).Vetoed);
+        await AssertSelectionAsync(taggedTech, [p2]);
+        await AssertSelectionAsync(untaggedTech, [p1]);
+
+        async Task AssertSelectionAsync(ContentQuery selection, long[] expected)
+        {
+            var page = await contents.QueryAsync(selection, Ct);
+            Assert.Equal(expected, page.Items.Select(static item => item.Id));
+            Assert.Equal(expected.Length, page.Total);
+            var counts = await contents.CountByStatusAsync(selection, Ct);
+            Assert.Equal(expected.Length, counts.Values.Sum());
+            Assert.Equal(page.Items.Select(static item => item.Status).Distinct().Order(StringComparer.Ordinal), counts.Keys.Order(StringComparer.Ordinal));
+            foreach (var group in page.Items.GroupBy(static item => item.Status))
+            {
+                Assert.Equal(group.Count(), counts[group.Key]);
+            }
+        }
 
         // 由路由构造的主查询
         var route = new RouteValues { Kind = RouteKind.TermArchive, Path = "/category/tech", Types = ["post"], Taxonomy = "category", Term = "tech", Page = 1 };
@@ -270,10 +379,27 @@ public sealed class TermStoreAndRevisionTests
         Assert.NotEqual(auto1.Id, autoOther.Id);
         Assert.Equal(RevisionKind.Autosave, auto2.Kind);
         Assert.Equal(3, (await contents.RevisionsAsync(v3.Id, cancellationToken: Ct)).Count);
+        Assert.Equal(3, await contents.CountRevisionsAsync(v3.Id, Ct));
         var withAutosaves = await contents.RevisionsAsync(v3.Id, includeAutosaves: true, cancellationToken: Ct);
         Assert.Equal(5, withAutosaves.Count);
         Assert.Equal(["别人", "自动二"], withAutosaves.Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title).Order(StringComparer.Ordinal));
         Assert.Equal("二稿", (await contents.GetAsync(v3.Id, Ct))!.Title);
+        // 旧库可能已经有重复草稿。后续保存应沿用最新一条，旧链接仍可读取。
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var legacy = new ContentRevisionRecord
+        {
+            ContentId = v3.Id,
+            Kind = "autosave",
+            AuthorId = 7,
+            Title = "历史草稿",
+            Body = auto2.Body.ToJson(),
+            Fields = "{}",
+            CreatedAt = auto2.CreatedAt.AddMinutes(-1).UtcDateTime,
+        };
+        db.ContentRevisions.Add(legacy);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(auto2.Id, (await contents.AutosaveAsync(v3.ToDraft() with { AuthorId = 7, Title = "继续编辑" }, Ct)).Id);
+        Assert.Equal("历史草稿", (await contents.GetRevisionAsync(legacy.Id, Ct))!.Title);
         var v4 = (await contents.SaveAsync(v3.ToDraft() with { Title = "三稿", AuthorId = 7 }, Ct)).Content!;
         Assert.Equal(["别人"], (await contents.RevisionsAsync(v4.Id, includeAutosaves: true, cancellationToken: Ct)).Where(static r => r.Kind == RevisionKind.Autosave).Select(static r => r.Title));
         await Assert.ThrowsAsync<ContentException>(() => contents.AutosaveAsync(new ContentDraft("post") { Title = "没 ID" }, Ct));
@@ -295,6 +421,7 @@ public sealed class TermStoreAndRevisionTests
         // 删内容：修订随之删除
         Assert.True(await contents.DeleteAsync(restored.Id, Ct));
         Assert.Empty(await contents.RevisionsAsync(restored.Id, includeAutosaves: true, cancellationToken: Ct));
+        Assert.Equal(0, await contents.CountRevisionsAsync(restored.Id, Ct));
 
         // —— 步骤：不支持修订的类型不记，按类型保留条数 ——
         var unrevised = (await contents.SaveAsync(new ContentDraft("note") { Title = "便签" }, Ct)).Content!;

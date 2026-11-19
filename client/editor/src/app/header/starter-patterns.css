@@ -1,0 +1,32 @@
+.npe-starter-patterns .npe-c-modal__content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 24px;
+}
+
+.npe-starter-patterns__list {
+  flex: 1;
+  overflow: auto;
+}
+
+.npe-starter-patterns__list > .npe-ins-search {
+  margin-block-end: 24px;
+}
+
+.npe-starter-patterns .npe-ins-patterns.is-columns-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 32px;
+}
+
+.npe-starter-patterns__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.npe-starter-patterns__actions input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--npa-wp-accent);
+}

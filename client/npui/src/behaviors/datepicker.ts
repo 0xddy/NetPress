@@ -1,11 +1,13 @@
 // 日期 / 日期时间选择器（规范 C11）。挂载：.np-app 里的 input[type="date"] 与 input[type="datetime-local"]。
 // 没有脚本时就是原生输入框；有脚本时换成文本框（2026-10-25、2026-10-25 08:00）+ 左侧日历图标 + 有值时右侧清除，
-// 点一下或按 ↓ 弹 NP/UI 面板（挂在 body 上，np-scope）：
+// 点一下或按 ↓ 弹 NP/UI 面板（挂在打开的原生 dialog 或 body 上，np-scope）：
 // - 日期面板：周一开头，今天加粗带圆点，选中石墨实心；不在本月的日子也能点（跳到那个月）；点标题切到月份；点日子就写回并关闭。
 // - 日期时间面板：左日历、右时 / 分两列（分钟步长默认 5，已有值不在步长上也列出来），点「确定」才写回；「现在」按站点时区填入。
 // 直接键入也行：认 2026-10-23、2026/10/23、20261023（日期时间再跟 08:00），失焦后统一写法；写错保留原文并标 aria-invalid。
 // 提交的仍是这个输入框本身：服务端 yyyy-MM-ddTHH:mm 与 yyyy-MM-dd HH:mm 都认。
 // 站点时区的偏移从 <meta name="np-utc-offset">（分钟）读，读不到用浏览器的。
+
+import { __, sprintf, currentLocale } from "@netpress/i18n";
 
 import { closestFrom, icon, make } from "./util";
 
@@ -28,6 +30,7 @@ interface State {
   input: HTMLInputElement;
   kind: Kind;
   panel: HTMLElement;
+  dialog: HTMLDialogElement | null;
   /** 正在看的月份。 */
   view: { y: number; m: number };
   mode: "days" | "months";
@@ -38,8 +41,6 @@ interface State {
 }
 
 const KINDS: Record<string, Kind> = { date: "date", "datetime-local": "datetime" };
-const DOW = ["一", "二", "三", "四", "五", "六", "日"];
-const WEEKDAY = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const GAP = 4;
 const EDGE = 8;
 
@@ -65,7 +66,9 @@ export function init(): void {
 
   installed = true;
   document.addEventListener("click", onClick);
+  document.addEventListener("keydown", onDialogEscape, true);
   document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("close", onDialogClose, true);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("change", onChange);
   document.addEventListener("input", onInput);
@@ -87,10 +90,11 @@ function enhance(input: HTMLInputElement): void {
   input.value = parsed === null ? raw : format(parsed, kind);
   input.autocomplete = "off";
   input.classList.add("np-num");
+  input.setAttribute("role", "combobox");
   input.setAttribute("aria-haspopup", "dialog");
   input.setAttribute("aria-expanded", "false");
   if (input.placeholder.length === 0) {
-    input.placeholder = kind === "date" ? "年-月-日" : "年-月-日 时:分";
+    input.placeholder = kind === "date" ? __("Datepicker.YYYYMMDD") : __("Datepicker.YYYYMMDDHHMm");
   }
 
   // 工具条里的日期范围（np-range）自己有图标与外框，只换输入框
@@ -108,7 +112,10 @@ function wrap(input: HTMLInputElement): void {
   const clear = make("button", "np-icon-btn np-icon-btn--xs");
   clear.type = "button";
   clear.dataset["npDateClear"] = "";
-  clear.setAttribute("aria-label", input.dataset["npDate"] === "date" ? "清除日期" : "清除时间");
+  clear.setAttribute(
+    "aria-label",
+    input.dataset["npDate"] === "date" ? __("Datepicker.ClearDate") : __("Datepicker.ClearTime"),
+  );
   clear.append(icon("close", 14));
   end.append(clear);
   box.append(lead, input, end);
@@ -160,6 +167,33 @@ function onClick(event: MouseEvent): void {
   }
 
   if (open !== null) {
+    close(false);
+  }
+}
+
+/** 日期面板先于外层弹窗及其内部弹层处理 Escape。 */
+function onDialogEscape(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || open === null || open.dialog === null) {
+    return;
+  }
+
+  const { input, panel } = open;
+  if (event.target !== input && !panel.contains(event.target as Node)) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.target === input) {
+    normalize(input);
+  }
+
+  close(true);
+}
+
+function onDialogClose(event: Event): void {
+  const dialog = open?.dialog;
+  if (dialog && dialog === event.target && !dialog.open) {
     close(false);
   }
 }
@@ -239,21 +273,36 @@ function show(input: HTMLInputElement, focusGrid: boolean): void {
   const kind = input.dataset["npDate"] === "date" ? "date" : "datetime";
   const sel = parse(input.value, kind);
   const base: Day = sel ?? siteNow();
+  const dialog = input.closest<HTMLDialogElement>("dialog[open]");
   const panel = make("div", "np-scope np-picker np-picker--float");
   panel.id = `np-date-panel-${String(++serial)}`;
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", kind === "date" ? "选择日期" : "选择日期和时间");
+  panel.setAttribute(
+    "aria-label",
+    kind === "date" ? __("Datepicker.SelectDate") : __("Datepicker.SelectDateAndTime"),
+  );
   open = {
     input,
     kind,
     panel,
+    dialog,
     view: { y: base.y, m: base.m },
     mode: "days",
     sel,
     focus: dayOf(base),
   };
   render();
-  document.body.append(panel);
+  (dialog ?? document.body).append(panel);
+  if (dialog !== null && typeof panel.showPopover === "function") {
+    // 留在 dialog 的交互范围内，同时避免受抽屉的动画变换和 overflow 裁剪。
+    panel.setAttribute("popover", "manual");
+    panel.style.inset = "auto";
+    panel.style.margin = "0";
+    panel.style.border = "0";
+    panel.style.padding = "0";
+    panel.showPopover();
+  }
+
   input.setAttribute("aria-expanded", "true");
   input.setAttribute("aria-controls", panel.id);
   place();
@@ -285,12 +334,20 @@ function place(): void {
 
   const anchor = open.input.closest<HTMLElement>(".np-input-wrap, .np-range") ?? open.input;
   const rect = anchor.getBoundingClientRect();
-  const box = open.panel.getBoundingClientRect();
   // 可视区不含页面滚动条：贴右边时别压到滚动条下面
   const { clientWidth: width, clientHeight: height } = document.documentElement;
+  if (open.dialog !== null) {
+    open.panel.style.maxHeight = `${String(Math.max(0, height - EDGE * 2))}px`;
+  }
+
+  const box = open.panel.getBoundingClientRect();
   let top = rect.bottom + GAP;
   if (top + box.height > height - EDGE && rect.top - GAP - box.height >= EDGE) {
     top = rect.top - GAP - box.height;
+  }
+
+  if (open.dialog !== null) {
+    top = Math.max(EDGE, Math.min(top, height - EDGE - box.height));
   }
 
   const left = Math.max(EDGE, Math.min(rect.left, width - EDGE - box.width));
@@ -343,30 +400,40 @@ function render(): void {
   }
 }
 
+/** 中文保留原有日期写法，其他语言按当前区域排列；UTC 只承载日历字段。 */
+function calendarDate(date: Date, options: Intl.DateTimeFormatOptions, source: string): string {
+  return currentLocale() === "zh-CN"
+    ? source
+    : new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: "UTC" }).format(date);
+}
+
 function calendar(state: State): HTMLElement {
   const { y, m } = state.view;
+  const month = calendarDate(
+    new Date(Date.UTC(y, m - 1, 1)),
+    { year: "numeric", month: "long" },
+    sprintf(__("Datepicker.Label"), y, m),
+  );
   const cal = make("div", "np-calendar");
   const head = make("div", "np-calendar__head");
   const title = make("div", "np-calendar__title");
-  const titleButton = button(
-    "np-btn np-btn--ghost np-btn--sm",
-    "title",
-    `${String(y)} 年 ${String(m)} 月`,
-  );
-  titleButton.setAttribute("aria-label", `${String(y)} 年 ${String(m)} 月，切换到月份选择`);
+  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", month);
+  titleButton.setAttribute("aria-label", sprintf(__("Datepicker.SwitchToMonthSelection"), month));
   title.append(titleButton);
   head.append(
-    nav("prev-year", "上一年", "chevron-left", true),
-    nav("prev-month", "上个月", "chevron-left", false),
+    nav("prev-year", __("Datepicker.PreviousYear"), "chevron-left", true),
+    nav("prev-month", __("DateTimePicker.PreviousMonth"), "chevron-left", false),
     title,
-    nav("next-month", "下个月", "chevron-right", false),
-    nav("next-year", "下一年", "chevron-right", true),
+    nav("next-month", __("DateTimePicker.NextMonth"), "chevron-right", false),
+    nav("next-year", __("Datepicker.NextYear"), "chevron-right", true),
   );
 
   const grid = make("div", "np-calendar__grid");
   grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", `${String(y)} 年 ${String(m)} 月`);
-  for (const dow of DOW) {
+  grid.setAttribute("aria-label", month);
+  const weekday = new Intl.DateTimeFormat(currentLocale(), { weekday: "narrow", timeZone: "UTC" });
+  for (let i = 0; i < 7; i++) {
+    const dow = weekday.format(new Date(Date.UTC(2026, 0, 5 + i)));
     const cell = make("span", "np-calendar__dow", dow);
     cell.setAttribute("aria-hidden", "true");
     grid.append(cell);
@@ -387,7 +454,19 @@ function calendar(state: State): HTMLElement {
     );
     cell.setAttribute(
       "aria-label",
-      `${String(day.y)} 年 ${String(day.m)} 月 ${String(day.d)} 日 ${WEEKDAY[date.getUTCDay()] ?? ""}`,
+      calendarDate(
+        date,
+        { year: "numeric", month: "long", day: "numeric", weekday: "long" },
+        sprintf(
+          __("Format.At"),
+          day.y,
+          day.m,
+          day.d,
+          new Intl.DateTimeFormat(currentLocale(), { weekday: "long", timeZone: "UTC" }).format(
+            date,
+          ),
+        ),
+      ),
     );
     cell.setAttribute(
       "aria-pressed",
@@ -411,24 +490,37 @@ function calendar(state: State): HTMLElement {
 
 function months(state: State): HTMLElement {
   const { y } = state.view;
+  const year = calendarDate(
+    new Date(Date.UTC(y, 0, 1)),
+    { year: "numeric" },
+    sprintf(__("Time.YearCount"), y),
+  );
   const cal = make("div", "np-calendar");
   const head = make("div", "np-calendar__head");
   const title = make("div", "np-calendar__title");
-  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", `${String(y)} 年`);
-  titleButton.setAttribute("aria-label", `${String(y)} 年，回到日期`);
+  const titleButton = button("np-btn np-btn--ghost np-btn--sm", "title", year);
+  titleButton.setAttribute("aria-label", sprintf(__("Datepicker.ReturnToDateSelection"), year));
   title.append(titleButton);
   head.append(
-    nav("prev-year", "上一年", "chevron-left", false),
+    nav("prev-year", __("Datepicker.PreviousYear"), "chevron-left", false),
     title,
-    nav("next-year", "下一年", "chevron-right", false),
+    nav("next-year", __("Datepicker.NextYear"), "chevron-right", false),
   );
 
   const grid = make("div", "np-calendar__months");
   grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", `${String(y)} 年的月份`);
+  grid.setAttribute("aria-label", sprintf(__("Datepicker.MonthsIn"), year));
   const now = siteNow();
   for (let m = 1; m <= 12; m++) {
-    const cell = button("np-day", `mo:${String(m)}`, `${String(m)} 月`);
+    const cell = button(
+      "np-day",
+      `mo:${String(m)}`,
+      calendarDate(
+        new Date(Date.UTC(y, m - 1, 1)),
+        { month: "short" },
+        sprintf(__("Datepicker.Month"), m),
+      ),
+    );
     cell.setAttribute("aria-pressed", m === state.view.m ? "true" : "false");
     if (y === now.y && m === now.m) {
       cell.setAttribute("aria-current", "date");
@@ -452,8 +544,8 @@ function times(state: State): HTMLElement {
   }
 
   columns.append(
-    column("时", "h", hours, state.sel?.h ?? null),
-    column("分", "m", minutes, state.sel?.min ?? null),
+    column(__("Datepicker.Hour"), "h", hours, state.sel?.h ?? null),
+    column(__("Datepicker.Minute"), "m", minutes, state.sel?.min ?? null),
   );
   return columns;
 }
@@ -486,13 +578,13 @@ function foot(state: State): HTMLElement {
   const bar = make("div", "np-picker__foot");
   const end = make("span", "np-picker__foot-end");
   if (state.kind === "date") {
-    bar.append(button("np-btn np-btn--link np-btn--sm", "today", "今天"));
-    end.append(button("np-btn np-btn--ghost np-btn--sm", "clear", "清除"));
+    bar.append(button("np-btn np-btn--link np-btn--sm", "today", __("Datepicker.Today")));
+    end.append(button("np-btn np-btn--ghost np-btn--sm", "clear", __("RefControl.Clear")));
   } else {
     bar.append(make("span", undefined, zoneLabel()));
-    const ok = button("np-btn np-btn--primary np-btn--sm", "ok", "确定");
+    const ok = button("np-btn np-btn--primary np-btn--sm", "ok", __("Common.Confirm"));
     ok.disabled = state.sel === null;
-    end.append(button("np-btn np-btn--sm", "now", "现在"), ok);
+    end.append(button("np-btn np-btn--sm", "now", __("Rows.Now")), ok);
   }
 
   bar.append(end);

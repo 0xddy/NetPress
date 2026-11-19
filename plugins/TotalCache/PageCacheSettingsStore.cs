@@ -1,0 +1,131 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NetPress.Caching;
+using NetPress.Settings;
+
+namespace NetPress.Plugins.TotalCache;
+
+internal sealed record PageCacheConfiguration
+{
+    public bool Enabled { get; set; }
+    public int LifetimeSeconds { get; set; } = 3600;
+    public string Storage { get; set; } = "memory";
+    public bool CacheArchives { get; set; }
+    public string[] ExcludedPaths { get; set; } = [];
+    public bool PreloadEnabled { get; set; }
+    public string SitemapPath { get; set; } = "/sitemap.xml";
+    public int PreloadBatchSize { get; set; } = 20;
+    public Guid Generation { get; set; }
+
+    public string Tag => TotalCachePlugin.Id + ":" + Generation.ToString("N");
+}
+
+/// <summary>配置与清理共用站点锁。已提交的配置世代决定命中资格，回收旧条目属于存储维护。</summary>
+internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDistributedLock writeLock, IServiceProvider services,
+    ILogger<PageCacheSettingsStore> logger)
+{
+    private const string Key = TotalCachePlugin.Id + ".page-cache";
+    private static readonly string[] StorageKeys = ["memory", "disk", "redis"];
+
+    public async Task<PageCacheConfiguration> ReadAsync(CancellationToken cancellationToken) =>
+        await settings.GetAsync(Key, TotalCacheJson.Default.PageCacheConfiguration, cancellationToken) ?? new PageCacheConfiguration();
+
+    public string[] AvailableStorage() => StorageKeys.Where(storage => Output(storage) is not null).ToArray();
+
+    public IOutputCacheStore? Output(string storage) => storage switch
+    {
+        "memory" => services.GetService<IOutputCacheStore>(),
+        "disk" or "redis" => services.GetKeyedService<IOutputCacheStore>(storage),
+        _ => null,
+    };
+
+    public async Task<PageCacheConfiguration> UpdateAsync(PageCacheEdit? edit, CancellationToken cancellationToken)
+    {
+        await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
+        var previous = await ReadAsync(cancellationToken);
+        var next = previous with
+        {
+            Enabled = edit?.Enabled ?? previous.Enabled,
+            LifetimeSeconds = edit?.LifetimeSeconds ?? previous.LifetimeSeconds,
+            Storage = edit?.Storage ?? previous.Storage,
+            CacheArchives = edit?.CacheArchives ?? previous.CacheArchives,
+            ExcludedPaths = edit?.ExcludedPaths ?? previous.ExcludedPaths,
+            PreloadEnabled = edit?.PreloadEnabled ?? previous.PreloadEnabled,
+            SitemapPath = edit?.SitemapPath ?? previous.SitemapPath,
+            PreloadBatchSize = edit?.PreloadBatchSize ?? previous.PreloadBatchSize,
+        };
+        if (edit is not null && (next with { ExcludedPaths = previous.ExcludedPaths }) == previous
+            && next.ExcludedPaths.SequenceEqual(previous.ExcludedPaths, StringComparer.Ordinal))
+        {
+            return previous;
+        }
+
+        next.Generation = Guid.NewGuid();
+        await settings.SaveAsync(Key, JsonSerializer.SerializeToElement(next, TotalCacheJson.Default.PageCacheConfiguration),
+            TotalCachePlugin.Id, cancellationToken);
+        if (previous.Generation != Guid.Empty && Output(previous.Storage) is { } output)
+        {
+            try
+            {
+                await output.EvictByTagAsync(previous.Tag, cancellationToken);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                CleanupFailed(logger, error);
+            }
+        }
+        return next;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "页面缓存已更新失效版本，旧条目的物理回收失败。")]
+    private static partial void CleanupFailed(ILogger logger, Exception error);
+}
+
+internal sealed class SitePagePolicy(PageCacheSettingsStore settings) : IPublicPageCachePolicy
+{
+    public async ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default)
+    {
+        var config = await settings.ReadAsync(cancellationToken);
+        if (!config.Enabled || config.Generation == Guid.Empty || config.LifetimeSeconds is < 1 or > 86400)
+            return null;
+        if (CachePathRules.IsExcluded(http.Request.Path.Value ?? "/", config.ExcludedPaths))
+            return new PublicPageCacheRule(TimeSpan.Zero);
+        http.Items[typeof(SitePagePolicy)] = config;
+        return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), config.Tag)
+        {
+            StoreKey = config.Storage == "memory" ? null : config.Storage,
+        };
+    }
+}
+
+internal sealed record PageCacheEdit
+{
+    public bool? Enabled { get; set; }
+    public int? LifetimeSeconds { get; set; }
+    public string? Storage { get; set; }
+    public bool? CacheArchives { get; set; }
+    public string[]? ExcludedPaths { get; set; }
+    public bool? PreloadEnabled { get; set; }
+    public string? SitemapPath { get; set; }
+    public int? PreloadBatchSize { get; set; }
+}
+
+internal sealed record PageCacheView(bool Enabled, int LifetimeSeconds, bool CanConfigure, bool CanPurge, string Storage,
+    string[] AvailableStorage, bool CacheArchives, string[] ExcludedPaths, bool PreloadEnabled, string SitemapPath, int PreloadBatchSize,
+    bool PreloadAvailable);
+
+internal sealed record PreloadJobView(long Id, string Status);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IgnoreReadOnlyProperties = true)]
+[JsonSerializable(typeof(PageCacheConfiguration))]
+[JsonSerializable(typeof(PageCacheEdit))]
+[JsonSerializable(typeof(PageCacheView))]
+[JsonSerializable(typeof(PreloadJobView))]
+[JsonSerializable(typeof(ObjectCacheConfiguration))]
+[JsonSerializable(typeof(ObjectCacheEdit))]
+[JsonSerializable(typeof(ObjectCacheView))]
+internal sealed partial class TotalCacheJson : JsonSerializerContext;

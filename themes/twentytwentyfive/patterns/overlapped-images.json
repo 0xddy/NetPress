@@ -1,0 +1,154 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "3db3338c6827f3bf42d0604705123f87",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "52ed8bef785f38d816385297d811654b",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|80",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|80",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "08b065c3332ffbb9699167527f37d973",
+              "type": "core/column",
+              "attrs": {
+                "paddingRight": "50",
+                "width": "45%"
+              },
+              "children": [
+                {
+                  "id": "1828d8c64923bb80f186986fd4db5b91",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/red-hibiscus-closeup.webp",
+                    "alt": "Photography close up of a red flower.",
+                    "size": "full"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "81ea0d0cf3051bda94f0868d254ccebe",
+                  "type": "core/group",
+                  "attrs": {
+                    "customMarginTop": "-12vw",
+                    "layout": {
+                      "type": "constrained"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "67dcc3b4fb908948ff628f5ad191a115",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/grid-flower-2.webp",
+                        "alt": "Black and white photography close up of a flower.",
+                        "align": "right",
+                        "size": "full",
+                        "customMarginRight": "-5vw",
+                        "customMarginLeft": "-5vw",
+                        "className": "is-resized",
+                        "width": 202
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "492b8bc49cd4c7cc5ef575b3854267b6",
+              "type": "core/column",
+              "attrs": {
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0",
+                "width": "50%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "8870599ba3027554bc7b216f1450c72f",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "05b5068b049d623f730f4d7221835afd",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "About Us",
+                        "level": 2,
+                        "style": "text-annotation"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "138617d8c2ff183660b94c42a575d044",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "<strong>Fleurs</strong> is a flower delivery and subscription business. Based in the EU, our mission is not only to deliver stunning flower arrangements across but also foster knowledge and enthusiasm on the beautiful gift of nature: flowers.",
+                    "style": "text-subtitle"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/overlapped-images",
+  "title": "Overlapping images and paragraph on right",
+  "description": "A section with overlapping images, and a description.",
+  "categories": [
+    "about",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/overlapped-images.php",
+    "categories": [
+      "about",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

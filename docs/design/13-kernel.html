@@ -61,6 +61,7 @@
 </div>
 
 <h3>切换与回收</h3>
+<p>持久化变更通过 <code>ShellSwitch</code> 在同一重建锁内依次完成「构建候选 → 保存描述 → 原子切换」。保存失败时释放候选，旧 Shell 继续接收请求；版本冲突后读取已保存的较新描述，轮询与冲突恢复都在重建锁内再次比较版本，避免旧结果覆盖新运行时。开始保存后的发布和回收不受请求取消影响。内核仅负责运行时与描述的一致性，内容发布等业务规则留在所属子系统。</p>
 <pre data-title="ShellHost：构建失败不影响线上，成功则原子切换"><code class="cs">public sealed class ShellHost(IShellContextBuilder builder, ILogger&lt;ShellHost&gt; log)
 {
     private ShellContext? _current;
@@ -99,7 +100,7 @@
 }</code></pre>
 <ul>
   <li><strong>构建失败</strong>：旧 Shell 照常服务，后台显示是哪个插件、哪一步失败。WordPress 在这种情况下会白屏，NetPress 不会。</li>
-  <li><strong>启动时构建失败</strong>（没有旧 Shell 可退）：自动用“仅内置模块 + 默认主题”构建<strong>安全模式</strong> Shell，管理员登录后台能看到原因并停用问题插件（原因在 <code>GET /api/v1/admin/diagnostics</code> 的 <code>shell.safeMode</code> 里，阶段 5 第 5 周）。</li>
+  <li><strong>启动时构建失败</strong>（没有旧 Shell 可退）：自动用“仅内置模块 + 默认主题”构建<strong>安全模式</strong> Shell，构建上下文从一开始便标明安全模式。默认主题及父链只读随部署目录，主题预览暂停；管理员登录后台能看到原因并停用问题插件（原因在 <code>GET /api/v1/admin/diagnostics</code> 的 <code>shell.safeMode</code> 里，阶段 5 第 5 周）。</li>
   <li><strong>多实例</strong>：ShellDescriptor 带递增版本号。某个节点变更后写库并发通知（数据库轮询或 Redis 发布订阅），其他节点各自重建。阶段 2 实现了轮询：<code>IShellDescriptorStore</code> 是内核定义、数据层实现的持久化端口（保存时版本号必须恰好 +1，否则是并发冲突），<code>ShellDescriptorWatcher</code> 按 <code>Shell:DescriptorPollInterval</code>（默认 5 s）比较版本号，变大就读取并重建——命令行的 <code>plugin enable / disable</code> 就靠它让运行中的宿主跟上。阶段 5 第 5 周补上包的同步：安装的包存一份进 <code>IPluginPackageStore</code>（<code>plugin_packages</code>），轮询器重建前、引导器启动时先把缺的包同步到本地安装目录。</li>
   <li><strong>启动引导</strong>：<code>ShellBootstrapper</code>（注册在 Kestrel 之前的 <code>IHostedService</code>）读站点描述；读不到或还没有（尚未安装，连迁移历史表都没有）就用默认描述「全部内置模块 + 默认主题」启动，所以 <code>netpress install</code> 之前宿主也能起来。停机时让当前 Shell 下线。</li>
   <li><strong>旧 Shell 的引用</strong>：下线任务是一个 <code>async</code> 方法，它的状态机持有 <code>this</code>（旧 Shell）和全部提升的局部变量；把那个 <code>Task</code> 直接交出去，拿着它的人就拿着旧 Shell。<code>ShellReloadResult.Retirement</code> 因此是用 <code>TaskCompletionSource</code> 脱钩的任务，只传出 <code>ShellRetireReport</code>。诊断页列「未回收的旧 Shell」只能用 <code>WeakReference</code>（非泛型：<code>WeakReference&lt;T&gt;.TryGetTarget</code> 会把目标取到临时变量里，判断本身就能钉住它）。</li>

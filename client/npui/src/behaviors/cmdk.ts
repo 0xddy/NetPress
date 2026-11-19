@@ -5,12 +5,16 @@
 // 过滤：去首尾空白、不分大小写，label 或 keywords 命中即算；空串时先「最近使用」（localStorage np.cmdk.recent，5 条）再全部命令。
 // 输入 ≥ 2 字且停顿 300ms 后查 /api/v1/search，命中作「内容」分组追加在命令之后；请求失败静默。
 
+import { __ } from "@netpress/i18n";
+
+import { open as openSavedListViews } from "./saved-list-views";
 import { closestFrom, make, readList, writeList } from "./util";
 
 const RECENT_KEY = "np.cmdk.recent";
 const RECENT_MAX = 5;
 const SEARCH_MIN = 2;
 const SEARCH_DELAY = 300;
+const SAVED_VIEWS_ID = "netpress:saved-list-views";
 
 interface Command {
   id: string;
@@ -114,7 +118,7 @@ function loadCommands(): void {
       id,
       label,
       url,
-      group: typeof record["group"] === "string" ? record["group"] : "命令",
+      group: typeof record["group"] === "string" ? record["group"] : __("CommandPalette.Command"),
       keywords: Array.isArray(rawKeywords)
         ? rawKeywords.filter((value): value is string => typeof value === "string")
         : [],
@@ -178,6 +182,18 @@ function render(rawQuery: string): void {
   }
 
   const query = rawQuery.trim().toLowerCase();
+  const available = document.querySelector("dialog[data-np-saved-list-views]")
+    ? [
+        ...commands,
+        {
+          id: SAVED_VIEWS_ID,
+          label: __("SavedViews.Title"),
+          url: "#np-saved-list-views",
+          group: __("CommandPalette.Command"),
+          keywords: [],
+        },
+      ]
+    : commands;
   container.textContent = "";
   items = [];
   activeIndex = -1;
@@ -186,13 +202,13 @@ function render(rawQuery: string): void {
     const recent = readList(RECENT_KEY)
       .slice()
       .reverse()
-      .map((id) => commands.find((command) => command.id === id))
+      .map((id) => available.find((command) => command.id === id))
       .filter((command): command is Command => command !== undefined)
       .slice(0, RECENT_MAX);
-    addGroup(container, "最近使用", recent);
+    addGroup(container, __("InserterLibrary.RecentlyUsed"), recent);
   }
 
-  const found = commands.filter((command) => matches(command, query));
+  const found = available.filter((command) => matches(command, query));
   const groups = new Map<string, Command[]>();
   for (const command of found) {
     const bucket = groups.get(command.group);
@@ -209,14 +225,14 @@ function render(rawQuery: string): void {
   }
 
   if (hits.length > 0 && hitsQuery === query) {
-    container.append(groupTitle("内容"));
+    container.append(groupTitle(__("CommandPalette.Content")));
     for (const hit of hits) {
       container.append(item(hit.url, hit.title, hit.type, null));
     }
   }
 
   if (items.length === 0) {
-    container.append(make("div", "np-cmdk__empty", "没有匹配的命令"));
+    container.append(make("div", "np-cmdk__empty", __("Cmdk.NoMatchingCommands")));
     field.removeAttribute("aria-activedescendant");
     return;
   }
@@ -241,7 +257,12 @@ function groupTitle(title: string): HTMLElement {
   return element;
 }
 
-function item(url: string, label: string, meta: string | null, id: string | null): HTMLAnchorElement {
+function item(
+  url: string,
+  label: string,
+  meta: string | null,
+  id: string | null,
+): HTMLAnchorElement {
   const link = make("a", "np-cmdk__item");
   link.id = `np-cmdk-i-${String(items.length)}`;
   link.href = url;
@@ -299,6 +320,11 @@ function go(link: HTMLAnchorElement): void {
 
   const url = link.getAttribute("href");
   close();
+  if (id === SAVED_VIEWS_ID) {
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[data-np-saved-list-views]");
+    if (dialog) openSavedListViews(dialog);
+    return;
+  }
   if (url !== null && url.length > 0) {
     location.assign(url);
   }
@@ -401,6 +427,11 @@ function onClick(event: MouseEvent): void {
   const link = closestFrom<HTMLAnchorElement>(event.target, "a.np-cmdk__item");
   if (link !== null) {
     const id = link.dataset["npCmdkId"];
+    if (id === SAVED_VIEWS_ID) {
+      event.preventDefault();
+      go(link);
+      return;
+    }
     if (id !== undefined) {
       remember(id);
     }

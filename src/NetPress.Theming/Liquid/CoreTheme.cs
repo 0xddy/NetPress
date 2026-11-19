@@ -11,7 +11,9 @@ public static class CoreTheme
     /// </summary>
     public const string SettingsJson = """
         {
+          "shadow": { "defaultPresets": true },
           "color": {
+            "defaultGradients": false,
             "palette": [
               { "slug": "primary", "name": "主色", "value": "#2f5fd0" },
               { "slug": "surface", "name": "底色", "value": "#ffffff" },
@@ -58,7 +60,6 @@ public static class CoreTheme
             "heading": { "lineHeight": "1.25" }
           },
           "blocks": {
-            "core/quote": { "borderLeft": "4px solid border", "padding": "0 1rem", "color": "muted" },
             "core/code": { "fontFamily": "mono", "fontSize": "sm" },
             "core/separator": { "border": "0", "borderTop": "1px solid border" }
           }

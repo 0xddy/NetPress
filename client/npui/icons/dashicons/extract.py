@@ -39,15 +39,30 @@ MAP = {
     "search": "search",
     "plus": "plus",
     "list": "menu",
+    # 媒体库视图切换
+    "media-list-view": "list-view",
+    "media-grid-view": "grid-view",
     # 显示选项、编辑框
     "caret-down": "arrow-down",
     "caret-up": "arrow-up",
     "arrow-up-alt2": "arrow-up-alt2",
     "arrow-down-alt2": "arrow-down-alt2",
     # 「发布」框
+    "publish-date": "calendar",
     "post-status": "post-status",
     "visibility": "visibility",
     "backup": "backup",
+    # 经典编辑器「形式」框
+    "post-format-standard": "admin-post",
+    "post-format-aside": "format-aside",
+    "post-format-audio": "format-audio",
+    "post-format-chat": "format-chat",
+    "post-format-gallery": "format-gallery",
+    "post-format-image": "format-image",
+    "post-format-link": "admin-links",
+    "post-format-quote": "format-quote",
+    "post-format-status": "format-status",
+    "post-format-video": "format-video",
     # 设置 → 常规「站点语言」标签后面
     "translation": "translation",
     # 经典编辑器工具条（TinyMCE 在 WordPress 里用的那些）
@@ -69,6 +84,11 @@ MAP = {
     "editor-removeformatting": "editor-removeformatting",
     "editor-outdent": "editor-outdent",
     "editor-indent": "editor-indent",
+    "editor-customchar": "editor-customchar",
+    "editor-textcolor": "editor-textcolor",
+    "editor-break": "editor-break",
+    "editor-unlink": "editor-unlink",
+    "edit": "edit",
     "editor-undo": "undo",
     "editor-redo": "redo",
     # 登录与安装：显示 / 隐藏密码按钮、「记住我」旁的帮助气泡与它的关闭

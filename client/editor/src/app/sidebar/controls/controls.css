@@ -1,0 +1,389 @@
+/*
+ * 设置侧栏的表单件（照 WordPress components 的 RadioControl / CheckboxControl / ToggleControl /
+ * TextControl / TextareaControl / SelectControl / ToggleGroupControl 与弹出层标题行）。
+ * 数值全走 tokens/wp.css 与 tokens/wp-sidebar.css 的变量。
+ */
+
+.npe-sb-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* —— 弹出层标题行（同 InspectorPopoverHeader）—— */
+.npe-sb-popover-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 16px;
+}
+
+.npe-sb-popover-header__title {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.npe-sb-popover-header__spacer {
+  flex-grow: 1;
+}
+
+/* 弹出层的内容区：标题行与内容共用 16 的内边距 */
+.npe-sb-popover-body {
+  padding: 16px;
+}
+
+/* —— 标签、帮助 —— */
+.npe-sb-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--npa-wp-text);
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.npe-sb-help {
+  margin: 8px 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.4;
+}
+
+.npe-sb-field + .npe-sb-field,
+.npe-sb-field + .npe-sb-toggle,
+.npe-sb-field + .npe-sb-checkbox {
+  margin-top: 16px;
+}
+
+/* —— 单选 —— */
+.npe-sb-radio,
+.npe-sb-checkbox {
+  font-family: var(--npa-wp-font-components);
+}
+
+.npe-sb-radio {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.npe-sb-radio__options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.npe-sb-radio__option {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.npe-sb-radio__input {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--npa-wp-sb-control-border);
+  border-radius: var(--npa-wp-sb-r-round);
+  background: var(--npa-wp-surface);
+  cursor: pointer;
+  transition: box-shadow 0.1s linear;
+}
+
+.npe-sb-radio__input:checked {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-sb-ring-radio-dot);
+}
+
+.npe-sb-radio__input:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-sb-ring-check-focus);
+}
+
+.npe-sb-radio__input:checked:focus-visible {
+  box-shadow: var(--npa-wp-sb-ring-radio-dot-focus);
+}
+
+.npe-sb-radio__label {
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.npe-sb-radio__description {
+  grid-column: 2;
+  margin: 4px 0 0;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-sm);
+  line-height: 1.4;
+}
+
+/* —— 复选 —— */
+.npe-sb-checkbox__field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.npe-sb-checkbox__box {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.npe-sb-checkbox__input {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--npa-wp-sb-control-border);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  cursor: pointer;
+}
+
+.npe-sb-checkbox__input:checked {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+}
+
+.npe-sb-checkbox__input:disabled {
+  border-color: var(--npa-wp-border-disabled);
+  background: var(--npa-wp-sb-disabled-bg);
+  cursor: default;
+}
+
+.npe-sb-checkbox__input:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-sb-ring-check-focus);
+}
+
+.npe-sb-checkbox__check {
+  position: absolute;
+  display: flex;
+  color: var(--npa-wp-on-dark);
+  pointer-events: none;
+}
+
+.npe-sb-checkbox__label {
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.npe-sb-checkbox__help {
+  margin-left: 28px;
+}
+
+/* —— 开关 —— */
+.npe-sb-toggle__field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.npe-sb-toggle__switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 32px;
+  height: 16px;
+}
+
+.npe-sb-toggle__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.npe-sb-toggle__track {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--npa-wp-sb-r-track);
+  background: var(--npa-wp-border-input);
+  pointer-events: none;
+  transition: background 0.2s ease;
+}
+
+.npe-sb-toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--npa-wp-sb-r-round);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-sb-shadow-thumb);
+  pointer-events: none;
+  transition: transform 0.2s ease;
+}
+
+.npe-sb-toggle__switch.is-checked .npe-sb-toggle__track {
+  background: var(--npa-wp-accent);
+}
+
+.npe-sb-toggle__switch.is-checked .npe-sb-toggle__thumb {
+  transform: translateX(16px);
+}
+
+.npe-sb-toggle__input:focus-visible + .npe-sb-toggle__track {
+  box-shadow: var(--npa-wp-sb-ring-check-focus);
+}
+
+.npe-sb-toggle__input:disabled {
+  cursor: default;
+}
+
+.npe-sb-toggle__input:disabled ~ .npe-sb-toggle__track {
+  background: var(--npa-wp-border-disabled);
+}
+
+.npe-sb-toggle__label {
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.npe-sb-toggle__help {
+  margin-left: 44px;
+}
+
+/* —— 输入框 —— */
+.npe-sb-input,
+.npe-sb-textarea,
+.npe-sb-select__input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: normal;
+}
+
+.npe-sb-input,
+.npe-sb-select__input {
+  height: 40px;
+  padding: 0 12px;
+}
+
+.npe-sb-textarea {
+  min-height: 92px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.npe-sb-input:focus,
+.npe-sb-textarea:focus,
+.npe-sb-select__input:focus {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-sb-ring-input-focus);
+  outline: 2px solid transparent;
+}
+
+.npe-sb-input[readonly] {
+  background: var(--npa-wp-sb-disabled-bg);
+}
+
+.npe-sb-select {
+  position: relative;
+  display: block;
+}
+
+.npe-sb-select__input {
+  appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.npe-sb-select__arrow {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* —— 分段选择 —— */
+.npe-sb-toggle-group {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 2px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface-subtle);
+}
+
+.npe-sb-toggle-group.is-block {
+  display: flex;
+  width: 100%;
+}
+
+.npe-sb-toggle-group__option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.1s ease-in-out;
+}
+
+.npe-sb-toggle-group__option:hover {
+  background: var(--npa-wp-surface-hover);
+}
+
+.npe-sb-toggle-group__option.is-checked {
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-sb-ring-selected);
+  font-weight: 600;
+}
+
+.npe-sb-toggle-group__option:focus-visible {
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-sb-toggle__track,
+  .npe-sb-toggle__thumb,
+  .npe-sb-toggle-group__option {
+    transition: none;
+  }
+}

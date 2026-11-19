@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -66,6 +67,17 @@ public static class Mappers
 
         return new MediaResponse(item.Id, item.Uid, item.Title, item.Alt, item.Caption, item.FileName, item.Path, item.MimeType, item.Size, item.Width, item.Height, item.Url, item.AuthorId, item.CreatedAt, item.AttachedTo, item.CanRestore, variants)
         {
+            CommentsOpen = item.CommentsOpen,
+            AnimatedVideoUrl = item.AnimatedVideoUrl,
+            AnimatedVideoPosterUrl = item.AnimatedVideoPosterUrl,
+            Description = item.Description,
+            Artist = item.Artist,
+            Album = item.Album,
+            Year = item.Year,
+            TrackNumber = item.TrackNumber,
+            Genre = item.Genre,
+            DurationSeconds = item.DurationSeconds,
+            Artwork = item.Artwork is { } art ? new MediaArtworkResponse { Id = art.Id, Url = art.Url, Alt = art.Alt, Width = art.Width, Height = art.Height } : null,
             Link = router is not null && item.Slug.Length > 0 ? router.PermalinkFor(MediaContentType.Name, item.Slug) : null,
         };
     }
@@ -100,7 +112,33 @@ public static class Mappers
     public static CommentResponse ToResponse(CommentNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return ToResponse(node.Comment, [.. node.Replies.Select(ToResponse)]);
+        return ToResponse([node], 10)[0];
+    }
+
+    /// <summary>迭代转换评论树；超过显示嵌套上限的回复平铺，避免递归映射及 JSON 深度溢出。</summary>
+    /// <param name="nodes">顶层评论。</param>
+    /// <param name="maxDepth">讨论设置的显示层数，1–10。</param>
+    /// <returns>保留全部评论的有界嵌套 DTO。</returns>
+    public static IReadOnlyList<CommentResponse> ToResponse(IReadOnlyList<CommentNode> nodes, int maxDepth)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        maxDepth = Math.Clamp(maxDepth, 1, 10);
+        var result = new List<CommentResponse>();
+        var pending = new Stack<(CommentNode Node, int Depth, List<CommentResponse> Target)>();
+        foreach (var node in nodes.Reverse())
+            pending.Push((node, 1, result));
+        var visited = new HashSet<long>();
+        while (pending.TryPop(out var item))
+        {
+            if (!visited.Add(item.Node.Comment.Id))
+                continue;
+            var replies = new List<CommentResponse>();
+            item.Target.Add(ToResponse(item.Node.Comment, replies));
+            var target = item.Depth < maxDepth ? replies : item.Target;
+            foreach (var reply in item.Node.Replies.Reverse())
+                pending.Push((reply, Math.Min(item.Depth + 1, maxDepth), target));
+        }
+        return result;
     }
 
     /// <summary>菜单。</summary>
@@ -146,7 +184,7 @@ public static class Mappers
     public static RevisionResponse ToResponse(Revision revision)
     {
         ArgumentNullException.ThrowIfNull(revision);
-        return new RevisionResponse(revision.Id, revision.ContentId, revision.Kind.ToString().ToLowerInvariant(), revision.AuthorId, revision.Title, revision.Excerpt, revision.Body, JsonFields.ToNode(revision.Fields), revision.CreatedAt);
+        return new RevisionResponse(revision.Id, revision.ContentId, revision.Kind.ToString().ToLowerInvariant(), revision.AuthorId, revision.Title, revision.Excerpt, revision.Body, JsonFields.ToNode(revision.Fields), revision.CreatedAt) { CustomFields = revision.CustomFields };
     }
 
     /// <summary>任务。</summary>
@@ -269,8 +307,17 @@ public sealed class ContentJson
     /// <param name="http">请求。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>JSON。</returns>
-    public async Task<JsonObject> WriteAsync(Content content, IncludeSet include, HttpContext http, CancellationToken cancellationToken) =>
-        (await WriteAsync([content], include, http, cancellationToken))[0];
+    public async Task<JsonObject> WriteAsync(Content content, IncludeSet include, HttpContext http, CancellationToken cancellationToken)
+    {
+        var json = (await WriteAsync([content], include, http, cancellationToken))[0];
+        if (http.Request.Query["revisionCount"] == "1" &&
+            http.RequestServices.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Has(ContentFeature.Revisions) == true &&
+            await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+        {
+            json["revisionCount"] = await http.RequestServices.GetRequiredService<IContentStore>().CountRevisionsAsync(content.Id, cancellationToken);
+        }
+        return json;
+    }
 
     /// <summary>一批（关联各一条批量查询）。</summary>
     /// <param name="items">内容。</param>
@@ -283,7 +330,8 @@ public sealed class ContentJson
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(http);
         var authors = include.Author ? await _users.ForIdsAsync([.. items.Where(static c => c.AuthorId is not null).Select(static c => c.AuthorId!.Value).Distinct()], cancellationToken) : null;
-        var terms = include.Terms && items.Count > 0 ? await _terms.ForContentsAsync([.. items.Select(static c => c.Id)], cancellationToken) : null;
+        var termIds = items.Where(c => include.Terms || (c.Type == "post" && c.Terms.ContainsKey(PostFormats.Taxonomy))).Select(static c => c.Id).ToArray();
+        var terms = termIds.Length > 0 ? await _terms.ForContentsAsync(termIds, cancellationToken) : null;
         var media = include.Featured ? await _media.ForIdsAsync([.. items.Where(static c => c.FeaturedMediaId is not null).Select(static c => c.FeaturedMediaId!.Value).Distinct()], cancellationToken) : null;
 
         var result = new List<JsonObject>(items.Count);
@@ -291,7 +339,7 @@ public sealed class ContentJson
         foreach (var content in items)
         {
             // 密码保护（同 WordPress REST）：能编辑的人、输过密码的（cookie）或带 ?password= 的看得到正文与摘要，其余只给 protected: true
-            var canEdit = content.IsProtected && await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken);
+            var canEdit = await _authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken);
             var unlocked = !content.IsProtected || canEdit || (_passwordGate is not null && (_passwordGate.Matches(content, queryPassword) || !_passwordGate.IsLocked(content)));
             var json = new JsonObject
             {
@@ -323,13 +371,20 @@ public sealed class ContentJson
             if (canEdit)
             {
                 json["password"] = content.Password;   // 只给能编辑的人（编辑页回填）
+                json["customFields"] = new JsonObject(content.CustomFields.Select(static pair => new KeyValuePair<string, JsonNode?>(pair.Key,
+                    new JsonArray(pair.Value.Select(static value => (JsonNode?)JsonValue.Create(value)).ToArray()))));
             }
             if (authors is not null && content.AuthorId is { } authorId && authors.TryGetValue(authorId, out var author))
             {
                 json["author"] = JsonSerializer.SerializeToNode(Mappers.ToResponse(author, _router, includeEmail: false), ApiJsonContext.Default.UserResponse);
             }
 
-            if (terms is not null && terms.TryGetValue(content.Id, out var byTaxonomy))
+            if (content.Type == "post")
+            {
+                var formats = terms?.GetValueOrDefault(content.Id)?.GetValueOrDefault(PostFormats.Taxonomy);
+                json["format"] = PostFormats.FromSlug(formats is { Count: > 0 } ? formats[0].Slug : null);
+            }
+            if (include.Terms && terms is not null && terms.TryGetValue(content.Id, out var byTaxonomy))
             {
                 var node = new JsonObject();
                 foreach (var (taxonomy, list) in byTaxonomy)

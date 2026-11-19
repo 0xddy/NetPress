@@ -1,0 +1,626 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "05b28eecc3f95218007508e304351c82",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-2",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "7908fca76dd55405778c7258d63d0341",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|60"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|60"
+            }
+          },
+          "children": [
+            {
+              "id": "2153a30f912937622a04caf2e1bfbc84",
+              "type": "core/column",
+              "attrs": {
+                "width": "40%"
+              },
+              "children": [
+                {
+                  "id": "250d15afcd1ce8d8db0697c0b7f60925",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/hero-podcast.webp",
+                    "alt": "Picture of a person",
+                    "size": "large",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "6d5f0841dbedb2febfa84b1eec17af42",
+              "type": "core/column",
+              "attrs": {
+                "blockGap": "40",
+                "width": "60%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "1143bce9719a31fe837ede51fee676e9",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "The Stories Podcast",
+                    "level": 2,
+                    "fontSize": "xx-large"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "108c97ce386ecfcf21e47f2b4961c6c8",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Storytelling, expert analysis, and vivid descriptions. The Stories Podcast brings history to life, making it accessible and engaging for a global audience."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e99b528611b9d121417243a322996bbb",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "30",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "0064e10431b4b0b53ea1ed1ca698f86d",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Subscribe on your favorite platform",
+                        "level": 3,
+                        "fontSize": "small",
+                        "fontStyle": "normal",
+                        "fontWeight": "600",
+                        "letterSpacing": "1px",
+                        "textTransform": "uppercase"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d31d61727a8c2d6c067f34934609367c",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "wrap"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "9f1d726b15c9f89c8d773b7ff55a044a",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">YouTube</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f271a7442b09fcebc19fa8fc1218db4b",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Apple Podcasts</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "d9379e8c7bf76edc5fe281aacb2b1be7",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Spotify</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f1f4686aee785c9a82c68990f26e95c0",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Pocket Casts</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "1eb4ef93b73d3f5164f077874044ce54",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">RSS</a>",
+                            "style": "text-annotation"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "849ffb4f82a46f73c7ba4f5ddabd8504",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-5",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "4704d477535eee18ea77541db278926e",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "4f77adf2b4c0e8aa43bf8316201e9098",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "fb685273f88bfba6f24da7c93b4c0e11",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "About the event",
+                    "level": 2
+                  },
+                  "children": []
+                },
+                {
+                  "id": "e725373d2fc41f6ee760b76e81164800",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Held over a weekend, the event is structured around a series of exhibitions, workshops, and panel discussions. The exhibitions showcase a curated selection of photographs that tell compelling stories from various corners of the globe, each image accompanied by detailed narratives that provide context and deeper insight into the historical significance of the scenes depicted. These photographs are drawn from the archives of renowned photographers, as well as emerging talents, ensuring a blend of both classical and contemporary perspectives.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "7b569dd0dd16032f1c7ed501ed8f1a33",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "layout": {
+                  "type": "default"
+                },
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "0079afaf296fd914db65f9c5f6f45c45",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Cliff Palace, Colorado",
+                    "size": "full",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9e8d7bf2f1c51ed42de1d8f0b56891b6",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "80",
+        "paddingBottom": "80",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c429099193ef677eb8b7d475827d2b61",
+          "type": "core/heading",
+          "attrs": {
+            "text": "The Stories Podcast is sponsored by",
+            "level": 2,
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "2f376932faa34de5d8d2dd5d722f678b",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "6e328b979740f705c5e78c48d1b66c6e",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "20",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "wrap",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "84af263ebc7467832a57bb284a411edb",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "80fdc04fe105aff7eab151861ccfc30f",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "47f5f95f23ec734b7e2a69ce47d4bb02",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "5cd4e324a75c3230b4b432782cd58a3b",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            },
+            {
+              "id": "cc0c10afbb60f1af87a77938c9e14348",
+              "type": "core/image",
+              "attrs": {
+                "alt": "",
+                "linkDestination": "none",
+                "width": 150,
+                "aspectRatio": "4/3",
+                "scale": "contain"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2fda559213d2c524f0e4f1fd86d716f",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "33a77a67f9f23155eb0db935718db40f",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "wrap",
+              "justifyContent": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "d0cc083d13487e054c0d4d4ace72f7a5",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Explore the episodes",
+                "level": 2,
+                "blockWidth": "wide",
+                "align": "left",
+                "style": "text-subtitle",
+                "fontSize": "x-large",
+                "flexItem": {
+                  "selfStretch": "fit",
+                  "flexSize": null
+                }
+              },
+              "children": []
+            },
+            {
+              "id": "f858c1e219f3bc17865ce90c9704b89f",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Podcast",
+                "style": "text-annotation"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "015d1aeecb557cc0b854b9f9eaddd375",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "50",
+            "align": "wide",
+            "layout": {
+              "type": "grid",
+              "minimumColumnWidth": "19rem"
+            }
+          },
+          "children": [
+            {
+              "id": "4dff20ced88d3ac9f6d25a0138832ae7",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            },
+            {
+              "id": "704ab17c1659a2cc54bc8b6ab1e376e7",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            },
+            {
+              "id": "080a4926a9cc71e1a32af0b34d918ade",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            },
+            {
+              "id": "503f87a411b99841cd3339b256cf603e",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            },
+            {
+              "id": "a6bc86b0759a8c04843a37eb2608b950",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            },
+            {
+              "id": "9629050db7d38cf6c2fa5661c5456956",
+              "type": "core/video",
+              "attrs": {
+                "playsInline": false,
+                "keepEmptyFrame": true,
+                "controls": false
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5706ba750d0f2fb7733d7a381ba3a6d7",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "align": "full",
+        "tagName": "aside",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "f460f5e3495d4a8a7468e7efd7edead3",
+          "type": "core/group",
+          "attrs": {
+            "customMarginTop": "0",
+            "customMarginBottom": "0",
+            "minHeight": "360px",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center",
+              "verticalAlignment": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "4aa63ea07b0abab3258b1e7d59058969",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Sign up to get daily stories",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "3f843823ebb101481a4ef27056eec269",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Get access to a curated collection of moments in time featuring photographs from historical relevance.",
+                "align": "center",
+                "style": "text-subtitle"
+              },
+              "children": []
+            },
+            {
+              "id": "53ab03fb3f02c975f4bc55bb215b45a8",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "69a1c727f5678b8a0771a7e3fa11b533",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "127ef76d3dffcd05ab85974206a40193",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Subscribe",
+                    "textAlign": "center"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-landing-podcast",
+  "title": "Landing page for podcast",
+  "description": "A landing page for the podcast with a hero section, description, logos, grid with videos and newsletter signup.",
+  "categories": [
+    "twentytwentyfive_page",
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-landing-podcast.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

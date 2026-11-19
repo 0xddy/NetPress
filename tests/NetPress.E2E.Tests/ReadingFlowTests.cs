@@ -86,23 +86,23 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
 
             // / 就是那一页：标题与正文都在，没有文章列表
             await visitor.GotoAsync("/");
-            // 页头的站点名也是 h1（Aurora 的 site-title），所以只看主区里的标题
+            // 只看主区里的页面标题，避免把页头站点名当成正文标题
             await Assertions.Expect(visitor.Locator("main h1").First).ToContainTextAsync($"首页 {tag}");
             await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(FrontBody);
-            await Assertions.Expect(visitor.Locator("article.card")).ToHaveCountAsync(0);
+            await Assertions.Expect(visitor.Locator(".np-post-template__item")).ToHaveCountAsync(0);
 
             // 文章页那一页的地址变成文章归档：每页 2 篇，第 1 页是最新的两篇，带「下一页」
             await visitor.GotoAsync(blogUrl);
-            await Assertions.Expect(visitor.Locator("article.card")).ToHaveCountAsync(2);
+            await Assertions.Expect(visitor.Locator(".np-post-template__item")).ToHaveCountAsync(2);
             await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[2]);
             await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[1]);
             await Assertions.Expect(visitor.Locator("main")).Not.ToContainTextAsync(titles[0]);
-            await Assertions.Expect(visitor.Locator(".pagination a.next")).ToHaveCountAsync(1);
+            await Assertions.Expect(visitor.Locator(".np-query-pagination-next")).ToHaveCountAsync(1);
 
             // 第 2 页：剩下那一篇；「下一页」的地址按文章页的 slug 拼
-            await Assertions.Expect(visitor.Locator(".pagination a.next")).ToHaveAttributeAsync("href", blogUrl + "/page/2");
+            await Assertions.Expect(visitor.Locator(".np-query-pagination-next")).ToHaveAttributeAsync("href", blogUrl + "/page/2");
             await visitor.GotoAsync(blogUrl + "/page/2");
-            await Assertions.Expect(visitor.Locator(".pagination .current")).ToContainTextAsync("第 2 /");
+            await Assertions.Expect(visitor.Locator(".np-query-pagination [aria-current=page]")).ToHaveTextAsync("2");
             await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[0]);
 
             // 做了首页的那一页，自己的固定链接照常还能打开
@@ -119,7 +119,7 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         await using (var after = await VisitAsync())
         {
             await after.Page.GotoAsync("/");
-            await Assertions.Expect(after.Page.Locator("article.card").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+            await Assertions.Expect(after.Page.Locator(".np-post-template__item").First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         }
 
         // —— 步骤：关掉「对搜索引擎的可见性」：前台每页 noindex,nofollow，robots.txt 只剩 Disallow: /，站点地图整套不生成 ——
@@ -193,13 +193,22 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(after.Page.Locator("footer .privacy-policy-link")).ToHaveCountAsync(0);
     }
 
-    /// <summary>在「阅读」设置页上设一组值并保存；页面用下拉里的标题挑，<see langword="null"/> 表示「— 选择 —」。</summary>
+    /// <summary>在「阅读」设置页上设一组值并保存；首页为空时使用最新文章，静态页面按下拉里的标题选择。</summary>
     private static async Task SaveReadingAsync(IPage page, string? frontPage, string? postsPage, int postsPerPage, bool searchEngineVisible)
     {
         await page.GotoAsync("/admin/settings/reading");
         await page.CheckAsync(frontPage is null ? "input[name=frontPage][value=posts]" : "input[name=frontPage][value=page]");
-        await page.SelectOptionAsync("#np-front-page", new SelectOptionValue { Label = frontPage ?? NoPage });
-        await page.SelectOptionAsync("#np-posts-page", new SelectOptionValue { Label = postsPage ?? NoPage });
+        if (frontPage is not null)
+        {
+            await page.SelectOptionAsync("#np-front-page", new SelectOptionValue { Label = frontPage });
+            await page.SelectOptionAsync("#np-posts-page", new SelectOptionValue { Label = postsPage ?? NoPage });
+        }
+        else
+        {
+            // 最新文章模式沿用 WP 行为，静态页面下拉禁用，保存时保留原选择。
+            await Assertions.Expect(page.Locator("#np-front-page")).ToBeDisabledAsync();
+            await Assertions.Expect(page.Locator("#np-posts-page")).ToBeDisabledAsync();
+        }
         await page.FillAsync("#np-posts-per-page", postsPerPage.ToString(CultureInfo.InvariantCulture));
         await page.SetCheckedAsync("input[name=discourageSearch]", !searchEngineVisible);
         await SubmitAsync(page);

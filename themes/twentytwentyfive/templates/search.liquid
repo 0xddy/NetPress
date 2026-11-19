@@ -1,0 +1,12 @@
+{% assign design = 'templates/search' %}
+{% assign frame = 'base' %}
+{% case theme.options.blogLayout %}
+{% when 'text' %}{% assign design = 'template-search-text-blog' %}{% assign frame = 'document' %}
+{% when 'photo' %}{% assign design = 'template-search-photo-blog' %}{% assign frame = 'document' %}
+{% when 'news' %}{% assign design = 'template-search-news-blog' %}{% assign frame = 'document' %}
+{% when 'vertical' %}{% assign design = 'template-search-vertical-header-blog' %}{% assign frame = 'document' %}
+{% when 'news-grid' %}{% assign design = 'template-search-news-blog' %}{% assign frame = 'document' %}
+{% when 'news-sidebar' %}{% assign design = 'template-search-news-blog' %}{% assign frame = 'document' %}
+{% endcase %}
+{% layout frame %}
+{% blocks design %}

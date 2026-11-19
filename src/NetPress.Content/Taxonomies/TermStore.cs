@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
@@ -17,13 +18,12 @@ namespace NetPress.Contents.Taxonomies;
 /// <c>Term.Saving</c>（可否决）→ 并发检查并写库 → <c>Term.Saved</c>。术语的 <c>count</c> 由内容存储在保存 / 删除内容时重算。
 /// 默认术语（<see cref="TaxonomyDefinition.DefaultTerm"/>）选的是哪一条记在设置 <see cref="DefaultTermsKey"/>（分类法 → 术语 ID）。
 /// </summary>
-public sealed class TermStore : ITermStore
+public sealed partial class TermStore : ITermStore, ITermAncestryStore
 {
     /// <summary>各分类法默认术语的设置键：JSON 对象，分类法名 → 术语 ID（同 WordPress 的 <c>default_category</c> / <c>default_term_{taxonomy}</c>）。</summary>
     public const string DefaultTermsKey = "netpress.default-terms";
 
     private const string FallbackSlug = "term";
-    private const string DefaultLocale = "zh-CN";
 
     private readonly NetPressDbContext _db;
     private readonly ITaxonomyRegistry _taxonomies;
@@ -31,6 +31,8 @@ public sealed class TermStore : ITermStore
     private readonly ISlugGenerator _slugs;
     private readonly IHooks _hooks;
     private readonly IObjectCache _cache;
+    private readonly IGroupedObjectCache? _groupedCache;
+    private readonly IHttpContextAccessor? _http;
     private readonly ILogger<TermStore> _logger;
     private readonly ISettingStore? _settings;
 
@@ -60,6 +62,15 @@ public sealed class TermStore : ITermStore
         _cache = cache;
         _logger = logger;
         _settings = settings;
+    }
+
+    /// <summary>创建支持共享祖先路径的术语存储。</summary>
+    public TermStore(NetPressDbContext db, ITaxonomyRegistry taxonomies, FieldValidator fields, ISlugGenerator slugs, IHooks hooks,
+        IObjectCache cache, ILogger<TermStore> logger, ISettingStore? settings, IGroupedObjectCache groupedCache, IHttpContextAccessor? http = null)
+        : this(db, taxonomies, fields, slugs, hooks, cache, logger, settings)
+    {
+        _groupedCache = groupedCache;
+        _http = http;
     }
 
     /// <inheritdoc />
@@ -132,7 +143,7 @@ public sealed class TermStore : ITermStore
             }
         }
 
-        var validation = _fields.Validate($"分类法 {taxonomy.Name}", taxonomy.Name, taxonomy.Fields, draft.Fields);
+        var validation = _fields.Validate($"分类法 {taxonomy.Name}", taxonomy.Name, taxonomy.Fields, draft.Fields, before?.Fields);
         errors.AddRange(validation.Errors);
         if (errors.Count > 0)
         {
@@ -140,10 +151,18 @@ public sealed class TermStore : ITermStore
             return TermSaveResult.Rejected(errors);
         }
 
+        var format = taxonomy.Name == PostFormats.Taxonomy;
+        if (format)
+        {
+            if (PostFormats.FromSlug(slug) == PostFormats.Standard || (before is not null && before.Slug != slug))
+                return TermSaveResult.Rejected(["文章形式需要已定义的固定术语别名。"]);
+            if (before is null && await FindAsync(taxonomy.Name, slug, cancellationToken) is { } existing)
+                return TermSaveResult.Saved(existing);
+        }
         draft = draft with
         {
             Name = name,
-            Slug = await EnsureUniqueSlugAsync(taxonomy.Name, slug, draft.Id, cancellationToken),
+            Slug = format ? slug : await EnsureUniqueSlugAsync(taxonomy.Name, slug, draft.Id, cancellationToken),
             Description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim(),
             Fields = validation.Fields,
         };
@@ -156,6 +175,8 @@ public sealed class TermStore : ITermStore
         }
 
         draft = saving.Draft;
+        if (format && draft.Slug != slug)
+            return TermSaveResult.Rejected(["文章形式的术语别名不可修改。"]);
         if (row is null)
         {
             row = new TermRecord
@@ -188,6 +209,13 @@ public sealed class TermStore : ITermStore
         }
         catch (DbUpdateException ex)
         {
+            // 两个作者同时第一次选择同一形式，共用数据库唯一约束决定的那一条术语。
+            if (format && before is null)
+            {
+                _db.Entry(row).State = EntityState.Detached;
+                if (await FindAsync(taxonomy.Name, slug, cancellationToken) is { } winner)
+                    return TermSaveResult.Saved(winner);
+            }
             throw new ContentException($"保存术语失败：{ex.GetBaseException().Message}", ex);
         }
 
@@ -249,18 +277,74 @@ public sealed class TermStore : ITermStore
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(t => EF.Functions.Like(t.Name, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(t => EF.Functions.Like(t.Name, pattern, DatabaseDialect.LikeEscape));
         }
 
-        if (query.HideEmpty)
+        if (query.AncestorId.HasValue || query.HideEmpty && query.IncludeEmptyAncestors)
+        {
+            // 只加载轻量层级一次，不逐术语查询后代或加载描述与自定义字段。
+            var hierarchy = await _db.Terms.AsNoTracking().Where(term => query.Taxonomy == null || term.Taxonomy == query.Taxonomy)
+                .Select(static term => new { term.Id, term.ParentId, term.Count }).ToListAsync(cancellationToken);
+            if (query.AncestorId is { } ancestor)
+            {
+                var children = hierarchy.Where(static term => term.ParentId.HasValue).ToLookup(static term => term.ParentId!.Value, static term => term.Id);
+                var descendants = new HashSet<long>();
+                var pending = new Queue<long>();
+                pending.Enqueue(ancestor);
+                while (pending.TryDequeue(out var id))
+                {
+                    foreach (var child in children[id])
+                    {
+                        if (child != ancestor && descendants.Add(child))
+                            pending.Enqueue(child);
+                    }
+                }
+                var ids = descendants.ToArray();
+                source = source.Where(term => ids.Contains(term.Id));
+            }
+            if (query.HideEmpty && query.IncludeEmptyAncestors)
+            {
+                var parents = hierarchy.ToDictionary(static term => term.Id, static term => term.ParentId);
+                var nonEmptyAncestors = new HashSet<long>();
+                foreach (var term in hierarchy.Where(static term => term.Count > 0))
+                {
+                    var parent = term.ParentId;
+                    while (parent.HasValue && nonEmptyAncestors.Add(parent.Value) && parents.TryGetValue(parent.Value, out var next))
+                        parent = next;
+                }
+                var ids = nonEmptyAncestors.ToArray();
+                source = source.Where(term => term.Count > 0 || ids.Contains(term.Id));
+            }
+            else if (query.HideEmpty)
+            {
+                source = source.Where(static term => term.Count > 0);
+            }
+        }
+        else if (query.HideEmpty)
         {
             source = source.Where(t => t.Count > 0);
         }
 
-        var total = await source.CountAsync(cancellationToken);
+        if (query.Order == TermOrder.Include && query.Ids.Count > 0)
+        {
+            // 使用标量候选集求顺序再查当前页；避免不可移植的 SQL 数组排序或巨型 CASE 表达式。
+            var available = (await source.Select(static term => term.Id).ToArrayAsync(cancellationToken)).ToHashSet();
+            var ordered = query.Ids.Distinct().Where(available.Contains).ToArray();
+            var offset = (long)(page - 1) * size;
+            var selected = query.Unpaged ? ordered : offset >= ordered.Length ? [] : ordered.Skip((int)offset).Take(size).ToArray();
+            var selectedRows = await source.Where(term => selected.Contains(term.Id)).ToDictionaryAsync(static term => term.Id, cancellationToken);
+            return new TermPage([.. selected.Where(selectedRows.ContainsKey).Select(id => Map(selectedRows[id]))], query.Unpaged ? 1 : page,
+                query.Unpaged ? Math.Max(ordered.Length, 1) : size, ordered.Length);
+        }
+
+        var total = query.Unpaged ? 0 : await source.CountAsync(cancellationToken);
+        if (!query.Unpaged && (long)(page - 1) * size >= total)
+            return new TermPage([], page, size, total);
         source = query.Order switch
         {
+            TermOrder.Id => source.OrderBy(static term => term.Id),
+            TermOrder.IdDescending => source.OrderByDescending(static term => term.Id),
             TermOrder.CountDescending => source.OrderByDescending(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
             TermOrder.Count => source.OrderBy(t => t.Count).ThenBy(t => t.Name).ThenBy(t => t.Id),
             TermOrder.NameDescending => source.OrderByDescending(t => t.Name).ThenByDescending(t => t.Id),
@@ -270,8 +354,52 @@ public sealed class TermStore : ITermStore
             TermOrder.DescriptionDescending => source.OrderByDescending(t => t.Description).ThenBy(t => t.Name).ThenBy(t => t.Id),
             _ => source.OrderBy(t => t.Name).ThenBy(t => t.Id),
         };
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
-        return new TermPage([.. rows.Select(Map)], page, size, total);
+        var rows = await (query.Unpaged ? source : source.Skip((page - 1) * size).Take(size)).ToListAsync(cancellationToken);
+        return new TermPage([.. rows.Select(Map)], query.Unpaged ? 1 : page, query.Unpaged ? Math.Max(rows.Count, 1) : size, query.Unpaged ? rows.Count : total);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxonomy);
+        var terms = await _db.Terms.AsNoTracking().Where(term => term.Taxonomy == taxonomy)
+            .Select(term => new { term.Id, term.ParentId, term.Count }).ToListAsync(cancellationToken);
+        var result = terms.ToDictionary(static term => term.Id, static term => term.Count);
+        if (!includeDescendants || _taxonomies.Find(taxonomy)?.Hierarchical != true)
+            return result;
+        var parents = terms.ToDictionary(static term => term.Id, static term => term.ParentId);
+        var totals = terms.Where(term => term.ParentId.HasValue && parents.ContainsKey(term.ParentId.Value))
+            .Select(static term => term.ParentId!.Value).Distinct().ToDictionary(static id => id, static _ => new HashSet<long>());
+        if (totals.Count == 0)
+            return result;
+        var ancestors = terms.ToDictionary(static term => term.Id, term =>
+        {
+            var path = new List<long>();
+            var seen = new HashSet<long>();
+            long? id = term.Id;
+            while (id.HasValue && seen.Add(id.Value) && parents.TryGetValue(id.Value, out var parent))
+            {
+                if (totals.ContainsKey(id.Value))
+                    path.Add(id.Value);
+                id = parent;
+            }
+            return path;
+        });
+        // 只取关联主键，不加载正文；每个祖先使用集合，父子同时关联同一篇文章也不会重复计数。
+        var links = _db.ContentTerms.AsNoTracking()
+            .Where(link => _db.Contents.Any(content => content.Id == link.ContentId && content.Status == ContentStatus.Published))
+            .Join(_db.Terms.AsNoTracking().Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id,
+                static (link, _) => new { link.TermId, link.ContentId }).AsAsyncEnumerable();
+        await foreach (var link in links.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (!ancestors.TryGetValue(link.TermId, out var path))
+                continue;
+            foreach (var id in path)
+                totals[id].Add(link.ContentId);
+        }
+        foreach (var (id, contentIds) in totals)
+            result[id] = contentIds.Count;
+        return result;
     }
 
     /// <inheritdoc />
@@ -378,7 +506,12 @@ public sealed class TermStore : ITermStore
         var row = await _db.Terms.AsNoTracking().SingleOrDefaultAsync(t => t.Taxonomy == taxonomy && t.Slug == declared.Slug, cancellationToken);
         if (row is null)
         {
-            var name = declared.NameFor(await SiteLocaleAsync(cancellationToken));
+            // 安装时 Shell 可能已经可用，站点行里的语言仍未写入。
+            var locale = await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken);
+            if (locale is null)
+                return null;
+
+            var name = declared.NameFor(locale);
             try
             {
                 var created = await SaveAsync(new TermDraft(taxonomy) { Name = name, Slug = declared.Slug }, cancellationToken);
@@ -441,7 +574,7 @@ public sealed class TermStore : ITermStore
 
     /// <summary>短语里用的名词（「默认分类」里的「分类」）。</summary>
     private static string ItemLabel(TaxonomyDefinition taxonomy) =>
-        taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name;
+        NetPress.Localization.I18n.Source[taxonomy.ItemLabel.Length > 0 ? taxonomy.ItemLabel : taxonomy.Label.Length > 0 ? taxonomy.Label : taxonomy.Name].Value;
 
     /// <summary>设置里记的默认术语 ID。</summary>
     private async Task<long?> ChosenDefaultAsync(string taxonomy, CancellationToken cancellationToken)
@@ -529,9 +662,6 @@ public sealed class TermStore : ITermStore
         await _db.Terms.Where(t => t.Id == termId && t.Count != count).ExecuteUpdateAsync(s => s.SetProperty(static t => t.Count, count), cancellationToken);
     }
 
-    private async Task<string> SiteLocaleAsync(CancellationToken cancellationToken) =>
-        await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Locale).FirstOrDefaultAsync(cancellationToken) ?? DefaultLocale;
-
     /// <summary>术语变动：解析缓存与按它过滤的查询失效；新建、改 slug、换父级或删除会改变别的术语解析到的集合，连内容查询一起失效。</summary>
     private void Invalidate(long termId, bool membershipChanged)
     {
@@ -610,9 +740,6 @@ public sealed class TermStore : ITermStore
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     /// <summary><paramref name="candidate"/> 是否是 <paramref name="ancestor"/> 的后代（沿父链往上走）。</summary>
     private async Task<bool> IsDescendantAsync(string taxonomy, long candidate, long ancestor, CancellationToken cancellationToken)

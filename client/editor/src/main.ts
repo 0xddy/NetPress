@@ -7,8 +7,10 @@ import type { BlockTree } from "@netpress/editor-sdk";
 import { h, render } from "preact";
 import { createCanvas, type Canvas } from "./canvas/create";
 import type { MountContext } from "./context";
+import { mountSiteIdentity } from "./app/site-identity-workspace";
 import type { BlockDefinition } from "./schema/definitions";
-import { loadDefinitions } from "./schema/load";
+import { loadCatalog } from "./schema/load";
+import { createBindingModules } from "./plugins/binding-modules";
 import { loadPalette } from "./inspector/palette";
 import { createPreviewClient } from "@netpress/editor-sdk";
 import { createAutosave, interceptPreview, type Autosave } from "./autosave/autosave";
@@ -20,8 +22,13 @@ import { createAnnouncer } from "./ui/announce";
 import { EditorShell } from "./ui/EditorShell";
 import { createStore, type EditorStore } from "./ui/store";
 import "./editor.css";
+// 外壳的样式要排在画布老样式后面（同优先级时后面的赢）
+import { readPageData } from "./app/data";
+import { mountApp } from "./app/mount";
 
 export type { MountContext } from "./context";
+
+export { mountStyleColorPicker } from "./style-color-picker";
 
 function readTree(textarea: HTMLTextAreaElement | null): BlockTree | null {
   if (!textarea || !textarea.value.trim()) return null;
@@ -50,8 +57,10 @@ export interface EditorOptions {
 export function createPluginSupport(
   context: MountContext,
   content: { readonly id: number | null; readonly type: string | null } = { id: null, type: null },
+  bindingEditors: Readonly<Record<string, string>> = {},
 ): PluginSupport {
   return {
+    bindingModules: createBindingModules(bindingEditors),
     preview: createPreviewClient({
       apiBase: context.apiBase,
       csrf: context.csrf,
@@ -64,7 +73,7 @@ export function createPluginSupport(
       csrf: context.csrf,
       locale: context.locale,
       user: context.user,
-      contentId: content.id,
+      get contentId() { return content.id; },
       contentType: content.type,
     },
   };
@@ -193,11 +202,25 @@ function ensureStylesheet(href: string): () => void {
   link.href = href;
   link.setAttribute("data-npe-canvas", "");
   document.head.appendChild(link);
-  return () => link.remove();
+  return () => {
+    if (link.hasAttribute("data-npe-canvas") && link.getAttribute("href") === href) link.remove();
+  };
 }
 
 /** 挂载编辑器；返回卸载函数。定义是异步取的，卸载早于取回时画布不再创建。 */
 export default function mount(element: HTMLElement, context: MountContext): () => void {
+  if (element.hasAttribute("data-site-identity")) return mountSiteIdentity(element, context);
+  // 区块编辑页（WordPress 式外壳，文章走 REST）：页面上带 script#np-editor-data
+  const page = readPageData();
+  if (page) {
+    const canvasStyle = element.dataset.npCanvasStyle ?? "";
+    const removeStylesheet = canvasStyle ? ensureStylesheet(canvasStyle) : () => {};
+    const unmount = mountApp(element, context, page, loadCatalog);
+    return () => {
+      unmount();
+      removeStylesheet();
+    };
+  }
   const selector = element.dataset.npBody ?? "";
   const textarea = selector ? document.querySelector<HTMLTextAreaElement>(selector) : null;
   const inspectorSelector = element.dataset.npInspector ?? "";
@@ -214,9 +237,10 @@ export default function mount(element: HTMLElement, context: MountContext): () =
   };
   let editor: Editor | null = null;
   let disposed = false;
-  void loadDefinitions(context.apiBase).then((definitions) => {
+  void loadCatalog(context.apiBase).then((catalog) => {
     if (disposed) return;
-    editor = createEditor(element, definitions, textarea, context, { inspectorHost, content });
+    const plugins = createPluginSupport(context, content, catalog.bindingEditors);
+    editor = createEditor(element, catalog.items, textarea, context, { inspectorHost, content, plugins });
   });
   return () => {
     disposed = true;

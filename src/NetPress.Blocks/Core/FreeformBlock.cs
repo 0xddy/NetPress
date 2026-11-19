@@ -58,6 +58,13 @@ public sealed partial class FreeformBlock : BlockRenderer<FreeformAttrs>
             inline.Append(text, position, match.Index - position);
             if (match.Groups["comment"].Success)
             {
+                if (match.Value.AsSpan(4, match.Length - 7).Trim().Equals("more", StringComparison.OrdinalIgnoreCase))
+                {
+                    inline.Append(match.Value);
+                    position = match.Index + match.Length;
+                    continue;
+                }
+
                 Flush(inline, output);
                 output.Append(match.Value).Append('\n');
                 position = match.Index + match.Length;

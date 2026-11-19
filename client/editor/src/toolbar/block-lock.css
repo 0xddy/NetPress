@@ -1,0 +1,92 @@
+/* 锁定弹窗的尺寸与间距沿用 WordPress 实测值，字体和颜色复用组件令牌。 */
+.npe-c-modal__frame.npe-block-lock {
+  width: 400px;
+  min-width: 0;
+  font-family: var(--npa-font);
+}
+
+.npe-block-lock .npe-sb-checkbox__field {
+  gap: 8px;
+}
+
+.npe-block-lock .npe-sb-checkbox__box {
+  margin-top: 0;
+}
+
+.npe-block-lock .npe-sb-checkbox__check svg {
+  width: 24px;
+  height: 24px;
+}
+
+.npe-block-lock .npe-sb-checkbox__label,
+.npe-block-lock .npe-sb-toggle__label {
+  font-family: var(--npa-wp-font-components);
+  line-height: 16px;
+}
+
+.npe-block-lock .npe-c-modal__content {
+  padding-top: 4px;
+}
+
+.npe-block-lock .npe-c-modal__header .npe-c-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.npe-block-lock__options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.npe-block-lock__options legend {
+  margin-bottom: 16px;
+  padding: 0;
+}
+
+.npe-block-lock__all {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  font-weight: 600;
+}
+
+.npe-block-lock__all .npe-sb-checkbox__input:indeterminate {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+}
+
+.npe-block-lock__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 48px;
+  margin-left: 32px;
+  padding: 12px 0;
+}
+
+.npe-block-lock__inside {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--npa-wp-separator);
+}
+
+.npe-block-lock__inside .npe-sb-toggle__field {
+  gap: 8px;
+}
+
+.npe-block-lock__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.npe-block-lock__actions .npe-c-button {
+  min-width: 52px;
+  height: 40px;
+  padding: 0 12px;
+}

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Api.Models;
 using NetPress.Blocks;
 using NetPress.Kernel.Shells;
 using NuGet.Versioning;
@@ -87,30 +88,114 @@ public sealed class CoreBlockDefinitionTests
     private static readonly (string Block, string Attribute, string Type, string? Default)[] Mirror =
     [
         ("core/paragraph", "text", "richtext", "\"\""),
-        ("core/paragraph", "align", "enum", "\"left\""),
+        ("core/paragraph", "align", "enum", null),
+        ("core/paragraph", "blockWidth", "enum", null),
         ("core/heading", "text", "richtext", "\"\""),
         ("core/heading", "level", "integer", "2"),
-        ("core/heading", "align", "enum", "\"left\""),
+        ("core/heading", "align", "enum", null),
+        ("core/heading", "blockWidth", "enum", null),
         ("core/list", "ordered", "boolean", "false"),
-        ("core/list", "start", "integer", "1"),
+        ("core/list", "start", "integer", null),
+        ("core/list", "reversed", "boolean", "false"),
+        ("core/list", "type", "enum", null),
         ("core/list-item", "text", "richtext", "\"\""),
         ("core/quote", "text", "richtext", "\"\""),
         ("core/quote", "citation", "richtext", "\"\""),
 
-        // 代码的 text 在镜像里是 string，服务端声明成 richtext 才满足注册表的内容模型规则；渲染时整段编码、保存时不清洗
+        // 代码正文是标记为纯文本的 richtext，渲染时整段编码。
         ("core/code", "text", "richtext", "\"\""),
         ("core/code", "language", "string", "\"\""),
+        ("core/code", "blockWidth", "enum", null),
+        ("core/markdown", "source", "richtext", "\"\""),
         ("core/image", "media", "media", null),
+        ("core/media-text", "mediaId", "media", null),
+        ("core/media-text", "mediaUrl", "url", "\"\""),
+        ("core/media-text", "mediaAlt", "string", "\"\""),
+        ("core/media-text", "mediaType", "enum", null),
+        ("core/media-text", "mediaPosition", "enum", "\"left\""),
+        ("core/media-text", "mediaWidth", "number", "50"),
+        ("core/media-text", "isStackedOnMobile", "boolean", "true"),
+        ("core/media-text", "useFeaturedImage", "boolean", "false"),
+        ("core/media-text", "imageFill", "boolean", "false"),
+        ("core/more", "customText", "string", "\"\""),
+        ("core/more", "noTeaser", "boolean", "false"),
+        ("core/pullquote", "value", "richtext", "\"\""),
+        ("core/pullquote", "citation", "richtext", "\"\""),
+        ("core/preformatted", "content", "richtext", "\"\""),
+        ("core/verse", "content", "richtext", "\"\""),
+        ("core/read-more", "content", "richtext", "\"\""),
+        ("core/read-more", "linkTarget", "string", "\"_self\""),
+        ("core/categories", "taxonomy", "string", "\"category\""),
+        ("core/categories", "displayAsDropdown", "boolean", "false"),
+        ("core/categories", "showHierarchy", "boolean", "false"),
+        ("core/categories", "showPostCounts", "boolean", "false"),
+        ("core/categories", "showOnlyTopLevel", "boolean", "false"),
+        ("core/categories", "showEmpty", "boolean", "false"),
+        ("core/categories", "showLabel", "boolean", "true"),
+        ("core/categories", "label", "richtext", "\"\""),
+        ("core/latest-posts", "categories", "array", null),
+        ("core/latest-posts", "selectedAuthor", "number", null),
+        ("core/latest-posts", "postsToShow", "integer", "5"),
+        ("core/latest-posts", "displayPostContent", "boolean", "false"),
+        ("core/latest-posts", "displayPostContentRadio", "enum", "\"excerpt\""),
+        ("core/latest-posts", "excerptLength", "integer", "55"),
+        ("core/latest-posts", "displayAuthor", "boolean", "false"),
+        ("core/latest-posts", "displayPostDate", "boolean", "false"),
+        ("core/latest-posts", "displayFeaturedImage", "boolean", "false"),
+        ("core/latest-posts", "featuredImageAlign", "enum", null),
+        ("core/latest-posts", "featuredImageSizeSlug", "string", "\"thumbnail\""),
+        ("core/latest-posts", "featuredImageSizeWidth", "number", null),
+        ("core/latest-posts", "featuredImageSizeHeight", "number", null),
+        ("core/latest-posts", "addLinkToFeaturedImage", "boolean", "false"),
+        ("core/terms-query", "termQuery", "object", "{\"perPage\":10,\"taxonomy\":\"category\",\"order\":\"asc\",\"orderBy\":\"name\",\"include\":[],\"hideEmpty\":true,\"showNested\":false,\"inherit\":false}"),
+        ("core/terms-query", "tagName", "enum", "\"div\""),
+        ("core/term-name", "level", "integer", "0"),
+        ("core/term-name", "levelOptions", "array", null),
+        ("core/term-name", "isLink", "boolean", "false"),
+        ("core/term-count", "bracketType", "enum", "\"round\""),
+        ("core/tag-cloud", "numberOfTags", "integer", "45"),
+        ("core/tag-cloud", "taxonomy", "string", "\"tag\""),
+        ("core/tag-cloud", "showTagCounts", "boolean", "false"),
+        ("core/tag-cloud", "smallestFontSize", "string", "\"8pt\""),
+        ("core/tag-cloud", "largestFontSize", "string", "\"22pt\""),
         ("core/image", "src", "url", "\"\""),
-        ("core/image", "alt", "string", "\"\""),
+        ("core/image", "title", "string", null),
+        ("core/image", "alt", "string", null),
         ("core/image", "caption", "richtext", "\"\""),
-        ("core/image", "width", "integer", null),
-        ("core/image", "height", "integer", null),
+        ("core/image", "width", "string", null),
+        ("core/image", "height", "string", null),
+        ("core/image", "aspectRatio", "string", null),
+        ("core/image", "scale", "enum", null),
+        ("core/image", "focalPoint", "object", null),
         ("core/image", "align", "enum", "\"none\""),
+        ("core/cover", "media", "media", null),
+        ("core/cover", "src", "url", "\"\""),
+        ("core/cover", "alt", "string", null),
+        ("core/cover", "backgroundType", "enum", "\"image\""),
+        ("core/cover", "useFeaturedImage", "boolean", "false"),
+        ("core/cover", "dimRatio", "integer", "100"),
+        ("core/cover", "isDark", "boolean", "true"),
+        ("core/cover", "contentPosition", "enum", "\"center center\""),
+        ("core/cover", "focalPoint", "object", null),
+        ("core/cover", "hasParallax", "boolean", "false"),
+        ("core/cover", "isRepeated", "boolean", "false"),
+        ("core/cover", "tagName", "enum", "\"div\""),
         ("core/html", "html", "string", "\"\""),
         ("core/columns", "verticalAlign", "enum", "\"top\""),
         ("core/column", "width", "string", "\"\""),
         ("core/group", "tagName", "enum", "\"div\""),
+        ("core/button", "target", "string", null),
+        ("core/button", "rel", "string", null),
+        ("core/search", "label", "richtext", null),
+        ("core/search", "showLabel", "boolean", "true"),
+        ("core/search", "placeholder", "string", "\"\""),
+        ("core/search", "width", "number", null),
+        ("core/search", "widthUnit", "string", null),
+        ("core/search", "buttonText", "richtext", null),
+        ("core/search", "buttonPosition", "string", "\"button-outside\""),
+        ("core/search", "buttonUseIcon", "boolean", "false"),
+        ("core/search", "query", "object", "{}"),
+        ("core/search", "tagName", "string", "\"\""),
     ];
 
     private static readonly Dictionary<string, BlockAttributeType> JsonTypes = new(StringComparer.Ordinal)
@@ -130,19 +215,31 @@ public sealed class CoreBlockDefinitionTests
     };
 
     [Fact]
-    public void 二十七个核心区块的定义与编辑器镜像一致()
+    public void 核心区块的定义与编辑器镜像一致()
     {
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
 
         // —— 步骤：名字、标题、分类与渲染方式 ——
-        Assert.Equal(27, registry.All.Count);
-        Assert.Equal(CoreBlocks.Names, registry.All.Select(static d => d.Name).ToList());
+        Assert.Equal(["core/terms-query"], registry.Find("core/term-template")!.Ancestor);
+        Assert.Empty(registry.Find("core/term-template")!.Parent);
+        Assert.Equal([BlockContextKeys.TermQuery], registry.Find("core/terms-query")!.ProvidesContext);
+        Assert.Equal([BlockContextKeys.TermId, BlockContextKeys.Taxonomy], registry.Find("core/term-name")!.UsesContext);
+        Assert.Equal(CoreBlocks.Names.Order(StringComparer.Ordinal), registry.All.Select(static d => d.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(registry.All.Count, registry.All.Select(static d => d.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All(registry.All, static d => Assert.False(string.IsNullOrWhiteSpace(d.Title)));
-        Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "embed", "theme" }, StringComparer.Ordinal));
+        Assert.Equal(BlockCategories.Widgets, registry.Find("core/page-list")!.Category);
+        var search = registry.Find("core/search")!;
+        Assert.Equal(BlockCategories.Widgets, search.Category);
+        Assert.Equal(["left", "center", "right"], search.Supports.Align);
+        Assert.False(search.Supports.Padding);
+        Assert.Equal(["top", "bottom", "left", "right"], search.Supports.Margin);
+        Assert.Null(search.Attribute("textAlign"));
+        Assert.Null(search.Attribute("blockWidth"));
+        Assert.All(registry.All, static d => Assert.Contains(d.Category, new[] { "text", "media", "design", "widgets", "embed", "theme" }, StringComparer.Ordinal));
         Assert.All(registry.All, static d => Assert.Equal("netpress", d.PluginId));
 
-        // 27 个全部有 C# 渲染器（第 3 周把图集、视频、嵌入、表格、按钮组、按钮也补齐了；经典编辑器的 core/freeform、同步样板的 core/pattern-ref、查询循环与文章区块后加），没有一个是「不渲染」
+        // 所有核心区块都有 C# 渲染器。
         Assert.Equal(
             CoreBlocks.Names.Order(StringComparer.Ordinal),
             registry.All.Where(static d => d.Render.Kind == BlockRenderKind.Renderer).Select(static d => d.Name).Order(StringComparer.Ordinal));
@@ -160,16 +257,18 @@ public sealed class CoreBlockDefinitionTests
         }
 
         // 服务端在镜像之外多声明的属性
-        Assert.Equal(["text", "align", "dropCap"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
-        Assert.Equal(["media", "src", "alt", "caption", "width", "height", "align", "link", "size"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["text", "customCss", "blockWidth", "border", "borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "gradient", "customGradient", "align", "dropCap", "elements"], registry.Find("core/paragraph")!.Attributes.Select(static a => a.Name));
+        Assert.Equal(["media", "src", "title", "alt", "duotone", "duotonePreset", "isDecorative", "lightbox", "caption", "width", "height", "align", "link", "size", "linkDestination", "aspectRatio", "scale", "focalPoint", "linkTarget", "rel", "linkClass"], registry.Find("core/image")!.Attributes.Select(static a => a.Name));
 
         // 约束
         var level = registry.Find("core/heading")!.Attribute("level")!;
         Assert.Equal(1, level.Min);
         Assert.Equal(6, level.Max);
-        Assert.Equal(0, registry.Find("core/list")!.Attribute("start")!.Min);
+        Assert.Null(registry.Find("core/list")!.Attribute("start")!.Min);
         var columns = registry.Find("core/gallery")!.Attribute("columns")!;
         Assert.Equal((1, 8), (columns.Min, columns.Max));
+        Assert.Null(columns.Default);
+        Assert.Null(registry.Find("core/image")!.Attribute("aspectRatio")!.Default);
         Assert.Equal(BlockAttributeType.Media, registry.Find("core/gallery")!.Attribute("items")!.Items);
         Assert.Equal(BlockAttributeType.Record, registry.Find("core/table")!.Attribute("rows")!.Items);
 
@@ -180,8 +279,18 @@ public sealed class CoreBlockDefinitionTests
         Assert.Equal(BlockContentKind.TextBlocks, registry.Find("core/list-item")!.Content.Kind);
         Assert.Equal(["core/list"], registry.Find("core/list-item")!.Content.Allowed);
         Assert.Equal(["core/list"], registry.Find("core/list-item")!.Parent);
-        Assert.Equal(["core/paragraph", "core/list"], registry.Find("core/quote")!.Content.Allowed);
+        var quote = registry.Find("core/quote")!;
+        Assert.Empty(quote.Content.Allowed);
+        Assert.Null(quote.Attribute("allowedBlocks")!.Default);
         Assert.Equal(BlockContentKind.None, registry.Find("core/image")!.Content.Kind);
+        var cover = registry.Find("core/cover")!;
+        Assert.Equal(typeof(CoverBlock), cover.Render.RendererType);
+        Assert.Equal(BlockContentKind.Blocks, cover.Content.Kind);
+        Assert.Empty(cover.Content.Allowed);
+        Assert.Equal((0, 100), (cover.Attribute("dimRatio")!.Min, cover.Attribute("dimRatio")!.Max));
+        Assert.Equal(["left", "center", "right", "wide", "full"], cover.Supports.Align);
+        Assert.True(cover.Supports.MinHeight && cover.Supports.Padding && cover.Supports.Anchor && cover.Supports.TemplateLock);
+        Assert.Equal(["top", "bottom"], cover.Supports.Margin);
         Assert.Equal(["core/column"], registry.Find("core/columns")!.Content.Allowed);
         Assert.Equal(["core/columns"], registry.Find("core/column")!.Parent);
         Assert.Empty(registry.Find("core/column")!.Content.Allowed);
@@ -190,12 +299,44 @@ public sealed class CoreBlockDefinitionTests
         // supports
         Assert.True(registry.Find("core/heading")!.Supports.Anchor);
         Assert.Equal(["left", "center", "right", "wide", "full"], registry.Find("core/image")!.Supports.Align);
+        Assert.Equal(["top", "bottom", "left", "right"], registry.Find("core/image")!.Supports.Margin);
         Assert.Equal(["wide", "full"], registry.Find("core/columns")!.Supports.Align);
         var group = registry.Find("core/group")!.Supports;
         Assert.Equal((true, true, true, true), (group.BackgroundColor, group.TextColor, group.Padding, group.Anchor));
-        // 同步样板的引用不包元素，没有自定义 class，也不进插入器；别的都有自定义 class、都进插入器
-        Assert.All(registry.All.Where(static d => d.Name != PatternContent.RefBlock), static d => Assert.True(d.Supports.ClassName && d.Supports.Inserter));
+        // 引用、简码和正文边界不支持作者 class；脚注与废弃作者块保留专用插入流程。
+        Assert.All(registry.All, static d =>
+        {
+            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/more" or "core/nextpage" or "core/shortcode"), d.Supports.ClassName);
+            Assert.Equal(d.Name != PatternContent.RefBlock && d.Name is not ("core/footnotes" or "core/post-author" or "core/template-part"), d.Supports.Inserter);
+        });
+        Assert.All(new[] { "core/more", "core/nextpage" }, name => Assert.Equal((false, true, false), (registry.Find(name)!.Supports.ClassName, registry.Find(name)!.Supports.Inserter, registry.Find(name)!.Supports.Visibility)));
+        Assert.False(registry.Find("core/more")!.Supports.Multiple);
         Assert.Equal((false, false), (registry.Find(PatternContent.RefBlock)!.Supports.ClassName, registry.Find(PatternContent.RefBlock)!.Supports.Inserter));
+        var footnotes = registry.Find("core/footnotes")!.Supports;
+        Assert.True(footnotes.ClassName);
+        Assert.False(footnotes.Inserter);
+        Assert.False(footnotes.Multiple);
+
+        // 锁定控件默认开启，结构容器提供内部模板锁定。
+        Assert.True(new BlockSupports().Lock);
+        Assert.False(new BlockSupports().TemplateLock);
+        Assert.True(BlockSupports.None.Lock);
+        Assert.False(BlockSupports.None.TemplateLock);
+        // 原生结构叶子不允许单独锁定；仍逐一定义核对，避免整体放宽锁定契约。
+        Assert.All(registry.All, static d => Assert.Equal(d.Name is not ("core/accordion-heading" or "core/accordion-panel" or "core/tab-list" or "core/tab-panels"), d.Supports.Lock));
+        Assert.Equal(
+            ["core/accordion-panel", "core/column", "core/columns", "core/cover", "core/group", "core/media-text"],
+            registry.All.Where(static d => d.Supports.TemplateLock).Select(static d => d.Name).Order(StringComparer.Ordinal));
+
+        // API 源生成序列化始终输出两个布尔字段，包括缺省值与显式关闭。
+        var defaults = JsonSerializer.SerializeToElement(new BlockDefinitionResponse(), ApiJsonContext.Default.BlockDefinitionResponse).GetProperty("supports");
+        Assert.True(defaults.GetProperty("lock").GetBoolean());
+        Assert.False(defaults.GetProperty("templateLock").GetBoolean());
+        var explicitSupports = JsonSerializer.SerializeToElement(
+            new BlockDefinitionResponse { Supports = new BlockSupportsResponse { Lock = false, TemplateLock = true } },
+            ApiJsonContext.Default.BlockDefinitionResponse).GetProperty("supports");
+        Assert.False(explicitSupports.GetProperty("lock").GetBoolean());
+        Assert.True(explicitSupports.GetProperty("templateLock").GetBoolean());
     }
 }
 
@@ -233,15 +374,20 @@ public sealed class BlockSchemaTests
         CoreBlocks.Register(registry);
         var paragraph = registry.Find("core/paragraph")!;
 
-        var filled = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "extra": 1 }"""));
+        var filled = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "extra": 1, "lock": { "move": true, "remove": false }, "templateLock": false }"""));
         Assert.Equal("甲", filled.GetProperty("text").GetString());
-        Assert.Equal("left", filled.GetProperty("align").GetString());
+        Assert.False(filled.TryGetProperty("align", out _));
+        Assert.False(filled.TryGetProperty("blockWidth", out _));
         Assert.False(filled.GetProperty("dropCap").GetBoolean());
         Assert.Equal(1, filled.GetProperty("extra").GetInt32());
+        Assert.True(filled.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.False(filled.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.False(filled.GetProperty("templateLock").GetBoolean());
+        Assert.Empty(BlockSchema.Validate(paragraph, filled));
 
         // 没有属性、不是对象时也补
-        Assert.Equal("left", BlockSchema.ApplyDefaults(paragraph, null).GetProperty("align").GetString());
-        Assert.Equal("left", BlockSchema.ApplyDefaults(paragraph, Parse("3")).GetProperty("align").GetString());
+        Assert.Equal("", BlockSchema.ApplyDefaults(paragraph, null).GetProperty("text").GetString());
+        Assert.Equal("", BlockSchema.ApplyDefaults(paragraph, Parse("3")).GetProperty("text").GetString());
 
         // 没有缺省值的属性不会凭空出现
         var image = BlockSchema.ApplyDefaults(registry.Find("core/image")!, null);
@@ -251,7 +397,10 @@ public sealed class BlockSchemaTests
         // 不用补时原样返回
         var complete = BlockSchema.ApplyDefaults(paragraph, Parse("""{ "text": "甲", "align": "center", "dropCap": true }"""));
         Assert.True(complete.GetProperty("dropCap").GetBoolean());
-        Assert.Empty(BlockSchema.ApplyDefaults(registry.Find("core/separator")!, null).EnumerateObject());
+        Assert.Empty(BlockSchema.ApplyDefaults(paragraph with { Attributes = [] }, null).EnumerateObject());
+        var separator = BlockSchema.ApplyDefaults(registry.Find("core/separator")!, null);
+        Assert.Equal("hr", separator.GetProperty("tagName").GetString());
+        Assert.Equal("alpha-channel", separator.GetProperty("opacity").GetString());
 
         // —— 步骤：迁移按版本调用迁移函数，没有函数就只盖版本号 ——
         var withMigrate = new BlockDefinition
@@ -415,6 +564,8 @@ public sealed class BlockManifestTests
         Assert.Equal(["top", "bottom"], definition.Supports.Margin);
         Assert.True(definition.Supports.Anchor);
         Assert.True(definition.Supports.ClassName);
+        Assert.True(definition.Supports.Lock);
+        Assert.False(definition.Supports.TemplateLock);
         Assert.Equal(["contentId"], definition.UsesContext);
         Assert.Equal(["attrs"], definition.Cache!.Vary);
         Assert.Equal(["content:{attrs.event}"], definition.Cache!.Tags);
@@ -447,6 +598,8 @@ public sealed class BlockManifestTests
         Assert.Equal(("warn", "警示", "alert"), (variation.Name, variation.Title, variation.Icon));
         Assert.Equal("注意", variation.Attributes.GetProperty("text").GetString());
         Assert.Equal(BlockRenderKind.None, note.Render.Kind);
+        Assert.True(note.Supports.Lock);
+        Assert.False(note.Supports.TemplateLock);
 
         // 没有 render 的清单进注册表也不报错
         var registry = new BlockRegistry();
@@ -462,6 +615,7 @@ public sealed class BlockManifestTests
                   "name": "acme/card",
                   "title": "卡片",
                   "attributes": { "title": { "type": "string", "default": "" } },
+                  "supports": { "lock": false, "templateLock": true },
                   "render": "render.liquid"
                 }
                 """);
@@ -478,9 +632,11 @@ public sealed class BlockManifestTests
             Assert.NotNull(card);
             Assert.Equal("acme.cards", card.PluginId);
             Assert.Equal(Path.Combine(root, "blocks", "card", "render.liquid"), card.Render.Template);
+            Assert.False(card.Supports.Lock);
+            Assert.True(card.Supports.TemplateLock);
 
             // 核心区块照样在，抢名字的与名字不合法的都被跳过
-            Assert.Equal(28, scanned.All.Count);
+            Assert.Equal(CoreBlocks.Names.Count + 1, scanned.All.Count);
             Assert.Equal("netpress", scanned.Find("core/paragraph")!.PluginId);
         }
         finally
@@ -500,6 +656,8 @@ public sealed class BlockManifestTests
     [InlineData("""{ "name": "acme/card", "title": "卡片", "content": { "kind": "inline" } }""", "content.attribute")]
     [InlineData("""{ "name": "acme/card", "title": "卡片", "content": { "kind": "bogus" } }""", "content.kind")]
     [InlineData("""{ "name": "acme/card", "title": "卡片", "variations": [ { "name": "a" } ] }""", "变体缺少")]
+    [InlineData("""{ "name": "acme/card", "title": "卡片", "supports": { "lock": "false" } }""", "不是合法的 JSON")]
+    [InlineData("""{ "name": "acme/card", "title": "卡片", "supports": { "templateLock": "all" } }""", "不是合法的 JSON")]
     [InlineData("{ oops", "不是合法的 JSON")]
     public void 坏清单报错并带上路径(string json, string expected)
     {
@@ -524,7 +682,7 @@ public sealed class BlockDispatcherTests
     [Fact]
     public async Task 按定义分发补缺省值迁移经典区块自动分段与异步入口()
     {
-        // —— 步骤：按定义分发，没有定义与不渲染的区块都不输出 ——
+        // —— 步骤：按定义分发，未知空块不输出，未知父块保留可识别的子内容 ——
         var registry = new BlockRegistry();
         CoreBlocks.Register(registry);
         registry.Remove("core/separator");
@@ -545,11 +703,71 @@ public sealed class BlockDispatcherTests
 
         Assert.Equal("<p>甲</p>\n", renderer.Render(tree).Value);
 
+        var unknown = BlockTree.Parse("""
+            { "v": 1, "blocks": [
+              { "id": "before", "type": "core/paragraph", "attrs": { "text": "前" } },
+              { "id": "missing", "name": "保留的父名称", "type": "acme/missing", "attrs": { "text": "恢复后父正文", "html": "<script>parentAttack()</script>", "future": [null, 7, true] }, "children": [
+                { "id": "child", "type": "core/paragraph", "attrs": { "text": "子段落" } },
+                { "id": "nested", "name": "未知嵌套", "type": "acme/nested", "attrs": { "html": "<b>父属性不执行</b>" }, "children": [
+                  { "id": "grandchild", "type": "core/paragraph", "attrs": { "text": "孙段落" } }
+                ] }
+              ] },
+              { "id": "empty", "type": "acme/empty", "attrs": { "html": "<script>emptyAttack()</script>" } },
+              { "id": "after", "type": "core/paragraph", "attrs": { "text": "后" } }
+            ] }
+            """);
+        var savedUnknown = unknown.ToJson();
+        const string fallback = "<p>前</p>\n<p>子段落</p>\n<p>孙段落</p>\n<p>后</p>\n";
+        Assert.Equal(fallback, renderer.Render(unknown).Value);
+        Assert.Equal(fallback, (await renderer.RenderAsync(unknown, cancellationToken: TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(savedUnknown, unknown.ToJson());
+        Assert.Equal(savedUnknown, BlockTree.Parse(savedUnknown).ToJson());
+
+        // 只清洗外壳，已知子块仍正常渲染（包括标题锚点）。注释吞掉第二个插槽时，两个子块仍按原序输出一次。
+        var withShell = BlockTree.Parse("""
+            { "v": 1, "blocks": [
+              { "type": "acme/card", "attrs": {
+                "html": "<b>原始属性正文</b>",
+                "_netpressWpMarkup": [
+                  "<div class=\"wp-card\" onclick=\"shellAttack()\"><p>外壳前</p><script>shellAttack()</script>",
+                  "<p onmouseover=\"middleAttack()\">外壳中</p>",
+                  "<p>外壳后</p></div>"
+                ]
+              }, "children": [
+                { "type": "core/heading", "attrs": { "text": "子标题", "anchor": "known-heading" } },
+                { "type": "core/paragraph", "attrs": { "text": "子正文" } }
+              ] },
+              { "type": "acme/broken-card", "attrs": { "_netpressWpMarkup": ["<div>退化外壳", "<!--", "--></div>"] }, "children": [
+                { "type": "core/paragraph", "attrs": { "text": "退化子一" } },
+                { "type": "core/paragraph", "attrs": { "text": "退化子二" } }
+              ] }
+            ] }
+            """);
+        var savedWithShell = withShell.ToJson();
+        const string composed = "<div class=\"wp-card\"><p>外壳前</p><h2 id=\"known-heading\">子标题</h2>\n"
+            + "<p>外壳中</p><p>子正文</p>\n<p>外壳后</p></div>"
+            + "<div>退化外壳</div><p>退化子一</p>\n<p>退化子二</p>\n";
+        Assert.Equal(composed, renderer.Render(withShell).Value);
+        Assert.Equal(composed, (await renderer.RenderAsync(withShell, cancellationToken: TestContext.Current.CancellationToken)).Value);
+        Assert.Equal(savedWithShell, withShell.ToJson());
+        Assert.Equal(savedWithShell, BlockTree.Parse(savedWithShell).ToJson());
+
+        // 同一渲染器在定义恢复后重新按正常定义分发，降级结果不能遮住恢复后的父块。
+        var recoveringRegistry = new BlockRegistry();
+        CoreBlocks.Register(recoveringRegistry);
+        var recovering = new CoreBlockRenderer(recoveringRegistry);
+        Assert.Equal(fallback, recovering.Render(unknown).Value);
+        recoveringRegistry.Add("acme/missing", b => b.Title("已恢复")
+            .Attribute(BlockAttributeDefinition.RichText("text", "正文"))
+            .Content(BlockContent.Inline("text")).RenderWith<ParagraphBlock>());
+        Assert.Equal("<p>前</p>\n<p>恢复后父正文</p>\n<p>后</p>\n", recovering.Render(unknown).Value);
+        Assert.Equal(savedUnknown, unknown.ToJson());
+
         // SupportedTypes 跟着注册表走
         Assert.DoesNotContain("core/separator", renderer.SupportedTypes);
         Assert.Contains("core/paragraph", renderer.SupportedTypes);
-        Assert.Equal(26, renderer.SupportedTypes.Count);
-        Assert.Equal(27, new CoreBlockRenderer().SupportedTypes.Count);
+        Assert.Equal(CoreBlocks.Names.Count - 1, renderer.SupportedTypes.Count);
+        Assert.Equal(CoreBlocks.Names.Count, new CoreBlockRenderer().SupportedTypes.Count);
 
         // —— 步骤：渲染前补缺省值与迁移，属性读不出来的区块不输出 ——
         var versioned = new BlockRegistry();
@@ -588,15 +806,18 @@ public sealed class BlockDispatcherTests
         Assert.Equal("<p>第一段<br>\n还是第一段</p>\n<p>第二段</p>\n", FreeformBlock.Autop("第一段\n还是第一段\n\n第二段"));
         Assert.Equal("<p>甲</p>\n<ul><li>一</li></ul>\n<p>乙</p>\n", FreeformBlock.Autop("<p>甲</p><ul><li>一</li></ul>乙"));
         Assert.Equal("", FreeformBlock.Autop("  \n "));
+        var more = new RichTextSanitizer().SanitizeBlock("甲<!--more--><!--普通注释-->乙");
+        Assert.Equal("甲<!--more-->乙", more);
+        Assert.Equal("<p>甲<!--more-->乙</p>\n", FreeformBlock.Autop(more));
 
         // —— 步骤：异步入口与同步入口一致 ——
-        var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "children": [ { "type": "core/paragraph", "attrs": { "text": "甲" } } ] } ] }""");
+        var grouped = BlockTree.Parse("""{ "blocks": [ { "type": "core/group", "attrs": { "lock": { "move": true, "remove": true }, "templateLock": "all" }, "children": [ { "type": "core/paragraph", "attrs": { "text": "甲", "lock": { "move": false, "remove": true } } } ] } ] }""");
         var plain = new CoreBlockRenderer();
 
         Assert.Equal(
             plain.Render(grouped).Value,
             (await plain.RenderAsync(grouped, cancellationToken: TestContext.Current.CancellationToken)).Value);
-        Assert.Equal("<div class=\"np-group\">\n<p>甲</p>\n</div>\n", plain.Render(grouped).Value);
+        Assert.Equal("<div class=\"np-group is-layout-flow np-layout-ZGVmYXVsdHx8fGNlbnRlcnx2YXIoLS1ucC1zdHlsZS1ibG9jay1nYXAsMS4ycmVtKXwwcHh8MHB4\">\n<p>甲</p>\n</div>\n", plain.Render(grouped).Value);
         Assert.True(plain.Render(BlockTree.Empty).IsEmpty);
     }
 }
@@ -640,6 +861,47 @@ public sealed class BlockSanitizerDefinitionTests
         // 幂等：干净的树原样返回同一个实例
         Assert.Same(clean, sanitizer.Sanitize(clean, new SanitizeContext(AllowUnfilteredHtml: false)));
 
+        // —— 步骤：嵌套锁定属性经过清洗与保存格式往返仍保留，子区块照常清洗 ——
+        var locked = BlockTree.Parse("""
+            {
+              "blocks": [
+                {
+                  "type": "core/group",
+                  "attrs": { "lock": { "move": true, "remove": false }, "templateLock": "all" },
+                  "children": [
+                    {
+                      "type": "core/columns",
+                      "attrs": { "templateLock": "insert" },
+                      "children": [
+                        {
+                          "type": "core/column",
+                          "attrs": { "templateLock": false },
+                          "children": [
+                            { "type": "core/paragraph", "attrs": { "text": "好<script>x()</script>", "lock": { "move": false, "remove": true } } }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """);
+        var restored = BlockTree.Parse(sanitizer.Sanitize(locked, new SanitizeContext(AllowUnfilteredHtml: false)).ToJson());
+        var group = Assert.Single(restored.Blocks);
+        var columns = Assert.Single(group.Children);
+        var column = Assert.Single(columns.Children);
+        var paragraph = Assert.Single(column.Children);
+
+        Assert.True(group.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.False(group.Attrs!.Value.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.Equal("all", group.GetString("templateLock"));
+        Assert.Equal("insert", columns.GetString("templateLock"));
+        Assert.False(column.Attrs!.Value.GetProperty("templateLock").GetBoolean());
+        Assert.False(paragraph.Attrs!.Value.GetProperty("lock").GetProperty("move").GetBoolean());
+        Assert.True(paragraph.Attrs!.Value.GetProperty("lock").GetProperty("remove").GetBoolean());
+        Assert.Equal("好", paragraph.GetString("text"));
+
         // —— 步骤：列表的旧 items 升级成子区块，渲染器仍认 items ——
         var plain = new BlockSanitizer(new RichTextSanitizer());
         var listTree = BlockTree.Parse("""
@@ -680,7 +942,7 @@ public sealed class BlockSanitizerDefinitionTests
               "v": 1,
               "blocks": [
                 { "type": "core/code", "attrs": { "text": "<script>alert(1)</script>" } },
-                { "type": "core/html", "attrs": { "html": "<div>x</div><script>z()</script>" } }
+                { "type": "core/html", "attrs": { "html": "<div>x</div><script>z()</script>", "lock": { "move": true, "remove": true } } }
               ]
             }
             """);

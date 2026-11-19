@@ -6,10 +6,10 @@
 @inherits AdminPage
 @inject AuditListService Audit
 @inject NavigationManager Navigation
-<PageTitle>@T["审计日志"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["AuditLogPage.AuditLog"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["审计日志"]" />
+  <NpPageHeader Title="@T["AuditLogPage.AuditLog"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -17,59 +17,65 @@
 {
   return;
 }
-<NpPageHeader Title="@T["审计日志"]">
+<NpPageHeader Title="@T["AuditLogPage.AuditLog"].Value">
   <Actions>
-    <NpButton Href="@_model.ExportUrl" Size="NpSize.Sm" download="audit.csv" data-enhance-nav="false">@T["导出 CSV"]</NpButton>
+    <NpButton Href="@_model.ExportUrl" Size="NpSize.Sm" download="audit.csv" data-enhance-nav="false">@T["AuditLogPage.ExportCSV"].Value</NpButton>
   </Actions>
 </NpPageHeader>
 
 <ListScreenOptions List="@ScreenKey" Columns="@ToggleColumns" Hidden="@_screen.Hidden" PerPage="@_model.Page.PageSize" ReturnUrl="@_model.Query.ToString()" />
 
 <form method="get" action="@_model.Query.Path" id="np-filters">
-  <section class="np-dataview" aria-label="@T["审计记录"]">
+  <section class="np-dataview" aria-label="@T["AuditLogPage.AuditRecords"].Value">
     <div class="np-list-head">
-      <NpSearchBox Button="@T["搜索记录"]" Value="@_model.Query.Search" />
+      <NpSearchBox Button="@T["AuditLogPage.SearchLog"].Value" Value="@_model.Query.Search" />
     </div>
 
     <NpToolbar>
       <ChildContent>
-        <label class="np-sr" for="np-audit-from">@T["开始日期"]</label>
-        <input class="np-input pg-audit__date" id="np-audit-from" type="date" name="from" value="@_model.From" />
-        <span class="pg-audit__sep">@T["至"]</span>
-        <label class="np-sr" for="np-audit-to">@T["结束日期"]</label>
-        <input class="np-input pg-audit__date" id="np-audit-to" type="date" name="to" value="@_model.To" />
-        <label class="np-sr" for="np-audit-user">@T["按用户筛选"]</label>
+        <div class="pg-audit__range">
+          <label class="np-sr" for="np-audit-from">@T["AuditLogPage.StartDate"].Value</label>
+          <input class="np-input" id="np-audit-from" type="date" name="from" value="@_model.From" />
+          <span class="pg-audit__sep">@T["AuditLogPage.To"].Value</span>
+          <label class="np-sr" for="np-audit-to">@T["AuditLogPage.EndDate"].Value</label>
+          <input class="np-input" id="np-audit-to" type="date" name="to" value="@_model.To" />
+        </div>
+        <label class="np-sr" for="np-audit-user">@T["AuditLogPage.FilterByUser"].Value</label>
         <select class="np-select" id="np-audit-user" name="user">
-          <option value="">@T["全部用户"]</option>
+          <option value="">@T["AuditLogPage.AllUsers"].Value</option>
           @foreach (var option in _model.Users)
           {
             <option value="@option.Value" selected="@(option.Value == _model.Query.Text("user"))">@option.Label</option>
           }
         </select>
-        <label class="np-sr" for="np-audit-type">@T["按对象类型筛选"]</label>
+        <label class="np-sr" for="np-audit-type">@T["AuditLogPage.FilterByObjectType"].Value</label>
         <select class="np-select" id="np-audit-type" name="objectType">
-          <option value="">@T["全部对象"]</option>
+          <option value="">@T["AuditLogPage.AllObjects"].Value</option>
           @foreach (var option in _model.Types)
           {
             <option value="@option.Value" selected="@(option.Value == _model.Query.Text("objectType"))">@option.Label</option>
           }
         </select>
-        <label class="np-sr" for="np-audit-action">@T["按动作筛选"]</label>
+        <label class="np-sr" for="np-audit-action">@T["AuditLogPage.FilterByAction"].Value</label>
         <select class="np-select" id="np-audit-action" name="action">
-          <option value="">@T["全部动作"]</option>
+          <option value="">@T["AuditLogPage.AllActions"].Value</option>
           @foreach (var option in _model.Actions)
           {
             <option value="@option.Value" selected="@(option.Value == _model.Query.Text("action"))">@option.Label</option>
           }
         </select>
-        <button type="submit" class="np-btn">@T["筛选"]</button>
+        <button type="submit" class="np-btn">@T["AuditLogPage.Filter"].Value</button>
+        @if (_model.IsFiltered)
+        {
+          <a href="@_model.ClearUrl">@T["ContentList.ClearFilters"].Value</a>
+        }
       </ChildContent>
       <End>
         <NpPagination Id="np-pager-top" Page="@_model.Page.Page" PageCount="@_model.Page.TotalPages" Total="@_model.Page.Total" PageSize="@_model.Page.PageSize" UrlFor="@PageUrl" />
       </End>
     </NpToolbar>
 
-    <NpTable Caption="@T["审计记录"]" class="np-table--fixed pg-audit__table">
+    <NpTable Caption="@T["AuditLogPage.AuditRecords"].Value" class="np-table--fixed pg-list__table pg-audit__table">
       <Header>@HeaderRow</Header>
       <ChildContent>
         @if (_model.Page.Total == 0)
@@ -82,15 +88,21 @@
           @foreach (var row in group.Rows)
           {
             <tr>
-              <td class="pg-audit__col-time"><time datetime="@row.Entry.At.ToString("O")" title="@row.FullTime">@row.Time</time></td>
+              <td class="pg-list__col-title pg-audit__col-time" data-np-col-primary>
+                <time datetime="@row.Entry.At.ToString("O")" title="@row.FullTime">@row.Time</time>
+                @if (_visible.Count > 0)
+                {
+                  <AdminListRowToggle Name="@row.FullTime" />
+                }
+              </td>
               @if (Shows("user"))
               {
-                <td>
+                <td data-np-col="user" data-np-column-label="@T["PatternsPanel.User"].Value">
                   <div class="np-who pg-audit__who">
                     @if (row.UserName is null)
                     {
                       <span class="np-avatar np-avatar--xs" aria-hidden="true"><NpIcon Name="server" Size="14" /></span>
-                      <span class="np-who__name np-soft">@T["系统"]</span>
+                      <span class="np-who__name np-soft">@T["AuditLogPage.System"].Value</span>
                     }
                     else
                     {
@@ -102,11 +114,11 @@
               }
               @if (Shows("action"))
               {
-                <td class="@("pg-audit__action pg-audit__action--" + row.Action.Tone.ToString().ToLowerInvariant())">@row.Action.Label</td>
+                <td class="@("pg-audit__action pg-audit__action--" + row.Action.Tone.ToString().ToLowerInvariant())" data-np-col="action" data-np-column-label="@T["AuditLogPage.Action"].Value">@row.Action.Label</td>
               }
               @if (Shows("object"))
               {
-                <td>
+                <td data-np-col="object" data-np-column-label="@T["AuditLogPage.Object"].Value">
                   <span class="pg-audit__type">@row.TypeLabel · </span>@if (row.ObjectUrl is not null)
                   {
                     <a href="@row.ObjectUrl">@row.ObjectLabel</a>
@@ -119,7 +131,7 @@
               }
               @if (Shows("summary"))
               {
-                <td>
+                <td class="pg-audit__summary" data-np-col="summary">
                   @if (row.HasDetails)
                   {
                     <details class="pg-audit__details">
@@ -127,15 +139,15 @@
                       @if (row.Diff.Count > 0)
                       {
                         <div class="pg-audit__diff np-diff">
-                          <NpTable Caption="@T["改动明细"]" Compact>
+                          <NpTable Caption="@T["AuditLogPage.ChangeDetails"].Value" Compact class="np-table--fixed">
                             <Header>
-                              <tr><th class="pg-audit__col-field">@T["字段"]</th><th>@T["之前"]</th><th>@T["之后"]</th></tr>
+                              <tr><th class="pg-audit__col-field">@T["AuditWriter.Field"].Value</th><th>@T["AuditLogPage.Before"].Value</th><th>@T["AuditLogPage.After"].Value</th></tr>
                             </Header>
                             <ChildContent>
                               @foreach (var change in row.Diff)
                               {
                                 <tr>
-                                  <td class="np-mono">@change.Field</td>
+                                  <td title="@change.Field">@change.Label</td>
                                   <td>@if (change.Before is null) { <span class="np-cell-empty">—</span> } else { <del>@change.Before</del> }</td>
                                   <td>@if (change.After is null) { <span class="np-cell-empty">—</span> } else { <ins>@change.After</ins> }</td>
                                 </tr>
@@ -180,7 +192,7 @@
 
 @code {
     /// <summary>可开关的列（「时间」是主列，总是显示）。</summary>
-    private (string Id, string Label)[] Columns => [("user", T["用户"]), ("action", T["动作"]), ("object", T["对象"]), ("summary", T["改动摘要"])];
+    private (string Id, string Label)[] Columns => [("user", T["PatternsPanel.User"].Value), ("action", T["AuditLogPage.Action"].Value), ("object", T["AuditLogPage.Object"].Value), ("summary", T["AuditLogPage.ChangeSummary"].Value)];
 
     private const string ScreenKey = "audit";
 
@@ -204,7 +216,7 @@
     private IReadOnlyList<(string Id, string Label)> ToggleColumns => Columns;
 
     /// <summary>一条都没有时表格里那句话（带着筛选时换一句）。</summary>
-    private string EmptyTitle => _model!.IsFiltered || _model.Query.Search is not null ? T["没有找到匹配的记录。"] : T["还没有记录。"];
+    private string EmptyTitle => _model!.IsFiltered || _model.Query.Search is not null ? T["AuditLogPage.NoMatchingRecordsFound"].Value : T["AuditLogPage.NoRecordsYet"].Value;
 
     private bool Shows(string column) => _visible.Contains(column);
 
@@ -214,22 +226,22 @@
     private RenderFragment HeaderRow => __builder =>
     {
         <tr>
-          <th scope="col" class="pg-audit__col-time">@T["时间"]</th>
+          <th scope="col" class="pg-list__col-title pg-audit__col-time">@T["DateTimePicker.Time"].Value</th>
           @if (Shows("user"))
           {
-            <th scope="col" class="pg-audit__col-user">@T["用户"]</th>
+            <th scope="col" class="pg-audit__col-user" data-np-col="user">@T["PatternsPanel.User"].Value</th>
           }
           @if (Shows("action"))
           {
-            <th scope="col" class="pg-audit__col-action">@T["动作"]</th>
+            <th scope="col" class="pg-audit__col-action" data-np-col="action">@T["AuditLogPage.Action"].Value</th>
           }
           @if (Shows("object"))
           {
-            <th scope="col" class="pg-audit__col-object">@T["对象"]</th>
+            <th scope="col" class="pg-audit__col-object" data-np-col="object">@T["AuditLogPage.Object"].Value</th>
           }
           @if (Shows("summary"))
           {
-            <th scope="col">@T["改动摘要"]</th>
+            <th scope="col" data-np-col="summary">@T["AuditLogPage.ChangeSummary"].Value</th>
           }
         </tr>
     };

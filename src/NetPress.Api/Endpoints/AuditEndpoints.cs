@@ -3,10 +3,10 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
 using NetPress.Audit;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api.Endpoints;
@@ -54,11 +54,11 @@ public static class AuditEndpoints
     /// <param name="entries">记录。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>文件内容。</returns>
-    public static byte[] ToCsv(IReadOnlyList<AuditEntry> entries, ITranslator translator)
+    public static byte[] ToCsv(IReadOnlyList<AuditEntry> entries, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(entries);
         var text = new StringBuilder();
-        text.Append(translator["时间,用户 ID,用户,动作,对象类型,对象 ID,对象标题,摘要,IP,详情\n"]);
+        text.Append(translator["Audit.TimeUserIDUserActionObjectTypeObjectIDObject"]);
         foreach (var entry in entries)
         {
             Cell(text, entry.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(',');
@@ -85,7 +85,7 @@ public static class AuditEndpoints
         return Results.Ok(new PageResponse<AuditEntryResponse>([.. result.Items.Select(ToResponse)], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext http, IAuditLog audit, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ExportAsync(HttpContext http, IAuditLog audit, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var result = await audit.QueryAsync(ReadFilters(http) with { Page = 1, PageSize = AuditQuery.ExportLimit }, cancellationToken);
         return Results.File(ToCsv(result.Items, translator), "text/csv; charset=utf-8", ExportFileName);

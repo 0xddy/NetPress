@@ -1,0 +1,17 @@
+.npe-html {
+  padding: 12px;
+  border: 1px solid var(--npa-wp-separator);
+}
+
+.npe-html > .npe-html-sandbox {
+  margin-bottom: 12px;
+  pointer-events: none;
+}
+
+.npe-html__empty {
+  padding: 12px 0;
+}
+
+.npe-html__empty strong {
+  font-size: var(--npa-wp-fs-lg);
+}

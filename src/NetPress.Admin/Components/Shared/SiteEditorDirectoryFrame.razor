@@ -1,0 +1,67 @@
+@inject IStringLocalizer T
+@inject AdminNonce Nonce
+
+@if (Embedded)
+{
+  <link rel="stylesheet" href="/_content/NetPress.Admin/pages/site-editor.css" />
+  <div class="pg-site-editor is-directory @(MobileNavigation ? "is-mobile-navigation" : "") @(Canvas is not null ? "is-template-list" : "")" data-site-directory data-np-mount="module" data-np-module="/_content/NetPress.Admin/site-editor.js"
+       data-np-style="/_content/NetPress.Admin/pages/site-editor.css">
+    <script type="application/json" data-np-ctx nonce="@Nonce.Value">{}</script>
+    <aside class="pg-site-editor__sidebar" aria-label="@T["CommandPalette.Navigation"].Value">
+      <header>
+        <a href="@(MobileReturn ?? AdminPaths.SiteEditor)" aria-label="@T["Navigation.Back"].Value" data-enhance-nav="false">‹</a>
+        <h1>@Title</h1>
+      </header>
+      @if (Description is not null)
+      {
+        <p>@Description</p>
+      }
+      @Filters
+      <footer><button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button></footer>
+    </aside>
+    @if (MobileSiteHub && !MobileNavigation)
+    {
+      <div class="pg-site-editor__directory-hub">
+        <a href="@AdminPaths.SiteEditor" aria-label="@T["SiteEditor.GoToEditor"].Value" data-site-directory-back data-enhance-nav="false"><NpIcon Name="chevron-left" Size="24" /></a>
+        @MobileFilterLink()
+      </div>
+    }
+    <div class="pg-site-editor__directory">
+      @if (!MobileSiteHub)
+      {
+        <a href="@AdminPaths.SiteEditor" class="pg-site-editor__mobile" data-enhance-nav="false">@T["SiteEditor.GoToEditor"].Value</a>
+        @MobileFilterLink()
+      }
+      @ChildContent
+    </div>
+    <footer class="pg-site-editor__mobile-footer">
+      <button type="button" data-site-workspace-review disabled>@T["SavedState.Saved"].Value</button>
+    </footer>
+    @Canvas
+  </div>
+}
+else
+{
+  @ChildContent
+}
+
+@code {
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter] public bool MobileSiteHub { get; set; }
+    [Parameter] public bool MobileNavigation { get; set; }
+    [Parameter] public string? MobileCategories { get; set; }
+    [Parameter] public string? MobileNavigationLabel { get; set; }
+    [Parameter] public string? MobileReturn { get; set; }
+    [Parameter] public RenderFragment? Canvas { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    private RenderFragment MobileFilterLink() => @<text>
+      @if (MobileCategories is { } categories)
+      {
+        <a href="@categories" class="pg-site-editor__mobile" data-site-directory-categories data-enhance-nav="false">@(MobileNavigationLabel ?? T["PostTerms.Categories"].Value)</a>
+      }
+    </text>;
+}

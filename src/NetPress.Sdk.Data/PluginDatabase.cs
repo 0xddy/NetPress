@@ -14,6 +14,12 @@ public interface IPluginDatabase
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="migrationsAssembly">迁移所在的程序集（通常就是插件主程序集）。</param>
     void Configure(DbContextOptionsBuilder options, string pluginId, Assembly migrationsAssembly);
+
+    /// <summary>执行插件迁移及数据库提供者所需的初始化。</summary>
+    /// <param name="database">插件上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) =>
+        database.Database.MigrateAsync(cancellationToken);
 }
 
 /// <summary>把插件 ID 带进 <see cref="DbContextOptions"/>，<see cref="PluginDbContext"/> 据此算表名前缀。</summary>
@@ -69,7 +75,7 @@ public sealed class PluginDbContextMigrator<TContext>(string pluginId) : IPlugin
     {
         ArgumentNullException.ThrowIfNull(services);
         var context = services.GetRequiredService<TContext>();
-        await context.Database.MigrateAsync(cancellationToken);
+        await services.GetRequiredService<IPluginDatabase>().MigrateAsync(context, cancellationToken);
     }
 }
 

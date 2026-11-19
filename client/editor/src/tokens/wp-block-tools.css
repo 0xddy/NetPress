@@ -1,0 +1,107 @@
+/*
+ * 画布里区块工具的令牌（照 WordPress 7.1 区块编辑器：block-editor 的 style.css / content.css、components 的工具栏与占位，
+ * 加上参考站实测的计算样式，见 docs/plan/43-block-editor-wp.html）：区块工具栏、父级选择器、选中 / 多选 / 高亮外框、
+ * 区块之间的插入线、追加器的「+」、拖动的小卡片、链接浮层、媒体占位框。原始值只在这里出现，样式表只用变量。
+ */
+:root {
+  /* 区块工具栏：1px 深色边、组间竖线、按钮底块（按下黑底、聚焦白内圈 + 主题色外圈） */
+  --npa-wp-bt-border: #1e1e1e;
+  --npa-wp-bt-surface: #fff;
+  --npa-wp-bt-group-line: #1e1e1e;
+  --npa-wp-bt-pressed: #1e1e1e;
+  --npa-wp-bt-on-pressed: #fff;
+  --npa-wp-bt-hover: #3858e9;
+  --npa-wp-bt-disabled: #949494;
+  --npa-wp-bound: #7a00df;
+  --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 2px #3858e9;
+  --npa-wp-bt-shadow: 0 0 0 1px #1e1e1e;
+  --npa-wp-bt-height: 48px;
+  --npa-wp-bt-mobile-height: 46px;
+  --npa-wp-bt-fixed-height: 64px;
+  --npa-wp-bt-switcher-width: 38px;
+  --npa-wp-bt-button-width: 36px;
+  --npa-wp-bt-button-face-height: 32px;
+  --npa-wp-bt-group-padding: 6px;
+  --npa-wp-bt-drag-width: 24px;
+  --npa-wp-bt-mover-height: 20px;
+  --npa-wp-bt-horizontal-mover-width: 24px;
+  --npa-wp-bt-parent-offset: 57px;
+  --npa-wp-bt-fixed-divider: #ddd;
+  --npa-wp-bt-fixed-divider-height: 24px;
+
+  /* 区块外框：选中的原子区块 / 整块选中、父级高亮（2px 主题色，内侧一圈 70% 白） */
+  --npa-wp-block-outline: #3858e9;
+  --npa-wp-block-outline-width: 2px;
+  --npa-wp-block-outline-inner: inset 0 0 0 2.5px rgb(255 255 255 / 70%);
+  --npa-wp-separator-width: 2px;
+  --npa-wp-separator-margin: 24px;
+
+  /* 多选：区块上盖一层主题色、40% 不透明，100ms 淡入 */
+  --npa-wp-multi-overlay: #3858e9;
+  --npa-wp-multi-opacity: 0.4;
+
+  /* 区块之间的插入线与「+」、追加器的「+」 */
+  --npa-wp-insertion-line: #3858e9;
+  --npa-wp-inserter-toggle: #1e1e1e;
+  --npa-wp-inserter-toggle-hover: #3858e9;
+  --npa-wp-inserter-toggle-icon: #fff;
+
+  /* 拖动时的小卡片 */
+  --npa-wp-drag-chip: #1e1e1e;
+  --npa-wp-drag-chip-text: #fff;
+  --npa-wp-drag-chip-shadow:
+    0 1px 2px rgb(0 0 0 / 5%), 0 2px 3px rgb(0 0 0 / 4%), 0 6px 6px rgb(0 0 0 / 3%),
+    0 8px 8px rgb(0 0 0 / 2%);
+  --npa-wp-dragging-opacity: 0.1;
+
+  /* WordPress 图片缩放手柄：白底蓝圈，普通与高密度屏幕分别为 2px 和 1.5px。 */
+  --npa-wp-resize-ring-width: 2px;
+  --npa-wp-resize-shadow:
+    inset 0 0 0 var(--npa-wp-resize-ring-width) var(--npa-wp-accent), 0 1px 1px rgb(0 0 0 / 3%),
+    0 1px 2px rgb(0 0 0 / 2%), 0 3px 3px rgb(0 0 0 / 2%), 0 4px 4px rgb(0 0 0 / 1%);
+  --npa-wp-resize-line-radius: 9999px;
+  --npa-wp-z-resize: 2;
+
+  /* 媒体占位框：白底、内侧 1px 深色线、圆角 2 */
+  --npa-wp-placeholder-ring: inset 0 0 0 1px #1e1e1e;
+  --npa-wp-placeholder-surface: #fff;
+  --npa-wp-placeholder-text: #1e1e1e;
+
+  /* 占位提示（「输入 / 来选择一个区块」）：当前文字色的 62% */
+  --npa-wp-placeholder-opacity: 0.62;
+
+  /* 链接浮层：预览图标底、建议项选中底、说明灰字 */
+  --npa-wp-link-icon-bg: #f0f0f0;
+  --npa-wp-link-selected-bg: #f0f0f0;
+  --npa-wp-link-info: #757575;
+  --npa-wp-input-border: #949494;
+  --npa-wp-input-focus: 0 0 0 0.5px #3858e9;
+
+  /* 圆角：圆形（「+」与开关的小圆点） */
+  --npa-wp-r-round: 50%;
+
+  /* 层级：按钮底块压在按钮下面，区块外框与多选遮罩在 1，插入线 30，工具栏 31（同 WP 的 contextual toolbar） */
+  --npa-wp-z-below: -1;
+  --npa-wp-z-block-mark: 1;
+  --npa-wp-z-insertion: 30;
+  --npa-wp-z-block-tools: 31;
+
+  /* 动画：插入线与「+」的实测 tween 为 300ms ease-out。 */
+  --npa-wp-ease-tween: ease-out;
+  --npa-wp-ease-rotate-45: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --npa-wp-dur-tween: 300ms;
+  --npa-wp-dur-appear: 100ms;
+  --npa-wp-dur-rotate: 200ms;
+  --npa-wp-delay-line: 500ms;
+  --npa-wp-delay-inserter: 400ms;
+}
+
+/* 高分屏上 WP 的焦点线是 1.5px（--wp-admin-border-width-focus） */
+@media (min-resolution: 192dpi) {
+  :root {
+    --npa-wp-resize-ring-width: 1.5px;
+    --npa-wp-block-outline-width: 1.5px;
+    --npa-wp-bt-focus: inset 0 0 0 1px #fff, 0 0 0 1.5px #3858e9;
+    --npa-wp-block-outline-inner: inset 0 0 0 2px rgb(255 255 255 / 70%);
+  }
+}

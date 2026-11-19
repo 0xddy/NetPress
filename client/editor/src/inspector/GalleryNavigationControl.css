@@ -1,0 +1,32 @@
+.npe-gallery-navigation {
+  display: flex;
+  min-height: 40px;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-xs);
+}
+
+.npe-gallery-navigation button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-gallery-navigation button[aria-checked="true"] {
+  box-shadow: var(--npa-wp-typography-choice-ring);
+}
+
+.npe-gallery-navigation button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-gallery-navigation button:disabled {
+  color: var(--npa-wp-text-disabled);
+  cursor: default;
+}

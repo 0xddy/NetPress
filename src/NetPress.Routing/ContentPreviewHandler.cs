@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Rendering;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Routing;
@@ -9,7 +11,7 @@ namespace NetPress.Routing;
 /// <summary>
 /// 草稿预览（<see cref="ContentPreview.Prefix"/> + 内容 ID）：登录且能编辑这条内容的人，按前台模板看任何状态的内容
 /// （草稿、待审、定时、私有都行，回收站 404）。<c>?autosave=1</c> 把最近一条自动保存覆盖到内容上再渲染。
-/// 不走固定链接路由与主查询（主查询只取已发布的），所以匿名访问草稿的固定链接仍然是 404。请求作用域。
+/// 预览独立于固定链接的读取授权。普通地址读取已保存内容，自动保存只在显式预览中使用。请求作用域。
 /// </summary>
 internal sealed class ContentPreviewHandler
 {
@@ -89,13 +91,28 @@ internal sealed class ContentPreviewHandler
             content = content with { Title = autosave.Title, Excerpt = autosave.Excerpt, Body = autosave.Body, Fields = autosave.Fields };
         }
 
+        var staticFrontPage = false;
+        if (content.Type == "page" && IsOn(http.Request.Query["editorCanvas"]))
+        {
+            var contentOnly = IsOn(http.Request.Query["contentOnly"]);
+            http.Features.Set<IContentEditorCanvasFeature>(new EditorCanvas(content.Id, contentOnly));
+            if (content.IsProtected)
+                content = content with { Password = null };
+            if (http.RequestServices.GetService<ISiteOptions>() is { } options)
+            {
+                var reading = await options.ReadingAsync(cancellationToken);
+                staticFrontPage = reading.FrontPage == FrontPageMode.Page && reading.FrontPageId == content.Id;
+            }
+        }
+
         // 构造与固定链接命中时相同的上下文：单页、当前内容就是这一条（类型不公开时路径退回预览地址）
         var route = new RouteValues
         {
             Kind = RouteKind.Singular,
-            Path = _router.PermalinkFor(content) ?? http.Request.Path.Value ?? ContentPreview.Path(id),
+            Path = staticFrontPage ? _router.FrontPage() : _router.PermalinkFor(content) ?? http.Request.Path.Value ?? ContentPreview.Path(id),
             Types = [content.Type],
             Slug = content.Slug,
+            StaticFrontPage = staticFrontPage,
         };
         _request.SetMain(route, new ContentPage([content], 1, 1, 1));
         await _renderer.RenderAsync(http, _request, cancellationToken);
@@ -119,4 +136,6 @@ internal sealed class ContentPreviewHandler
 
     private static bool IsOn(string? value) =>
         value is "1" or "on" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record EditorCanvas(long ContentId, bool ContentOnly) : IContentEditorCanvasFeature;
 }

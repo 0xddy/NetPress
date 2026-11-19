@@ -1,0 +1,14 @@
+<button type="button" id="@Id" class="pg-design__style-color" data-np-style-color-toggle
+        data-custom-label="@T["ColorRow.Custom"].Value" data-none-label="@T["ThemeDesignElements.NoColor"].Value"
+        aria-expanded="false" aria-controls="@PickerId" aria-haspopup="dialog">
+  <span class="pg-design__style-color-checker" aria-hidden="true"><span data-np-style-color-sample></span></span>
+  <span class="pg-design__style-color-text">
+    <span data-np-style-color-label>@T["ThemeDesignElements.NoColor"].Value</span>
+    <small data-np-style-color-value hidden></small>
+  </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string PickerId { get; set; } = string.Empty;
+}

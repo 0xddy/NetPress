@@ -1,16 +1,14 @@
-@* 媒体设置（照 WordPress options-media.php）：图片尺寸三组（缩略图大小 + 裁剪、中等大小、大尺寸），再一组「上传文件」。
-   每组一行，宽 / 高两个小数字框并排（同 WordPress 的 small-text）。整页一张静态表单，Blazor 的表单处理接 POST；
-   校验没过回到页面带错误；成功回 ?settings-updated=true。校验与 PUT /api/v1/settings/media 一致。
-   改了尺寸只影响以后上传的图片（同 WordPress，不重新生成已有的）——这句写在页面上。 *@
+@* 媒体设置（照 WordPress options-media.php）：缩略图、中等大小和大尺寸三组的宽高数字框上下对齐，随后是文件上传设置。
+   Blazor 静态表单处理 POST，校验没过回到页面带错误，成功回 ?settings-updated=true。校验与 PUT /api/v1/settings/media 一致。 *@
 @page "/admin/settings/media"
 @inherits AdminPage
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>@T["媒体设置"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["MediaSettingsPage.MediaSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["媒体设置"]" />
+  <NpPageHeader Title="@T["MediaSettingsPage.MediaSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -21,45 +19,44 @@
 @{
   var m = _input;
 }
-<NpPageHeader Title="@T["媒体设置"]" />
+<NpPageHeader Title="@T["MediaSettingsPage.MediaSettings"].Value" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.MediaSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.MediaSettings" />
 }
 
-<form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options">
+<form method="post" @formname="media" @onsubmit="SubmitAsync" class="pg-options pg-media-options">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. _errors.Values])" />
   }
 
-  <h2 class="np-settings__title">@T["图片尺寸"]</h2>
-  <p class="pg-options__note">@T["改了只影响以后上传的图片。"]</p>
+  <h2 class="np-settings__title">@T["MediaSettingsPage.ImageSizes"].Value</h2>
+  <p class="pg-options__note">@T["MediaSettingsPage.ChangesAffectOnlyImagesUploadedFromNowOn"].Value</p>
   <NpSettings>
-    <NpSettingsRow Label="@T["缩略图大小"]">
-      @Size("thumbnailWidth", T["宽度"], m.ThumbnailWidth)
-      @Size("thumbnailHeight", T["高度"], m.ThumbnailHeight)
-      <NpCheckbox Name="thumbnailCrop" Value="@m.ThumbnailCrop" Text="@T["裁剪缩略图到精确尺寸（默认按比例缩放）"]" />
+    <NpSettingsRow Label="@T["MediaSettingsPage.ThumbnailSize"].Value">
+      @Size("thumbnailWidth", T["Common.Width"].Value, m.ThumbnailWidth)
+      @Size("thumbnailHeight", T["MediaImageEdit.Height"].Value, m.ThumbnailHeight)
+      <NpCheckbox Name="thumbnailCrop" Value="@m.ThumbnailCrop" Text="@T["MediaSettingsPage.CropThumbnailsToExactDimensionsNormallyThumbnailsAreProportional"].Value" />
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["中等大小"]">
-      @Size("mediumWidth", T["最大宽度"], m.MediumWidth)
-      @Size("mediumHeight", T["最大高度"], m.MediumHeight)
+    <NpSettingsRow Label="@T["MediaSettingsPage.MediumSize"].Value">
+      @Size("mediumWidth", T["MediaSettingsPage.MaxWidth"].Value, m.MediumWidth)
+      @Size("mediumHeight", T["MediaSettingsPage.MaxHeight"].Value, m.MediumHeight)
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["大尺寸"]">
-      @Size("largeWidth", T["最大宽度"], m.LargeWidth)
-      @Size("largeHeight", T["最大高度"], m.LargeHeight)
+    <NpSettingsRow Label="@T["MediaSettingsPage.LargeSize"].Value">
+      @Size("largeWidth", T["MediaSettingsPage.MaxWidth"].Value, m.LargeWidth)
+      @Size("largeHeight", T["MediaSettingsPage.MaxHeight"].Value, m.LargeHeight)
     </NpSettingsRow>
   </NpSettings>
 
-  <h2 class="np-settings__title">@T["上传文件"]</h2>
-  <NpSettings>
-    <NpSettingsRow Label="@T["组织方式"]">
-      <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["以年月为基础组织上传的文件"]" />
-    </NpSettingsRow>
-  </NpSettings>
+  <h2 class="np-settings__title">@T["MediaSettingsPage.UploadingFiles"].Value</h2>
+  <div class="pg-media-options__upload">
+    <NpCheckbox Name="organizeByDate" Value="@m.OrganizeByDate" Text="@T["MediaSettingsPage.OrganizeMyUploadsIntoMonthAndYearBasedFolders"].Value" />
+    <NpCheckbox Name="attachmentPagesEnabled" Value="@m.AttachmentPagesEnabled" Text="@T["MediaSettingsPage.EnableAttachmentPages"].Value" />
+  </div>
 
-  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+  <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
 
 @code {
@@ -107,9 +104,9 @@
     /// <summary>一个尺寸：标签 + 小数字框（同 WordPress 的 label + small-text）。</summary>
     private RenderFragment Size(string name, string label, int value) => __builder =>
     {
-        <p class="pg-options__line">
+        <p class="pg-media-options__line">
           <label for="@("np-" + name)">@label</label>
-          <input class="np-input np-input--sm pg-options__num" type="number" id="@("np-" + name)" name="@name" value="@SiteOptionsService.Str(value)"
+          <input class="np-input pg-media-options__number" type="number" id="@("np-" + name)" name="@name" value="@SiteOptionsService.Str(value)"
                  min="0" max="@SiteOptionsService.MaxSize" step="1" aria-invalid="@(Error(name) is not null ? "true" : null)" />
         </p>
         @if (Error(name) is { } message)

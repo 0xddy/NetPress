@@ -49,6 +49,7 @@ public sealed class BlockThemingTests
           "category": "widgets",
           "attributes": {
             "heading": { "type": "string", "default": "无题" },
+            "note": { "type": "richtext" },
             "tone": { "type": "string", "default": "plain" }
           },
           "content": { "kind": "blocks" },
@@ -66,13 +67,14 @@ public sealed class BlockThemingTests
     private const string PluginTemplate =
         "<section{{ block.wrapper_attributes }} data-from=\"plugin\" data-type=\"{{ block.type }}\" data-tone=\"{{ attrs.tone }}\">"
         + "<h3>{{ attrs.heading }}</h3>{{ children }}"
+        + "<p class=\"encoded\">{{ attrs.note }}</p><p class=\"formatted\">{{ attrs.note | raw }}</p>"
         + "<footer>{{ context.contentType }}#{{ context.contentId }}/{{ block.attrs.heading }}</footer></section>";
 
     private const string CardBlock = """
         {
           "id": "card-block",
           "type": "acme/card",
-          "attrs": { "heading": "卡片标题", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
+          "attrs": { "heading": "卡片标题", "note": "<strong>注</strong><script>badRawMarker()</script>", "align": "wide", "backgroundColor": "primary", "textColor": "muted", "anchor": "card-1" },
           "children": [ { "type": "core/paragraph", "attrs": { "text": "子段落" } } ]
         }
         """;
@@ -114,6 +116,9 @@ public sealed class BlockThemingTests
             Assert.Contains("data-type=\"acme/card\"", html, StringComparison.Ordinal);
             Assert.Contains("data-tone=\"plain\"", html, StringComparison.Ordinal);
             Assert.Contains("<h3>卡片标题</h3>", html, StringComparison.Ordinal);
+            Assert.Contains("<p class=\"encoded\">&lt;strong&gt;注&lt;/strong&gt;</p>", html, StringComparison.Ordinal);
+            Assert.Contains("<p class=\"formatted\"><strong>注</strong></p>", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("badRawMarker()", html, StringComparison.Ordinal);
             Assert.Contains("<p>子段落</p>", html, StringComparison.Ordinal);
             Assert.Contains("class=\"alignwide has-background has-primary-background-color has-text-color has-muted-color\"", html, StringComparison.Ordinal);
             Assert.Contains("id=\"card-1\"", html, StringComparison.Ordinal);
@@ -191,12 +196,67 @@ public sealed class BlockThemingTests
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
-        _ = await SeedAsync(site, """{ "blocks": [ { "type": "core/quote", "attrs": { "text": "异步渲染的正文", "citation": "出处" } } ] }""");
+        _ = await SeedAsync(site, """
+            { "blocks": [
+              { "type": "core/quote", "attrs": { "text": "异步渲染的正文", "citation": "出处" } },
+              { "type": "core/paragraph", "attrs": { "text": "设备排版", "customFontSize": "20px", "viewportStyles": {
+                "@mobile": { "typography": { "fontSize": "34px" } },
+                "@tablet": { "typography": { "lineHeight": 1.8, "fontSize": "35px;display:none" } }
+              } } },
+              { "type": "core/group", "attrs": { "layout": { "type": "flex", "flexWrap": "nowrap" }, "viewportStyles": {
+                "@mobile": {
+                  "layout": { "orientation": "vertical", "justifyContent": "center" },
+                  "color": { "background": "var:preset|color|primary" },
+                  "background": { "backgroundImage": { "url": "/sample;wide.png" }, "backgroundPosition": "center center" },
+                  "elements": { "link": { "color": { "text": "#345678" } } },
+                  "spacing": { "padding": "var:preset|spacing|30", "blockGap": "10px" },
+                  "border": { "width": "3px", "radius": { "topLeft": "7px" } },
+                  "dimensions": { "minHeight": "180px" }
+                }
+              } }, "children": [
+                { "type": "core/paragraph", "attrs": { "text": "设备布局子项", "viewportStyles": {
+                  "@mobile": { "layout": { "selfStretch": "fill" }, ":hover": { "color": { "text": "#a1b2c3" } } }
+                } } }
+              ] },
+              { "type": "core/buttons", "children": [
+                { "type": "core/button", "attrs": { "text": "设备按钮", "url": "/target", "viewportStyles": {
+                  ":focus-visible": { "color": { "background": "#456789" } },
+                  "@mobile": {
+                    "dimensions": { "width": "var:preset|dimension|100" },
+                    ":hover": { "color": { "background": "#234567" } }
+                  }
+                } } }
+              ] }
+            ] }
+            """);
 
         // —— 步骤：正文异步渲染且仍然懒 ——
         // 单页：content.body 经异步成员访问器渲染
         var single = (await site.SendAsync("/hello-world", Ct)).Body;
-        Assert.Contains("<blockquote><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
+        Assert.Contains("<blockquote class=\"np-block-quote\"><p>异步渲染的正文</p><cite>出处</cite></blockquote>", single, StringComparison.Ordinal);
+        Assert.Contains("@media (width <= 480px)", single, StringComparison.Ordinal);
+        Assert.Contains("font-size:34px!important", single, StringComparison.Ordinal);
+        Assert.Contains("line-height:1.8!important", single, StringComparison.Ordinal);
+        Assert.Contains("style=\"font-size:20px\"", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("font-size:35px;display:none", single, StringComparison.Ordinal);
+        Assert.Contains("background-color:var(--np-color-primary)!important", single, StringComparison.Ordinal);
+        Assert.Contains("background-image:url(\"/sample\\3b wide.png\")!important", single, StringComparison.Ordinal);
+        Assert.Contains("background-position:center center!important", single, StringComparison.Ordinal);
+        Assert.Contains("color:#345678!important", single, StringComparison.Ordinal);
+        Assert.Contains("padding-left:var(--np-spacing-30)!important", single, StringComparison.Ordinal);
+        Assert.Contains("gap:10px!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-style:solid!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-width:3px!important", single, StringComparison.Ordinal);
+        Assert.Contains("border-top-left-radius:7px!important", single, StringComparison.Ordinal);
+        Assert.Contains("min-height:180px!important", single, StringComparison.Ordinal);
+        Assert.Contains("flex-direction:column!important", single, StringComparison.Ordinal);
+        Assert.Contains("align-items:center!important", single, StringComparison.Ordinal);
+        Assert.Contains("flex-grow:1!important", single, StringComparison.Ordinal);
+        Assert.Contains(".np-button-box:has(", single, StringComparison.Ordinal);
+        Assert.Contains("--np-button-width:100%!important", single, StringComparison.Ordinal);
+        Assert.Contains(":hover{background-color:#234567!important", single, StringComparison.Ordinal);
+        Assert.Contains(":focus-visible{background-color:#456789!important", single, StringComparison.Ordinal);
+        Assert.DoesNotContain("#a1b2c3", single, StringComparison.Ordinal);
 
         // 列表页模板只用标题与摘要：一块都不渲染（懒）
         var home = (await site.SendAsync("/", Ct)).Body;
@@ -215,7 +275,7 @@ public sealed class BlockThemingTests
         var runtime = site.Shell.Services.GetRequiredService<ThemeRuntime>();
         var css = runtime.StylesCss!;
 
-        Assert.Contains("blockquote{", css, StringComparison.Ordinal);                                                   // 三级规则还在
+        Assert.Contains(".np-block-code{font-family:", css, StringComparison.Ordinal);                                                   // 三级规则还在
         Assert.Contains(".has-primary-color{color:var(--np-color-primary)}", css, StringComparison.Ordinal);
         Assert.Contains(".has-primary-background-color{background-color:var(--np-color-primary)}", css, StringComparison.Ordinal);
         Assert.Contains(".has-padding-30{padding:1rem}", css, StringComparison.Ordinal);
@@ -231,7 +291,7 @@ public sealed class BlockThemingTests
         Assert.Contains(".has-text-align-left{text-align:left}", css, StringComparison.Ordinal);
 
         // 预设类在三级规则之后：同样是类选择器时，编辑器里选的颜色压得住主题的区块默认样式
-        Assert.True(css.IndexOf(".has-primary-color{", StringComparison.Ordinal) > css.IndexOf("blockquote{", StringComparison.Ordinal));
+        Assert.True(css.IndexOf(".has-primary-color{", StringComparison.Ordinal) > css.IndexOf(".np-block-code{font-family:", StringComparison.Ordinal));
 
         // 没有主题也有一整套（核心默认兜底），wideSize 跟着主题走
         Assert.Contains(".alignwide{max-width:1200px", StyleCss.Presets(runtime.Settings)!, StringComparison.Ordinal);
@@ -256,16 +316,17 @@ public sealed class BlockThemingTests
         Assert.Contains(".np-buttons{display:flex", css, StringComparison.Ordinal);
         Assert.Contains(".np-button{display:inline-block", css, StringComparison.Ordinal);
         Assert.Contains("background:var(--np-color-primary,#111)", css, StringComparison.Ordinal);
-        Assert.Contains(".np-button.is-style-outline{", css, StringComparison.Ordinal);
-        Assert.Contains(".np-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
-        Assert.Contains(".np-table th,.np-table td{padding:", css, StringComparison.Ordinal);
-        Assert.Contains(".np-embed iframe{display:block;width:100%;aspect-ratio:16/9", css, StringComparison.Ordinal);
+        Assert.Contains(".np-button:where(.is-style-outline){", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table,.npe-table{width:100%;border-collapse:collapse}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-table th,.np-table td,.npe-table th,.npe-table td{padding:", css, StringComparison.Ordinal);
+        Assert.Contains(".np-embed:not(.np-embed--wordpress,.np-embed--fixed,.np-embed--rich) iframe{width:100%;height:auto;aspect-ratio:var(--np-embed-ratio,16/9)}", css, StringComparison.Ordinal);
+        Assert.Contains(".np-embed--fixed iframe{max-width:100%}", css, StringComparison.Ordinal);
         Assert.Contains(".np-video video{display:block", css, StringComparison.Ordinal);
         Assert.Contains(".np-image img{display:block;max-width:100%", css, StringComparison.Ordinal);
 
         // 顺序：基础布局 → theme.json 三级规则 → 预设与对齐类。基础布局最弱，主题压得住
         var basics = css.IndexOf(".np-columns{display:flex", StringComparison.Ordinal);
-        Assert.True(basics >= 0 && basics < css.IndexOf("blockquote{", StringComparison.Ordinal));
+        Assert.True(basics >= 0 && basics < css.IndexOf(".np-block-code{font-family:", StringComparison.Ordinal));
         Assert.True(basics < css.IndexOf(".has-primary-color{", StringComparison.Ordinal));
 
         // 画布样式表：同一串规则改写到 .npe-canvas 之下，编辑器里所见即所得
@@ -273,10 +334,18 @@ public sealed class BlockThemingTests
         Assert.Contains(".npe-canvas .np-columns{display:flex", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-column[style*=\"flex-basis\"]{flex-grow:0}", canvas, StringComparison.Ordinal);
         Assert.Contains(".npe-canvas .np-gallery__item img{", canvas, StringComparison.Ordinal);
-        Assert.Contains("@media (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .npe-table{width:100%;border-collapse:collapse}", canvas, StringComparison.Ordinal);
+        Assert.Contains("@container npe-canvas-width (min-width:782px){\n.npe-canvas .np-columns{flex-wrap:nowrap}", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas:where(:not([data-np-theme-styles=\"false\"])) .np-block-code{font-family:", canvas, StringComparison.Ordinal);
+        Assert.Contains(".npe-canvas .has-primary-color{", canvas, StringComparison.Ordinal);
 
         // —— 步骤：调色板读合并后的设置 ——
         var palette = site.Shell.Services.GetRequiredService<IThemePalette>();
+        Assert.Empty(palette.Gradients);
+        Assert.Contains("--wp--preset--gradient--pale-ocean:", canvas, StringComparison.Ordinal);
+        runtime.ApplySettings(new ThemeSettings { Styles = Json("""{"settings":{"color":{"defaultGradients":true,"gradients":[{"slug":"midnight","gradient":"radial-gradient(#123 0%,#fed 100%)"}]}}}""") });
+        Assert.Equal(12, palette.Gradients.Count);
+        Assert.Equal("radial-gradient(#123 0%,#fed 100%)", palette.Gradients.Single(static p => p.Slug == "midnight").Value);
 
         // Aurora 的三个槽在前（同 slug 覆盖核心默认），核心默认补的 muted / border 在后
         Assert.Equal(["primary", "surface", "text", "muted", "border"], palette.Colors.Select(static c => c.Slug));
@@ -293,6 +362,13 @@ public sealed class BlockThemingTests
         // 风格变体改了颜色，调色板跟着变
         runtime.ApplySettings(new ThemeSettings { Variation = "dark" });
         Assert.Equal("#8ab4f8", palette.Colors[0].Value);
+
+        runtime.ApplySettings(new ThemeSettings
+        {
+            Styles = Json("""{"settings":{"typography":{"defaultFontSizes":false,"fontSizes":[{"slug":"reading","name":"正文","size":"19px"}]}}}""")
+        });
+        Assert.Equal(["md", "xl", "reading"], palette.FontSizes.Select(static item => item.Slug));
+        Assert.Contains("--np-font-size-sm:0.875rem", runtime.TokensCss, StringComparison.Ordinal);
     }
 
     private static System.Text.Json.JsonElement Json(string json)

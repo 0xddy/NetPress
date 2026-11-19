@@ -1,0 +1,19 @@
+.npe-categories .wp-block-categories__label {
+  margin-bottom: 0.5em;
+  min-height: 1em;
+}
+.npe-categories .wp-block-categories__label:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.npe-categories .wp-block-categories__label[hidden] {
+  display: none;
+}
+.npe-categories select {
+  max-width: 100%;
+  font: inherit;
+}
+.npe-categories p {
+  margin-block: 0;
+}

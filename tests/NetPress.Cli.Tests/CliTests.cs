@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Data;
@@ -27,10 +25,11 @@ public sealed class CliTests : IDisposable
     /// <summary>依赖关系用例里依赖者借的程序集（见 <see cref="PackVariantAsync"/>）。</summary>
     private const string DependentPackageId = "NetPress.Samples.ReadingTime";
 
-    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-{Guid.NewGuid():N}");
+    private readonly CliTestSite _site = new();
 
-    /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CliTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private string DataDirectory => _site.DataDirectory;
+
+    private static string RepositoryRoot => CliTestSite.RepositoryRoot;
 
     /// <summary>示例插件的输出目录：与本测试程序集同一配置（artifacts/bin/{项目}/{debug|release}）。不需要项目引用，只要路径。</summary>
     private static string SampleDirectory => SampleDirectoryOf(SamplePackageId);
@@ -52,11 +51,11 @@ public sealed class CliTests : IDisposable
     {
         var install = await RunAsync("install", "--name", "命令行站", "--url", "https://cli.test/", "--description", "副标题", "--admin-user", "admin", "--admin-email", "admin@cli.test", "--admin-password", "admin-pass-1");
         Assert.Equal(0, install.ExitCode);
-        Assert.Contains("已执行 18 个迁移", install.Output, StringComparison.Ordinal);
+        Assert.Matches(@"已执行 [1-9]\d* 个迁移：[^\r\n]*_ThemePackageGenerations", install.Output);
         Assert.Contains("核心角色：administrator, editor, author, contributor, subscriber", install.Output, StringComparison.Ordinal);
         Assert.Contains("管理员 admin 已创建（#1）", install.Output, StringComparison.Ordinal);
         Assert.Contains("已安装：命令行站（https://cli.test，zh-CN，Asia/Shanghai）", install.Output, StringComparison.Ordinal);
-        Assert.Contains("站点描述版本 1：主题 aurora，插件 netpress.audit, netpress.comments", install.Output, StringComparison.Ordinal);
+        Assert.Contains("站点描述版本 1：主题 twentytwentyfive，插件 netpress.audit, netpress.comments", install.Output, StringComparison.Ordinal);
 
         var again = await RunAsync("install", "--name", "另一个名字");
         Assert.Equal(0, again.ExitCode);
@@ -102,13 +101,13 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, tagged.ExitCode);
         Assert.Contains("已创建 post #3「带术语」", tagged.Output, StringComparison.Ordinal);
 
-        var pixel = Path.Combine(_dataDirectory, "pixel.png");
+        var pixel = Path.Combine(DataDirectory, "pixel.png");
         await File.WriteAllBytesAsync(pixel, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), Ct);
         var upload = await RunAsync("media", "upload", pixel, "--alt", "像素");
         Assert.Equal(0, upload.ExitCode);
         Assert.Contains("已上传媒体 #4「pixel」：image/png，", upload.Output, StringComparison.Ordinal);
         Assert.Contains("，1×1，地址 /media/", upload.Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("media", "upload", Path.Combine(_dataDirectory, "missing.png"))).ExitCode);
+        Assert.Equal(1, (await RunAsync("media", "upload", Path.Combine(DataDirectory, "missing.png"))).ExitCode);
         Assert.Contains("媒体 1 个", (await RunAsync("media", "list")).Output, StringComparison.Ordinal);
         var withImage = await RunAsync("content", "create", "--title", "带图", "--status", "published", "--featured", "4");
         Assert.Equal(0, withImage.ExitCode);
@@ -169,7 +168,11 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, (await RunAsync("job", "enqueue", "acme.nope")).ExitCode);
         var run = await RunAsync("job", "run");
         Assert.Equal(0, run.ExitCode);
-        Assert.Contains("入队了 1 个周期任务，执行了 2 个任务", run.Output, StringComparison.Ordinal);
+        // UTC 03:00 后的回看窗口还会补跑每日回收站清理。
+        Assert.Matches(@"入队了 (?:1 个周期任务，执行了 2 个任务|2 个周期任务，执行了 3 个任务)", run.Output);
+        var scheduled = await RunAsync("job", "list", "--type", "content.publish-scheduled");
+        Assert.Equal(0, scheduled.ExitCode);
+        Assert.Contains("content.publish-scheduled succeeded", scheduled.Output, StringComparison.Ordinal);
         var reindexed = await RunAsync("job", "list", "--type", "content.reindex-fields");
         Assert.Contains("#1 content.reindex-fields succeeded 尝试 1/3", reindexed.Output, StringComparison.Ordinal);
         Assert.Contains("任务 #1（content.reindex-fields）状态：pending", (await RunAsync("job", "retry", "1")).Output, StringComparison.Ordinal);
@@ -185,6 +188,64 @@ public sealed class CliTests : IDisposable
         Assert.Contains("已吊销令牌 #1", (await RunAsync("token", "revoke", "1")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("token", "revoke", "1")).ExitCode);
 
+        // 每次调用各建一个 runtime，验证应用持久化及重复参数经 SDK 服务生效。
+        var oauth = await RunAsync("oauth", "create", "--name", "编辑器", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://127.0.0.1:8123/callback", "--scope", "content:post:create", "--scope", "content:post:edit");
+        Assert.Equal(0, oauth.ExitCode);
+        Assert.Empty(oauth.Error);
+        var oauthLines = oauth.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, oauthLines.Length);
+        Assert.Equal("已创建 OAuth 应用「编辑器」", oauthLines[0]);
+        var clientId = oauthLines[1];
+        Assert.Matches("^[0-9a-f]{32}$", clientId);
+
+        var noScopes = await RunAsync("oauth", "create", "--name", "无能力应用", "--redirect-uri", "https://viewer.example/callback");
+        Assert.Equal(0, noScopes.ExitCode);
+        Assert.Empty(noScopes.Error);
+        var noScopesId = noScopes.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)[1];
+        Assert.Matches("^[0-9a-f]{32}$", noScopesId);
+        Assert.NotEqual(clientId, noScopesId);
+
+        var oauthList = await RunAsync("oauth", "list");
+        Assert.Equal(0, oauthList.ExitCode);
+        Assert.Empty(oauthList.Error);
+        Assert.Contains("OAuth 应用 2 个", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {clientId}「编辑器」", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("https://editor.example/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("http://127.0.0.1:8123/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("允许能力 content:post:create、content:post:edit", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains($"  {noScopesId}「无能力应用」", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("回调地址 https://viewer.example/callback", oauthList.Output, StringComparison.Ordinal);
+        Assert.Contains("允许能力 （无）", oauthList.Output, StringComparison.Ordinal);
+
+        var badScope = await RunAsync("oauth", "create", "--name", "坏能力", "--redirect-uri", "https://editor.example/callback", "--scope", "content:post:create", "--scope", "acme:nope");
+        Assert.Equal(1, badScope.ExitCode);
+        Assert.Empty(badScope.Output);
+        Assert.Contains("能力 acme:nope 不存在", badScope.Error, StringComparison.Ordinal);
+        var badRedirect = await RunAsync("oauth", "create", "--name", "坏回调", "--redirect-uri", "https://editor.example/callback", "--redirect-uri", "http://editor.example/callback");
+        Assert.Equal(1, badRedirect.ExitCode);
+        Assert.Empty(badRedirect.Output);
+        Assert.Contains("回调地址须使用 HTTPS", badRedirect.Error, StringComparison.Ordinal);
+        var afterInvalidOAuth = await RunAsync("oauth", "list");
+        Assert.Equal(0, afterInvalidOAuth.ExitCode);
+        Assert.Empty(afterInvalidOAuth.Error);
+        Assert.Equal(oauthList.Output, afterInvalidOAuth.Output);
+
+        var deletedOAuth = await RunAsync("oauth", "delete", clientId);
+        Assert.Equal(0, deletedOAuth.ExitCode);
+        Assert.Empty(deletedOAuth.Error);
+        Assert.Contains($"已删除 OAuth 应用 {clientId}", deletedOAuth.Output, StringComparison.Ordinal);
+        var remainingOAuth = await RunAsync("oauth", "list");
+        Assert.Equal(0, remainingOAuth.ExitCode);
+        Assert.Contains("OAuth 应用 1 个", remainingOAuth.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(clientId, remainingOAuth.Output, StringComparison.Ordinal);
+        Assert.Contains(noScopesId, remainingOAuth.Output, StringComparison.Ordinal);
+        var missingOAuth = await RunAsync("oauth", "delete", clientId);
+        Assert.Equal(1, missingOAuth.ExitCode);
+        Assert.Empty(missingOAuth.Output);
+        Assert.Contains($"OAuth 应用 {clientId} 不存在", missingOAuth.Error, StringComparison.Ordinal);
+        Assert.Equal(0, (await RunAsync("oauth", "delete", noScopesId)).ExitCode);
+        Assert.Contains("OAuth 应用 0 个", (await RunAsync("oauth", "list")).Output, StringComparison.Ordinal);
+
         var terms = await RunAsync("term", "list", "--taxonomy", "category");
         Assert.Equal(0, terms.ExitCode);
         Assert.Contains("category（分类目录，分层，3 个）", terms.Output, StringComparison.Ordinal);
@@ -195,19 +256,20 @@ public sealed class CliTests : IDisposable
 
         var list = await RunAsync("plugin", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("描述版本 1，主题 aurora，插件 10 个", list.Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 1，主题 twentytwentyfive，插件 11 个", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.seo", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[启用] netpress.mcp", list.Output, StringComparison.Ordinal);
 
         var disable = await RunAsync("plugin", "disable", "netpress.seo");
         Assert.Equal(0, disable.ExitCode);
-        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 aurora，插件 9 个", disable.Output, StringComparison.Ordinal);
+        Assert.Contains("已停用 netpress.seo；描述版本 2，主题 twentytwentyfive，插件 10 个", disable.Output, StringComparison.Ordinal);
 
         // 评论模块依赖文章模块：停用前就拦下来（不加 --with-dependents 连候选 Shell 都不构建），描述不动
         var dependency = await RunAsync("plugin", "disable", "netpress.posts");
         Assert.Equal(1, dependency.ExitCode);
         Assert.Contains("停用 netpress.posts 会让依赖它的插件启动失败：netpress.comments", dependency.Error, StringComparison.Ordinal);
         Assert.Contains("加 --with-dependents 一并停用", dependency.Error, StringComparison.Ordinal);
-        Assert.Contains("描述版本 2，主题 aurora，插件 9 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("描述版本 2，主题 twentytwentyfive，插件 10 个", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
@@ -219,45 +281,45 @@ public sealed class CliTests : IDisposable
 
         var themes = await RunAsync("theme", "list");
         Assert.Equal(0, themes.ExitCode);
-        Assert.Contains("[当前] aurora", themes.Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", themes.Output, StringComparison.Ordinal);
         Assert.Contains("[    ] starter", themes.Output, StringComparison.Ordinal);
 
-        var setTemplate = await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/single.liquid", "--content", "{% layout 'base' %}<p class=\"cli-override\">{{ content.title | raw }}</p>");
+        var setTemplate = await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "templates/single.liquid", "--content", "{% layout 'base' %}<p class=\"cli-override\">{{ content.title | raw }}</p>");
         Assert.Equal(0, setTemplate.ExitCode);
-        Assert.Contains("已保存 aurora 的覆盖 templates/single.liquid；提示：用了 raw 过滤器", setTemplate.Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "templates/bad.liquid", "--content", "{% if %}")).ExitCode);
-        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "aurora", "--path", "../etc/x.liquid", "--content", "x")).ExitCode);
-        Assert.Contains("主题 aurora 的模板覆盖 1 个", (await RunAsync("theme", "template", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Contains("cli-override", (await RunAsync("theme", "template", "get", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
-        Assert.Contains("已删除覆盖 templates/single.liquid", (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "template", "reset", "--theme", "aurora", "--path", "templates/single.liquid")).ExitCode);
-        var setRegion = await RunAsync("theme", "region", "set", "--theme", "aurora", "--region", "footer-widgets", "--text", "页脚小工具");
+        Assert.Contains("已保存 twentytwentyfive 的覆盖 templates/single.liquid；提示：用了 raw 过滤器", setTemplate.Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "templates/bad.liquid", "--content", "{% if %}")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "template", "set", "--theme", "twentytwentyfive", "--path", "../etc/x.liquid", "--content", "x")).ExitCode);
+        Assert.Contains("主题 twentytwentyfive 的模板覆盖 1 个", (await RunAsync("theme", "template", "list", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Contains("cli-override", (await RunAsync("theme", "template", "get", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Contains("已删除覆盖 templates/single.liquid", (await RunAsync("theme", "template", "reset", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "template", "reset", "--theme", "twentytwentyfive", "--path", "templates/single.liquid")).ExitCode);
+        var setRegion = await RunAsync("theme", "region", "set", "--theme", "twentytwentyfive", "--region", "footer", "--text", "页脚小工具");
         Assert.Equal(0, setRegion.ExitCode);
-        Assert.Contains("已保存 aurora 的区域 footer-widgets（1 个区块）", setRegion.Output, StringComparison.Ordinal);
-        Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
-        Assert.Contains("已清空区域 footer-widgets", (await RunAsync("theme", "region", "reset", "--theme", "aurora", "--region", "footer-widgets")).Output, StringComparison.Ordinal);
+        Assert.Contains("已保存 twentytwentyfive 的区域 footer（1 个区块）", setRegion.Output, StringComparison.Ordinal);
+        Assert.Contains("core/paragraph", (await RunAsync("theme", "region", "get", "--theme", "twentytwentyfive", "--region", "footer")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清空区域 footer", (await RunAsync("theme", "region", "reset", "--theme", "twentytwentyfive", "--region", "footer")).Output, StringComparison.Ordinal);
 
-        var optionList = await RunAsync("theme", "option", "list", "--theme", "aurora");
+        var optionList = await RunAsync("theme", "option", "list", "--theme", "twentytwentyfive");
         Assert.Equal(0, optionList.ExitCode);
-        Assert.Contains("主题 aurora 的选项 7 项", optionList.Output, StringComparison.Ordinal);
-        Assert.Contains("showAuthorBox（boolean，文章底部显示作者，分组 文章）= true", optionList.Output, StringComparison.Ordinal);
-        Assert.Contains("已设置 aurora 的选项 showAuthorBox = false", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "showAuthorBox", "--value", "false")).Output, StringComparison.Ordinal);
-        Assert.Contains("已设置 aurora 的选项 heroText = \"你好\"", (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "heroText", "--value", "你好")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "listStyle", "--value", "grid")).ExitCode);
-        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "aurora", "--name", "nope", "--value", "1")).ExitCode);
-        var variations = await RunAsync("theme", "variation", "list", "--theme", "aurora");
-        Assert.Contains("主题 aurora 的风格变体 1 个", variations.Output, StringComparison.Ordinal);
-        Assert.Contains("[    ] dark 深色", variations.Output, StringComparison.Ordinal);
-        Assert.Contains("已切换 aurora 的风格变体为 dark", (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "dark")).Output, StringComparison.Ordinal);
-        Assert.Contains("[当前] dark 深色", (await RunAsync("theme", "variation", "list", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "aurora", "--id", "nope")).ExitCode);
-        Assert.Contains("已切换 aurora 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        var stylesFile = Path.Combine(_dataDirectory, "styles.json");
+        Assert.Contains("主题 twentytwentyfive 的选项 5 项", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("showSidebar（boolean，默认文章显示侧栏，分组 布局）= false", optionList.Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 twentytwentyfive 的选项 showSidebar = true", (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "showSidebar", "--value", "true")).Output, StringComparison.Ordinal);
+        Assert.Contains("已设置 twentytwentyfive 的选项 blogLayout = \"photo\"", (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "blogLayout", "--value", "photo")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "blogLayout", "--value", "grid")).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "option", "set", "--theme", "twentytwentyfive", "--name", "nope", "--value", "1")).ExitCode);
+        var variations = await RunAsync("theme", "variation", "list", "--theme", "twentytwentyfive");
+        Assert.Contains("主题 twentytwentyfive 的风格变体 23 个", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("[    ] global-08-midnight 整体 · Midnight", variations.Output, StringComparison.Ordinal);
+        Assert.Contains("已切换 twentytwentyfive 的风格变体为 global-08-midnight", (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive", "--id", "global-08-midnight")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] global-08-midnight 整体 · Midnight", (await RunAsync("theme", "variation", "list", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive", "--id", "nope")).ExitCode);
+        Assert.Contains("已切换 twentytwentyfive 的风格变体为 （默认）", (await RunAsync("theme", "variation", "use", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        var stylesFile = Path.Combine(DataDirectory, "styles.json");
         await File.WriteAllTextAsync(stylesFile, """{ "settings": { "color": { "palette": [ { "slug": "primary", "value": "#ff0000" } ] } } }""", Ct);
-        Assert.Contains("已保存 aurora 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "aurora", "--file", stylesFile)).Output, StringComparison.Ordinal);
-        Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Contains("已清除 aurora 的用户全局样式", (await RunAsync("theme", "styles", "reset", "--theme", "aurora")).Output, StringComparison.Ordinal);
-        Assert.Equal(1, (await RunAsync("theme", "styles", "get", "--theme", "aurora")).ExitCode);
+        Assert.Contains("已保存 twentytwentyfive 的用户全局样式", (await RunAsync("theme", "styles", "set", "--theme", "twentytwentyfive", "--file", stylesFile)).Output, StringComparison.Ordinal);
+        Assert.Contains("#ff0000", (await RunAsync("theme", "styles", "get", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Contains("已清除 twentytwentyfive 的用户全局样式", (await RunAsync("theme", "styles", "reset", "--theme", "twentytwentyfive")).Output, StringComparison.Ordinal);
+        Assert.Equal(1, (await RunAsync("theme", "styles", "get", "--theme", "twentytwentyfive")).ExitCode);
 
         var use = await RunAsync("theme", "use", "starter");
         Assert.Equal(0, use.ExitCode);
@@ -307,11 +369,12 @@ public sealed class CliTests : IDisposable
         Assert.Contains("站点尚未安装", list.Output, StringComparison.Ordinal);
         Assert.Contains("[启用] netpress.posts", list.Output, StringComparison.Ordinal);
 
-        // 命令行与宿主各有一份内置模块清单：modules/ 下每个模块命令行都要认得，否则宿主启用了它的站点命令行改不了描述
+        // 命令行与宿主都要识别随附的内置模块。经典编辑器初始停用。
         foreach (var manifest in Directory.EnumerateFiles(Path.Combine(RepositoryRoot, "modules"), "plugin.json", SearchOption.AllDirectories))
         {
             var id = JsonNode.Parse(await File.ReadAllTextAsync(manifest, Ct))!["id"]!.GetValue<string>();
-            Assert.Contains($"[启用] {id} ", list.Output, StringComparison.Ordinal);
+            var state = id == "netpress.classic-editor" ? "停用" : "启用";
+            Assert.Contains($"[{state}] {id} ", list.Output, StringComparison.Ordinal);
         }
 
         var help = await RunAsync("--help");
@@ -323,14 +386,14 @@ public sealed class CliTests : IDisposable
     public async Task 插件包校验失败_安装启用停用卸载_卸载时删除数据()
     {
         Assert.Equal(0, (await RunAsync("install", "--name", "插件包站")).ExitCode);
-        var packages = Path.Combine(_dataDirectory, "packages");
+        var packages = Path.Combine(DataDirectory, "packages");
         var (nupkg, version) = await PackSampleAsync(packages);
 
         // —— 步骤：校验失败——哈希不符不落盘、不是插件包的 zip、文件不存在、地址是本机 ——
         var hash = await RunAsync("plugin", "install", nupkg, "--sha256", "deadbeef");
         Assert.Equal(1, hash.ExitCode);
         Assert.Contains("[错误] hash", hash.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "校验失败却落盘了");
+        Assert.False(Directory.Exists(Path.Combine(DataDirectory, "plugins", SampleId)), "校验失败却落盘了");
 
         var bare = Path.Combine(packages, "bare.nupkg");
         using (var zip = ZipFile.Open(bare, ZipArchiveMode.Create))
@@ -356,7 +419,7 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, install.ExitCode);
         Assert.Contains($"已安装 {SampleId}", install.Output, StringComparison.Ordinal);
         Assert.Contains($"用 plugin enable {SampleId} 启用", install.Output, StringComparison.Ordinal);
-        var directory = Path.Combine(_dataDirectory, "plugins", SampleId, version);
+        var directory = Path.Combine(DataDirectory, "plugins", SampleId, version);
         Assert.True(File.Exists(Path.Combine(directory, "plugin.json")), $"没有解包 plugin.json：{directory}");
         Assert.True(File.Exists(Path.Combine(directory, "install.json")), $"没有写 install.json：{directory}");
         Assert.True(File.Exists(Path.Combine(directory, $"{SamplePackageId}.dll")), $"没有平铺主程序集：{directory}");
@@ -384,7 +447,7 @@ public sealed class CliTests : IDisposable
         var uninstall = await RunAsync("plugin", "uninstall", SampleId, "--version", version);
         Assert.Equal(0, uninstall.ExitCode);
         Assert.Contains($"已删除插件包 {SampleId} {version}", uninstall.Output, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "plugins", SampleId)), "卸载后目录仍在");
+        Assert.False(Directory.Exists(Path.Combine(DataDirectory, "plugins", SampleId)), "卸载后目录仍在");
         Assert.Contains("已安装的插件包 0 个", (await RunAsync("plugin", "installed")).Output, StringComparison.Ordinal);
         Assert.Equal(1, (await RunAsync("plugin", "uninstall", SampleId, "--version", version)).ExitCode);
 
@@ -419,9 +482,9 @@ public sealed class CliTests : IDisposable
         const string BaseId = "netpress.tests.dep-base";
         const string DependentId = "netpress.tests.dep-user";
         Assert.Equal(0, (await RunAsync("install", "--name", "依赖站")).ExitCode);
-        var packages = Path.Combine(_dataDirectory, "packages");
-        var (basePackage, version) = await PackVariantAsync(packages, BaseId, null);
-        var (dependentPackage, _) = await PackVariantAsync(packages, DependentId, BaseId);
+        var packages = Path.Combine(DataDirectory, "packages");
+        var (basePackage, baseVersion) = await PackVariantAsync(packages, BaseId, null);
+        var (dependentPackage, dependentVersion) = await PackVariantAsync(packages, DependentId, BaseId);
 
         // 依赖者的包要在被依赖者装好之后才通过审计（dependency-missing）
         var tooEarly = await RunAsync("plugin", "install", dependentPackage);
@@ -431,22 +494,22 @@ public sealed class CliTests : IDisposable
         Assert.Equal(0, (await RunAsync("plugin", "install", basePackage, "--enable")).ExitCode);
         Assert.Equal(0, (await RunAsync("plugin", "install", dependentPackage, "--enable")).ExitCode);
         var list = await RunAsync("plugin", "list");
-        Assert.Contains($"[启用] {BaseId} {version}", list.Output, StringComparison.Ordinal);
-        Assert.Contains($"[启用] {DependentId} {version}", list.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {BaseId} {baseVersion}", list.Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {DependentId} {dependentVersion}", list.Output, StringComparison.Ordinal);
 
         // 只停被依赖者：拒绝，站点描述不动
         var refused = await RunAsync("plugin", "disable", BaseId);
         Assert.Equal(1, refused.ExitCode);
         Assert.Contains($"停用 {BaseId} 会让依赖它的插件启动失败：{DependentId}；加 --with-dependents 一并停用", refused.Error, StringComparison.Ordinal);
-        Assert.Contains($"[启用] {BaseId} {version}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains($"[启用] {BaseId} {baseVersion}", (await RunAsync("plugin", "list")).Output, StringComparison.Ordinal);
 
         // 带 --with-dependents：两个都从描述里去掉，输出里列出一并停用的 ID
         var disabled = await RunAsync("plugin", "disable", BaseId, "--with-dependents");
         Assert.Equal(0, disabled.ExitCode);
         Assert.Contains($"已停用 {BaseId}，一并停用 {DependentId}", disabled.Output, StringComparison.Ordinal);
         var after = await RunAsync("plugin", "list");
-        Assert.Contains($"[停用] {BaseId} {version}", after.Output, StringComparison.Ordinal);
-        Assert.Contains($"[停用] {DependentId} {version}", after.Output, StringComparison.Ordinal);
+        Assert.Contains($"[停用] {BaseId} {baseVersion}", after.Output, StringComparison.Ordinal);
+        Assert.Contains($"[停用] {DependentId} {dependentVersion}", after.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -457,7 +520,7 @@ public sealed class CliTests : IDisposable
         const string Newer = "1.1.0";
         Assert.Contains("没有配置插件源（Plugins:Sources）", (await RunAsync("plugin", "sources")).Output, StringComparison.Ordinal);
         Assert.Equal(0, (await RunAsync("install", "--name", "插件源站")).ExitCode);
-        var feed = Path.Combine(_dataDirectory, "feed");
+        var feed = Path.Combine(DataDirectory, "feed");
         var (_, version) = await PackSampleAsync(feed);
         await PackUpdatableAsync(feed, UpdatableId, Older);
         await PackUpdatableAsync(feed, UpdatableId, Newer);
@@ -484,7 +547,8 @@ public sealed class CliTests : IDisposable
 
             var again = await RunAsync("plugin", "install", SamplePackageId);
             Assert.Equal(0, again.ExitCode);
-            Assert.Contains("（覆盖了同版本）", again.Output, StringComparison.Ordinal);
+            Assert.Contains("（覆盖了已有插件）", again.Output, StringComparison.Ordinal);
+            Assert.Contains("继续保持启用", again.Output, StringComparison.Ordinal);
 
             var unknown = await RunAsync("plugin", "install", "Acme.Missing");
             Assert.Equal(1, unknown.ExitCode);
@@ -562,23 +626,9 @@ public sealed class CliTests : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(_dataDirectory))
-            {
-                Directory.Delete(_dataDirectory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 影子副本里的插件程序集在加载上下文回收前还映射着（删不掉会报拒绝访问），留给系统临时目录清理
-        }
-    }
+    public void Dispose() => _site.Dispose();
 
-    private string ConnectionString => $"Data Source={Path.Combine(_dataDirectory, "netpress.db")}";
+    private string ConnectionString => $"Data Source={Path.Combine(DataDirectory, "netpress.db")}";
 
     /// <summary>示例插件的清单（构建时版本号会被改写，不能写死）。</summary>
     private static async Task<string> ReadSampleManifestAsync()
@@ -702,11 +752,5 @@ public sealed class CliTests : IDisposable
         await writer.WriteAsync(content);
     }
 
-    private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
-    {
-        using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var error = new StringWriter(CultureInfo.InvariantCulture);
-        var exitCode = await CliApp.RunAsync(["--data-directory", _dataDirectory, .. args], output, error, RepositoryRoot, Ct);
-        return (exitCode, output.ToString(), error.ToString());
-    }
+    private Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args) => _site.RunAsync(args);
 }

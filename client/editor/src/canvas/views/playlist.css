@@ -1,0 +1,63 @@
+.npe-playlist {
+  counter-reset: playlist-track;
+}
+
+.npe-playlist .wp-block-playlist-track__button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+}
+
+.npe-playlist .wp-block-playlist-track__image {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+}
+
+.npe-playlist .wp-block-playlist-track__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.npe-playlist input:not([type="file"]) {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.npe-playlist .wp-block-playlist-track__artist {
+  font-size: var(--npa-font-size-sm);
+  opacity: 0.7;
+}
+
+.npe-playlist[data-show-numbers="true"] .wp-block-playlist-track__button::before {
+  counter-increment: playlist-track;
+  content: counter(playlist-track);
+}
+
+.npe-playlist[data-show-images="false"] .wp-block-playlist-track__image,
+.npe-playlist[data-show-artists="false"] .wp-block-playlist-track__artist,
+.npe-playlist[data-show-track-length="false"] .wp-block-playlist-track__length,
+.npe-playlist[data-show-tracklist="false"] .wp-block-playlist-track {
+  display: none;
+}
+
+.npe-playlist__actions {
+  display: none;
+  gap: 8px;
+}
+
+.npe-playlist .ProseMirror-selectednode .npe-playlist__actions,
+.npe-playlist .wp-block-playlist-track:focus-within .npe-playlist__actions {
+  display: flex;
+}
+
+.npe-playlist-panel__image {
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+}

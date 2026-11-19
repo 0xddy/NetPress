@@ -1,8 +1,9 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
+using NetPress.Caching;
 using NetPress.Data;
-using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 using NetPress.UI;
@@ -33,7 +34,14 @@ public sealed record SiteSettingsInput(
     string TimeFormat,
     DayOfWeek WeekStart,
     string Locale,
-    string TimeZone);
+    string TimeZone)
+{
+    /// <summary>选中的站点图标；0 表示移除，负值表示表单值无效。</summary>
+    public long IconId { get; init; }
+
+    /// <summary>打开表单时的图标，用于并发检测。</summary>
+    public long PreviousIconId { get; init; }
+}
 
 /// <summary>日期 / 时间格式的一个预设：格式串与按当前时间的预览。</summary>
 /// <param name="Format">格式串。</param>
@@ -63,6 +71,7 @@ public sealed record SiteSettingsOutcome(IReadOnlyDictionary<string, string> Fie
 /// <param name="db">核心库：只用来读站点行的更新时间（保存条的「上次保存」）。</param>
 /// <param name="time">时间源（时区预览）。</param>
 /// <param name="translator">翻译器。</param>
+/// <param name="cache">站点图标变更时失效前台缓存。</param>
 public sealed class SiteSettingsService(
     SiteStore store,
     SiteSnapshotProvider snapshots,
@@ -73,7 +82,8 @@ public sealed class SiteSettingsService(
     AdminClock clock,
     NetPressDbContext db,
     TimeProvider time,
-    ITranslator translator)
+    IStringLocalizer translator,
+    IObjectCache cache)
 {
     /// <summary>日期 / 时间格式单选里「自定义」那一项的值（同 WordPress 的 <c>\c\u\s\t\o\m</c>）。</summary>
     public const string Custom = "custom";
@@ -96,7 +106,11 @@ public sealed class SiteSettingsService(
             settings.TimeFormat,
             settings.WeekStart,
             current.Locale,
-            current.TimeZone);
+            current.TimeZone)
+        {
+            IconId = current.IconId ?? 0,
+            PreviousIconId = current.IconId ?? 0,
+        };
     }
 
     /// <summary>新用户默认角色的下拉选项（全部角色，核心的在前）。</summary>
@@ -146,8 +160,15 @@ public sealed class SiteSettingsService(
             Chosen(form, "timeFormat", current.TimeFormat),
             int.TryParse(Field(form, "weekStart"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var day) && day is >= 0 and <= 6 ? (DayOfWeek)day : current.WeekStart,
             Field(form, "locale"),
-            Field(form, "timeZone"));
+            Field(form, "timeZone"))
+        {
+            IconId = ReadIcon(form, "iconId", current.IconId),
+            PreviousIconId = ReadIcon(form, "previousIconId", current.PreviousIconId),
+        };
     }
+
+    private static long ReadIcon(IFormCollection form, string key, long fallback) =>
+        !form.ContainsKey(key) ? fallback : long.TryParse(Field(form, key), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : -1;
 
     /// <summary>校验并保存；有一处不对就全都不保存，错误按字段返回。</summary>
     /// <param name="input">用户填的值。</param>
@@ -161,7 +182,25 @@ public sealed class SiteSettingsService(
             return outcome;
         }
 
-        await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        if (input.IconId == input.PreviousIconId)
+        {
+            await store.SaveAsync(input.Name, input.Url, input.Locale, input.TimeZone, input.Description, cancellationToken);
+        }
+        else
+        {
+            var identity = await store.UpdateGeneralWithIconAsync(input.Name, input.Description, input.Url, input.Locale, input.TimeZone,
+                input.IconId, input.PreviousIconId, cancellationToken);
+            if (identity != SiteIdentityWrite.Saved)
+            {
+                return new SiteSettingsOutcome(new Dictionary<string, string>
+                {
+                    ["iconId"] = identity == SiteIdentityWrite.InvalidImage
+                        ? translator["SiteIcon.ChooseSquareImage"].Value
+                        : translator["SiteIcon.ChangedElsewhere"].Value,
+                });
+            }
+            cache.RemoveByTag(CacheTags.Shell);
+        }
         await general.SaveAsync(
             (await general.GetAsync(cancellationToken)) with
             {
@@ -185,50 +224,54 @@ public sealed class SiteSettingsService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (input.IconId < 0 || input.PreviousIconId < 0)
+        {
+            errors["iconId"] = translator["SiteIcon.ChooseSquareImage"].Value;
+        }
         if (string.IsNullOrWhiteSpace(input.Name))
         {
-            errors["name"] = translator["要填站点名。"];
+            errors["name"] = translator["SiteSettings.EnterASiteTitle"].Value;
         }
 
         if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var parsed) || parsed.Scheme is not ("http" or "https"))
         {
-            errors["url"] = translator["站点地址必须是 http(s) 绝对地址。"];
+            errors["url"] = translator["SiteSettings.TheSiteAddressMustBeAnAbsoluteHttpSURL"].Value;
         }
 
         // 留空就是不单独指定，通知发给第一个管理员
         if (input.AdminEmail.Length > 0 && (!System.Net.Mail.MailAddress.TryCreate(input.AdminEmail, out var address) || address.Address != input.AdminEmail))
         {
-            errors["adminEmail"] = translator["邮箱不合法。"];
+            errors["adminEmail"] = translator["CommentEdit.TheEmailAddressIsInvalid"].Value;
         }
 
         if (await roles.FindAsync(input.DefaultRole, cancellationToken) is null)
         {
-            errors["defaultRole"] = translator["角色 {0} 不存在。", input.DefaultRole];
+            errors["defaultRole"] = translator["SiteSettings.RoleDoesNotExist", input.DefaultRole].Value;
         }
 
         if (!AdminClock.IsValidFormat(input.DateFormat))
         {
-            errors["dateFormat"] = translator["日期格式不对。"];
+            errors["dateFormat"] = translator["SiteSettings.TheDateFormatIsInvalid"].Value;
         }
 
         if (!AdminClock.IsValidFormat(input.TimeFormat))
         {
-            errors["timeFormat"] = translator["时间格式不对。"];
+            errors["timeFormat"] = translator["SiteSettings.TheTimeFormatIsInvalid"].Value;
         }
 
         if (input.WeekStart is < DayOfWeek.Sunday or > DayOfWeek.Saturday)
         {
-            errors["weekStart"] = translator["一周开始于不对。"];
+            errors["weekStart"] = translator["SiteSettings.TheWeekStartDayIsNotValid"].Value;
         }
 
         if (string.IsNullOrWhiteSpace(input.Locale) || Culture(input.Locale) is null)
         {
-            errors["locale"] = translator["语言 {0} 不存在。", input.Locale];
+            errors["locale"] = translator["SiteSettings.LanguageDoesNotExist", input.Locale].Value;
         }
 
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZone, out _))
         {
-            errors["timeZone"] = translator["时区 {0} 不存在。", input.TimeZone];
+            errors["timeZone"] = translator["SiteSettings.TheTimezoneDoesNotExist", input.TimeZone].Value;
         }
 
         return new SiteSettingsOutcome(errors);
@@ -250,7 +293,7 @@ public sealed class SiteSettingsService(
     /// <param name="translator">翻译器（分组名）。</param>
     /// <param name="current">当前值。</param>
     /// <returns>选项。</returns>
-    public static IReadOnlyList<NpOption> Locales(ITranslator translator, string current)
+    public static IReadOnlyList<NpOption> Locales(IStringLocalizer translator, string current)
     {
         ArgumentNullException.ThrowIfNull(translator);
         var options = new List<NpOption>();
@@ -260,8 +303,8 @@ public sealed class SiteSettingsService(
             options.Add(new NpOption(current, Culture(current)?.NativeName ?? current) { Lang = current });
         }
 
-        options.AddRange(SiteLanguages.Installed.Select(language => new NpOption(language.Code, language.Name, Group: translator["已安装"]) { Lang = language.Code }));
-        options.AddRange(SiteLanguages.Available.Select(language => new NpOption(language.Code, language.Name, Group: translator["可用"]) { Lang = language.Code }));
+        options.AddRange(SiteLanguages.Installed.Select(language => new NpOption(language.Code, language.Name, Group: translator["Plugins.InstalledStatus"].Value) { Lang = language.Code }));
+        options.AddRange(SiteLanguages.Available.Select(language => new NpOption(language.Code, language.Name, Group: translator["SiteSettings.Available"].Value) { Lang = language.Code }));
         return options;
     }
 
@@ -292,7 +335,7 @@ public sealed class SiteSettingsService(
 
         foreach (var (id, offset) in zones)
         {
-            options.Add(new NpOption(id, translator["{0}（UTC{1}，现在 {2}）", id, Offset(offset), (now + offset).ToString("HH:mm", CultureInfo.InvariantCulture)]));
+            options.Add(new NpOption(id, translator["SiteSettings.UTCNow", id, Offset(offset), (now + offset).ToString("HH:mm", CultureInfo.InvariantCulture)].Value));
         }
 
         return options;

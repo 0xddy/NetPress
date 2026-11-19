@@ -1,0 +1,167 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d2da02a55b3e1902e47da2ca69eae00f",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-4",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "minHeight": "100vh",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "4890ace9f6dc398279b32ac490a169f4",
+          "type": "core/columns",
+          "attrs": {
+            "align": "full"
+          },
+          "children": [
+            {
+              "id": "d44f5c6b97339b1b1df2fc814fec4ca8",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "ccd1c923a392ee029b669ae7a9a4b5b1",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "50",
+                    "paddingRight": "50",
+                    "paddingBottom": "50",
+                    "paddingLeft": "50",
+                    "layout": {
+                      "type": "default"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "0563ae59a508d9c18f69a768427f6c64",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Lewis Hine",
+                        "level": 2
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "f1ec9c336c9107bf2d29fa1254536840",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Lewis W. Hine studied sociology before moving to New York in 1901 to work at the Ethical Culture School, where he took up photography to enhance his teaching practices"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "0b25c40e76106ae6d3cea34e14ac70e2",
+                      "type": "core/group",
+                      "attrs": {
+                        "blockGap": "20",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "nowrap"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "22fb7e997d8ee7e1354b98d01383160c",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">Instagram</a>"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "0345a9aa69737d429716ccbfe8daea55",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">X</a>"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "fce05e03cd2397514ea0881f01b2ebf6",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "<a href=\"#\">TikTok</a>"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "835c65c49317860623741f116ee79b1f",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "511ab14e8c6fc08984098adffedc32dd",
+                  "type": "core/cover",
+                  "attrs": {
+                    "minHeight": "100vh",
+                    "layout": {
+                      "type": "default"
+                    },
+                    "src": "/_themes/twentytwentyfive/current/images/link-in-bio-background.webp",
+                    "alt": "Photo of a woman worker.",
+                    "dimRatio": 0,
+                    "customOverlayColor": "#6b6b6b"
+                  },
+                  "children": [
+                    {
+                      "id": "32457e7b03356f31292596fce770d4c1",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-link-in-bio-heading-paragraph-links-image",
+  "title": "Link in bio heading, paragraph, links and full-height image",
+  "description": "A link in bio landing page with a heading, paragraph, links and a full height image.",
+  "categories": [
+    "twentytwentyfive_page",
+    "banner",
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-link-in-bio-heading-paragraph-links-image.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "banner",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

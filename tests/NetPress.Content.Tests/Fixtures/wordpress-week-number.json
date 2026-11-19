@@ -1,0 +1,810 @@
+{
+  "source": "reference MariaDB built-in WEEK and DATE_SUB using WordPress _wp_mysql_week mode selection; no WordPress bootstrap or application table query",
+  "cases": [
+    {
+      "date": "0001-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 2,
+      "week": null
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 3,
+      "week": null
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 4,
+      "week": null
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 5,
+      "week": null
+    },
+    {
+      "date": "0001-01-01",
+      "weekStart": 6,
+      "week": null
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 3,
+      "week": 0
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 4,
+      "week": 0
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 5,
+      "week": 0
+    },
+    {
+      "date": "0001-01-07",
+      "weekStart": 6,
+      "week": 0
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "0004-01-01",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 1,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 2,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 3,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 4,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "1999-12-26",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 1,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "1999-12-31",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 1,
+      "week": 0
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2000-01-01",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 1,
+      "week": 0
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2000-01-02",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2000-01-03",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 0,
+      "week": 53
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 1,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2000-12-31",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2001-01-01",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 1,
+      "week": 53
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2020-12-31",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 1,
+      "week": 0
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2021-01-01",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 1,
+      "week": 0
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2021-01-03",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 3,
+      "week": 0
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2021-01-04",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 1,
+      "week": 52
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 2,
+      "week": 51
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 3,
+      "week": 51
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 4,
+      "week": 51
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2025-12-28",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 1,
+      "week": 53
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 2,
+      "week": 51
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 3,
+      "week": 51
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 4,
+      "week": 51
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2025-12-29",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 1,
+      "week": 53
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 4,
+      "week": 51
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2025-12-31",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 0,
+      "week": 0
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2026-01-01",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 1,
+      "week": 1
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 3,
+      "week": 0
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2026-01-04",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 0,
+      "week": 1
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 1,
+      "week": 2
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 2,
+      "week": 0
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 3,
+      "week": 0
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 4,
+      "week": 0
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "2026-01-05",
+      "weekStart": 6,
+      "week": 52
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 1,
+      "week": 53
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 2,
+      "week": 51
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 3,
+      "week": 51
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 4,
+      "week": 51
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2026-12-28",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 1,
+      "week": 53
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 5,
+      "week": 51
+    },
+    {
+      "date": "2026-12-31",
+      "weekStart": 6,
+      "week": 51
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 0,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 1,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 2,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 3,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 4,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 5,
+      "week": 52
+    },
+    {
+      "date": "9999-12-31",
+      "weekStart": 6,
+      "week": 51
+    }
+  ]
+}

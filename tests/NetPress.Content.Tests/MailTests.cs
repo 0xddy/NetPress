@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NetPress.Hooks;
 using NetPress.Jobs;
 using NetPress.Localization;
@@ -78,8 +80,12 @@ public sealed class MailTests
         var id = created.User!.Id;
 
         Assert.Null(await users.CreatePasswordResetTokenAsync(987654, Ct));
+        var superseded = (await users.CreatePasswordResetTokenAsync(id, Ct))!;
         var token = (await users.CreatePasswordResetTokenAsync(id, Ct))!;
         Assert.NotEmpty(token);
+        Assert.False(await users.VerifyPasswordResetTokenAsync(id, superseded, Ct));
+        Assert.True(await users.VerifyPasswordResetTokenAsync(id, token, Ct));
+        Assert.True((await users.ResetPasswordAsync(id, superseded, "New-Pass-2026", Ct)).Vetoed);
 
         var bad = await users.ResetPasswordAsync(id, "not-a-token", "New-Pass-2026", Ct);
         Assert.True(bad.Vetoed);
@@ -95,6 +101,22 @@ public sealed class MailTests
         Assert.True((await users.ResetPasswordAsync(id, token, "Third-Pass-2026", Ct)).Vetoed);
         var passwordChanged = Assert.Single(factory.Recorder.Events, static e => e.StartsWith("password-changed:", StringComparison.Ordinal));
         Assert.Equal("password-changed:lin:reset", passwordChanged);
+    }
+
+    [Fact]
+    public async Task 过期的找回密码令牌不能验证或消费()
+    {
+        await using var factory = new SiteFactory();
+        await using var site = await factory.CreateAsync([typeof(PostsPlugin)], cancellationToken: Ct);
+        await using var scope = site.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+        var user = await users.SaveAsync(new UserDraft { UserName = "expired", Email = "expired@example.com" }, "Old-Pass-2026", Ct);
+        Assert.False(user.Vetoed, string.Join("；", user.Messages));
+        var token = (await users.CreatePasswordResetTokenAsync(user.User!.Id, Ct))!;
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<DataProtectionTokenProviderOptions>>().Value;
+        options.TokenLifespan = TimeSpan.FromTicks(-1);
+        Assert.False(await users.VerifyPasswordResetTokenAsync(user.User.Id, token, Ct));
+        Assert.True((await users.ResetPasswordAsync(user.User.Id, token, "New-Pass-2026", Ct)).Vetoed);
     }
 
     [Fact]

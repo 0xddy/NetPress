@@ -1,0 +1,101 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "f0aff73c445452d5e581540bcd654b4b",
+      "type": "core/group",
+      "attrs": {
+        "align": "full",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "b940ff9e777dba9798536e9453c8649e",
+          "type": "core/group",
+          "attrs": {
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "888ba209ab4ee3c0cff669b73bba9f11",
+              "type": "core/group",
+              "attrs": {
+                "paddingTop": "30",
+                "paddingBottom": "30",
+                "align": "wide",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "nowrap",
+                  "justifyContent": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "38faee1088ed70ba19798404b573c183",
+                  "type": "core/site-title",
+                  "attrs": {
+                    "level": 0
+                  },
+                  "children": []
+                },
+                {
+                  "id": "3e022c04cc4e4c0cfa1bf8c7c4f74c8e",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "10",
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "nowrap",
+                      "justifyContent": "right"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "e16faacaad8a7a6093ce5e4cd5799d47",
+                      "type": "core/navigation",
+                      "attrs": {
+                        "overlayBackgroundColor": "base",
+                        "overlayTextColor": "contrast",
+                        "layout": {
+                          "type": "flex",
+                          "justifyContent": "right",
+                          "flexWrap": "wrap"
+                        }
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/header",
+  "title": "Header",
+  "description": "Site header with site title and navigation.",
+  "categories": [
+    "header"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/header"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/header.php",
+    "categories": [
+      "header"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

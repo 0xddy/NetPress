@@ -39,6 +39,9 @@ public sealed record Content
     /// <summary>字段值，按内容类型的字段定义校验过。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>作者自定义的公开键与文本值；同名值按顺序保留，与类型声明字段及内部元数据分开。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; init; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>挂着的术语：分类法 → 术语 ID（按关联顺序）。术语本身经 <c>ITermStore.ForContentAsync</c> 取。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
 
@@ -96,7 +99,7 @@ public sealed record Content
     public bool Equals(Content? other) =>
         other is not null
         && Id == other.Id && Uid == other.Uid && Type == other.Type && Status == other.Status && Slug == other.Slug && Title == other.Title
-        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentFields.EqualCustomFields(CustomFields, other.CustomFields) && ContentTerms.Equal(Terms, other.Terms)
         && FeaturedMediaId == other.FeaturedMediaId
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt && CreatedAt == other.CreatedAt && UpdatedAt == other.UpdatedAt && Version == other.Version;
@@ -116,6 +119,7 @@ public sealed record Content
         Excerpt = Excerpt,
         Body = Body,
         Fields = Fields,
+        CustomFields = CustomFields,
         Terms = Terms,
         FeaturedMediaId = FeaturedMediaId,
         AuthorId = AuthorId,
@@ -134,6 +138,9 @@ public sealed record Content
 /// <param name="Type">内容类型。</param>
 public sealed record ContentDraft(string Type)
 {
+    /// <summary>新建导入内容时可设置的稳定来源键，最多 64 个字符。编辑既有内容时保留原键。</summary>
+    public string? ImportKey { get; init; }
+
     /// <summary>已有内容的 ID；新内容为 <see langword="null"/>。</summary>
     public long? Id { get; init; }
 
@@ -158,8 +165,16 @@ public sealed record ContentDraft(string Type)
     /// <summary>字段值。保存时按内容类型的字段定义校验并归一化：未声明的字段拒绝、必填的不能缺、缺省的补默认值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>整体替换作者自定义文本字段；键不能为空、以「_」开头或占用类型声明字段，同名多个值保持顺序。
+    /// 最多256个键、1024个值；键最多255字符、每值最多65536字符，键和值合计最多1048576字符。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; init; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>挂的术语：分类法 → 术语 ID。保存时校验分类法挂在该类型上、术语属于该分类法；整体替换。</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<long>> Terms { get; init; } = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+
+    /// <summary>显式修改文章形式。standard 清除形式，缺省时按 Terms 保存。</summary>
+    public string? Format { get; init; }
+
 
     /// <summary>特色图的媒体 ID；保存时校验它是一条媒体。</summary>
     public long? FeaturedMediaId { get; init; }
@@ -169,6 +184,9 @@ public sealed record ContentDraft(string Type)
     /// 为 <see langword="false"/> 时原始 HTML 区块按块级白名单清洗，其它区块的富文本属性始终按行内白名单清洗。
     /// </summary>
     public bool AllowUnfilteredHtml { get; init; }
+
+    /// <summary>受信任的调用方在核对 CSS 权限后可以保留区块外观声明，不放行原始 HTML。</summary>
+    public bool AllowCustomCss { get; init; }
 
     /// <summary>作者用户 ID。</summary>
     public long? AuthorId { get; init; }
@@ -207,7 +225,7 @@ public sealed record ContentDraft(string Type)
         other is not null
         && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
-        && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml
+        && Format == other.Format && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template
         && Locale == other.Locale && PublishedAt == other.PublishedAt;
 
@@ -218,6 +236,9 @@ public sealed record ContentDraft(string Type)
 /// <summary>字段值字典的比较。</summary>
 public static class ContentFields
 {
+    internal static bool EqualCustomFields(IReadOnlyDictionary<string, IReadOnlyList<string>> left, IReadOnlyDictionary<string, IReadOnlyList<string>> right) =>
+        ReferenceEquals(left, right) || left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var values) && pair.Value.SequenceEqual(values, StringComparer.Ordinal));
+
     /// <summary>两组字段值是否相同：键相同，每个值的 JSON 文本相同。</summary>
     /// <param name="left">一组。</param>
     /// <param name="right">另一组。</param>

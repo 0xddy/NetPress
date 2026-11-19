@@ -2,17 +2,21 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Fluid;
+using Fluid.Values;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Assets;
+using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel.Shells;
+using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Menus;
 using NetPress.Rendering;
@@ -130,17 +134,46 @@ public sealed class FluidPageRenderer : IPageRenderer
 
     private async Task RenderCoreAsync(HttpContext http, IRequestContext request, int statusCode, CancellationToken cancellationToken)
     {
-        string template;
         string html;
+        var preview = http.Features.Get<ITemplatePreviewFeature>();
+        var editorCanvas = http.Features.Get<IContentEditorCanvasFeature>();
+        if (request is CustomRequest && preview is not null &&
+            !string.Equals(request.Route.Template, Path.GetFileNameWithoutExtension(preview.TemplatePath), StringComparison.Ordinal))
+        {
+            preview = null;
+        }
+        var cache = preview is null && editorCanvas is null && request is not CustomRequest && statusCode == StatusCodes.Status200OK
+            ? http.Features.Get<NetPress.Caching.IPageCacheFeature>() as PublicPageCacheRequest : null;
         try
         {
-            template = _theme.Resolver.Resolve(request, _hooks);
-            var context = await CreateContextAsync(http, request, cancellationToken);
-            using var writer = new StringWriter(CultureInfo.InvariantCulture);
-            await _theme.Renderer.RenderViewAsync(writer, template, context);
-            html = writer.ToString();
+            if (cache is not null && await cache.ReadAsync(http, request, _queue.Nonce, cancellationToken) is { } cached)
+            {
+                html = cached;
+            }
+            else
+            {
+                var policyId = http.RequestServices.GetService<ISiteOptions>() is { } options
+                    ? (await options.PrivacyAsync(cancellationToken)).PolicyPageId : null;
+                var privacyPolicy = request.Content is { Type: "page" } current && current.Id == policyId;
+                var (context, content) = await CreateContextAsync(http, request, preview?.UseExamples == true, policyId, privacyPolicy, cancellationToken);
+                using var writer = new StringWriter(CultureInfo.InvariantCulture);
+                var page = (PageContext)context.AmbientValues[PageContext.AmbientKey];
+                var pageAssets = page.Assets;
+                pageAssets.DeferOutput();
+                if (editorCanvas is { ContentOnly: true } && content is not null)
+                {
+                    await RenderEditorDocumentAsync(http, writer, page, content);
+                }
+                else
+                {
+                    var template = preview?.TemplatePath ?? _theme.Resolver.Resolve(request, _hooks, privacyPolicy);
+                    await _theme.RenderPageTemplateAsync(writer, template, context, cancellationToken);
+                }
+                html = pageAssets.CompleteOutput(MainContentLink.Bind(writer.ToString()));
+                cache?.Stage(http, request, _queue.Nonce, html);
+            }
         }
-        catch (Exception ex) when (ex is ParseException or InvalidOperationException or FileNotFoundException or FluidException)
+        catch (Exception ex) when (ex is ParseException or System.Text.Json.JsonException or InvalidOperationException or FileNotFoundException or FluidException)
         {
             _theme.LogTemplateError(request.Route.Path, ex);
             http.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -158,6 +191,33 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
 
         await http.Response.WriteAsync(html, Encoding.UTF8, cancellationToken);
+    }
+
+    private async Task RenderEditorDocumentAsync(HttpContext http, TextWriter writer, PageContext page, ContentView content)
+    {
+        var title = content.Model.Title;
+        var untitled = string.IsNullOrWhiteSpace(title);
+        if (untitled)
+            title = (http.RequestServices.GetService<IStringLocalizer>() ?? I18n.Source)["CodeEditor.AddTitle"].Value;
+        var escapedTitle = WebUtility.HtmlEncode(title);
+        var locale = WebUtility.HtmlEncode(_site.Current.Locale);
+        var body = await content.BodyAsync(page, editorDocument: true);
+        writer.Write($$"""
+            <!doctype html><html lang="{{locale}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>{{escapedTitle}}</title><link rel="stylesheet" href="{{EditorStylesPipeline.RoutePath}}">
+            <style nonce="{{page.Assets.Nonce}}">
+            body.npe-canvas { margin: 0; padding: 0; }
+            .np-editor-document { padding: 4rem var(--npe-root-padding, 24px) 2rem; }
+            .np-editor-document > h1 { margin: 0 auto 1.5rem; max-width: var(--np-layout-content, 720px); overflow-wrap: anywhere; }
+            .np-editor-document > h1[data-placeholder] { opacity: .5; }
+            </style>
+            """);
+        page.Assets.WriteHead(writer);
+        writer.Write($"""
+            </head><body class="npe-canvas singular"><main class="np-editor-document">
+            <h1{(untitled ? " data-placeholder" : "")}>{escapedTitle}</h1>
+            <div class="np-post-content is-layout-constrained">{body.Value}</div></main></body></html>
+            """);
     }
 
     /// <summary>端点自己渲染的页面的请求上下文：没有主查询，只有模板名与数据。</summary>
@@ -209,15 +269,11 @@ public sealed class FluidPageRenderer : IPageRenderer
     }
 
     /// <summary>「隐私」设置里选的页面已发布才给地址（页脚的「隐私政策」链接）。</summary>
-    private static async Task<string?> PrivacyPolicyUrlAsync(HttpContext http, CancellationToken cancellationToken)
+    private static async Task<string?> PrivacyPolicyUrlAsync(HttpContext http, long? policyId, CancellationToken cancellationToken)
     {
-        if (http.RequestServices.GetService<ISiteOptions>() is not { } options || http.RequestServices.GetService<IContentStore>() is not { } contents || http.RequestServices.GetService<IPermalinkRouter>() is not { } router)
-        {
-            return null;
-        }
-
-        var privacy = await options.PrivacyAsync(cancellationToken);
-        if (privacy.PolicyPageId is not { } id || await contents.GetAsync(id, cancellationToken) is not { } page || !page.IsPublished)
+        if (policyId is not { } id || http.RequestServices.GetService<IContentStore>() is not { } contents ||
+            http.RequestServices.GetService<IPermalinkRouter>() is not { } router ||
+            await contents.GetAsync(id, cancellationToken) is not { IsPublished: true, Type: "page" } page)
         {
             return null;
         }
@@ -225,16 +281,63 @@ public sealed class FluidPageRenderer : IPageRenderer
         return router.PermalinkFor(page);
     }
 
-    private async Task<TemplateContext> CreateContextAsync(HttpContext http, IRequestContext request, CancellationToken cancellationToken)
+    /// <summary>为各设备选最小的足尺寸派生文件，附件较小时回退到原件。</summary>
+    private static Html SiteIconLinks(IMediaLibrary library, MediaItem image)
+    {
+        string Url(int size)
+        {
+            foreach (var variant in image.Variants.Where(v => v.Value.Width >= size && v.Value.Height >= size)
+                .OrderBy(v => (long)v.Value.Width * v.Value.Height))
+            {
+                var candidate = library.UrlFor(image, variant.Key);
+                if (Blocks.InlineImage.IsSafeSource(candidate))
+                    return Html.Escape(candidate);
+            }
+            return Html.Escape(image.Url);
+        }
+        return new Html($"<link rel=\"icon\" href=\"{Url(32)}\" sizes=\"32x32\">\n" +
+            $"<link rel=\"icon\" href=\"{Url(192)}\" sizes=\"192x192\">\n" +
+            $"<link rel=\"apple-touch-icon\" href=\"{Url(180)}\">\n" +
+            $"<meta name=\"msapplication-TileImage\" content=\"{Url(270)}\">\n");
+    }
+
+    private async Task<(TemplateContext Context, ContentView? Content)> CreateContextAsync(HttpContext http, IRequestContext request, bool useTemplateExamples, long? policyId, bool privacyPolicy, CancellationToken cancellationToken)
     {
         var site = _site.Current;
+        if (http.Features.Get<NetPress.Sites.SiteInfo>() is { } identity)
+            site = site with { Name = identity.Name, Description = identity.Description, LogoId = identity.LogoId, IconId = identity.IconId };
         var baseUrl = _siteOptions.Value.UrlFromRequest && http.Request.Host.HasValue
             ? $"{http.Request.Scheme}://{http.Request.Host.Value}"
             : site.PrimaryUrl;
 
-        var siteView = new SiteView { Name = site.Name, Description = site.Description, Url = baseUrl, Locale = site.Locale, TimeZone = site.TimeZone, PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, cancellationToken) };
+        ImageView? logo = null;
+        ImageView? icon = null;
+        var iconLinks = Html.Empty;
+        if ((site.LogoId.HasValue || site.IconId.HasValue) && http.RequestServices.GetService<IMediaLibrary>() is { } media)
+        {
+            var ids = new[] { site.LogoId, site.IconId }.OfType<long>().Distinct().ToArray();
+            var images = await media.ForIdsAsync(ids, cancellationToken);
+            if (images.GetValueOrDefault(site.LogoId ?? 0) is { IsImage: true } logoImage && Blocks.InlineImage.IsSafeSource(logoImage.Url))
+                logo = _views.ImageViewOf(logoImage);
+            if (images.GetValueOrDefault(site.IconId ?? 0) is { IsImage: true } iconImage && Blocks.InlineImage.IsSafeSource(iconImage.Url))
+            {
+                icon = _views.ImageViewOf(iconImage);
+                iconLinks = SiteIconLinks(media, iconImage);
+            }
+        }
+        var siteView = new SiteView
+        {
+            Name = site.Name,
+            Description = site.Description,
+            Url = baseUrl,
+            Locale = site.Locale,
+            TimeZone = site.TimeZone,
+            Logo = logo,
+            Icon = icon,
+            PrivacyPolicyUrl = await PrivacyPolicyUrlAsync(http, policyId, cancellationToken),
+        };
         var route = request.Route;
-        var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request), request);
+        var bodyClass = _hooks.Apply(RenderHooks.BodyClass, BodyClass(request, privacyPolicy), request);
         var requestView = new RequestView
         {
             Url = route.Path + http.Request.QueryString.Value,
@@ -269,8 +372,11 @@ public sealed class FluidPageRenderer : IPageRenderer
 
         var menus = await ResolveMenusAsync(request, siteView.PrivacyPolicyUrl, cancellationToken);
         // 评论：关了评论也照样显示已有的评论（同 WordPress），只是不出表单
-        var comments = content is not null
-            ? await _views.CommentsAsync(request.Content!.Id, route.Path, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
+        var commentPath = request.Content is { } owner ? _router.PermalinkFor(owner) ?? route.Path : route.Path;
+        if (request.Content is { } commentOwner && http.RequestServices.GetService<ICommentPendingAccess>() is { } pendingAccess)
+            commentPath = pendingAccess.Preserve(commentPath, commentOwner.Id);
+        var comments = content is { Protected: false }
+            ? await _views.CommentsAsync(request.Content!.Id, commentPath, QueryInt(http, "cpage"), QueryLong(http, "replytocom"), cancellationToken)
             : CommentsView.Empty;
         var pagination = request.IsSingular || request.Is404 ? null : new PaginationView
         {
@@ -282,31 +388,36 @@ public sealed class FluidPageRenderer : IPageRenderer
             NextUrl = request.Contents.HasNext ? PageUrl(route, request.Contents.Page + 1) : null,
         };
 
-        Html? csrfField = null;
-        string? csrfToken = null;
-        if (http.RequestServices.GetService<IAntiforgery>() is { } antiforgery)
-        {
-            var tokens = antiforgery.GetAndStoreTokens(http);
-            csrfToken = tokens.RequestToken ?? "";
-            csrfField = new Html($"<input type=\"hidden\" name=\"{tokens.FormFieldName}\" value=\"{WebUtility.HtmlEncode(csrfToken)}\">");
-        }
+        // 普通浏览页不应因建模板上下文就写访客 cookie。表单、标签和变量首次使用时才取同一组令牌。
+        var antiforgery = http.RequestServices.GetService<IAntiforgery>();
+        var tokens = antiforgery is null ? null : new Lazy<AntiforgeryTokenSet>(() => antiforgery.GetAndStoreTokens(http));
+        var csrfField = tokens is null ? null : new Lazy<Html>(() => new Html(
+            $"<input type=\"hidden\" name=\"{tokens.Value.FormFieldName}\" value=\"{WebUtility.HtmlEncode(tokens.Value.RequestToken)}\">"));
 
         var title = _hooks.Apply(RenderHooks.Title, DocumentTitle(request, content, site.Name), request);
+        var metadata = new PageMetadata(title,
+            content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
+            baseUrl + route.Path, Html.Empty);
+        var renderedMetadata = await _hooks.TakeoverAsync(RenderHooks.Metadata, new PageMetadataArgs(request, metadata), cancellationToken);
+        if (renderedMetadata is { Handled: true, Value: { } replacement })
+            metadata = replacement;
 
         // 资源排队：插件按页面类型决定排哪些（相当于 wp_enqueue_scripts）；模板里还能 {% asset %}
         var pageAssets = new PageAssets(_assets, _queue);
         await _hooks.DoAsync(AssetHooks.Enqueue, new AssetEnqueueArgs(_queue, request), cancellationToken);
-        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, Html.Empty, request, cancellationToken);
+        var headHtml = await _hooks.ApplyAsync(RenderHooks.Head, new Html(iconLinks.Value + metadata.Extra.Value), request, cancellationToken);
         var footerHtml = await _hooks.ApplyAsync(RenderHooks.Footer, Html.Empty, request, cancellationToken);
         var page = new PageContext
         {
-            CsrfField = csrfField,
-            Title = title,
-            Description = content?.Excerpt is { Length: > 0 } excerpt ? excerpt : site.Description,
-            Canonical = baseUrl + route.Path,
+            UseTemplateExamples = useTemplateExamples,
+            DeferredCsrfField = csrfField,
+            Title = metadata.Title,
+            Description = metadata.Description,
+            Canonical = metadata.Canonical,
             TokensCss = _theme.TokensCss,
             Assets = pageAssets,
             StylesHref = _theme.StylesHash is { } hash ? ServiceCollectionExtensions.ThemeStylesPipeline.PathFor(hash) : null,
+            PreviewStylesCss = _theme.PreviewStylesCss,
             HeadHtml = headHtml,
             FooterHtml = footerHtml,
             Pagination = pagination,
@@ -333,39 +444,48 @@ public sealed class FluidPageRenderer : IPageRenderer
         context.SetValue("page", request.Data.ToDictionary(static kv => kv.Key, static kv => kv.Value, StringComparer.Ordinal));
 
         // 防伪令牌：表单放 {{ csrf_field }} 或 {% csrf %}，脚本用 {{ csrf_token }}（头名见 API 的 /account/csrf）
-        if (csrfField is not null)
+        if (csrfField is not null && tokens is not null)
         {
-            context.SetValue("csrf_token", csrfToken ?? "");
-            context.SetValue("csrf_field", csrfField);
+            context.SetValue("csrf_token", new FactoryValue(() => StringValue.Create(tokens.Value.RequestToken ?? "")));
+            context.SetValue("csrf_field", new FactoryValue(() => StringValue.Create(csrfField.Value.Value, encode: false)));
         }
 
         // 评论表单：评论模块启用时才有地址；「讨论」设置决定要不要登录、名字邮箱是否必填、回复的是哪条
         var commentsEnabled = http.RequestServices.GetService<ShellBuildContext>()?.Descriptor.Plugins.Any(static p => p.Id == "netpress.comments") == true;
-        context.SetValue("comment_form", new Dictionary<string, object?>(StringComparer.Ordinal)
+        var commentForm = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["enabled"] = commentsEnabled,
+            ["content_id"] = content?.Id,
             ["action"] = "/api/v1/comments/form",
-            ["open"] = content?.CommentsOpen == true,
+            ["open"] = content is { Protected: false, CommentsOpen: true },
             ["require_login"] = comments.RequireLogin,
             ["require_name_email"] = comments.RequireNameEmail,
-            ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(route.Path),
-            ["moderation"] = http.Request.Query.ContainsKey("unapproved"),
+            ["login_url"] = "/account/login?returnUrl=" + Uri.EscapeDataString(CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), "")),
             ["parent_id"] = comments.ReplyTo?.Id,
             ["reply_to"] = comments.ReplyTo?.AuthorName,
-            ["cancel_url"] = comments.CancelReplyUrl,
-        });
+            ["cancel_url"] = comments.CancelReplyUrl ?? CommentLinks.PageFor(commentPath, QueryInt(http, "cpage")),
+            ["return_url"] = CommentLinks.PageFor(commentPath, QueryInt(http, "cpage"), ""),
+        };
+        if (commentsEnabled && content?.CommentsOpen == true)
+        {
+            var discussion = _services.GetService<ISiteOptions>() is { } settings ? await settings.DiscussionAsync(cancellationToken) : new DiscussionSettings();
+            if (content.Protected == false && comments.Items.Any(static item => item.CanReply))
+                _services.GetService<CommentReplyAssets>()?.Enqueue();
+            await CommentFormIdentity.PopulateAsync(commentForm, http, discussion, cancellationToken);
+        }
+        context.SetValue("comment_form", commentForm);
         if (content is not null)
         {
             context.SetValue("content", content);
         }
 
         context.AmbientValues[PageContext.AmbientKey] = page;
-        return context;
+        return (context, content);
     }
 
-    /// <summary>查询串里的页码之类的正整数；没给或不合法为 1。</summary>
+    /// <summary>查询串里的评论页码；没给或不合法为 0，交给讨论默认页设置。</summary>
     private static int QueryInt(HttpContext http, string key) =>
-        int.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 1;
+        int.TryParse(http.Request.Query[key].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : 0;
 
     /// <summary>查询串里的 ID；没给或不合法为 <see langword="null"/>。</summary>
     private static long? QueryLong(HttpContext http, string key) =>
@@ -610,7 +730,7 @@ public sealed class FluidPageRenderer : IPageRenderer
         }
     }
 
-    private static string BodyClass(IRequestContext request)
+    private static string BodyClass(IRequestContext request, bool privacyPolicy)
     {
         var classes = new List<string>(4);
         if (request.Is404)
@@ -621,6 +741,8 @@ public sealed class FluidPageRenderer : IPageRenderer
         {
             classes.Add("singular");
             classes.Add("singular-" + content.Type);
+            if (privacyPolicy)
+                classes.Add("privacy-policy");
             if (request.IsAttachment)
             {
                 classes.Add("attachment");
@@ -666,14 +788,5 @@ public sealed class FluidPageRenderer : IPageRenderer
         return string.Join(' ', classes);
     }
 
-    private string PageUrl(RouteValues route, int page) => route.Kind switch
-    {
-        RouteKind.Archive when route.PostsPage && route.Slug is { } postsSlug => page <= 1 ? "/" + postsSlug : string.Create(CultureInfo.InvariantCulture, $"/{postsSlug}/page/{page}"),   // 「阅读」设置的文章页
-        RouteKind.Archive when route.Type is { } type => _router.ArchiveFor(type, page) ?? "/",
-        RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => _router.TermArchiveFor(taxonomy, term, page) ?? "/",
-        RouteKind.AuthorArchive when route.Author is { } author => _router.AuthorArchiveFor(author, page),
-        RouteKind.DateArchive when route.Year is { } year => _router.DateArchiveFor(new DateArchive(year, route.Month, route.Day), page),
-        RouteKind.Search => string.Create(CultureInfo.InvariantCulture, $"/search{(page > 1 ? $"/page/{page}" : "")}?q={Uri.EscapeDataString(route.Search ?? "")}"),
-        _ => _router.FrontPage(page),
-    };
+    private string PageUrl(RouteValues route, int page) => _router.PageFor(route, page);
 }

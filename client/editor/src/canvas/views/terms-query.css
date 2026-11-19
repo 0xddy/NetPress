@@ -1,0 +1,20 @@
+.npe-term-leaf {
+  min-height: 1em;
+}
+
+.npe-term-leaf > p,
+.npe-term-leaf > h1,
+.npe-term-leaf > h2,
+.npe-term-leaf > h3,
+.npe-term-leaf > h4,
+.npe-term-leaf > h5,
+.npe-term-leaf > h6 {
+  margin: 0;
+}
+
+.npe-terms-query-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

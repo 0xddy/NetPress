@@ -1,0 +1,96 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "bb69c9bc935919d23a2fd2770ad37e88",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "a8378a800e0c1b31ff673019af93b9cf",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "cf5c76236402e1ab5ad2f7f0c1b6f39a",
+              "type": "core/image",
+              "attrs": {
+                "src": "/_themes/twentytwentyfive/current/images/coming-soon-bg-image.webp",
+                "alt": "Photo of a field full of flowers, a blue sky and a tree.",
+                "align": "wide",
+                "size": "full",
+                "linkDestination": "none"
+              },
+              "children": []
+            },
+            {
+              "id": "8b2713cba009066ea28eca21b6c2b4fb",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "91490f1ec3c34ee872ab82545110257a",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "Stories",
+                    "level": 2,
+                    "align": "left",
+                    "fontStyle": "normal",
+                    "fontWeight": "700",
+                    "letterSpacing": "-0.02em",
+                    "lineHeight": "1",
+                    "customCss": "&{font-size:clamp(1rem, 380px, 24vw);}"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-cover-big-heading",
+  "title": "Cover with big heading",
+  "description": "A full-width cover section with a large background image and an oversized heading.",
+  "categories": [
+    "banner",
+    "about",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-cover-big-heading.php",
+    "categories": [
+      "banner",
+      "about",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

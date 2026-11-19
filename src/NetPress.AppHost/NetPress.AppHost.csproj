@@ -7,7 +7,7 @@
     <RootNamespace>NetPress.AppHost</RootNamespace>
     <IsAspireHost>true</IsAspireHost>
     <UserSecretsId>netpress-apphost</UserSecretsId>
-    <Description>NetPress 本地编排（仅开发用）：PostgreSQL、Redis、Mailpit 与仪表盘。</Description>
+    <Description>NetPress 本地编排（仅开发用）：PostgreSQL、外部 MySQL 或 SQLite，Redis、Mailpit 与仪表盘。</Description>
     <!-- 不依赖 Aspire CLI bundle：DCP 与仪表盘走 NuGet 包，dotnet run 即可 -->
     <AspireUseCliBundle>false</AspireUseCliBundle>
     <NoWarn>$(NoWarn);ASPIRE010</NoWarn>

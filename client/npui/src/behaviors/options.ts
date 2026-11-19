@@ -4,7 +4,10 @@
 // - [data-np-canonical="<地址>"]：页面载入后用 history.replaceState 把地址栏换成它（wp_admin_canonical_url：去掉 settings-updated 这类只用一次的参数，
 //   刷新时不再出「设置已保存。」），保留 # 后面的部分。
 
+import { __ } from "@netpress/i18n";
+
 let installed = false;
+const previewRequests = new WeakMap<HTMLFieldSetElement, AbortController>();
 
 /** 管理栏站点名最多显示几个字（同 WordPress）。 */
 export const TITLE_MAX = 40;
@@ -14,9 +17,17 @@ export function init(): void {
   if (!installed) {
     installed = true;
     document.addEventListener("input", onInput);
+    document.addEventListener("input", onFormatEdit);
+    document.addEventListener("change", onFormatChoice);
+    document.addEventListener("change", onReadingHomeChange);
   }
 
-  const canonical = document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
+  for (const group of document.querySelectorAll("fieldset[data-np-reading-home]")) {
+    syncReadingHome(group);
+  }
+
+  const canonical =
+    document.querySelector<HTMLElement>("[data-np-canonical]")?.dataset["npCanonical"];
   if (canonical !== undefined && canonical.length > 0) {
     const target = canonical + window.location.hash;
     if (window.location.pathname + window.location.search + window.location.hash !== target) {
@@ -35,6 +46,23 @@ export function barTitle(value: string, home: string): string {
   return title;
 }
 
+function onReadingHomeChange(event: Event): void {
+  const choice = event.target;
+  if (choice instanceof HTMLInputElement && choice.name === "frontPage" && choice.checked) {
+    const group = choice.closest("fieldset[data-np-reading-home]");
+    if (group) {
+      syncReadingHome(group);
+    }
+  }
+}
+
+function syncReadingHome(group: Element): void {
+  const pageMode = group.querySelector('input[name="frontPage"][value="page"]:checked') !== null;
+  for (const select of group.querySelectorAll("select")) {
+    select.disabled = !pageMode;
+  }
+}
+
 function onInput(event: Event): void {
   const field = event.target;
   if (!(field instanceof HTMLInputElement) || !field.hasAttribute("data-np-site-title")) {
@@ -44,5 +72,78 @@ function onInput(event: Event): void {
   const label = document.querySelector(".np-ab__site");
   if (label !== null) {
     label.textContent = barTitle(field.value, field.dataset["npSiteTitle"] ?? "");
+  }
+  const iconTitle = document.querySelector("[data-np-site-icon-title]");
+  if (iconTitle !== null) iconTitle.textContent = field.value;
+}
+
+function onFormatEdit(event: Event): void {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.hasAttribute("data-np-custom-format")) {
+    return;
+  }
+
+  const group = input.closest<HTMLFieldSetElement>("fieldset[data-np-format-preview]");
+  const custom = group?.querySelector<HTMLInputElement>('input[type="radio"][value="custom"]');
+  if (group && custom) {
+    custom.checked = true;
+    void previewCustom(group, input.value);
+  }
+}
+
+function onFormatChoice(event: Event): void {
+  const choice = event.target;
+  if (!(choice instanceof HTMLInputElement) || choice.type !== "radio" || !choice.checked) {
+    return;
+  }
+
+  const group = choice.closest<HTMLFieldSetElement>("fieldset[data-np-format-preview]");
+  const input = group?.querySelector<HTMLInputElement>("input[data-np-custom-format]");
+  if (!group || !input) {
+    return;
+  }
+  if (choice.value === "custom") {
+    void previewCustom(group, input.value);
+    return;
+  }
+
+  previewRequests.get(group)?.abort();
+  input.value = choice.value;
+  const output = group.querySelector("[data-np-format-output]");
+  if (output) {
+    output.textContent =
+      choice.closest("label")?.querySelector(".np-check__text")?.textContent ?? "";
+  }
+}
+
+/** 使用站点的时区和语言在服务端预览，只更新本组最近一次请求的结果。 */
+async function previewCustom(group: HTMLFieldSetElement, format: string): Promise<void> {
+  const endpoint = group.dataset["npFormatPreview"];
+  const output = group.querySelector("[data-np-format-output]");
+  if (!endpoint || !output) {
+    return;
+  }
+
+  previewRequests.get(group)?.abort();
+  const request = new AbortController();
+  previewRequests.set(group, request);
+  const url = new URL(endpoint, location.href);
+  url.searchParams.set("format", format);
+  let preview = __("Options.PreviewIsCurrentlyUnavailable");
+  try {
+    const response = await fetch(url, {
+      signal: request.signal,
+      headers: { Accept: "text/plain" },
+    });
+    if (response.ok) {
+      preview = await response.text();
+    } else if (response.status === 400) {
+      preview = __("Options.InvalidFormat");
+    }
+  } catch {
+    // 网络错误沿用上面的提示；被后续操作取消的请求无需更新界面。
+  }
+  if (!request.signal.aborted) {
+    output.textContent = preview;
   }
 }

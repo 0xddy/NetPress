@@ -1,0 +1,26 @@
+.npe-math {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.npe-math-popover .npe-c-popover__content {
+  box-sizing: border-box;
+  width: min(308px, calc(100vw - 16px));
+  padding: 4px;
+}
+
+.npe-math-popover textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+  font: inherit;
+}
+
+.npe-math__error {
+  padding: 4px;
+  color: var(--npa-wp-danger);
+  background: color-mix(in srgb, var(--npa-wp-danger) 10%, var(--npa-wp-surface));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

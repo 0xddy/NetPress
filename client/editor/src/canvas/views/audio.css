@@ -1,0 +1,83 @@
+/* 与 WP 视频替换弹层相同：三个操作，分隔线，再显示当前媒体地址。 */
+.npe-audio-replace .npe-c-popover__content {
+  padding: 0;
+}
+
+.npe-audio-replace__actions {
+  padding: 8px;
+}
+
+.npe-audio-replace__actions > .npe-c-button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.npe-audio-replace__current {
+  padding: 16px;
+  border-top: 1px solid var(--npa-text-1);
+  font-size: var(--npa-fs-sm);
+}
+
+.npe-audio-replace__current p {
+  margin: 0 0 8px;
+}
+
+.npe-audio-replace__url,
+.npe-audio-replace__current form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.npe-audio-replace__url > a,
+.npe-audio-replace__url > span,
+.npe-audio-replace__current input {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.npe-audio__body {
+  position: relative;
+}
+.npe-audio__body audio {
+  display: block;
+  width: 100%;
+}
+.npe-audio[data-caption-empty="true"]:not(.npe-audio-caption-open) .npe-caption {
+  display: none;
+}
+.npe-audio[data-state="empty"] .npe-caption,
+.npe-audio[data-state="missing"] .npe-caption {
+  display: none;
+}
+.npe-audio-settings {
+  display: grid;
+  gap: 16px;
+}
+.npe-audio-url {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.npe-audio-url input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--npa-border);
+}
+.npe-audio-url [role="alert"] {
+  width: 100%;
+  color: var(--npa-wp-danger);
+}
+.npe-audio-replace__current form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.npe-audio-replace__current input {
+  padding: 8px;
+  border: 1px solid var(--npa-border);
+}

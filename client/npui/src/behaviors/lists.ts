@@ -8,6 +8,8 @@
 // - [data-np-bulk-mirror="<上面那个批量下拉的 id>"]：表格底下的批量下拉没有 name，改了就同步到上面那个（真正提交的）。
 // - [data-np-page-template]：分页里的当前页框，回车跳到那一页（模板里的占位页码换成输入值，超出范围就夹到首 / 尾页）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { scrollToTop } from "./slide";
 import { addNotice } from "./notice";
 import { closestFrom } from "./util";
@@ -72,7 +74,12 @@ function onCheckClick(event: MouseEvent): void {
   }
 
   const formId = box.form.id;
-  if (event.shiftKey && lastClicked !== null && lastClicked.form?.id === formId && lastClicked.isConnected) {
+  if (
+    event.shiftKey &&
+    lastClicked !== null &&
+    lastClicked.form?.id === formId &&
+    lastClicked.isConnected
+  ) {
     const checks = boxesOf(formId).filter((b) => !b.disabled && isVisible(b));
     const first = checks.indexOf(lastClicked);
     const last = checks.indexOf(box);
@@ -112,7 +119,10 @@ function onKeyDown(event: KeyboardEvent): void {
 
   event.preventDefault();
   const max = Number(event.target.dataset["npPageMax"] ?? "1");
-  const wanted = Math.min(Math.max(1, Math.trunc(Number(event.target.value)) || 1), Math.max(1, max));
+  const wanted = Math.min(
+    Math.max(1, Math.trunc(Number(event.target.value)) || 1),
+    Math.max(1, max),
+  );
   window.location.assign(template.replace(PAGE_PLACEHOLDER, String(wanted)));
 }
 
@@ -132,7 +142,11 @@ function onChange(event: Event): void {
     return;
   }
 
-  if (target.hasAttribute("data-np-autosubmit") || target.hasAttribute("data-np-pager-size") || closestFrom(target, "[data-np-seg]") !== null) {
+  if (
+    target.hasAttribute("data-np-autosubmit") ||
+    target.hasAttribute("data-np-pager-size") ||
+    closestFrom(target, "[data-np-seg]") !== null
+  ) {
     target.form?.requestSubmit();
     return;
   }
@@ -173,8 +187,16 @@ function bulkNotice(id: string, text: string): void {
 }
 
 function onClick(event: MouseEvent): void {
-  const control = closestFrom(event.target, "[data-np-confirm], [data-np-bulk-apply]");
+  const control = closestFrom(
+    event.target,
+    "[data-np-confirm], [data-np-bulk-apply], button[data-np-row-toggle]",
+  );
   if (control === null) {
+    return;
+  }
+
+  if (control.hasAttribute("data-np-row-toggle")) {
+    control.setAttribute("aria-expanded", String(control.getAttribute("aria-expanded") !== "true"));
     return;
   }
 
@@ -182,27 +204,40 @@ function onClick(event: MouseEvent): void {
     const form = (control as HTMLButtonElement).form;
     // data-np-bulk-apply="<下拉 id>"：不是批量操作下拉的那种（用户列表的「将角色变更为…」+「更改」，WordPress 也一样拦）
     const own = document.getElementById(control.dataset["npBulkApply"] ?? "");
-    const select = own instanceof HTMLSelectElement
-      ? own
-      : form?.querySelector<HTMLSelectElement>("select[name='action']") ?? document.querySelector<HTMLSelectElement>(`select[name='action'][form='${form?.id ?? ""}']`);
+    const select =
+      own instanceof HTMLSelectElement
+        ? own
+        : (form?.querySelector<HTMLSelectElement>("select[name='action']") ??
+          document.querySelector<HTMLSelectElement>(
+            `select[name='action'][form='${form?.id ?? ""}']`,
+          ));
     const checked = form === null ? 0 : boxesOf(form.id).filter((box) => box.checked).length;
     // 照 WordPress common.js：拦下提交，滚回顶部，标题下面出一条可关闭的错误提示（同一种只留一条）
     if (select !== null && select.value.length === 0) {
       event.preventDefault();
       event.stopPropagation();
-      bulkNotice("np-no-bulk-action-selected", "请选择要执行的批量操作。");
+      bulkNotice("np-no-bulk-action-selected", __("Lists.SelectABulkActionToPerform"));
       return;
     }
 
     if (checked === 0) {
       event.preventDefault();
       event.stopPropagation();
-      bulkNotice("np-no-items-selected", "请为此操作选择至少一个项目。");
+      bulkNotice("np-no-items-selected", __("Lists.PleaseSelectAtLeastOneItemForThisAction"));
       return;
     }
 
     const danger = select?.selectedOptions[0]?.dataset["npDanger"];
-    if (danger !== undefined && !window.confirm(`${select?.selectedOptions[0]?.textContent?.trim() ?? ""}：${danger}`)) {
+    if (
+      danger !== undefined &&
+      !window.confirm(
+        sprintf(
+          __("Announce.Label"),
+          select?.selectedOptions[0]?.textContent?.trim() ?? "",
+          danger,
+        ),
+      )
+    ) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -219,7 +254,11 @@ function onClick(event: MouseEvent): void {
 
 /** 某个表单（用 form 属性挂上来的）里的全部 ids 复选框。 */
 function boxesOf(formId: string): HTMLInputElement[] {
-  return [...document.querySelectorAll<HTMLInputElement>(`input[type='checkbox'][name='ids'][form='${formId}']`)];
+  return [
+    ...document.querySelectorAll<HTMLInputElement>(
+      `input[type='checkbox'][name='ids'][form='${formId}']`,
+    ),
+  ];
 }
 
 function syncOne(formId: string): void {

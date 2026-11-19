@@ -29,6 +29,9 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 207, Level = LogLevel.Error, Message = "Shell {Version} 的后台服务 {Service} {Action}失败")]
     public static partial void HostedServiceFailed(ILogger logger, string action, string service, long version, Exception exception);
 
+    [LoggerMessage(EventId = 212, Level = LogLevel.Error, Message = "Shell {Version} 的后台服务 {Service}（插件 {PluginId}）执行失败，服务已停止")]
+    public static partial void HostedServiceFaulted(ILogger logger, string service, long version, string pluginId, Exception exception);
+
     [LoggerMessage(EventId = 208, Level = LogLevel.Warning, Message = "Shell {Version} 的后台服务 {Service} 停止超时")]
     public static partial void HostedServiceStopTimedOut(ILogger logger, string service, long version);
 
@@ -44,7 +47,7 @@ internal static partial class ShellLog
     [LoggerMessage(EventId = 220, Level = LogLevel.Warning, Message = "读不到站点描述（站点尚未安装？）：{Message}")]
     public static partial void DescriptorUnavailable(ILogger logger, string message);
 
-    [LoggerMessage(EventId = 221, Level = LogLevel.Information, Message = "没有站点描述，用默认描述（全部内置模块 + 默认主题）启动")]
+    [LoggerMessage(EventId = 221, Level = LogLevel.Information, Message = "没有站点描述，用默认描述启动")]
     public static partial void UsingDefaultDescriptor(ILogger logger);
 
     [LoggerMessage(EventId = 222, Level = LogLevel.Information, Message = "站点描述从 {Current} 变为 {Latest}，重建 Shell")]

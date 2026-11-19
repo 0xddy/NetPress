@@ -1,0 +1,45 @@
+@import "../../../../../src/NetPress.Blocks/Core/file.css";
+
+.npe-file__labels > a:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.6;
+}
+
+.npe-file__labels > a[hidden] {
+  display: none;
+}
+
+.npe-file__chrome:empty {
+  display: none;
+}
+
+.npe-file .wp-block-file__button {
+  background: var(--npa-wp-gray-900, var(--npa-text-1));
+  color: var(--npa-wp-surface);
+}
+
+.npe-file__preview-frame {
+  position: relative;
+  margin-bottom: 1em;
+}
+
+.npe-file__preview-frame > .wp-block-file__embed {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin-bottom: 0;
+}
+
+.npe-file__preview-mask {
+  position: absolute;
+  inset: 0;
+}
+
+.npe-file__resize,
+.npe-file[data-npe-file-editable]:is(.npe-selected, .ProseMirror-selectednode) .npe-file__preview-mask {
+  display: none;
+}
+
+.npe-file[data-npe-file-editable]:is(.npe-selected, .ProseMirror-selectednode) .npe-file__resize {
+  display: block;
+}

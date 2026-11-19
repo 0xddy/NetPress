@@ -17,11 +17,13 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
     /// <summary>按内容类型的字段定义校验并归一化。</summary>
     /// <param name="type">内容类型定义。</param>
     /// <param name="submitted">提交的字段值。</param>
+    /// <param name="stored">已保存的字段值，用于保留目前未登记的字段。</param>
     /// <returns>结果。</returns>
-    public FieldValidationResult Validate(ContentTypeDefinition type, IReadOnlyDictionary<string, JsonElement> submitted)
+    public FieldValidationResult Validate(ContentTypeDefinition type, IReadOnlyDictionary<string, JsonElement> submitted,
+        IReadOnlyDictionary<string, JsonElement>? stored = null)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return Validate($"内容类型 {type.Name}", type.Name, type.Fields, submitted);
+        return Validate($"内容类型 {type.Name}", type.Name, type.Fields, submitted, stored);
     }
 
     /// <summary>按一组字段定义校验并归一化（内容类型、分类法的术语都用它）。</summary>
@@ -29,8 +31,10 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
     /// <param name="ownerName">归属名，给字段类型的上下文。</param>
     /// <param name="definitions">字段定义。</param>
     /// <param name="submitted">提交的字段值。</param>
+    /// <param name="stored">已保存的字段值，用于保留目前未登记的字段。</param>
     /// <returns>结果。</returns>
-    public FieldValidationResult Validate(string ownerLabel, string ownerName, IReadOnlyList<FieldDefinition> definitions, IReadOnlyDictionary<string, JsonElement> submitted)
+    public FieldValidationResult Validate(string ownerLabel, string ownerName, IReadOnlyList<FieldDefinition> definitions,
+        IReadOnlyDictionary<string, JsonElement> submitted, IReadOnlyDictionary<string, JsonElement>? stored = null)
     {
         ArgumentNullException.ThrowIfNull(ownerLabel);
         ArgumentNullException.ThrowIfNull(ownerName);
@@ -39,9 +43,19 @@ public sealed class FieldValidator(IFieldTypeRegistry fieldTypes, IRichTextSanit
         var errors = new List<string>();
         var normalized = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-        foreach (var name in submitted.Keys)
+        // 插件停用时保留上次已保存的字段，允许普通内容继续编辑；未知字段仍不可新增或修改。
+        if (stored is not null)
         {
-            if (!definitions.Any(d => d.Name == name))
+            foreach (var (name, value) in stored)
+            {
+                if (!definitions.Any(definition => definition.Name == name))
+                    normalized.Add(name, value);
+            }
+        }
+
+        foreach (var (name, value) in submitted)
+        {
+            if (!definitions.Any(d => d.Name == name) && (!normalized.TryGetValue(name, out var previous) || !JsonElement.DeepEquals(previous, value)))
             {
                 errors.Add($"{ownerLabel} 没有声明字段「{name}」");
             }

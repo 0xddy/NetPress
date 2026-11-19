@@ -1,13 +1,23 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
+using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Localization;
 using NetPress.Media;
+using NetPress.Rendering;
 using NetPress.Routing;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Themes;
 using NetPress.Users;
 
 namespace NetPress.Blocks;
@@ -21,12 +31,53 @@ namespace NetPress.Blocks;
 /// <param name="Author">作者用户 ID。</param>
 /// <param name="Search">搜索词。</param>
 /// <param name="OrderBy">排序：<c>date</c>、<c>title</c>、<c>modified</c>、<c>menu_order</c>。</param>
-/// <param name="Order">方向：<c>desc</c>、<c>asc</c>（只对发布时间有效）。</param>
-/// <param name="Sticky">置顶：空（照常）、<c>exclude</c>（不要置顶）、<c>only</c>（只要置顶）。</param>
+/// <param name="Order">方向：<c>desc</c>、<c>asc</c>（对发布时间、标题有效）。</param>
+/// <param name="Sticky">置顶：空（优先显示）、<c>ignore</c>（不优先）、<c>exclude</c>（不要置顶）、<c>only</c>（只要置顶）。</param>
 /// <param name="Inherit">沿用当前页面的主查询（归档、搜索模板里用）。</param>
 /// <param name="ExcludeCurrent">不列当前内容。</param>
 /// <param name="TagName">外层标签：<c>div</c>、<c>section</c>、<c>main</c>、<c>aside</c>。</param>
-public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, string? Taxonomy, string? Terms, long? Author, string? Search, string? OrderBy, string? Order, string? Sticky, bool? Inherit, bool? ExcludeCurrent, string? TagName);
+public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, string? Taxonomy, string? Terms, long? Author, string? Search, string? OrderBy, string? Order, string? Sticky, bool? Inherit, bool? ExcludeCurrent, string? TagName)
+{
+    /// <summary>按分类法包含或排除术语；不同条件之间全部满足，与旧的单分类法条件叠加。</summary>
+    public IReadOnlyList<QueryTermFilter>? TermFilters { get; set; }
+
+    /// <summary>独立查询最多显示几页；零或未设置表示不限。</summary>
+    public int? Pages { get; set; }
+
+    /// <summary>多个作者；旧的 author 单值设置优先。</summary>
+    public IReadOnlyList<long>? Authors { get; set; }
+
+    /// <summary>原生父内容筛选，零表示无父内容；仅对层级类型生效。</summary>
+    public IReadOnlyList<long>? Parents { get; set; }
+
+    /// <summary>排除指定内容；负数表示导入中尚未解析的排除引用。</summary>
+    public IReadOnlyList<long>? Exclude { get; set; }
+
+    /// <summary>文章形式，包含 standard 时也匹配无形式关联的文章。</summary>
+    public IReadOnlyList<string>? Formats { get; set; }
+
+    /// <summary>原生配置原文，用于区分原生空每页设置与旧本站默认值。</summary>
+    public JsonElement? Query { get; set; }
+}
+
+/// <summary>循环查询中的一条分类法条件，同一条件内命中任一术语即匹配。</summary>
+public sealed record QueryTermFilter
+{
+    /// <summary>分类法名称。</summary>
+    public string? Taxonomy { get; set; }
+
+    /// <summary>术语 ID。</summary>
+    public IReadOnlyList<long>? Ids { get; set; }
+
+    /// <summary>术语别名；旧查询转为多条件时保留，不依赖异步加载名字。</summary>
+    public IReadOnlyList<string>? Slugs { get; set; }
+
+    /// <summary>排除命中的术语。</summary>
+    public bool Exclude { get; set; }
+
+    /// <summary>分层分类法默认包含后代术语。</summary>
+    public bool IncludeChildren { get; set; } = true;
+}
 
 /// <summary>
 /// 查询循环（<c>core/query</c>）：按属性组好 <see cref="ContentQuery"/>（只取已发布的），作为上下文 <see cref="BlockContextKeys.Query"/> 交给子区块
@@ -34,8 +85,9 @@ public sealed record QueryAttrs(string? PostType, int? PerPage, int? Offset, str
 /// </summary>
 public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 {
-    /// <summary>上下文里放「沿用主查询」结果的键（<see cref="ContentPage"/>）。</summary>
+    /// <summary>本循环已执行的查询结果，文章模板、分页和无结果区块共用。</summary>
     internal const string InheritedKey = "netpress.queryResult";
+    internal const string AuthoredTypeKey = "netpress.queryAuthoredType";
 
     private static readonly string[] Tags = ["div", "section", "main", "aside"];
 
@@ -44,26 +96,135 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var attrs = context.TypedAttrs ?? new QueryAttrs(null, null, null, null, null, null, null, null, null, null, null, null, null);
-        var extra = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.Route.Kind != RouteKind.NotFound && !request.IsSingular)
+        var extra = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
+            [AuthoredTypeKey] = string.IsNullOrWhiteSpace(attrs.PostType) ? "post" : attrs.PostType.Trim(),
+        };
+        QueryPaginationState pagination;
+        var inheritedQuery = false;
+        var instance = QueryPaginationState.InstanceKey(context.Inner);
+        var wordpress = QueryPaginationState.WordPressKey(context.Block);
+        var parameter = wordpress ?? instance;
+        if (attrs.Inherit == true && context.Services.GetService<IRequestContext>() is { } request && request.IsResolved)
+        {
+            inheritedQuery = true;
             extra[InheritedKey] = request.Contents;
             extra[BlockContextKeys.Query] = ContentQuery.FromRoute(request.Route);
+            pagination = QueryPaginationState.Inherited(context, request);
         }
         else
         {
-            extra[BlockContextKeys.Query] = Build(attrs);
-            if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
+            if (attrs.Inherit == true && context.Options.Preview && context.Context.GetValueOrDefault("templateSlug") is string template)
             {
-                extra[PostTemplateBlock.ExcludeKey] = current;
+                attrs = await TemplatePreviewAttrsAsync(context.Inner, attrs, template).ConfigureAwait(false);
+            }
+            else if (attrs.PerPage is null && attrs.Query is { ValueKind: JsonValueKind.Object } native &&
+                native.TryGetProperty("perPage", out var perPage) && perPage.ValueKind == JsonValueKind.Null &&
+                context.Services.GetService<ISiteOptions>() is { } options)
+            {
+                attrs = attrs with { PerPage = (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage };
+            }
+            var query = Build(attrs);
+            if (context.Services.GetService<IContentTypeRegistry>()?.Find(query.Types[0]) is { } contentType
+                && context.Services.GetService<ITaxonomyRegistry>() is { } taxonomies)
+            {
+                var names = taxonomies.ForContentType(contentType).Select(static taxonomy => taxonomy.Name).ToHashSet(StringComparer.Ordinal);
+                var accepted = query.TermFilters.Where(filter => attrs.Query.HasValue ? taxonomies.Find(filter.Taxonomy) is not null : names.Contains(filter.Taxonomy)).ToArray();
+                query = query with { TermFilters = accepted, Ids = attrs.Query.HasValue && accepted.Length != query.TermFilters.Count ? [-1] : query.Ids };
+                if (!contentType.Supports.HasFlag(ContentFeature.Hierarchy))
+                    query = query with { ParentIds = [] };
             }
 
-            extra[PostTemplateBlock.OffsetKey] = Math.Clamp(attrs.Offset ?? 0, 0, 100);
+            if (attrs.ExcludeCurrent == true && PostData.ContentId(context.Context) is { } current)
+            {
+                query = query with { ExcludeIds = [.. query.ExcludeIds, current] };
+            }
+
+            query = query with { Page = QueryPaginationState.RequestedPage(context, parameter, instance), Offset = Math.Max(attrs.Offset ?? 0, 0) };
+            var result = context.Services.GetService<IContentStore>() is { } store
+                ? await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)
+                : ContentPage.Empty;
+            if (wordpress is not null)
+            {
+                // WP_Query 只在有结果时计算 found_posts，且其计数不扣固定偏移量。
+                result = result with { Total = result.Items.Count == 0 ? 0 : (int)Math.Min(int.MaxValue, (long)result.Total + query.Offset) };
+            }
+            else if (attrs.Pages is > 0)
+            {
+                result = result with
+                {
+                    Total = (int)Math.Min(result.Total, (long)attrs.Pages.Value * result.PageSize),
+                    Items = query.Page > attrs.Pages.Value ? [] : result.Items,
+                };
+            }
+
+            extra[BlockContextKeys.Query] = query;
+            extra[InheritedKey] = result;
+            pagination = QueryPaginationState.Independent(context, result, parameter, instance, wordpress is null ? 0 : attrs.Pages ?? 0);
         }
 
+        extra[QueryPaginationState.ContextKey] = pagination;
         var tag = attrs.TagName is { } name && Tags.Contains(name, StringComparer.Ordinal) ? name : "div";
         var inner = await context.RenderChildrenAsync(extra).ConfigureAwait(false);
-        return new Html($"<{tag}{context.Wrapper("np-query")}>\n{inner.Value}</{tag}>\n");
+        var shared = !inheritedQuery && wordpress is not null && !context.Options.Preview;
+        var navigation = shared ? " data-np-query-shared=\"" + Html.Escape(parameter) + "\"" : "";
+        if (!context.Options.Preview && context.Block.GetBoolean("enhancedPagination") &&
+            context.Services.GetService<IBlockRegistry>() is { } registry)
+        {
+            if (QueryNavigationAssets.Compatible(context.Block, registry))
+            {
+                context.Services.GetService<QueryNavigationAssets>()?.Enqueue();
+                var translator = PostData.Translator(context.Services);
+                navigation += " data-np-query-enhanced=\"true\" data-np-query-key=\"" + Html.Escape(instance) +
+                    "\" data-np-query-parameter=\"" + Html.Escape(inheritedQuery ? "page" : parameter) +
+                    "\" data-np-query-loading=\"" + Html.Escape(translator["QueryNavigation.Loading"].Value) +
+                    "\" data-np-query-loaded=\"" + Html.Escape(translator["QueryNavigation.Loaded"].Value) + "\"";
+            }
+            else
+            {
+                navigation += " data-np-query-reload=\"true\"";
+            }
+        }
+        return new Html($"<{tag}{context.Wrapper("np-query")}{navigation}>\n{inner.Value}</{tag}>\n");
+    }
+
+    private static async ValueTask<QueryAttrs> TemplatePreviewAttrsAsync(BlockRenderContext context, QueryAttrs attrs, string template)
+    {
+        var perPage = context.Services.GetService<ISiteOptions>() is { } options
+            ? (await options.ReadingAsync(context.CancellationToken).ConfigureAwait(false)).PostsPerPage
+            : ContentQuery.DefaultPageSize;
+        attrs = attrs with { PerPage = perPage, Taxonomy = null, Terms = null, TermFilters = [] };
+        const string archivePrefix = "archive-";
+        if (template.StartsWith(archivePrefix, StringComparison.Ordinal) &&
+            context.Services.GetService<IContentTypeRegistry>()?.Find(template[archivePrefix.Length..]) is { } type)
+        {
+            return attrs with { PostType = type.Name };
+        }
+        if (PostFormatTemplateTerm(template) is { } format)
+        {
+            return attrs with { Formats = [PostFormats.FromSlug(format)] };
+        }
+
+        var name = template.StartsWith("taxonomy-", StringComparison.Ordinal) ? template["taxonomy-".Length..] : template;
+        var separator = name.IndexOf('-');
+        IReadOnlyList<QueryTermFilter> filters = [];
+        if (separator > 0 && name[..separator] is "category" or "tag" &&
+            context.Services.GetService<ITermStore>() is { } terms &&
+            await terms.FindAsync(name[..separator], name[(separator + 1)..], context.CancellationToken).ConfigureAwait(false) is { } term)
+        {
+            // 编辑器的示例查询只匹配指定术语，访客的主查询仍包含子分类。
+            filters = [new QueryTermFilter { Taxonomy = term.Taxonomy, Ids = [term.Id], IncludeChildren = false }];
+        }
+        return attrs with { TermFilters = filters };
+    }
+
+    internal static string? PostFormatTemplateTerm(string template)
+    {
+        const string sitePrefix = "taxonomy-post-format-";
+        const string wordpressPrefix = "taxonomy-post_format-";
+        var slug = template.StartsWith(sitePrefix, StringComparison.Ordinal) ? template[sitePrefix.Length..]
+            : template.StartsWith(wordpressPrefix, StringComparison.Ordinal) ? template[wordpressPrefix.Length..] : null;
+        return PostFormats.FromSlug(slug) != PostFormats.Standard ? slug : null;
     }
 
     /// <summary>属性 → 查询。</summary>
@@ -72,11 +233,12 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
         var type = string.IsNullOrWhiteSpace(attrs.PostType) ? "post" : attrs.PostType.Trim();
         var query = ContentQuery.For(type).WithStatus(ContentStatus.Published).Paged(1, Math.Clamp(attrs.PerPage ?? 10, 1, 100)).OrderBy(attrs.OrderBy switch
         {
-            "title" => ContentOrder.TitleAscending,
+            "title" => attrs.Order == "desc" ? ContentOrder.TitleDescending : ContentOrder.TitleAscending,
             "modified" => ContentOrder.UpdatedDescending,
             "menu_order" => ContentOrder.SortOrder,
             _ => attrs.Order == "asc" ? ContentOrder.PublishedAscending : ContentOrder.PublishedDescending,
         });
+        query = query with { ParentIds = attrs.Parents ?? [], ExcludeIds = attrs.Exclude ?? [] };
         if (attrs.Taxonomy is { Length: > 0 } taxonomy && attrs.Terms is { Length: > 0 } terms)
         {
             var slugs = terms.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);  // i18n: ignore
@@ -86,10 +248,43 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
             }
         }
 
-        if (attrs.Author is { } author && author > 0)
+        if (attrs.TermFilters is { Count: > 0 } filters)
+        {
+            query = query with
+            {
+                TermFilters = [.. query.TermFilters, .. filters
+                    .Where(static filter => !string.IsNullOrWhiteSpace(filter.Taxonomy) && (filter.Ids is { Count: > 0 } || filter.Slugs is { Count: > 0 }))
+                    .Select(static filter => new TermFilter(filter.Taxonomy!.Trim(), filter.Slugs ?? [], filter.Ids ?? [], filter.IncludeChildren) { Exclude = filter.Exclude })],
+            };
+        }
+
+        if (attrs.Author is { } author && author != 0)
         {
             query = query with { AuthorId = author };
         }
+        else if (attrs.Authors is { Count: > 0 } authors)
+        {
+            query = query with { AuthorIds = authors };
+        }
+
+        if (attrs.Formats is { Count: > 0 } formats)
+        {
+            var accepted = formats.Where(format => format == PostFormats.Standard || PostFormats.All.Contains(format, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+            if (accepted.Length > 0)
+            {
+                query = query with
+                {
+                    TermFilters = [.. query.TermFilters, new TermFilter(PostFormats.Taxonomy, [.. accepted.Where(static format => format != PostFormats.Standard).Select(static format => "post-format-" + format)], [], IncludeChildren: false)
+                    {
+                        MatchUnassigned = accepted.Contains(PostFormats.Standard, StringComparer.Ordinal),
+                    }],
+                };
+            }
+        }
+
+        // 未解析的排除条件不能退化为不排除任何内容；源引用回填后自动恢复实际查询。
+        if (attrs.Exclude?.Any(static id => id < 0) == true || attrs.TermFilters?.Any(static filter => filter.Exclude && filter.Ids?.Any(static id => id < 0) == true) == true)
+            query = query with { Ids = [-1] };
 
         if (attrs.Search is { Length: > 0 } search)
         {
@@ -98,9 +293,10 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 
         return attrs.Sticky switch
         {
+            "ignore" => query,
             "exclude" => query with { Sticky = false },
             "only" => query with { Sticky = true },
-            _ => query,
+            _ => query with { StickyFirst = true },
         };
     }
 }
@@ -112,12 +308,6 @@ public sealed class QueryBlock : BlockRenderer<QueryAttrs>
 /// </summary>
 public sealed class PostTemplateBlock : BlockRenderer
 {
-    /// <summary>上下文里「不列这篇」的键。</summary>
-    internal const string ExcludeKey = "netpress.queryExclude";
-
-    /// <summary>上下文里「跳过前几篇」的键。</summary>
-    internal const string OffsetKey = "netpress.queryOffset";
-
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
@@ -129,11 +319,7 @@ public sealed class PostTemplateBlock : BlockRenderer
         }
         else if (context.Context.TryGetValue(BlockContextKeys.Query, out var value) && value is ContentQuery query && context.Services.GetService<IContentStore>() is { } store)
         {
-            var offset = context.Context.TryGetValue(OffsetKey, out var raw) && raw is int skip ? skip : 0;
-            var exclude = context.Context.TryGetValue(ExcludeKey, out var current) && current is long id ? id : (long?)null;
-            var take = query.PageSize;
-            var result = await store.QueryAsync(query with { Page = 1, PageSize = Math.Min(take + offset + (exclude is null ? 0 : 1), ContentQuery.MaxPageSize) }, context.CancellationToken).ConfigureAwait(false);
-            items = [.. result.Items.Where(c => c.Id != exclude).Skip(offset).Take(take)];
+            items = (await store.QueryAsync(query, context.CancellationToken).ConfigureAwait(false)).Items;
         }
         else
         {
@@ -147,22 +333,75 @@ public sealed class PostTemplateBlock : BlockRenderer
 
         var html = new StringBuilder(512);
         html.Append("<ul").Append(context.Wrapper("np-post-template")).Append(">\n");
+        var comments = new PostCommentsData([.. items.Select(static item => item.Id).Distinct()]);
+        var terms = new PostTermsReadScope([.. items.Select(static item => item.Id).Distinct()]);
+        var authors = new PostAuthorReadScope([.. items.Where(static item => item.AuthorId.HasValue).Select(static item => item.AuthorId!.Value).Distinct()]);
+        var avatars = new AvatarReadScope();
+        var fieldKey = PreviewFieldKey(context);
         foreach (var item in items)
         {
             context.AddCacheTag("content:" + item.Id.ToString(CultureInfo.InvariantCulture));
-            var inner = await context.RenderChildrenAsync(PostData.ContextFor(item)).ConfigureAwait(false);
-            html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append("\">")
+            var itemContext = PostData.ContextFor(item);
+            itemContext[PostCommentsData.Key] = comments;
+            itemContext[PostTermsReadScope.Key] = terms;
+            itemContext[PostAuthorReadScope.Key] = authors;
+            itemContext[AvatarReadScope.Key] = avatars;
+            var inner = await context.RenderChildrenAsync(itemContext).ConfigureAwait(false);
+            html.Append("<li class=\"np-post-template__item post-").Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(" type-").Append(Html.Escape(item.Type)).Append('"');
+            if (fieldKey is not null)
+                await AppendPreviewFieldAsync(html, context, item, fieldKey).ConfigureAwait(false);
+            html.Append('>')
                 .Append(inner.Value).Append("</li>\n");
         }
 
         return new Html(html.Append("</ul>\n").ToString());
+    }
+
+    private static string? PreviewFieldKey(BlockRenderContext context) =>
+        context.Options.Preview &&
+        context.Block.Children is [{ Type: "core/paragraph" or "core/heading", Bindings: { } bindings }] &&
+        bindings.GetValueOrDefault("text") is { Source: BlockBindingSources.Field } binding ? binding.Arg("key") : null;
+
+    private static async ValueTask AppendPreviewFieldAsync(StringBuilder html, BlockRenderContext context, Content item, string key)
+    {
+        // 绑定仍按渲染上下文解析；只有可编辑该结果的作者才得到画布输入所需的原文。
+        var services = context.Services;
+        var definition = services.GetService<IContentTypeRegistry>()?.Find(item.Type);
+        var field = definition?.Field(key);
+        if (definition is null || field?.Type is not (FieldTypes.Text or FieldTypes.Textarea or FieldTypes.RichText) ||
+            services.GetService<ICurrentUser>() is not { IsAuthenticated: true } user ||
+            services.GetService<IContentAuthorizer>() is not { } authorizer ||
+            !await authorizer.CanAsync(user.Principal, ContentOperation.Edit, item, context.CancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var translator = PostData.Translator(services);
+        html.Append(" data-np-query-field=\"").Append(Html.Escape(key))
+            .Append("\" data-np-query-field-type=\"").Append(Html.Escape(item.Type))
+            .Append("\" data-np-query-field-owner-title=\"").Append(Html.Escape(item.Title))
+            .Append("\" data-np-query-field-type-label=\"").Append(Html.Escape(translator[definition.Label].Value))
+            .Append("\" data-np-query-field-version=\"").Append(item.Version.ToString(CultureInfo.InvariantCulture))
+            .Append("\" data-np-query-field-label=\"").Append(Html.Escape(translator[field.Label].Value)).Append('"');
+        if (field.Type == FieldTypes.Textarea)
+            html.Append(" data-np-query-field-multiline=\"true\"");
+        if (field.Type == FieldTypes.RichText)
+            html.Append(" data-np-query-field-richtext=\"true\"");
+        if (item.Fields.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String)
+            html.Append(" data-np-query-field-value=\"").Append(Html.Escape(value.GetString())).Append('"');
     }
 }
 
 /// <summary>文章标题的属性。</summary>
 /// <param name="Level">标题级别（0 为段落，1–6，缺省 2）。</param>
 /// <param name="IsLink">链到这篇。</param>
-public sealed record PostTitleAttrs(int? Level, bool? IsLink);
+public sealed record PostTitleAttrs(int? Level, bool? IsLink)
+{
+    /// <summary>链接打开目标。</summary>
+    public string? LinkTarget { get; set; }
+    /// <summary>作者设置的链接关系。</summary>
+    public string? Rel { get; set; }
+}
 
 /// <summary>文章标题（<c>core/post-title</c>）：当前内容的标题。</summary>
 public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
@@ -171,20 +410,30 @@ public sealed class PostTitleBlock : BlockRenderer<PostTitleAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostTitleAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content || string.IsNullOrWhiteSpace(content.Title))
-        {
-            return Html.Empty;
-        }
-
         var level = Math.Clamp(context.TypedAttrs?.Level ?? 2, 0, 6);
         var tag = level == 0 ? "p" : "h" + level.ToString(CultureInfo.InvariantCulture);
-        var title = Html.Escape(content.Title);
-        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
+        var classes = "np-post-title" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
         {
-            title = $"<a href=\"{Html.Escape(url)}\">{title}</a>";
+            if (!context.Options.UseTemplateExamples)
+                return Html.Empty;
+            var label = context.Block.GetString("placeholder");
+            label = string.IsNullOrEmpty(label) ? PostData.Translator(context.Services)["Decorations.Title"].Value : label;
+            return new Html($"<{tag}{context.Wrapper(classes)}>{Html.Escape(label)}</{tag}>\n");
         }
 
-        return new Html($"<{tag}{context.Wrapper("np-post-title")}>{title}</{tag}>\n");
+        var displayTitle = PostData.DisplayTitle(context.Inner, content);
+        if (!context.Options.Preview && (displayTitle.Length == 0 || displayTitle == "0"))
+            return Html.Empty;
+        var title = Html.Escape(displayTitle);
+        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
+        {
+            var target = context.TypedAttrs.LinkTarget ?? "_self";
+            var rel = context.TypedAttrs.Rel is { Length: > 0 } relationship ? " rel=\"" + Html.Escape(relationship) + "\"" : "";
+            title = $"<a href=\"{Html.Escape(url)}\" target=\"{Html.Escape(target)}\"{rel}>{title}</a>";
+        }
+
+        return new Html($"<{tag}{context.Wrapper(classes)}{PostData.PreviewIdentity(context.Inner, content)}>{title}</{tag}>\n");
     }
 }
 
@@ -201,26 +450,58 @@ public sealed class PostDateBlock : BlockRenderer<PostDateAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostDateAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+        var content = await PostData.CurrentAsync(context.Inner).ConfigureAwait(false);
+        var machineDate = context.Block.GetString("datetime");
+        var legacyModified = false;
+        if (machineDate is null && context.Block.Bindings?.ContainsKey("datetime") != true &&
+            !(context.Attrs.TryGetProperty("wpBindingDeclarations", out var declarations) && declarations.ValueKind == System.Text.Json.JsonValueKind.Object && declarations.TryGetProperty("datetime", out _)))
         {
+            if (content is null)
+            {
+                return context.Options.UseTemplateExamples
+                    ? new Html("<div" + context.Wrapper("np-post-date") + "><time>" + Html.Escape(PostData.Translator(context.Services)[NetPress.Localization.I18n.Mark("PostDate.TemplatePlaceholder")].Value) + "</time></div>\n")
+                    : Html.Empty;
+            }
+            legacyModified = context.TypedAttrs?.DisplayType == "modified";
+            machineDate = PostData.MachineDate(context.Services, content, legacyModified);
+        }
+
+        // WordPress 编辑器仍显示修改时间，方便选中区块；访客只看到晚于发布的修改。
+        if (context.Options.Preview && content is not null && machineDate == "" &&
+            (legacyModified || context.Block.Bindings?.GetValueOrDefault("datetime") is { Source: BlockBindingSources.Content } binding && binding.Arg("key") == "modified"))
+        {
+            machineDate = PostData.MachineDate(context.Services, content.UpdatedAt);
+        }
+
+        if (machineDate is null or "" or "0")
             return Html.Empty;
-        }
 
-        var at = context.TypedAttrs?.DisplayType == "modified" ? content.UpdatedAt : content.PublishedAt ?? content.CreatedAt;
-        var text = Html.Escape(await PostData.FormatDateAsync(context, at, context.TypedAttrs?.Format).ConfigureAwait(false));
-        if (context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url)
-        {
-            text = $"<a href=\"{Html.Escape(url)}\">{text}</a>";
-        }
+        var text = DateTimeOffset.TryParse(machineDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+            ? await PostData.FormatDateAsync(context, at, context.TypedAttrs?.Format).ConfigureAwait(false) : "";
+        var time = $"<time datetime=\"{Html.Escape(machineDate)}\">{Html.Escape(text)}</time>";
+        if (context.TypedAttrs?.IsLink == true && content is not null && PostData.Permalink(context, content) is { } url)
+            time = $"<a href=\"{Html.Escape(url)}\">{time}</a>";
 
-        return new Html($"<div{context.Wrapper("np-post-date")}><time datetime=\"{at.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\">{text}</time></div>\n");
+        var classes = legacyModified ? "np-post-date wp-block-post-date__modified-date" : "np-post-date";
+        var alignment = context.Block.GetString("textAlign");
+        if (alignment is "left" or "center" or "right")
+            classes += " has-text-align-" + alignment;
+        return new Html($"<div{context.Wrapper(classes)}>{time}</div>\n");
     }
 }
 
 /// <summary>文章摘要的属性。</summary>
 /// <param name="Length">没写摘要时从正文截多少字（缺省 120）。</param>
 /// <param name="MoreText">「阅读更多」链接的文字；空为不出。</param>
-public sealed record PostExcerptAttrs(int? Length, string? MoreText);
+public sealed record PostExcerptAttrs(int? Length, string? MoreText)
+{
+    /// <summary>原生摘要计数；缺少此字段的旧本站正文仍沿字符模式。</summary>
+    public int? ExcerptLength { get; set; }
+    /// <summary>更多链接独占段落，缺省为是。</summary>
+    public bool? ShowMoreOnNewLine { get; set; }
+    /// <summary>嵌入卡片只为实际截短的自动摘要显示更多链接。</summary>
+    public bool MoreOnlyWhenTruncated { get; set; }
+}
 
 /// <summary>文章摘要（<c>core/post-excerpt</c>）：写了摘要用摘要，没写从正文截；受密码保护的不给。</summary>
 public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
@@ -229,75 +510,368 @@ public sealed class PostExcerptBlock : BlockRenderer<PostExcerptAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostExcerptAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var translator = PostData.Translator(context.Services);
         if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
         {
-            return Html.Empty;
+            return context.Options.UseTemplateExamples
+                ? new Html("<div" + context.Wrapper("np-post-excerpt") + "><p class=\"np-post-excerpt__excerpt\">" + Html.Escape(translator[NetPress.Localization.I18n.Mark("PostExcerpt.TemplatePlaceholder")].Value) + "</p></div>\n")
+                : Html.Empty;
         }
 
-        var text = PostData.Excerpt(content, Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), PostData.Translator(context.Services));
-        if (text.Length == 0)
+        var native = context.TypedAttrs?.ExcerptLength is not null;
+        var onlyWhenTruncated = context.TypedAttrs?.MoreOnlyWhenTruncated == true;
+        var automatic = !content.IsProtected && string.IsNullOrWhiteSpace(content.Excerpt);
+        var truncated = false;
+        var wordCountType = translator["LatestPosts.WordCountType"].Value;
+        var text = native && automatic && !onlyWhenTruncated
+            ? PostExcerptSource.For(context, content)
+            : PostData.Excerpt(content, native ? int.MaxValue / 4 : Math.Clamp(context.TypedAttrs?.Length ?? PostData.DefaultExcerptLength, 1, 1000), translator);
+        var source = text;
+        if (native)
         {
+            if (!automatic || onlyWhenTruncated)
+                source = text = PostExcerptSource.PlainText(text);
+            if (!onlyWhenTruncated || automatic)
+                (text, truncated) = NativeExcerpt(text, Math.Clamp(context.TypedAttrs!.ExcerptLength!.Value, 0, 100), wordCountType);
+        }
+        if (!native && text.Length == 0)
             return Html.Empty;
-        }
-
-        var html = new StringBuilder(256);
-        html.Append("<div").Append(context.Wrapper("np-post-excerpt")).Append("><p class=\"np-post-excerpt__excerpt\">").Append(Html.Escape(text)).Append("</p>");
-        if (context.TypedAttrs?.MoreText is { Length: > 0 } more && PostData.Permalink(context, content) is { } url)
+        var canvas = context.Options.Preview && !onlyWhenTruncated;
+        var more = "";
+        if ((!onlyWhenTruncated || automatic && truncated) && context.TypedAttrs?.MoreText is { Length: > 0 } label &&
+            label != "0" && PostData.Permalink(context, content) is { } url)
         {
-            html.Append("<p class=\"np-post-excerpt__more\"><a href=\"").Append(Html.Escape(url)).Append("\">").Append(Html.Escape(more)).Append("</a></p>");
+            if (onlyWhenTruncated)
+                url = context.Services.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.PathBase.Value + url;
+            var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+            var href = canvas ? "" : " href=\"" + Html.Escape(url) + "\"";
+            more = "<a class=\"np-post-excerpt__more-link\"" + href + ">" + QuoteBlock.SanitizeCitation(label, sanitizer) + "</a>";
         }
+        var sourceAttribute = "";
+        if (context.Options.Preview)
+        {
+            if (!native)
+                source = PostExcerptSource.PlainText(PostData.Excerpt(content, int.MaxValue / 4, translator));
+            var (sourceText, _) = NativeExcerpt(source, 101, wordCountType);
+            sourceAttribute = " data-np-excerpt-source=\"" + Html.Escape(sourceText) + "\"";
+        }
+        if (canvas && text.Length == 0)
+            text = translator["PostLeafSettings.NoExcerpt"].Value;
+        var classes = "np-post-excerpt" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        var inline = context.TypedAttrs?.ShowMoreOnNewLine == false;
+        var paragraph = canvas && inline ? "np-post-excerpt__excerpt is-inline" : "np-post-excerpt__excerpt";
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append(PostData.PreviewIdentity(context.Inner, content)).Append(sourceAttribute)
+            .Append("><p class=\"").Append(paragraph).Append("\">").Append(Html.Escape(text));
+        if (canvas && inline)
+            return new Html(html.Append("</p> ").Append(more).Append("</div>\n").ToString());
+        if (more.Length > 0 && !inline)
+            html.Append("</p><p class=\"np-post-excerpt__more np-post-excerpt__more-text\">").Append(more);
+        else if (more.Length > 0)
+            html.Append(' ').Append(more);
+        return new Html(html.Append("</p></div>\n").ToString());
+    }
 
-        return new Html(html.Append("</div>\n").ToString());
+    private static (string Text, bool Truncated) NativeExcerpt(string text, int length, string countType)
+    {
+        text = System.Text.RegularExpressions.Regex.Replace(text, "[\\n\\r\\t ]+", " ", RegexOptions.CultureInvariant).Trim(' ');
+        if (countType.StartsWith("characters", StringComparison.Ordinal))
+        {
+            var characters = text.EnumerateRunes().Take(length + 1).ToArray();
+            var truncated = characters.Length > length;
+            return (string.Concat(characters.Take(length).Select(static character => character.ToString())) + (truncated ? "…" : ""), truncated);
+        }
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return (string.Join(' ', words.Take(length)) + (words.Length > length ? "…" : ""), words.Length > length);
     }
 }
 
 /// <summary>特色图的属性。</summary>
 /// <param name="Size">尺寸：<c>thumbnail</c>、<c>medium</c>、<c>large</c>、<c>full</c>（缺省 <c>large</c>）。</param>
 /// <param name="IsLink">链到这篇。</param>
-public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink);
+public sealed record PostFeaturedImageAttrs(string? Size, bool? IsLink)
+{
+    /// <summary>链接目标与关系，非链接图像不输出。</summary>
+    public string? LinkTarget { get; set; }
+    /// <summary>链接关系。</summary>
+    public string? Rel { get; set; }
+    /// <summary>安全图像比例。</summary>
+    public string? AspectRatio { get; set; }
+    /// <summary>图像宽度。</summary>
+    public JsonElement? Width { get; set; }
+    /// <summary>图像高度。</summary>
+    public JsonElement? Height { get; set; }
+    /// <summary>裁切、包含或填充。</summary>
+    public string? Scale { get; set; }
+    /// <summary>遮罩百分比。</summary>
+    public int DimRatio { get; set; }
+}
 
-/// <summary>特色图（<c>core/post-featured-image</c>）：当前内容的特色图；没有就不输出。</summary>
+/// <summary>显示当前内容的特色图；样板可指定使用正文首图回退。</summary>
 public sealed class PostFeaturedImageBlock : BlockRenderer<PostFeaturedImageAttrs>
 {
+    private sealed record ImageSource(string Url, string Alt, int? Width, int? Height, string? SrcSet = null);
+
     /// <inheritdoc />
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostFeaturedImageAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { FeaturedMediaId: { } mediaId } content
-            || context.Services.GetService<IMediaLibrary>() is not { } library
-            || await library.GetAsync(mediaId, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { } content)
+            return context.Options.UseTemplateExamples ? TemplateExample(context) : Html.Empty;
+        var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
+        var source = content.FeaturedMediaId is { } mediaId
+            ? await FromMediaAsync(context.Inner, mediaId, size).ConfigureAwait(false)
+            : null;
+        if (source is null && context.Block.GetBoolean("useFirstImageFromPost") &&
+            await CanReadBodyAsync(context.Inner, content).ConfigureAwait(false))
         {
-            return Html.Empty;
+            source = await FirstBodyImageAsync(context.Inner, content.Body).ConfigureAwait(false);
+        }
+        if (source is null)
+        {
+            if (context.Options.UseTemplateExamples)
+                return TemplateExample(context);
+            return context.Inner.Options.Preview
+                ? new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}></figure>\n") : Html.Empty;
         }
 
-        context.Inner.AddCacheTag("media:" + mediaId.ToString(CultureInfo.InvariantCulture));
-        var size = context.TypedAttrs?.Size is { Length: > 0 } wanted ? wanted : "large";
-        var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
-        var source = variant is null ? item.Url : library.UrlFor(item, size);
         var image = new StringBuilder(160);
-        image.Append("<img src=\"").Append(Html.Escape(source)).Append("\" alt=\"").Append(Html.Escape(item.Alt)).Append('"');
-        if ((variant?.Width ?? item.Width) is { } width && width > 0)
+        var filter = ImageDuotone.AppendDefinition(image, context.Block, context.Services);
+        image.Append("<img src=\"").Append(Html.Escape(source.Url)).Append("\" alt=\"").Append(Html.Escape(source.Alt)).Append('"');
+        var effects = ImageEffects.Build(context.Definition, context.Attrs);
+        var styles = new List<string>();
+        if (effects.Style is { Length: > 0 } effectStyle)
+            styles.Add(effectStyle);
+        if (filter is not null)
+            styles.Add("filter:url(#" + filter + ")");
+        var ratio = ImageDimensions.Ratio(context.TypedAttrs?.AspectRatio);
+        var cssWidth = ImageDimensions.Length(context.TypedAttrs?.Width);
+        var cssHeight = ImageDimensions.Length(context.TypedAttrs?.Height);
+        if (ratio is not null)
+            styles.Add("aspect-ratio:" + ratio);
+        styles.Add("width:" + (cssWidth ?? "100%"));
+        styles.Add("max-width:100%");
+        styles.Add("height:" + (cssHeight ?? "auto"));
+        styles.Add("object-fit:" + (context.TypedAttrs?.Scale is ("contain" or "fill") and var scale ? scale : "cover"));
+        styles.Add("vertical-align:bottom");
+        styles.Add("box-sizing:border-box");
+        image.Append((effects with { Style = styles.Count > 0 ? string.Join(';', styles) : null }).ToAttributes());
+        if (source.Width is { } width && width > 0)
         {
             image.Append(" width=\"").Append(width.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
-        if ((variant?.Height ?? item.Height) is { } height && height > 0)
+        if (source.Height is { } height && height > 0)
         {
             image.Append(" height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append('"');
         }
 
+        if (source.SrcSet is { } srcSet && source.Width is > 0 and var sourceWidth)
+        {
+            image.Append(" srcset=\"").Append(Html.Escape(srcSet)).Append('"')
+                .Append(CultureInfo.InvariantCulture, $" sizes=\"auto, (max-width: {sourceWidth}px) 100vw, {sourceWidth}px\"");
+        }
+
         image.Append(" loading=\"lazy\" decoding=\"async\">");
+        var opacity = Math.Clamp(context.TypedAttrs?.DimRatio ?? 0, 0, 100);
+        if (opacity > 0)
+        {
+            var palette = context.Services.GetService<IThemePalette>();
+            var overlay = context.Block.GetString("customOverlayColor");
+            if (context.Block.GetString("overlayColor") is { Length: > 0 } slug)
+                overlay = palette?.Colors.FirstOrDefault(color => color.Slug == slug)?.Value;
+            var gradient = context.Block.GetString("customGradient");
+            if (!BlockGradient.IsValid(gradient) && context.Block.GetString("gradient") is { Length: > 0 } preset)
+                gradient = palette?.Gradients.FirstOrDefault(item => item.Slug == preset)?.Value;
+
+            var border = ImageEffects.Build(context.Definition, context.Attrs, includeShadow: false);
+            var overlayStyle = new StringBuilder("opacity:").Append((opacity / 100d).ToString("0.##", CultureInfo.InvariantCulture));
+            if (border.Style is { } borderStyle)
+                overlayStyle.Append(';').Append(borderStyle);
+            if (gradient is not null && BlockGradient.IsValid(gradient))
+                overlayStyle.Append(";background-color:transparent;background-image:").Append(gradient);
+            else if (BlockDuotone.TryColor(overlay, out var color))
+                overlayStyle.Append(CultureInfo.InvariantCulture, $";background-color:#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}");
+            else
+                overlayStyle.Append(";background-color:#000");
+            image.Append("<span").Append((border with { Style = overlayStyle.ToString() }).ToAttributes("np-post-featured-image__overlay"))
+                .Append(" aria-hidden=\"true\"></span>");
+        }
+        var newTab = context.TypedAttrs?.LinkTarget == "_blank";
+        var rel = context.TypedAttrs?.Rel ?? "";
+        if (newTab)
+            rel = string.Join(' ', rel.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase)).Append("noopener").Distinct(StringComparer.OrdinalIgnoreCase));
+        var linkLabel = string.IsNullOrWhiteSpace(content.Title) ? "" : " aria-label=\"" + Html.Escape(content.Title) + "\"";
         var inner = context.TypedAttrs?.IsLink == true && PostData.Permalink(context, content) is { } url
-            ? $"<a href=\"{Html.Escape(url)}\">{image}</a>"
+            ? $"<a href=\"{Html.Escape(url)}\"{linkLabel}{(newTab ? " target=\"_blank\"" : "")}{(rel.Length > 0 ? " rel=\"" + Html.Escape(rel) + "\"" : "")}>{image}</a>"
             : image.ToString();
-        return new Html($"<figure{context.Wrapper("np-post-featured-image")}>{inner}</figure>\n");
+        return new Html($"<figure{context.Wrapper("np-post-featured-image")}{PostData.PreviewIdentity(context.Inner, content)}>{inner}</figure>\n");
+    }
+
+    private static Html TemplateExample(BlockRenderContext<PostFeaturedImageAttrs> context)
+    {
+        var width = ImageDimensions.Length(context.TypedAttrs?.Width) ?? "100%";
+        var height = ImageDimensions.Length(context.TypedAttrs?.Height);
+        var ratio = ImageDimensions.Ratio(context.TypedAttrs?.AspectRatio) ?? "3 / 2";
+        var style = $"display:block;width:{width};max-width:100%;aspect-ratio:{ratio}" + (height is null ? "" : ";height:" + height);
+        return new Html("<figure" + context.Wrapper("np-post-featured-image") + ">" +
+            "<svg aria-hidden=\"true\" class=\"np-post-featured-image__placeholder\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" style=\"" + Html.Escape(style) + "\">" +
+            "<rect width=\"100\" height=\"100\" fill=\"#f0f0f0\"/><path d=\"M0 100L100 0\" stroke=\"#a0a0a0\" vector-effect=\"non-scaling-stroke\"/></svg></figure>\n");
+    }
+
+    private static async ValueTask<ImageSource?> FromMediaAsync(BlockRenderContext context, long id, string size)
+    {
+        context.AddCacheTag("media:" + id.ToString(CultureInfo.InvariantCulture));
+        if (context.Services.GetService<IMediaLibrary>() is not { } library ||
+            await library.GetAsync(id, context.CancellationToken).ConfigureAwait(false) is not { } item)
+        {
+            return null;
+        }
+        var variant = size != "full" && item.Variants.TryGetValue(size, out var found) ? found : null;
+        var url = variant is null ? item.Url : library.UrlFor(item, size);
+        var width = variant?.Width ?? item.Width;
+        var height = variant?.Height ?? item.Height;
+        var sizes = context.Services.GetService<IImageSizeRegistry>();
+        var srcSet = item.IsImage && width is > 0 and var w && height is > 0 and var h
+            ? ResponsiveSources(library, sizes, item, variant is null ? null : size, url, w, h)
+            : null;
+        return new ImageSource(url, item.Alt ?? "", width, height, srcSet);
+    }
+
+    private static string? ResponsiveSources(IMediaLibrary library, IImageSizeRegistry? sizes, MediaItem item,
+        string? selectedSize, string url, int width, int height)
+    {
+        if (!IsCandidate(url))
+            return null;
+
+        var candidates = new SortedDictionary<int, string> { [width] = url };
+        // 单独编辑过的缩略图或裁切尺寸使用自己的内容，其余档只选等比缩放的小图。
+        // 原图格式可能含动画时保留原件，现有派生文件只存一帧。
+        if (selectedSize is null ? item.MimeType == "image/jpeg" : selectedSize != ImageSizes.Thumbnail && sizes?.Find(selectedSize)?.Crop != true)
+        {
+            foreach (var (name, variant) in item.Variants)
+            {
+                if (name == ImageSizes.Thumbnail || sizes?.Find(name)?.Crop == true ||
+                    variant.Width <= 0 || variant.Width >= width || variant.Height <= 0 ||
+                    Math.Abs((double)variant.Width * height / width - variant.Height) > 1)
+                {
+                    continue;
+                }
+
+                var candidate = library.UrlFor(item, name);
+                if (IsCandidate(candidate))
+                    candidates.TryAdd(variant.Width, candidate);
+            }
+        }
+
+        // 只有源图时也声明其尺寸，让纵向布局能在图片下载前用 auto 计算高度。
+        return string.Join(", ", candidates.Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Value} {pair.Key}w")));
+
+        static bool IsCandidate(string value) =>
+            InlineImage.IsSafeSource(value) && !value.Contains(',', StringComparison.Ordinal) && !value.Any(char.IsWhiteSpace);
+    }
+
+    private static async ValueTask<bool> CanReadBodyAsync(BlockRenderContext context, Content content)
+    {
+        var locked = content.IsProtected && (context.Services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
+        if (content.IsPublished && !locked)
+            return true;
+        if ((!context.Options.Preview && locked) ||
+            context.Services.GetService<IHttpContextAccessor>()?.HttpContext is not { } http ||
+            context.Services.GetService<IContentAuthorizer>() is not { } authorizer)
+        {
+            return false;
+        }
+        return await authorizer.CanAsync(http.User, context.Options.Preview ? ContentOperation.Edit : ContentOperation.Read,
+            content, context.CancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<ImageSource?> FirstBodyImageAsync(BlockRenderContext context, BlockTree body)
+    {
+        foreach (var block in BodyImageOrder(body.Blocks))
+        {
+            var mediaText = block.Type == "core/media-text";
+            if (block.Type == "core/image" || mediaText && block.GetString("mediaType") != "video" && !block.GetBoolean("useFeaturedImage"))
+            {
+                var url = mediaText ? block.GetString("mediaUrl") : block.GetString("src");
+                if (!mediaText && string.IsNullOrEmpty(url))
+                    url = block.GetString("url");
+                var media = Attribute(block, mediaText ? "mediaId" : "media");
+                var fromMedia = media is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var id) && id > 0
+                    ? await FromMediaAsync(context, id, block.GetString(mediaText ? "mediaSizeSlug" : "size") ?? "full").ConfigureAwait(false)
+                    : null;
+                if (!InlineImage.IsSafeSource(url))
+                    url = fromMedia?.Url;
+                if (InlineImage.IsSafeSource(url))
+                {
+                    var alt = mediaText ? block.GetString("mediaAlt") ?? "" :
+                        block.GetBoolean("isDecorative") ? "" : block.GetString("alt") ?? fromMedia?.Alt ?? "";
+                    return new ImageSource(url, alt,
+                        ImageDimensions.Pixels(Attribute(block, "width")) ?? fromMedia?.Width,
+                        ImageDimensions.Pixels(Attribute(block, "height")) ?? fromMedia?.Height,
+                        fromMedia?.Url == url ? fromMedia.SrcSet : null);
+                }
+            }
+
+            var markup = block.Type switch
+            {
+                "core/html" or "core/freeform" => block.GetString("html"),
+                "core/paragraph" or "core/heading" or "core/list-item" => block.GetString("text"),
+                _ => null,
+            };
+            if (markup?.Contains("<img", StringComparison.OrdinalIgnoreCase) != true)
+                continue;
+            using var document = new HtmlParser().ParseDocument(markup);
+            foreach (var image in document.QuerySelectorAll("img"))
+            {
+                var url = image.GetAttribute("src");
+                if (InlineImage.IsSafeSource(url))
+                {
+                    return new ImageSource(url, image.GetAttribute("alt") ?? "",
+                        PositivePixels(image.GetAttribute("width")), PositivePixels(image.GetAttribute("height")));
+                }
+            }
+        }
+        return null;
+
+        static JsonElement? Attribute(Block block, string name) =>
+            block.Attrs is { ValueKind: JsonValueKind.Object } attrs && attrs.TryGetProperty(name, out var value) ? value : null;
+
+        static int? PositivePixels(string? raw) =>
+            int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
+
+        // 右置媒体的保存 HTML 先输出正文，再输出媒体。
+        static IEnumerable<Block> BodyImageOrder(IReadOnlyList<Block> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                var mediaAfterContent = block.Type == "core/media-text" && block.GetString("mediaPosition") == "right";
+                if (!mediaAfterContent)
+                    yield return block;
+                foreach (var child in BodyImageOrder(block.Children))
+                    yield return child;
+                if (mediaAfterContent)
+                    yield return block;
+            }
+        }
     }
 }
 
 /// <summary>作者的属性。</summary>
 /// <param name="IsLink">链到作者归档。</param>
 /// <param name="Prefix">名字前的文字（如「作者：」）。</param>
-public sealed record PostAuthorAttrs(bool? IsLink, string? Prefix);
+public sealed record PostAuthorAttrs(bool? IsLink, string? Prefix)
+{
+    /// <summary>头像尺寸。</summary>
+    public int? AvatarSize { get; set; }
+    /// <summary>显示头像；旧版本迁移显式保留关闭状态。</summary>
+    public bool? ShowAvatar { get; set; }
+    /// <summary>显示作者介绍。</summary>
+    public bool? ShowBio { get; set; }
+    /// <summary>原生作者署名前言。</summary>
+    public string? Byline { get; set; }
+    /// <summary>姓名链接打开目标。</summary>
+    public string? LinkTarget { get; set; }
+}
 
 /// <summary>作者（<c>core/post-author</c>）：当前内容作者的显示名。</summary>
 public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
@@ -306,22 +880,51 @@ public sealed class PostAuthorBlock : BlockRenderer<PostAuthorAttrs>
     public override async ValueTask<Html> RenderAsync(BlockRenderContext<PostAuthorAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (await PostData.CurrentAsync(context.Inner).ConfigureAwait(false) is not { AuthorId: { } authorId }
-            || context.Services.GetService<IUserDirectory>() is not { } users
-            || await users.GetAsync(authorId, context.CancellationToken).ConfigureAwait(false) is not { } author)
-        {
+        var content = await PostData.CurrentAsync(context.Inner).ConfigureAwait(false);
+        if (content is not null && context.Services.GetService<IContentTypeRegistry>()?.Find(content.Type) is { } type && !type.Supports.HasFlag(ContentFeature.Author))
             return Html.Empty;
-        }
-
-        context.Inner.AddCacheTag("user:" + authorId.ToString(CultureInfo.InvariantCulture));
-        var name = Html.Escape(author.DisplayName);
-        if (context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
+        User? author;
+        if (content?.AuthorId is { } authorId)
         {
-            name = $"<a href=\"{Html.Escape(router.AuthorArchiveFor(author.Slug))}\">{name}</a>";
+            var scope = context.Context.GetValueOrDefault(PostAuthorReadScope.Key) as PostAuthorReadScope ?? new PostAuthorReadScope([]);
+            author = await scope.ReadAsync(context.Inner, authorId).ConfigureAwait(false);
         }
-
-        var prefix = context.TypedAttrs?.Prefix is { Length: > 0 } text ? $"<span class=\"np-post-author__prefix\">{Html.Escape(text)}</span>" : "";
-        return new Html($"<div{context.Wrapper("np-post-author")}>{prefix}<span class=\"np-post-author__name\">{name}</span></div>\n");
+        else
+        {
+            author = PostData.ContentId(context.Context) is null && context.Services.GetService<IRequestContext>() is { IsAuthorArchive: true } request ? request.Author : null;
+        }
+        if (author is null && !(context.Options.UseTemplateExamples && content is null))
+            return Html.Empty;
+        if (author is not null)
+            context.Inner.AddCacheTag("user:" + author.Id.ToString(CultureInfo.InvariantCulture));
+        var translator = PostData.Translator(context.Services);
+        var name = Html.Escape(author?.DisplayName ?? translator[NetPress.Localization.I18n.Mark("PostAuthor.TemplatePlaceholder")].Value);
+        if (author is not null && context.TypedAttrs?.IsLink == true && context.Services.GetService<IPermalinkRouter>() is { } router)
+        {
+            var link = context.Options.Preview ? "#author-pseudo-link" : Html.Escape(router.AuthorArchiveFor(author.Slug));
+            var target = context.Options.Preview ? "" : " target=\"" + Html.Escape(context.TypedAttrs.LinkTarget ?? "_self") + "\"";
+            name = "<a href=\"" + link + "\"" + target + ">" + name + "</a>";
+        }
+        var sanitizer = context.Services.GetService<IRichTextSanitizer>() ?? new RichTextSanitizer();
+        var attrs = context.TypedAttrs;
+        var classes = "np-post-author" + (TextBlockClasses.For(context.Block.GetString("textAlign")) is { } align ? " " + align : "");
+        var html = new StringBuilder("<div").Append(context.Wrapper(classes)).Append('>');
+        if (attrs?.ShowAvatar == true)
+        {
+            var size = Math.Clamp(attrs.AvatarSize ?? 48, 1, 512);
+            var avatar = author is not null ? await AvatarBlock.RenderUserImageAsync(context.Inner, author, size).ConfigureAwait(false) :
+                $"<svg role=\"img\" aria-label=\"{Html.Escape(translator["Avatar.Default"].Value)}\" width=\"{size.ToString(CultureInfo.InvariantCulture)}\" height=\"{size.ToString(CultureInfo.InvariantCulture)}\" viewBox=\"0 0 48 48\"><rect width=\"48\" height=\"48\" fill=\"#f0f0f0\"/><circle cx=\"24\" cy=\"17\" r=\"8\" fill=\"#aaa\"/><path d=\"M8 43a16 16 0 0 1 32 0\" fill=\"#aaa\"/></svg>";
+            html.Append("<div class=\"np-post-author__avatar\">").Append(avatar).Append("</div>");
+        }
+        html.Append("<div class=\"np-post-author__content\">");
+        if (attrs?.Byline is { Length: > 0 } byline && byline != "0")
+            html.Append("<p class=\"np-post-author__byline\">").Append(QuoteBlock.SanitizeCitation(byline, sanitizer)).Append("</p>");
+        else if (attrs?.Byline is null && attrs?.Prefix is { Length: > 0 } prefix)
+            html.Append("<span class=\"np-post-author__prefix\">").Append(Html.Escape(prefix)).Append("</span>");
+        html.Append("<p class=\"np-post-author__name\">").Append(name).Append("</p>");
+        if (attrs?.ShowBio == true && author?.Bio is { Length: > 0 } bio && bio != "0")
+            html.Append("<p class=\"np-post-author__bio\">").Append(QuoteBlock.SanitizeCitation(bio, sanitizer)).Append("</p>");
+        return new Html(html.Append("</div></div>\n").ToString());
     }
 }
 
@@ -331,13 +934,31 @@ internal static partial class PostData
     /// <summary>没写摘要时从正文截的字数（同 Liquid 的 <c>excerpt</c>）。</summary>
     internal const int DefaultExcerptLength = 120;
 
+    /// <summary>显示标题先加原生密码/私密装饰，再交给现有标题钩子；不改变原始草稿。</summary>
+    internal static string DisplayTitle(BlockRenderContext context, Content content)
+    {
+        var title = content.Title;
+        var translator = Translator(context.Services);
+        var editorTitle = content.Status == ContentStatus.Private &&
+            context.Services.GetService<IHttpContextAccessor>()?.HttpContext?.Features.Get<IContentEditorCanvasFeature>()?.ContentId == content.Id;
+        if (!string.IsNullOrEmpty(content.Password) && content.Password != "0")
+            title = translator["PostTitle.Protected", title].Value;
+        else if (content.Status == ContentStatus.Private && !editorTitle)
+            title = translator["PostTitle.Private", title].Value;
+        return context.Services.GetService<IHooks>()?.Apply(ContentHooks.Title.For(content.Type), title, content.Ref) ?? title;
+    }
+
+    /// <summary>只读预览携带实际文章身份，供编辑器核对宿主归属；不进入访客或作者数据。</summary>
+    internal static string PreviewIdentity(BlockRenderContext context, Content content) => context.Options.Preview
+        ? " data-np-post-id=\"" + content.Id.ToString(CultureInfo.InvariantCulture) + "\" data-np-post-type=\"" + Html.Escape(content.Type) + "\"" : "";
+
     /// <summary>上下文里放查询循环当前那篇（<see cref="Content"/>）的键，免得每个区块再查一次。</summary>
-    internal const string ContentKey = "netpress.content";
+    internal const string ContentKey = BlockContextKeys.Content;
 
     /// <summary>取翻译器：容器里没有翻译子系统（脱离 Shell 渲染）时用原文翻译器兜底。</summary>
     /// <param name="services">服务。</param>
     /// <returns>翻译器。</returns>
-    internal static ITranslator Translator(IServiceProvider services) => services.GetService<ITranslator>() ?? I18n.Source;
+    internal static IStringLocalizer Translator(IServiceProvider services) => services.GetService<IStringLocalizer>() ?? I18n.Source;
 
     /// <summary>查询循环里每一篇的上下文。</summary>
     internal static Dictionary<string, object?> ContextFor(Content content) => new(StringComparer.Ordinal)
@@ -389,28 +1010,33 @@ internal static partial class PostData
     internal static string? Permalink(BlockRenderContext context, Content content) => Permalink(context.Services, content);
 
     /// <summary>固定链接。</summary>
-    internal static string? Permalink(IServiceProvider services, Content content) => services.GetService<IPermalinkRouter>()?.PermalinkFor(content);
+    internal static string? Permalink(IServiceProvider services, Content content) =>
+        content.Id > 0 && content.Slug.Length > 0 ? services.GetService<IPermalinkRouter>()?.PermalinkFor(content) : null;
+
+    /// <summary>日期区块的机器可读值。WordPress 以秒比较更新与发布的先后。</summary>
+    internal static string MachineDate(IServiceProvider services, Content content, bool modified)
+    {
+        var published = content.PublishedAt ?? content.CreatedAt;
+        if (modified && content.UpdatedAt.ToUnixTimeSeconds() <= published.ToUnixTimeSeconds())
+            return "";
+        return MachineDate(services, modified ? content.UpdatedAt : published);
+    }
+
+    /// <summary>保留文章所在站点的时区偏移。</summary>
+    internal static string MachineDate(IServiceProvider services, DateTimeOffset date) =>
+        WordPressDateFormat.Format(date, SiteZone(services), CultureInfo.InvariantCulture, "Y-m-d\\TH:i:sP");
+
+    private static string SiteZone(IServiceProvider services) => SiteTime.ZoneId(services.GetService<ISiteInfo>()?.Current.TimeZone);
 
     /// <summary>按站点时区、区域性与日期格式（区块给的优先，没给用「常规」设置的）格式化。</summary>
-    internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) => FormatDateAsync(context.Services, at, format, context.CancellationToken);
+    internal static Task<string> FormatDateAsync(BlockRenderContext context, DateTimeOffset at, string? format) =>
+        FormatDateAsync(context.Services, at, format, context.CancellationToken, context.Block.GetString("wpDateFormat"));
 
     /// <summary>按站点时区、区域性与日期格式格式化。</summary>
-    internal static async Task<string> FormatDateAsync(IServiceProvider services, DateTimeOffset at, string? format, CancellationToken cancellationToken)
+    internal static async Task<string> FormatDateAsync(IServiceProvider services, DateTimeOffset at, string? format, CancellationToken cancellationToken, string? wordPressFormat = null)
     {
         var site = services.GetService<ISiteInfo>()?.Current;
-        var zone = TimeZoneInfo.Utc;
-        if (site?.TimeZone is { Length: > 0 } id)
-        {
-            try
-            {
-                zone = TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // 认不出的时区按 UTC
-            }
-        }
-
+        var zone = SiteZone(services);
         var culture = CultureInfo.InvariantCulture;
         if (site?.Locale is { Length: > 0 } locale)
         {
@@ -424,6 +1050,30 @@ internal static partial class PostData
             }
         }
 
+        if (wordPressFormat == "human-diff")
+        {
+            var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            var seconds = Math.Abs(now.ToUnixTimeSeconds() - at.ToUnixTimeSeconds());
+            var (unit, key) = seconds switch
+            {
+                < 3600 => (60, ""),
+                < 86400 => (3600, I18n.Mark("Time.HourCount")),
+                < 604800 => (86400, I18n.Mark("Time.DayCount")),
+                < 2592000 => (604800, I18n.Mark("ContentDates.Week")),
+                < 31536000 => (2592000, I18n.Mark("Datepicker.Month")),
+                _ => (31536000, I18n.Mark("Time.YearCount")),
+            };
+            var count = Math.Max(1, (long)Math.Round((double)seconds / unit, MidpointRounding.AwayFromZero));
+            var translator = Translator(services);
+            var unitFormat = unit == 60 ? translator.TranslatePlural("PostDateSettings.Minutes", "PostDateSettings.Minutes", count)
+                : translator.TranslatePlural(key, key, count);
+            var duration = string.Format(culture, unitFormat, count);
+            return at.ToUnixTimeSeconds() > now.ToUnixTimeSeconds()
+                ? translator["PostDateSettings.FromNow", duration].Value : translator["ContentRevisions.Ago", duration].Value;
+        }
+        if (!string.IsNullOrEmpty(wordPressFormat))
+            return WordPressDateFormat.Format(at, zone, culture, wordPressFormat);
+
         if (string.IsNullOrWhiteSpace(format))
         {
             format = services.GetService<IGeneralSettings>() is { } general ? (await general.GetAsync(cancellationToken).ConfigureAwait(false)).DateFormat : "yyyy-MM-dd";
@@ -431,11 +1081,11 @@ internal static partial class PostData
 
         try
         {
-            return TimeZoneInfo.ConvertTime(at, zone).ToString(format, culture);
+            return SiteTime.DisplayTime(at, zone).ToString(format, culture);
         }
         catch (FormatException)
         {
-            return TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return SiteTime.DisplayTime(at, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
     }
 
@@ -444,12 +1094,12 @@ internal static partial class PostData
     /// <param name="length">截多少字。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>摘要。</returns>
-    internal static string Excerpt(Content content, int length, ITranslator translator)
+    internal static string Excerpt(Content content, int length, IStringLocalizer translator)
     {
         if (!string.IsNullOrEmpty(content.Password))
         {
             // 受密码保护的内容不给摘要（照 WordPress 中文版的说法）
-            return translator["无法提供摘要。这是一篇受保护的文章。"];
+            return translator["QueryBlocks.ThereIsNoExcerptBecauseThisIsAProtectedPost"].Value;
         }
 
         if (!string.IsNullOrWhiteSpace(content.Excerpt))
@@ -458,9 +1108,10 @@ internal static partial class PostData
         }
 
         var text = new StringBuilder();
-        foreach (var block in content.Body.Flatten())
+        foreach (var block in BlockVisibilitySupport.PublishedBlocks(content.Body.Blocks))
         {
-            foreach (var name in (string[])["text", "html", "caption", "citation"])
+            string[] names = block.Type == "core/pullquote" ? ["value", "citation"] : block.Type is "core/preformatted" or "core/verse" ? ["content"] : ["text", "html", "caption", "citation"];
+            foreach (var name in names)
             {
                 if (block.GetString(name) is { Length: > 0 } value)
                 {

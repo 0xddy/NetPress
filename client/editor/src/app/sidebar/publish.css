@@ -1,0 +1,13 @@
+/* wp-parity2 发布前检查：说明段落上下各 16px，站点卡片与分隔线之间留 16px。 */
+.npe-publish-panel .npe-publish-panel__prepublish p {
+  margin: 16px 0;
+}
+
+.npe-publish-panel .npe-site-card {
+  margin: 0;
+}
+
+.npe-publish-panel__recommendation {
+  margin: 16px 0;
+  font-size: var(--npa-wp-fs-md);
+}

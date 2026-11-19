@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
 
 namespace NetPress.Blocks;
 
@@ -10,13 +13,13 @@ namespace NetPress.Blocks;
 /// </summary>
 internal static class TextBlockClasses
 {
-    /// <summary>算根 class：居中 / 右对齐加 <c>has-text-align-{值}</c>（左对齐不加），首字下沉加 <c>has-drop-cap</c>；都没有时返回 <see langword="null"/>。</summary>
+    /// <summary>算根 class：选择文字对齐后加 <c>has-text-align-{值}</c>（未选择时不加），首字下沉加 <c>has-drop-cap</c>；都没有时返回 <see langword="null"/>。</summary>
     /// <param name="align">对齐。</param>
     /// <param name="dropCap">首字下沉。</param>
     /// <returns>class 串；没有为 <see langword="null"/>。</returns>
     public static string? For(string? align, bool dropCap = false)
     {
-        var alignment = align is "center" or "right" ? "has-text-align-" + align : null;
+        var alignment = align is "left" or "center" or "right" ? "has-text-align-" + align : null;
         return (alignment, dropCap) switch
         {
             (null, false) => null,
@@ -67,7 +70,17 @@ public sealed class HeadingBlock : BlockRenderer<HeadingAttrs>
 /// <summary>列表的属性。</summary>
 /// <param name="Ordered">有序。</param>
 /// <param name="Items">旧写法的列表项（字符串数组）；新内容用 <c>core/list-item</c> 子区块，保存时会升级过去。</param>
-public sealed record ListAttrs(bool? Ordered, IReadOnlyList<JsonElement>? Items);
+public sealed record ListAttrs(bool? Ordered, IReadOnlyList<JsonElement>? Items)
+{
+    /// <summary>显式起始值，反转且未设置时由浏览器按列表项数量开始编号。</summary>
+    public int? Start { get; set; }
+
+    /// <summary>列表记号的 WordPress 样式名。</summary>
+    public string? Type { get; set; }
+
+    /// <summary>按倒序编号。</summary>
+    public bool Reversed { get; set; }
+}
 
 /// <summary><c>core/list</c> 的渲染器：<c>&lt;ul&gt;</c> / <c>&lt;ol&gt;</c>，先输出旧写法的 <c>items</c>，再接子区块。</summary>
 public sealed class ListBlock : BlockRenderer<ListAttrs>
@@ -78,7 +91,18 @@ public sealed class ListBlock : BlockRenderer<ListAttrs>
         ArgumentNullException.ThrowIfNull(context);
         var tag = context.TypedAttrs?.Ordered == true ? "ol" : "ul";
         var html = new StringBuilder(128);
-        html.Append('<').Append(tag).Append(context.Wrapper()).Append(">\n");
+        var wrapper = context.WrapperAttributes;
+        if (tag == "ol" && context.TypedAttrs?.Type is "upper-alpha" or "lower-alpha" or "upper-roman" or "lower-roman")
+        {
+            var style = "list-style-type:" + context.TypedAttrs.Type;
+            wrapper = wrapper with { Style = string.IsNullOrEmpty(wrapper.Style) ? style : style + ";" + wrapper.Style };
+        }
+        html.Append('<').Append(tag).Append(wrapper.ToAttributes());
+        if (context.TypedAttrs?.Reversed == true)
+            html.Append(" reversed");
+        if (context.TypedAttrs?.Start is int start)
+            html.Append(" start=\"").Append(start.ToString(CultureInfo.InvariantCulture)).Append('"');
+        html.Append(">\n");
         if (context.TypedAttrs?.Items is { } items)
         {
             foreach (var item in items)
@@ -110,7 +134,7 @@ public sealed class ListItemBlock : BlockRenderer<ListItemAttrs>
 
 /// <summary>引用的属性。</summary>
 /// <param name="Text">行内富文本。</param>
-/// <param name="Citation">出处（输出时 HTML 编码）。</param>
+/// <param name="Citation">出处，旧资料按字面值输出，新编辑器显式声明行内 HTML。</param>
 public sealed record QuoteAttrs(string? Text, string? Citation);
 
 /// <summary><c>core/quote</c> 的渲染器：<c>&lt;blockquote&gt;&lt;p&gt;…&lt;/p&gt;&lt;cite&gt;…&lt;/cite&gt;&lt;/blockquote&gt;</c>。</summary>
@@ -121,14 +145,36 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
     {
         ArgumentNullException.ThrowIfNull(context);
         var html = new StringBuilder(96);
-        html.Append("<blockquote").Append(context.Wrapper()).Append("><p>").Append(context.TypedAttrs?.Text).Append("</p>");
+        var alignment = TextBlockClasses.For(context.Block.GetString("textAlign"));
+        // 早期版本提供居中摆放，继续显示旧文章；新的摆放菜单与文字对齐各自独立。
+        if (context.Block.GetString("align") == "center")
+            alignment = alignment is null ? "aligncenter" : "aligncenter " + alignment;
+        if (!context.WrapperAttributes.Classes.Contains("np-block-quote", StringComparer.Ordinal))
+            alignment = alignment is null ? "np-block-quote" : "np-block-quote " + alignment;
+        html.Append("<blockquote").Append(context.Wrapper(alignment)).Append('>');
+        if (!string.IsNullOrEmpty(context.TypedAttrs?.Text) || context.Children.Count == 0)
+            html.Append("<p>").Append(context.TypedAttrs?.Text).Append("</p>");
+        html.Append(context.ChildrenHtml.Value);
         if (context.TypedAttrs?.Citation is { Length: > 0 } citation)
         {
-            html.Append("<cite>").Append(Html.Escape(citation)).Append("</cite>");
+            var body = context.Block.GetString("citationFormat") == "html"
+                ? SanitizeCitation(citation, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+                : Html.Escape(citation);
+            html.Append("<cite>").Append(body).Append("</cite>");
         }
 
         html.Append("</blockquote>\n");
         return ValueTask.FromResult(new Html(html.ToString()));
+    }
+
+    /// <summary>在容器中清洗，以保留出处开头与末尾的空白。</summary>
+    internal static string SanitizeCitation(string citation, IRichTextSanitizer sanitizer)
+    {
+        using var document = new HtmlParser().ParseDocument(sanitizer.SanitizeBlockInline("<span>" + citation + "</span>"));
+        var body = document.Body;
+        return body?.ChildNodes.Length == 1 && body.FirstElementChild?.LocalName == "span"
+            ? body.FirstElementChild.InnerHtml
+            : Html.Escape(citation);
     }
 }
 
@@ -137,14 +183,88 @@ public sealed class QuoteBlock : BlockRenderer<QuoteAttrs>
 /// <param name="Language">语言（高亮由主题样式做，这里只放到 <c>&lt;code&gt;</c> 的 class 上）。</param>
 public sealed record CodeAttrs(string? Text, string? Language);
 
-/// <summary><c>core/code</c> 的渲染器：<c>&lt;pre&gt;&lt;code&gt;</c>，源码整段编码。</summary>
+/// <summary>代码的可选格式须精确表示同一段源码，旧代码始终按字面值处理。</summary>
+internal static class CodeInlineHtml
+{
+    internal static string? Normalize(string text, string? formatted, IRichTextSanitizer sanitizer)
+    {
+        if (string.IsNullOrEmpty(formatted))
+            return null;
+        // 外壳使开头、结尾的换行和空格也属于片段；清洗后再按 DOM 文本核对。
+        var clean = sanitizer.SanitizeBlockInline("<span>" + formatted + "</span>");
+        using var document = new HtmlParser().ParseDocument(clean);
+        var body = document.Body;
+        var span = body?.FirstElementChild;
+        if (body?.ChildNodes.Length != 1 || span?.LocalName != "span" || span.ChildElementCount == 0)
+            return null;
+        var literal = (IElement)span.Clone();
+        foreach (var formula in literal.QuerySelectorAll("math"))
+            formula.Parent!.ReplaceChild(document.CreateTextNode(formula.GetAttribute("data-latex") ?? ""), formula);
+        if (literal.TextContent != text)
+            return null;
+        foreach (var mark in span.QuerySelectorAll("*"))
+        {
+            if (mark.LocalName == "sup" && int.TryParse(mark.TextContent, out var number) && BlockFootnotes.Reference(mark.GetAttribute("data-fn"), number) is { } reference)
+            {
+                mark.OuterHtml = reference;
+                continue;
+            }
+            if (mark.Closest("sup[data-fn]") is not null)
+                continue;
+            if (mark.LocalName == "math")
+            {
+                if (InlineMath.Markup(mark.OuterHtml) is not { } math)
+                    return null;
+                mark.OuterHtml = math;
+                continue;
+            }
+            if (mark.Closest("math") is not null)
+                continue;
+            if (mark.LocalName == "img")
+            {
+                if (InlineImage.Markup(mark.GetAttribute("src"), mark.GetAttribute("alt"), mark.ClassName, mark.GetAttribute("style")) is not { } markup)
+                    return null;
+                mark.OuterHtml = markup;
+                continue;
+            }
+            if (mark.LocalName is not ("strong" or "b" or "bdo" or "kbd" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup" or "a") ||
+                mark.LocalName == "a" && BlockSchema.NavigationUrl(mark.GetAttribute("href")) is null)
+            {
+                return null;
+            }
+            foreach (var attribute in mark.Attributes.ToArray())
+            {
+                if (mark.LocalName == "bdo" && (attribute.Name == "lang" || attribute.Name == "dir" && attribute.Value is "ltr" or "rtl"))
+                    continue;
+                if (mark.LocalName != "a" || attribute.Name is not ("href" or "title" or "target" or "rel") ||
+                    attribute.Name == "target" && attribute.Value != "_blank")
+                {
+                    mark.RemoveAttribute(attribute.Name);
+                }
+            }
+        }
+        return span.InnerHtml;
+    }
+}
+
+/// <summary><c>core/code</c> 的渲染器：仅将通过校验的行内格式用于字面源码。</summary>
 public sealed class CodeBlock : BlockRenderer<CodeAttrs>
 {
     /// <inheritdoc />
     public override ValueTask<Html> RenderAsync(BlockRenderContext<CodeAttrs> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code>{Html.Escape(context.TypedAttrs?.Text ?? "")}</code></pre>\n"));
+        var language = context.TypedAttrs?.Language?.Trim();
+        var classAttr = !string.IsNullOrEmpty(language) && language.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '+' or '#' or '.')
+            ? $" class=\"language-{language}\""
+            : "";
+        var text = context.TypedAttrs?.Text ?? "";
+        var formatted = context.Block.GetString("formattedText") is { Length: > 0 } rich
+            ? CodeInlineHtml.Normalize(text, rich, context.Services.GetService(typeof(IRichTextSanitizer)) as IRichTextSanitizer ?? new RichTextSanitizer())
+            : null;
+        // 文档末尾会执行简码，代码中的方括号仍须按字面显示。
+        var content = (formatted ?? Html.Escape(text)).Replace("[", "&#91;", StringComparison.Ordinal);
+        return ValueTask.FromResult(new Html($"<pre{context.Wrapper()}><code{classAttr}>{content}</code></pre>\n"));
     }
 }
 
@@ -176,6 +296,15 @@ public sealed class SeparatorBlock : BlockRenderer
     public override ValueTask<Html> RenderAsync(BlockRenderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return ValueTask.FromResult(new Html($"<hr{context.Wrapper()}>\n"));
+        var decorative = context.Block.GetString("tagName") == "div";
+        var cssOpacity = context.Block.GetString("opacity") == "css";
+        var classes = decorative ? "np-block-separator np-separator" : "np-block-separator";
+        if (cssOpacity)
+        {
+            classes += " has-css-opacity";
+        }
+
+        var wrapper = context.Wrapper(classes);
+        return ValueTask.FromResult(new Html(decorative ? $"<div{wrapper}></div>\n" : $"<hr{wrapper}>\n"));
     }
 }

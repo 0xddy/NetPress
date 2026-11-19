@@ -9,13 +9,13 @@ namespace NetPress.E2E.Tests;
 /// <summary>
 /// 阶段 7 第 10 周的两条验收（38 §七），登录一次连着走。
 /// 验收三：「200 个区块的长文输入延迟 p95 &lt; 50 ms」——第 1 周在验证页上量过（<see cref="EditorSpikeTests"/>），
-/// 这里在真正的内容编辑页（<c>/admin/content/post/{id}</c>，编辑器由 npui 以 JS 应用页模块挂上）再量一遍：
+/// 这里在真正的内容编辑页（<c>/admin/content/post/{id}</c>，区块编辑器是照 WordPress 重做的 <c>.npe-app</c>）再量一遍：
 /// 真编辑器页没有验证页的 <c>window.spike</c>，量法自己注入——起点取画布上的 <c>beforeinput</c>（捕获阶段，
 /// 物理按键、输入法与 Playwright 的 <c>insertText</c> 都会触发），终点取画布 DOM 改完之后的下一帧，
 /// 与验证页的「事务后 rAF」是同一条线。200 块断言，1000 块只记录；两组数字写到 <c>artifacts/editor-bench/latency.json</c>。
 /// 旧内容往返：「旧内容（第 3 周编辑器与命令行建的）打开、保存后前台输出不变」——命令行建的正文就是
-/// <c>BlockTree.FromText</c> 的纯段落树（API 只给 <c>text</c> 走同一条路），原样保存一次、再让编辑器真往返一次
-/// （打一个空格再退掉，文档回原样但隐藏字段换成编辑器自己序列化的树），两次都比前台正文的 HTML。
+/// <c>BlockTree.FromText</c> 的纯段落树（API 只给 <c>text</c> 走同一条路），让编辑器真往返一次
+/// （打一个空格再退掉，文档回原样但保存送出去的是编辑器自己序列化的树），再比前台正文的 HTML。
 /// </summary>
 /// <param name="host">夹具。</param>
 public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
@@ -135,36 +135,32 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         var before = await FrontHtmlAsync(guest.Page, url!);
         Console.WriteLine($"[bench] 前台正文（保存前，{before.Length.ToString(CultureInfo.InvariantCulture)} 字符）：{Collapse(before)}");
 
-        // —— 步骤：管理员打开编辑页，什么都不改，点「保存」；前台再取一次：一字不差 ——
+        // —— 步骤：管理员打开编辑页：服务端给的树是三个纯段落，画布照它画出三段；没改动时主按钮「保存」不能点（同 WordPress） ——
         await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}");
         await ExpectVisibleAsync(canvas);
         await ExpectCountAsync(paragraphs, 3);
-        var served = await page.Locator("#np-edit-body").InputValueAsync();
-        AssertThreeParagraphs(served, "服务端写进隐藏字段的树");
-        await SaveAsync(page);
+        var served = await FetchBodyAsync(page, id);
+        AssertThreeParagraphs(served, "服务端给编辑器的树");
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
 
-        var after = await FrontHtmlAsync(guest.Page, url!);
-        AssertSameHtml(before, after, "原样保存");
-
-        // —— 步骤：再来一遍，这次让编辑器真往返：打一个空格再退掉——文档回到原样，
-        //    但 onChange 已经把编辑器自己序列化的区块树写进隐藏字段，这一次保存存的是「编辑器出来的那棵树」 ——
-        await ExpectVisibleAsync(canvas);
-        await ExpectCountAsync(paragraphs, 3);
+        // —— 步骤：让编辑器真往返：打一个空格再退掉——文档回到原样，但保存送出去的是编辑器自己序列化的那棵树；
+        //    前台再取一次：一字不差 ——
         await paragraphs.Last.ClickAsync();
         await page.Keyboard.PressAsync("End");
         await page.Keyboard.PressAsync("Space");
         await page.Keyboard.PressAsync("Backspace");
-        await Assertions.Expect(page.Locator("#np-edit")).ToHaveAttributeAsync(
-            "data-np-dirty", "", new LocatorAssertionsToHaveAttributeOptions { Timeout = Timeout });
-        var roundTripped = await page.Locator("#np-edit-body").InputValueAsync();
+        await Assertions.Expect(page.Locator(".npe-header__publish")).Not.ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
+        await UpdateAsync(page);
+
+        var roundTripped = await FetchBodyAsync(page, id);
         AssertThreeParagraphs(roundTripped, "编辑器序列化出来的树");
         Console.WriteLine(string.Equals(served, roundTripped, StringComparison.Ordinal)
-            ? "[bench] 编辑器序列化出来的区块树与服务端写进来的一字不差。"
-            : $"[bench] 编辑器序列化出来的区块树与服务端写进来的不同。\n服务端：{served}\n编辑器：{roundTripped}");
-        await SaveAsync(page);
+            ? "[bench] 编辑器序列化出来的区块树与服务端给进来的一字不差。"
+            : $"[bench] 编辑器序列化出来的区块树与服务端给进来的不同。\n服务端：{served}\n编辑器：{roundTripped}");
 
-        var reSaved = await FrontHtmlAsync(guest.Page, url!);
-        AssertSameHtml(before, reSaved, "编辑器往返后保存");
+        var after = await FrontHtmlAsync(guest.Page, url!);
+        AssertSameHtml(before, after, "编辑器往返后保存");
     }
 
     /// <summary>一组延迟样本的统计（毫秒）。</summary>
@@ -189,8 +185,6 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         var created = await CreateAsync(page, Request($"输入延迟 {label} 块", "draft", blocks));
         var id = created.GetProperty("id").GetInt64();
 
-        // 换页前把表单的脏标记摘掉：不然 leave.ts 的 beforeunload 会拦住导航
-        await LeaveAsync(page);
         await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}");
         await ExpectVisibleAsync(page.Locator(".npe-doc[contenteditable=true]"));
         await page.WaitForFunctionAsync(
@@ -281,12 +275,11 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         };
     }
 
-    /// <summary>打开前台页面，取正文容器（Aurora 的 <c>article.entry</c>；没有 <c>article</c> 就用 <c>main</c>）的 HTML。</summary>
+    /// <summary>打开前台页面，取 Twenty Twenty-Five 的文章正文容器 HTML。</summary>
     private static async Task<string> FrontHtmlAsync(IPage page, string url)
     {
         await page.GotoAsync(url);
-        var article = page.Locator("article").First;
-        var container = await page.Locator("article").CountAsync() > 0 ? article : page.Locator("main").First;
+        var container = page.Locator(".np-post-content");
         await ExpectVisibleAsync(container);
         return await container.InnerHTMLAsync();
     }
@@ -317,7 +310,7 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
             """);
     }
 
-    /// <summary>隐藏字段里的区块树：三个段落，类型都是 <c>core/paragraph</c>。</summary>
+    /// <summary>区块树里是三个段落，类型都是 <c>core/paragraph</c>。</summary>
     private static void AssertThreeParagraphs(string bodyJson, string what)
     {
         using var document = JsonDocument.Parse(bodyJson);
@@ -328,23 +321,8 @@ public sealed class EditorBenchmarkTests(HostFixture host) : E2EFlow(host)
         Console.WriteLine($"[bench] {what}：{bodyJson}");
     }
 
-    /// <summary>点「保存」并等保存成功的吐司。</summary>
-    private static async Task SaveAsync(IPage page)
-    {
-        await page.ClickAsync("button[name=action][value=save]");
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync(
-            "已保存", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-    }
-
-    /// <summary>摘掉编辑表单的脏标记：换页时不要弹离开确认。</summary>
-    private static async Task LeaveAsync(IPage page) =>
-        await page.EvaluateAsync("() => { document.querySelector('form[data-np-editor]')?.removeAttribute('data-np-dirty'); }");
-
     /// <summary>连续空白压成一个空格。</summary>
     private static string Collapse(string html) => Whitespace.Replace(html, " ").Trim();
-
-    private static Task ExpectVisibleAsync(ILocator locator) =>
-        Assertions.Expect(locator).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
     private static Task ExpectCountAsync(ILocator locator, int count) =>
         Assertions.Expect(locator).ToHaveCountAsync(count, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });

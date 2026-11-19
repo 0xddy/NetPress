@@ -27,8 +27,11 @@ public sealed class SiteView
     /// <summary>时区。</summary>
     public required string TimeZone { get; init; }
 
-    /// <summary>Logo（媒体随阶段 3 加入）。</summary>
+    /// <summary>站点在媒体库中选定的 Logo。</summary>
     public ImageView? Logo { get; init; }
+
+    /// <summary>浏览器标签页和主屏幕快捷方式使用的站点图标。</summary>
+    public ImageView? Icon { get; init; }
 
     /// <summary>隐私政策页的地址（「隐私」设置里选了并已发布才有）。</summary>
     public string? PrivacyPolicyUrl { get; init; }
@@ -131,6 +134,9 @@ public sealed class ContentView
     /// <summary>类型。</summary>
     public string Type => _content.Type;
 
+    /// <summary>文章形式，如 quote；文章没有形式时为 standard，其他类型为空。</summary>
+    public string? Format { get; internal set; }
+
     /// <summary>状态。</summary>
     public string Status => _content.Status;
 
@@ -204,8 +210,9 @@ public sealed class ContentView
     /// Liquid 模板与异步渲染器都能用，不用同步等异步。
     /// </summary>
     /// <param name="page">本次请求的页面上下文；区块模板的 <c>{% asset %}</c> 与取消令牌从它来。</param>
+    /// <param name="editorDocument">渲染供作者查看的完整正文，保留区块样式和正文分页两侧的内容。</param>
     /// <returns>HTML。</returns>
-    internal async ValueTask<Html> BodyAsync(PageContext? page)
+    internal async ValueTask<Html> BodyAsync(PageContext? page, bool editorDocument = false)
     {
         if (Protected)
         {
@@ -217,8 +224,21 @@ public sealed class ContentView
             return ready;
         }
 
-        var options = BlockContexts.For(_content.Ref, page);
-        var html = await _blocks.RenderAsync(_content.Body, options, page?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        // 正文是 core/post-content 的内容：钩在正文上的区块插到开头或末尾
+        var options = BlockContexts.For(_content.Ref, page, preview: editorDocument, model: _content) with { HookAnchor = BlockHookAnchors.PostContent };
+        var ct = page?.CancellationToken ?? CancellationToken.None;
+        Html html;
+        if (editorDocument && page is not null)
+        {
+            var result = await _blocks.RenderDocumentAsync(_content.Body, options, ct).ConfigureAwait(false);
+            foreach (var style in result.Styles)
+                page.Assets.Queue.AddInlineStyle(style);
+            html = result.Html;
+        }
+        else
+        {
+            html = await _blocks.RenderAsync(_content.Body, options, ct).ConfigureAwait(false);
+        }
         return _body ??= _hooks.Apply(ContentHooks.Body.For(_content.Type), html, _content.Ref);
     }
 
@@ -524,6 +544,8 @@ public sealed class MenuItemView
 /// <summary><c>comments[]</c>：单页上一条已通过的评论与它的回复。</summary>
 public sealed class CommentView
 {
+    /// <summary>当前访问者获准查看的本人待审评论；其他待审评论不会进入视图。</summary>
+    public bool IsPending { get; init; }
     /// <summary>评论 ID。</summary>
     public required long Id { get; init; }
 
@@ -564,6 +586,8 @@ public sealed class CommentView
 /// <summary>某条内容的评论区：本页的顶级评论（含回复）、分页、头像开关与「正在回复」。</summary>
 public sealed class CommentsView
 {
+    /// <summary>本页含当前访问者获准查看的本人待审评论。</summary>
+    public bool HasPending { get; init; }
     /// <summary>空评论区。</summary>
     public static CommentsView Empty { get; } = new();
 

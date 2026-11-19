@@ -2,11 +2,9 @@
  * 行内富文本控件（图片说明、引用出处这类不是内容属性的 HTML 串）。
  * 这一期就是多行文本，第 8 周再考虑挂一个小 ProseMirror。
  */
-import { TextControl } from "./TextControl";
-import type { RichTextControlProps } from "./types";
-
-/** 默认的帮助文字。 */
-const HELP = "可以写简单的 HTML 标签";
+import { __ } from "../i18n.js";
+import { TextControl } from "./TextControl.js";
+import type { RichTextControlProps } from "./types.js";
 
 /** 行内富文本控件。 */
 export function RichTextControl(props: RichTextControlProps) {
@@ -16,7 +14,7 @@ export function RichTextControl(props: RichTextControlProps) {
       label={props.label}
       value={props.value}
       onChange={props.onChange}
-      help={props.help ?? HELP}
+      help={props.help ?? __("RichTextControl.BasicHTMLTagsAreAllowed")}
       disabled={props.disabled}
       multiline
     />

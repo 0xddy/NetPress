@@ -1,6 +1,7 @@
 /**
  * 插入器的目录：哪些区块（与变体）能插、怎么分组、怎么搜、最近用过哪些。纯函数，界面在 Inserter.tsx / SlashMenu.tsx。
  */
+import { currentLocale, __ } from "@netpress/editor-sdk";
 import type { BlockDefinition, BlockVariationModel } from "../schema/definitions";
 
 /** 核心插件 ID（服务端 RegistrySet.CorePluginId）；本地镜像没有 pluginId，也算核心。 */
@@ -30,10 +31,11 @@ export interface CatalogItem {
   readonly plugin: boolean;
 }
 
-/** 一个定义的目录项：先是定义本身，再按顺序是它的每个变体。 */
+/** 按顺序列变体；有默认变体时省略重复的区块入口。 */
 export function catalogItems(definition: BlockDefinition): CatalogItem[] {
   const plugin = isPluginBlock(definition);
-  const items: CatalogItem[] = [
+  const variations = definition.name === "core/video" ? [] : definition.variations ?? [];
+  const items: CatalogItem[] = variations.some((variation) => variation.isDefault) ? [] : [
     {
       definition,
       key: definition.name,
@@ -43,7 +45,7 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
       plugin,
     },
   ];
-  for (const variation of definition.variations ?? [])
+  for (const variation of variations)
     items.push({
       definition,
       variation,
@@ -56,17 +58,46 @@ export function catalogItems(definition: BlockDefinition): CatalogItem[] {
   return items;
 }
 
-/** 分类的显示名；没列的分类按原名显示。 */
+/** 分类的显示名（同 WordPress 中文版的区块分类名）；没列的分类按原名显示。 */
 export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
-  text: "文本",
-  media: "媒体",
-  design: "设计",
-  embed: "嵌入",
-  theme: "主题",
-  widgets: "小部件",
+  get text() {
+    return __("Catalog.Text");
+  },
+  get media() {
+    return __("InserterLibrary.Media");
+  },
+  get design() {
+    return __("Catalog.Design");
+  },
+  get widgets() {
+    return __("Catalog.Widgets");
+  },
+  get theme() {
+    return __("Catalog.Themes");
+  },
+  get embed() {
+    return __("Embed.Embed");
+  },
 };
 
-const CATEGORY_ORDER = ["text", "media", "design", "theme", "embed", "widgets"];
+/** 核心分类的顺序（同 WP 插入器：文字、媒体、设计、小工具、主题、嵌入）。 */
+const CATEGORY_ORDER = ["text", "media", "design", "widgets", "theme", "embed"];
+
+/**
+ * 区块图标名 → @wordpress/icons 里对应的图标（插入器、预览卡、斜杠菜单画 WP 的线条图标）。
+ * 区块定义沿用规范图标的名字（media、divider……），WP 图标里叫法不同的在这里对上；对不上的由 WpIcon 退回规范图标。
+ */
+const WP_BLOCK_ICONS: Readonly<Record<string, string>> = {
+  media: "image",
+  divider: "separator",
+  package: "group",
+  embed: "globe",
+};
+
+/** 区块图标在插入器里用的名字。 */
+export function blockIcon(icon: string): string {
+  return WP_BLOCK_ICONS[icon] ?? icon;
+}
 
 /** 分类显示名。 */
 export function categoryLabel(category: string): string {
@@ -82,9 +113,10 @@ export function inInserter(definition: Pick<BlockDefinition, "supports">): boole
  * 能从插入器里直接插的区块：只能出现在特定父级里的（栏、列表项）不列，它们由所在容器的限定给出；
  * 声明了不进插入器的也不列。斜杠菜单用的是同一份目录。
  */
-export function buildCatalog(definitions: readonly BlockDefinition[]): CatalogItem[] {
+export function buildCatalog(definitions: readonly BlockDefinition[], hiddenBlockTypes: readonly string[] = [], chooserType?: string): CatalogItem[] {
   return definitions
-    .filter((d) => (!d.parent || d.parent.length === 0) && inInserter(d))
+    .filter((d) => (!d.parent || d.parent.length === 0) &&
+      (inInserter(d) || d.name === chooserType) && !hiddenBlockTypes.includes(d.name))
     .flatMap((definition) => catalogItems(definition));
 }
 
@@ -92,12 +124,20 @@ function normalize(text: string): string {
   return text.trim().toLowerCase();
 }
 
-/** 按标题（变体的也算）、变体说明、关键词、名字（命名空间后面那段）包含匹配；空查询给全部。 */
+/** 内置标题级别变体与原版一样只在有搜索词时出现。 */
+function headingLevelVariation(item: CatalogItem): string | undefined {
+  const name = item.variation?.name;
+  return item.definition.name === "core/heading" && name && /^h[1-6]$/.test(name) ? name : undefined;
+}
+
+/** 按标题、变体说明、关键词或区块名搜索；空查询只给目录项。 */
 export function searchCatalog(items: readonly CatalogItem[], query: string): CatalogItem[] {
   const q = normalize(query);
-  if (q === "") return [...items];
+  if (q === "") return items.filter((item) => !headingLevelVariation(item));
   return items.filter((item) => {
     const definition = item.definition;
+    const heading = headingLevelVariation(item);
+    if (heading) return q === heading || q === "heading" || normalize(item.title).includes(q);
     if (normalize(item.title).includes(q)) return true;
     if (normalize(definition.title).includes(q)) return true;
     if (item.variation && normalize(item.variation.description ?? "").includes(q)) return true;
@@ -127,7 +167,7 @@ export function groupCatalog(items: readonly CatalogItem[]): CatalogGroup[] {
     const ia = CATEGORY_ORDER.indexOf(a);
     const ib = CATEGORY_ORDER.indexOf(b);
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    return categoryLabel(a).localeCompare(categoryLabel(b), "zh-CN");
+    return categoryLabel(a).localeCompare(categoryLabel(b), currentLocale());
   });
   return keys.map((key) => ({ key, label: categoryLabel(key), items: groups.get(key)! }));
 }
@@ -135,6 +175,8 @@ export function groupCatalog(items: readonly CatalogItem[]): CatalogGroup[] {
 /** 最近使用：localStorage 里的目录项键（`定义名` 或 `定义名#变体名`）列表。 */
 export const RECENT_KEY = "npe.inserter.recent";
 export const RECENT_MAX = 5;
+const USAGE_KEY = "npe.inserter.usage";
+const scoped = (key: string, scope: string) => scope ? `${key}:${scope}` : key;
 
 function storage(): Storage | null {
   try {
@@ -145,9 +187,9 @@ function storage(): Storage | null {
 }
 
 /** 读最近使用的键（最近的在前）。 */
-export function loadRecent(store: Storage | null = storage()): string[] {
+export function loadRecent(store: Storage | null = storage(), scope = ""): string[] {
   try {
-    const raw = store?.getItem(RECENT_KEY);
+    const raw = store?.getItem(scoped(RECENT_KEY, scope));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
   } catch {
@@ -156,14 +198,34 @@ export function loadRecent(store: Storage | null = storage()): string[] {
 }
 
 /** 记一次使用；返回新的列表。 */
-export function pushRecent(key: string, store: Storage | null = storage()): string[] {
-  const next = [key, ...loadRecent(store).filter((k) => k !== key)].slice(0, RECENT_MAX);
+export function pushRecent(key: string, store: Storage | null = storage(), scope = ""): string[] {
+  const next = [key, ...loadRecent(store, scope).filter((k) => k !== key)].slice(0, RECENT_MAX);
   try {
-    store?.setItem(RECENT_KEY, JSON.stringify(next));
+    store?.setItem(scoped(RECENT_KEY, scope), JSON.stringify(next));
+    const counts = loadUsage(store, scope);
+    counts[key] = Math.min((counts[key] ?? 0) + 1, Number.MAX_SAFE_INTEGER);
+    store?.setItem(scoped(USAGE_KEY, scope), JSON.stringify(counts));
   } catch {
     // 私密窗口 / 禁了存储：记不住就算了
   }
   return next;
+}
+
+function loadUsage(store: Storage | null, scope: string): Record<string, number> {
+  try {
+    const raw: unknown = JSON.parse(store?.getItem(scoped(USAGE_KEY, scope)) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1]) && Number(entry[1]) > 0));
+  } catch { return {}; }
+}
+
+/** 使用频率优先；次数相同时按最近使用与原目录次序稳定排列。 */
+export function mostUsedItems(items: readonly CatalogItem[], store: Storage | null = storage(), scope = ""): CatalogItem[] {
+  const counts = loadUsage(store, scope);
+  const recent = loadRecent(store, scope);
+  const rank = (key: string) => recent.includes(key) ? recent.indexOf(key) : RECENT_MAX;
+  return items.filter((item) => (counts[item.key] ?? 0) > 0)
+    .sort((a, b) => (counts[b.key] ?? 0) - (counts[a.key] ?? 0) || rank(a.key) - rank(b.key)).slice(0, 9);
 }
 
 /** 最近使用对应的目录项（已经不存在的类型与变体跳过）。 */

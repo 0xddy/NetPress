@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using NetPress.Kernel.Plugins;
+using NetPress.Kernel.Themes;
 
 namespace NetPress.Contents.Tests;
 
@@ -111,10 +112,12 @@ internal static class ThemeInstallTestPackages
 }
 
 /// <summary>内存里的共享包存储：两个站点共用一个，模拟多实例的 <c>plugin_packages</c>。</summary>
-internal sealed class MemoryPackageStore : IPluginPackageStore
+internal sealed class MemoryPackageStore : IPluginPackageStore, IThemePackageSyncHistory
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<(string Id, string Version), (StoredPackageInfo Info, byte[] Content)> _rows = [];
+    private readonly Dictionary<string, Guid> _generations = new(StringComparer.Ordinal);
+    private readonly HashSet<(string Id, Guid Generation)> _removed = [];
 
     /// <summary>为真时存包失败（模拟存储一时连不上）。</summary>
     public bool FailSaves { get; set; }
@@ -146,6 +149,11 @@ internal sealed class MemoryPackageStore : IPluginPackageStore
         await content.CopyToAsync(buffer, cancellationToken);
         lock (_lock)
         {
+            if (!_generations.ContainsKey(info.Id))
+            {
+                _generations[info.Id] = Guid.NewGuid();
+            }
+
             _rows[(info.Id, info.Version)] = (info, buffer.ToArray());
         }
     }
@@ -160,7 +168,42 @@ internal sealed class MemoryPackageStore : IPluginPackageStore
                 _rows.Remove(key);
             }
 
+            if (version is null && keys.Count > 0 && _generations.Remove(pluginId, out var generation))
+            {
+                _removed.Add((pluginId, generation));
+            }
+
             return Task.FromResult(keys.Count > 0);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<Guid?> ObserveAsync(string themeId, string sha256, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            var found = _rows.Values.Any(r => r.Info.Id == themeId && string.Equals(r.Info.Sha256, sha256, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult<Guid?>(found ? _generations[themeId] : null);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(!_rows.Keys.Any(k => k.Id == themeId) && _removed.Contains((themeId, generation)));
+        }
+    }
+
+    /// <summary>模拟恢复到安装前的空快照：包行和之后产生的安装、卸载记录均不存在。</summary>
+    public void RestoreEmptySnapshot()
+    {
+        lock (_lock)
+        {
+            _rows.Clear();
+            _generations.Clear();
+            _removed.Clear();
         }
     }
 }

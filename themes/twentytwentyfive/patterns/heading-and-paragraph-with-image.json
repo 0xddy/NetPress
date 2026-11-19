@@ -1,0 +1,115 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "812104f805cfeb99d2858762f3e43c66",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-5",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "9358596d7cc149b5b716e9245f40e874",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "f94b7d4971afeddf89765e882ff84cf2",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "f5cdbd3350cf7ac9fa7b466c6a0c940f",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "About the event",
+                    "level": 2
+                  },
+                  "children": []
+                },
+                {
+                  "id": "a0ede14ea428d0a3ce190e3bb52e0ac1",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Held over a weekend, the event is structured around a series of exhibitions, workshops, and panel discussions. The exhibitions showcase a curated selection of photographs that tell compelling stories from various corners of the globe, each image accompanied by detailed narratives that provide context and deeper insight into the historical significance of the scenes depicted. These photographs are drawn from the archives of renowned photographers, as well as emerging talents, ensuring a blend of both classical and contemporary perspectives.",
+                    "fontSize": "medium"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "3df9bfb4e3a2166bf56d803a5b7c1bef",
+              "type": "core/column",
+              "attrs": {
+                "width": "50%",
+                "layout": {
+                  "type": "default"
+                },
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "2fc960c29147ab37d430198b4027f418",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Cliff Palace, Colorado",
+                    "size": "full",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/heading-and-paragraph-with-image",
+  "title": "Heading and paragraph with image on the right",
+  "description": "A two-column section with a heading and paragraph on the left, and an image on the right.",
+  "categories": [
+    "about"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/heading-and-paragraph-with-image.php",
+    "categories": [
+      "about"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

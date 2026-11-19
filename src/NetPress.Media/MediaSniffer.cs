@@ -4,10 +4,10 @@ using System.Text;
 namespace NetPress.Media;
 
 /// <summary>按魔数识别文件类型（不信扩展名），并从图片头里读宽高（不解码像素，不依赖图像库）。</summary>
-public static class MediaSniffer
+public static partial class MediaSniffer
 {
     /// <summary>识别需要的字节数。</summary>
-    public const int HeaderLength = 64;
+    public const int HeaderLength = 1445;
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -16,9 +16,22 @@ public static class MediaSniffer
     /// <returns>类型与扩展名；认不出为 <see langword="null"/>。</returns>
     public static (string Mime, string Extension)? Detect(ReadOnlySpan<byte> head)
     {
+        if (head.Length >= 14 && head.StartsWith("MThd"u8) && BinaryPrimitives.ReadUInt32BigEndian(head[4..]) == 6 &&
+            BinaryPrimitives.ReadUInt16BigEndian(head[8..]) <= 2 && BinaryPrimitives.ReadUInt16BigEndian(head[10..]) > 0 &&
+            BinaryPrimitives.ReadUInt16BigEndian(head[12..]) != 0)
+        {
+            return ("audio/midi", "mid");
+        }
+        if (head.Length >= 6 && head[..3].SequenceEqual(".ra"u8) && head[3] == 0xfd && BinaryPrimitives.ReadUInt16BigEndian(head[4..]) is >= 3 and <= 5)
+            return ("audio/x-realaudio", "ra");
         if (head.Length >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF)
         {
             return ("image/jpeg", "jpg");
+        }
+
+        if (head.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(head) == 0x1A45DFA3)
+        {
+            return IsWebM(head[4..]) ? ("video/webm", "webm") : null;
         }
 
         if (head.Length >= 8 && head[..8].SequenceEqual(PngSignature))
@@ -36,6 +49,12 @@ public static class MediaSniffer
             return ("image/webp", "webp");
         }
 
+        if (head.Length >= 12 && StartsWith(head, "RIFF") && head[8..12].SequenceEqual("WAVE"u8))
+            return ("audio/wav", "wav");
+
+        if (head.StartsWith("fLaC"u8))
+            return ("audio/flac", "flac");
+
         if (head.Length >= 12 && Ascii(head[4..8]) == "ftyp")
         {
             var brand = Ascii(head[8..12]);
@@ -44,8 +63,15 @@ public static class MediaSniffer
                 "avif" or "avis" => ("image/avif", "avif"),
                 "heic" or "heix" or "mif1" => ("image/heic", "heic"),
                 "qt  " => ("video/quicktime", "mov"),
+                "M4A " or "M4B " => ("audio/mp4", "m4a"),
                 _ => ("video/mp4", "mp4"),
             };
+        }
+
+        var vtt = head.StartsWith("\uFEFF"u8) ? head[3..] : head;
+        if (vtt.StartsWith("WEBVTT"u8) && (vtt.Length == 6 || vtt[6] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+        {
+            return ("text/vtt", "vtt");
         }
 
         if (head.Length >= 4 && StartsWith(head, "%PDF"))
@@ -63,7 +89,11 @@ public static class MediaSniffer
             return ("audio/mpeg", "mp3");
         }
 
-        if (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0)
+        // ADTS 的 layer 位为 00；MPEG 音频的 layer 不为 00，避免将 AAC 误判成 MP3。
+        if (head.Length >= 7 && head[0] == 0xFF && (head[1] & 0xF6) == 0xF0)
+            return ("audio/aac", "aac");
+
+        if (head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0 && (head[1] & 0x06) != 0)
         {
             return ("audio/mpeg", "mp3");
         }
@@ -80,6 +110,55 @@ public static class MediaSniffer
         }
 
         return null;
+    }
+
+    // EBML 文件由带长度的元素组成。Matroska 和 WebM 的开头相同，只有 DocType 元素才决定格式。
+    private static bool IsWebM(ReadOnlySpan<byte> header) => HasDocType(header, "webm"u8);
+
+    private static bool HasDocType(ReadOnlySpan<byte> header, ReadOnlySpan<byte> expected)
+    {
+        if (!ReadVint(ref header, identifier: false, out var headerSize) || headerSize > (ulong)header.Length)
+            return false;
+        var children = header[..(int)headerSize];
+        var foundType = false;
+        while (!children.IsEmpty)
+        {
+            if (!ReadVint(ref children, identifier: true, out var id) ||
+                !ReadVint(ref children, identifier: false, out var length) || length > (ulong)children.Length)
+            {
+                return false;
+            }
+            var value = children[..(int)length];
+            if (id == 0x4282)
+            {
+                if (foundType || !value.TrimEnd((byte)0).SequenceEqual(expected))
+                    return false;
+                foundType = true;
+            }
+            children = children[(int)length..];
+        }
+        return foundType;
+    }
+
+    private static bool ReadVint(ref ReadOnlySpan<byte> data, bool identifier, out ulong value, bool allowUnknown = false)
+    {
+        value = 0;
+        if (data.IsEmpty || data[0] == 0)
+            return false;
+        var width = 1;
+        var marker = 0x80;
+        while ((data[0] & marker) == 0)
+        {
+            width++;
+            marker >>= 1;
+        }
+        if (width > data.Length || (identifier && width > 4))
+            return false;
+        value = identifier ? data[0] : (uint)(data[0] & (marker - 1));
+        for (var i = 1; i < width; i++)
+            value = (value << 8) | data[i];
+        data = data[width..];
+        return identifier || allowUnknown || value != (1UL << (7 * width)) - 1;
     }
 
     /// <summary>从图片头里读宽高。</summary>

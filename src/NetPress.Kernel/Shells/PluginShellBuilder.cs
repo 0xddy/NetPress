@@ -30,6 +30,8 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
 
     public ICapabilityRegistry Capabilities => registries.Get<ICapabilityRegistry>(plugin);
 
+    public NetPress.Abilities.IAbilityRegistry Abilities => registries.Get<NetPress.Abilities.IAbilityRegistry>(plugin);
+
     public IImageSizeRegistry ImageSizes => registries.Get<IImageSizeRegistry>(plugin);
 
     public IJobRegistry Jobs => registries.Get<IJobRegistry>(plugin);
@@ -47,6 +49,8 @@ internal sealed class PluginShellBuilder(PluginContext plugin, IHookRegistrar ho
     public ILiquidRegistry Liquid => registries.Get<ILiquidRegistry>(plugin);
 
     public NetPress.Blocks.IBlockRegistry Blocks => registries.Get<NetPress.Blocks.IBlockRegistry>(plugin);
+
+    public NetPress.Icons.IIconRegistry Icons => registries.Get<NetPress.Icons.IIconRegistry>(plugin);
 
     /// <inheritdoc />
     public NetPress.Blocks.IBlockPatternRegistry Patterns => registries.Get<NetPress.Blocks.IBlockPatternRegistry>(plugin);

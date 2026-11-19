@@ -5,10 +5,20 @@ namespace NetPress.Blocks;
 
 /// <summary>区块树里的一个区块：稳定 ID、类型、按区块 schema 校验的属性、子区块。</summary>
 /// <remarks>反序列化 DTO，属性用 <c>set</c>（源生成器对 <c>init</c> 走参数化构造路径，缺省集合会变成 <see langword="null"/>）。</remarks>
-public sealed class Block
+public sealed class Block : IJsonOnDeserialized
 {
+    void IJsonOnDeserialized.OnDeserialized() => WordPressFieldBindings.Restore(this);
+
     /// <summary>稳定 ID，用于修订对比、协作、锚点；可为空。</summary>
     public string? Id { get; set; }
+
+    /// <summary>编辑器中的自定义显示名称；不改变区块类型与正文，相当于 WordPress 的 <c>metadata.name</c>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
+
+    /// <summary>区块可见性；<c>false</c> 从前台输出中省略，<c>{ "viewport": { "desktop": false, "tablet": false, "mobile": false } }</c> 按指定设备隐藏。相当于 WordPress 的 <c>metadata.blockVisibility</c>。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Visibility { get; set; }
 
     /// <summary>区块类型，如 <c>core/paragraph</c>。</summary>
     [JsonRequired]
@@ -16,6 +26,10 @@ public sealed class Block
 
     /// <summary>属性；没有属性时为 <see langword="null"/>。</summary>
     public JsonElement? Attrs { get; set; }
+
+    /// <summary>保存时发现属性不符合此区块的定义。保留属性和子区块以供编辑修正。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NeedsReview { get; set; }
 
     /// <summary>属性结构的版本（JSON 里是 <c>v</c>）；没有表示 1。定义的版本更高时，读取按定义的 <see cref="BlockDefinition.Migrate"/> 升级。</summary>
     [JsonPropertyName("v")]
@@ -28,6 +42,13 @@ public sealed class Block
     /// <summary>属性绑定：属性名 → 数据源（见 <see cref="BlockBinding"/>）；渲染时按数据源的值替换属性。没有为 <see langword="null"/>。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, BlockBinding>? Bindings { get; set; }
+
+    /// <summary>
+    /// 以这个区块为锚点时不再自动插的钩子区块（见 <see cref="BlockDefinition.BlockHooks"/>）：编辑器把钩子区块实体化进内容、
+    /// 或用户在「插件」面板关掉它之后记在这里。相当于 WordPress 的 <c>metadata.ignoredHookedBlocks</c>。没有为 <see langword="null"/>。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IgnoredHookedBlocks { get; set; }
 
     /// <summary>读一个字符串属性。</summary>
     /// <param name="name">属性名。</param>
@@ -68,6 +89,13 @@ public sealed class BlockTree : IEquatable<BlockTree>
 
     /// <summary>顶层区块。</summary>
     public IReadOnlyList<Block> Blocks { get; set; } = [];
+
+    /// <summary>
+    /// 整篇正文作为锚点（<see cref="BlockHookAnchors.PostContent"/>）时不再自动插的钩子区块；同 <see cref="Block.IgnoredHookedBlocks"/>，
+    /// 相当于 WordPress 存在文章元数据 <c>_wp_ignored_hooked_blocks</c> 里的那份。没有为 <see langword="null"/>。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? IgnoredHookedBlocks { get; set; }
 
     /// <summary>是否没有任何区块。</summary>
     [JsonIgnore]

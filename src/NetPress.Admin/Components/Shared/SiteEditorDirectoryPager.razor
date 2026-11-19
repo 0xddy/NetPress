@@ -1,0 +1,33 @@
+@inject IStringLocalizer T
+
+@if (PageCount > 1)
+{
+  <nav class="pg-site-editor__directory-pager" aria-label="@T["Querypagination.Pagination"].Value">
+    <label class="np-sr" for="np-directory-page">@T["NpText.CurrentPage"].Value</label>
+    <select class="np-select" id="np-directory-page" data-directory-page>
+      @for (var number = 1; number <= PageCount; number++)
+      {
+        <option value="@number" data-url="@UrlFor(number)" selected="@(number == Page)">@T["PatternWorkspace.PageOf", number, PageCount].Value</option>
+      }
+    </select>
+    @Arrow(Page - 1, "‹", "Querypagination.PreviousPage")
+    @Arrow(Page + 1, "›", "Querypagination.NextPage")
+  </nav>
+}
+
+@code {
+    [Parameter] public int Page { get; set; }
+    [Parameter] public int PageCount { get; set; }
+    [Parameter, EditorRequired] public Func<int, string> UrlFor { get; set; } = null!;
+
+    private RenderFragment Arrow(int page, string glyph, string key) => @<text>
+      @if (page >= 1 && page <= PageCount)
+      {
+        <a class="np-btn" href="@UrlFor(page)" aria-label="@T[key].Value">@glyph</a>
+      }
+      else
+      {
+        <button class="np-btn" type="button" disabled aria-label="@T[key].Value">@glyph</button>
+      }
+    </text>;
+}

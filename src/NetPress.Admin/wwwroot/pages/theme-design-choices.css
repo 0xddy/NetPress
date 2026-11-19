@@ -1,0 +1,157 @@
+/* 设计面板里的布局缩略图与风格样本。字体沿用主题可跨启用状态访问的素材地址。 */
+@font-face {
+  font-family: "NP TT5 Manrope";
+  src: url("/_themes/twentytwentyfive/current/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Fira Code";
+  src: url("/_themes/twentytwentyfive/current/fonts/fira-code/FiraCode-VariableFont_wght.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Fira Sans";
+  src: url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Beiruti";
+  src: url("/_themes/twentytwentyfive/current/fonts/beiruti/Beiruti-VariableFont_wght.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Literata";
+  src: url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Platypi";
+  src: url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-VariableFont_wght.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Roboto Slab";
+  src: url("/_themes/twentytwentyfive/current/fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Vollkorn";
+  src: url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-VariableFont_wght.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NP TT5 Ysabeau Office";
+  src: url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.pg-td-choices { min-width: 0; }
+.pg-td-choices__group + .pg-td-choices__group { margin-block-start: 20px; }
+.pg-td-choices__group > .np-settings__title { margin: 0 0 10px; }
+.pg-td-choices__field + .pg-td-choices__field { margin-block-start: 14px; }
+.pg-td-choices__field > .pg-ftable__hint { margin: 4px 0 0; }
+.pg-td-choices__field > .np-field-error { margin-block: 6px; }
+
+/* 窄桌面侧栏和移动端使用同样的可换行网格。 */
+.pg-td-choices__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 94px), 1fr));
+  gap: 8px;
+}
+.pg-td-choices--variations .pg-td-choices__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 124px), 1fr));
+}
+.pg-td-choices__choice { position: relative; display: flex; min-width: 0; cursor: pointer; }
+.pg-td-choices__radio {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--npa-accent);
+  cursor: pointer;
+}
+.pg-td-choices__tile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid var(--npa-border-input);
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface);
+  color: var(--npa-text);
+}
+.pg-td-choices__choice:hover .pg-td-choices__tile { border-color: var(--npa-border-input-hover); }
+.pg-td-choices__radio:checked + .pg-td-choices__tile {
+  border-color: var(--npa-accent);
+  box-shadow: inset 0 0 0 1px var(--npa-accent);
+  background: var(--npa-accent-soft);
+}
+.pg-td-choices__radio:focus-visible + .pg-td-choices__tile {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+}
+.pg-td-choices__label {
+  padding-inline: 2px;
+  overflow-wrap: anywhere;
+  font-size: var(--npa-fs-md);
+  line-height: 1.35;
+}
+.pg-td-choices__label { font-weight: var(--npa-fw-semibold); }
+.pg-td-choices__none { width: fit-content; margin-block-start: 4px; }
+.pg-td-choices__wireframe {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 60px;
+  padding: 4px 14px 2px 0;
+  border-radius: var(--npa-r-md);
+  background: var(--npa-surface-muted);
+}
+.pg-td-choices__page { fill: var(--npa-surface); stroke: var(--npa-border-strong); }
+.pg-td-choices__blocks { fill: var(--npa-surface-sunken); stroke: var(--npa-border-strong); stroke-width: .6; }
+.pg-td-choices__lines { fill: none; stroke: var(--npa-text-2); stroke-width: 1.4; stroke-linecap: round; }
+
+.pg-td-choices__sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 64px;
+  padding: 4px 10px 4px 0;
+  border-radius: var(--npa-r-md);
+  background: var(--pg-td-base);
+  color: var(--pg-td-contrast);
+}
+.pg-td-choices__type { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+.pg-td-choices__type-heading { font-family: var(--pg-td-heading-font); font-size: 27px; }
+.pg-td-choices__type-body { font-family: var(--pg-td-body-font); font-size: 15px; }
+.pg-td-choices__swatches { display: flex; justify-content: center; gap: 4px; }
+.pg-td-choices__swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid color-mix(in srgb, var(--pg-td-contrast) 55%, transparent);
+  border-radius: 50%;
+}
+.pg-td-choices__swatch--base { background: var(--pg-td-base); }
+.pg-td-choices__swatch--contrast { background: var(--pg-td-contrast); }
+.pg-td-choices__swatch--one { background: var(--pg-td-accent-one); }
+.pg-td-choices__swatch--two { background: var(--pg-td-accent-two); }
+.pg-td-choices__swatch--three { background: var(--pg-td-accent-three); }
+
+@media (forced-colors: active) {
+  .pg-td-choices__sample { forced-color-adjust: none; }
+  .pg-td-choices__radio:focus-visible + .pg-td-choices__tile { outline-color: Highlight; }
+}

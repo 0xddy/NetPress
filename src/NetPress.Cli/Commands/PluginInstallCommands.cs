@@ -12,7 +12,7 @@ namespace NetPress.Cli.Commands;
 /// <c>netpress plugin install / uninstall / search / installed / sources</c>：插件包管理，走内核的 <see cref="IPluginInstaller"/>
 /// （哈希与签名、清单与布局、审计，再解包到 <c>{Plugins:InstallDirectory}/{id}/{version}/</c>）。
 /// <c>install</c> 的参数可以是本地 nupkg、<c>http://</c> / <c>https://</c> 开头的包地址（从地址安装，见 <see cref="IsUrlTarget"/>），或插件源里的包 ID。
-/// 安装不等于启用：装完要 <c>plugin enable</c>（或 <c>install --enable</c>）才会写进站点描述。
+/// 同 ID 的安装会替换已有包，已启用的插件随安装切换。新装或已停用时使用 <c>plugin enable</c> 或 <c>install --enable</c> 启用。
 /// </summary>
 internal static class PluginInstallCommands
 {
@@ -32,7 +32,7 @@ internal static class PluginInstallCommands
         var enable = new Option<bool>("--enable") { Description = "安装后立即启用刚装的这个版本" };
         var noAudit = new Option<bool>("--no-audit") { Description = "跳过插件源的漏洞库检查" };
 
-        var command = new Command("install", "安装插件包（本地 nupkg、nupkg 的地址或插件源里的包 ID）");
+        var command = new Command("install", "安装或覆盖插件包（本地 nupkg、nupkg 的地址或插件源里的包 ID）");
         command.Arguments.Add(package);
         command.Options.Add(version);
         command.Options.Add(source);
@@ -90,7 +90,7 @@ internal static class PluginInstallCommands
                 return CliApp.Failed;
             }
 
-            var replaced = result.Replaced ? "（覆盖了同版本）" : "";
+            var replaced = result.Replaced ? "（覆盖了已有插件）" : "";
             await runtime.Output.WriteLineAsync($"已安装 {result.Id} {result.Version!.ToNormalizedString()} → {result.Directory}{replaced}");
             await runtime.Output.WriteLineAsync($"  SHA-256 {result.Sha256}");
             if (result.Signature is { } signature)
@@ -102,6 +102,12 @@ internal static class PluginInstallCommands
             }
 
             await WriteFindingsAsync(runtime.Output, result.Findings);
+            if (result.Switched is not null)
+            {
+                await runtime.Output.WriteLineAsync($"插件 {result.Id} 已切换到 {result.Version.ToNormalizedString()}，继续保持启用。");
+                return CliApp.Ok;
+            }
+
             if (!parse.GetValue(enable))
             {
                 await runtime.Output.WriteLineAsync($"尚未启用；用 plugin enable {result.Id} 启用。");

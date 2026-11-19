@@ -45,9 +45,13 @@ import * as progress from "./behaviors/progress";
 import * as reveal from "./behaviors/reveal";
 import * as roles from "./behaviors/roles";
 import * as saveState from "./behaviors/save-state";
+import * as savedListViews from "./behaviors/saved-list-views";
 import * as sidebar from "./behaviors/sidebar";
+import * as siteWorkspace from "./behaviors/site-workspace";
 import * as slide from "./behaviors/slide";
+import * as templateWizard from "./behaviors/template-wizard";
 import * as themes from "./behaviors/themes";
+import * as themeDesign from "./behaviors/theme-design";
 import * as tagSuggest from "./behaviors/tag-suggest";
 import * as toast from "./behaviors/toast";
 import * as toggle from "./behaviors/toggle";
@@ -55,6 +59,16 @@ import * as tree from "./behaviors/tree";
 
 import type { MediaChoice, PickOptions } from "./behaviors/media-picker";
 import type { ToastOptions } from "./behaviors/toast";
+
+// 在启动 Blazor 前登记。当前 JS 应用接管自己的历史项时，框架不应再取一份 SSR 页面来替换它。
+window.addEventListener(
+  "popstate",
+  (event) => {
+    const routed = new CustomEvent("np:app-popstate", { detail: event, cancelable: true });
+    if (!window.dispatchEvent(routed)) event.stopImmediatePropagation();
+  },
+  true,
+);
 
 /** 页面脚本能用的东西。 */
 export interface NpUi {
@@ -79,6 +93,7 @@ function init(): void {
   document.documentElement.classList.add("np-js");
   anchor.init();
   dismiss.init();
+  siteWorkspace.init();
   sidebar.init();
   cmdk.init();
   reveal.init();
@@ -99,6 +114,8 @@ function init(): void {
   pluginInstall.init();
   pluginModal.init();
   themes.init();
+  themeDesign.init();
+  templateWizard.init();
   tree.init();
   fileEditor.init();
   saveState.init();
@@ -123,6 +140,7 @@ function init(): void {
   categories.init();
   datepicker.init();
   columns.init();
+  savedListViews.init();
   inlineEdit.init();
   tagSuggest.init();
   connection.start();

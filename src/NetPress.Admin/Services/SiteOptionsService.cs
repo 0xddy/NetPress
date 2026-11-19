@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.UI;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -50,7 +51,7 @@ public sealed record SiteOptionsOutcome(IReadOnlyDictionary<string, string> Fiel
 /// <param name="settings">设置存储（Feeds 模块的 <c>netpress.feeds</c>）。</param>
 /// <param name="contents">内容（页面下拉、校验选的页面、建隐私政策页）。</param>
 /// <param name="translator">翻译器。</param>
-public sealed class SiteOptionsService(ISiteOptions options, ISettingStore settings, IContentStore contents, ITranslator translator)
+public sealed class SiteOptionsService(ISiteOptions options, ISettingStore settings, IContentStore contents, IStringLocalizer translator)
 {
     /// <summary>页面的内容类型名。</summary>
     public const string PageType = "page";
@@ -78,16 +79,17 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
 
     /// <summary>读「阅读」的表单。</summary>
     /// <param name="form">表单。</param>
-    /// <param name="current">当前值（读不出数字时兜底）。</param>
+    /// <param name="current">当前设置，用于保留未启用的页面选择和读不出的数字。</param>
     /// <returns>用户填的值。</returns>
     public static ReadingInput ReadReading(IFormCollection form, ReadingInput current)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(current);
+        var usePages = Text(form, "frontPage") == "page";
         return new ReadingInput(
-            Text(form, "frontPage") == "page" ? FrontPageMode.Page : FrontPageMode.Posts,
-            Id(form, "frontPageId"),
-            Id(form, "postsPageId"),
+            usePages ? FrontPageMode.Page : FrontPageMode.Posts,
+            usePages ? Id(form, "frontPageId") : current.FrontPageId,
+            usePages ? Id(form, "postsPageId") : current.PostsPageId,
             Number(form, "postsPerPage", current.PostsPerPage),
             Number(form, "feedItems", current.FeedItems),
             Text(form, "feedContent") == "full",
@@ -134,34 +136,34 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         {
             if (input.FrontPageId is null)
             {
-                errors["frontPageId"] = translator["要选一个页面做主页。"];
+                errors["frontPageId"] = translator["SiteOptions.SelectAPageToUseAsTheHomepage"].Value;
             }
             else if (!await IsPageAsync(input.FrontPageId.Value, draftsToo: false, cancellationToken))
             {
-                errors["frontPageId"] = translator["选的页面不在了或还没发布。"];
+                errors["frontPageId"] = translator["SiteOptions.ThePageYouChoseNoLongerExistsOrIsNot"].Value;
             }
-        }
 
-        if (input.PostsPageId is { } postsPage)
-        {
-            if (!await IsPageAsync(postsPage, draftsToo: false, cancellationToken))
+            if (input.PostsPageId is { } postsPage)
             {
-                errors["postsPageId"] = translator["选的页面不在了或还没发布。"];
-            }
-            else if (postsPage == input.FrontPageId)
-            {
-                errors["postsPageId"] = translator["主页和文章页不能是同一个页面。"];
+                if (!await IsPageAsync(postsPage, draftsToo: false, cancellationToken))
+                {
+                    errors["postsPageId"] = translator["SiteOptions.ThePageYouChoseNoLongerExistsOrIsNot"].Value;
+                }
+                else if (postsPage == input.FrontPageId)
+                {
+                    errors["postsPageId"] = translator["SiteOptions.TheHomepageAndThePostsPageCannotBeTheSame"].Value;
+                }
             }
         }
 
         if (input.PostsPerPage is < 1 or > 200)
         {
-            errors["postsPerPage"] = translator["每页篇数要在 1 到 200 之间。"];
+            errors["postsPerPage"] = translator["SiteOptions.TheNumberOfPostsPerPageMustBeBetweenAnd"].Value;
         }
 
         if (input.FeedItems is < MinFeedItems or > MaxFeedItems)
         {
-            errors["feedItems"] = translator["Feed 条数要在 {0} 到 {1} 之间。", MinFeedItems, MaxFeedItems];
+            errors["feedItems"] = translator["SiteOptions.TheNumberOfFeedItemsMustBeBetweenAnd", MinFeedItems, MaxFeedItems].Value;
         }
 
         return errors;
@@ -185,8 +187,11 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             AllowComments = form.ContainsKey("allowComments"),
             RequireNameEmail = form.ContainsKey("requireNameEmail"),
             RequireLogin = form.ContainsKey("requireLogin"),
+            ShowCommentCookiesOptIn = form.ContainsKey("showCommentsCookiesOptIn"),
             AutoCloseDays = form.ContainsKey("autoClose") ? Number(form, "autoCloseDays", current.AutoCloseDays) : 0,
-            ThreadDepth = form.ContainsKey("threaded") ? Number(form, "threadDepth", current.ThreadDepth) : 1,
+            ThreadDepth = Number(form, "threadDepth", current.ThreadDepth),
+            Threaded = form.ContainsKey("threaded"),
+            DefaultLastPage = form.ContainsKey("defaultPage") ? Text(form, "defaultPage") != "oldest" : current.DefaultLastPage,
             Paginate = form.ContainsKey("paginate"),
             CommentsPerPage = Number(form, "commentsPerPage", current.CommentsPerPage),
             NewestFirst = Text(form, "order") == "newest",
@@ -196,6 +201,8 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             ModerationKeys = Lines(form["moderationKeys"].ToString()),
             Blocklist = Lines(form["blocklist"].ToString()),
             ShowAvatars = form.ContainsKey("showAvatars"),
+            AvatarRating = form.ContainsKey("avatarRating") ? Text(form, "avatarRating") : current.AvatarRating,
+            AvatarDefault = form.ContainsKey("avatarDefault") ? Text(form, "avatarDefault") : current.AvatarDefault,
             NotifyAuthor = form.ContainsKey("notifyAuthor"),
             NotifyModeration = form.ContainsKey("notifyModeration"),
         };
@@ -221,28 +228,38 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <param name="input">值。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>按字段名的错误。</returns>
-    public static Dictionary<string, string> ValidateDiscussion(DiscussionSettings input, ITranslator translator)
+    public static Dictionary<string, string> ValidateDiscussion(DiscussionSettings input, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (input.AutoCloseDays < 0)
         {
-            errors["autoCloseDays"] = translator["天数不能是负数。"];
+            errors["autoCloseDays"] = translator["SiteOptions.TheNumberOfDaysCannotBeNegative"].Value;
         }
 
         if (input.ThreadDepth is < 1 or > 10)
         {
-            errors["threadDepth"] = translator["嵌套层数要在 1 到 10 之间。"];
+            errors["threadDepth"] = translator["SiteOptions.TheNumberOfNestingLevelsMustBeBetweenAnd"].Value;
         }
 
         if (input.CommentsPerPage is < 1 or > 500)
         {
-            errors["commentsPerPage"] = translator["每页条数要在 1 到 500 之间。"];
+            errors["commentsPerPage"] = translator["SiteOptions.TheNumberOfItemsPerPageMustBeBetweenAnd"].Value;
         }
 
         if (input.MaxLinks < 0)
         {
-            errors["maxLinks"] = translator["链接数不能是负数。"];
+            errors["maxLinks"] = translator["SiteOptions.TheNumberOfLinksCannotBeNegative"].Value;
+        }
+
+        if (!GravatarUrl.IsRating(input.AvatarRating))
+        {
+            errors["avatarRating"] = translator["Discussion.InvalidAvatarRating"].Value;
+        }
+
+        if (!GravatarUrl.IsDefault(input.AvatarDefault))
+        {
+            errors["avatarDefault"] = translator["Discussion.InvalidAvatarDefault"].Value;
         }
 
         return errors;
@@ -271,6 +288,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
             LargeWidth = Number(form, "largeWidth", current.LargeWidth),
             LargeHeight = Number(form, "largeHeight", current.LargeHeight),
             OrganizeByDate = form.ContainsKey("organizeByDate"),
+            AttachmentPagesEnabled = form.ContainsKey("attachmentPagesEnabled"),
         };
     }
 
@@ -294,7 +312,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <param name="input">值。</param>
     /// <param name="translator">翻译器。</param>
     /// <returns>按字段名的错误。</returns>
-    public static Dictionary<string, string> ValidateMedia(MediaSettings input, ITranslator translator)
+    public static Dictionary<string, string> ValidateMedia(MediaSettings input, IStringLocalizer translator)
     {
         ArgumentNullException.ThrowIfNull(input);
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -310,7 +328,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         {
             if (value is < 0 or > MaxSize)
             {
-                into[field] = translator["尺寸要在 0 到 {0} 之间。", MaxSize];
+                into[field] = translator["SiteOptions.TheSizeMustBeBetweenAnd", MaxSize].Value;
             }
         }
     }
@@ -328,7 +346,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     {
         if (pageId is { } id && !await IsPageAsync(id, draftsToo: true, cancellationToken))
         {
-            return new SiteOptionsOutcome(new Dictionary<string, string>(StringComparer.Ordinal) { ["policyPageId"] = translator["选的页面不在了。"] });
+            return new SiteOptionsOutcome(new Dictionary<string, string>(StringComparer.Ordinal) { ["policyPageId"] = translator["SiteOptions.ThePageYouChoseNoLongerExists"].Value });
         }
 
         var current = await options.PrivacyAsync(cancellationToken);
@@ -346,7 +364,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     {
         var draft = new ContentDraft(PageType)
         {
-            Title = translator["隐私政策"],
+            Title = translator["SiteOptions.PrivacyPolicy"].Value,
             Status = ContentStatus.Draft,
             Body = BlockTree.FromText(PolicyTemplate(translator)),
         };
@@ -386,10 +404,10 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
                 Order = ContentOrder.TitleAscending,
             },
             cancellationToken);
-        var items = new List<NpOption>(page.Items.Count + 1) { new(NoPage, translator["— 选择 —"]) };
+        var items = new List<NpOption>(page.Items.Count + 1) { new(NoPage, translator["SiteOptions.Select"].Value) };
         items.AddRange(page.Items.Select(content => new NpOption(
             content.Id.ToString(CultureInfo.InvariantCulture),
-            content.Status == ContentStatus.Published ? Title(content, translator) : translator["{0}（草稿）", Title(content, translator)])));
+            content.Status == ContentStatus.Published ? Title(content, translator) : translator["SiteOptions.Draft", Title(content, translator)].Value)));
         return items;
     }
 
@@ -463,7 +481,7 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
     /// <summary>Feeds 模块的设置键（模块在 <c>FeedSettings.Key</c> 里定义，后台不引用模块，所以这里写一份）。</summary>
     private const string FeedKey = "netpress.feeds";
 
-    private static string Title(Content content, ITranslator translator) => content.Title is { Length: > 0 } title ? title : translator["（无标题）"];
+    private static string Title(Content content, IStringLocalizer translator) => content.Title is { Length: > 0 } title ? title : translator["PublishPanel.NoTitle"].Value;
 
     private static string Text(IFormCollection form, string name) => form[name].ToString().Trim();
 
@@ -474,16 +492,16 @@ public sealed class SiteOptionsService(ISiteOptions options, ISettingStore setti
         int.TryParse(Text(form, name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : fallback;
 
     /// <summary>隐私政策页的初稿（WordPress 那份模板的中文大意，短一些；作者自己按站点情况改）：按建站时的语言翻好再存。</summary>
-    private static string PolicyTemplate(ITranslator translator)
+    private static string PolicyTemplate(IStringLocalizer translator)
     {
         string[] paragraphs =
         [
-            translator["这是隐私政策的初稿。请按本站点的实际情况修改后再发布。"],
-            translator["我们收集什么"] + "\n" + translator["访客留下的评论会保存姓名、电子邮件、网址与评论内容。上传图片时请避免包含位置信息。"],
-            translator["为什么收集"] + "\n" + translator["为了显示评论、防止垃圾评论，以及在你同意时与你联系。"],
-            translator["保存多久"] + "\n" + translator["评论及其元数据一直保留，以便识别并自动通过后续评论。注册用户的个人资料保存到账户删除为止。"],
-            translator["你的权利"] + "\n" + translator["你可以要求我们导出或删除我们保存的你的个人数据，账户与评论都包括在内。"],
-            translator["数据发往哪里"] + "\n" + translator["访客的评论可能会交给自动垃圾评论检测服务。"],
+            translator["SiteOptions.ThisIsADraftPrivacyPolicyEditItToMatch"].Value,
+            translator["SiteOptions.WhatWeCollect"].Value + "\n" + translator["SiteOptions.CommentsLeftByVisitorsStoreTheNameEmailURLAnd"].Value,
+            translator["SiteOptions.WhyWeCollectIt"].Value + "\n" + translator["SiteOptions.ToDisplayCommentsPreventSpamAndContactYouWhenYou"].Value,
+            translator["SiteOptions.HowLongToKeep"].Value + "\n" + translator["SiteOptions.CommentsAndTheirMetadataAreRetainedIndefinitelySoThatFollow"].Value,
+            translator["SiteOptions.YourRights"].Value + "\n" + translator["SiteOptions.YouCanAskUsToExportOrDeleteThePersonal"].Value,
+            translator["SiteOptions.WhereDataIsSent"].Value + "\n" + translator["SiteOptions.VisitorCommentsMayBeCheckedThroughAnAutomatedSpamDetection"].Value,
         ];
         return string.Join("\n\n", paragraphs);
     }

@@ -53,20 +53,46 @@ describe("斜杠菜单", () => {
     expect(slashKey.getState(view.state)).toMatchObject({ active: true, query: "", index: 0 });
     type(view, "标");
     expect(slashKey.getState(view.state)?.query).toBe("标");
-    expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual(["core/heading"]);
+    expect(slashItems(options, view.state).items.map((i) => i.key)).toEqual([
+      "core/heading", "core/heading#h1", "core/heading#h2", "core/heading#h3",
+      "core/heading#h4", "core/heading#h5", "core/heading#h6",
+      "core/icon#default", "core/social-links",
+    ]);
+  });
+
+  it("斜杠沿用标题目录，按 H4 插入时保存四级", () => {
+    const view = viewOf();
+    try {
+      type(view, "/");
+      expect(slashItems(options, view.state).items.filter((item) => item.definition.name === "core/heading")
+        .map((item) => item.key)).toEqual(["core/heading"]);
+      type(view, "Heading");
+      expect(slashItems(options, view.state).items.map((item) => item.key)).toEqual(
+        searchCatalog(catalog, "Heading").map((item) => item.key),
+      );
+      view.dispatch(view.state.tr.insertText("H4", 2, view.state.selection.from));
+      expect(slashItems(options, view.state).items.map((item) => item.key)).toEqual(["core/heading#h4"]);
+      expect(key(view, "Enter")).toBe(true);
+      expect(docToTree(codec, view.state.doc).blocks).toMatchObject([
+        { type: "core/heading", attrs: { level: 4 } },
+      ]);
+      expect(view.state.doc.textContent).toBe("");
+    } finally {
+      view.destroy();
+    }
   });
 
   it("↑↓ 选、回车插入并把 / 词删掉", () => {
     const view = viewOf();
     type(view, "/");
     const all = slashItems(options, view.state);
-    expect(all.items.length).toBe(8);
-    expect(all.total).toBeGreaterThan(8);
+    expect(all.items.length).toBe(9);
+    expect(all.total).toBeGreaterThan(9);
     expect(key(view, "ArrowDown")).toBe(true);
     expect(slashKey.getState(view.state)?.index).toBe(1);
     expect(key(view, "ArrowUp")).toBe(true);
     expect(key(view, "ArrowUp")).toBe(true);
-    expect(slashKey.getState(view.state)?.index).toBe(7);
+    expect(slashKey.getState(view.state)?.index).toBe(8);
     type(view, "引");
     expect(key(view, "Enter")).toBe(true);
     const blocks = docToTree(codec, view.state.doc).blocks;

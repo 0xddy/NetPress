@@ -1,0 +1,179 @@
+<div class="pg-type-controls" data-np-theme-typography
+     data-default="@T["Common.Default"].Value" data-italic="@T["ThemeDesignTypography.ItalicFormat", "{0}"].Value"
+     data-oblique="@T["ThemeDesignTypography.ObliqueFormat", "{0}"].Value"
+     data-custom-size="@T["TypographyPanel.SetCustomSize"].Value" data-use-preset="@T["TypographyPanel.UseSizePreset"].Value">
+  <div hidden>
+    @foreach (var token in Model.Tokens.SelectMany(static group => group.Tokens)
+                 .Where(static token => token.Name.StartsWith(SizeToken, StringComparison.Ordinal)))
+    {
+      var slug = token.Name[SizeToken.Length..];
+      var (label, shortLabel) = SizeLabel(slug, token.Label);
+      <span data-typography-size-source="@slug" data-label="@label" data-short="@shortLabel" data-size="@token.ThemeValue"></span>
+    }
+    @foreach (var (weight, key) in Weights)
+    {
+      <span data-typography-weight="@weight" data-label="@T[key].Value"></span>
+    }
+  </div>
+  <header class="pg-type-controls__head">
+    <h4>@T["BlockPanel.Typography"].Value</h4>
+    <button id="np-typography-options" type="button" class="pg-typography__icon" data-typography-options
+            aria-label="@T["TypographyPanel.TypographyOptions"].Value" title="@T["TypographyPanel.TypographyOptions"].Value"
+            aria-haspopup="menu" aria-expanded="false" aria-controls="np-typography-options-menu">
+      <NpIcon Name="more-v" Size="16" />
+    </button>
+    <div id="np-typography-options-menu" class="pg-type-controls__menu" role="menu" tabindex="-1"
+         aria-labelledby="np-typography-options" data-typography-menu hidden>
+      <div role="group" aria-label="@T["BlockPanel.Typography"].Value">
+        @foreach (var (property, key) in MenuItems)
+        {
+          <div role="menuitemcheckbox" tabindex="-1" aria-checked="true" aria-disabled="true" data-typography-menu-item="@property">
+            <NpIcon Name="check" Size="16" /> @T[key].Value
+          </div>
+        }
+      </div>
+      <div role="separator"></div>
+      <button type="button" role="menuitem" tabindex="-1" data-typography-reset disabled>@T["ThemeDesignElements.ResetAll"].Value</button>
+    </div>
+  </header>
+  <button id="np-typography-color" type="button" class="pg-typography__row pg-typography__list"
+          data-typography-color aria-expanded="false" aria-haspopup="dialog">
+    <span class="pg-type-controls__swatch" data-typography-color-swatch data-sample-empty="true" aria-hidden="true"></span>
+    @T["ColorRow.Color"].Value
+  </button>
+  @ChildContent
+  <div class="pg-type-controls__field" data-typography-field="fontSize">
+    <div class="pg-type-controls__head">
+      <span class="pg-type-controls__label" id="np-typography-size-label">@T["TypographyPanel.FontSize"].Value</span>
+      <button type="button" class="pg-typography__icon" data-typography-size-mode aria-pressed="false"
+              aria-label="@T["TypographyPanel.SetCustomSize"].Value" title="@T["TypographyPanel.SetCustomSize"].Value">
+        <NpIcon Name="settings" Size="16" />
+      </button>
+    </div>
+    <div class="pg-type-controls__presets" data-typography-size-presets role="radiogroup" aria-labelledby="np-typography-size-label"></div>
+    <select class="np-select" data-typography-size-select aria-labelledby="np-typography-size-label" hidden></select>
+    <div class="pg-type-controls__custom-size" data-typography-size-custom hidden>
+      <div class="pg-type-controls__number">
+        <input class="np-input" type="number" min="0.1" max="1000" step="any" inputmode="decimal"
+               aria-labelledby="np-typography-size-label" data-typography-size-number />
+        @UnitSelect("size-unit", SizeUnits)
+      </div>
+      <input type="range" min="0.1" max="100" step="0.1"
+             aria-labelledby="np-typography-size-label" data-typography-size-range />
+    </div>
+  </div>
+  <div class="pg-type-controls__field">
+    <label class="pg-type-controls__label" for="np-typography-appearance">@T["TypographyPanel.Appearance"].Value</label>
+    <select class="np-select" id="np-typography-appearance" data-typography-appearance>
+      <option value="">@T["Common.Default"].Value</option>
+    </select>
+  </div>
+  <div class="pg-type-controls__pair">
+    <div class="pg-type-controls__field">
+      <label class="pg-type-controls__label" for="np-typography-line-height">@T["TypographyPanel.LineHeight"].Value</label>
+      <div class="pg-type-controls__number">
+        <input class="np-input" type="number" min="0.1" max="20" step="any" inputmode="decimal"
+               id="np-typography-line-height" data-typography-line-height />
+        <button type="button" class="pg-typography__icon" data-typography-line-step="0.01"
+                aria-label="@T["TypographyPanel.Increment"].Value" title="@T["TypographyPanel.Increment"].Value">
+          <NpIcon Name="plus" Size="18" />
+        </button>
+        <button type="button" class="pg-typography__icon" data-typography-line-step="-0.01"
+                aria-label="@T["TypographyPanel.Decrement"].Value" title="@T["TypographyPanel.Decrement"].Value">
+          <NpIcon Name="minus" Size="18" />
+        </button>
+      </div>
+    </div>
+    <div class="pg-type-controls__field" data-typography-field="letterSpacing">
+      <label class="pg-type-controls__label" for="np-typography-letter-spacing">@T["TypographyPanel.LetterSpacing"].Value</label>
+      <div class="pg-type-controls__number">
+        <input class="np-input" type="number" min="-1000" max="1000" step="any" inputmode="decimal"
+               id="np-typography-letter-spacing" data-typography-letter-spacing />
+        @UnitSelect("spacing-unit", SpacingUnits)
+      </div>
+    </div>
+    <div class="pg-type-controls__field" data-typography-field="textDecoration" hidden>
+      <span id="np-typography-decoration-label" class="pg-type-controls__label">@T["TypographyPanel.Decoration"].Value</span>
+      <div class="pg-type-controls__choices" role="group" aria-labelledby="np-typography-decoration-label">
+        @Choice("textDecoration", "none", "ColorControl.None", "–")
+        @Choice("textDecoration", "underline", "TypographyPanel.Underline", "U")
+        @Choice("textDecoration", "line-through", "Main.Strikethrough", "S")
+      </div>
+    </div>
+  </div>
+  <div class="pg-type-controls__field" data-typography-field="textTransform">
+    <span id="np-typography-case-label" class="pg-type-controls__label">@T["TypographyPanel.LetterCase"].Value</span>
+    <div class="pg-type-controls__choices" role="group" aria-labelledby="np-typography-case-label">
+      @Choice("textTransform", "none", "ColorControl.None", "–")
+      @Choice("textTransform", "uppercase", "TypographyPanel.Uppercase", "AB")
+      @Choice("textTransform", "lowercase", "TypographyPanel.Lowercase", "ab")
+      @Choice("textTransform", "capitalize", "TypographyPanel.Capitalize", "Ab")
+    </div>
+  </div>
+  <div class="pg-type-controls__field">
+    <span id="np-typography-alignment-label" class="pg-type-controls__label">@T["ThemeDesignTypography.TextAlignment"].Value</span>
+    <div class="pg-type-controls__choices" role="group" aria-labelledby="np-typography-alignment-label">
+      @foreach (var (alignment, key, path) in Alignments)
+      {
+        <button type="button" class="pg-typography__icon" data-typography-choice="textAlign" value="@alignment"
+                aria-label="@T[key].Value" title="@T[key].Value" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="@path" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+@code {
+    private const string SizeToken = "token.fontSize.";
+
+    [Parameter, EditorRequired] public ThemeSettingsModel Model { get; set; } = default!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static readonly string[] SizeUnits = ["px", "em", "rem", "vw", "vh"];
+    private static readonly string[] SpacingUnits = ["px", "%", "em", "rem", "vw", "vh"];
+    private static readonly (int Weight, string Key)[] Weights =
+    [
+        (100, "TypographyPanel.Thin"), (200, "TypographyPanel.ExtraLight"), (300, "TypographyPanel.Light"),
+        (400, "TypographyPanel.Regular"), (500, "Sizes.Medium"), (600, "TypographyPanel.SemiBold"),
+        (700, "Main.Bold"), (800, "TypographyPanel.ExtraBold"), (900, "TypographyPanel.Black"),
+    ];
+    private static readonly (string Property, string Key)[] MenuItems =
+    [
+        ("color", "ColorRow.Color"), ("fontFamily", "TypographyPanel.Font"), ("fontSize", I18n.Mark("ThemeDesignTypography.Size")),
+        ("fontWeight", "TypographyPanel.Appearance"), ("lineHeight", "TypographyPanel.LineHeight"),
+        ("letterSpacing", "TypographyPanel.LetterSpacing"), ("textDecoration", "TypographyPanel.Decoration"),
+        ("textTransform", "TypographyPanel.LetterCase"), ("textAlign", "ThemeDesignTypography.TextAlignment"),
+    ];
+    private static readonly (string Alignment, string Key, string Path)[] Alignments =
+    [
+        ("left", "BlockTools.AlignTextLeft", "M3 5h11M3 10h18M3 15h11M3 20h18"),
+        ("center", "BlockTools.AlignTextCenter", "M7 5h10M3 10h18M7 15h10M3 20h18"),
+        ("right", "BlockTools.AlignTextRight", "M10 5h11M3 10h18M10 15h11M3 20h18"),
+        ("justify", I18n.Mark("ThemeDesignTypography.JustifyText"), "M3 5h18M3 10h18M3 15h18M3 20h18"),
+    ];
+
+    private (string Label, string? ShortLabel) SizeLabel(string slug, string label) => (slug, label) switch
+    {
+        ("small", "Small") => (T["ThemeDesignTypography.SizeSmall"].Value, "S"),
+        ("medium", "Medium") => (T["ThemeDesignTypography.SizeMedium"].Value, "M"),
+        ("large", "Large") => (T["ThemeDesignTypography.SizeLarge"].Value, "L"),
+        ("x-large", "Extra Large") => (T["ThemeDesignTypography.SizeExtraLarge"].Value, "XL"),
+        ("xx-large", "Extra Extra Large") => (T["ThemeDesignTypography.SizeExtraExtraLarge"].Value, "XXL"),
+        _ => (label, null),
+    };
+
+    private RenderFragment UnitSelect(string field, string[] units) => @<select class="np-select pg-type-controls__unit"
+        data-typography-unit="@field" aria-label="@T["UnitInput.SelectUnit"].Value">
+        @foreach (var unit in units)
+        {
+            <option value="@unit">@unit</option>
+        }
+    </select>;
+
+    private RenderFragment Choice(string property, string value, string key, string symbol) => @<button
+        type="button" class="pg-typography__icon" data-typography-choice="@property" value="@value"
+        aria-label="@T[key].Value" title="@T[key].Value" aria-pressed="false"><span aria-hidden="true">@symbol</span></button>;
+}

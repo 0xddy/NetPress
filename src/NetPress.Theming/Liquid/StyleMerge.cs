@@ -55,7 +55,12 @@ public static class StyleMerge
     {
         foreach (var (name, value) in source)
         {
-            if (value is JsonObject sourceObject && target[name] is JsonObject targetObject)
+            // 更换引用的背景附件时，旧图的 ID 和标题不能随新 URL 继承。
+            if (name == "backgroundImage")
+            {
+                target[name] = value?.DeepClone();
+            }
+            else if (value is JsonObject sourceObject && target[name] is JsonObject targetObject)
             {
                 MergeObjects(targetObject, sourceObject);
             }

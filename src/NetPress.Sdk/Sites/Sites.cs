@@ -8,6 +8,12 @@ namespace NetPress.Sites;
 /// <param name="TimeZone">IANA 时区。</param>
 public sealed record SiteInfo(string Name, string? Description, string Url, string Locale, string TimeZone)
 {
+    /// <summary>站点 Logo 的图片附件 ID。</summary>
+    public long? LogoId { get; init; }
+
+    /// <summary>站点图标的图片附件 ID。</summary>
+    public long? IconId { get; init; }
+
     /// <summary>把站内路径拼成绝对地址。</summary>
     /// <param name="path">站内路径（<c>/</c> 开头）或绝对 URL（原样返回）。</param>
     /// <returns>绝对地址。</returns>

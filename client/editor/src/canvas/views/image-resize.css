@@ -1,0 +1,105 @@
+.npe-image-resizable {
+  position: relative;
+}
+.npe-image-resize {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+@media (min-width: 782px) {
+  .npe-image:is(.npe-selected, .ProseMirror-selectednode)
+    > .npe-image__body
+    > .npe-image-resize:not([hidden]),
+  .npe-bound-block[data-block="core/image"]:is(.npe-selected, .ProseMirror-selectednode)
+    > .npe-image-resize:not([hidden]) {
+    display: block;
+  }
+}
+.npe-image-resize__handle {
+  position: absolute;
+  z-index: var(--npa-wp-z-resize);
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+}
+.npe-image-resize__handle::after {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: calc(50% - 8px);
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-resize-shadow);
+  outline: 2px solid transparent;
+  content: "";
+}
+.npe-image-resize__handle::before {
+  position: absolute;
+  top: calc(50% - 1px);
+  right: calc(50% - 1px);
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--npa-wp-resize-line-radius);
+  background: var(--npa-wp-accent);
+  opacity: 0;
+  content: "";
+}
+.npe-image-resize__handle--right,
+.npe-image-resize__handle--left,
+.npe-image-resize__handle--right::before,
+.npe-image-resize__handle--left::before {
+  top: 0;
+  height: 100%;
+}
+.npe-image-resize__handle--right {
+  right: -11.5px;
+  cursor: ew-resize;
+}
+.npe-image-resize__handle--left {
+  left: -11.5px;
+  cursor: ew-resize;
+}
+.npe-image-resize__handle--bottom,
+.npe-image-resize__handle--bottom::before {
+  left: 0;
+  width: 100%;
+}
+.npe-image-resize__handle--bottom {
+  bottom: -11.5px;
+  cursor: ns-resize;
+}
+@media not (prefers-reduced-motion) {
+  .npe-image-resize__handle:is(:hover, :active)::before {
+    animation: npe-image-resize-vertical 0.1s ease-out forwards;
+  }
+  .npe-image-resize__handle--bottom:is(:hover, :active)::before {
+    animation-name: npe-image-resize-horizontal;
+  }
+}
+@keyframes npe-image-resize-vertical {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes npe-image-resize-horizontal {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}

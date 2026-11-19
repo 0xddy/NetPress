@@ -58,7 +58,11 @@ public sealed class ShellChangedEventArgs(ShellContext Shell) : EventArgs
 /// <param name="Report">当前 Shell 的构建报告。</param>
 /// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数。</param>
 /// <param name="Loader">插件加载器的诊断。</param>
-public sealed record ShellHostDiagnostics(long Version, bool IsSafeMode, ShellBuildReport Report, int RetiredAlive, PluginLoaderDiagnostics Loader);
+public sealed record ShellHostDiagnostics(long Version, bool IsSafeMode, ShellBuildReport Report, int RetiredAlive, PluginLoaderDiagnostics Loader)
+{
+    /// <summary>下线完成并经过宽限期和两轮完整 GC 后仍存活的旧 Shell 数；表示需要排查，不等同于已确认泄漏。</summary>
+    public int RetiredLingering { get; init; }
+}
 
 /// <summary>
 /// 宿主级 Shell 管理器：持有当前 Shell，串行化重建，原子切换，旧 Shell 后台回收。
@@ -73,9 +77,10 @@ public sealed class ShellHost : IAsyncDisposable
     private readonly ILogger<ShellHost> _logger;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _reload = new(1, 1);
-    private readonly List<WeakReference> _retired = [];
+    private readonly List<RetiredShell> _retired = [];
     private readonly IPluginStateStore _states;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<PreviewKey, Lazy<Task<ShellContext>>> _previews = new();
+    private readonly object _previewGate = new();
+    private readonly Dictionary<PreviewKey, TaskCompletionSource<ShellContext>> _previews = new();
     private ShellContext? _current;
     private int _disposed;
 
@@ -135,7 +140,7 @@ public sealed class ShellHost : IAsyncDisposable
         }
     }
 
-    /// <summary>默认描述：目录里的全部内置模块 + 默认主题。没有站点描述（尚未安装）和安全模式时用。</summary>
+    /// <summary>默认描述：目录里默认启用的内置模块与默认主题。没有站点描述（尚未安装）和安全模式时用。</summary>
     /// <param name="version">描述版本号。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>描述。</returns>
@@ -145,7 +150,7 @@ public sealed class ShellHost : IAsyncDisposable
         return new ShellDescriptor
         {
             Version = version,
-            Plugins = [.. _catalog.Plugins.Where(static p => p.IsBuiltIn).GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => new PluginRef(g.Key, g.First().Version)).OrderBy(static r => r.Id, StringComparer.Ordinal)],
+            Plugins = [.. _catalog.Plugins.Where(static p => p.IsBuiltIn && p.EnabledByDefault).GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => new PluginRef(g.Key, g.First().Version)).OrderBy(static r => r.Id, StringComparer.Ordinal)],
             Theme = _options.Value.DefaultTheme,
         };
     }
@@ -182,6 +187,14 @@ public sealed class ShellHost : IAsyncDisposable
         return ReloadCoreAsync(next, null, cancellationToken);
     }
 
+    /// <summary>候选构建成功后先保存描述，再发布运行时；保存失败时释放候选并保留当前 Shell。</summary>
+    internal Task<ShellReloadResult> ReloadAsync(ShellDescriptor next, IShellDescriptorStore? store, CancellationToken cancellationToken) =>
+        ReloadCoreAsync(next, null, cancellationToken, store);
+
+    /// <summary>只接收更大的已持久化版本；在重建锁内判断，避免轮询或冲突恢复覆盖较新的运行时。</summary>
+    internal Task<ShellReloadResult> RefreshAsync(ShellDescriptor next, CancellationToken cancellationToken) =>
+        ReloadCoreAsync(next, null, cancellationToken, onlyNewer: true);
+
     /// <summary>停机：当前 Shell 下线并释放。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>完成任务。</returns>
@@ -190,8 +203,8 @@ public sealed class ShellHost : IAsyncDisposable
         await _reload.WaitAsync(cancellationToken);
         try
         {
-            DropPreviews();
-            var old = Interlocked.Exchange(ref _current, null);
+            var old = ExchangeCurrent(null, out var previews);
+            RetirePreviews(previews);
             if (old is not null)
             {
                 await RetireAsync(old);
@@ -225,27 +238,62 @@ public sealed class ShellHost : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(extraPlugins);
-        var current = Current;
         var extras = extraPlugins.GroupBy(static p => p.Id, StringComparer.Ordinal).Select(static g => g.Last()).OrderBy(static p => p.Id, StringComparer.Ordinal).ToList();
-        var key = new PreviewKey(current.Descriptor.Version, themeId, string.Join(",", extras.Select(static p => $"{p.Id}@{p.Version.ToNormalizedString()}")));
-        var lazy = _previews.GetOrAdd(key, _ =>
+        PreviewKey key;
+        TaskCompletionSource<ShellContext> entry;
+        ShellDescriptor? descriptor = null;
+        lock (_previewGate)
         {
-            var plugins = current.Descriptor.Plugins.Where(p => !extras.Any(e => e.Id == p.Id)).Concat(extras).ToList();
-            return new Lazy<Task<ShellContext>>(() => BuildPreviewAsync(current.Descriptor with { Theme = themeId, Plugins = plugins }, themeId));
-        });
+            var current = Current;
+            if (current.IsSafeMode)
+            {
+                throw new ShellBuildException(ShellBuildStep.Theme, themeId, "安全模式下无法启动主题预览。");
+            }
+
+            key = new PreviewKey(current.Descriptor.Version, themeId, string.Join(",", extras.Select(static p => $"{p.Id}@{p.Version.ToNormalizedString()}")));
+            if (!_previews.TryGetValue(key, out entry!))
+            {
+                // 先登记完成信号，再在锁外构建；清理方即使遇到尚未开始的构建也能接管回收。
+                entry = new TaskCompletionSource<ShellContext>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _previews.Add(key, entry);
+                var plugins = current.Descriptor.Plugins.Where(p => !extras.Any(e => e.Id == p.Id)).Concat(extras).ToList();
+                descriptor = current.Descriptor with { Theme = themeId, Plugins = plugins };
+            }
+        }
+
+        if (descriptor is not null)
+        {
+            _ = BuildPreviewAsync(descriptor, themeId, entry);
+        }
+
         try
         {
-            return await lazy.Value.WaitAsync(cancellationToken);
+            return await entry.Task.WaitAsync(cancellationToken);
         }
         catch (ShellBuildException)
         {
-            _previews.TryRemove(new KeyValuePair<PreviewKey, Lazy<Task<ShellContext>>>(key, lazy));
+            lock (_previewGate)
+            {
+                if (_previews.TryGetValue(key, out var cached) && ReferenceEquals(cached, entry))
+                {
+                    _previews.Remove(key);
+                }
+            }
             throw;
         }
     }
 
     /// <summary>当前有几个预览 Shell（含正在构建的）。</summary>
-    public int PreviewCount => _previews.Count;
+    public int PreviewCount
+    {
+        get
+        {
+            lock (_previewGate)
+            {
+                return _previews.Count;
+            }
+        }
+    }
 
     /// <summary>
     /// 下线某个主题的全部预览 Shell（不同描述版本、不同附加插件的都算）：未启用的主题被更新、替换或删除后调用，下次预览按新文件重建。
@@ -256,54 +304,67 @@ public sealed class ShellHost : IAsyncDisposable
     public int DropPreviews(string themeId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
-        var dropped = 0;
-        foreach (var entry in _previews.ToArray())
+        KeyValuePair<PreviewKey, TaskCompletionSource<ShellContext>>[] entries;
+        lock (_previewGate)
         {
-            if (!string.Equals(entry.Key.ThemeId, themeId, StringComparison.Ordinal) || !_previews.TryRemove(entry))
+            entries = [.. _previews.Where(e => string.Equals(e.Key.ThemeId, themeId, StringComparison.Ordinal))];
+            foreach (var entry in entries)
             {
-                continue;
-            }
-
-            dropped++;
-            if (entry.Value.IsValueCreated)
-            {
-                _ = RetirePreviewAsync(entry.Value.Value);
+                _previews.Remove(entry.Key);
             }
         }
 
-        if (dropped > 0)
+        foreach (var entry in entries)
         {
-            ShellLog.ThemePreviewsDropped(_logger, themeId, dropped);
-        }
-
-        return dropped;
-    }
-
-    private async Task<ShellContext> BuildPreviewAsync(ShellDescriptor descriptor, string themeId)
-    {
-        var started = Stopwatch.GetTimestamp();
-        var shell = await _builder.BuildAsync(descriptor, CancellationToken.None);
-        var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        ShellLog.PreviewBuilt(_logger, themeId, descriptor.Version, elapsed);
-        return shell;
-    }
-
-    /// <summary>下线全部预览 Shell：已建好的排空请求后释放，还在构建的建好后直接释放。</summary>
-    private void DropPreviews()
-    {
-        var entries = _previews.ToArray();
-        _previews.Clear();
-        foreach (var (_, lazy) in entries)
-        {
-            if (lazy.IsValueCreated)
-            {
-                _ = RetirePreviewAsync(lazy.Value);
-            }
+            _ = RetirePreviewAsync(entry.Value.Task);
         }
 
         if (entries.Length > 0)
         {
-            ShellLog.PreviewsDropped(_logger, entries.Length);
+            ShellLog.ThemePreviewsDropped(_logger, themeId, entries.Length);
+        }
+
+        return entries.Length;
+    }
+
+    private async Task BuildPreviewAsync(ShellDescriptor descriptor, string themeId, TaskCompletionSource<ShellContext> completion)
+    {
+        try
+        {
+            var started = Stopwatch.GetTimestamp();
+            var shell = await _builder.BuildAsync(descriptor, CancellationToken.None);
+            var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            ShellLog.PreviewBuilt(_logger, themeId, descriptor.Version, elapsed);
+            completion.SetResult(shell);
+        }
+        catch (Exception ex)
+        {
+            completion.SetException(ex);
+        }
+    }
+
+    /// <summary>切换当前 Shell 与摘除旧预览使用同一边界，不能在清理之后登记旧描述的预览。</summary>
+    private ShellContext? ExchangeCurrent(ShellContext? next, out Task<ShellContext>[] previews)
+    {
+        lock (_previewGate)
+        {
+            var old = Interlocked.Exchange(ref _current, next);
+            previews = [.. _previews.Values.Select(static entry => entry.Task)];
+            _previews.Clear();
+            return old;
+        }
+    }
+
+    private void RetirePreviews(Task<ShellContext>[] previews)
+    {
+        foreach (var preview in previews)
+        {
+            _ = RetirePreviewAsync(preview);
+        }
+
+        if (previews.Length > 0)
+        {
+            ShellLog.PreviewsDropped(_logger, previews.Length);
         }
     }
 
@@ -314,9 +375,9 @@ public sealed class ShellHost : IAsyncDisposable
         {
             shell = await building;
         }
-        catch (ShellBuildException)
+        catch (Exception)
         {
-            return;   // 建失败的没有东西要释放
+            return;   // 构建失败的没有实例可释放；异常由等待预览的调用方接收。
         }
 
         await RetireAsync(shell);
@@ -329,13 +390,18 @@ public sealed class ShellHost : IAsyncDisposable
     {
         var current = Current;
         int alive;
+        int lingering;
         lock (_retired)
         {
-            _retired.RemoveAll(static w => !w.IsAlive);
+            _retired.RemoveAll(static w => !w.Reference.IsAlive);
             alive = _retired.Count;
+            var now = _time.GetUtcNow();
+            var collections = GC.CollectionCount(GC.MaxGeneration);
+            lingering = _retired.Count(w => w.CompletedAt is { } completed &&
+                now - completed >= PluginLoader.LeakGracePeriod && collections - w.Collections >= 2);
         }
 
-        return new ShellHostDiagnostics(current.Descriptor.Version, current.IsSafeMode, current.Report, alive, _loader.Diagnostics());
+        return new ShellHostDiagnostics(current.Descriptor.Version, current.IsSafeMode, current.Report, alive, _loader.Diagnostics()) { RetiredLingering = lingering };
     }
 
     /// <inheritdoc />
@@ -350,16 +416,21 @@ public sealed class ShellHost : IAsyncDisposable
         _reload.Dispose();
     }
 
-    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken)
+    private async Task<ShellReloadResult> ReloadCoreAsync(ShellDescriptor next, SafeModeInfo? safeMode, CancellationToken cancellationToken, IShellDescriptorStore? store = null, bool onlyNewer = false)
     {
         await _reload.WaitAsync(cancellationToken);
         try
         {
+            if (onlyNewer && _current is { } current && next.Version <= current.Descriptor.Version)
+                return ShellReloadResult.Success(current, TimeSpan.Zero, TimeSpan.Zero, null);
+
             var started = Stopwatch.GetTimestamp();
             ShellContext candidate;
             try
             {
-                candidate = await _builder.BuildAsync(next, cancellationToken);
+                candidate = safeMode is null
+                    ? await _builder.BuildAsync(next, cancellationToken)
+                    : await _builder.BuildSafeModeAsync(next, cancellationToken);
             }
             catch (ShellBuildException ex)
             {
@@ -367,23 +438,30 @@ public sealed class ShellHost : IAsyncDisposable
                 return ShellReloadResult.Failed(ex, Stopwatch.GetElapsedTime(started));
             }
 
-            if (cancellationToken.IsCancellationRequested)
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // 描述写入是持久化切换的提交点；一旦开始，完成保存与发布，不再受请求取消影响。
+                if (store is not null)
+                    await store.SaveAsync(candidate.Descriptor, CancellationToken.None);
+            }
+            catch
             {
                 await candidate.DisposeAsync();
-                cancellationToken.ThrowIfCancellationRequested();
+                throw;
             }
 
             candidate.IsSafeMode = safeMode is not null;
             var build = Stopwatch.GetElapsedTime(started);
-            var old = Interlocked.Exchange(ref _current, candidate);
+            var old = ExchangeCurrent(candidate, out var previews);
             var exchange = Stopwatch.GetElapsedTime(started) - build;
             SafeMode = safeMode;
-            DropPreviews();
+            RetirePreviews(previews);
 
             Task<ShellRetireReport>? retirement = null;
             try
             {
-                // 原子交换是提交点：请求取消不能中断已经生效的激活、生命周期记录和旧 Shell 回收。
+                // 已经发布：完成激活、生命周期记录和旧 Shell 回收，不再受请求取消影响。
                 var options = _options.Value;
                 await candidate.ActivateAsync(options.StartTimeout, _time, CancellationToken.None);
                 await RunLifecycleAsync(old, candidate, CancellationToken.None);
@@ -392,12 +470,13 @@ public sealed class ShellHost : IAsyncDisposable
             {
                 if (old is not null)
                 {
+                    var retired = new RetiredShell(new WeakReference(old));
                     lock (_retired)
                     {
-                        _retired.Add(new WeakReference(old));
+                        _retired.Add(retired);
                     }
 
-                    retirement = RetireAsync(old);
+                    retirement = RetireAsync(old, retired);
                 }
             }
 
@@ -527,20 +606,36 @@ public sealed class ShellHost : IAsyncDisposable
     /// 启动旧 Shell 的下线流程，返回一个与它脱钩的任务：异步方法的状态机持有 <c>this</c>（旧 Shell）和全部提升的局部变量，
     /// 直接把那个任务交出去，拿着它的人就拿着旧 Shell，回收不掉；用 TaskCompletionSource 只传出结果。
     /// </summary>
-    private Task<ShellRetireReport> RetireAsync(ShellContext old)
+    private Task<ShellRetireReport> RetireAsync(ShellContext old, RetiredShell? retired = null)
     {
         var options = _options.Value;
         var detached = new TaskCompletionSource<ShellRetireReport>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = old.RetireAsync(options.StopTimeout, options.DrainTimeout, _time).ContinueWith(
             static (task, state) =>
             {
-                ((TaskCompletionSource<ShellRetireReport>)state!).SetFromTask(task);
+                var (host, entry, completion) = ((ShellHost, RetiredShell?, TaskCompletionSource<ShellRetireReport>))state!;
+                if (entry is not null && task.IsCompletedSuccessfully)
+                {
+                    lock (host._retired)
+                    {
+                        entry.CompletedAt = host._time.GetUtcNow();
+                        entry.Collections = GC.CollectionCount(GC.MaxGeneration);
+                    }
+                }
+                completion.SetFromTask(task);
             },
-            detached,
+            (this, retired, detached),
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
         return detached.Task;
+    }
+
+    private sealed class RetiredShell(WeakReference reference)
+    {
+        public WeakReference Reference { get; } = reference;
+        public DateTimeOffset? CompletedAt { get; set; }
+        public int Collections { get; set; }
     }
 
     /// <summary>预览缓存键：描述版本、主题、附加插件（<c>id@version</c> 排序后逗号连接）。</summary>

@@ -6,6 +6,8 @@
 //   data-np-live-found="找到 %d 个" / data-np-live-none="没找到"：播报；数字取新页面里 [data-np-live-count] 的值
 // 地址用 history.replaceState 跟上（刷新、收藏都对）；Esc 清空；表单提交（回车）也走这里，不整页刷新。没有脚本时就是普通 GET 表单。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom } from "./util";
 
@@ -38,7 +40,12 @@ export function init(): void {
 
     describe(input);
     if (!states.has(host)) {
-      states.set(host, { timer: 0, term: input.value, previousLength: input.value.length, request: null });
+      states.set(host, {
+        timer: 0,
+        term: input.value,
+        previousLength: input.value.length,
+        request: null,
+      });
     }
   }
 }
@@ -49,7 +56,7 @@ function describe(input: HTMLInputElement): void {
     const desc = document.createElement("span");
     desc.id = DESC_ID;
     desc.className = "np-sr";
-    desc.textContent = "搜索结果会随着您的输入而不断更新。";
+    desc.textContent = __("Livesearch.SearchResultsWillBeUpdatedAsYouType");
     document.body.append(desc);
   }
 
@@ -99,8 +106,13 @@ function onSubmit(event: SubmitEvent): void {
     return;
   }
 
-  const host = [...form.querySelectorAll<HTMLElement>("[data-np-live-search]")].find((h) => inputOf(h)?.form === form)
-    ?? [...document.querySelectorAll<HTMLElement>("[data-np-live-search]")].find((h) => inputOf(h)?.form === form);
+  const host =
+    [...form.querySelectorAll<HTMLElement>("[data-np-live-search]")].find(
+      (h) => inputOf(h)?.form === form,
+    ) ??
+    [...document.querySelectorAll<HTMLElement>("[data-np-live-search]")].find(
+      (h) => inputOf(h)?.form === form,
+    );
   if (host === undefined) {
     return;
   }
@@ -125,7 +137,13 @@ function schedule(host: HTMLElement): void {
 
   window.clearTimeout(state.timer);
   const delay = Number(host.dataset["npLiveDelay"] ?? "500");
-  state.timer = window.setTimeout(() => void run(host, false), Number.isFinite(delay) ? delay : 500);
+  const scheduledFor = location.pathname + location.search;
+  state.timer = window.setTimeout(
+    () => {
+      if (host.isConnected && location.pathname + location.search === scheduledFor) void run(host, false);
+    },
+    Number.isFinite(delay) ? delay : 500,
+  );
 }
 
 /** 用表单当前的值拼出搜索地址。 */
@@ -185,7 +203,8 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
   const should = force || length >= min || state.previousLength > min;
   state.previousLength = length;
   input.setAttribute("autocomplete", should ? "off" : "on");
-  if (!should || (!force && state.term === input.value)) {
+  const currentTerm = new URLSearchParams(location.search).get(input.name) ?? "";
+  if (!should || (!force && state.term === input.value && currentTerm === input.value)) {
     return;
   }
 
@@ -198,9 +217,13 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
   const loading = selectorsOf(host.dataset["npLiveLoading"]);
   setLoading(loading, true);
   try {
-    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" }, signal: request.signal });
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+      signal: request.signal,
+    });
     const html = await response.text();
-    if (request.signal.aborted) {
+    if (request.signal.aborted || location.pathname + location.search !== url.pathname + url.search) {
       return;
     }
 
@@ -218,7 +241,10 @@ async function run(host: HTMLElement, force: boolean): Promise<void> {
 }
 
 function selectorsOf(value: string | undefined): string[] {
-  return (value ?? "").split("|").map((s) => s.trim()).filter((s) => s.length > 0);
+  return (value ?? "")
+    .split("|")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 }
 
 function setLoading(selectors: readonly string[], on: boolean): void {
@@ -230,7 +256,9 @@ function setLoading(selectors: readonly string[], on: boolean): void {
 }
 
 function announce(host: HTMLElement, doc: Document): void {
-  const count = Number(doc.querySelector("[data-np-live-count]")?.getAttribute("data-np-live-count") ?? "NaN");
+  const count = Number(
+    doc.querySelector("[data-np-live-count]")?.getAttribute("data-np-live-count") ?? "NaN",
+  );
   if (!Number.isFinite(count)) {
     return;
   }

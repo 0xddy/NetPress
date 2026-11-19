@@ -3,15 +3,25 @@
  * 只放最常用的六个，别的收进「更多」；链接按钮与 Ctrl K（props.linkRequest 加一）都开链接浮层。
  * 定位相对画布容器（容器 position: relative），量不出坐标时退到左上角，照样能用。
  */
+import { __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { toggleMark } from "prosemirror-commands";
-import { canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
+import { NodeSelection } from "prosemirror-state";
+import { blockTarget } from "../canvas/blocks";
+import { fileWritable } from "../canvas/file";
+import { FILE_NAME, FILE_DOWNLOAD } from "../schema/canvas";
+import { canLink, canFormat, clearFormats, linkAt, markActive } from "../canvas/marks";
 import { Icon } from "../ui/icon";
 import { DropMenu, SEPARATOR, type MenuItem } from "../ui/menu";
 import { clampLeft, rangeRect, type Rect } from "../ui/position";
 import { useEditorState, type EditorStore } from "../ui/store";
 import { LinkPopover } from "./LinkPopover";
+import { formatOptions } from "./format-options";
+import { LanguagePopover } from "./LanguagePopover";
+import { imageEditable, useInlineImage } from "./InlineImage";
+import { useInlineMath } from "./InlineMath";
+import { canInsertFootnote, insertFootnote } from "../canvas/footnotes";
 import "./inline-toolbar.css";
 
 /** 工具栏高度：定位时从选区顶上抬这么多。 */
@@ -37,9 +47,26 @@ export function InlineToolbar(props: InlineToolbarProps) {
   const state = useEditorState(props.store);
   const view = props.store.canvas.view;
   const [linkOpen, setLinkOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const moreAnchor = useRef<HTMLDivElement>(null);
+  const image = useInlineImage(
+    props.store,
+    view,
+    state,
+    moreAnchor.current?.querySelector("button") ?? null,
+  );
   const seen = useRef(props.linkRequest);
+  const math = useInlineMath(
+    props.store,
+    view,
+    state,
+    moreAnchor.current?.querySelector("button") ?? null,
+  );
 
-  const formattable = canFormat(state);
+  const parent = state.selection.$from.parent;
+  const fileLabel = [FILE_NAME, FILE_DOWNLOAD].includes(parent.type.name);
+  const file = fileLabel ? blockTarget(state)?.node : null;
+  const formattable = canFormat(state) && (!fileLabel || (!!file && fileWritable(view, file, [parent.type.name === FILE_NAME ? "fileName" : "downloadButtonText"])));
   const link = linkAt(state);
   const hasLink = link !== null;
 
@@ -47,7 +74,7 @@ export function InlineToolbar(props: InlineToolbarProps) {
   useEffect(() => {
     if (props.linkRequest === seen.current) return;
     seen.current = props.linkRequest;
-    if (!canFormat(props.store.state) && linkAt(props.store.state) === null) return;
+    if (!canLink(props.store.state)) return;
     setLinkOpen(true);
   }, [props.linkRequest, props.store]);
 
@@ -56,8 +83,9 @@ export function InlineToolbar(props: InlineToolbarProps) {
     if (!formattable && !hasLink) setLinkOpen(false);
   }, [formattable, hasLink]);
 
-  const showLink = linkOpen && (formattable || hasLink);
-  if (!formattable && !showLink) return null;
+  const linkAllowed = canLink(state);
+  const showLink = linkAllowed && linkOpen && (formattable || hasLink);
+  if (!formattable && !showLink && !math.active) return null;
 
   const { from, to } = state.selection;
   let rect = ZERO;
@@ -99,18 +127,55 @@ export function InlineToolbar(props: InlineToolbarProps) {
   );
 
   const more: MenuItem[] = [
-    { label: "高亮", checked: active("mark"), onSelect: () => toggle("mark") },
-    { label: "上标", checked: active("sup"), onSelect: () => toggle("sup") },
-    { label: "下标", checked: active("sub"), onSelect: () => toggle("sub") },
+    ...formatOptions()
+      .filter(
+        (item) =>
+          state.schema.marks[item.mark] ||
+          (item.mark === "inlineImage" && state.schema.nodes.inlineImage) ||
+          (item.mark === "inlineMath" && state.schema.nodes.inlineMath) ||
+          (item.mark === "footnote" && state.schema.nodes.footnote),
+      )
+      .map((item) => ({
+        label: item.label,
+        ...(item.key ? { kbd: item.key } : {}),
+        checked:
+          item.mark === "inlineImage"
+            ? state.selection instanceof NodeSelection &&
+              state.selection.node.type.name === "inlineImage"
+            : item.mark === "inlineMath"
+              ? math.active
+              : item.mark === "footnote"
+                ? state.selection instanceof NodeSelection &&
+                  state.selection.node.type.name === "footnote"
+                : active(item.mark),
+        disabled:
+          item.mark === "inlineImage"
+            ? !props.store.media.canPick || !imageEditable(props.store, view)
+            : item.mark === "inlineMath"
+              ? !math.editable
+              : item.mark === "footnote"
+                ? !canInsertFootnote(props.store, view)
+                : false,
+        onSelect: () =>
+          item.mark === "inlineImage"
+            ? void image.insert()
+            : item.mark === "inlineMath"
+              ? void math.toggle()
+              : item.mark === "footnote"
+                ? void insertFootnote(props.store, view)
+                : item.mark === "language" && !active("language")
+                  ? setLanguageOpen(true)
+                  : toggle(item.mark),
+      })),
     SEPARATOR,
     {
-      label: "清除格式",
+      label: __("Main.ClearFormatting"),
       icon: "close",
       kbd: "Ctrl \\",
       onSelect: () => {
         clearFormats(view.state, view.dispatch);
         view.focus();
-        props.announce?.("已清除格式");
+        props.announce?.(__("BlockFormats.FormattingCleared"));
       },
     },
   ];
@@ -120,19 +185,27 @@ export function InlineToolbar(props: InlineToolbarProps) {
       <div
         class="npe-it"
         role="toolbar"
-        aria-label="格式"
+        aria-label={__("Main.Format")}
         style={{ top: `${top}px`, left: `${left}px` }}
       >
-        {button("strong", "加粗", <Icon name="bold" />)}
-        {button("em", "斜体", <Icon name="italic" />)}
-        {button("underline", "下划线", <span class="npe-it__glyph npe-it__glyph--u">U</span>)}
-        {button("strike", "删除线", <span class="npe-it__glyph npe-it__glyph--s">S</span>)}
+        {button("strong", __("Main.Bold"), <Icon name="bold" />)}
+        {button("em", __("Main.Italic"), <Icon name="italic" />)}
+        {button(
+          "underline",
+          __("TypographyPanel.Underline"),
+          <span class="npe-it__glyph npe-it__glyph--u">U</span>,
+        )}
+        {button(
+          "strike",
+          __("Main.Strikethrough"),
+          <span class="npe-it__glyph npe-it__glyph--s">S</span>,
+        )}
         <span class="npe-it__sep"></span>
-        <button
+        {linkAllowed && <button
           type="button"
           class="np-icon-btn np-icon-btn--sm"
-          aria-label="链接"
-          title="链接"
+          aria-label={__("Common.Link")}
+          title={__("Common.Link")}
           aria-pressed={hasLink}
           aria-haspopup="dialog"
           aria-expanded={showLink}
@@ -140,17 +213,26 @@ export function InlineToolbar(props: InlineToolbarProps) {
           onClick={() => setLinkOpen(true)}
         >
           <Icon name="link" />
-        </button>
-        {button("code", "行内代码", <Icon name="code" />)}
+        </button>}
+        {button("code", __("BlockFormats.InlineCode"), <Icon name="code" />)}
         <span class="npe-it__sep"></span>
-        <DropMenu
-          label="更多格式"
-          icon="more-v"
-          align="end"
-          items={more}
-          onClose={() => view.focus()}
-        />
+        <div ref={moreAnchor}>
+          <DropMenu
+            label={__("InlineToolbar.MoreFormatting")}
+            icon="more-v"
+            align="end"
+            items={more}
+            onClose={() => view.focus()}
+          />
+        </div>
       </div>
+      {languageOpen && (
+        <LanguagePopover
+          view={view}
+          anchor={moreAnchor.current?.querySelector("button") ?? null}
+          onClose={() => setLanguageOpen(false)}
+        />
+      )}
       {showLink && (
         <LinkPopover
           key={link ? `${link.from}-${link.to}` : "new"}
@@ -161,6 +243,8 @@ export function InlineToolbar(props: InlineToolbarProps) {
           onClose={() => setLinkOpen(false)}
         />
       )}
+      {image.popover}
+      {math.popover}
     </>
   );
 }

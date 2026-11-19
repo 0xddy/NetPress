@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "115dc52de8a9ecfcef74557a1d6aff2f",
+      "type": "core/search",
+      "attrs": {
+        "label": "Search",
+        "showLabel": false,
+        "placeholder": "Type here...",
+        "buttonText": "Search"
+      },
+      "children": []
+    }
+  ],
+  "slug": "twentytwentyfive/hidden-search",
+  "title": "Search",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/hidden-search.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

@@ -3,6 +3,7 @@ using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Host;
@@ -15,8 +16,10 @@ using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Modules.Audit;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
+using NetPress.Modules.Mcp;
 using NetPress.Modules.Menus;
 using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
@@ -37,14 +40,16 @@ var dataDirectory = HostPaths.ResolveDataDirectory(builder.Configuration, builde
 IDatabaseProvider database = builder.Configuration["Database:Provider"]?.ToUpperInvariant() switch
 {
     "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
-    _ => new SqliteDatabaseProvider(),
+    "MYSQL" => new MySqlDatabaseProvider(),
+    null or "" or "SQLITE" => new SqliteDatabaseProvider(),
+    _ => throw new InvalidOperationException("Database:Provider 必须是 sqlite、postgresql 或 mysql。"),
 };
 var connectionString = builder.Configuration.GetConnectionString("netpress")
     ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
 builder.Services
     // 数据层先注册：它的启动迁移要在 Shell 引导之前跑
-    .AddNetPressData(database, connectionString)
+    .AddNetPressData(database, connectionString, builder.Configuration)
     .AddNetPressKernel(builder.Configuration, kernel => kernel
         // 编译期引用的内置模块：清单嵌在程序集里，与第三方插件走同一套入口
         .AddBuiltInPlugins(
@@ -56,8 +61,10 @@ builder.Services
             typeof(SitemapsPlugin).Assembly,
             typeof(SearchPlugin).Assembly,
             typeof(WebhooksPlugin).Assembly,
+            typeof(McpPlugin).Assembly,
             typeof(AuditPlugin).Assembly,
             typeof(NotificationsPlugin).Assembly)
+        .AddBuiltInPlugins(enabledByDefault: false, typeof(ClassicEditorPlugin).Assembly)
         // 开发环境里处理器的异常直接抛出，生产环境隔离并计熔断
         .ConfigureShell(shell => shell.Hooks.ExceptionPolicy = builder.Environment.IsDevelopment() ? HookExceptionPolicy.Throw : HookExceptionPolicy.Isolate)
         // 开发目录插件的影子副本放在数据目录下
@@ -76,12 +83,16 @@ builder.Services
         }))
     .AddNetPressContent()
     .AddNetPressRouting()
-    .AddNetPressTheming(builder.Configuration)
+    .AddNetPressTheming(builder.Configuration, dataDirectory)
     .AddNetPressBlocks()
-    .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
+    .AddNetPressIdentity(identity =>
+    {
+        identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
+        identity.AllowInsecureOAuth = builder.Configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+    })
     .AddNetPressJobs(jobs => builder.Configuration.GetSection(JobsOptions.SectionName).Bind(jobs))
     // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
-    .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
+    .AddNetPressMedia(builder.Configuration, dataDirectory)
     .AddNetPressMail(mail =>
     {
         builder.Configuration.GetSection(MailOptions.SectionName).Bind(mail);
@@ -102,7 +113,8 @@ builder.Services
         }
     })
     .AddNetPressApi()
-    .AddNetPressAdmin();
+    .AddNetPressAdmin(admin => admin.OpenverseMaxBytes = builder.Configuration.GetValue("Admin:EnableOpenverseMediaCategory", true)
+        ? builder.Configuration.GetValue("Media:MaxSize", new MediaOptions().MaxSize) : 0);
 
 builder.Services.AddHealthChecks();
 
@@ -122,6 +134,7 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+app.UseNetPressErrors();
 
 // 宿主端点：健康检查与状态页；其余请求（含 /）由 Shell 中间件交给当前 Shell 的管线，前端控制器按主题渲染
 app.MapHealthChecks("/health");

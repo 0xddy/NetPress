@@ -45,6 +45,13 @@ public interface ISettingStore
 /// <param name="After">改后的值；删除为 <see langword="null"/>。</param>
 public sealed record SettingChanged(string Key, JsonElement? Before, JsonElement? After);
 
+/// <summary>在同一请求作用域内原子地保存多项设置，全部提交之后才发送变更钩子。</summary>
+public interface ISettingBatch
+{
+    /// <summary>执行设置写入。操作失败时回滚，订阅方不会看到被撤销的变更。</summary>
+    Task ExecuteAsync(Func<CancellationToken, Task> write, CancellationToken cancellationToken = default);
+}
+
 /// <summary>设置钩子。</summary>
 public static class SettingsHooks
 {

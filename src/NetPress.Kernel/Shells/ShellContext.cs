@@ -39,6 +39,7 @@ public sealed class ShellContext : IAsyncDisposable
     private readonly List<IHostedService> _started = [];
     private long _state;
     private int _disposed;
+    private int _stopping;
 
     internal ShellContext(
         ShellDescriptor descriptor,
@@ -140,6 +141,10 @@ public sealed class ShellContext : IAsyncDisposable
             {
                 await service.StartAsync(linked.Token);
                 _started.Add(service);
+                if (service is BackgroundService { ExecuteTask: { } execution })
+                {
+                    _ = ObserveServiceAsync(service, execution);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
@@ -156,6 +161,7 @@ public sealed class ShellContext : IAsyncDisposable
     /// </summary>
     internal async Task<ShellRetireReport> RetireAsync(TimeSpan stopTimeout, TimeSpan drainTimeout, TimeProvider time)
     {
+        Volatile.Write(ref _stopping, 1);
         var started = Stopwatch.GetTimestamp();
         await DispatchAsync(ShellHooks.Retiring, CancellationToken.None);
 
@@ -213,6 +219,7 @@ public sealed class ShellContext : IAsyncDisposable
     /// <returns>完成任务。</returns>
     public async ValueTask DisposeAsync()
     {
+        Volatile.Write(ref _stopping, 1);
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
@@ -230,6 +237,31 @@ public sealed class ShellContext : IAsyncDisposable
         foreach (var plugin in Plugins)
         {
             _loader.Release(plugin.Loaded);
+        }
+    }
+
+    private async Task ObserveServiceAsync(IHostedService service, Task execution)
+    {
+        try
+        {
+            await execution;
+        }
+        catch (OperationCanceledException) when (Volatile.Read(ref _stopping) != 0 && execution.IsCanceled)
+        {
+            // Shell 正常下线，不将停止令牌的取消计入插件故障。
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            var assembly = service.GetType().Assembly;
+            var context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly);
+            var plugin = Plugins.FirstOrDefault(p => p.Loaded.Assembly == assembly ||
+                p.Loaded.Context is not null && ReferenceEquals(p.Loaded.Context, context));
+            ShellLog.HostedServiceFaulted(_logger, service.GetType().FullName ?? "", Descriptor.Version, plugin?.Context.Id ?? "netpress", exception);
+            if (plugin is not null && Volatile.Read(ref _stopping) == 0)
+            {
+                // 归属于创建服务的 Shell，不能将已下线服务的故障计入新的 Shell。
+                Hooks.Faults.Record(plugin.Context.Id);
+            }
         }
     }
 

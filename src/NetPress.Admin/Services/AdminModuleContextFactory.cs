@@ -1,5 +1,10 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
+using NetPress.Contents;
+using NetPress.Users;
 
 namespace NetPress.Admin.Services;
 
@@ -8,7 +13,8 @@ namespace NetPress.Admin.Services;
 /// 防伪令牌、当前用户与能力、语言、页面信息。两处用同一份，模块里看到的形状一致。
 /// </summary>
 /// <param name="antiforgery">防伪。</param>
-public sealed class AdminModuleContextFactory(IAntiforgery antiforgery)
+/// <param name="options">后台媒体来源选项。</param>
+public sealed class AdminModuleContextFactory(IAntiforgery antiforgery, AdminOptions options)
 {
     /// <summary>拼上下文并序列化（已处理 <c>&lt;</c>，可直接放进 <c>&lt;script type="application/json"&gt;</c>）。</summary>
     /// <param name="admin">当前后台会话（页面基类的 <c>Admin</c>）。</param>
@@ -23,6 +29,10 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery)
         ArgumentNullException.ThrowIfNull(admin);
         var user = await admin.GetUserAsync(cancellationToken);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
+        var services = http?.RequestServices;
+        var canCreatePatterns = services?.GetService<IContentTypeRegistry>()?.Find(PatternContent.Type) is not null &&
+            services.GetService<IContentAuthorizer>() is { } authorizer &&
+            await authorizer.CanCreateAsync(admin.Principal, PatternContent.Type, cancellationToken);
         return AdminModuleJson.Write(new AdminModuleContext
         {
             Csrf = new AdminModuleCsrf { Token = http is null ? "" : antiforgery.GetAndStoreTokens(http).RequestToken ?? "" },
@@ -31,8 +41,10 @@ public sealed class AdminModuleContextFactory(IAntiforgery antiforgery)
                 Id = admin.UserId ?? 0,
                 Name = user?.DisplayName ?? user?.UserName ?? "",
                 Capabilities = [.. capabilities.Order(StringComparer.Ordinal)],
+                CanCreatePatterns = canCreatePatterns,
             },
-            Locale = string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
+            Locale = CultureInfo.CurrentUICulture.Name is { Length: > 0 } locale ? locale : string.IsNullOrEmpty(admin.Site.Locale) ? "zh-CN" : admin.Site.Locale,
+            OpenverseMaxBytes = options.OpenverseMaxBytes,
             Page = new AdminModulePageInfo { Url = url, Title = title, PluginId = pluginId },
         });
     }

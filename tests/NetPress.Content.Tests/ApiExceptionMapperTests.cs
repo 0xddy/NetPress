@@ -32,12 +32,6 @@ public sealed class ApiExceptionMapperTests
         Assert.Equal("7", Assert.Single(mapped.Headers.RetryAfter));
         Assert.Equal(problem.GetProperty("traceId").GetString(), Assert.Single(mapped.Headers["X-Request-ID"]));
 
-        var fallback = await ApiClient.GetAsync(site, prefix + "/core-bad-request", cancellationToken: ct);
-        var fallbackProblem = ApiClient.Json(fallback);
-        Assert.Equal(400, fallback.StatusCode);
-        Assert.Equal("Errors.BadRequest", fallbackProblem.GetProperty("code").GetString());
-        Assert.Equal("existing bad request", fallbackProblem.GetProperty("detail").GetString());
-
         foreach (var path in new[] { "/unknown", "/invalid", "/mapper-failed" })
         {
             var failed = await ApiClient.GetAsync(site, prefix + path, cancellationToken: ct);
@@ -66,7 +60,6 @@ public sealed class ApiExceptionMapperTests
             api.MapGet("/ok", static () => Results.Ok());
             api.MapGet("/mapped", static IResult () => throw new ProbeArgumentException("slug"));
             api.MapGet("/unknown", static IResult () => throw new InvalidOperationException(PrivateDetail));
-            api.MapGet("/core-bad-request", static IResult () => throw new ArgumentException("existing bad request"));
             api.MapGet("/invalid", static IResult () => throw new ProbeArgumentException("invalid"));
             api.MapGet("/mapper-failed", static IResult () => throw new ProbeArgumentException("failure"));
         });

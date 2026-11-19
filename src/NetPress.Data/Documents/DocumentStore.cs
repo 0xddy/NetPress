@@ -41,6 +41,12 @@ internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, Js
     {
         Check(collection, key);
         ArgumentNullException.ThrowIfNull(document);
+        // 先完成插件提供的序列化和索引取值，失败时不能把半成品留给下一次 SaveChanges。
+        var json = JsonSerializer.Serialize(document, typeInfo);
+        var fields = indexes.Fields;
+        var index1 = fields.Count > 0 ? Truncate(fields[0].Selector(document)) : null;
+        var index2 = fields.Count > 1 ? Truncate(fields[1].Selector(document)) : null;
+        var index3 = fields.Count > 2 ? Truncate(fields[2].Selector(document)) : null;
         var row = await db.Documents.FirstOrDefaultAsync(d => d.PluginId == pluginId && d.Collection == collection && d.Key == key, cancellationToken);
         if (row is null)
         {
@@ -48,12 +54,19 @@ internal sealed class DocumentStore<T>(NetPressDbContext db, string pluginId, Js
             db.Documents.Add(row);
         }
 
-        row.Json = JsonSerializer.Serialize(document, typeInfo);
-        var fields = indexes.Fields;
-        row.Index1 = fields.Count > 0 ? Truncate(fields[0].Selector(document)) : null;
-        row.Index2 = fields.Count > 1 ? Truncate(fields[1].Selector(document)) : null;
-        row.Index3 = fields.Count > 2 ? Truncate(fields[2].Selector(document)) : null;
-        await db.SaveChangesAsync(cancellationToken);
+        row.Json = json;
+        row.Index1 = index1;
+        row.Index2 = index2;
+        row.Index3 = index3;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            // 每次保存重新读取数据库，避免旧快照漏写，也避免批量操作累积跟踪实体。
+            db.Entry(row).State = EntityState.Detached;
+        }
     }
 
     public async Task<bool> DeleteAsync(string collection, string key, CancellationToken cancellationToken = default)

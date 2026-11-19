@@ -1,0 +1,98 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "c949ac2d56b9f4b2b2d5c1603f5e4e7a",
+      "type": "core/cover",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "minHeight": "840px",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        },
+        "src": "/_themes/twentytwentyfive/current/images/northern-buttercups-flowers.webp",
+        "alt": "Picture of a flower",
+        "dimRatio": 10,
+        "contentPosition": "bottom center",
+        "focalPoint": {
+          "x": 0.5,
+          "y": 0.95
+        }
+      },
+      "children": [
+        {
+          "id": "8046e96a031577f6de73f86ee672e301",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained",
+              "justifyContent": "left"
+            }
+          },
+          "children": [
+            {
+              "id": "a1395ace370ae3823aa04a052fd4cd34",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Tell your story",
+                "level": 2,
+                "align": "left",
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "9be1edc143e1674c6af2a32705a21faa",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders."
+              },
+              "children": []
+            },
+            {
+              "id": "69ab94b09364aa1a2bf462d8df007c2b",
+              "type": "core/buttons",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "7f59769b3b34b10c2d132119295488ba",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Learn more"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hero-full-width-image",
+  "title": "Hero, full width image",
+  "description": "A hero with a full width image, heading, short paragraph and button.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/hero-full-width-image.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

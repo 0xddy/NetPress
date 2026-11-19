@@ -1,0 +1,8 @@
+{% assign design = 'templates/page' %}
+{% assign frame = 'base' %}
+{% case theme.options.blogLayout %}
+{% when 'photo' %}{% assign design = 'template-page-photo-blog' %}{% assign frame = 'document' %}
+{% when 'vertical' %}{% assign design = 'template-page-vertical-header-blog' %}{% assign frame = 'document' %}
+{% endcase %}
+{% layout frame %}
+{% blocks design %}

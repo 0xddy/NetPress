@@ -3,7 +3,7 @@
  * 不知道区块、不碰 ProseMirror；检查器把属性 schema 映射成控件、把 onChange 变成改属性，
  * 插件的编辑模块在 inspector / edit 里也直接用它们。props 形状是公开契约，要稳。
  */
-import type { MediaDisplay, MediaVariant } from "../host";
+import type { MediaDisplay, MediaVariant } from "../host.js";
 
 /** 主题预设（调色板 / 字号 / 间距），与 GET /blocks/palette 的一项一致。 */
 export interface ThemePreset {
@@ -12,15 +12,51 @@ export interface ThemePreset {
   readonly value: string;
 }
 
+/** 主题的双色预设或已解析的全局双色配置。 */
+export interface ThemeDuotonePreset {
+  readonly slug: string;
+  readonly name: string;
+  readonly shadow: string;
+  readonly highlight: string;
+}
+
 /** 当前主题的预设。 */
 export interface ThemePalette {
+  readonly fluidTypography?: {
+    readonly minViewport: number;
+    readonly maxViewport: number;
+    readonly minFontSize: number;
+  };
+  readonly duotones?: readonly ThemeDuotonePreset[];
+  /** 以区块名或区块名/变体为键；null 显式关闭双色。 */
+  readonly blockDuotones?: Readonly<Record<string, ThemeDuotonePreset | null>>;
+  readonly supportsCustomDuotone?: boolean;
+  readonly gradients?: readonly ThemePreset[];
+  /** 主题允许选择的阴影预设。 */
+  readonly shadows?: readonly ThemePreset[];
   readonly colors: readonly ThemePreset[];
   readonly fontSizes: readonly ThemePreset[];
+  readonly fontFamilies?: readonly ThemePreset[];
   readonly spacing: readonly ThemePreset[];
+  /** 主题 settings.spacing.units；缺省与显式空数组保持区别。 */
+  readonly spacingUnits?: readonly string[];
+  readonly buttonWidths?: readonly ThemePreset[];
+  /** 主题的设备断点。对象缺省沿用默认值，对象内缺少设备表示禁用。 */
+  readonly viewportBreakpoints?: Readonly<Partial<Record<"mobile" | "tablet", string>>>;
+  /** 主题 settings.position.sticky。 */
+  readonly supportsStickyPosition?: boolean;
+  readonly imageLightboxEnabled?: boolean;
+  readonly imageLightboxVariants?: Readonly<Record<string, boolean>>;
+  readonly canEditImageLightbox?: boolean;
 }
 
 /** 空调色板（没有宿主、取不到时）。 */
-export const EMPTY_PALETTE: ThemePalette = { colors: [], fontSizes: [], spacing: [] };
+export const EMPTY_PALETTE: ThemePalette = {
+  colors: [],
+  fontSizes: [],
+  fontFamilies: [],
+  spacing: [],
+};
 
 /** 所有控件共有的 props。 */
 export interface ControlProps<T> {
@@ -44,11 +80,17 @@ export interface TextControlProps extends ControlProps<string> {
   readonly multiline?: boolean | undefined;
 }
 
-/** 数字：integer / number 属性；清空给 null。 */
+/** 数字：可空值清空给 null；必填值在提交时按步长及边界规范化。 */
 export interface NumberControlProps extends ControlProps<number | null> {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
-  readonly step?: number | undefined;
+  readonly step?: number | "any" | undefined;
+  readonly required?: boolean | undefined;
+  /** 默认允许拖动；范围滑块旁的数字框可单独关闭。 */
+  readonly isDragEnabled?: boolean | undefined;
+  readonly dragDirection?: "n" | "e" | "s" | "w" | undefined;
+  readonly isShiftStepEnabled?: boolean | undefined;
+  readonly shiftStep?: number | undefined;
 }
 
 /** 开关：boolean。 */

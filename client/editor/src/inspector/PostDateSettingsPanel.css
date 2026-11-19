@@ -1,0 +1,17 @@
+.npe-post-date-transform {
+  padding: 0 16px 16px;
+}
+
+.npe-post-date-transform .np-btn {
+  width: 100%;
+  min-height: 40px;
+}
+
+.npe-post-date-settings {
+  display: grid;
+  gap: 16px;
+}
+
+.npe-post-date-settings .np-help {
+  margin: 0;
+}

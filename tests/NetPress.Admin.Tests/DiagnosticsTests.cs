@@ -26,6 +26,11 @@ public sealed partial class DiagnosticsTests
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
 
+        // 工具菜单显示「站点健康」，任务队列页面已经移除。
+        Assert.Contains("href=\"/admin/diagnostics\" aria-current=\"page\">站点健康</a>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/jobs", html, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync("/admin/jobs", site.Admin, Ct)).StatusCode);
+
         // 页头：标题、圆环与总评、两个标签（状态是当前）
         Assert.Contains("<h1 class=\"np-h1\">站点健康</h1>", html, StringComparison.Ordinal);
         Assert.Contains("class=\"pg-health-ring\"", html, StringComparison.Ordinal);

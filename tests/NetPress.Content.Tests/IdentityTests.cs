@@ -196,6 +196,9 @@ public sealed class IdentityTests
         // 查询
         Assert.Equal(["Alice Liddell", "爱丽丝"], (await users.QueryAsync(new UserQuery(), Ct)).Items.Select(static u => u.DisplayName));
         Assert.Equal(["alice-two"], (await users.QueryAsync(new UserQuery { Role = "editor" }, Ct)).Items.Select(static u => u.UserName));
+        var eligible = await users.QueryAsync(new UserQuery { Ids = [alice.Id, alice2.Id], ExcludeIds = [alice.Id], Search = "alice" }.Paged(1, 1), Ct);
+        Assert.Equal(1, eligible.Total);
+        Assert.Equal(alice2.Id, Assert.Single(eligible.Items).Id);
         Assert.Equal(["alice-two"], (await users.QueryAsync(new UserQuery { Search = "alice2@" }, Ct)).Items.Select(static u => u.UserName));
         Assert.Equal(1, (await users.QueryAsync(new UserQuery { Search = "爱丽丝" }, Ct)).Total);
         Assert.Equal(["alice-two", "Alice"], (await users.QueryAsync(new UserQuery { Order = UserOrder.CreatedDescending }, Ct)).Items.Select(static u => u.UserName));
@@ -251,64 +254,102 @@ public sealed class IdentityTests
             (await contents.SaveAsync(new ContentDraft(type) { Title = $"{type}-{owner.Identity!.Name}-{status}", Status = status, AuthorId = owner.GetUserId() }, Ct)).Content!;
 
         var authorDraft = await Save("post", author, ContentStatus.Draft);
-        var authorPublished = await Save("post", author, ContentStatus.Published);
-        var editorDraft = await Save("post", editor, ContentStatus.Draft);
         var editorPublished = await Save("post", editor, ContentStatus.Published);
         var editorPrivate = await Save("post", editor, ContentStatus.Private);
-        var contributorDraft = await Save("post", contributor, ContentStatus.Draft);
-        var contributorPublished = await Save("post", contributor, ContentStatus.Published);
-        var adminPage = await Save("page", admin, ContentStatus.Published);
         var authorEvent = await Save("event", author, ContentStatus.Published);
         var authorProduct = await Save("product", author, ContentStatus.Draft);
 
-        // 作者：自己的随便改，别人的不行；已发布的自己的能改（有 edit_published）
-        Assert.True(await auth.CanAsync(author, ContentOperation.Edit, authorDraft, Ct));
-        Assert.True(await auth.CanAsync(author, ContentOperation.Edit, authorPublished, Ct));
-        Assert.True(await auth.CanAsync(author, ContentOperation.Publish, authorDraft, Ct));
-        Assert.True(await auth.CanAsync(author, ContentOperation.Delete, authorPublished, Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Edit, editorDraft, Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Publish, editorDraft, Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Delete, editorPublished, Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Read, editorDraft, Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Read, editorPrivate, Ct));
-        Assert.True(await auth.CanAsync(author, ContentOperation.Read, editorPublished, Ct));
-        Assert.True(await auth.CanCreateAsync(author, "post", Ct));
+        // 独立授权表：六列依次为草稿、待审核、排期、已发布、私有、回收站。
+        // R/E/P/D 表示允许读/改/发布/删，空串表示全部拒绝；不从生产能力映射推导预期。
+        // 私有归属者即使降为订阅者仍能读；作者/投稿者没有 read_private，不能编辑私有内容。
+        (string Role, ClaimsPrincipal Principal, bool CreatePost, bool CreatePage)[] identities =
+        [
+            (CoreRoles.Administrator, admin, true, true),
+            (CoreRoles.Editor, editor, true, true),
+            (CoreRoles.Author, author, true, false),
+            (CoreRoles.Contributor, contributor, true, false),
+            (CoreRoles.Subscriber, subscriber, false, false),
+            ("anonymous", anonymous, false, false),
+        ];
+        Assert.Equal(all.Select(static r => r.Name), identities.Take(5).Select(static i => i.Role));
+        string[] statuses = [ContentStatus.Draft, ContentStatus.Pending, ContentStatus.Scheduled, ContentStatus.Published, ContentStatus.Private, ContentStatus.Trashed];
+        Assert.Equal(ContentStatus.All, statuses);
+        (ContentOperation Operation, char Code)[] operations =
+        [
+            (ContentOperation.Read, 'R'), (ContentOperation.Edit, 'E'),
+            (ContentOperation.Publish, 'P'), (ContentOperation.Delete, 'D'),
+        ];
+        Assert.Equal(Enum.GetValues<ContentOperation>().Where(static op => op != ContentOperation.Create).Order(), operations.Select(static op => op.Operation).Order());
+        (string Role, string Type, bool Own, string[] Allowed)[] matrix =
+        [
+            (CoreRoles.Administrator, "post", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Administrator, "post", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Administrator, "page", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Administrator, "page", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Editor, "post", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Editor, "post", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Editor, "page", true,  ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Editor, "page", false, ["REPD", "REPD", "REPD", "REPD", "REPD", "REPD"]),
+            (CoreRoles.Author, "post", true,  ["REPD", "REPD", "REPD", "REPD", "RPD", "REPD"]),
+            (CoreRoles.Author, "post", false, ["", "", "", "R", "", ""]),
+            (CoreRoles.Author, "page", true,  ["", "", "", "R", "R", ""]),
+            (CoreRoles.Author, "page", false, ["", "", "", "R", "", ""]),
+            (CoreRoles.Contributor, "post", true,  ["RED", "RED", "R", "R", "RD", "RED"]),
+            (CoreRoles.Contributor, "post", false, ["", "", "", "R", "", ""]),
+            (CoreRoles.Contributor, "page", true,  ["", "", "", "R", "R", ""]),
+            (CoreRoles.Contributor, "page", false, ["", "", "", "R", "", ""]),
+            (CoreRoles.Subscriber, "post", true,  ["", "", "", "R", "R", ""]),
+            (CoreRoles.Subscriber, "post", false, ["", "", "", "R", "", ""]),
+            (CoreRoles.Subscriber, "page", true,  ["", "", "", "R", "R", ""]),
+            (CoreRoles.Subscriber, "page", false, ["", "", "", "R", "", ""]),
+            ("anonymous", "post", false, ["", "", "", "R", "", ""]),
+            ("anonymous", "page", false, ["", "", "", "R", "", ""]),
+        ];
+
+        foreach (var identity in identities)
+        {
+            foreach (var type in new[] { "post", "page" })
+            {
+                var expectedCreate = type == "post" ? identity.CreatePost : identity.CreatePage;
+                var actualCreate = await auth.CanCreateAsync(identity.Principal, type, Ct);
+                Assert.True(actualCreate == expectedCreate, $"角色={identity.Role} 类型={type} 操作=Create 预期={expectedCreate} 实际={actualCreate}");
+
+                // 五个核心角色都检查自己/他人，匿名只检查他人，防止表格缺行或重复。
+                Assert.Equal(identity.Principal.GetUserId() is null ? [false] : new[] { false, true },
+                    matrix.Where(row => row.Role == identity.Role && row.Type == type).Select(static row => row.Own).Order());
+            }
+        }
+
+        foreach (var row in matrix)
+        {
+            var principal = identities.Single(identity => identity.Role == row.Role).Principal;
+            Assert.Equal(statuses.Length, row.Allowed.Length);
+            for (var index = 0; index < statuses.Length; index++)
+            {
+                // 用真实内容的副本模拟角色降级后仍归属自己的资源，避免越权创建测试数据。
+                var resource = authorDraft with { Type = row.Type, Status = statuses[index], AuthorId = row.Own ? principal.GetUserId() : alice.Id };
+                foreach (var (operation, code) in operations)
+                {
+                    var expected = row.Allowed[index].Contains(code, StringComparison.Ordinal);
+                    var actual = await auth.CanAsync(principal, operation, resource, Ct);
+                    Assert.True(actual == expected, $"角色={row.Role} 类型={row.Type} 归属={(row.Own ? "自己" : "他人")} 状态={resource.Status} 操作={operation} 预期={expected} 实际={actual}");
+                }
+            }
+        }
+
+        // 自定义类型共用文章能力组；生产映射的独立断言不用于生成上表的期望。
         Assert.True(await auth.CanCreateAsync(author, "product", Ct));
         Assert.True(await auth.CanAsync(author, ContentOperation.Edit, authorProduct, Ct));
-        Assert.False(await auth.CanCreateAsync(author, "page", Ct));
-        Assert.False(await auth.CanAsync(author, ContentOperation.Edit, adminPage, Ct));
         Assert.Equal(["content:post:edit_others", "content:post:edit_published"], auth.RequiredCapabilities(author, ContentOperation.Edit, "post", editorPublished));
         Assert.Equal(["content:post:read_private"], auth.RequiredCapabilities(author, ContentOperation.Read, "post", editorPrivate));
         Assert.Empty(auth.RequiredCapabilities(anonymous, ContentOperation.Read, "post", editorPublished));
 
-        // 投稿者：能写自己的草稿，不能发布，不能改自己已发布的
-        Assert.True(await auth.CanAsync(contributor, ContentOperation.Edit, contributorDraft, Ct));
-        Assert.True(await auth.CanCreateAsync(contributor, "post", Ct));
-        Assert.False(await auth.CanAsync(contributor, ContentOperation.Publish, contributorDraft, Ct));
-        Assert.False(await auth.CanAsync(contributor, ContentOperation.Edit, contributorPublished, Ct));
-        Assert.True(await auth.CanAsync(contributor, ContentOperation.Delete, contributorDraft, Ct));
-        Assert.False(await auth.CanAsync(contributor, ContentOperation.Delete, contributorPublished, Ct));
-
-        // 编辑：别人的也行，私有的能读，页面能建；活动的删除经钩子多要一个能力（编辑有）
-        Assert.True(await auth.CanAsync(editor, ContentOperation.Edit, authorPublished, Ct));
-        Assert.True(await auth.CanAsync(editor, ContentOperation.Delete, authorPublished, Ct));
-        Assert.True(await auth.CanAsync(editor, ContentOperation.Publish, authorDraft, Ct));
-        Assert.True(await auth.CanAsync(editor, ContentOperation.Read, editorPrivate, Ct));
-        Assert.True(await auth.CanCreateAsync(editor, "page", Ct));
+        // 活动的删除经钩子多要一个能力（编辑有）。
         Assert.True(await auth.CanAsync(editor, ContentOperation.Delete, authorEvent, Ct));
         Assert.False(await auth.CanAsync(author, ContentOperation.Delete, authorEvent, Ct));
         Assert.Equal(["content:event:delete", "content:event:edit_published", EventsCapabilityPlugin.ExportCapability], auth.RequiredCapabilities(author, ContentOperation.Delete, "event", authorEvent));
 
-        // 订阅者与匿名：只能读已发布的；管理员与系统身份：全部
-        Assert.False(await auth.CanAsync(subscriber, ContentOperation.Edit, contributorDraft, Ct));
-        Assert.False(await auth.CanCreateAsync(subscriber, "post", Ct));
-        Assert.True(await auth.CanAsync(subscriber, ContentOperation.Read, editorPublished, Ct));
-        Assert.True(await auth.CanAsync(anonymous, ContentOperation.Read, editorPublished, Ct));
-        Assert.False(await auth.CanAsync(anonymous, ContentOperation.Read, editorDraft, Ct));
-        Assert.False(await auth.CanCreateAsync(anonymous, "post", Ct));
-        Assert.True(await auth.CanAsync(admin, ContentOperation.Delete, editorPublished, Ct));
-        Assert.True(await auth.CanAsync(admin, ContentOperation.Read, editorPrivate, Ct));
-        Assert.True(await auth.CanCreateAsync(admin, "page", Ct));
+        // 系统身份独立于注册角色。
         Assert.True(await auth.CanAsync(system, ContentOperation.Delete, editorPublished, Ct));
         Assert.True(await auth.CanCreateAsync(system, "page", Ct));
 

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Hooks;
-using NetPress.Localization;
 using NetPress.Mail;
 using NetPress.Routing;
 using NetPress.Settings;
@@ -57,7 +57,7 @@ internal static class Notifier
             }
 
             var site = services.GetRequiredService<ISiteInfo>().Current;
-            var translator = services.GetRequiredService<ITranslator>();
+            var translator = services.GetRequiredService<IStringLocalizer>();
             if (moderation)
             {
                 if (await services.GetRequiredService<AdminEmailResolver>().ResolveAsync(cancellationToken) is { } admin)
@@ -101,7 +101,7 @@ internal static class Notifier
             }
 
             var site = services.GetRequiredService<ISiteInfo>().Current;
-            await mailer.SendAsync(AccountMail.PasswordChanged(services.GetRequiredService<ITranslator>(), site, args.User), context.CancellationToken);
+            await mailer.SendAsync(AccountMail.PasswordChanged(services.GetRequiredService<IStringLocalizer>(), site, args.User), context.CancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -1,11 +1,17 @@
 @* 整数 / 小数字段的编辑器：NpNumberInput，范围与步长来自字段设置 min / max / step。 *@
 @using System.Globalization
 @using NetPress.Contents.Fields
-<FieldRow For="@Field.Id" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
-  <NpNumberInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Min="@Setting("min")" Max="@Setting("max")" Step="@(Setting("step") ?? (Field.Field.Type == FieldTypes.Integer ? 1 : null))" Unit="@Unit" />
+<FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
+  <NpNumberInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Value" Min="@Setting("min")" Max="@Setting("max")" Step="@(Setting("step") ?? (Field.Field.Type == FieldTypes.Integer ? 1 : null))" Unit="@Unit" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     /// <summary>字段上下文。</summary>
     [Parameter, EditorRequired]
     public AdminFieldContext Field { get; set; } = null!;

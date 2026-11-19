@@ -1,0 +1,71 @@
+.npe-app .npe-query-template .npe-query-template__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.npe-app .npe-query-template .npe-query-template__list:not(.is-grid, .is-layout-grid, .is-layout-flex) {
+  display: block;
+}
+
+.npe-query-template__list > li {
+  margin: 0;
+  min-width: 0;
+}
+
+/* 显式列表布局优先于作者保留的旧 is-grid 类。 */
+.npe-app .npe-query-template .npe-query-template__list[data-layout="default"] {
+  display: block;
+}
+
+.npe-query-template__preview,
+.npe-query-template .npe-preview {
+  white-space: normal;
+}
+
+.npe-app .npe-query-template {
+  color: var(--npa-wp-canvas-text);
+}
+
+/* 核心文章区块与其它查询项采用同一排版，不显示插件预览框。 */
+.npe-query-template .npe-plugin[data-block^="core/post-"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.npe-app .npe-query-template .np-post-title {
+  color: inherit;
+  font-weight: 400;
+  line-height: var(--npa-wp-canvas-title-line-height);
+}
+
+/* 未设布局的查询项沿用语义标题的浏览器间距。画布中的作者间距仍由可选中的外层承担。 */
+.npe-canvas .np-post-template > .npe-query-template__active > .npe-post-leaf.np-post-title >
+  .npe-post-leaf__body > :is(h1, h2, h3, h4, h5, h6, p) {
+  margin-block-start: var(--npe-query-title-margin-top, revert);
+  margin-block-end: var(--npe-query-title-margin-bottom, revert);
+}
+
+.npe-app .npe-query-template .np-post-date {
+  font-size: var(--npa-wp-canvas-small-size);
+  line-height: var(--npa-wp-canvas-line-height);
+  opacity: 1;
+}
+
+.npe-query-template__preview {
+  cursor: pointer;
+}
+
+.npe-query-template__preview:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-query-template__notice {
+  padding: 16px;
+}
+
+.npe-query-template__notice button {
+  margin-inline-start: 8px;
+}

@@ -1,0 +1,159 @@
+@using NetPress.Blocks
+@using NetPress.Themes
+@using System.Text.Json
+@inject IThemeSettingsStore SettingsStore
+
+<div class="pg-design__shadows" data-np-style-shadows
+     data-parent-shadow="@ShadowSettings(Model.Parent?.Settings)"
+     data-theme-shadow="@ShadowSettings(Model.Theme.Settings)"
+     data-new-name="@T["ThemeDesignShadows.New", "{0}"].Value"
+     data-drop-label="@T["ThemeDesignShadows.Drop"].Value" data-inner-label="@T["ThemeDesignShadows.Inner"].Value"
+     data-delete-prompt="@T["ThemeDesignShadows.DeletePrompt", "{0}"].Value"
+     data-clear-prompt="@T["ThemeDesignShadows.ClearPrompt"].Value">
+  <input type="hidden" name="@ThemeSettingsService.ShadowPresetsField" value="" />
+  <div class="pg-design__shadow-overview" data-np-shadow-overview>
+    <p class="pg-design__shadow-description">@T["ThemeDesignShadows.Description"].Value</p>
+    <section data-np-shadow-group="default">
+      <h4>@T["ThemeDesignShadows.Default"].Value</h4>
+      <ul class="pg-design__shadow-list" aria-label="@T["ThemeDesignShadows.Default"].Value"></ul>
+    </section>
+    <section data-np-shadow-group="theme" hidden>
+      <h4>@T["PatternWorkspace.Theme"].Value</h4>
+      <ul class="pg-design__shadow-list" aria-label="@T["PatternWorkspace.Theme"].Value"></ul>
+    </section>
+    <section data-np-shadow-group="custom">
+      <div class="pg-design__shadow-heading">
+        <h4>@T["ColorRow.Custom"].Value</h4>
+        <button type="button" class="pg-design__shadow-icon" id="np-shadow-custom-menu" data-np-shadow-menu
+                aria-haspopup="menu" aria-controls="np-shadow-custom-actions" aria-expanded="false"
+                aria-label="@T["ThemeDesignShadows.Options"].Value" hidden><NpIcon Name="more" Size="18" /></button>
+        <button type="button" class="pg-design__shadow-icon" data-np-shadow-add aria-label="@T["ThemeDesign.AddShadow"].Value"
+                title="@T["ThemeDesign.AddShadow"].Value"><NpIcon Name="plus" Size="18" /></button>
+      </div>
+      <div id="np-shadow-custom-actions" class="pg-design__shadow-menu" popover="auto" data-np-anchor="np-shadow-custom-menu"
+           data-np-align="end" role="menu" aria-labelledby="np-shadow-custom-menu">
+        <button type="button" role="menuitem" data-np-shadow-clear>@T["ThemeDesignShadows.Clear"].Value</button>
+      </div>
+      <ul class="pg-design__shadow-list" aria-label="@T["ColorRow.Custom"].Value" hidden></ul>
+    </section>
+  </div>
+
+  <section class="pg-design__shadow-editor" data-np-shadow-editor aria-labelledby="np-shadow-title" hidden>
+    <header class="pg-design__shadow-heading pg-design__shadow-detail-heading">
+      <button type="button" class="pg-design__shadow-icon" data-np-shadow-back aria-label="@T["Navigation.Back"].Value">
+        <NpIcon Name="chevron-left" Size="20" />
+      </button>
+      <h3 id="np-shadow-title" data-np-shadow-title tabindex="-1"></h3>
+      <button type="button" class="pg-design__shadow-icon" id="np-shadow-detail-menu" data-np-shadow-menu data-np-shadow-detail-menu
+              aria-haspopup="menu" aria-controls="np-shadow-detail-actions" aria-expanded="false"
+              aria-label="@T["Common.More"].Value"><NpIcon Name="more" Size="18" /></button>
+      <div id="np-shadow-detail-actions" class="pg-design__shadow-menu" popover="auto" data-np-anchor="np-shadow-detail-menu"
+           data-np-align="end" role="menu" aria-labelledby="np-shadow-detail-menu">
+        <button type="button" role="menuitem" data-np-shadow-reset>@T["Common.Reset"].Value</button>
+        <button type="button" role="menuitem" data-np-shadow-rename-action hidden>@T["ListView.Rename"].Value</button>
+        <button type="button" role="menuitem" data-np-shadow-delete hidden>@T["Common.Delete"].Value</button>
+      </div>
+    </header>
+    <div class="pg-design__shadow-preview" aria-hidden="true"><span class="pg-design__shadow-sample" data-np-shadow-preview></span></div>
+    <div class="pg-design__shadow-heading">
+      <h4 id="np-shadow-layers">@T["ThemeDesign.Shadows"].Value</h4>
+      <button type="button" class="pg-design__shadow-icon" data-np-shadow-add-layer aria-label="@T["ThemeDesign.AddShadowLayer"].Value"
+              title="@T["ThemeDesign.AddShadowLayer"].Value"><NpIcon Name="plus" Size="18" /></button>
+    </div>
+    <ul class="pg-design__shadow-list" data-np-shadow-layers aria-labelledby="np-shadow-layers"></ul>
+    <div data-np-shadow-raw hidden>
+      <p class="pg-design__note">@T["ThemeDesign.ShadowCustomValue"].Value</p>
+      <p><code data-np-shadow-raw-value></code></p>
+      <button type="button" class="np-btn np-btn--sm" data-np-shadow-replace>@T["ThemeDesign.ReplaceShadow"].Value</button>
+    </div>
+    <p class="pg-design__note" data-np-shadow-limit hidden>@T["ThemeDesignShadows.Limit"].Value</p>
+  </section>
+
+  <div id="np-shadow-layer-controls" class="pg-design__shadow-popover" data-np-shadow-layer-panel popover="auto"
+       data-np-anchor="" data-np-side="left" role="dialog" aria-label="@T["ThemeDesign.ShadowLayer"].Value">
+    <button type="button" id="np-shadow-color-toggle" class="pg-design__style-color" data-np-shadow-color-toggle
+            aria-expanded="false" aria-controls="np-shadow-color-picker" aria-haspopup="dialog">
+      <span class="pg-design__style-color-checker" aria-hidden="true"><span data-np-shadow-color-sample></span></span>
+      <span class="pg-design__style-color-text">
+        <span>@T["ColorRow.Custom"].Value</span>
+        <span data-np-shadow-color-value></span>
+      </span>
+    </button>
+    <div id="np-shadow-color-picker" class="pg-design__color-picker" popover="auto" data-np-style-color-picker data-np-shadow-color-panel
+         data-np-anchor="np-shadow-color-toggle" data-np-side="right" role="dialog" aria-label="@T["ColorRow.Color"].Value" tabindex="-1"></div>
+    <fieldset class="pg-design__shadow-position">
+      <legend class="np-sr">@T["ThemeDesignShadows.Position"].Value</legend>
+      <label><input type="radio" name="npShadowPosition" value="outset" data-np-shadow-property="inset" /><span>@T["ThemeDesignShadows.Outset"].Value</span></label>
+      <label><input type="radio" name="npShadowPosition" value="inset" data-np-shadow-property="inset" /><span>@T["ThemeDesign.ShadowInset"].Value</span></label>
+    </fieldset>
+    <div class="pg-design__shadow-values">
+      @Number("x", T["ThemeDesignShadows.X"].Value)
+      @Number("y", T["ThemeDesignShadows.Y"].Value)
+      @Number("blur", T["ThemeDesign.ShadowBlur"].Value, "0")
+      @Number("spread", T["ThemeDesign.ShadowSpread"].Value)
+    </div>
+  </div>
+
+  <dialog class="pg-design__shadow-dialog" data-np-shadow-dialog aria-labelledby="np-shadow-dialog-title">
+    <h2 id="np-shadow-dialog-title" data-np-shadow-dialog-title></h2>
+    <label class="pg-design__field" data-np-shadow-name-field hidden>
+      <span>@T["AuditWriter.Name"].Value</span>
+      <input type="text" maxlength="100" class="np-input" data-np-shadow-rename />
+    </label>
+    <div class="pg-design__shadow-dialog-actions">
+      <button type="button" class="np-btn" data-np-shadow-cancel>@T["Common.Cancel"].Value</button>
+      <button type="button" class="np-btn np-btn--primary" data-np-shadow-save-name>@T["Common.Save"].Value</button>
+      <button type="button" class="np-btn np-btn--danger" data-np-shadow-confirm>@T["Common.Delete"].Value</button>
+    </div>
+  </dialog>
+
+  <template data-np-shadow-row-template>
+    <li><button type="button" class="pg-design__shadow-row" data-np-shadow-open>
+      <span data-np-shadow-name></span><NpIcon Name="chevron-right" Size="18" />
+    </button></li>
+  </template>
+  <template data-np-shadow-layer-template>
+    <li class="pg-design__shadow-layer" data-np-shadow-layer>
+      <button type="button" class="pg-design__shadow-row" data-np-shadow-layer-toggle aria-expanded="false" aria-controls="np-shadow-layer-controls">
+        <span class="pg-design__shadow-layer-icon" aria-hidden="true"></span><span data-np-shadow-layer-name></span>
+      </button>
+      <button type="button" class="pg-design__shadow-icon" data-np-shadow-remove-layer aria-label="@T["ThemeDesignShadows.RemoveLayer"].Value"
+              title="@T["ThemeDesignShadows.RemoveLayer"].Value"><NpIcon Name="close" Size="18" /></button>
+    </li>
+  </template>
+  <div hidden>
+    @foreach (var preset in BlockShadow.Defaults)
+    {
+      <span data-np-shadow-default="@preset.Slug" data-name="@T[preset.Name].Value" data-value="@preset.Value"></span>
+    }
+    @foreach (var variation in SettingsStore.Variations(Model.Theme.Id))
+    {
+      <span data-np-shadow-variation="@variation.Id" data-settings="@ShadowSettings(variation.Settings)"></span>
+    }
+  </div>
+</div>
+
+@code {
+    private static readonly string[] LengthUnits = ["px", "em", "rem", "vw", "vh"];
+
+    /// <summary>站点当前主题与预设来源。</summary>
+    [Parameter, EditorRequired] public ThemeSettingsModel Model { get; set; } = null!;
+
+    private static string? ShadowSettings(JsonElement? settings) =>
+        settings is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("shadow", out var shadow) ?
+            shadow.GetRawText() : null;
+
+    private RenderFragment Number(string property, string label, string? min = null) =>
+        @<div class="pg-design__field">
+          <label for="@($"np-shadow-number-{property}")">@label</label>
+          <div class="pg-design__shadow-number">
+            <input class="np-input" type="number" id="@($"np-shadow-number-{property}")" step="any" min="@min" data-np-shadow-property="@property" />
+            <select class="np-select" data-np-shadow-unit="@property" aria-label="@($"{label} – {T["UnitInput.SelectUnit"].Value}")">
+              @foreach (var unit in LengthUnits)
+              {
+                <option value="@unit">@unit</option>
+              }
+            </select>
+          </div>
+        </div>;
+}

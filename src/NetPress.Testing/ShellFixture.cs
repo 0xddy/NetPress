@@ -40,6 +40,7 @@ public sealed partial class ShellFixture : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IShellDescriptorStore>(store);
         services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development, ApplicationName = "NetPress.Testing", ContentRootPath = AppContext.BaseDirectory, ContentRootFileProvider = new PhysicalFileProvider(AppContext.BaseDirectory) });
@@ -82,6 +83,7 @@ public sealed partial class TestSite : IAsyncDisposable
         Store = store;
         ShellHost = host.GetRequiredService<ShellHost>();
         Catalog = host.GetRequiredService<IPluginCatalog>();
+        (host.GetService<IHostApplicationLifetime>() as ApplicationLifetime)?.NotifyStarted();
     }
 
     /// <summary>宿主容器。</summary>
@@ -214,8 +216,11 @@ public sealed partial class TestSite : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        var lifetime = _host.GetService<IHostApplicationLifetime>();
+        lifetime?.StopApplication();
         _scope?.Dispose();
         await _host.DisposeAsync();
+        (lifetime as ApplicationLifetime)?.NotifyStopped();
         DisposeStack();
     }
 

@@ -13,13 +13,17 @@
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Fluid.Core" />
     <PackageReference Include="Fluid.ViewEngine" />
+    <PackageReference Include="Microsoft.AspNetCore.OutputCaching.StackExchangeRedis" />
   </ItemGroup>
 
   <!-- 核心兜底模板：任何主题缺了什么都不会白屏 -->
   <ItemGroup>
     <EmbeddedResource Include="core/**/*.liquid" LogicalName="core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="core/comment-reply.js" LogicalName="NetPress.Theming.CommentReply.js" />
+    <EmbeddedResource Include="../../client/npui/icons/social-icons/social-links.css" LogicalName="NetPress.Theming.SocialLinks.css" />
   </ItemGroup>
 
 </Project>

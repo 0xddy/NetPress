@@ -18,8 +18,8 @@
 <div class="tbl-wrap"><table>
   <tr><th>层</th><th>实现</th><th>存什么</th><th>失效</th></tr>
   <tr><td>请求内</td><td>请求作用域字典</td><td>同一请求里重复读取的对象、权限判断</td><td>请求结束</td></tr>
-  <tr><td>对象缓存</td><td><code>IObjectCache</code>：每个 Shell 一份的进程内实现（阶段 3 第 5 周，随 Shell 丢弃）；分布式 L2（HybridCache / Redis）随多节点部署加入，接口不变</td><td>查询结果、术语解析（已做）；内容、术语、菜单、渲染好的区块、设置（随各自功能）</td><td>标签</td></tr>
-  <tr><td>整页缓存</td><td>ASP.NET Core 输出缓存（可选 Redis 存储）</td><td>匿名访客看到的完整 HTML</td><td>标签</td></tr>
+  <tr><td>对象缓存</td><td><code>IObjectCache</code> 每个 Shell 一份，随 Shell 回收。<a href="21-object-cache.html">分组对象缓存</a>为可共享的组增加可选 Redis 后端。</td><td>查询结果、术语解析及可重建的对象</td><td>本地按标签失效。共享组按 TTL 或数据版本失效。</td></tr>
+  <tr><td>整页缓存</td><td>ASP.NET Core 输出存储，支持 Shell 内存、磁盘和可选 Redis</td><td>匿名访客看到的页面 HTML</td><td>标签和已提交的数据库版本</td></tr>
   <tr><td>边缘缓存</td><td>CDN / 反向代理</td><td>静态资源（带版本，长期缓存）、可选整页</td><td><code>Cache-Control</code>、可选按代理键清除（插件）</td></tr>
 </table></div>
 <ul>
@@ -28,8 +28,16 @@
   <li><strong>整页缓存只服务匿名请求</strong>；登录用户、带预览 cookie 的请求绕过。表单等个性化片段用“缓存外”区块延迟加载。</li>
   <li><strong>Shell 切换</strong>时清除 <code>shell</code> 标签（模板、区块定义可能都变了）。</li>
   <li><strong>整页缓存的键按需包含主机名</strong>：默认 <code>site.url</code> 固定为主域名，各域名渲染结果相同，键里不放主机名；打开 <code>NetPress:Site:UrlFromRequest</code> 后页面里的链接随请求域名变化（<a href="16-themes.html">16</a> 的 <code>site.url</code>），键才包含主机名，各域名各存一份。</li>
-  <li>WordPress 的“瞬态”直接对应 <code>HybridCache.GetOrCreateAsync</code>，不再往设置表里塞缓存。</li>
+  <li>缓存中的临时对象可通过 <code>GetOrCreateAsync</code> 重新生成。需要跨缓存中断保留的业务值使用持久数据服务。<a href="21-object-cache.html#sdk">对象缓存调用契约</a></li>
 </ul>
+
+<h3 id="public-page-cache">匿名页面缓存配置</h3>
+<p>在 <code>Caching:Pages:Enabled</code> 打开后，将可以向所有匿名访客交付同一份 HTML 的路径列入 <code>Caching:Pages:Paths</code>。例如配置路径数组 <code>["/", "/hello-world"]</code>。路径逐个精确匹配；主题编辑预览、草稿预览、后台和账户操作不应列入。请求仍经过当前路由、权限检查、拦截与结束钩子。缓存只复用主题渲染的正文，默认有效一分钟，单页上限 256 KiB，每个 Shell 的输出存储默认上限 32 MiB。</p>
+<p>带身份、Cookie、查询串、条件或范围头的请求绕过共享输出。表单首次需要防伪令牌才写 Cookie；有私有响应头或个性化渲染副作用的页面不会写入缓存。命中时替换 HTML 中本次渲染的随机数，并用相同的新值生成 CSP 头。插件按请求决定显示内容时，应在路由或拦截钩子中调用 <code>http.Features.Get&lt;IPageCacheFeature&gt;()?.Exclude()</code>。插件可以用 <code>AddTag</code> 登记依赖；文章、主查询、区块及对象缓存依赖也会加入输出条目的标签。</p>
+<p>扩展可以在 Shell 中注册 <code>IPublicPageCachePolicy</code>。宿主按注册顺序调用 <code>EvaluateAsync</code>，传入当前匿名请求和取消令牌。返回 <code>null</code> 表示此策略未选择该请求，非正寿命否决共享。命中多条允许规则时，宿主采用最短寿命，把每条规则的稳定分区加入键。启动配置中的显式路径也参与判断，寿命为一分钟。空策略集合沿用启动配置。策略异常与取消按请求管线传播。身份、权限、CSP 与最终响应条件继续由宿主验证。</p>
+<p>共享策略可在 <code>PublicPageCacheRule.StoreKey</code> 选择 Shell 中具名的 <code>IOutputCacheStore</code>。默认使用 Shell 内存。多个有效策略指定不同存储时，宿主直接渲染页面。<code>disk</code> 使用 <code>Caching:Pages:DiskPath</code>，缺省位于站点数据目录的 <code>cache/pages/</code>。配置 <code>ConnectionStrings:redis</code> 后可选择 <code>redis</code>，复用 ASP.NET Core 的 Redis 输出存储。后端读取故障时直接渲染页面。实际命中时响应带 <code>Cache-Status: NetPress; hit</code>。</p>
+<p>SQLite、PostgreSQL 和 MySQL 的核心及插件迁移为业务表设置事务内版本跟踪。首次实际使用公开页面缓存才激活版本计数。站点 UUID、Shell 描述版本、已提交的数据库版本、路径及区域性共同限定输出，使用共享后端时，同站节点可以读取相同条目。后台任务与审计日志写入不推进公开版本。依赖这些表、外部服务、时间或用户位置的页面应调用 <code>Exclude()</code>，或提供能区分输出的有效分区。渲染回填会复查版本并回收跨过失效的旧代写入。</p>
+<p><code>Caching:TrackDatabaseWrites</code> 可独立开启对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。本地观察代数按 Shell 生成。<a href="21-object-cache.html#versioning">共享缓存版本设计</a> · <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
 
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
@@ -68,7 +76,9 @@
   <li><strong>输出</strong>：模板过滤器 <code>image_tag</code> 自动生成 <code>srcset</code> / <code>sizes</code>、<code>width</code> / <code>height</code>、懒加载、焦点裁剪。</li>
   <li><strong>安全</strong>：上传目录不执行任何内容；SVG 默认禁止上传，开启时强制清洗；可配置独立的媒体域名。</li>
 </ul>
-<p><strong>实现状态（阶段 3 第 4 周）</strong>：接收（整文件读入、上限 20 MB、魔数识别、文件名清洗、允许的类型由 <code>Media:AllowedTypes</code> 配置）、本地存储、入库、宽高（只读文件头）、<code>image_url / image_tag</code>（回退原图）、尺寸注册表已落地；分片上传、S3 兼容存储、派生尺寸任务（NetVips）、EXIF 剥离、SVG 清洗、独立媒体域名随后加入。</p>
+<p><strong>媒体实现。</strong>上传先检查大小和文件内容，再确定存储路径。默认上限为 20 MB。原件与派生尺寸写入配置的存储；已入库附件按自身记录的存储名继续读取。Skia 负责可解码图片的派生尺寸与重新生成。分片上传与独立 EXIF 清理未在本阶段验收。</p>
+<p><code>Media:AllowSvg</code> 默认为 false。开启后，静态图形、渐变、本地片段引用和允许的绘图样式可以保留；脚本、事件、外部资源、动画及外来标签不写入原件。包含 DTD 或无法按 XML 安全解析的文件被拒绝。历史本地 SVG 的原始磁盘文件保留；访问媒体 URL 时只返回清洗过的字节，并设置 sandbox CSP 和 nosniff。条件请求和范围请求也使用这份公开表示。</p>
+<p>使用 S3 时，<code>Media:Storage</code> 设为 <code>s3</code>，配置 <code>Media:S3:Bucket</code>、<code>Region</code> 和 <code>PublicBaseUrl</code>。最后一项是对象实际可公开读取的桶或 CDN 根地址。兼容服务可指定 <code>Endpoint</code> 与 <code>ForcePathStyle</code>，<code>KeyPrefix</code> 将本站对象放入桶内子目录。凭证使用 AWS SDK 标准凭证链，由部署环境提供。换回 <code>local</code> 后，只要仍保留 S3 配置，就能读取旧对象。整站备份需同时保存本地数据目录和相应桶前缀中的对象。</p>
 
 <h2>搜索</h2>
 <ul>
@@ -107,24 +117,24 @@
 <h2>安全</h2>
 <div class="tbl-wrap"><table>
   <tr><th>威胁</th><th>措施</th></tr>
-  <tr><td>XSS</td><td>Liquid 默认编码；字段类型清洗；富文本按能力白名单清洗（HtmlSanitizer）；CSP 头 + 随机数</td></tr>
+  <tr><td>XSS</td><td>Liquid 默认编码，字段和富文本经过清洗。主题和后台生成随机数；配置 Themes:ContentSecurityPolicy 或 Admin:ContentSecurityPolicy 后相应页面才发送 CSP 头。</td></tr>
   <tr><td>CSRF</td><td>ASP.NET Core 防伪令牌；API 的 cookie 认证必须带防伪头（已做：<code>X-CSRF-Token</code> 头 + <code>np_csrf</code> cookie，令牌登录与匿名请求不查；模板 <code>{{ csrf_field }}</code>）</td></tr>
   <tr><td>注入</td><td>EF 参数化；分析器禁止字符串拼接的原生 SQL；插件改查询只能改表达式</td></tr>
-  <tr><td>暴力破解</td><td>Identity 锁定 + 登录速率限制 + 两步验证 / 通行密钥</td></tr>
-  <tr><td>SSRF</td><td>出站 HTTP 统一走 <code>IHttpClientFactory</code>，默认禁止访问内网地址段（oEmbed、远程图片抓取都受约束）</td></tr>
+  <tr><td>暴力破解</td><td>Identity 默认连续输错 10 次后锁定 15 分钟。两步验证和通行密钥的完整登录流程尚待验收。</td></tr>
+  <tr><td>SSRF</td><td>包下载对每次实际连接使用经过校验的 IP。WXR 附件默认直连，重定向后的新连接也核对实际 IP；解析中包含私有地址时拒绝。内网迁移须显式开启 Transfer:AllowPrivateAddresses。Webhook 只使用部署方固定的接收地址，并禁止重定向。</td></tr>
   <tr><td>上传</td><td>魔数校验、禁止执行、SVG 清洗、可选独立域名</td></tr>
   <tr><td>后台代码执行</td><td>不提供编辑程序代码的功能；在线编辑的只有沙箱化的 Liquid 模板</td></tr>
-  <tr><td>密钥</td><td>Data Protection 密钥多实例时存数据库并加密；连接串走环境变量或密钥服务</td></tr>
-  <tr><td>插件</td><td>见 <a href="15-plugins.html">15</a>：签名、权限声明、依赖审计、不可变部署模式</td></tr>
+  <tr><td>密钥</td><td>配置 KeysDirectory 时 Data Protection 使用文件目录，否则使用临时密钥。内置注册未提供数据库密钥存储或跨机器解密；部署方负责持久密钥目录的访问控制与备份。</td></tr>
+  <tr><td>插件</td><td>程序集在宿主进程内运行。包签名、受信发布者、依赖审计和不可变部署约束安装入口；权限声明不隔离已加载代码。见 <a href="15-plugins.html">15</a>。</td></tr>
   <tr><td>依赖漏洞</td><td>NuGet 审计 + 前端依赖审计进 CI</td></tr>
 </table></div>
-<p>安全响应头（HSTS、<code>X-Content-Type-Options</code>、<code>Referrer-Policy</code>、<code>Permissions-Policy</code>）默认开启。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器。评论者 IP 照 WordPress 存原文（<code>comments.author_ip</code>，后台评论列表显示、可按 IP 搜索），另存一份加站点盐的哈希；用户 2026-10-25 定，原先的「只存哈希」作废，擦除器要连 IP 一起清。</p>
+<p>媒体服务发送 <code>X-Content-Type-Options: nosniff</code>，OAuth 授权端点设置 <code>Referrer-Policy: no-referrer</code>。全站 HSTS 和 Permissions-Policy 仍须核对部署配置与真实响应。隐私工具对应 WordPress 的个人数据导出 / 擦除：插件注册导出器和擦除器。评论者 IP 照 WordPress 存原文（<code>comments.author_ip</code>，后台评论列表显示、可按 IP 搜索），另存一份加站点盐的哈希；用户 2026-10-25 定，原先的「只存哈希」作废，擦除器要连 IP 一起清。</p>
 
 <h2>可观测性</h2>
 <ul>
   <li><strong>OpenTelemetry</strong>：请求、数据库、HTTP 客户端、任务、Shell 构建、（采样的）异步钩子产生 trace；指标包括渲染耗时、缓存命中率、队列长度、各插件钩子耗时和错误数。</li>
-  <li><strong>日志</strong>：结构化日志，类别带插件 ID，便于按插件筛选。</li>
-  <li><strong>开发工具栏</strong>：开发模式下前台底部显示本次请求的查询、钩子、模板候选、区块渲染时间、缓存命中（内建版的 Query Monitor）。</li>
+  <li><strong>日志</strong>：结构化日志，类别带插件 ID，便于按插件筛选。统一错误边界、用户提示、请求编号和恢复规则见 <a href="21-errors.html">异常与错误处理</a>。</li>
+  <li><strong>Query Monitor</strong>：安装并启用插件后，获得 <code>query-monitor:view</code> 的用户可打开前台诊断面板，或在后台工具页查看本人的近期请求。采集涵盖 EF Core 命令、钩子、HTTP 客户端、区块、对象缓存和模板。插件将本地短期记录限制在当前 Shell；需要匿名调试时可显式签发浏览器授权。<a href="../plan/query-monitor-port.md">移植记录</a></li>
   <li><strong>站点健康</strong>：检查项注册表（数据库版本、时区、缓存后端、任务积压、插件故障、磁盘空间……），插件可加检查项；<code>/health</code> 供负载均衡探活。</li>
 </ul>
 
@@ -140,7 +150,10 @@
   <li><strong>命令行</strong> <code>netpress</code>：安装、迁移、用户管理、插件安装与启停、主题切换、缓存清除、搜索重建、导入导出、Shell 诊断。对应 WP-CLI，但是核心自带。</li>
   <li><strong>升级</strong>：换新版本镜像；启动时拿锁执行核心迁移（只进不退、先扩后收），多实例滚动升级不停服。也可用 <code>netpress migrate</code> 先单独跑迁移。</li>
   <li><strong>反向代理</strong>：NetPress 不直接对外，前置 nginx / Caddy 等；主机名与协议从转发头取，本机回环代理零配置，容器里设 <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code>（评论的作者 IP、按 IP 搜评论、注册 / 找回密码的限流、审计日志都读 <code>RemoteIpAddress</code>，不设的话在代理后面全是代理的地址；IPv4 映射的 IPv6 地址统一转回 IPv4）。不做“受信代理”配置项，域名限制交给反向代理（打开 <code>NetPress:Site:UrlFromRequest</code> 时这一点必须做到，否则伪造的 Host 头会进到页面链接里）。</li>
-  <li><strong>备份</strong>：数据库 + 上传文件 + 插件包；<code>netpress export</code> 导出站点内容为可移植的 JSON 包（含区块树和字段），用于站点之间搬迁。</li>
+  <li><strong>站点搬迁。</strong><code>netpress export</code> 生成 WXR，NetPress 区块树随内容保留。整站恢复还需要数据库、上传文件、安装的插件与主题，以及持久化密钥。</li>
+  <li><strong>SQLite 停机备份。</strong>先停止所有写入该站点的宿主、CLI 和任务工作进程，再复制整个数据目录及配置到其他路径的持久文件。保留可能存在的 WAL 和 SHM 文件。将备份放在独立目录，记录相对路径、大小和 SHA256。将快照恢复到另一个空目录，启动前验证清单，使用独立连接串与文件路径启动恢复站。</li>
+  <li><strong>PostgreSQL 停机恢复。</strong>停止应用写入，使用 <code>pg_dump -Fc</code> 导出源库，并在同一停写窗口复制上传、密钥和其他持久目录。用 <code>pg_restore</code> 恢复到空数据库，明确指向恢复库和恢复文件目录后再启动宿主。在独立源库写入快照后的记录，以验证两站数据隔离。</li>
+  <li><strong>恢复验收。</strong>验证一篇备份前发布的页面可访问、备份后发布的页面返回 404，核对上传原件和媒体记录、插件启用状态与站点设置。验证管理员能重新登录，并在相同密钥保护环境下检查已有登录 cookie。本机演练范围与结果见 <a href="../plan/32-progress.html">实施日志</a>。</li>
 </ul>
 
 <h2>性能目标（初稿）</h2>

@@ -32,6 +32,14 @@ public static class ServiceCollectionExtensions
     /// <param name="configuration">配置；给出时绑定 <c>Themes</c> 与 <c>NetPress:Site</c> 两节。</param>
     /// <returns>同一个服务集合。</returns>
     public static IServiceCollection AddNetPressTheming(this IServiceCollection services, IConfiguration? configuration = null)
+        => AddNetPressTheming(services, configuration, null);
+
+    /// <summary>注册主题子系统，以宿主数据目录为磁盘输出缓存的默认根。</summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="configuration">宿主配置。</param>
+    /// <param name="dataDirectory">宿主已经解析的数据目录。</param>
+    /// <returns>同一个服务集合。</returns>
+    public static IServiceCollection AddNetPressTheming(this IServiceCollection services, IConfiguration? configuration, string? dataDirectory)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddOptions<ThemingOptions>();
@@ -42,11 +50,15 @@ public static class ServiceCollectionExtensions
             services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
         }
 
+        var paths = configuration?.GetValue<bool>("Caching:Pages:Enabled") == true
+            ? configuration.GetSection("Caching:Pages:Paths").Get<string[]>() : null;
+        services.AddSingleton<IShellPipelineContributor>(new PublicPageCachePipeline(paths ?? []));
+        PageOutputStores.Register(services, configuration, dataDirectory);
         services.AddSingleton<ThemeDirectory>();
         services.AddSingleton<IShellServiceContributor>(static sp => new DelegateShellServiceContributor((shell, context) =>
         {
             var host = context.HostServices;
-            shell.AddSingleton(host.GetRequiredService<ThemeDirectory>());
+            shell.AddSingleton(host.GetRequiredService<ThemeDirectory>().ForShell(context));
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddScoped<IThemePreview, ThemePreviewService>();
             shell.AddSingleton<IThemeCatalog>(host.GetRequiredService<ThemeDirectory>());
@@ -60,14 +72,30 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<ITemplateValidator>(static shellServices => new TemplateValidator(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddSingleton<Blocks.IBlockTemplateRenderer, LiquidBlockTemplateRenderer>();
             shell.AddSingleton<IThemePalette>(static shellServices => new ThemePalette(shellServices.GetRequiredService<ThemeRuntime>()));
-            shell.AddScoped<ITemplateOverrideStore, TemplateOverrideStore>();
+            shell.AddScoped<TemplateOverrideStore>();
+            shell.AddScoped<ITemplateOverrideStore>(static shellServices => shellServices.GetRequiredService<TemplateOverrideStore>());
             shell.AddScoped<IThemeFileCatalog, ThemeFileCatalog>();
+            shell.AddSingleton<IVisualTemplateSource, VisualTemplateSource>();
+            shell.AddScoped<IVisualTemplateStore, VisualTemplateStore>();
+            shell.AddScoped<Blocks.INavigationOverlayFiles, NavigationOverlayFiles>();
             shell.AddSingleton<IContentTemplates>(static shellServices => new ContentTemplates(shellServices.GetRequiredService<ThemeRuntime>()));
             shell.AddSingleton<Blocks.IBlockPatternSource>(static shellServices => new ThemePatternSource(shellServices.GetRequiredService<ThemeRuntime>()));
-            shell.AddScoped<IThemeSettingsStore, ThemeSettingsStore>();
+            shell.AddScoped<ISeparatorGlobalStyles, BlockGlobalStyles>();
+            shell.AddScoped<IBlockGlobalStyles, BlockGlobalStyles>();
+            shell.AddScoped<IBlockGlobalStyleDrafts, BlockGlobalStyles>();
+            shell.AddSingleton<IBlockStyleScopes>(static services => services.GetRequiredService<ThemeRuntime>());
+            shell.AddSingleton<IThemeTranslations>(static services => services.GetRequiredService<ThemeRuntime>());
+            shell.AddScoped<ThemeSettingsStore>();
+            shell.AddScoped<IThemeSettingsStore>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
+            shell.AddScoped<IThemeSettingsPreview>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
+            shell.AddScoped<IThemeStyleHistory>(static shellServices => shellServices.GetRequiredService<ThemeSettingsStore>());
             shell.AddScoped<RegionStore>();
             shell.AddScoped<IRegionStore>(static shellServices => shellServices.GetRequiredService<RegionStore>());
+            shell.AddScoped<IThemeTemplateParts, ThemeTemplateParts>();
             shell.AddScoped<ContentViewFactory>();
+            shell.AddScoped<Comments.ICommentFormRenderer, CommentFormRenderer>();
+            shell.AddScoped<CommentReplyAssets>();
+            shell.AddScoped<ILoginOutRenderer, LoginOutRenderer>();
             shell.AddScoped<AssetQueue>();
             shell.AddScoped<IAssetQueue>(static shellServices => shellServices.GetRequiredService<AssetQueue>());
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();
@@ -85,6 +113,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellPipelineContributor, ThemePreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, EditorStylesPipeline>();
+        services.AddSingleton<IShellPipelineContributor, ThemeContentAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeScreenshotsPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, PluginAssetsPipeline>();
@@ -99,25 +128,15 @@ public static class ServiceCollectionExtensions
         var logger = shell.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Theming");
         var site = shell.GetRequiredService<SiteSnapshotProvider>().Current;
 
-        IReadOnlyList<ThemeInfo> chain = [];
-        if (context.Descriptor.Theme is { } themeId)
+        var extensions = (ThemeExtensionRegistry)shell.GetRequiredService<IThemeExtensions>();
+        var chain = extensions.Chain;
+        if (chain.Count == 0 && context.Descriptor.Theme is { } themeId)
         {
-            try
-            {
-                chain = directory.ResolveChain(themeId);
-                if (chain.Count == 0)
-                {
-                    ThemingLog.ThemeMissing(logger, themeId, $"{Path.Combine(directory.Root, themeId)} 里没有合法的 theme.json");
-                }
-            }
-            catch (InvalidOperationException ex)
-            {
-                ThemingLog.ThemeMissing(logger, themeId, ex.Message);
-            }
+            ThemingLog.ThemeMissing(logger, themeId, extensions.ChainError ?? $"{Path.Combine(directory.Root, themeId)} 里没有合法的 theme.json");
         }
 
         var pluginTemplates = context.Plugins.Select(static p => Path.Combine(p.Directory, "templates")).ToArray();
-        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), shell.GetService<IThemeExtensions>()?.PatternDirectories, shell.GetService<NetPress.Localization.ITranslator>());
+        var runtime = new ThemeRuntime(chain, pluginTemplates, site, options, logger, shell.GetService<ILiquidRegistry>(), extensions.PatternDirectories, shell.GetService<Microsoft.Extensions.Localization.IStringLocalizer>(), shell.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
         TemplateOverrideStore.LoadIntoRuntime(shell, runtime);
         ThemeSettingsStore.LoadIntoRuntime(shell, runtime);
         ThemingLog.ThemeLoaded(logger, chain.Count == 0 ? "（无主题）" : string.Join(" → ", chain.Select(static t => $"{t.Id}@{t.AssetVersion}")), runtime.Files.LayerCount);
@@ -147,16 +166,17 @@ public static class ServiceCollectionExtensions
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
             var assets = new AssetRegistry();
+            IReadOnlyList<ThemeInfo> chain = [];
+            string? chainError = null;
             if (context.Descriptor.Theme is { } themeId)
             {
-                IReadOnlyList<ThemeInfo> chain = [];
                 try
                 {
-                    chain = directory.ResolveChain(themeId);
+                    chain = directory.ForShell(context).ResolveChain(themeId);
                 }
-                catch (InvalidOperationException)
+                catch (InvalidOperationException ex)
                 {
-                    // 主题缺失由运行时报告；这里不登记
+                    chainError = ex.Message; // 主题缺失由运行时报告；这里不登记。
                 }
 
                 string? parentStyle = null;
@@ -179,7 +199,7 @@ public static class ServiceCollectionExtensions
             }
 
             registries.Add(typeof(IAssetRegistry), assets, RegistrySet.CorePluginId);
-            registries.Add(typeof(IThemeExtensions), new ThemeExtensionRegistry(), RegistrySet.CorePluginId);
+            registries.Add(typeof(IThemeExtensions), new ThemeExtensionRegistry { Chain = chain, ChainError = chainError }, RegistrySet.CorePluginId);
         }
     }
 
@@ -263,28 +283,19 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>主题资源：<c>/_themes/{id}/{assetVersion}/…</c> → 主题目录的 <c>assets/…</c>，主题链里每个主题一份，长期缓存（版本段见 <see cref="ThemeInfo.AssetVersion"/>）。</summary>
-    private sealed class ThemeAssetsPipeline(ThemeDirectory directory) : IShellPipelineContributor
+    private sealed class ThemeAssetsPipeline : IShellPipelineContributor
     {
         public int Order => 100;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
         {
             // 静态文件中间件要 IWebHostEnvironment；命令行与测试没有 Web 宿主，也不需要出资源
-            if (context.Descriptor.Theme is not { } themeId || context.HostServices.GetService<IWebHostEnvironment>() is null)
+            if (context.Descriptor.Theme is null || context.HostServices.GetService<IWebHostEnvironment>() is null)
             {
                 return;
             }
 
-            IReadOnlyList<ThemeInfo> chain;
-            try
-            {
-                chain = directory.ResolveChain(themeId);
-            }
-            catch (InvalidOperationException)
-            {
-                return;
-            }
-
+            var chain = ((ThemeExtensionRegistry)app.ApplicationServices.GetRequiredService<IThemeExtensions>()).Chain;
             foreach (var theme in chain)
             {
                 var assets = theme.Path("assets");

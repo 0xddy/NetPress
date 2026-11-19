@@ -4,6 +4,7 @@
  *
  * 【契约】下面的类型与签名是界面（RevisionsApp.tsx）依赖的；实现与测试见任务卡（叶子任务）。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import type { Block, BlockTree } from "@netpress/editor-sdk";
 import type { BlockDefinition } from "../schema/definitions";
 import { contentAttribute } from "../schema/definitions";
@@ -75,15 +76,33 @@ const SAME_RATIO = 0.3;
 
 /** supports 的隐含属性没有 schema，显示名在这里（定义里有 title 的优先用 title）。 */
 const SUPPORT_LABELS: Readonly<Record<string, string>> = {
-  align: "对齐",
-  backgroundColor: "背景色",
-  textColor: "文字色",
-  padding: "内边距",
-  marginTop: "上外边距",
-  marginBottom: "下外边距",
-  anchor: "锚点",
-  className: "自定义类",
-  style: "样式",
+  get align() {
+    return __("Announce.Alignment");
+  },
+  get backgroundColor() {
+    return __("Diff.BackgroundColor");
+  },
+  get textColor() {
+    return __("Colorcontrol.TextColor");
+  },
+  get padding() {
+    return __("Announce.Padding");
+  },
+  get marginTop() {
+    return __("Announce.TopMargin");
+  },
+  get marginBottom() {
+    return __("Announce.BottomMargin");
+  },
+  get anchor() {
+    return __("Diff.Anchor");
+  },
+  get className() {
+    return __("Diff.CustomClasses");
+  },
+  get style() {
+    return __("Announce.Style");
+  },
 };
 
 /**
@@ -284,6 +303,15 @@ function contentName(definition: BlockDefinition | undefined): string {
   return definition ? (contentAttribute(definition.content) ?? "") : "text";
 }
 
+/** 源码里的标签和实体也是修订内容，只有富文本才按 HTML 提取文字。 */
+function revisionText(
+  definition: BlockDefinition | undefined,
+  name: string,
+  value: string,
+): string {
+  return definition?.attributes[name]?.plain ? value : plainText(value);
+}
+
 /** 当字符串看：没有与 null 都当空串，别的类型（数字、数组）不算文字。 */
 function asText(value: unknown): string | null {
   if (typeof value === "string") return value;
@@ -374,7 +402,7 @@ function emitSide(
   const definition = context.definitions.get(block.type);
   const name = contentName(definition);
   const content = name === "" ? null : asText(attrsOf(block)[name]);
-  const whole = content === null ? "" : plainText(content);
+  const whole = content === null ? "" : revisionText(definition, name, content);
   const order = top ? index + 1 : null;
   context.rows.push({
     kind,
@@ -420,7 +448,8 @@ function emitPair(
       // 内容属性两边都是文字才做字级 diff，否则它跟别的属性一样列一行
       if (from !== null && to !== null) {
         skip = name;
-        if (from !== to) text = diffText(plainText(from), plainText(to));
+        if (from !== to)
+          text = diffText(revisionText(definition, name, from), revisionText(definition, name, to));
       }
     }
   }
@@ -586,7 +615,7 @@ function keyAttr(type: string, attrs: Attrs): string {
     const rows: readonly unknown[] = Array.isArray(attrs.rows) ? attrs.rows : [];
     if (rows.length > 0) {
       const columns = rows.reduce<number>((most, row) => Math.max(most, cellCount(row)), 0);
-      return `${rows.length} 行 × ${columns} 列`;
+      return sprintf(__("Diff.RowsColumns"), rows.length, columns);
     }
   }
   const alt = oneLine(str(attrs.alt));
@@ -598,7 +627,7 @@ function keyAttr(type: string, attrs: Attrs): string {
   const src = oneLine(str(attrs.src));
   if (src !== "") return clamp(fileName(src));
   const items: readonly unknown[] = Array.isArray(attrs.items) ? attrs.items : [];
-  return items.length > 0 ? `${items.length} 张` : "";
+  return items.length > 0 ? sprintf(__("Diff.Images"), items.length) : "";
 }
 
 /** 区块的文字摘要（给界面与测试用；实现同 BlockRow.summary 的规则）。 */
@@ -612,7 +641,7 @@ export function blockSummary(
   if (name !== "") {
     const content = attrs[name];
     if (typeof content === "string") {
-      const plain = oneLine(plainText(content));
+      const plain = oneLine(revisionText(definition, name, content));
       if (plain !== "") return clamp(plain);
     }
   }

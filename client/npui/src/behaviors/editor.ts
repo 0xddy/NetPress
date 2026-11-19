@@ -13,6 +13,8 @@
 //   「取消」或 Esc 还原。新建时行先藏着（data-np-slug-pending），标题框失焦 200ms 后按标题问一次再露出来。
 // - [data-np-dialog-close]：关掉最近的 <dialog>（服务端渲染的冲突对话框「取消」）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { toText } from "../editor/model";
 import { fadeTo, resetFade, slideDown, slideUp } from "./slide";
 import { speak } from "./speak";
@@ -73,21 +75,30 @@ function adopt(form: HTMLFormElement | null): void {
 /** 比较用的串：标题、正文（经典 / 纯文本 / 区块）、摘要（autosave.js 的 getCompareString）。 */
 export function compareString(form: HTMLFormElement): string {
   const data = new FormData(form);
-  return ["title", "content", "text", "body", "excerpt"].map((key) => String(data.get(key) ?? "")).join("::");
+  return ["title", "content", "text", "body", "excerpt"]
+    .map((key) => String(data.get(key) ?? ""))
+    .join("::");
 }
 
 function onInput(event: Event): void {
   const form = closestFrom(event.target, FORM) as HTMLFormElement | null;
-  if (form === null || !form.hasAttribute("data-np-autosave") || form.dataset["npAutosaveOwner"] === "editor") {
+  if (
+    form === null ||
+    !form.hasAttribute("data-np-autosave") ||
+    form.dataset["npAutosaveOwner"] === "editor"
+  ) {
     return;
   }
 
   // 有改动才排一次：到 nextRun（打开页面 / 上次保存后 60 秒）时看一眼
   if (timer === undefined) {
-    timer = window.setTimeout(() => {
-      timer = undefined;
-      void autosave(form);
-    }, Math.max(0, nextRun - Date.now()));
+    timer = window.setTimeout(
+      () => {
+        timer = undefined;
+        void autosave(form);
+      },
+      Math.max(0, nextRun - Date.now()),
+    );
   }
 }
 
@@ -100,7 +111,12 @@ export function triggerSave(form: HTMLFormElement): Promise<void> {
 
 async function autosave(form: HTMLFormElement, force = false): Promise<void> {
   const url = form.getAttribute("data-np-autosave");
-  if (url === null || url.length === 0 || form.dataset["npAutosaveOwner"] === "editor" || form.dataset["npSubmitting"] !== undefined) {
+  if (
+    url === null ||
+    url.length === 0 ||
+    form.dataset["npAutosaveOwner"] === "editor" ||
+    form.dataset["npSubmitting"] !== undefined
+  ) {
     return;
   }
 
@@ -121,12 +137,12 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
   const status = form.querySelector<HTMLElement>("[data-np-autosave-status]");
   const run = async (): Promise<void> => {
     if (status !== null) {
-      status.textContent = "草稿保存中…";
+      status.textContent = __("Editor.SavingDraft");
       status.hidden = false;
     }
 
     setButtonsDisabled(form, true);
-    let message = "保存时发生错误。";
+    let message = __("Editor.AnErrorOccurredWhileSaving");
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -134,15 +150,23 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
         headers: { Accept: "application/json" },
         credentials: "same-origin",
       });
-      const result = (await response.json()) as { savedAt?: string; message?: string; error?: string };
+      const result = (await response.json()) as {
+        savedAt?: string;
+        message?: string;
+        error?: string;
+      };
       if (response.ok) {
         lastCompare = compare;
-        message = result.message ?? (result.savedAt !== undefined ? `已自动保存 ${result.savedAt}` : message);
+        message =
+          result.message ??
+          (result.savedAt !== undefined
+            ? sprintf(__("Autosave.Autosaved"), result.savedAt)
+            : message);
       } else if (typeof result.error === "string") {
         message = result.error;
       }
     } catch (error) {
-      console.warn("自动保存失败", error);
+      console.warn("自动保存失败", error); // i18n: ignore 开发诊断日志
     }
 
     if (status !== null) {
@@ -162,7 +186,9 @@ async function autosave(form: HTMLFormElement, force = false): Promise<void> {
 
 /** 「发布」框的按钮与预览：自动保存进行中、表单提交中都标成禁用（autosave-disable-buttons）。 */
 function setButtonsDisabled(form: HTMLFormElement, disabled: boolean): void {
-  for (const button of form.querySelectorAll<HTMLElement>("[data-np-publish] button[type='submit'], [data-np-preview]")) {
+  for (const button of form.querySelectorAll<HTMLElement>(
+    "[data-np-publish] button[type='submit'], [data-np-preview]",
+  )) {
     if (disabled) {
       button.setAttribute("aria-disabled", "true");
     } else {
@@ -181,12 +207,19 @@ interface LocalBackup {
 }
 
 function backupKey(form: HTMLFormElement): string | null {
-  return form.querySelector<HTMLElement>("[data-np-local-backup]")?.dataset["npLocalBackup"] ?? null;
+  return (
+    form.querySelector<HTMLElement>("[data-np-local-backup]")?.dataset["npLocalBackup"] ?? null
+  );
 }
 
 function fields(form: HTMLFormElement): LocalBackup {
   const data = new FormData(form);
-  return { title: String(data.get("title") ?? ""), content: String(data.get("content") ?? ""), excerpt: String(data.get("excerpt") ?? ""), time: Date.now() };
+  return {
+    title: String(data.get("title") ?? ""),
+    content: String(data.get("content") ?? ""),
+    excerpt: String(data.get("excerpt") ?? ""),
+    time: Date.now(),
+  };
 }
 
 /** 去掉空白后再比（autosave.js 的 compare）。 */
@@ -212,7 +245,12 @@ function saveLocal(form: HTMLFormElement): void {
 
   const now = fields(form);
   const stored = readLocal(key);
-  if (stored !== null && same(stored.title, now.title) && same(stored.content, now.content) && same(stored.excerpt, now.excerpt)) {
+  if (
+    stored !== null &&
+    same(stored.title, now.title) &&
+    same(stored.content, now.content) &&
+    same(stored.excerpt, now.excerpt)
+  ) {
     return;
   }
 
@@ -236,7 +274,11 @@ function checkLocal(form: HTMLFormElement): void {
   }
 
   const now = fields(form);
-  if (same(stored.title, now.title) && same(stored.content, now.content) && same(stored.excerpt, now.excerpt)) {
+  if (
+    same(stored.title, now.title) &&
+    same(stored.content, now.content) &&
+    same(stored.excerpt, now.excerpt)
+  ) {
     // 和页面一样（保存成功了）：备份没用了
     try {
       sessionStorage.removeItem(key);
@@ -301,7 +343,11 @@ function onSubmit(event: SubmitEvent): void {
   // 照 post.js：按钮全部标成禁用（值照常提交），点的那个旁边转圈
   setButtonsDisabled(form, true);
   const submitter = event.submitter;
-  if (submitter !== null && submitter.closest("[data-np-publish]") !== null && submitter.parentElement?.querySelector(".pg-publish__spinner") == null) {
+  if (
+    submitter !== null &&
+    submitter.closest("[data-np-publish]") !== null &&
+    submitter.parentElement?.querySelector(".pg-publish__spinner") == null
+  ) {
     const spinner = document.createElement("span");
     spinner.className = "np-spinner pg-publish__spinner";
     spinner.setAttribute("aria-hidden", "true");
@@ -311,7 +357,12 @@ function onSubmit(event: SubmitEvent): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   // 代码视图里 Ctrl / ⌘ + S：立刻自动保存，不弹浏览器的「另存为」（post.js）
-  if ((event.key === "s" || event.key === "S") && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+  if (
+    (event.key === "s" || event.key === "S") &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey
+  ) {
     const area = closestFrom(event.target, "textarea[name='content']");
     const form = area === null ? null : (closestFrom(area, FORM) as HTMLFormElement | null);
     if (form !== null) {
@@ -371,7 +422,10 @@ function onChange(event: Event): void {
 
 function onClick(event: MouseEvent): void {
   // 禁用中的「发布」框按钮与预览：不响应（post.js 的 .disabled）
-  const blocked = closestFrom(event.target, "[data-np-publish] button[aria-disabled='true'], [data-np-preview][aria-disabled='true']");
+  const blocked = closestFrom(
+    event.target,
+    "[data-np-publish] button[aria-disabled='true'], [data-np-preview][aria-disabled='true']",
+  );
   if (blocked !== null) {
     event.preventDefault();
     event.stopPropagation();
@@ -379,9 +433,19 @@ function onClick(event: MouseEvent): void {
   }
 
   const preview = closestFrom<HTMLAnchorElement>(event.target, "a[data-np-preview]");
-  if (preview !== null && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+  if (
+    preview !== null &&
+    event.button === 0 &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  ) {
     const form = closestFrom(preview, FORM) as HTMLFormElement | null;
-    if (form !== null && form.hasAttribute("data-np-autosave") && compareString(form) !== lastCompare) {
+    if (
+      form !== null &&
+      form.hasAttribute("data-np-autosave") &&
+      compareString(form) !== lastCompare
+    ) {
       event.preventDefault();
       const target = preview.target.length > 0 ? preview.target : "_blank";
       const win = window.open("about:blank", target);
@@ -436,7 +500,7 @@ function onClick(event: MouseEvent): void {
     const dialog = closestFrom(close, "dialog") as HTMLDialogElement | null;
     if (dialog !== null) {
       event.preventDefault();
-      dialog.open = false;
+      dialog.close();
       (dialog.parentElement?.matches("[data-np-scrim]")
         ? dialog.parentElement
         : null
@@ -495,13 +559,20 @@ async function sample(row: HTMLElement, slug: string, title: string): Promise<st
   data.append("id", String(new FormData(form).get("id") ?? ""));
   data.append("slug", slug);
   data.append("title", title);
-  const token = form.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  const token = form.querySelector<HTMLInputElement>(
+    "input[name='__RequestVerificationToken']",
+  )?.value;
   if (token !== undefined) {
     data.append("__RequestVerificationToken", token);
   }
 
   try {
-    const response = await fetch(url, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(url, {
+      method: "POST",
+      body: data,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     if (!response.ok) {
       return null;
     }
@@ -532,10 +603,13 @@ async function confirmSlug(from: Element): Promise<void> {
     return;
   }
 
-  const title = (closestFrom(parts.row, FORM) as HTMLFormElement | null)?.querySelector<HTMLInputElement>("[name='title']")?.value ?? "";
+  const title =
+    (closestFrom(parts.row, FORM) as HTMLFormElement | null)?.querySelector<HTMLInputElement>(
+      "[name='title']",
+    )?.value ?? "";
   const clean = await sample(parts.row, typed, title);
   closeSlug(from, clean ?? typed);
-  speak("固定链接已保存");
+  speak(__("Editor.PermalinkSaved"));
 }
 
 /** 收起编辑态：value 为 null 时还原成打开前的别名，否则写回这个值。 */
@@ -566,7 +640,11 @@ function closeSlug(from: Element, value: string | null): void {
 /** 新建：标题框失焦（不是为了提交）200ms 后，按标题问一次固定链接，露出那一行（post.js 的 #title blur → 自动草稿 → sample-permalink）。 */
 function onFocusOut(event: FocusEvent): void {
   const title = event.target;
-  if (!(title instanceof HTMLInputElement) || title.name !== "title" || title.value.trim().length === 0) {
+  if (
+    !(title instanceof HTMLInputElement) ||
+    title.name !== "title" ||
+    title.value.trim().length === 0
+  ) {
     return;
   }
 

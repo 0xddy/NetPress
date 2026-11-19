@@ -54,7 +54,7 @@ public static class LiquidReference
         new("theme", "ThemeView", "当前主题：ID、版本、选项（`theme.options.x`）、样式变体。", typeof(ThemeView)),
         new("user", "UserView", "当前访客；匿名时 `is_authenticated` 为假。`{{ user | can: 'edit', content }}` 查能力。", typeof(UserView)),
         new("menus", "字典：位置 → MenuItemView[]", "各菜单位置上挂的菜单项树；一般用 `{% menu 'primary' %}` 输出。", typeof(MenuItemView)),
-        new("comments", "CommentView[]", "单页的已通过评论（按「讨论」设置排序、分页、嵌套）。", typeof(CommentView)),
+        new("comments", "CommentView[]", "本页可见评论（已通过及获准查看的本人待审，按讨论设置排序、分页、嵌套）。", typeof(CommentView)),
         new("comment_pagination", "PaginationView", "评论的分页（`?cpage=`）；没分页时为空。", typeof(PaginationView)),
         new("show_avatars", "bool", "「讨论」设置里的「显示头像」。"),
         new("comment_form", "字典", "评论表单：`enabled`（评论模块启用）、`action`、`open`、`require_login`、`require_name_email`、`login_url`、`moderation`（刚提交、待审）、`parent_id` / `reply_to` / `cancel_url`（回复某条时）。"),
@@ -90,7 +90,7 @@ public static class LiquidReference
         new("menu", LiquidEntryKind.Tag, "{% menu 'primary' %}", "某个位置上的菜单：`<nav class=\"np-menu\">` 里的 `<ul class=\"menu\">`，每项的类名照 WordPress 的 Walker_Nav_Menu；位置没挂菜单就是空容器。", "wp_nav_menu()"),
         new("region", LiquidEntryKind.Tag, "{% region 'footer-widgets' %}", "主题声明的区域：用户在后台放进去的区块，经 `Render.Region` 钩子。", "dynamic_sidebar()"),
         new("blocks", LiquidEntryKind.Tag, "{% blocks content.body %} / {% blocks 'pattern:hero' %}", "渲染一棵区块树：内容正文、JSON 字面量或样板。"),
-        new("query", LiquidEntryKind.Tag, "{% query type: 'post', term: 'category:tech', order: 'published', limit: 3 as latest %}", "在模板里另起一次内容查询，结果放进变量：`type(s)` / `status` / `search` / `author` / `parent` / `term(s)` / `where`（字段条件）/ `order` / `limit`（最多 50）/ `page` / `exclude`。", "new WP_Query()"),
+        new("query", LiquidEntryKind.Tag, "{% query type: 'post', term: 'category:tech', order: 'published', limit: 3 as latest %}", "在模板里另起一次内容查询，结果放进变量：`type(s)` / `status` / `search` / `author` / `parent` / `term(s)` / `where`（字段条件）/ `order`（`title` 为标题升序，`title_desc` 为标题降序）/ `limit`（最多 50）/ `page` / `exclude`。", "new WP_Query()"),
         new("csrf", LiquidEntryKind.Tag, "{% csrf %}", "防伪令牌的隐藏输入框（同 `{{ csrf_field }}`）。", "wp_nonce_field()"),
         new("form", LiquidEntryKind.Block, "{% form 'contact' %}…{% endform %}", "插件经 `shell.Forms` 登记的前台表单：输出 `<form>`（方法、地址、类名照登记），里面带防伪令牌；没登记时只留一行注释。"),
     ];

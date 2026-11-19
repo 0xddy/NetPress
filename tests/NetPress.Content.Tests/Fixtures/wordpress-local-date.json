@@ -1,0 +1,270 @@
+{
+  "phpVersion": "8.3.36",
+  "timeZoneVersion": "2026.1",
+  "cases": [
+    {
+      "zone": "Asia/Kathmandu",
+      "utc": "1899-12-31T18:18:43Z",
+      "local": "1899-12-31T23:59:59",
+      "offset": 20476,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1899-12-31T23:59:59 20476 LMT 0",
+      "machine": "1899-12-31T23:59:59+05:41",
+      "unix": "-2209009277"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "utc": "1899-12-31T18:18:44Z",
+      "local": "1900-01-01T00:00:00",
+      "offset": 20476,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1900-01-01T00:00:00 20476 LMT 0",
+      "machine": "1900-01-01T00:00:00+05:41",
+      "unix": "-2209009276"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "utc": "1985-12-31T18:29:59Z",
+      "local": "1985-12-31T23:59:59",
+      "offset": 19800,
+      "abbreviation": "+0530",
+      "daylight": false,
+      "formatted": "1985-12-31T23:59:59 19800 +0530 0",
+      "machine": "1985-12-31T23:59:59+05:30",
+      "unix": "504901799"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "utc": "1985-12-31T18:30:00Z",
+      "local": "1986-01-01T00:15:00",
+      "offset": 20700,
+      "abbreviation": "+0545",
+      "daylight": false,
+      "formatted": "1986-01-01T00:15:00 20700 +0545 0",
+      "machine": "1986-01-01T00:15:00+05:45",
+      "unix": "504901800"
+    },
+    {
+      "zone": "Asia/Kathmandu",
+      "utc": "1985-12-31T18:45:00Z",
+      "local": "1986-01-01T00:30:00",
+      "offset": 20700,
+      "abbreviation": "+0545",
+      "daylight": false,
+      "formatted": "1986-01-01T00:30:00 20700 +0545 0",
+      "machine": "1986-01-01T00:30:00+05:45",
+      "unix": "504902700"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T03:59:59Z",
+      "local": "2024-11-02T23:59:59",
+      "offset": -14400,
+      "abbreviation": "CDT",
+      "daylight": true,
+      "formatted": "2024-11-02T23:59:59 -14400 CDT 1",
+      "machine": "2024-11-02T23:59:59-04:00",
+      "unix": "1730606399"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T04:00:00Z",
+      "local": "2024-11-03T00:00:00",
+      "offset": -14400,
+      "abbreviation": "CDT",
+      "daylight": true,
+      "formatted": "2024-11-03T00:00:00 -14400 CDT 1",
+      "machine": "2024-11-03T00:00:00-04:00",
+      "unix": "1730606400"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T04:59:59Z",
+      "local": "2024-11-03T00:59:59",
+      "offset": -14400,
+      "abbreviation": "CDT",
+      "daylight": true,
+      "formatted": "2024-11-03T00:59:59 -14400 CDT 1",
+      "machine": "2024-11-03T00:59:59-04:00",
+      "unix": "1730609999"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T05:00:00Z",
+      "local": "2024-11-03T00:00:00",
+      "offset": -18000,
+      "abbreviation": "CST",
+      "daylight": false,
+      "formatted": "2024-11-03T00:00:00 -18000 CST 0",
+      "machine": "2024-11-03T00:00:00-05:00",
+      "unix": "1730610000"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T05:59:59Z",
+      "local": "2024-11-03T00:59:59",
+      "offset": -18000,
+      "abbreviation": "CST",
+      "daylight": false,
+      "formatted": "2024-11-03T00:59:59 -18000 CST 0",
+      "machine": "2024-11-03T00:59:59-05:00",
+      "unix": "1730613599"
+    },
+    {
+      "zone": "America/Havana",
+      "utc": "2024-11-03T06:00:00Z",
+      "local": "2024-11-03T01:00:00",
+      "offset": -18000,
+      "abbreviation": "CST",
+      "daylight": false,
+      "formatted": "2024-11-03T01:00:00 -18000 CST 0",
+      "machine": "2024-11-03T01:00:00-05:00",
+      "unix": "1730613600"
+    },
+    {
+      "zone": "America/New_York",
+      "utc": "2024-03-10T06:59:59Z",
+      "local": "2024-03-10T01:59:59",
+      "offset": -18000,
+      "abbreviation": "EST",
+      "daylight": false,
+      "formatted": "2024-03-10T01:59:59 -18000 EST 0",
+      "machine": "2024-03-10T01:59:59-05:00",
+      "unix": "1710053999"
+    },
+    {
+      "zone": "America/New_York",
+      "utc": "2024-03-10T07:00:00Z",
+      "local": "2024-03-10T03:00:00",
+      "offset": -14400,
+      "abbreviation": "EDT",
+      "daylight": true,
+      "formatted": "2024-03-10T03:00:00 -14400 EDT 1",
+      "machine": "2024-03-10T03:00:00-04:00",
+      "unix": "1710054000"
+    },
+    {
+      "zone": "America/New_York",
+      "utc": "2024-11-03T05:59:59Z",
+      "local": "2024-11-03T01:59:59",
+      "offset": -14400,
+      "abbreviation": "EDT",
+      "daylight": true,
+      "formatted": "2024-11-03T01:59:59 -14400 EDT 1",
+      "machine": "2024-11-03T01:59:59-04:00",
+      "unix": "1730613599"
+    },
+    {
+      "zone": "America/New_York",
+      "utc": "2024-11-03T06:00:00Z",
+      "local": "2024-11-03T01:00:00",
+      "offset": -18000,
+      "abbreviation": "EST",
+      "daylight": false,
+      "formatted": "2024-11-03T01:00:00 -18000 EST 0",
+      "machine": "2024-11-03T01:00:00-05:00",
+      "unix": "1730613600"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "utc": "2011-12-30T09:59:59Z",
+      "local": "2011-12-29T23:59:59",
+      "offset": -36000,
+      "abbreviation": "-10",
+      "daylight": true,
+      "formatted": "2011-12-29T23:59:59 -36000 -10 1",
+      "machine": "2011-12-29T23:59:59-10:00",
+      "unix": "1325239199"
+    },
+    {
+      "zone": "Pacific/Apia",
+      "utc": "2011-12-30T10:00:00Z",
+      "local": "2011-12-31T00:00:00",
+      "offset": 50400,
+      "abbreviation": "+14",
+      "daylight": true,
+      "formatted": "2011-12-31T00:00:00 50400 +14 1",
+      "machine": "2011-12-31T00:00:00+14:00",
+      "unix": "1325239200"
+    },
+    {
+      "zone": "Europe/Dublin",
+      "utc": "2024-01-01T12:00:00Z",
+      "local": "2024-01-01T12:00:00",
+      "offset": 0,
+      "abbreviation": "GMT",
+      "daylight": true,
+      "formatted": "2024-01-01T12:00:00 0 GMT 1",
+      "machine": "2024-01-01T12:00:00+00:00",
+      "unix": "1704110400"
+    },
+    {
+      "zone": "Europe/Dublin",
+      "utc": "2024-07-01T12:00:00Z",
+      "local": "2024-07-01T13:00:00",
+      "offset": 3600,
+      "abbreviation": "IST",
+      "daylight": false,
+      "formatted": "2024-07-01T13:00:00 3600 IST 0",
+      "machine": "2024-07-01T13:00:00+01:00",
+      "unix": "1719835200"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "utc": "1899-12-31T15:54:16Z",
+      "local": "1899-12-31T23:59:59",
+      "offset": 29143,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1899-12-31T23:59:59 29143 LMT 0",
+      "machine": "1899-12-31T23:59:59+08:05",
+      "unix": "-2209017944"
+    },
+    {
+      "zone": "Asia/Shanghai",
+      "utc": "1899-12-31T15:54:17Z",
+      "local": "1900-01-01T00:00:00",
+      "offset": 29143,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1900-01-01T00:00:00 29143 LMT 0",
+      "machine": "1900-01-01T00:00:00+08:05",
+      "unix": "-2209017943"
+    },
+    {
+      "zone": "Asia/Manila",
+      "utc": "1844-12-31T15:56:07Z",
+      "local": "1844-12-30T23:59:59",
+      "offset": -57368,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1844-12-30T23:59:59 -57368 LMT 0",
+      "machine": "1844-12-30T23:59:59-15:56",
+      "unix": "-3944621033"
+    },
+    {
+      "zone": "Asia/Manila",
+      "utc": "1844-12-31T15:56:08Z",
+      "local": "1845-01-01T00:00:00",
+      "offset": 29032,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1845-01-01T00:00:00 29032 LMT 0",
+      "machine": "1845-01-01T00:00:00+08:03",
+      "unix": "-3944621032"
+    },
+    {
+      "zone": "Asia/Manila",
+      "utc": "1845-01-02T00:00:00Z",
+      "local": "1845-01-02T08:03:52",
+      "offset": 29032,
+      "abbreviation": "LMT",
+      "daylight": false,
+      "formatted": "1845-01-02T08:03:52 29032 LMT 0",
+      "machine": "1845-01-02T08:03:52+08:03",
+      "unix": "-3944505600"
+    }
+  ]
+}

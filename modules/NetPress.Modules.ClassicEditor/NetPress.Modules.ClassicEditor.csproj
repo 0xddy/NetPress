@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Modules.ClassicEditor</RootNamespace>
+    <Description>NetPress 经典编辑器插件，提供经典编辑表单和切换设置。</Description>
+  </PropertyGroup>
+</Project>

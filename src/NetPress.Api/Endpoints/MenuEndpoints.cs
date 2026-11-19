@@ -2,11 +2,11 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
-using NetPress.Localization;
 using NetPress.Menus;
 using NetPress.Themes;
 using NetPress.Users;
@@ -38,12 +38,12 @@ public static class MenuEndpoints
     private static async Task<IResult> ListAsync(IMenuStore menus, CancellationToken cancellationToken) =>
         Results.Ok((await menus.AllAsync(cancellationToken)).Select(Mappers.ToResponse).ToArray());
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IMenuStore menus, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var menu = await menus.GetAsync(id, cancellationToken);
         if (menu is null)
         {
-            return Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
+            return Problems.NotFound("Menu.MenuDoesNotExist", id);
         }
 
         Etags.Write(http, menu.Version);
@@ -57,7 +57,7 @@ public static class MenuEndpoints
         Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
 
     /// <summary>「管理位置」：合并语义改挂菜单（WordPress 把提交的 <c>menu-locations</c> array_merge 进已有的指派）。</summary>
-    private static async Task<IResult> AssignLocationsAsync(Dictionary<string, long?> body, IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> AssignLocationsAsync(Dictionary<string, long?> body, IMenuStore menus, IThemeCatalog themes, ShellBuildContext context, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var assignments = new Dictionary<string, long?>(StringComparer.Ordinal);
@@ -65,7 +65,7 @@ public static class MenuEndpoints
         {
             if (!ContentTypeNames.IsValidSegment(location))
             {
-                errors.Add(translator["位置名「{0}」不合法：小写字母开头，只能含小写字母、数字、连字符", location]);
+                errors.Add(translator["Menu.LocationNameIsInvalidItMustStartWithALowercase", location]);
                 continue;
             }
 
@@ -76,12 +76,12 @@ public static class MenuEndpoints
         var existing = (await menus.AllAsync(cancellationToken)).Select(static m => m.Id).ToHashSet();
         foreach (var missing in assignments.Values.OfType<long>().Distinct().Where(id => !existing.Contains(id)))
         {
-            errors.Add(translator["菜单 {0} 不存在", missing.ToString(CultureInfo.InvariantCulture)]);
+            errors.Add(translator["Menu.MenuDoesNotExist", missing.ToString(CultureInfo.InvariantCulture)]);
         }
 
         if (errors.Count > 0)
         {
-            return Problems.Rejected(translator, errors);
+            return Problems.Rejected(errors);
         }
 
         try
@@ -91,7 +91,7 @@ public static class MenuEndpoints
         catch (ContentNotFoundException exception)
         {
             // 校验之后才被删掉的菜单
-            return Problems.Rejected(translator, [exception.Message]);
+            return Problems.Rejected([exception.Message]);
         }
 
         return Results.Ok(await DescribeLocationsAsync(menus, themes, context, cancellationToken));
@@ -129,35 +129,35 @@ public static class MenuEndpoints
                 : new MenuLocationResponse(key, label, declared, null, null);
     }
 
-    private static async Task<IResult> CreateAsync(MenuWriteRequest body, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(MenuWriteRequest body, IMenuStore menus, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var result = await menus.SaveAsync(Mappers.Apply(new MenuDraft(), body), cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.Created($"/api/v1/menus/{result.Menu!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Menu));
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.Created($"/api/v1/menus/{result.Menu!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Menu));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MenuWriteRequest body, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, MenuWriteRequest body, IMenuStore menus, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var existing = await menus.GetAsync(id, cancellationToken);
         if (existing is null)
         {
-            return Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
+            return Problems.NotFound("Menu.MenuDoesNotExist", id);
         }
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed(translator);
+            return Problems.PreconditionFailed();
         }
 
         var result = await menus.SaveAsync(Mappers.Apply(existing.ToDraft(), body) with { Version = body.Version ?? existing.Version }, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         Etags.Write(http, result.Menu!.Version);
         return Results.Ok(Mappers.ToResponse(result.Menu));
     }
 
-    private static async Task<IResult> DeleteAsync(long id, IMenuStore menus, ITranslator translator, CancellationToken cancellationToken) =>
-        await menus.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["菜单 {0} 不存在", id]);
+    private static async Task<IResult> DeleteAsync(long id, IMenuStore menus, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await menus.DeleteAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("Menu.MenuDoesNotExist", id);
 }

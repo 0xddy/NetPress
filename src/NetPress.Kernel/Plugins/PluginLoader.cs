@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Plugins;
@@ -63,6 +65,8 @@ public sealed class LoadedPlugin
     public bool IsCollectible => Context?.IsCollectible == true;
 
     internal string CacheKey { get; }
+
+    internal FileStream? ShadowLease { get; init; }
 
     internal int RefCount { get; set; }
 
@@ -163,7 +167,8 @@ public sealed class PluginLoader : IDisposable
 
         // 缓存键带上依赖的键：依赖插件换了文件（新上下文），依赖方也要重新加载，否则它还指着旧上下文里的契约类型
         var dependencyKeys = dependencies.Count == 0 ? "" : "|deps:" + string.Join(",", dependencies.Select(static d => d.CacheKey.Length == 0 ? d.Descriptor.Key : d.CacheKey));
-        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{descriptor.Key}|{assemblyPath}|{File.GetLastWriteTimeUtc(assemblyPath).Ticks}{dependencyKeys}");
+        var fingerprint = LoadFingerprint(descriptor.Directory);
+        var cacheKey = string.Create(CultureInfo.InvariantCulture, $"{descriptor.Key}|{assemblyPath}|{File.GetLastWriteTimeUtc(assemblyPath).Ticks}|{fingerprint}{dependencyKeys}");
         lock (_lock)
         {
             if (_cache.TryGetValue(cacheKey, out var cached))
@@ -172,7 +177,7 @@ public sealed class PluginLoader : IDisposable
                 return cached;
             }
 
-            var loaded = Load(descriptor, assemblyPath, cacheKey, dependencies);
+            var loaded = Load(descriptor, assemblyPath, fingerprint, cacheKey, dependencies);
             loaded.RefCount = 1;
             _cache[cacheKey] = loaded;
             return loaded;
@@ -196,6 +201,7 @@ public sealed class PluginLoader : IDisposable
                 return;
             }
 
+            plugin.ShadowLease?.Dispose();
             if (plugin.Context.IsCollectible)
             {
                 plugin.Context.Unload();
@@ -222,10 +228,14 @@ public sealed class PluginLoader : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        string[] shadowIds;
         lock (_lock)
         {
+            shadowIds = _cache.Values.Where(static plugin => plugin.ShadowLease is not null)
+                .Select(static plugin => plugin.Descriptor.Id).Distinct(StringComparer.Ordinal).ToArray();
             foreach (var plugin in _cache.Values)
             {
+                plugin.ShadowLease?.Dispose();
                 if (plugin.Context?.IsCollectible == true)
                 {
                     plugin.Context.Unload();
@@ -234,6 +244,8 @@ public sealed class PluginLoader : IDisposable
 
             _cache.Clear();
         }
+        foreach (var id in shadowIds)
+            CleanShadowCopies(id);
     }
 
     private static Type ReadEntryType(PluginDescriptor descriptor, Assembly assembly)
@@ -248,53 +260,77 @@ public sealed class PluginLoader : IDisposable
         return entry.PluginType;
     }
 
-    private LoadedPlugin Load(PluginDescriptor descriptor, string assemblyPath, string cacheKey, IReadOnlyList<LoadedPlugin> dependencies)
+    private LoadedPlugin Load(PluginDescriptor descriptor, string assemblyPath, string fingerprint, string cacheKey, IReadOnlyList<LoadedPlugin> dependencies)
     {
         var directory = descriptor.Directory;
         var mainPath = assemblyPath;
-        if (_options.Value.ShadowCopy)
+        FileStream? lease = null;
+        PluginLoadContext? context = null;
+        try
         {
-            directory = ShadowCopy(descriptor, assemblyPath);
-            mainPath = Path.Combine(directory, Path.GetRelativePath(descriptor.Directory, assemblyPath));
-        }
-
-        foreach (var file in Directory.EnumerateFiles(directory, "*.dll"))
-        {
-            var simple = Path.GetFileNameWithoutExtension(file);
-            if (SharedAssemblies.IsShared(simple))
+            if (_options.Value.ShadowCopy)
             {
-                PluginLog.SharedCopyIgnored(_logger, descriptor.Key, simple);
-            }
-        }
-
-        var exporters = dependencies.Where(static d => d.Descriptor.Manifest.Exports.Count > 0).ToArray();
-        Func<AssemblyName, Assembly?>? resolveExport = exporters.Length == 0 ? null : name =>
-        {
-            foreach (var exporter in exporters)
-            {
-                if (name.Name is { } simple && exporter.Descriptor.Manifest.Exports.Contains(simple, StringComparer.OrdinalIgnoreCase))
+                var root = ShadowRoot(descriptor.Id);
+                var relativeRoot = Path.GetRelativePath(descriptor.Directory, root);
+                if (!Path.IsPathRooted(relativeRoot) && relativeRoot != ".." &&
+                    !relativeRoot.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 {
-                    // 导出者在自己的上下文里加载过的契约就是那一份；内置模块（没有独立上下文）的契约在默认上下文里
-                    return exporter.Context is { } exporterContext ? exporterContext.LoadFromAssemblyName(name) : AssemblyLoadContext.Default.LoadFromAssemblyName(name);
+                    throw new PluginLoadException($"插件 {descriptor.Key} 的影子目录不能位于源目录内");
+                }
+                Directory.CreateDirectory(root);
+                directory = Path.Combine(root, Guid.NewGuid().ToString("N"));
+                // 租约覆盖从复制到最后一个 Shell 释放的整个周期。
+                lease = new FileStream(directory + ".lease", FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+                CopyDirectory(descriptor.Directory, directory);
+                if (LoadFingerprint(directory) != fingerprint)
+                    throw new PluginLoadException($"复制插件 {descriptor.Key} 时程序集或依赖发生变化");
+                mainPath = Path.Combine(directory, Path.GetRelativePath(descriptor.Directory, assemblyPath));
+            }
+
+            foreach (var file in Directory.EnumerateFiles(directory, "*.dll"))
+            {
+                var simple = Path.GetFileNameWithoutExtension(file);
+                if (SharedAssemblies.IsShared(simple))
+                {
+                    PluginLog.SharedCopyIgnored(_logger, descriptor.Key, simple);
                 }
             }
 
-            return null;
-        };
+            var exporters = dependencies.Where(static d => d.Descriptor.Manifest.Exports.Count > 0).ToArray();
+            Func<AssemblyName, Assembly?>? resolveExport = exporters.Length == 0 ? null : name =>
+            {
+                foreach (var exporter in exporters)
+                {
+                    if (name.Name is { } simple && exporter.Descriptor.Manifest.Exports.Contains(simple, StringComparer.OrdinalIgnoreCase))
+                    {
+                        // 导出者在自己的上下文里加载过的契约就是那一份；内置模块（没有独立上下文）的契约在默认上下文里
+                        return exporter.Context is { } exporterContext ? exporterContext.LoadFromAssemblyName(name) : AssemblyLoadContext.Default.LoadFromAssemblyName(name);
+                    }
+                }
 
-        var context = new PluginLoadContext($"plugin:{descriptor.Key}", mainPath, resolveExport, collectible: true);
-        try
-        {
+                return null;
+            };
+
+            context = new PluginLoadContext($"plugin:{descriptor.Key}", mainPath, resolveExport, collectible: true);
             var assembly = context.LoadFromAssemblyPath(mainPath);
             CheckSdkVersion(descriptor, assembly);
             var entry = ReadEntryType(descriptor, assembly);
             PluginLog.Loaded(_logger, descriptor.Key, context.Name ?? "", directory);
-            return new LoadedPlugin(descriptor, assembly, entry, context, directory, cacheKey);
+            return new LoadedPlugin(descriptor, assembly, entry, context, directory, cacheKey) { ShadowLease = lease };
         }
         catch (Exception ex)
         {
-            context.Unload();
-            throw ex is PluginLoadException ? ex : new PluginLoadException($"加载插件 {descriptor.Key} 的程序集 {mainPath} 失败：{ex.Message}", ex);
+            context?.Unload();
+            if (lease is not null)
+            {
+                lease.Dispose();
+                CleanShadowCopies(descriptor.Id);
+            }
+            if (ex is PluginLoadException)
+            {
+                throw;
+            }
+            throw new PluginLoadException($"加载插件 {descriptor.Key} 的程序集 {mainPath} 失败：{ex.Message}", ex);
         }
     }
 
@@ -314,24 +350,22 @@ public sealed class PluginLoader : IDisposable
         }
     }
 
-    private string ShadowCopy(PluginDescriptor descriptor, string assemblyPath)
+    private static string LoadFingerprint(string directory)
     {
-        var root = ShadowRoot(descriptor.Id);
-        var stamp = File.GetLastWriteTimeUtc(assemblyPath).Ticks.ToString("x", CultureInfo.InvariantCulture);
-        var target = Path.Combine(root, string.Create(CultureInfo.InvariantCulture, $"{stamp}-{Environment.ProcessId}"));
-        if (!Directory.Exists(target))
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        // 安装记录含整个包的哈希；开发目录还要识别具有相同时间戳的程序集替换。
+        foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Where(static path => Path.GetExtension(path).ToLowerInvariant() is ".dll" or ".so" or ".dylib" ||
+                Path.GetFileName(path).Contains(".so.", StringComparison.Ordinal) ||
+                Path.GetFileName(path) is "plugin.json" or "install.json" ||
+                path.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal))
         {
-            var temp = target + ".tmp";
-            if (Directory.Exists(temp))
-            {
-                Directory.Delete(temp, recursive: true);
-            }
-
-            CopyDirectory(descriptor.Directory, temp);
-            Directory.Move(temp, target);
+            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(directory, path) + "\0"));
+            using var file = File.OpenRead(path);
+            hash.AppendData(SHA256.HashData(file));
         }
-
-        return target;
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     private string ShadowRoot(string pluginId) =>
@@ -350,26 +384,37 @@ public sealed class PluginLoader : IDisposable
             return;
         }
 
-        HashSet<string> inUse;
-        lock (_lock)
+        foreach (var marker in Directory.EnumerateFiles(root, "*.lease"))
         {
-            inUse = [.. _cache.Values.Where(p => p.Descriptor.Id == pluginId).Select(static p => p.Directory)];
-        }
-
-        foreach (var directory in Directory.EnumerateDirectories(root))
-        {
-            if (inUse.Contains(directory))
-            {
+            var name = Path.GetFileNameWithoutExtension(marker);
+            if (!Guid.TryParseExact(name, "N", out _))
                 continue;
-            }
-
+            var directory = Path.Combine(root, name);
+            FileStream lease;
             try
             {
-                Directory.Delete(directory, recursive: true);
+                lease = new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                continue; // 快照仍在使用，或已被其他加载器回收。
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                PluginLog.ShadowCleanupFailed(_logger, directory, ex.Message);
+                continue;
+            }
+            try
+            {
+                using (lease)
+                {
+                    if (Directory.Exists(directory))
+                        Directory.Delete(directory, recursive: true);
+                }
+                File.Delete(marker);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // 程序集文件在上下文真正回收前仍被锁定，下次再清
                 PluginLog.ShadowCleanupFailed(_logger, directory, ex.Message);
             }
         }

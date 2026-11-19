@@ -1,0 +1,257 @@
+/* EditorStylesPipeline scopes every rule to .npe-canvas. */
+@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-code/FiraCode-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ThinItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-LightItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Italic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:100;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Thin.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Light.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Regular.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Medium.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Bold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:"Fira Sans";font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/fira-sans/FiraSans-Black.woff2") format("woff2")}
+@font-face{font-family:"Roboto Slab";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/roboto-slab/RobotoSlab-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:italic;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:"Ysabeau Office";font-style:normal;font-weight:100 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/ysabeau-office/YsabeauOffice-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Beiruti;font-style:normal;font-weight:200 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/beiruti/Beiruti-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-LightItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-RegularItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-MediumItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBoldItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:italic;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-BlackItalic.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:200;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraLight.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:300;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Light.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:400;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Regular.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:500;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Medium.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-SemiBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:700;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Bold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-ExtraBold.woff2") format("woff2")}
+@font-face{font-family:Literata;font-style:normal;font-weight:900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/literata/Literata72pt-Black.woff2") format("woff2")}
+@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/manrope/Manrope-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:italic;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Platypi;font-style:normal;font-weight:300 800;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/platypi/Platypi-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:italic;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-Italic-VariableFont_wght.woff2") format("woff2")}
+@font-face{font-family:Vollkorn;font-style:normal;font-weight:400 900;font-display:swap;src:url("/_themes/twentytwentyfive/current/fonts/vollkorn/Vollkorn-VariableFont_wght.woff2") format("woff2")}
+/* 布局和可访问性基线；设计值由可切换的 theme styles 提供。 */
+body{margin:0;box-sizing:border-box;overflow-wrap:break-word}
+*,*::before,*::after{box-sizing:inherit}
+:where(:not(.is-layout-flow):not(.is-layout-constrained))>:where(h1,h2,h3,h4,h5,h6,p,blockquote,figure){margin-block-start:0;margin-block-end:0}
+.np-comment-content>p{margin-block:revert}
+:where(.np-query-no-results)>p{margin-block:1em}
+:where(.np-post-content)>*+*{margin-block-start:var(--np-style-block-gap,1.2rem)}
+.np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>:where(:not(.alignfull):not(.alignwide)){max-width:var(--np-layout-content);margin-inline:auto}
+.np-post-content:where(body:not(.singular) *,:not(.is-layout-flow,.is-layout-constrained))>.alignwide{max-width:var(--np-layout-wide);margin-inline:auto}
+.np-post-content>.alignfull{max-width:none}
+/* 在根解析相对长度，子块外扩使用同一组实际留白。 */
+@property --np-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --np-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --np-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--np-spacing-50)));
+  --np-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--np-spacing-50)));
+  --np-parent-padding-left:var(--np-tt5-root-padding-left);
+  --np-parent-padding-right:var(--np-tt5-root-padding-right);
+}
+:where(.site-header,.site-footer,:is(#main,.np-template-main)){width:100%;max-width:none}
+:is(#main,.np-template-main){margin-block-start:0}
+:is(#main,.np-template-main)>.alignfull{width:calc(100% + var(--np-tt5-root-padding-left) + var(--np-tt5-root-padding-right));max-width:none;margin-left:calc(-1 * var(--np-tt5-root-padding-left));margin-right:calc(-1 * var(--np-tt5-root-padding-right))}
+.np-post-date{opacity:1}
+.np-image figcaption,.np-gallery figcaption{font-size:var(--np-font-size-small);opacity:1}
+.np-block-table{box-sizing:content-box}
+.np-block-table>table{box-sizing:border-box}
+.np-block-table>figcaption{margin-block-start:0;opacity:1}
+:is(.is-layout-grid,.is-layout-flex,.np-gallery,.npe-gallery__grid)>.np-image:where(:not([class*="has-margin-bottom-"])){margin-block-end:0}
+:where(.npe-doc:not(.npe-inline-part-canvas *),.is-layout-flow,.is-layout-constrained)>.np-image:where(:not(:first-child,.alignleft,.alignright,[class*="has-margin-top-"])){margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem))}
+:where(.npe-doc:not(.npe-inline-part-canvas *),.is-layout-flow,.is-layout-constrained)>.np-image:where(:not(.alignleft,.alignright,[class*="has-margin-bottom-"])){margin-block-end:0}
+:where(.np-template-part>.np-region,.npe-inline-part-canvas .npe-doc)>.np-image:where(:not(.alignleft,.alignright,[class*="has-margin-bottom-"])){margin-block-end:1em}
+:where(.np-template-part>.np-region,.npe-inline-part-canvas .npe-doc)>.np-image:is(.alignleft,.alignright){float:none}
+:where(.npe-doc:not(.npe-inline-part-canvas *),.is-layout-flow,.is-layout-constrained)>.np-image.alignleft:where(:not([class*="has-margin-right-"])){margin-right:2em}
+:where(.npe-doc:not(.npe-inline-part-canvas *),.is-layout-flow,.is-layout-constrained)>.np-image.alignright:where(:not([class*="has-margin-left-"])){margin-left:2em}
+.np-template-part .np-image:where(:not(.np-gallery__item)):has(>.np-image__enlarge){display:block}
+.np-template-part .np-image>.np-image__enlarge{display:none}
+.np-image.is-resized:is(.alignleft,.alignright){max-width:100%}
+@media(min-width:782px){.np-columns>.np-column.np-has-inline-padding[style*="flex-basis:"]{box-sizing:content-box}}
+.np-group.is-layout-flex>.alignwide{margin-inline:0}
+.np-column{word-break:break-word;overflow-wrap:break-word}
+.np-cover:is(.has-position-top-center,.has-position-bottom-center)>.np-cover__inner.is-layout-constrained{width:100%}
+:where(.np-button,.np-block-button,.wp-element-button){border-radius:9999px;cursor:pointer;text-align:center}
+.np-button-box{max-width:100%}
+.np-block-pullquote{margin-inline:0;text-align:center}
+.np-block-pullquote blockquote{margin-inline:0}
+.np-block-quote cite,.np-block-pullquote cite{display:block}
+.np-block-quote cite{white-space:pre-line}
+.np-block-code>code{display:block;margin:0;padding:0;background:none;font:inherit;overflow-wrap:break-word;white-space:break-spaces;direction:ltr;text-align:initial}
+ul.is-style-checkmark-list{list-style-type:"✓"}
+ul.is-style-checkmark-list li{padding-inline-start:1ch}
+.skip-link{position:absolute;margin:-1px;border:0;word-wrap:normal;word-break:normal}
+.skip-link:not(:focus){width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+.skip-link:focus{display:block;inset-block-start:5px;inset-inline-start:5px;z-index:100000;padding:15px 23px 14px;background:#eee;color:#444;font-size:1em;line-height:normal;text-decoration:none}
+.np-navigation__list>.np-navigation-item>.np-navigation-item__content{display:block}
+/* 桌面独立子菜单箭头按原版图标宽度占位。 */
+@media(min-width:600px){
+  .np-navigation>.np-navigation__list .np-navigation__toggle:not([hidden],[data-trigger="click"],[data-indicator="none"],.np-navigation__dialog *){min-width:.6em;min-height:.6em}
+}
+a{text-decoration-thickness: 1px !important;
+	text-underline-offset: .1em;}
+body :where(*:focus){outline-width: 2px;
+	outline-style: solid;}
+.np-navigation .np-navigation-submenu .np-navigation-item:not(:last-child){margin-bottom: 3px;}
+.np-navigation .np-navigation-item .np-navigation-item__content{outline-offset: 4px;}
+.np-navigation .np-navigation-item ul.np-navigation__submenu-list .np-navigation-item__content{outline-offset: 0;}
+h1,h2,h3,h4,h5,h6,blockquote,caption,figcaption,p{text-wrap: pretty;}
+.more-link{display: block;}
+:where(pre){overflow-x: auto;}
+.np-site-title.is-tt5-large-site-title,.is-tt5-large-site-title>.np-site-title{font-size:clamp(50.171px,3.136rem + ((var(--npe-preview-viewport-unit,1vw) - 3.2px) * 4.885),100px)}
+.is-tt5-fluid-product-title{font-size:clamp(4.371rem,4.371rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 8.202),9.6rem)}
+.is-tt5-fluid-bio-title{font-size:clamp(8.042rem,8.042rem + ((var(--npe-preview-viewport-unit,1vw) - 0.2rem) * 21.895),22rem)}
+a{text-decoration-thickness: 1px !important;
+	text-underline-offset: .1em;}
+@property --npe-tt5-root-padding-left{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+@property --npe-tt5-root-padding-right{syntax:"<length-percentage>";inherits:true;initial-value:0px}
+body{
+  --npe-region-root-inset:clamp(30px,5cqw,50px);
+  --npe-root-padding:var(--npe-region-root-inset);
+  --npe-tt5-root-padding-left:var(--np-layout-padding-left-offset,var(--np-layout-padding-left,var(--npe-root-padding)));
+  --npe-tt5-root-padding-right:var(--np-layout-padding-right-offset,var(--np-layout-padding-right,var(--npe-root-padding)));
+  --npa-wp-canvas-title-size:var(--np-font-size-xx-large,48px);
+  --npa-wp-canvas-content-width:var(--np-layout-content,645px);
+  --npa-wp-canvas-wide-width:var(--np-layout-wide,1340px);
+}
+/* 普通画布的根有留白，设计流的横向留白仍由区块承接。 */
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
+body:is(.npe-app__canvas>.npe-app__frame>*):not(:where(.npe-app--navigation-overlay *)){
+  padding-top:var(--np-layout-padding-top,0px);
+}
+body:is(.npe-app .npe-app__canvas>.npe-app__frame>*){
+  padding-bottom:var(--np-layout-padding-bottom,var(--npe-tt5-canvas-bottom,40cqh));
+}
+body:where(.is-region-stage>.npe-app__frame>*){--npe-tt5-canvas-bottom:0px}
+body:is(.npe-app__canvas:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+  margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body:is(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull{
+  width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+}
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body:where(.is-region-stage:not([data-npe-flow-root])>.npe-app__frame>*)>.npe-doc>.alignfull>.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+  padding-left:var(--npe-tt5-root-padding-left);
+  padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 站点设计的流式根由约束组承接主题留白，并保留作者设置的内边距。 */
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
+:where([data-npe-flow-root="design"]>.npe-app__frame>.npe-canvas>.npe-doc) :where(.np-group.is-layout-constrained):not(
+	.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"],
+	.is-layout-constrained *,[data-template-part-inline] *
+)>.alignfull{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 独立正文画布的全幅块跨过画布留白。约束组为内部正文重新承接留白。 */
+body:has(>.npe-app__title:not([hidden]))>.npe-doc>.alignfull{width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right))}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){padding-left:var(--npe-tt5-root-padding-left);padding-right:var(--npe-tt5-root-padding-right)}
+body:has(>.npe-app__title:not([hidden]))>.npe-doc .alignfull.is-layout-constrained:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+/* 显示模板时由模板区块承接根留白，正文画布跟随插槽的实际内边距。 */
+body.npe-template-context>.npe-doc>:is(.np-template-main,.alignfull):has(.npe-template-context__content){
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body.npe-template-context :is(
+	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"]){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
+body.npe-template-context :is(
+	:is(.np-template-main,main,.alignfull).is-layout-constrained:has(.npe-template-context__content),
+	.npe-template-context__content .npe-doc .alignfull.is-layout-constrained
+):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.alignfull,
+body.npe-template-context .npe-template-context__content.is-layout-constrained:is(.alignfull,.is-layout-flow > *):not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])>.npe-canvas{
+	--np-parent-padding-left:var(--npe-tt5-root-padding-left);
+	--np-parent-padding-right:var(--npe-tt5-root-padding-right);
+}
+body.npe-template-context .npe-template-context__content.is-layout-constrained>.npe-canvas>.npe-doc>.alignfull{
+	width:calc(100% + var(--np-parent-padding-left,0px) + var(--np-parent-padding-right,0px));
+	margin-left:calc(-1 * var(--np-parent-padding-left,0px))!important;
+	margin-right:calc(-1 * var(--np-parent-padding-right,0px))!important;
+}
+body.npe-template-context [data-npe-template-feature]:where(:not(:first-child,[class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"])){
+	margin-block-start:var(--np-parent-block-gap,var(--np-style-block-gap,1.2rem));
+}
+/* 部件使用预览内容的布局，只有模板顶层的引用需要跨过画布留白。 */
+body.npe-template-context .npe-plugin[data-block="core/template-part"]:where(:not(.npe-template-context__content *)):has(>.npe-plugin__body>.npe-preview>.np-template-part){
+	padding:0;
+	border:0;
+	border-radius:0;
+	white-space:normal;
+}
+body.npe-template-context>.npe-doc>.npe-plugin[data-block="core/template-part"]:has(>.npe-plugin__body>.npe-preview>.np-template-part){
+	width:calc(100% + var(--npe-tt5-root-padding-left) + var(--npe-tt5-root-padding-right));
+	max-width:none;
+	margin-left:calc(-1 * var(--npe-tt5-root-padding-left))!important;
+	margin-right:calc(-1 * var(--npe-tt5-root-padding-right))!important;
+}
+body.npe-template-context .np-template-part:where(:not(.npe-template-context__content *))>.np-region>p:where(:not([class*="has-margin-top-"],[style*="margin-top:"],[style*="margin-block"],[style*="margin:"])){
+	margin-block-start:1em;
+}
+body.npe-template-context .np-template-part:where(:not(.npe-template-context__content *))>.np-region>p:where(:not([class*="has-margin-bottom-"],[style*="margin-bottom:"],[style*="margin-block"],[style*="margin:"])){
+	margin-block-end:1em;
+}
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])),
+body.npe-template-context :is(.site-header,.site-footer)>.np-region>.np-group.is-layout-flow>.np-group.is-layout-constrained:where(:not(.np-has-inline-padding,[style*="padding-left:"],[style*="padding-right:"],[style*="padding-inline"],[style*="padding:"])){
+	padding-left:var(--npe-tt5-root-padding-left);
+	padding-right:var(--npe-tt5-root-padding-right);
+}
+body.npe-template-context .np-template-part .np-site-logo--empty-preview{display:block}
+body.npe-template-context .np-template-part .np-site-logo__preview-placeholder{
+	display:inline-block;
+	vertical-align:top;
+	inline-size:var(--np-site-logo-preview-size,60px);
+	min-inline-size:48px;
+	max-inline-size:100%;
+	aspect-ratio:1;
+	border-radius:inherit;
+}
+body.npe-template-context .np-template-part .np-site-tagline__preview-placeholder{display:inline;opacity:.62}
+body.npe-template-context .np-template-part .np-navigation__preview-trigger{line-height:normal}
+body.npe-template-context .np-template-part .np-navigation[data-np-overlay="always"]>.np-navigation__preview-trigger{display:flex}
+body.npe-template-context .np-template-part .np-navigation[data-np-overlay="always"]:has(>.np-navigation__preview-trigger)>.np-navigation__list{display:none}
+@media (width < 600px){
+	body.npe-template-context .np-template-part .np-navigation[data-np-overlay="mobile"]>.np-navigation__preview-trigger{display:flex}
+	body.npe-template-context .np-template-part .np-navigation[data-np-overlay="mobile"]:has(>.np-navigation__preview-trigger)>.np-navigation__list{display:none}
+}
+.npe-doc{--np-post-template-gap:var(--np-style-block-gap,1.2rem)}
+.npe-doc .np-block-table>figcaption{color:inherit}
+.npe-doc code:where(:not(.np-block-code code)){margin:0;padding:0;background:none;font-family:monospace;font-size:inherit}
+/* 搜索按钮沿用主题按钮间距，窄容器优先为输入框和按钮内容留出空间。 */
+.np-block-search .wp-block-search__label{font-weight:inherit}
+.np-block-search .wp-block-search__inside-wrapper>.wp-block-search__button{padding:1rem clamp(0px,(100% - 8rem) / 2,2.25rem);border-width:0}
+.np-block-search.wp-block-search__icon-button .wp-block-search__button{padding-inline:clamp(0px,(100% - 6rem) / 2,2.25rem)}
+.np-block-search.wp-block-search__icon-button.wp-block-search__searchfield-hidden .wp-block-search__button{padding-inline:clamp(0px,(100% - 1.5rem) / 2,2.25rem)}
+.np-block-search .wp-block-search__inside-wrapper>.wp-block-search__input{min-width:0;padding-inline:clamp(0px,(100% - 3rem) / 2,1.5625rem)}
+.np-block-search.wp-block-search__button-inside .wp-block-search__input{border-radius:3.125rem}

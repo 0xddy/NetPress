@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NetPress.Data.Entities;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace NetPress.Data;
 
@@ -13,6 +14,57 @@ namespace NetPress.Data;
 /// </summary>
 public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> options, TimeProvider timeProvider) : IdentityDbContext<UserRecord, RoleRecord, long>(options)
 {
+    /// <summary>由提供者绑定的 SQL 兼容层。</summary>
+    public DatabaseDialect Dialect { get; } = DatabaseDialect.FromOptions(options);
+
+    private List<Func<CancellationToken, Task>>? _afterBatch;
+
+    /// <summary>同一作用域内提交一组保存，并在事务提交后刷新运行时和发出通知。</summary>
+    public async Task<T> SaveBatchAsync<T>(Func<CancellationToken, Task<(bool Commit, T Result)>> save, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        var afterCommit = new List<Func<CancellationToken, Task>>();
+        T result;
+        await using (var transaction = await Database.BeginTransactionAsync(cancellationToken))
+        {
+            _afterBatch = afterCommit;
+            try
+            {
+                var outcome = await save(cancellationToken);
+                if (!outcome.Commit)
+                {
+                    ChangeTracker.Clear();
+                    return outcome.Result;
+                }
+                await transaction.CommitAsync(cancellationToken);
+                result = outcome.Result;
+            }
+            catch
+            {
+                ChangeTracker.Clear();
+                throw;
+            }
+            finally
+            {
+                _afterBatch = null;
+            }
+        }
+
+        foreach (var action in afterCommit)
+            await action(CancellationToken.None);
+        return result;
+    }
+
+    /// <summary>普通保存立即通知，批量保存等到整组提交。</summary>
+    public Task AfterSaveAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_afterBatch is null)
+            return action(cancellationToken);
+        _afterBatch.Add(action);
+        return Task.CompletedTask;
+    }
+
     /// <summary>站点设置，只有一行。</summary>
     public DbSet<SiteRecord> Sites => Set<SiteRecord>();
 
@@ -24,6 +76,24 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
     /// <summary>内容。</summary>
     public DbSet<ContentRecord> Contents => Set<ContentRecord>();
+
+    /// <summary>在当前写事务内锁定内容，串行处理同一篇文章上可能尚不存在的自动保存。</summary>
+    /// <param name="id">内容 ID。</param>
+    /// <param name="type">内容类型。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>是否存在指定类型的内容。</returns>
+    public async Task<bool> LockContentForAutosaveAsync(long id, string type, CancellationToken cancellationToken)
+    {
+        if (Dialect.LockContentForUpdate(id, type) is { } sql)
+        {
+            // 锁父行，不改正文或版本；其他宿主的自动保存、正式更新和删除都与这把锁互斥。
+            var rows = await Database.SqlQuery<long>(sql).ToListAsync(cancellationToken);
+            return rows.Count != 0;
+        }
+
+        // SQLite 的 EF 写事务在 BEGIN IMMEDIATE 时已取得写锁。
+        return await Contents.AsNoTracking().AnyAsync(c => c.Id == id && c.Type == type, cancellationToken);
+    }
 
     /// <summary>可查询字段的索引行。</summary>
     public DbSet<ContentFieldIndexRecord> ContentFieldIndex => Set<ContentFieldIndexRecord>();
@@ -76,6 +146,9 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     /// <summary>共享存储里的插件包。</summary>
     public DbSet<PluginPackageRecord> PluginPackages => Set<PluginPackageRecord>();
 
+    /// <summary>多节点主题同步所需的共享安装记录。</summary>
+    public DbSet<ThemePackageGenerationRecord> ThemePackageGenerations => Set<ThemePackageGenerationRecord>();
+
     /// <summary>审计日志。</summary>
     public DbSet<AuditRecord> AuditLog => Set<AuditRecord>();
 
@@ -98,7 +171,23 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
     {
         ArgumentNullException.ThrowIfNull(builder);
         base.OnModelCreating(builder);
+        builder.UseOpenIddict<long>();
+        builder.Entity<OpenIddictEntityFrameworkCoreApplication<long>>().ToTable("oauth_applications");
+        builder.Entity<OpenIddictEntityFrameworkCoreAuthorization<long>>().ToTable("oauth_authorizations");
+        builder.Entity<OpenIddictEntityFrameworkCoreScope<long>>().ToTable("oauth_scopes");
+        builder.Entity<OpenIddictEntityFrameworkCoreToken<long>>().ToTable("oauth_tokens");
         var json = ModelConventions.JsonColumnType(Database.ProviderName);
+        var mysql = Database.ProviderName == ModelConventions.MySqlProvider;
+        if (mysql)
+        {
+            builder.UseCollation("utf8mb4_0900_bin");
+            builder.Entity<TimeZoneIntervalRecord>(interval =>
+            {
+                interval.ToTable("__netpress_time_zone_intervals");
+                interval.HasKey(static row => new { row.ZoneKey, row.Start });
+                interval.Property(static row => row.ZoneKey).HasMaxLength(64);
+            });
+        }
 
         builder.Entity<SiteRecord>(site =>
         {
@@ -113,6 +202,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             site.Property(static s => s.Locale).HasMaxLength(20).IsRequired();
             site.Property(static s => s.TimeZone).HasMaxLength(100).IsRequired();
             site.Property(static s => s.Version).IsConcurrencyToken();
+            site.HasOne<MediaFileRecord>().WithMany().HasForeignKey(static s => s.LogoId).OnDelete(DeleteBehavior.SetNull);
+            site.HasOne<MediaFileRecord>().WithMany().HasForeignKey(static s => s.IconId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<SettingRecord>(setting =>
@@ -149,6 +240,24 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             package.HasIndex(static p => new { p.PluginId, p.Version }).IsUnique();
         });
 
+        builder.Entity<ThemePackageGenerationRecord>(generation =>
+        {
+            generation.ToTable("theme_package_generations");
+            generation.HasKey(static g => g.Id);
+            generation.Property(static g => g.Id).ValueGeneratedNever();
+            generation.Property(static g => g.ThemeId).HasMaxLength(100).IsRequired();
+            if (mysql)
+            {
+                generation.Property<string>("ActiveThemeId").HasMaxLength(100)
+                    .HasComputedColumnSql("CASE WHEN `removed` = 0 THEN `theme_id` ELSE NULL END", stored: true);
+                generation.HasIndex("ActiveThemeId").IsUnique();
+            }
+            else
+            {
+                generation.HasIndex(static g => g.ThemeId).IsUnique().HasFilter("removed = FALSE");
+            }
+        });
+
         builder.Entity<DocumentRecord>(document =>
         {
             document.ToTable("plugin_documents");
@@ -179,6 +288,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         builder.Entity<ContentRecord>(content =>
         {
             content.ToTable("contents");
+            content.Property(static c => c.ImportKey).HasMaxLength(64);
+            content.HasIndex(static c => c.ImportKey).IsUnique();
             content.HasKey(static c => c.Id);
             content.Property(static c => c.Id).ValueGeneratedOnAdd();
             content.Property(static c => c.Uid).IsRequired();
@@ -192,6 +303,11 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             content.Property(static c => c.CommentsOpen).HasDefaultValue(true);
             content.Property(static c => c.Body).HasColumnType(json).IsRequired();
             content.Property(static c => c.Fields).HasColumnType(json).IsRequired();
+            var customFields = content.Property(static c => c.CustomFields).HasColumnType(json).IsRequired();
+            if (mysql)
+                customFields.HasDefaultValueSql("('{}')");
+            else
+                customFields.HasDefaultValue("{}");
             content.Property(static c => c.Template).HasMaxLength(100);
             content.Property(static c => c.Locale).HasMaxLength(20).IsRequired();
             content.Property(static c => c.Version).IsConcurrencyToken();
@@ -219,7 +335,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
 
             index.HasOne<ContentRecord>().WithMany().HasForeignKey(static i => i.ContentId).OnDelete(DeleteBehavior.Cascade);
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueText });
-            index.HasIndex(static i => new { i.Type, i.Field, i.ValueNumber });
+            index.HasIndex(static i => new { i.Type, i.Field, i.ValueNumber, i.ContentId });
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueTime });
             index.HasIndex(static i => new { i.Type, i.Field, i.ValueRef });
             index.HasIndex(static i => i.ContentId);
@@ -249,7 +365,7 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             link.HasKey(static l => new { l.ContentId, l.TermId });
             link.HasOne<ContentRecord>().WithMany().HasForeignKey(static l => l.ContentId).OnDelete(DeleteBehavior.Cascade);
             link.HasOne<TermRecord>().WithMany().HasForeignKey(static l => l.TermId).OnDelete(DeleteBehavior.Cascade);
-            link.HasIndex(static l => l.TermId);
+            link.HasIndex(static l => new { l.TermId, l.ContentId });
         });
 
         builder.Entity<ContentRevisionRecord>(revision =>
@@ -262,6 +378,11 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             revision.Property(static r => r.Excerpt).HasMaxLength(2000);
             revision.Property(static r => r.Body).HasColumnType(json).IsRequired();
             revision.Property(static r => r.Fields).HasColumnType(json).IsRequired();
+            var customFields = revision.Property(static r => r.CustomFields).HasColumnType(json).IsRequired();
+            if (mysql)
+                customFields.HasDefaultValueSql("('{}')");
+            else
+                customFields.HasDefaultValue("{}");
             revision.HasOne<ContentRecord>().WithMany().HasForeignKey(static r => r.ContentId).OnDelete(DeleteBehavior.Cascade);
             revision.HasIndex(static r => new { r.ContentId, r.CreatedAt });
             revision.HasIndex(static r => new { r.ContentId, r.Kind, r.AuthorId });
@@ -348,6 +469,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         builder.Entity<CommentRecord>(comment =>
         {
             comment.ToTable("comments");
+            comment.HasQueryFilter(static c => !c.IsEditorNote);
+            comment.Property(static c => c.IsEditorNote).HasDefaultValue(false);
             comment.HasKey(static c => c.Id);
             comment.Property(static c => c.Id).ValueGeneratedOnAdd();
             comment.Property(static c => c.AuthorName).HasMaxLength(200).IsRequired();
@@ -429,10 +552,14 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
             job.Property(static j => j.Type).HasMaxLength(100).IsRequired();
             job.Property(static j => j.Payload).HasColumnType(json).IsRequired();
             job.Property(static j => j.UniqueKey).HasMaxLength(200);
+            job.Property(static j => j.ActiveKey).HasMaxLength(200);
+            job.Property(static j => j.ScheduleKey).HasMaxLength(200);
             job.Property(static j => j.Status).HasMaxLength(20).IsRequired();
             job.Property(static j => j.LastError).HasMaxLength(4000);
             job.HasIndex(static j => new { j.Status, j.RunAt });
             job.HasIndex(static j => j.UniqueKey);
+            job.HasIndex(static j => j.ActiveKey).IsUnique();
+            job.HasIndex(static j => j.ScheduleKey).IsUnique();
             job.HasIndex(static j => new { j.Type, j.CreatedAt });
         });
 
@@ -455,6 +582,8 @@ public sealed class NetPressDbContext(DbContextOptions<NetPressDbContext> option
         });
 
         builder.UseSnakeCaseNames();
+        ContentDateFunctions.Configure(builder, Database.ProviderName);
+        ContentSearchFunctions.Configure(builder, Database.ProviderName);
         builder.UseUtcDateTimes();
     }
 

@@ -28,6 +28,7 @@
   --npa-border-strong: var(--npa-gray-450);     /* 芯片、虚线框 */
   --npa-border-input: var(--npa-gray-400);      /* 输入框、下拉 #949494 */
   --npa-border-input-hover: var(--npa-gray-900);
+  --npa-border-input-invalid: var(--npa-red-450); /* WordPress .form-invalid 的输入边框 */
   --npa-border-emphasis: var(--npa-gray-350);
   --npa-border-light: var(--npa-gray-150);      /* 编辑器、编辑页里的浅分隔线 #dcdcde */
   --npa-border-faint: rgba(0, 0, 0, 0.03);      /* 待审行下面紧跟的已批准行的上边线（WordPress #the-comment-list） */

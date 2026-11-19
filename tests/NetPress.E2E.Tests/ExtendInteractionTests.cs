@@ -116,22 +116,22 @@ public sealed class ExtendInteractionTests(HostFixture host) : E2EFlow(host)
 
         // Alt + ←：上一个主题（WordPress 7.1 要按住 Alt）
         await page.Keyboard.PressAsync("Alt+ArrowLeft");
-        await Assertions.Expect(page.Locator("[data-np-theme-overlay='aurora'] .pg-overlay__wrap")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("[data-np-theme-overlay='twentytwentyfive'] .pg-overlay__wrap")).ToBeVisibleAsync();
         await Assertions.Expect(starter).ToBeHiddenAsync();
 
         // Esc：淡出后关闭，地址回到列表
         await page.Keyboard.PressAsync("Escape");
-        await Assertions.Expect(page.Locator("[data-np-theme-overlay='aurora'] .pg-overlay__wrap")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator("[data-np-theme-overlay='twentytwentyfive'] .pg-overlay__wrap")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = Timeout });
         Assert.EndsWith("/admin/themes", page.Url, StringComparison.Ordinal);
         Assert.True(await page.EvaluateAsync<bool>(Stayed));
 
         // —— 步骤：主题即时搜索：只剩匹配的卡片，计数跟着变 ——
         await page.Locator("#np-theme-search").FillAsync("starter");
         await Assertions.Expect(page.Locator("[data-np-theme-count]")).ToHaveTextAsync("1", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator("[data-np-theme='aurora']")).ToBeHiddenAsync();
+        await Assertions.Expect(page.Locator("[data-np-theme='twentytwentyfive']")).ToBeHiddenAsync();
 
         // —— 步骤：模板编辑器第一次来：「小心！」，点「我明白」后这台浏览器不再弹 ——
-        const string path = "/admin/themes/aurora/templates?path=templates%2Findex.liquid";
+        const string path = "/admin/themes/twentytwentyfive/templates?path=templates%2Findex.liquid";
         await page.GotoAsync(path);
 
         var warning = page.Locator("[data-np-file-warning]");

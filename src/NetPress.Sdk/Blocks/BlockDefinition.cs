@@ -43,6 +43,9 @@ public sealed record BlockDefinition
     /// <summary>只能出现在这些父区块里（空表示任意位置）。</summary>
     public IReadOnlyList<string> Parent { get; init; } = [];
 
+    /// <summary>必须位于这些区块的后代中；允许中间嵌套容器，空表示无祖先限制。</summary>
+    public IReadOnlyList<string> Ancestor { get; init; } = [];
+
     /// <summary>向子区块提供的上下文键：同名属性的值往下传（相当于 WordPress block.json 的 <c>providesContext</c>）。渲染器自己渲染子区块时还能另给（见 <see cref="RendersChildren"/>）。</summary>
     public IReadOnlyList<string> ProvidesContext { get; init; } = [];
 
@@ -82,6 +85,12 @@ public sealed record BlockDefinition
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 
+    /// <summary>
+    /// 区块钩子：锚点区块名 → 位置。渲染时这个区块自动插到每个锚点的前 / 后 / 第一个子 / 最后一个子（锚点上记着忽略的不插），
+    /// 锚点 <see cref="BlockHookAnchors.PostContent"/> 表示整篇正文的开头或末尾。相当于 WordPress <c>block.json</c> 的 <c>blockHooks</c>。
+    /// </summary>
+    public IReadOnlyDictionary<string, BlockHookPosition> BlockHooks { get; init; } = new Dictionary<string, BlockHookPosition>(StringComparer.Ordinal);
+
     /// <summary>按名字找属性。</summary>
     /// <param name="name">属性名。</param>
     /// <returns>属性；没有为 <see langword="null"/>。</returns>
@@ -97,6 +106,29 @@ public sealed record BlockDefinition
 
         return null;
     }
+}
+
+/// <summary>区块钩子的位置（相对锚点区块）。</summary>
+public enum BlockHookPosition
+{
+    /// <summary>锚点前面（同级）。</summary>
+    Before,
+
+    /// <summary>锚点后面（同级）。</summary>
+    After,
+
+    /// <summary>锚点里的第一个子区块（锚点要能放子区块）。</summary>
+    FirstChild,
+
+    /// <summary>锚点里的最后一个子区块。</summary>
+    LastChild,
+}
+
+/// <summary>区块钩子约定的锚点。</summary>
+public static class BlockHookAnchors
+{
+    /// <summary>整篇正文（相当于 WordPress 的 <c>core/post-content</c>）：<see cref="BlockHookPosition.Before"/> / <see cref="BlockHookPosition.FirstChild"/> 在正文开头，<see cref="BlockHookPosition.After"/> / <see cref="BlockHookPosition.LastChild"/> 在正文末尾。</summary>
+    public const string PostContent = "core/post-content";
 }
 
 /// <summary>插入器里的核心分类。</summary>
@@ -133,8 +165,41 @@ public static class BlockContextKeys
     /// <summary>当前内容的引用（<see cref="Contents.ContentRef"/>）。</summary>
     public const string ContentRef = "contentRef";
 
+    /// <summary>当前内容的快照（<see cref="Contents.Content"/>）；查询循环与编辑器预览用它传递已读取或尚未保存的内容。</summary>
+    public const string Content = "netpress.content";
+
+    /// <summary>评论模板当前评论的 ID（<see langword="long"/>；优先于文章或指定用户上下文）。</summary>
+    public const string CommentId = "commentId";
+
+    /// <summary>当前评论的快照（<see cref="Comments.Comment"/>），避免模板子块重复读取已查询的评论。</summary>
+    public const string Comment = "netpress.comment";
+
     /// <summary>查询循环的查询（<see cref="Contents.ContentQuery"/>，<c>core/query</c> 给它的子区块；WordPress 的 <c>query</c>）。</summary>
     public const string Query = "query";
+
+    /// <summary>预览独立查询时显示的页码；访客页仍按请求分页。</summary>
+    public const string QueryPreviewPage = "queryPreviewPage";
+
+    /// <summary>以只读样板缩略图投影动态块的编辑占位（<see langword="bool"/>）。</summary>
+    public const string PatternThumbnail = "netpress.patternThumbnail";
+
+    /// <summary>本次编辑器预览的部件名称及正文（<see cref="KeyValuePair{TKey,TValue}"/>，键为 <see langword="string"/>，值为 <see cref="BlockTree"/>）。</summary>
+    public const string TemplatePartDraft = "netpress.templatePartDraft";
+
+    /// <summary>模板部件的只读区块预览可生成编辑器占位（<see langword="bool"/>）。</summary>
+    public const string TemplatePartPreview = "netpress.templatePartPreview";
+
+    /// <summary>分类项查询的原生设置对象（<see cref="JsonElement"/>）。</summary>
+    public const string TermQuery = "termQuery";
+
+    /// <summary>当前术语 ID（<see langword="long"/>）。</summary>
+    public const string TermId = "termId";
+
+    /// <summary>当前术语的分类法名。</summary>
+    public const string Taxonomy = "taxonomy";
+
+    /// <summary>当前术语快照（<see cref="Contents.Taxonomies.Term"/>），供模板子块复用。</summary>
+    public const string Term = "netpress.term";
 }
 
 /// <summary>属性类型：JSON Schema 子集 + CMS 专用类型。</summary>
@@ -216,8 +281,14 @@ public sealed record BlockAttributeDefinition
     /// <summary>引用的目标：<c>content:{类型}</c>、<c>term:{分类法}</c>、<c>user</c>。</summary>
     public string? To { get; init; }
 
-    /// <summary>纯文本的行内内容：类型是 <see cref="BlockAttributeType.RichText"/>（这样才能做内容属性）但保存时不按白名单清洗、输出时整段编码（代码区块的文字）。</summary>
+    /// <summary>纯文本的行内内容。类型为 <see cref="BlockAttributeType.RichText"/>，保留作者源码；渲染器负责安全转换或编码后输出。</summary>
     public bool Plain { get; init; }
+
+    /// <summary>编辑器是否提供此属性的动态绑定入口；不影响已有绑定的服务端渲染。</summary>
+    public bool Bindable { get; init; }
+
+    /// <summary>原生属性角色；content 为作者内容，local 为编辑器局部值，未声明时为空。</summary>
+    public string? Role { get; init; }
 
     /// <summary>字符串。</summary>
     public static BlockAttributeDefinition Text(string name, string? title = null, string? defaultValue = "", int? maxLength = null, string? pattern = null) =>
@@ -251,7 +322,7 @@ public sealed record BlockAttributeDefinition
     public static BlockAttributeDefinition RichText(string name, string? title = null) =>
         new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json("") };
 
-    /// <summary>纯文本的行内内容（代码）：按 richtext 做内容属性，但不清洗、输出时编码。</summary>
+    /// <summary>声明一个原样保存的纯文本内容属性，用于代码和 Markdown 等源码区块。</summary>
     public static BlockAttributeDefinition PlainText(string name, string? title = null) =>
         new() { Name = name, Type = BlockAttributeType.RichText, Title = title, Default = Json(""), Plain = true };
 
@@ -325,6 +396,11 @@ public sealed record BlockContent
 /// <summary>通用能力（相当于 WordPress 的 <c>supports</c>）：声明了的，核心自动生成编辑控件并在渲染时包上 class / style。</summary>
 public sealed record BlockSupports
 {
+    /// <summary>整个区块承担内容角色，即使没有单独声明 content 属性也可在仅内容模式下编辑。</summary>
+    public bool ContentRole { get; init; }
+    /// <summary>原生交互能力声明；true 或含 clientNavigation=true 的对象允许查询局部导航。</summary>
+    public JsonElement? Interactivity { get; init; }
+
     /// <summary>允许的对齐：<c>left</c> / <c>center</c> / <c>right</c> / <c>wide</c> / <c>full</c>；空表示不支持对齐。</summary>
     public IReadOnlyList<string> Align { get; init; } = [];
 
@@ -334,11 +410,83 @@ public sealed record BlockSupports
     /// <summary>文字色（取主题调色板）。</summary>
     public bool TextColor { get; init; }
 
-    /// <summary>内边距。</summary>
+    /// <summary>允许编辑内部元素颜色的目标：link、heading（含各级标题）、button；空表示不提供入口。</summary>
+    public IReadOnlyList<string> ElementColors { get; init; } = [];
+
+    /// <summary>允许作者选择主题阴影预设。</summary>
+    public bool Shadow { get; init; }
+
+    /// <summary>明确开放的边框控件：color、width、style、radius；空列表沿用显式边框属性的旧能力。</summary>
+    public IReadOnlyList<string> BorderControls { get; init; } = [];
+
+    /// <summary>按类别声明默认显示的作者控件；缺少类别沿用旧行为，显式空列表表示默认收起。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? DefaultControls { get; init; }
+
+    /// <summary>允许选择背景渐变；旧显式渐变属性仍保持兼容。</summary>
+    public bool Gradients { get; init; }
+
+    /// <summary>字号预设与自定义字号。</summary>
+    public bool FontSize { get; init; }
+
+    /// <summary>主题字体预设。</summary>
+    public bool FontFamily { get; init; }
+
+    /// <summary>字重。</summary>
+    public bool FontWeight { get; init; }
+
+    /// <summary>正体与斜体。</summary>
+    public bool FontStyle { get; init; }
+
+    /// <summary>行高。</summary>
+    public bool LineHeight { get; init; }
+
+    /// <summary>字间距。</summary>
+    public bool LetterSpacing { get; init; }
+
+    /// <summary>文字装饰。</summary>
+    public bool TextDecoration { get; init; }
+
+    /// <summary>字母大小写。</summary>
+    public bool TextTransform { get; init; }
+
+    /// <summary>段落首行缩进。</summary>
+    public bool TextIndent { get; init; }
+
+    /// <summary>文本流的分栏数量，不改变区块布局。</summary>
+    public bool TextColumns { get; init; }
+
+    /// <summary>横排与竖排书写方向。</summary>
+    public bool WritingMode { get; init; }
+
+    /// <summary>按容器尺寸动态适应文字大小；不持久化测量字号。</summary>
+    public bool FitText { get; init; }
+
+    /// <summary>整体预设及四边独立的预设、自定义内边距。</summary>
     public bool Padding { get; init; }
 
-    /// <summary>外边距（<c>top</c> / <c>bottom</c>；空表示不支持）。</summary>
+    /// <summary>允许设置预设或自定义外边距的方向（<c>top</c> / <c>bottom</c> / <c>left</c> / <c>right</c>；空表示不支持）。</summary>
     public IReadOnlyList<string> Margin { get; init; } = [];
+
+    /// <summary>自定义最小高度。</summary>
+    public bool MinHeight { get; init; }
+
+    /// <summary>自定义最小宽度。</summary>
+    public bool MinWidth { get; init; }
+
+    /// <summary>允许为根容器设置宽高比例。</summary>
+    public bool AspectRatio { get; init; }
+
+    /// <summary>容器的普通流与内容宽度布局；属性为 <c>layout</c>。</summary>
+    public bool Layout { get; init; }
+
+    /// <summary>布局面板是否开放内容对齐；缺省保留既有入口。</summary>
+    public bool LayoutJustification { get; init; } = true;
+
+    /// <summary>相邻子区块之间的间距，可独立于布局编辑启用。</summary>
+    public bool BlockGap { get; init; }
+
+    /// <summary>使用独立的纵向和横向区块间距。</summary>
+    public bool BlockGapAxes { get; init; }
 
     /// <summary>锚点（<c>id</c>）。</summary>
     public bool Anchor { get; init; }
@@ -349,7 +497,22 @@ public sealed record BlockSupports
     /// <summary>是否出现在插入器与斜杠菜单里（相当于 WordPress supports 的 <c>inserter</c>）；<see langword="false"/> 的只能由别的入口插入（同步样板的引用区块）。</summary>
     public bool Inserter { get; init; } = true;
 
-    /// <summary>什么都不支持（自定义 class 仍可用）。</summary>
+    /// <summary>同一篇文章是否可以插入多份。脚注等由整篇文章共享的区块只允许一份。</summary>
+    public bool Multiple { get; init; } = true;
+
+    /// <summary>是否允许编辑器显示锁定与解锁控件；锁定是编辑提示，不是服务端权限。</summary>
+    public bool Lock { get; init; } = true;
+
+    /// <summary>是否允许编辑器重命名区块；关闭控件仍保留已有名称。</summary>
+    public bool Renaming { get; init; } = true;
+
+    /// <summary>是否提供可见性控件与按设备隐藏；关闭后仍遵守已有的完全省略设置。</summary>
+    public bool Visibility { get; init; } = true;
+
+    /// <summary>容器是否支持「应用于所有内部区块」，通过 templateLock 限制内部结构的编辑。</summary>
+    public bool TemplateLock { get; init; }
+
+    /// <summary>不提供外观能力（自定义 class 与区块锁定仍可用）。</summary>
     public static BlockSupports None { get; } = new();
 }
 
@@ -408,4 +571,8 @@ public sealed record BlockRender
 /// <param name="Attributes">预设属性（JSON 对象）。</param>
 /// <param name="Icon">图标；空用区块的。</param>
 /// <param name="Description">说明。</param>
-public sealed record BlockVariation(string Name, string Title, JsonElement Attributes, string? Icon = null, string? Description = null);
+public sealed record BlockVariation(string Name, string Title, JsonElement Attributes, string? Icon = null, string? Description = null)
+{
+    /// <summary>插入器仅展示变体列表，省略重复的区块自身入口。</summary>
+    public bool IsDefault { get; init; }
+}

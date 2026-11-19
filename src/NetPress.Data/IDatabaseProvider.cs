@@ -4,9 +4,20 @@ using NetPress.Plugins;
 
 namespace NetPress.Data;
 
-/// <summary>数据库提供者：PostgreSQL 与 SQLite 的差异都收敛在实现里，上层按 <see cref="Features"/> 选择做法。</summary>
+/// <summary>数据库提供者：数据库差异收敛在实现里，上层按 <see cref="Features"/> 选择做法。</summary>
 public interface IDatabaseProvider
 {
+    /// <summary>执行迁移及提供者所需的初始化；核心与插件上下文使用相同入口。</summary>
+    /// <param name="database">数据库上下文。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    Task MigrateAsync(DbContext database, CancellationToken cancellationToken = default) =>
+        database.Database.MigrateAsync(cancellationToken);
+
+    /// <summary>是否为数据库报告的唯一约束冲突；其他保存失败不能当作重复写入吞掉。</summary>
+    /// <param name="exception">保存异常。</param>
+    /// <returns>是否唯一约束冲突；未知提供者默认不恢复。</returns>
+    bool IsUniqueViolation(DbUpdateException exception) => false;
+
     /// <summary>提供者名，如 <c>postgresql</c>、<c>sqlite</c>。</summary>
     string Name { get; }
 

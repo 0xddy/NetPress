@@ -1,4 +1,4 @@
-/* 仪表盘、工具、登录与安装：index.php、站点健康（诊断）、任务队列、审计日志、wp_die、wp-login.php、install.php、样板页。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。
+/* 仪表盘、工具、登录与安装：index.php、站点健康、审计日志、wp_die、wp-login.php、install.php、样板页。页面专用版式（pg-*）；只属于这一组页面，别的页面不要依赖。
    取值来自本地 WordPress 7.1 参考站的实测与 wp-admin 的 CSS（只取数值，不抄代码）。 */
 
 /* ── 仪表盘（index.php）：四个 postbox 列（WordPress dashboard.css 的 #dashboard-widgets）。< 800 一列；800–1499 两列（49.5% / 50.5%，三、四列
@@ -24,6 +24,8 @@
 .pg-dash__sortables { position: relative; display: flow-root; min-height: 1px; margin: 0 8px 20px; }
 .pg-dash__sortables:not(:empty) { margin-bottom: 16px; }
 .pg-dash__box { margin-bottom: 20px; }
+.pg-dash__box .np-postbox__btn { width: 24px; height: 24px; }
+.pg-dash__box .np-postbox__btn:not([aria-disabled="true"], :hover, :focus) { color: var(--npa-text-2); }
 .np-js .pg-dash__handle { cursor: move; }
 /* 空列（.empty-container）：虚线框 250 高，中间一行「拖动模块至此」；窄于 800 时不画 */
 .pg-dash__sortables.is-empty { height: 250px; margin: 4px; outline: 2px dashed var(--npa-drop-outline); outline-offset: -2px; border-radius: var(--npa-r-lg); }
@@ -42,7 +44,7 @@
 @media (max-width: 799px) {
   .np-is-dragging-boxes .pg-dash__sortables { min-height: 100px; }
 }
-.pg-dash__inside { line-height: 1.4; }
+.pg-dash__inside { margin-bottom: 0; line-height: 1.4; }
 .pg-dash__inside--activity { margin: 0; padding: 0 12px; }
 .pg-dash__inside--flush { margin: 0; padding: 0; }
 .pg-dash__inside p { margin: 0; line-height: 1.5; }
@@ -51,6 +53,7 @@
 /* 站点健康状态：左 1 份圆环 + 总评，右 2 份说明 */
 .pg-dash__health { display: grid; grid-template-columns: 1fr 2fr; grid-auto-rows: minmax(64px, auto); column-gap: 16px; align-items: center; }
 .pg-dash__health-title { text-align: center; }
+.pg-dash__health-title .pg-health-ring { display: block; margin: 0 auto 4px; }
 .pg-dash__health-title .pg-health-label { margin-left: 0; }
 .pg-dash__health-details { padding-left: 16px; }
 .pg-dash__health-details p + p { margin-top: 13px; }
@@ -90,22 +93,24 @@
 .pg-dash__posts { margin: 8px -12px 0; padding: 0; list-style: none; }
 .pg-dash__posts li { display: grid; grid-template-columns: clamp(160px, calc(2vw + 140px), 200px) auto; column-gap: 10px; margin-bottom: 6px; padding: 4px 12px; color: var(--npa-text-3); }
 .pg-dash__posts li:nth-child(odd) { background: var(--npa-surface-subtle); }
-.pg-dash__posts a { text-decoration: none; }
+.pg-dash__posts a { text-decoration: underline; }
 .pg-dash__no-activity { padding: 12px 0; text-align: center; }
 .pg-dash__no-activity p { color: var(--npa-text-3); font-size: var(--npa-fs-xl); }
 /* 近期评论：50 头像 + 正文，待审的黄底红竖条；行操作悬停才出现 */
 .pg-dash__comments { margin: 0 -12px; padding: 0; list-style: none; }
 .pg-dash__comment { position: relative; min-height: 50px; margin: 0; padding: 12px; background: var(--npa-surface-subtle); box-shadow: inset 0 1px 0 var(--npa-border-subtle); }
-.pg-dash__comment:first-child { border-top: 1px solid var(--npa-border-subtle); }
 .pg-dash__comment.is-pending { background: var(--npa-warning-bg); }
 .pg-dash__comment.is-pending::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: var(--npa-bubble-alert); }
 .pg-dash__avatar.np-avatar { position: absolute; top: 12px; width: 50px; height: 50px; }
 .pg-dash__comment-wrap { padding-left: 63px; overflow-wrap: break-word; }
+.pg-dash__comment-meta { color: var(--npa-text-3); }
+.pg-dash__comment-meta a { text-decoration: underline; }
 .pg-dash__comment-meta cite { font-style: normal; }
-.pg-dash__comment-wrap blockquote { margin: 1em 0; }
-.pg-dash__comment-wrap .np-row-actions { margin: 4px 0 0; padding: 0; }
+.pg-dash__comment-wrap blockquote, .pg-dash__comment-wrap blockquote p { display: inline; margin: 0; padding: 0; }
+.pg-dash__comment-wrap .np-row-actions { margin: 3px 0 0; padding: 0; }
 .pg-dash__comment:hover .np-row-actions, .pg-dash__comment:focus-within .np-row-actions { visibility: visible; }
 .pg-dash__pending { margin-left: 5px; color: var(--npa-text-3); }
+.pg-dash__pending svg { width: 20px; height: 20px; margin-right: 2px; vertical-align: middle; position: relative; top: -1px; }
 /* 批准 / 驳回、「[待审]」随状态换（WordPress 的 .approved / .unapproved）；两个只会出现一个，所以「驳回」前面不画竖线 */
 .pg-dash__comment:not(.is-pending) .pg-dash__pending, .pg-dash__comment.is-pending .pg-dash__act-unapprove, .pg-dash__comment:not(.is-pending) .pg-dash__act-approve { display: none; }
 .pg-dash__comment .np-row-actions > .pg-dash__act-unapprove::before { content: none; }
@@ -137,7 +142,7 @@
 /* 快速草稿的提示（wp_admin_notice 进了表单顶上）：不带图标 */
 .pg-dash__quick-notice { margin: 0 0 12px; }
 .pg-dash__draft-title { overflow-wrap: break-word; }
-.pg-dash__draft-title a { margin-right: 5px; text-decoration: none; }
+.pg-dash__draft-title a { margin-right: 5px; text-decoration: underline; }
 .pg-dash__draft-title time { color: var(--npa-text-3); }
 .pg-dash__draft-content { overflow-wrap: break-word; }
 
@@ -413,39 +418,27 @@
   .pg-health-body { width: auto; margin: 0 22px; }
 }
 @media (max-width: 782px) {
+  /* 窄屏页头贴齐主区：左侧抵消 .np-content 内边距，右侧抵消 .np-main 外边距。 */
+  .pg-health-head {
+    margin-right: calc(-1 * var(--npa-sp-3));
+    margin-left: calc(-1 * var(--npa-page-px));
+  }
   .pg-health-body { margin: 0 12px; }
   .pg-health-acc__trigger { flex-direction: column; align-items: flex-start; }
   .pg-health-badge { margin-top: 1em; }
 }
-
-/* ── 任务队列（列表范式，同 edit.php） ── */
-.pg-jobs__col-id { width: 64px; }
-.pg-jobs__col-type { width: 24%; }
-.pg-jobs__type { font-family: var(--npa-font-mono); font-weight: var(--npa-fw-semibold); }
-.pg-jobs__col-plugin { width: 12%; }
-.pg-jobs__col-status { width: 72px; }
-.pg-jobs__col-time { width: 13%; }
-.pg-jobs__col-attempts { width: 56px; }
-.pg-jobs__status--failed, .pg-jobs__status--dead { color: var(--npa-danger-link); font-weight: var(--npa-fw-semibold); }
-.pg-jobs__status--running { color: var(--npa-info-fg); }
-.pg-jobs__err { display: block; max-width: 100%; }
-.pg-jobs__err--past { color: var(--npa-text-3); }
-.pg-jobs__overlay { position: fixed; inset: 0; z-index: var(--npa-z-drawer); }
-.pg-jobs__scrim { position: absolute; inset: 0; display: block; }
-.pg-jobs__drawer { position: absolute; }
-.pg-jobs__drawer-title { display: flex; align-items: center; gap: var(--npa-sp-2); }
-.pg-jobs__code { max-height: 260px; }
-.pg-jobs__dialog { position: fixed; inset: 0; z-index: var(--npa-z-dialog); background: var(--npa-scrim); display: flex; align-items: flex-start; justify-content: center; padding: var(--npa-sp-16) var(--npa-sp-6) var(--npa-sp-6); }
-.pg-jobs__dialog .np-dialog { position: static; margin: 0; }
-.pg-jobs__errors { margin-bottom: var(--npa-sp-4); }
 
 /* ── 审计日志（列表范式，同 edit.php） ── */
 .pg-audit__col-time { width: 72px; }
 .pg-audit__col-user { width: 150px; }
 .pg-audit__col-action { width: 72px; }
 .pg-audit__col-object { width: 26%; }
-.pg-audit__col-field { width: 110px; }
-.np-toolbar .pg-audit__date.np-input { width: 150px; flex: none; }
+.pg-audit__col-field { width: 27%; }
+.pg-audit__range { display: grid; grid-template-columns: minmax(0, 150px) auto minmax(0, 150px); align-items: center; gap: 6px; margin-inline-end: 6px; }
+/* 筛选工具条的紧凑内边距覆盖了增强日期框的图标留白。 */
+.pg-audit__range .np-input[data-np-date] { padding-inline: 32px 28px; }
+.pg-audit__range .np-input[type="date"] { position: relative; padding-inline-end: 32px; }
+.pg-audit__range .np-input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); margin: 0; cursor: pointer; }
 .pg-audit__sep { color: var(--npa-text-3); }
 .pg-audit__type { color: var(--npa-text-3); }
 .pg-audit__action--danger { color: var(--npa-danger-link); }
@@ -455,9 +448,15 @@
 /* 详情是原生 <details>：摘要那一行点开，里面是改动表、来源与原始 JSON */
 .pg-audit__details > summary { cursor: pointer; }
 .pg-audit__details[open] > summary { margin-bottom: var(--npa-sp-2); color: var(--npa-text); }
-.pg-audit__diff { border: 1px solid var(--npa-border); background: var(--npa-surface); overflow: hidden; }
+.pg-audit__diff { background: var(--npa-surface); }
+.pg-audit__table :is(td, summary, .pg-audit__src) { overflow-wrap: anywhere; }
 .pg-audit__src { display: flex; flex-wrap: wrap; gap: var(--npa-sp-1) var(--npa-sp-4); margin-top: var(--npa-sp-2); color: var(--npa-text-3); }
 .pg-audit__json { margin-top: var(--npa-sp-2); }
+@media (max-width: 782px) {
+  .pg-audit__range { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); margin-inline-end: 0; }
+  .pg-audit__range .np-input { min-height: var(--npa-h-md); }
+  .pg-audit__table tbody td.pg-audit__summary { padding: 4px 10px 10px; }
+}
 
 /* ── 没有权限 / 找不到（wp_die）：白框里一段 14 号说明 ── */
 .pg-die { max-width: 700px; padding: 1em 2em; background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }

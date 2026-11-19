@@ -1,0 +1,218 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d53083324cff55a5bfb73e1abcd9f504",
+      "name": "Right-aligned query loop",
+      "type": "core/query",
+      "attrs": {
+        "postType": "post",
+        "perPage": 10,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": true,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 10,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": true,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": "",
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-vertical-header-blog"
+        }
+      },
+      "children": [
+        {
+          "id": "e80c6080a7a82b2315097a546dbad030",
+          "type": "core/post-template",
+          "attrs": {},
+          "children": [
+            {
+              "id": "bc373621cb521174f273a6802c7a2859",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "d2be9cff1d44b268292798094756039b",
+                  "type": "core/post-title",
+                  "attrs": {
+                    "fontSize": "xx-large",
+                    "isLink": true,
+                    "linkTarget": "_self"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "817c6d3f8137e9d266c175b8ec770e54",
+                  "type": "core/post-date",
+                  "attrs": {
+                    "fontSize": "small",
+                    "isLink": true
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "6f39fb7aaaf7df2c2062014fcb9999e0",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|40"
+              },
+              "children": []
+            },
+            {
+              "id": "d6025f9893cba2b660a9cce12f958e0e",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "496caeddb6d40f9801066fc14eb44c72",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "70%"
+                  },
+                  "children": [
+                    {
+                      "id": "5b81f3fc76607fdfa41e63ae08b16e6b",
+                      "type": "core/post-excerpt",
+                      "attrs": {
+                        "moreText": "",
+                        "showMoreOnNewLine": false,
+                        "excerptLength": 55
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "471d81bf02913189aee2b55e5b5b3e77",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "e79017d49f6ff11554c2408da1331caf",
+              "type": "core/post-featured-image",
+              "attrs": {
+                "isLink": true,
+                "aspectRatio": "16/9"
+              },
+              "children": []
+            },
+            {
+              "id": "bacf10fbbe2313179dad3c76d8086e83",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|80"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "36f5613ff6751b1cb2d983d60513ae21",
+          "type": "core/query-pagination",
+          "attrs": {
+            "layout": {
+              "type": "flex",
+              "flexWrap": "wrap",
+              "justifyContent": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "b33e15ce5f9dc0d06e0e2f5adb7aef9e",
+              "type": "core/query-pagination-previous",
+              "attrs": {},
+              "children": []
+            },
+            {
+              "id": "9ac9a3a692e556e0bc61620f8ddb1e40",
+              "type": "core/query-pagination-numbers",
+              "attrs": {},
+              "children": []
+            },
+            {
+              "id": "1a270ebc75171ecf25c847783c4f97ed",
+              "type": "core/query-pagination-next",
+              "attrs": {},
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "b95784decb905df6d8ec64f636d9c00a",
+          "type": "core/query-no-results",
+          "attrs": {},
+          "children": [
+            {
+              "id": "a5f516bd3d3ca48e7ebb2b1414c04744",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Sorry, but nothing was found. Please try a search with different keywords."
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/template-query-loop-vertical-header-blog",
+  "title": "Right-aligned query loop",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/template-query-loop-vertical-header-blog.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

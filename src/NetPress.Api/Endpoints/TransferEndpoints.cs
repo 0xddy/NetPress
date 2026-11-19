@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Audit;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Sites;
 using NetPress.Transfer;
 using NetPress.Users;
@@ -45,7 +45,7 @@ public static class TransferEndpoints
             .WithPackageUploadLimit();
     }
 
-    private static async Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, ISiteInfo site, TimeProvider time, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ExportAsync(HttpContext http, [FromServices] IWxrExporter? exporter, ISiteInfo site, TimeProvider time, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (exporter is null)
         {
@@ -72,7 +72,7 @@ public static class TransferEndpoints
         };
         if (options.Status is { } status && !ContentStatus.All.Contains(status, StringComparer.Ordinal))
         {
-            return Problems.BadRequest(translator, translator["状态「{0}」未知", status]);
+            return Problems.BadRequest("Transfer.UnknownStatus", status);
         }
 
         // 先导进内存再发：导出中途出错（类型未注册）要能回 4xx，而不是半截 XML
@@ -85,7 +85,7 @@ public static class TransferEndpoints
         catch (ContentException ex)
         {
             await buffer.DisposeAsync();
-            return Problems.BadRequest(translator, ex.Message);
+            return Problems.BadRequestDetail(ex.Message);
         }
 
         buffer.Position = 0;
@@ -94,7 +94,7 @@ public static class TransferEndpoints
             Action = AuditActions.Export,
             ObjectType = AuditObjectTypes.Site,
             ObjectTitle = site.Current.Name,
-            Summary = translator["导出 WXR：{0} 条内容（范围 {1}）", count, content],
+            Summary = translator["Transfer.ExportedWXRContentItemsScope", count, content],
             Details = PackageAudit.Details(("content", content), ("count", count.ToString(CultureInfo.InvariantCulture))),
         });
 
@@ -104,7 +104,7 @@ public static class TransferEndpoints
         return Results.File(buffer, "application/xml; charset=utf-8", fileName);
     }
 
-    private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> InspectAsync(IFormFile file, [FromServices] IWxrImporter? importer, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
@@ -120,11 +120,11 @@ public static class TransferEndpoints
         }
         catch (WxrFormatException ex)
         {
-            return Problems.Rejected(translator, [ex.Message]);
+            return Problems.Rejected([ex.Message]);
         }
     }
 
-    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ImportAsync(HttpContext http, IFormFile file, [FromForm] bool? fetchAttachments, [FromForm] string? authors, [FromServices] IWxrImporter? importer, ISiteInfo site, ICurrentUser currentUser, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (importer is null)
@@ -142,7 +142,7 @@ public static class TransferEndpoints
             }
             catch (JsonException ex)
             {
-                return Problems.BadRequest(translator, translator["authors 不是合法的 JSON：{0}", ex.Message]);
+                return Problems.BadRequest("Transfer.AuthorsIsNotValidJSON", ex.Message);
             }
 
             foreach (var (login, assignment) in parsed ?? [])
@@ -155,11 +155,20 @@ public static class TransferEndpoints
         try
         {
             await using var stream = file.OpenReadStream();
-            report = await importer.ImportAsync(stream, new WxrImportOptions { Authors = assignments, FetchAttachments = fetchAttachments ?? false, FallbackAuthorId = currentUser.Id }, cancellationToken);
+            var allowUnfiltered = await checker.HasAsync(http.User, Capabilities.HtmlUnfiltered, cancellationToken);
+            var options = new WxrImportOptions
+            {
+                Authors = assignments,
+                FetchAttachments = fetchAttachments ?? false,
+                FallbackAuthorId = currentUser.Id,
+                AllowCustomCss = allowUnfiltered,
+                AllowUnfilteredHtml = allowUnfiltered,
+            };
+            report = await importer.ImportAsync(stream, options, cancellationToken);
         }
         catch (WxrFormatException ex)
         {
-            return Problems.Rejected(translator, [ex.Message]);
+            return Problems.Rejected([ex.Message]);
         }
 
         await PackageAudit.WriteAsync(http, new AuditEntryDraft
@@ -167,14 +176,14 @@ public static class TransferEndpoints
             Action = AuditActions.Import,
             ObjectType = AuditObjectTypes.Site,
             ObjectTitle = site.Current.Name,
-            Summary = translator["导入 WXR：内容 {0}、媒体 {1}、评论 {2}、术语 {3}、用户 {4}，跳过 {5}，问题 {6} 条", report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems.Count],
+            Summary = translator["Transfer.ImportedWXRContentMediaCommentsTermsUsersSkippedIssues", report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems.Count],
             Details = PackageAudit.Details(("file", file.FileName), ("fetchAttachments", fetchAttachments == true ? "true" : null)),
         });
         return Results.Ok(new WxrImportResponse(report.Contents, report.Media, report.Comments, report.Terms, report.Users, report.Skipped, report.Problems));
     }
 
     /// <summary>宿主没接导入导出子系统（<c>AddNetPressTransfer</c>）时的回应。</summary>
-    private static IResult NotInstalled(ITranslator translator) => Problems.NotFound(translator, translator["站点没有装导入导出子系统"]);
+    private static IResult NotInstalled(IStringLocalizer translator) => Problems.NotFound("Transfer.TheImportExportSubsystemIsNotInstalledOnThisSite");
 
     /// <summary>概览 → 响应。</summary>
     /// <param name="inspection">概览。</param>

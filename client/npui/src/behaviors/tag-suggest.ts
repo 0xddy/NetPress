@@ -5,6 +5,8 @@
 //   回车选中时如果框在「标签」框里（[data-np-tags] 的 [data-np-tags-input]），顺手点「添加」；Tab 选中时播报「已选取标签项目。」并留在框里。
 // - Esc 收起列表；失焦收起；重新聚焦时最后一段不空就再问一次。
 
+import { __, _x, sprintf } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { make } from "./util";
 
@@ -42,20 +44,25 @@ export function init(): void {
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 function fieldOf(target: EventTarget | null): Field | null {
-  return (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.dataset["npTagSuggest"] !== undefined ? target : null;
+  return (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+    target.dataset["npTagSuggest"] !== undefined
+    ? target
+    : null;
 }
 
 /** 按 , ， 、 分开的最后一段。 */
 export function lastPiece(value: string): string {
-  const parts = value.split(/[,，、]/);
+  const parts = value.split(/[,，、]/); // i18n: ignore 兼容中英文标签分隔符的解析规则
   return (parts[parts.length - 1] ?? "").trim();
 }
 
-/** 把最后一段换成选中的名字，后面补「、 」。 */
+/** 把最后一段换成选中的名字，后面补当前语言的标签分隔符与空格。 */
 export function replaceLast(value: string, name: string): string {
-  const match = /^(.*[,，、])?\s*[^,，、]*$/s.exec(value);
+  const match = /^(.*[,，、])?\s*[^,，、]*$/s.exec(value); // i18n: ignore 兼容中英文标签分隔符的解析规则
   const head = match?.[1] ?? "";
-  return `${head}${head.length > 0 ? " " : ""}${name}、 `;
+  // translators: 标签补全后追加的分隔符，英文使用半角逗号。
+  const separator = _x("标签分隔符", "Tagsuggest.Label");
+  return `${head}${head.length > 0 ? " " : ""}${name}${separator} `;
 }
 
 function stateOf(field: Field): State {
@@ -79,7 +86,15 @@ function stateOf(field: Field): State {
       }
     });
     document.body.append(menu);
-    state = { menu, items: [], active: -1, timer: undefined, last: null, cache: [], controller: null };
+    state = {
+      menu,
+      items: [],
+      active: -1,
+      timer: undefined,
+      last: null,
+      cache: [],
+      controller: null,
+    };
     states.set(field, state);
     field.setAttribute("role", "combobox");
     field.setAttribute("aria-autocomplete", "list");
@@ -142,13 +157,18 @@ async function search(field: Field): Promise<void> {
   state.controller = controller;
   const taxonomy = field.dataset["npTagSuggest"] ?? "";
   try {
-    const response = await fetch(`${SEARCH_URL}?taxonomy=${encodeURIComponent(taxonomy)}&q=${encodeURIComponent(term)}`, {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
+    const response = await fetch(
+      `${SEARCH_URL}?taxonomy=${encodeURIComponent(taxonomy)}&q=${encodeURIComponent(term)}`,
+      {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      },
+    );
     const names = response.ok ? ((await response.json()) as unknown) : [];
-    state.cache = Array.isArray(names) ? names.filter((n): n is string => typeof n === "string") : [];
+    state.cache = Array.isArray(names)
+      ? names.filter((n): n is string => typeof n === "string")
+      : [];
     state.last = field.value;
     if (document.activeElement === field) {
       show(field, state.cache);
@@ -164,7 +184,7 @@ function show(field: Field, names: string[]): void {
   state.active = -1;
   if (names.length === 0) {
     close(field);
-    speak("未找到结果。");
+    speak(__("CommandPalette.NoResultsFound"));
     return;
   }
 
@@ -184,7 +204,7 @@ function show(field: Field, names: string[]): void {
   state.menu.style.minWidth = `${Math.round(rect.width)}px`;
   state.menu.hidden = false;
   field.setAttribute("aria-expanded", "true");
-  speak(`找到 ${names.length} 结果。使用上下箭头键导航。`);
+  speak(sprintf(__("Tagsuggest.ResultsFoundUseTheUpAndDownArrowKeysTo"), names.length));
 }
 
 function close(field: Field): void {
@@ -229,11 +249,14 @@ function choose(field: Field, index: number, how: "enter" | "tab" | "click"): vo
   field.dispatchEvent(new Event("input", { bubbles: true }));
   window.clearTimeout(state.timer);
   if (how === "tab") {
-    speak("已选取标签项目。", "assertive");
+    speak(__("Tagsuggest.TagSelected"), "assertive");
   }
 
   if (how === "enter" && field.hasAttribute("data-np-tags-input")) {
-    field.closest("[data-np-tags]")?.querySelector<HTMLButtonElement>("[data-np-tags-add]")?.click();
+    field
+      .closest("[data-np-tags]")
+      ?.querySelector<HTMLButtonElement>("[data-np-tags-add]")
+      ?.click();
   }
 
   field.focus();
@@ -251,7 +274,11 @@ function onKeyDown(event: KeyboardEvent): void {
     case "ArrowDown":
     case "ArrowUp":
       if (!open) {
-        if (state !== undefined && state.items.length > 0 && lastPiece(field.value).length >= MIN_CHARS) {
+        if (
+          state !== undefined &&
+          state.items.length > 0 &&
+          lastPiece(field.value).length >= MIN_CHARS
+        ) {
           event.preventDefault();
           show(field, state.items);
         }
@@ -263,7 +290,8 @@ function onKeyDown(event: KeyboardEvent): void {
       {
         const count = state.items.length;
         const step = event.key === "ArrowDown" ? 1 : -1;
-        const next = state.active < 0 ? (step > 0 ? 0 : count - 1) : (state.active + step + count) % count;
+        const next =
+          state.active < 0 ? (step > 0 ? 0 : count - 1) : (state.active + step + count) % count;
         focusItem(field, next);
       }
 

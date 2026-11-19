@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,7 +66,7 @@ public sealed class CommentStoreTests
             draft = (await contents.SaveAsync(new ContentDraft("post") { Title = "草" }, Ct)).Content!;
         }
 
-        // 匿名访客（设一个没有身份的 HTTP 上下文）：待审核；访客要有名字与邮箱；页面不开放评论；草稿不能评论
+        // 匿名访客（设一个没有身份的 HTTP 上下文）：待审核；访客要有名字与邮箱；页面默认关闭评论；草稿不能评论
         var accessor = site.HostServices.GetRequiredService<IHttpContextAccessor>();
         accessor.HttpContext = new DefaultHttpContext();
         long guestId;
@@ -74,7 +77,7 @@ public sealed class CommentStoreTests
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
             var invalid = await comments.SaveAsync(new CommentDraft(post.Id) { Body = " " }, Ct);
             Assert.Equal(["访客评论必须填名字", "访客评论必须填邮箱", "评论不能为空"], invalid.Messages);
-            Assert.Equal(["内容类型 page 不开放评论"], (await comments.SaveAsync(new CommentDraft(page.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
+            Assert.Equal(["这条内容已关闭评论"], (await comments.SaveAsync(new CommentDraft(page.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
             Assert.Equal(["内容未发布，不能评论"], (await comments.SaveAsync(new CommentDraft(draft.Id) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct)).Messages);
             Assert.Equal(["邮箱不合法"], (await comments.SaveAsync(new CommentDraft(post.Id) { AuthorName = "甲", AuthorEmail = "nope", Body = "x" }, Ct)).Messages);
             await Assert.ThrowsAsync<ContentNotFoundException>(() => comments.SaveAsync(new CommentDraft(9999) { AuthorName = "甲", AuthorEmail = "a@example.com", Body = "x" }, Ct));
@@ -83,8 +86,8 @@ public sealed class CommentStoreTests
             Assert.Equal(CommentStatus.Pending, guest.Status);
             Assert.Equal("甲", guest.AuthorName);
             Assert.Equal("好文<b>赞</b>", guest.Body);
-            Assert.Equal(64, guest.IpHash!.Length);
-            Assert.DoesNotContain("203", guest.IpHash, StringComparison.Ordinal);
+            // 十六进制摘要可能随机包含 IP 的数字片段，只校验完整摘要格式。
+            Assert.Matches("^[0-9a-f]{64}$", guest.IpHash!);
             // 同 WordPress 的 comment_author_IP：原文也存下（后台列表显示、按 IP 搜）
             Assert.Equal("203.0.113.9", guest.AuthorIp);
             Assert.Equal(guest.Id, Assert.Single((await comments.QueryAsync(new CommentQuery { Search = "203.0.113.9" }, Ct)).Items).Id);
@@ -144,7 +147,18 @@ public sealed class CommentStoreTests
             Assert.Equal(1, edited.Version);
             await Assert.ThrowsAsync<ContentConflictException>(() => comments.SaveAsync(approved.ToDraft() with { Body = "过时" }, Ct));
 
-            // 删除父评论：回复一并删除
+            // 后台删除正常评论只移入回收站。另一位作者恢复后，旧作用域不能按过时的回收站状态硬删。
+            Assert.Equal(CommentStatus.Approved, (await comments.TrashOrDeleteAsync(approved.Id, Ct))!.Status);
+            Assert.Equal(CommentStatus.Trashed, (await comments.GetAsync(approved.Id, Ct))!.Status);
+            await using (var moderatorScope = site.CreateScope())
+            {
+                await moderatorScope.ServiceProvider.GetRequiredService<ICommentStore>().SetStatusAsync(approved.Id, CommentStatus.Approved, Ct);
+            }
+            await Assert.ThrowsAsync<ContentConflictException>(() => comments.TrashOrDeleteAsync(approved.Id, Ct));
+            Assert.Equal(CommentStatus.Approved, (await comments.GetAsync(approved.Id, Ct))!.Status);
+            Assert.NotNull(await comments.GetAsync(reply.Id, Ct));
+
+            // 显式永久删除父评论：回复一并删除
             factory.Recorder.Clear();
             Assert.True(await comments.DeleteAsync(approved.Id, Ct));
             Assert.False(await comments.DeleteAsync(approved.Id, Ct));
@@ -491,8 +505,22 @@ public sealed class MediaSnifferTests
         // —— 步骤：认不出的文本与默认禁止的 SVG ——
         Assert.Null(MediaSniffer.Detect(Encoding.UTF8.GetBytes("hello, world")));
         Assert.Null(MediaSniffer.Detect([]));
+        Assert.Equal(("text/vtt", "vtt"), MediaSniffer.Detect("WEBVTT\n\n"u8));
+        Assert.Equal(("text/vtt", "vtt"), MediaSniffer.Detect("\uFEFFWEBVTT\r\n"u8));
+        Assert.Null(MediaSniffer.Detect("WEBVTTX"u8));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
         Assert.Equal(("image/svg+xml", "svg"), MediaSniffer.Detect(Encoding.UTF8.GetBytes("  <svg/>")));
+
+        // 真实 WebM 的 EBML 头。DocType 之外出现 webm，或长度被截断，都不能按视频放行。
+        var webm = Convert.FromHexString("1A45DFA39F4286810142F7810142F2810442F381084282847765626D4287810242858102");
+        Assert.Equal(("video/webm", "webm"), MediaSniffer.Detect(webm));
+        Assert.Null(MediaSniffer.Detect(webm.AsSpan(0, 24)));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38B4282886D6174726F736B61")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA386EC847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38A428201FFFFFFFFFFFFFF")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA3004282847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA38E4282847765626D4282847765626D")));
+        Assert.Null(MediaSniffer.Detect(Convert.FromHexString("1A45DFA3894282847765626DECFF")));
 
         // —— 步骤：从图片头读宽高 ——
         Assert.Equal((1, 1), MediaSniffer.ReadDimensions(Convert.FromBase64String(OnePixelPng), "image/png"));
@@ -530,6 +558,13 @@ public sealed class MediaLibraryTests
 
         await using var scope = site.CreateScope();
         var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+        var extension = JsonSerializer.SerializeToElement("插件数据");
+        var previous = new ContentDraft(MediaContentType.Name) { Version = 7, Fields = new Dictionary<string, JsonElement> { ["plugin_key"] = extension } };
+        var described = MediaContentType.WithDescription(previous, "描述");
+        var cleared = MediaContentType.WithDescription(described, "");
+        Assert.Equal(7, cleared.Version);
+        Assert.Equal("插件数据", Assert.Single(cleared.Fields).Value.GetString());
+        Assert.Same(described, MediaContentType.WithDescription(described, "描述"));
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
         var png = Convert.FromBase64String(MediaSnifferTests.OnePixelPng);
 
@@ -553,7 +588,7 @@ public sealed class MediaLibraryTests
         Assert.Equal("2026/01/cover-photo-2.png", second.Path);
         Assert.Equal("cover photo", second.Title);
 
-        Assert.Equal(["无法识别的文件类型"], (await library.UploadAsync(new MediaUpload { FileName = "notes.txt", Content = new MemoryStream(Encoding.UTF8.GetBytes("hello")) }, Ct)).Messages);
+        Assert.Equal(["无法识别的文件类型"], (await library.UploadAsync(new MediaUpload { FileName = "notes.unsupported", Content = new MemoryStream(Encoding.UTF8.GetBytes("hello")) }, Ct)).Messages);
         Assert.Equal(["文件是空的"], (await library.UploadAsync(new MediaUpload { FileName = "empty.png", Content = new MemoryStream() }, Ct)).Messages);
         Assert.Equal(["默认不允许上传 SVG（Media:AllowSvg）"], (await library.UploadAsync(new MediaUpload { FileName = "logo.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")) }, Ct)).Messages);
         Assert.Equal(["文件名被拦"], (await library.UploadAsync(new MediaUpload { FileName = "blocked.png", Content = new MemoryStream(png) }, Ct)).Messages);
@@ -587,5 +622,64 @@ public sealed class MediaLibraryTests
         Assert.Null((await contents.GetAsync(post.Id, Ct))!.FeaturedMediaId);
         Assert.Contains("media-deleted:2026/01/cover-photo.png", factory.Recorder.Events);
         Assert.DoesNotContain("<img", (await site.SendAsync("/with-image", Ct)).Body, StringComparison.Ordinal);
+
+        // 同站显式开启 SVG：常用图形、渐变、样式和本地引用仍可用，落盘内容与元数据只代表清洗后的字节。
+        site.Shell.Services.GetRequiredService<MediaOptions>().AllowSvg = true;
+        const string unsafeSvg = """
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 60" width="100" height="60" onload="alert('svg-load')">
+              <title>静态图形</title><desc>保留说明</desc>
+              <style>.safe{fill:url(#paint);stroke:#123456}.external{fill:url(https://svg.invalid/paint);stroke:red}</style>
+              <defs><linearGradient id="paint"><stop offset="0%" stop-color="#123456"/><stop offset="100%" style="stop-color:rgb(20,40,60);stop-opacity:0.7"/></linearGradient><symbol id="shape"><circle cx="5" cy="5" r="4"/></symbol></defs>
+              <g class="safe" transform="translate(2,3)"><rect width="30" height="20" fill="url(#paint)" style="opacity:0.8;filter:url(https://svg.invalid/filter)"/><path d="M 0 0 L 20 20" stroke="#abcdef"/><text x="3" y="40">图形文字</text></g>
+              <use xlink:href="#shape" x="40"/><use href="https://svg.invalid/remote.svg#shape"/>
+              <a href="javascript:alert('svg-link')"><text>链接文字</text></a><image href="https://svg.invalid/pixel.png"/>
+              <script>alert('svg-script')</script><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">危险HTML</div></foreignObject>
+              <animate attributeName="href" values="javascript:alert(1)"/><rect width="2" height="2" onclick="alert('svg-click')"/>
+            </svg>
+            """;
+        var vector = (await library.UploadAsync(new MediaUpload { FileName = "static.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes(unsafeSvg)) }, Ct)).Item;
+        Assert.NotNull(vector);
+        Assert.Equal("image/svg+xml", vector.MimeType);
+        var safeBytes = await File.ReadAllBytesAsync(Path.Combine(factory.Uploads, vector.Path.Replace('/', Path.DirectorySeparatorChar)), Ct);
+        var safeSvg = Encoding.UTF8.GetString(safeBytes);
+        var document = XDocument.Parse(safeSvg);
+        XNamespace svg = "http://www.w3.org/2000/svg";
+        Assert.Equal(svg + "svg", document.Root!.Name);
+        Assert.Equal("0 0 100 60", document.Root.Attribute("viewBox")!.Value);
+        Assert.Equal("静态图形", document.Root.Element(svg + "title")!.Value);
+        Assert.Single(document.Descendants(svg + "linearGradient"));
+        Assert.Equal(2, document.Descendants(svg + "stop").Count());
+        Assert.Contains(document.Descendants(svg + "rect"), element => element.Attribute("fill")?.Value == "url(#paint)" && element.Attribute("style")?.Value == "opacity:0.8;");
+        Assert.Contains(".safe{fill:url(#paint);stroke:#123456;}", document.Root.Element(svg + "style")!.Value, StringComparison.Ordinal);
+        Assert.Contains(document.Descendants(svg + "use"), element => element.Attribute("href")?.Value == "#shape");
+        Assert.Single(document.Descendants(svg + "path"));
+        Assert.Contains("图形文字", document.Root.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName is "script" or "foreignObject" or "animate");
+        Assert.DoesNotContain(document.Root.DescendantsAndSelf().Attributes(), attribute => attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+        Assert.All(document.Descendants().Attributes("href"), attribute => Assert.StartsWith("#", attribute.Value, StringComparison.Ordinal));
+        Assert.DoesNotContain("svg.invalid", safeSvg, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", safeSvg, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("危险HTML", safeSvg, StringComparison.Ordinal);
+        Assert.Equal(safeBytes.LongLength, vector.Size);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(safeBytes)), vector.Sha256);
+        Assert.NotEqual(unsafeSvg, safeSvg);
+        Assert.Equal(vector, await library.GetAsync(vector.Id, Ct));
+
+        // 畸形 XML、DTD 和外部实体均拒绝，不创建原件或媒体记录。
+        var beforeInvalid = (await library.QueryAsync(new MediaQuery(), Ct)).Total;
+        string[] invalidSvgs =
+        [
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></svg>",
+            "<!DOCTYPE svg [<!ENTITY local 'not-allowed'>]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&local;</text></svg>",
+            "<!DOCTYPE svg [<!ENTITY remote SYSTEM 'https://svg.invalid/entity'>]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&remote;</text></svg>",
+        ];
+        for (var index = 0; index < invalidSvgs.Length; index++)
+        {
+            var rejected = await library.UploadAsync(new MediaUpload { FileName = $"invalid-{index}.svg", Content = new MemoryStream(Encoding.UTF8.GetBytes(invalidSvgs[index])) }, Ct);
+            Assert.Null(rejected.Item);
+            Assert.NotEmpty(rejected.Messages);
+            Assert.False(File.Exists(Path.Combine(factory.Uploads, "2026", "01", $"invalid-{index}.svg")));
+        }
+        Assert.Equal(beforeInvalid, (await library.QueryAsync(new MediaQuery(), Ct)).Total);
     }
 }

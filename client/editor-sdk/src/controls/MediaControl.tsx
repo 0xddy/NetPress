@@ -3,10 +3,11 @@
  * 选择走后台的 window.npui.pickMedia（规范 P11）；编辑器单独跑（没有 npui）时退化成一个媒体 ID 输入框。
  */
 import { useState } from "preact/hooks";
-import { mediaPicker } from "../host";
-import { Icon } from "../ui/icon";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { MediaControlProps, MediaValue } from "./types";
+import { mediaPicker } from "../host.js";
+import { __, sprintf } from "../i18n.js";
+import { Icon } from "../ui/icon.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { MediaControlProps, MediaValue } from "./types.js";
 
 /** 媒体控件。 */
 export function MediaControl(props: MediaControlProps) {
@@ -26,7 +27,7 @@ export function MediaControl(props: MediaControlProps) {
           min={1}
           value={props.value === null ? "" : String(props.value)}
           disabled={off}
-          aria-label={`${props.label}（媒体 ID）`}
+          aria-label={sprintf(__("MediaControl.MediaID"), props.label)}
           aria-describedby={describedBy(props.id, props.help)}
           onInput={(event) => {
             const text = event.currentTarget.value.trim();
@@ -98,10 +99,10 @@ export function MediaControl(props: MediaControlProps) {
           class="np-btn np-btn--sm"
           disabled={off}
           onClick={() => {
-            open().catch(() => setError("选择器打不开"));
+            open().catch(() => setError(__("MediaControl.CouldNotOpenThePicker")));
           }}
         >
-          {props.value === null ? "选择" : "更换"}
+          {props.value === null ? __("MediaControl.Select") : __("MediaControl.Replace")}
         </button>
         {props.value !== null && (
           <button
@@ -110,7 +111,7 @@ export function MediaControl(props: MediaControlProps) {
             disabled={off}
             onClick={() => props.onChange(null)}
           >
-            移除
+            {__("MediaControl.Remove")}
           </button>
         )}
       </div>
@@ -120,7 +121,7 @@ export function MediaControl(props: MediaControlProps) {
 
 /** 一行里显示的名字。 */
 function name(value: number | null, media: MediaValue | undefined): string {
-  if (value === null) return "没有选";
+  if (value === null) return __("MediaControl.NoneSelected");
   if (media?.name !== undefined && media.name.length > 0) return media.name;
-  return `媒体 #${value}`;
+  return sprintf(__("MediaControl.Media"), value);
 }

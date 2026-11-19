@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents.Fields;
 using NetPress.Localization;
@@ -88,6 +89,8 @@ public sealed record ThemeSettingsModel
     /// <summary>已存的设置。</summary>
     public ThemeSettings Stored { get; init; } = ThemeSettings.Empty;
 
+    internal ThemeStyleTimeline? Timeline { get; init; }
+
     /// <summary>选项声明（含父主题的）。</summary>
     public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; init; } = [];
 
@@ -150,14 +153,14 @@ public sealed record ThemeSettingsOutcome(IReadOnlyList<string> Errors, IReadOnl
 /// 风格变体 / 全局样式 / 区域各自读写自己的存储。选项值的形状以 <see cref="IThemeSettingsStore"/> 为准，
 /// 和字段编辑器形状不一致的两种（<c>content</c> 存 ID、<c>list</c> 存数组）在这里来回转换。请求作用域。
 /// </summary>
-public sealed class ThemeSettingsService(
+public sealed partial class ThemeSettingsService(
     IThemeCatalog themes,
     IThemeSettingsStore settings,
     IRegionStore regions,
     IMenuStore menus,
     IAdminFieldEditorRegistry editors,
     IServiceProvider services,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>设计令牌输入的控件名前缀。</summary>
     public const string TokenPrefix = "token.";
@@ -176,18 +179,18 @@ public sealed class ThemeSettingsService(
 
     private static readonly Dictionary<string, string> BlockLabels = new(StringComparer.Ordinal)
     {
-        ["core/paragraph"] = I18n.Mark("段落"),
-        ["core/heading"] = I18n.Mark("标题"),
-        ["core/image"] = I18n.Mark("图片"),
-        ["core/list"] = I18n.Mark("列表"),
-        ["core/list-item"] = I18n.Mark("列表项"),
-        ["core/quote"] = I18n.Mark("引用"),
-        ["core/code"] = I18n.Mark("代码"),
+        ["core/paragraph"] = I18n.Mark("Commands.Paragraph"),
+        ["core/heading"] = I18n.Mark("Decorations.Title"),
+        ["core/image"] = I18n.Mark("Image.Image"),
+        ["core/list"] = I18n.Mark("Common.List"),
+        ["core/list-item"] = I18n.Mark("Main.ListItem"),
+        ["core/quote"] = I18n.Mark("Common.Quote"),
+        ["core/code"] = I18n.Mark("Decorations.Code"),
         ["core/html"] = "HTML",
-        ["core/separator"] = I18n.Mark("分隔线"),
-        ["core/group"] = I18n.Mark("分组"),
-        ["core/columns"] = I18n.Mark("分栏"),
-        ["core/column"] = I18n.Mark("栏"),
+        ["core/separator"] = I18n.Mark("ThemeSettings.Separator"),
+        ["core/group"] = I18n.Mark("ThemeSettings.Group"),
+        ["core/columns"] = I18n.Mark("ThemeSettings.Columns"),
+        ["core/column"] = I18n.Mark("ThemeOptions.Column"),
     };
 
     /// <summary>读一页。</summary>
@@ -197,7 +200,13 @@ public sealed class ThemeSettingsService(
     /// <param name="activeTheme">当前启用的主题 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>数据；主题不存在为 <see langword="null"/>。</returns>
-    public async Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, CancellationToken cancellationToken = default)
+    public Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, CancellationToken cancellationToken = default) =>
+        LoadAsync(themeId, tab, resetting, activeTheme, true, cancellationToken);
+
+    internal Task<ThemeSettingsModel?> LoadPreviewAsync(string themeId, CancellationToken cancellationToken) =>
+        LoadAsync(themeId, null, false, themeId, false, cancellationToken);
+
+    private async Task<ThemeSettingsModel?> LoadAsync(string themeId, string? tab, bool resetting, string? activeTheme, bool includeRegions, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         if (themes.Find(themeId) is not { } manifest)
@@ -206,7 +215,10 @@ public sealed class ThemeSettingsService(
         }
 
         var declarations = settings.Declarations(themeId);
-        var stored = await settings.GetAsync(themeId, cancellationToken);
+        var timeline = includeRegions && activeTheme == themeId && themeId == "twentytwentyfive" &&
+            services.GetService(typeof(IThemeStyleHistory)) is IThemeStyleHistory history
+            ? await history.ListAsync(themeId, cancellationToken) : null;
+        var stored = timeline?.Settings ?? await settings.GetAsync(themeId, cancellationToken);
         var menuList = await menus.AllAsync(cancellationToken);
         var fields = declarations.ToDictionary(static d => d.Name, d => ToField(d, menuList, translator), StringComparer.Ordinal);
         return new ThemeSettingsModel
@@ -216,6 +228,7 @@ public sealed class ThemeSettingsService(
             Active = string.Equals(manifest.Id, activeTheme, StringComparison.Ordinal),
             Tab = ThemeSettingsTabs.Normalize(tab),
             Stored = stored,
+            Timeline = timeline,
             Declarations = declarations,
             Groups = Group(declarations, fields, translator),
             Values = Effective(declarations, stored.Options),
@@ -224,7 +237,7 @@ public sealed class ThemeSettingsService(
             Variations = Choices(themeId),
             Tokens = Tokens(themeId, stored.Styles),
             Css = Css(stored.Styles),
-            Regions = await RegionRowsAsync(themeId, cancellationToken),
+            Regions = includeRegions ? await RegionRowsAsync(themeId, cancellationToken) : [],
             Resetting = resetting,
         };
     }
@@ -299,7 +312,26 @@ public sealed class ThemeSettingsService(
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(values);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var declarations = settings.Declarations(themeId);
+        var result = await settings.SaveAsync(themeId, current with { Options = Options(settings.Declarations(themeId), values) }, cancellationToken);
+        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, settings.Declarations(themeId))) : ThemeSettingsOutcome.Ok;
+    }
+
+    internal async Task<ThemeSettingsOutcome> SaveDesignAsync(ThemeSettingsModel model, IFormCollection form, AdminFieldFormResult read, CancellationToken cancellationToken)
+    {
+        var draft = await DesignDraftAsync(model, form, read, previewing: false, cancellationToken);
+        if (draft is null)
+            return ThemeSettingsOutcome.Failed([translator["ThemeDesign.InvalidDraft"].Value]);
+        var result = services.GetService(typeof(IThemeStyleHistory)) is IThemeStyleHistory history
+            ? int.TryParse(form[DesignVersionField], NumberStyles.Integer, CultureInfo.InvariantCulture, out var version)
+                ? await history.SaveAsync(model.Theme.Id, draft, version, cancellationToken) : null
+            : await settings.SaveAsync(model.Theme.Id, draft, cancellationToken);
+        if (result is null)
+            return ThemeSettingsOutcome.Failed([translator["ThemeDesign.StaleDraft"].Value]);
+        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, model.Declarations)) : ThemeSettingsOutcome.Ok;
+    }
+
+    private static JsonElement Options(IReadOnlyList<ThemeOptionDeclaration> declarations, IReadOnlyDictionary<string, JsonElement> values)
+    {
         var options = new JsonObject();
         foreach (var (name, value) in values)
         {
@@ -313,8 +345,7 @@ public sealed class ThemeSettingsService(
         }
 
         using var document = JsonDocument.Parse(options.ToJsonString());
-        var result = await settings.SaveAsync(themeId, current with { Options = document.RootElement.Clone() }, cancellationToken);
-        return result.Vetoed ? new ThemeSettingsOutcome(result.Messages, Blame(result.Messages, settings.Declarations(themeId))) : ThemeSettingsOutcome.Ok;
+        return document.RootElement.Clone();
     }
 
     /// <summary>只换风格变体。</summary>
@@ -326,7 +357,11 @@ public sealed class ThemeSettingsService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var result = await settings.SaveAsync(themeId, current with { Variation = string.IsNullOrWhiteSpace(variation) ? null : variation }, cancellationToken);
+        var result = await settings.SaveAsync(themeId, current with
+        {
+            Variation = string.IsNullOrWhiteSpace(variation) ? null : variation,
+            Styles = ClearPresetSelection(current.Styles),
+        }, cancellationToken);
         return result.Vetoed ? ThemeSettingsOutcome.Failed(result.Messages) : ThemeSettingsOutcome.Ok;
     }
 
@@ -342,7 +377,7 @@ public sealed class ThemeSettingsService(
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(form);
         var current = await settings.GetAsync(themeId, cancellationToken);
-        var result = await settings.SaveAsync(themeId, current with { Styles = ParseStyles(model, form) }, cancellationToken);
+        var result = await settings.SaveAsync(themeId, current with { Styles = ParseStyles(model with { Stored = current }, form) }, cancellationToken);
         return result.Vetoed ? ThemeSettingsOutcome.Failed(result.Messages) : ThemeSettingsOutcome.Ok;
     }
 
@@ -374,7 +409,7 @@ public sealed class ThemeSettingsService(
         var tree = BlockTree.FromText(text ?? "");
         if (tree.IsEmpty)
         {
-            return ThemeSettingsOutcome.Failed([translator["要填入的文字是空的。"]]);
+            return ThemeSettingsOutcome.Failed([translator["ThemeSettings.TheTextToFillInIsEmpty"].Value]);
         }
 
         await regions.SaveAsync(themeId, region, tree, cancellationToken);
@@ -412,10 +447,10 @@ public sealed class ThemeSettingsService(
     {
         if (themes.Find(themeId) is not { } manifest)
         {
-            return ThemeSettingsOutcome.Failed([translator["主题 {0} 不存在。", themeId]]);
+            return ThemeSettingsOutcome.Failed([translator["ThemeAction.TheThemeDoesNotExist", themeId].Value]);
         }
 
-        return RegionLabels(manifest).ContainsKey(region) ? null : ThemeSettingsOutcome.Failed([translator["主题没有声明区域 {0}。", region]]);
+        return RegionLabels(manifest).ContainsKey(region) ? null : ThemeSettingsOutcome.Failed([translator["ThemeSettings.TheThemeDoesNotDeclareTheArea", region].Value]);
     }
 
     private Dictionary<string, string> RegionLabels(ThemeManifest manifest)
@@ -425,7 +460,7 @@ public sealed class ThemeSettingsService(
         {
             foreach (var (name, label) in level.Regions)
             {
-                result[name] = translator[label];
+                result[name] = translator[label].Value;
             }
         }
 
@@ -461,7 +496,7 @@ public sealed class ThemeSettingsService(
             var tree = contents.TryGetValue(name, out var body) ? body : BlockTree.Empty;
             var flat = Flatten(tree.Blocks).ToArray();
             var kinds = flat.GroupBy(static b => b.Type, StringComparer.Ordinal)
-                .Select(g => translator["{0} × {1}", translator[BlockLabels.GetValueOrDefault(g.Key, g.Key)], g.Count().ToString(CultureInfo.InvariantCulture)])
+                .Select(g => translator["ThemeSettings.Label", translator[BlockLabels.GetValueOrDefault(g.Key, g.Key)].Value, g.Count().ToString(CultureInfo.InvariantCulture)].Value)
                 .ToArray();
             var lines = flat.Select(static b => b.GetString("text") ?? b.GetString("content"))
                 .Where(static t => !string.IsNullOrWhiteSpace(t))
@@ -511,10 +546,10 @@ public sealed class ThemeSettingsService(
 
     private List<ThemeVariationChoice> Choices(string themeId)
     {
-        var result = new List<ThemeVariationChoice> { new("", translator["不用变体"], translator["用主题自己的设计令牌。"]) };
+        var result = new List<ThemeVariationChoice> { new("", translator["ThemeSettings.NoVariation"].Value, translator["ThemeSettings.UseTheThemeSOwnDesignTokens"].Value) };
         foreach (var variation in settings.Variations(themeId))
         {
-            result.Add(new ThemeVariationChoice(variation.Id, translator[variation.Title], null));
+            result.Add(new ThemeVariationChoice(variation.Id, translator[variation.Title].Value, null));
         }
 
         return result;
@@ -544,16 +579,16 @@ public sealed class ThemeSettingsService(
             Collect(sizes, levelSettings, "typography", "fontSizes", TokenPrefix + "fontSize.", color: false, overrides);
             if (levelSettings.TryGetProperty("layout", out var levelLayout) && levelLayout.ValueKind == JsonValueKind.Object)
             {
-                Put(layout, levelLayout, "contentSize", translator["正文宽度"], TokenPrefix + "layout.contentSize", OverrideText(overrides, "layout", "contentSize"));
-                Put(layout, levelLayout, "wideSize", translator["宽版宽度"], TokenPrefix + "layout.wideSize", OverrideText(overrides, "layout", "wideSize"));
+                Put(layout, levelLayout, "contentSize", translator["ThemeSettings.ContentWidth"].Value, TokenPrefix + "layout.contentSize", OverrideText(overrides, "layout", "contentSize"));
+                Put(layout, levelLayout, "wideSize", translator["ThemeSettings.WideWidth"].Value, TokenPrefix + "layout.wideSize", OverrideText(overrides, "layout", "wideSize"));
             }
         }
 
         var groups = new List<ThemeTokenGroup>();
-        Add(groups, translator["调色板"], palette);
-        Add(groups, translator["字体"], families);
-        Add(groups, translator["字号"], sizes);
-        Add(groups, translator["布局宽度"], layout);
+        Add(groups, translator["Colorcontrol.Palette"].Value, palette);
+        Add(groups, translator["TypographyPanel.Font"].Value, families);
+        Add(groups, translator["TypographyPanel.FontSize"].Value, sizes);
+        Add(groups, translator["ThemeSettings.LayoutWidth"].Value, layout);
         return groups;
 
         static void Add(List<ThemeTokenGroup> groups, string label, List<ThemeTokenInput> tokens)
@@ -656,76 +691,54 @@ public sealed class ThemeSettingsService(
     /// 读全局样式表单：令牌为空（颜色为「和主题声明的一样」）就不算覆盖；自定义 CSS 去掉 <c>&lt;</c> <c>&gt;</c>
     /// （CSS 里用不到，留着能逃出 <c>style</c> 块）。结果形状与主题的 <c>styles/*.json</c> 相同：<c>{ settings, styles }</c>。
     /// </summary>
-    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form)
+    private static JsonElement? ParseStyles(ThemeSettingsModel model, IFormCollection form, bool keepExplicitDefaults = false, bool includeCss = true)
     {
-        var palette = new JsonArray();
-        var families = new JsonArray();
-        var sizes = new JsonArray();
-        var layout = new JsonObject();
+        var result = model.Stored.Styles is { ValueKind: JsonValueKind.Object } stored
+            ? (JsonObject)JsonNode.Parse(stored.GetRawText())!
+            : new JsonObject();
+        var designSettings = result["settings"] as JsonObject ?? new JsonObject();
         foreach (var token in model.Tokens.SelectMany(static g => g.Tokens))
         {
-            var text = form[token.Name].ToString().Trim();
-            if (text.Length == 0 || string.Equals(text, token.ThemeValue, StringComparison.OrdinalIgnoreCase))
+            if (!form.ContainsKey(token.Name))
             {
                 continue;
             }
 
-            var slug = token.Name[(token.Name.LastIndexOf('.') + 1)..];
-            if (token.Name.StartsWith(TokenPrefix + "color.", StringComparison.Ordinal))
+            var text = form[token.Name].ToString().Trim();
+            var value = text.Length == 0 || (!keepExplicitDefaults && string.Equals(text, token.ThemeValue, StringComparison.OrdinalIgnoreCase)) ? null : text;
+            var parts = token.Name.Split('.', 3);
+            switch (parts[1])
             {
-                palette.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else if (token.Name.StartsWith(TokenPrefix + "fontFamily.", StringComparison.Ordinal))
-            {
-                families.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else if (token.Name.StartsWith(TokenPrefix + "fontSize.", StringComparison.Ordinal))
-            {
-                sizes.Add(new JsonObject { ["slug"] = slug, ["value"] = text });
-            }
-            else
-            {
-                layout[slug] = text;
+                case "color":
+                    SetPreset(designSettings, "color", "palette", parts[2], value);
+                    break;
+                case "fontFamily":
+                    SetPreset(designSettings, "typography", "fontFamilies", parts[2], value);
+                    break;
+                case "fontSize":
+                    SetPreset(designSettings, "typography", "fontSizes", parts[2], value);
+                    break;
+                case "layout":
+                    SetProperty(designSettings, "layout", parts[2], value);
+                    break;
             }
         }
 
-        var designSettings = new JsonObject();
-        if (palette.Count > 0)
+        if (designSettings.Count == 0)
         {
-            designSettings["color"] = new JsonObject { ["palette"] = palette };
+            result.Remove("settings");
         }
-
-        if (families.Count > 0 || sizes.Count > 0)
-        {
-            var typography = new JsonObject();
-            if (families.Count > 0)
-            {
-                typography["fontFamilies"] = families;
-            }
-
-            if (sizes.Count > 0)
-            {
-                typography["fontSizes"] = sizes;
-            }
-
-            designSettings["typography"] = typography;
-        }
-
-        if (layout.Count > 0)
-        {
-            designSettings["layout"] = layout;
-        }
-
-        var result = new JsonObject();
-        if (designSettings.Count > 0)
+        else if (designSettings.Parent is null)
         {
             result["settings"] = designSettings;
         }
 
-        var css = new string([.. form[CssField].ToString().Where(static c => c is not ('<' or '>'))]).Trim();
-        if (css.Length > 0)
+        if (includeCss && form.ContainsKey(CssField))
         {
-            result["styles"] = new JsonObject { ["css"] = css };
+            var css = form[CssField].ToString().Trim();
+            if (!keepExplicitDefaults && !BlockCss.IsValidStylesheetText(css))
+                css = new string([.. css.Where(static c => c is not ('<' or '>'))]);
+            SetProperty(result, "styles", "css", css.Length > 0 ? css : null);
         }
 
         if (result.Count == 0)
@@ -737,8 +750,75 @@ public sealed class ThemeSettingsService(
         return document.RootElement.Clone();
     }
 
+    private static void SetProperty(JsonObject root, string group, string name, string? value)
+    {
+        if (value is null)
+        {
+            if (root[group] is JsonObject existing && existing.Remove(name) && existing.Count == 0)
+            {
+                root.Remove(group);
+            }
+            return;
+        }
+
+        var section = GetSection(root, group);
+        section[name] = value;
+    }
+
+    private static void SetPreset(JsonObject root, string group, string name, string slug, string? value)
+    {
+        if (value is null && (root[group] is not JsonObject existing || existing[name] is not JsonArray))
+        {
+            return;
+        }
+
+        var section = GetSection(root, group);
+        var array = section[name] as JsonArray;
+        if (array is null)
+        {
+            array = [];
+            section[name] = array;
+        }
+
+        var match = array.OfType<JsonObject>().FirstOrDefault(preset => preset["slug"] is JsonValue key && key.TryGetValue<string>(out var text) && text == slug);
+        if (value is null)
+        {
+            if (match is not null)
+            {
+                array.Remove(match);
+            }
+            if (array.Count == 0)
+            {
+                section.Remove(name);
+                if (section.Count == 0)
+                {
+                    root.Remove(group);
+                }
+            }
+        }
+        else if (match is not null)
+        {
+            match["value"] = value;
+        }
+        else
+        {
+            array.Add(new JsonObject { ["slug"] = slug, ["value"] = value });
+        }
+    }
+
+    private static JsonObject GetSection(JsonObject root, string group)
+    {
+        if (root[group] is JsonObject section)
+        {
+            return section;
+        }
+        section = new JsonObject();
+        root[group] = section;
+        return section;
+    }
+
     /// <summary>把清单声明映射成字段定义（名字可能不是 snake_case，所以直接构造，不走 <c>FieldsBuilder</c> 的校验）。</summary>
-    private static FieldDefinition ToField(ThemeOptionDeclaration declaration, IReadOnlyList<Menu> menus, ITranslator translator)
+    private static FieldDefinition ToField(ThemeOptionDeclaration declaration, IReadOnlyList<Menu> menus, IStringLocalizer translator)
     {
         var type = declaration.Type switch
         {
@@ -762,19 +842,19 @@ public sealed class ThemeSettingsService(
             _ => (JsonElement?)null,
         };
 
-        var own = declaration.Description is { Length: > 0 } text ? translator[text] : declaration.Description;
+        var own = declaration.Description is { Length: > 0 } text ? translator[text].Value : declaration.Description;
         var description = declaration.Type switch
         {
-            ThemeOptionTypes.Menu => Join(own, menus.Count == 0 ? translator["还没有菜单。"] : translator["菜单：{0}", string.Join(translator.TranslateContext("列表分隔符", "、"), menus.Select(static m => $"{m.Id.ToString(CultureInfo.InvariantCulture)} = {m.Name}"))]),
-            ThemeOptionTypes.List => Join(own, declaration.Item.Count == 0 ? translator["这一项是列表，暂时直接写 JSON 数组。"] : translator["这一项是列表，暂时直接写 JSON 数组。每项的键：{0}", string.Join(translator.TranslateContext("列表分隔符", "、"), declaration.Item.Select(static i => i.Name))]),
-            ThemeOptionTypes.Html => Join(own, translator["HTML 片段，保存时按你的能力清洗。"]),
+            ThemeOptionTypes.Menu => Join(own, menus.Count == 0 ? translator["ThemeSettings.NoMenusYet"].Value : translator["ThemeSettings.Menu", string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), menus.Select(static m => $"{m.Id.ToString(CultureInfo.InvariantCulture)} = {m.Name}"))].Value),
+            ThemeOptionTypes.List => Join(own, declaration.Item.Count == 0 ? translator["ThemeOptions.JsonListHelp"].Value : translator["ThemeOptions.JsonListKeysHelp", string.Join(translator.TranslateContext("列表分隔符", "AdminNotice.Label"), declaration.Item.Select(static i => i.Name))].Value),
+            ThemeOptionTypes.Html => Join(own, translator["ThemeSettings.AnHTMLSnippetSanitizedOnSaveAccordingToYourCapabilities"].Value),
             _ => own,
         };
 
         return new FieldDefinition
         {
             Name = declaration.Name,
-            Label = translator[declaration.Label],
+            Label = translator[declaration.Label].Value,
             Type = type,
             Description = description,
             Settings = fieldSettings,
@@ -784,14 +864,14 @@ public sealed class ThemeSettingsService(
     private static string? Join(string? first, string second) =>
         string.IsNullOrWhiteSpace(first) ? second : first.TrimEnd() + " " + second;
 
-    private static List<ThemeOptionGroup> Group(IReadOnlyList<ThemeOptionDeclaration> declarations, Dictionary<string, FieldDefinition> fields, ITranslator translator)
+    private static List<ThemeOptionGroup> Group(IReadOnlyList<ThemeOptionDeclaration> declarations, Dictionary<string, FieldDefinition> fields, IStringLocalizer translator)
     {
         var groups = new List<ThemeOptionGroup>();
         var buckets = new Dictionary<string, List<FieldDefinition>>(StringComparer.Ordinal);
         foreach (var declaration in declarations)
         {
             // 没写 group 的归到第一组
-            var label = string.IsNullOrWhiteSpace(declaration.Group) ? translator["常规"] : declaration.Group.Trim();
+            var label = string.IsNullOrWhiteSpace(declaration.Group) ? translator["ServiceCollectionExtensions.General"].Value : declaration.Group.Trim();
             if (!buckets.TryGetValue(label, out var bucket))
             {
                 bucket = [];
@@ -848,7 +928,7 @@ public sealed class ThemeSettingsService(
         return names;
     }
 
-    private static Dictionary<string, string> Defaults(IReadOnlyList<ThemeOptionDeclaration> declarations, ITranslator translator)
+    private static Dictionary<string, string> Defaults(IReadOnlyList<ThemeOptionDeclaration> declarations, IStringLocalizer translator)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var declaration in declarations)
@@ -861,8 +941,8 @@ public sealed class ThemeSettingsService(
             var text = value.ValueKind switch
             {
                 JsonValueKind.String => value.GetString()!,
-                JsonValueKind.True => translator["开"],
-                JsonValueKind.False => translator["关"],
+                JsonValueKind.True => translator["Announce.On"].Value,
+                JsonValueKind.False => translator["Announce.Off"].Value,
                 _ => value.GetRawText(),
             };
 
@@ -890,7 +970,7 @@ public sealed class ThemeSettingsService(
     }
 
     /// <summary>编辑器形状 → 存储形状。</summary>
-    private static (JsonElement? Value, string? Error) ToStore(ThemeOptionDeclaration declaration, JsonElement value, ITranslator translator)
+    private static (JsonElement? Value, string? Error) ToStore(ThemeOptionDeclaration declaration, JsonElement value, IStringLocalizer translator)
     {
         switch (declaration.Type)
         {
@@ -898,11 +978,11 @@ public sealed class ThemeSettingsService(
                 var link = value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0 ? value[0] : value;
                 return link.ValueKind == JsonValueKind.Object && link.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number
                     ? (id.Clone(), null)
-                    : (null, translator["「{0}」要填内容 ID。", translator[declaration.Label]]);
+                    : (null, translator["ThemeSettings.MustBeAContentID", translator[declaration.Label].Value].Value);
             case ThemeOptionTypes.List:
                 if (value.ValueKind != JsonValueKind.String)
                 {
-                    return (null, translator["「{0}」要写成 JSON 数组。", translator[declaration.Label]]);
+                    return (null, translator["ThemeSettings.MustBeWrittenAsAJSONArray", translator[declaration.Label].Value].Value);
                 }
 
                 var text = value.GetString()!.Trim();
@@ -916,11 +996,11 @@ public sealed class ThemeSettingsService(
                     using var document = JsonDocument.Parse(text);
                     return document.RootElement.ValueKind == JsonValueKind.Array
                         ? (document.RootElement.Clone(), null)
-                        : (null, translator["「{0}」要写成 JSON 数组。", translator[declaration.Label]]);
+                        : (null, translator["ThemeSettings.MustBeWrittenAsAJSONArray", translator[declaration.Label].Value].Value);
                 }
                 catch (JsonException ex)
                 {
-                    return (null, translator["「{0}」不是合法的 JSON：{1}", translator[declaration.Label], ex.Message]);
+                    return (null, translator["ThemeSettings.IsNotValidJSON", translator[declaration.Label].Value, ex.Message].Value);
                 }
 
             default:

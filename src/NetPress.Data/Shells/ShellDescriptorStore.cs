@@ -73,9 +73,13 @@ public sealed class ShellDescriptorStore(IServiceScopeFactory scopes) : IShellDe
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateConcurrencyException ex)
         {
-            // 并发：另一个进程在我们读取之后改了版本号（更新时并发令牌不匹配）或抢先插入了那一行
+            throw new ShellDescriptorConflictException($"站点描述已被别人修改：{ex.GetBaseException().Message}", ex);
+        }
+        catch (DbUpdateException ex) when (row is null && scope.ServiceProvider.GetRequiredService<IDatabaseProvider>().IsUniqueViolation(ex))
+        {
+            // 首次创建时，另一个节点抢先插入了唯一的描述行。
             throw new ShellDescriptorConflictException($"站点描述已被别人修改：{ex.GetBaseException().Message}", ex);
         }
     }

@@ -94,20 +94,41 @@
 </div>
 
 <h3>supports</h3>
-<p>声明了的能力，核心自动出检查器控件，并在渲染时算成根元素的 class 与 id（相当于 WordPress 的 <code>get_block_wrapper_attributes</code>）。值都过白名单和正则，任意字符串进不了 HTML。</p>
+<p>声明了的能力，核心自动出检查器控件，并在渲染时算成根元素的 class、id 与 style（相当于 WordPress 的 <code>get_block_wrapper_attributes</code>）。值都过白名单和正则，任意字符串进不了 HTML。</p>
 <div class="tbl-wrap"><table>
-  <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id</th></tr>
+  <tr><th>声明</th><th>编辑器写进 <code>attrs</code> 的隐含属性</th><th>渲染出的 class / id / style</th></tr>
   <tr><td><code>Align = ["wide", "full"]</code></td><td><code>align</code></td><td><code>alignwide</code> / <code>alignfull</code>（<code>none</code> 不出 class）</td></tr>
-  <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code></td><td><code>has-background has-{槽名}-background-color</code></td></tr>
-  <tr><td><code>TextColor = true</code></td><td><code>textColor</code></td><td><code>has-text-color has-{槽名}-color</code></td></tr>
-  <tr><td><code>Padding = true</code></td><td><code>padding</code></td><td><code>has-padding-{槽名}</code></td></tr>
-  <tr><td><code>Margin = ["top", "bottom"]</code></td><td><code>marginTop</code> / <code>marginBottom</code></td><td><code>has-margin-top-{槽名}</code> …</td></tr>
+  <tr><td><code>BackgroundColor = true</code></td><td><code>backgroundColor</code> / <code>customBackgroundColor</code></td><td>预设为 <code>has-background has-{槽名}-background-color</code>；自定义为 <code>has-background</code> 与行内 <code>background-color</code></td></tr>
+  <tr><td><code>TextColor = true</code></td><td><code>textColor</code> / <code>customTextColor</code></td><td>预设为 <code>has-text-color has-{槽名}-color</code>；自定义为 <code>has-text-color</code> 与行内 <code>color</code></td></tr>
+  <tr><td><code>FontSize = true</code></td><td><code>fontSize</code> / <code>customFontSize</code></td><td>预设使用 <code>font-size:var(--np-font-size-{槽名})</code>；有效的自定义长度优先</td></tr>
+  <tr><td><code>FontFamily = true</code></td><td><code>fontFamily</code></td><td><code>font-family:var(--np-font-family-{槽名})</code></td></tr>
+  <tr><td><code>FontWeight</code> / <code>FontStyle</code></td><td><code>fontWeight</code> / <code>fontStyle</code></td><td>字重与正体、斜体</td></tr>
+  <tr><td><code>LineHeight</code> / <code>LetterSpacing</code></td><td><code>lineHeight</code> / <code>letterSpacing</code></td><td>无单位行高与带单位字间距</td></tr>
+  <tr><td><code>TextDecoration</code> / <code>TextTransform</code></td><td><code>textDecoration</code> / <code>textTransform</code></td><td>下划线、删除线与字母大小写</td></tr>
+  <tr><td><code>Padding = true</code></td><td>旧整体 <code>padding</code>；四边 <code>paddingTop</code> / <code>customPaddingTop</code> 等</td><td>预设为 <code>has-padding-{槽名}</code> 或 <code>has-padding-top-{槽名}</code> 等；自定义为行内 <code>padding-top</code> 等</td></tr>
+  <tr><td><code>Margin = ["top", "bottom", "left", "right"]</code></td><td><code>marginTop</code> / <code>customMarginTop</code> 等四边字段</td><td>预设为 <code>has-margin-top-{槽名}</code> 等；自定义为对应方向的行内 <code>margin</code></td></tr>
+  <tr><td><code>MinHeight = true</code></td><td><code>minHeight</code></td><td>行内 <code>min-height</code></td></tr>
+  <tr><td><code>MinWidth = true</code></td><td><code>minWidth</code></td><td>行内 <code>min-width</code></td></tr>
+  <tr><td><code>Layout = true</code></td><td><code>layout</code> 对象</td><td><code>is-layout-flow</code> / <code>is-layout-constrained</code> 与作用于直接子块的动态 CSS</td></tr>
+  <tr><td><code>Layout = true, BlockGap = true</code></td><td><code>blockGap</code> / <code>customBlockGap</code></td><td>直接子块间距；预设引用 <code>--np-spacing-{槽名}</code></td></tr>
   <tr><td><code>Anchor = true</code></td><td><code>anchor</code></td><td><code>id="…"</code></td></tr>
   <tr><td><code>ClassName</code>（缺省就是 <code>true</code>）</td><td><code>className</code></td><td>原样加上（按 token 过滤）</td></tr>
   <tr><td>区块样式（<code>AddStyle</code>）</td><td><code>style</code></td><td><code>is-style-{样式名}</code>（必须登记过）</td></tr>
 </table></div>
 
+<p>纯色沿用已有文字色与背景色能力。自定义值支持 3、4、6、8 位 Hex（含透明度），取色器统一保存小写完整 Hex。预设与自定义同时存在时，合法预设槽名优先，即使当前主题没有该槽；打开控件不会删除未知预设。选择预设、输入自定义或清除时，成对更新这两个字段。同组任一字段已动态绑定时，颜色控件和样式粘贴都保留该组属性。</p>
+
+<p>间距只渲染已声明的方向。四边字段后缀为 <code>Top</code>、<code>Bottom</code>、<code>Left</code>、<code>Right</code>，预设与自定义成对保存，合法预设优先；自定义接受 <code>0</code> 或带 px、%、em、rem、vw、vh 单位的数字，只有外边距允许负值。旧 <code>padding</code> 不因读取而迁移，实际编辑时才展开四边，未编辑的边保留原预设。四边预设规则在所有整体预设之后生成。任一内边距字段绑定时保留整个内边距组，外边距按每边的字段对保护。</p>
+
+<p>排版能力缺省关闭；清单使用 <code>supports.typography</code> 对象中的同名驼峰布尔字段，例如 <code>{"fontSize":true,"lineHeight":true}</code>。排版属性均为字符串，清空用 null；编辑器切换字号预设与自定义值时原子清除另一项。字号支持 px、em、rem、vw、vh；字间距另外接受百分比和负值。未知属性仍可原样保存，未声明的排版能力不输出对应 CSS。主题字体列表经 <code>IThemePalette.FontFamilies</code> 与 <code>GET /api/v1/blocks/palette</code> 提供。</p>
+
+<p>最小高度与最小宽度分别由 <code>supports.dimensions.minHeight</code> / <code>minWidth</code> 声明，缺省关闭；核心组同时支持两项。属性为非负数字加 px、%、em、rem、vw、vh 单位的字符串，亦接受 <code>"0"</code>，清空为 null。数值不受编辑器滑块上限限制；不支持或无效的值不输出 CSS，但正文仍保留。两项遵守绑定约束，样式复制只处理双方支持的尺寸，不改变正文和其他元数据。</p>
+
+<p>布局由清单 <code>supports.layout</code>（true 或对象）声明，区块间距另由 <code>supports.spacing.blockGap</code> 开启；核心组同时开启。<code>attrs.layout</code> 支持 <code>type: "default"</code>（普通流）和 <code>"constrained"</code>（内容宽度），以及 <code>contentSize</code>、<code>wideSize</code>、<code>justifyContent: "left" | "center" | "right"</code>。只指定一个宽度时两种宽度共用它；都未指定时使用主题内容/宽幅令牌。未知模式与扩展字段保留，不生成不支持的布局规则。</p>
+<p>宽度和自定义间距接受非负六单位长度或无单位零。间距预设优先，缺省使用主题 <code>styles.spacing.blockGap</code>，再缺省为 1.2rem；嵌套容器不会继承外层间距。<code>settings.spacing.spacingSizes</code> 同时生成间距令牌。布局和间距遵守绑定保护，复制只覆盖已支持的布局字段并保留目标扩展。动态样式随区块缓存重放；<code>RenderDocumentAsync</code>、<code>RenderBlockAsync</code> 与预览 API 的 <code>styles</code> 返回完整子树所需样式，预览消费者应将其与 HTML 一起更新和移除。</p>
+
 <h3>缓存</h3>
+
 <p><code>Cache(new BlockCache { Vary = […], Tags = […] })</code>，不声明就不缓存。</p>
 <ul>
   <li><strong>Vary</strong>：<code>attrs</code>（缺省）、<code>context:{键}</code>（父区块下传的上下文，如查询循环里的 <code>contentId</code>）、<code>user</code>。缓存键 = 区块名 + 定义版本 + 属性 + 子树 + 这几项。</li>
@@ -177,13 +198,13 @@ public sealed class CalloutBlock : BlockRenderer&lt;CalloutAttrs&gt;
 <pre data-title="blocks/callout/render.liquid"><code class="liquid">&lt;div {{ block.wrapper_attributes }}&gt;
   &lt;div class="ac-callout ac-callout--{{ attrs.tone }}"&gt;
     {% if attrs.title != "" %}&lt;strong class="ac-callout__title"&gt;{{ attrs.title }}&lt;/strong&gt;{% endif %}
-    &lt;p&gt;{{ attrs.text }}&lt;/p&gt;
+    &lt;p&gt;{{ attrs.text | raw }}&lt;/p&gt;
   &lt;/div&gt;
 &lt;/div&gt;</code></pre>
 <p>模板里能看到 <code>block</code>（<code>id</code>、<code>type</code>、<code>wrapper_attributes</code>、<code>attrs</code>）、<code>attrs</code>、<code>children</code>（已渲染的子区块）、<code>context</code>；过滤器、标签、翻译表与页面模板完全一样。两点注意：</p>
 <ul>
   <li><code>block.wrapper_attributes</code> 已经包含 <code>class="…"</code>，所以根元素上别再写 <code>class</code>——自己的 class 放到内层元素，或改用 C# 渲染器的 <code>context.Wrapper("自己的 class")</code> 合并。</li>
-  <li>模板上下文里的属性是纯字符串，输出时会被 HTML 转义。<strong>富文本属性要原样输出 HTML 就得用 C# 渲染器。</strong></li>
+  <li>属性默认按 HTML 编码。对于保存时经过白名单清洗的 <code>richtext</code> 属性，模板可以用 <code>{{ attrs.text | raw }}</code> 显示保留下来的行内标签。标题、普通字符串及 <code>PlainText</code> 源码使用默认编码。</li>
   <li>空字符串在 Liquid 里算真，所以判断「填了没」要写成 <code>{% if attrs.title != "" %}</code>。</li>
 </ul>
 
@@ -193,16 +214,7 @@ public sealed class CalloutBlock : BlockRenderer&lt;CalloutAttrs&gt;
 <h3>样式与前台模块</h3>
 <p><code>.Assets(style, viewModule)</code> 里写相对插件 <code>wwwroot</code> 的路径（<strong>不带</strong> <code>wwwroot/</code> 前缀），装上后对外是 <code>/_plugins/{插件 ID}/{版本}/…</code>，长期缓存。</p>
 <pre data-title="登记区块资源"><code class="cs">.Assets("callout.css", viewModule: "callout-view.js")     // → /_plugins/acme.sample/0.1.0/callout.css</code></pre>
-<div class="callout warn">
-  <div class="ct">现在还要自己排队</div>
-  <p>管线第七步「资源」还没接上，定义里的 <code>style</code> / <code>viewModule</code> 目前只随 <code>GET /blocks</code> 下发给编辑器。要保证前台加载，仍按资源注册表的老办法来（注意这里的路径<strong>要带</strong> <code>wwwroot/</code>）：</p>
-</div>
-<pre data-title="EventsPlugin.cs 的做法"><code class="cs">shell.Assets.Style("acme-callout", "wwwroot/callout.css");
-shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
-{
-    e.Queue.Enqueue("acme-callout");
-    return ValueTask.CompletedTask;
-}, id: "enqueue");</code></pre>
+<p>宿主在构建 Shell 时登记区块定义中的资源。前台渲染到这个区块时加载对应的样式与模块，同页重复出现只加载一次。编辑器样式通过 <code>.Editor(module, style)</code> 的第二个参数单独登记。</p>
 
 <h2>四、零 JS 就能用</h2>
 <p>定义 + 渲染器写完，装上插件，编辑器里立刻就有这块，不需要任何前端构建：</p>
@@ -237,9 +249,10 @@ export default defineBlockEditor&lt;{ tone: string; title: string; text: string 
   ),
   /** 可选：区块工具栏中间那一段追加的按钮。 */
   toolbar: ({ attrs, setAttrs }) =&gt; null,
-  /** 可选：关掉按属性 schema 自动生成的那组控件（自己全画了才关）。 */
-  autoInspector: false,
+  /** 可选：只接管 tone；title、text 仍按已有 schema 规则生成控件。 */
+  autoInspector: { tone: false },
 });</code></pre>
+<p><code>autoInspector</code> 缺省或设为 <code>true</code> 时沿用自动属性控件；设为 <code>false</code> 时关闭整组。也可按属性名配置：值为 <code>false</code> 的属性交给插件面板，<code>true</code> 或未列出的属性仍按原有规则生成控件；全部排除时不显示空组。此配置不影响插件自画面板与 supports 面板。</p>
 <p>三个插槽拿到的是同一份 props（<code>BlockEditProps</code>）：</p>
 <div class="tbl-wrap"><table>
   <tr><th>props</th><th>是什么</th></tr>
@@ -253,6 +266,35 @@ export default defineBlockEditor&lt;{ tone: string; title: string; text: string 
   <tr><td><code>children</code></td><td>子区块（容器型才有）</td></tr>
 </table></div>
 <p>SDK 同时导出检查器用的控件库，与自动检查器用的是同一批，样式现成：<code>TextControl</code>、<code>NumberControl</code>、<code>ToggleControl</code>、<code>SelectControl</code>、<code>ColorControl</code>、<code>MediaControl</code>、<code>RefControl</code>、<code>JsonControl</code>、<code>RichTextControl</code>、<code>FieldFrame</code>，加上 <code>InspectorPanel</code>（折叠组）、<code>Icon</code>（规范图标）、<code>mediaPicker()</code>（宿主的媒体库选择器）、<code>createPreviewClient</code> / <code>useServerPreview</code> / <code>ServerPreview</code>（服务端预览）。控件都是受控的：<code>id</code> / <code>label</code> / <code>value</code> / <code>onChange</code>，再加各自的几个。</p>
+
+<h3>后台基础 CSS 类约定</h3>
+<p>插件检查器优先使用 SDK 控件，通过 <code>label</code>、<code>help</code>、<code>disabled</code>、<code>multiline</code> 等控件 props 配置行为；SDK 会处理标签关联、帮助文字与校验提示。自画原生表单或按钮时，可以依赖下面这份基础类清单：</p>
+<div class="tbl-wrap"><table>
+  <tr><th>确切类名</th><th>用途</th></tr>
+  <tr><td><code>np-field</code>、<code>np-label</code>、<code>np-help</code>、<code>np-field-error</code></td><td>字段外壳、标签、帮助文字、错误提示</td></tr>
+  <tr><td><code>np-input</code>、<code>np-select</code>、<code>np-textarea</code></td><td>原生输入框、下拉框、文本域</td></tr>
+  <tr><td><code>np-btn</code></td><td>按钮基础样式</td></tr>
+  <tr><td><code>np-btn--sm</code>、<code>np-btn--primary</code>、<code>np-btn--ghost</code></td><td>与 <code>np-btn</code> 组合：紧凑尺寸、主操作、无边框操作</td></tr>
+</table></div>
+<p><strong>NetPress 后台宿主</strong>提供表中 11 个基础类及其主题变量。在插件检查器里，自画字段可以使用这些类。颜色、间距和控件内部结构由宿主负责，插件前台需要自己的样式表。</p>
+<pre data-title="插件 inspector 中的自画字段（JSX）"><code class="ts">import { FieldFrame } from "@netpress/editor-sdk";
+
+export function CalloutTitle({ id, value, onChange }: {
+  id: string; value: string; onChange: (value: string) =&gt; void;
+}) {
+  return (
+    &lt;div class="acme-callout__fields"&gt;
+      &lt;FieldFrame id={id} label="标题" help="显示在提示框顶部。"&gt;
+        &lt;input id={id} class="np-input" value={value}
+          aria-describedby={`${id}-help`}
+          onInput={(event) =&gt; onChange(event.currentTarget.value)} /&gt;
+      &lt;/FieldFrame&gt;
+      &lt;button type="button" class="np-btn np-btn--sm np-btn--ghost"
+        onClick={() =&gt; onChange("")}&gt;清空标题&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>插件自己的布局和装饰使用自有前缀（如 <code>acme-callout__fields</code>），写入自己的样式表，并通过 <code>.Editor("admin/callout.js", "admin/callout-editor.css")</code> 的第二个参数登记编辑器样式入口。<code>np-*</code> 与 <code>npe-*</code> 前缀保留给宿主。对于普通文字字段，可以直接使用 <code>TextControl</code>。</p>
 
 <h3>写法一：不打包</h3>
 <p>共享依赖由后台的 import map 提供，所以不加构建步骤也能写——只是不能用 JSX，直接 <code>h()</code>。示例插件的「近期活动」区块就是这样（<code>samples/Events/wwwroot/admin/upcoming-block.js</code>）：</p>
@@ -369,6 +411,10 @@ export default defineConfig({
   <li>编辑模块的单元测试用 vitest 直接调 <code>edit()</code> / <code>inspector()</code>（props 自己造，<code>preview: () =&gt; null</code>）；整条路（插入器 → 画布 → 检查器）留给 Playwright，不是每个区块都要。</li>
 </ul>
 
+<p>仓库内控件测试会核对上述公开基础类存在于后台宿主 CSS，并用 SDK 的 <code>FieldFrame</code> 验证字段类实际渲染。从仓库根目录运行下面的命令，可验证独立插件通过本地 tarball 安装 SDK 并完成构建。</p>
+<pre data-title="本地 SDK 包消费验收"><code class="sh">pwsh -File .\eng\smoke-editor-sdk.ps1</code></pre>
+<p>该命令用于验收本地 <code>@netpress/editor-sdk</code> + <code>@netpress/i18n</code> tarball 的独立消费；外部 registry 正式发布需要另行执行与验收，发布状态见项目路线图。</p>
+
 <h2>七、常见问题</h2>
 <h3>属性改了名怎么办</h3>
 <p>把 <code>Version</code> 加一，再给一个 <code>Migrate</code>。读取时发现存储里的 <code>v</code> 低于定义的版本就调用它，已存的内容不用动，也不会「区块校验失败」。</p>
@@ -399,7 +445,7 @@ export default defineConfig({
 <p>宿主的 import map 已经提供 <code>preact</code>、<code>preact/hooks</code>、<code>react</code>（实为 <code>preact/compat</code>）、<code>react-dom</code>、<code>react/jsx-runtime</code>、<code>prosemirror-*</code>、<code>@netpress/editor-sdk</code>。打一份副本进插件包，轻则体积翻倍，重则两份 preact / ProseMirror 各有一套内部状态，hooks 和插件键会撞，表现是「控件点了没反应」。<code>external</code> 列表照抄上面那份。</p>
 
 <h3>富文本属性会被清洗</h3>
-<p>保存时按白名单清洗所有已登记区块的 <code>richtext</code> 属性（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>、<code>sup</code>、<code>br</code> 等），脚本、事件属性、危险协议一律去掉；<code>PlainText</code> 声明的属性不清洗但输出时整段编码。所以：别想在富文本属性里塞 <code>&lt;iframe&gt;</code> 或行内样式，那是区块结构该做的事。渲染器里拿到的富文本已经干净，可以直接输出；其他字符串一律 <code>Html.Escape</code>。</p>
+<p>保存时按白名单清洗所有已登记区块的 <code>richtext</code> 属性（<code>strong</code>、<code>em</code>、<code>a</code>、<code>code</code>、<code>mark</code>、<code>sub</code>、<code>sup</code>、<code>br</code> 等），脚本、事件属性、危险协议一律去掉；<code>PlainText</code> 声明的属性原样存储，由渲染器安全转换或编码后输出。所以：别想在富文本属性里塞 <code>&lt;iframe&gt;</code> 或行内样式，那是区块结构该做的事。渲染器里拿到的富文本已经干净，可以直接输出；其他字符串一律 <code>Html.Escape</code>。</p>
 
 <h3>几个零碎的坑</h3>
 <ul>
@@ -409,6 +455,24 @@ export default defineConfig({
   <li><strong><code>Blocks.Rendered</code> 钩子是同步热路径</strong>：别在里面做 I/O。要异步就改属性（<code>Blocks.Attributes</code>）或接管（<code>Blocks.Takeover</code>）。</li>
   <li><strong>开发时改了 JS 模块没生效</strong>：插件静态资源按版本段长期缓存（<code>immutable</code>），改完硬刷新，或把插件版本号加一。</li>
 </ul>
+
+<h2>让属性连接动态数据</h2>
+<p>在属性定义设置 <code>Bindable = true</code>，或在 block.json 对应属性写 <code>"bindable": true</code>，编辑器便在「属性」面板列出类型兼容的数据源。核心提供 <code>core/field</code>（当前内容字段）、<code>core/content</code>（标题、摘要、链接与日期）和 <code>core/site</code>（站点信息）。渲染结果不会改写保存的属性；解除连接后恢复原值。</p>
+<p>插件通过 <code>shell.Bindings.Add(new BlockBindingSource { ... })</code> 登记来源。必填 <code>Name</code>、<code>Label</code> 和 <code>GetValue</code>；返回 <code>null</code> 表示沿用原属性。纯文本用 <code>BlockBindingValue.Text</code>，富文本用 <code>Markup</code>，管线仍会按目标属性清洗。需要在编辑器供用户选择时，再实现可选的 <code>GetFields</code>：返回 <code>BlockBindingField</code> 列表，每项包含 <code>Name</code>、<code>Label</code>、<code>Type</code>，以及可选 <code>Args</code>、<code>Value</code>。用户选择后保存该项的 <code>Args</code>，运行时原样交给 <code>GetValue</code>。</p>
+<p>两种回调的 <code>Context[BlockContextKeys.Content]</code> 在内容上下文存在时是 <code>NetPress.Contents.Content</code>：编辑器可能提供尚未保存的标题、摘要、字段和正文；新文章 ID 为 0。需要显示当前草稿时优先使用这个快照，不要只按 ID 重新读数据库。查询循环会将其替换成当前结果文章。回调通过 <code>CancellationToken</code> 取消过期请求，且不应在列字段或渲染时写入内容。没有 <code>GetFields</code> 的已有来源继续生效；<code>Bindable</code> 只控制编辑入口，不禁用旧正文中的绑定。</p>
+
+<h3>让绑定文本随文章保存</h3>
+<p>在来源上设置 <code>Editor = "binding-text.js"</code>，把模块放入插件的 <code>wwwroot</code>。编辑器从当前插件版本加载模块。<code>getValues</code> 用暂存字段生成画布上的文本，<code>canUserEditValue</code> 决定该位置是否允许输入。<code>setValues</code> 返回要改的已声明纯文本字段和值，编辑器统一处理撤销和文章保存。服务端继续通过正常内容保存管线校验权限与字段值。访客读取 <code>GetValue</code> 的结果。</p>
+<pre><code>import { defineBindingEditor } from "@netpress/editor-sdk";
+
+export default defineBindingEditor({
+  getValues: ctx =&gt; ctx.getField("binding_text"),
+  canUserEditValue: ctx =&gt; ctx.contentType === "event" &amp;&amp; ctx.getField("binding_text") !== undefined,
+  setValues: (_ctx, value) =&gt; ({ binding_text: value }),
+});</code></pre>
+<p>两个区块读取同一字段时，一处键入或撤销会同时更新另一处。仅展示该值的来源可以只导出 <code>getValues</code>。同一接口也可绑定按钮文字和链接、图片网址和替代文本。在链接弹窗应用网址或在媒体库选择图片会暂存对应字段；文章保存后访客才能看到新值。解除绑定会恢复区块原来保存的该项属性。完整的来源登记、字段和两个编辑模块可在 <code>samples/Events</code> 找到。</p>
+
+<p>图片来源可额外实现 <code>resetValues(ctx)</code>。例如返回 <code>{ binding_url: undefined }</code>，编辑器会清空本次预览，在元框解析请求中省略该字段。成功保存后当前页面重新显示服务器保留的网址。如果用户在请求期间继续编辑，以后续输入为准。返回空字符串会按字段的正常清空规则保存。仅提供 <code>setValues</code> 的模块沿用空字符串重置。</p>
 
 <h2>相关</h2>
 <ul>

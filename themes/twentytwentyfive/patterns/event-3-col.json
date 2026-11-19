@@ -1,0 +1,294 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "9c96167d65adc03357c48ee50cde918e",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "customBlockGap": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "be36413c138d49b8ade0fb47b349f970",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained",
+              "justifyContent": "left"
+            }
+          },
+          "children": [
+            {
+              "id": "f8087c64ee91b0dec0e0953bfb6ab4ac",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Events",
+                "level": 2,
+                "fontSize": "x-large"
+              },
+              "children": []
+            },
+            {
+              "id": "7d84d43284d474b3ff861955e9518d65",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "These are some of the upcoming events."
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "d81c102a521d346e6db6a07773ba86a9",
+          "type": "core/columns",
+          "attrs": {
+            "customPaddingTop": "0",
+            "customPaddingBottom": "0",
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "0",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "0",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "5293b3beef7284d14b0ff5ba9880cecd",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "70",
+                "customBlockGap": "0"
+              },
+              "children": [
+                {
+                  "id": "6086d7f6d0af651c88775495446bfd8a",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Event image",
+                    "size": "full",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "cdc5f1827c68c63058f9d57dd6d13923",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "30",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "48237f25dfae575d4f34717301061de3",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Tell your story",
+                        "level": 3,
+                        "paddingTop": "20"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "bfdf6b28d64a83f1d22fbecbda11e428",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Mon, Jan 1",
+                        "textColor": "accent-4",
+                        "fontSize": "medium",
+                        "customCss": "& a{color:var(--np-color-accent-4);}"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "4a4c06615239c65013c753ee1c8597f2",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "<a href=\"#\">Event details</a>",
+                    "paddingTop": "40"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "170e577f1bc826169299214a92c4a681",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "70",
+                "customBlockGap": "0"
+              },
+              "children": [
+                {
+                  "id": "1dabe8e1018585b2f650b10c9eb0671f",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Event image",
+                    "size": "full",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "2d968aa726598d264cbe5adb713cf5ac",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "30",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "d3684d55942fed9a6e8dfccbfb617fed",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Tell your story",
+                        "level": 3,
+                        "paddingTop": "20"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "852f85b8083b655515e1d271d25b792c",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Mon, Jan 1",
+                        "textColor": "accent-4",
+                        "fontSize": "medium",
+                        "customCss": "& a{color:var(--np-color-accent-4);}"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "09e62d9d525a2085d8f6896e381351b6",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "<a href=\"#\">Event details</a>",
+                    "paddingTop": "40"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "f17323e92c5e1a949928729492c8e218",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "70",
+                "customBlockGap": "0"
+              },
+              "children": [
+                {
+                  "id": "f96e6dc12fdd39d756605bcec69d08cd",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Event image",
+                    "size": "full",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "611ab3b72b178f197462e59fba824766",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "30",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "bd1e9233e4206b6a6cb28b3c432ba7f7",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Tell your story",
+                        "level": 3,
+                        "paddingTop": "20"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "3ece1280b600b4f052680c8491e0a1fe",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Mon, Jan 1",
+                        "textColor": "accent-4",
+                        "fontSize": "medium",
+                        "customCss": "& a{color:var(--np-color-accent-4);}"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "f193397ade42faf6c98a5df12b987245",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "<a href=\"#\">Event details</a>",
+                    "paddingTop": "40"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/event-3-col",
+  "title": "Events, 3 columns with event images and titles",
+  "description": "A header with title and text and three columns that show 3 events with their images and titles.",
+  "categories": [
+    "banner"
+  ],
+  "keywords": [
+    "events",
+    "columns",
+    "images"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/event-3-col.php",
+    "categories": [
+      "banner"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

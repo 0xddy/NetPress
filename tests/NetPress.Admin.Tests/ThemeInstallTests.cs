@@ -30,6 +30,7 @@ namespace NetPress.Admin.Tests;
 public sealed partial class ThemeInstallTests
 {
     private const string AddPath = "/admin/themes/add";
+    private const string UpdatesPath = "/admin/themes/updates";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -56,6 +57,9 @@ public sealed partial class ThemeInstallTests
         Assert.Contains("下列主题已安装但不完整。", html, StringComparison.Ordinal);
         Assert.Contains("缺失父级主题。请安装「nope」父级主题。", html, StringComparison.Ordinal);
         Assert.DoesNotContain("value=\"delete:orphan\"", html, StringComparison.Ordinal);
+        Assert.Contains("<td>broken-manifest</td>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-theme=\"broken-manifest\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"delete:broken-manifest\"", html, StringComparison.Ordinal);
 
         // 都是随部署的主题：没有一个能删
         Assert.DoesNotContain("data-np-theme-delete", html, StringComparison.Ordinal);
@@ -356,6 +360,75 @@ public sealed partial class ThemeInstallTests
         var after = (await site.GetAsync("/admin/themes", site.Admin, Ct)).Body;
         Assert.DoesNotContain("np-bubble", after, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-theme-update=", after, StringComparison.Ordinal);
+
+        // —— 步骤：批量页从真实源列出两个候选，版本随勾选值固定；单项 Ajax 路径仍保留上面的覆盖 ——
+        site.Publish("prism", "1.0.0");
+        var (second, secondHeaders) = await FormAsync(site, "source", ("id", "prism"), ("source", "local"));
+        Assert.Contains("<p>主题安装成功。</p>", (await site.FormAsync(AddPath, second, site.Admin, secondHeaders, Ct)).Body, StringComparison.Ordinal);
+        site.Publish("lumen", "1.2.0");
+        // 包元数据宣称 1.1.0，主题清单却是旧版；检查更新仍有候选，安装阶段必须独立拒绝它。
+        site.Publish("prism", "1.1.0", manifestVersion: "0.9.0");
+        var updates = await site.GetAsync(UpdatesPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, updates.StatusCode);
+        Assert.Contains("<span class=\"np-bubble\">2</span>", updates.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"ids\" value=\"lumen@1.2.0\"", updates.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"ids\" value=\"prism@1.1.0\"", updates.Body, StringComparison.Ordinal);
+        Assert.Contains("Theme lumen</th><td>1.1.0</td><td>1.2.0</td>", updates.Body, StringComparison.Ordinal);
+        Assert.Contains("Theme prism</th><td>1.0.0</td><td>1.1.0</td>", updates.Body, StringComparison.Ordinal);
+        Assert.Equal(2, (await site.Installer.CheckAsync(Ct)).Count);
+
+        // 无权限的 GET、带该用户有效防伪令牌的 POST 均不可执行。
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(UpdatesPath, site.Editor, Ct)).StatusCode);
+        var (editorToken, editorCookie) = await site.TokenAsync("/admin", site.Editor);
+        var forbidden = await site.FormAsync(UpdatesPath,
+            [new("__RequestVerificationToken", editorToken), new("_handler", "theme-updates"), new("ids", "lumen@1.2.0")],
+            site.Editor, new Dictionary<string, string> { ["Cookie"] = editorCookie }, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.Equal("1.1.0", site.Find("lumen")?.Version);
+
+        // 失败项放在前面；重复勾选只产生一条结果，后面的有效主题仍升级成功。
+        var (batch, batchHeaders) = await BatchFormAsync(site, "prism@1.1.0", "prism@1.1.0", "lumen@1.2.0");
+        var partial = await site.FormAsync(UpdatesPath, batch, site.Admin, batchHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, partial.StatusCode);
+        Assert.Equal(1, Regex.Count(partial.Body, "data-np-theme-update-result=\"prism@1.1.0\"", RegexOptions.CultureInvariant));
+        Assert.Contains("data-np-theme-update-result=\"prism@1.1.0\" data-status=\"failed\"", partial.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-theme-update-result=\"lumen@1.2.0\" data-status=\"success\"", partial.Body, StringComparison.Ordinal);
+        Assert.Equal("1.0.0", site.Find("prism")?.Version);
+        Assert.Equal("1.2.0", site.Find("lumen")?.Version);
+
+        // 翻页期间源已有更新：旧候选、已升级候选、从未安装的 ID 都不能借旧表单装上。
+        site.Publish("prism", "1.2.0");
+        var (stale, staleHeaders) = await BatchFormAsync(site, "prism@1.1.0", "lumen@1.2.0", "ghost@1.0.0");
+        var expired = await site.FormAsync(UpdatesPath, stale, site.Admin, staleHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, expired.StatusCode);
+        foreach (var key in new[] { "prism@1.1.0", "lumen@1.2.0", "ghost@1.0.0" })
+        {
+            Assert.Contains($"data-np-theme-update-result=\"{key}\" data-status=\"failed\"", expired.Body, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("1.0.0", site.Find("prism")?.Version);
+        Assert.Equal("1.2.0", site.Find("lumen")?.Version);
+        Assert.Null(site.Find("ghost"));
+
+        // 重新选择两个真正可升级的主题；重送旧表单既不降级，也不偷偷追随源的新版本。
+        site.Publish("lumen", "1.3.0");
+        var (both, bothHeaders) = await BatchFormAsync(site, "lumen@1.3.0", "prism@1.2.0");
+        var completed = await site.FormAsync(UpdatesPath, both, site.Admin, bothHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, completed.StatusCode);
+        Assert.DoesNotContain("np-bubble", completed.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-theme-update-result=\"lumen@1.3.0\" data-status=\"success\"", completed.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-theme-update-result=\"prism@1.2.0\" data-status=\"success\"", completed.Body, StringComparison.Ordinal);
+        site.Publish("lumen", "1.4.0");
+        var replayed = await site.FormAsync(UpdatesPath, both, site.Admin, bothHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, replayed.StatusCode);
+        Assert.Contains("data-np-theme-update-result=\"lumen@1.3.0\" data-status=\"failed\"", replayed.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-theme-update-result=\"prism@1.2.0\" data-status=\"failed\"", replayed.Body, StringComparison.Ordinal);
+        var older = await site.FormAsync(UpdatesPath, batch, site.Admin, batchHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, older.StatusCode);
+        Assert.Contains("data-np-theme-update-result=\"lumen@1.2.0\" data-status=\"failed\"", older.Body, StringComparison.Ordinal);
+        Assert.Contains("data-np-theme-update-result=\"prism@1.1.0\" data-status=\"failed\"", older.Body, StringComparison.Ordinal);
+        Assert.Equal("1.3.0", site.Find("lumen")?.Version);
+        Assert.Equal("1.2.0", site.Find("prism")?.Version);
     }
 
     [Fact]
@@ -378,6 +451,18 @@ public sealed partial class ThemeInstallTests
 
         var (fromUrl, fromUrlHeaders) = await FormAsync(site, "url", ("url", "https://example.com/lumen.zip"));
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(AddPath, fromUrl, site.Admin, fromUrlHeaders, Ct)).StatusCode);
+
+        var updates = await site.GetAsync(UpdatesPath, site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, updates.StatusCode);
+        Assert.Contains("不可变部署模式。", updates.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"ids\"", updates.Body, StringComparison.Ordinal);
+        // 不可变页没有操作表单，令牌从仍可访问的安装页取得，直接伪造提交也要被拒绝。
+        var (token, cookie) = await site.TokenAsync(AddPath);
+        var batch = await site.FormAsync(UpdatesPath,
+            [new("__RequestVerificationToken", token), new("_handler", "theme-updates"), new("ids", "ink@2.0.0")],
+            site.Admin, new Dictionary<string, string> { ["Cookie"] = cookie }, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, batch.StatusCode);
+        Assert.Equal("1.0.0", site.Find("ink")?.Version);
     }
 
     /// <summary>闪存 cookie 里的那句话（URL 编码的 JSON，中文按 \uXXXX 转义）。</summary>
@@ -398,6 +483,15 @@ public sealed partial class ThemeInstallTests
         var list = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token), new("_handler", handler) };
         list.AddRange(fields.Select(static f => new KeyValuePair<string, string>(f.Name, f.Value)));
         return (list, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
+    }
+
+    /// <summary>从批量升级页取防伪令牌，提交页面实际使用的选择字段。</summary>
+    private static async Task<(List<KeyValuePair<string, string>> Fields, Dictionary<string, string> Headers)> BatchFormAsync(ThemeSite site, params string[] selected)
+    {
+        var (token, cookie) = await site.TokenAsync(UpdatesPath);
+        var fields = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token), new("_handler", "theme-updates") };
+        fields.AddRange(selected.Select(static key => new KeyValuePair<string, string>("ids", key)));
+        return (fields, new Dictionary<string, string> { ["Cookie"] = cookie });
     }
 
     [GeneratedRegex("name=\"pending\" value=\"([0-9a-f]{32})\"")]
@@ -435,6 +529,7 @@ public sealed partial class ThemeInstallTests
             await File.WriteAllBytesAsync(Path.Combine(themes, "ink", "assets", "screenshot.png"), Pixel, cancellationToken);
             Write(themes, "paper", """{ "id": "paper", "name": "Paper", "version": "2.0.0" }""");
             Write(themes, "orphan", """{ "id": "orphan", "name": "Orphan", "version": "1.0.0", "parent": "nope" }""");
+            Write(themes, "broken-manifest", "{");
             Write(themes, "needy", """{ "id": "needy", "name": "Needy", "version": "1.0.0", "requires": { "plugins": { "acme.missing": "*" } } }""");
             Directory.CreateDirectory(result.Feed);
 
@@ -471,9 +566,9 @@ public sealed partial class ThemeInstallTests
         }
 
         /// <summary>拼一个主题 zip：<c>theme.json</c> + 首页模板 + 样式 + 截图，可以放在唯一一层顶级目录下（WordPress 式）。</summary>
-        public static byte[] Theme(string id, string version = "1.0.0", string prefix = "", string? author = null, string? extra = null, bool nuspec = false)
+        public static byte[] Theme(string id, string version = "1.0.0", string prefix = "", string? author = null, string? extra = null, bool nuspec = false, string? manifestVersion = null)
         {
-            var manifest = $$"""{ "id": "{{id}}", "name": "Theme {{id}}", "version": "{{version}}"{{(author is null ? "" : $", \"author\": \"{author}\"")}}{{extra}} }""";
+            var manifest = $$"""{ "id": "{{id}}", "name": "Theme {{id}}", "version": "{{manifestVersion ?? version}}"{{(author is null ? "" : $", \"author\": \"{author}\"")}}{{extra}} }""";
             var entries = new List<(string Path, byte[] Content)>
             {
                 (prefix + "theme.json", Encoding.UTF8.GetBytes(manifest)),
@@ -516,8 +611,8 @@ public sealed partial class ThemeInstallTests
         }
 
         /// <summary>往本地主题源里放一个 nupkg（<c>{id}.{version}.nupkg</c>）。</summary>
-        public void Publish(string id, string version) =>
-            File.WriteAllBytes(Path.Combine(Feed, $"{id}.{version}.nupkg"), Theme(id, version, nuspec: true));
+        public void Publish(string id, string version, string? manifestVersion = null) =>
+            File.WriteAllBytes(Path.Combine(Feed, $"{id}.{version}.nupkg"), Theme(id, version, nuspec: true, manifestVersion: manifestVersion));
 
         /// <summary>直接经安装器装一个（同 ID 已装时替换）。</summary>
         public async Task InstallAsync(byte[] package)
@@ -537,9 +632,9 @@ public sealed partial class ThemeInstallTests
             return page.Items;
         }
 
-        public async Task<(string Token, string Cookie)> TokenAsync(string path)
+        public async Task<(string Token, string Cookie)> TokenAsync(string path, ClaimsPrincipal? user = null)
         {
-            var page = await GetAsync(path, Admin, CancellationToken.None);
+            var page = await GetAsync(path, user ?? Admin, CancellationToken.None);
             Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
             var token = TokenPattern().Match(page.Body).Groups[1].Value;
             Assert.NotEmpty(token);

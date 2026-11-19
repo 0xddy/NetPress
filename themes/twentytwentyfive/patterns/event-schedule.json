@@ -1,0 +1,669 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "389519e48fa2145124ca197a53a9bc84",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "a5108be1fb5c913c5070bf6cc0670bd1",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "2af22a84b9ebf30d9759e8806d80a1ea",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Agenda",
+                "level": 2,
+                "fontSize": "xx-large"
+              },
+              "children": []
+            },
+            {
+              "id": "1749d4ca6af5e6d35b32223ce41504e1",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "These are some of the upcoming events."
+              },
+              "children": []
+            },
+            {
+              "id": "b58bef83d9175002754ab017f0d148cd",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "b4f0effc10f7e1f3bfc7883bb2565665",
+              "type": "core/group",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingBottom": "40",
+                "borderTop": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "d0910af67e1f5528b875afafa75b367b",
+                  "type": "core/columns",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "b639bc1f29ff80ae382fb80b69d99dfe",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "40%",
+                        "verticalAlign": "top"
+                      },
+                      "children": [
+                        {
+                          "id": "6302e4920605a3965baa84e703b4e37c",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "level": 3
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "4b2dad330cb82f6be5dc363c66dfaed8",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "60%",
+                        "verticalAlign": "top"
+                      },
+                      "children": [
+                        {
+                          "id": "8db7ed6808c7d806d7b1b67a94b2f47d",
+                          "type": "core/columns",
+                          "attrs": {
+                            "marginTop": "40",
+                            "marginBottom": "40",
+                            "isStackedOnMobile": false,
+                            "style": {
+                              "spacing": {
+                                "blockGap": {
+                                  "top": "var:preset|spacing|40",
+                                  "left": "var:preset|spacing|40"
+                                }
+                              }
+                            },
+                            "blockGap": {
+                              "top": "var:preset|spacing|40",
+                              "left": "var:preset|spacing|40"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "bcf8ac2a3dbc7e06295be69f8798fe6d",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "33.33%"
+                              },
+                              "children": [
+                                {
+                                  "id": "47c9d6548bfb8d4828ecd84ce38e58c9",
+                                  "type": "core/image",
+                                  "attrs": {
+                                    "src": "/_themes/twentytwentyfive/current/images/marshland-birds-square.webp",
+                                    "alt": "Birds on a lake.",
+                                    "size": "full",
+                                    "style": {
+                                      "layout": {
+                                        "selfStretch": "fixed",
+                                        "flexSize": "270px"
+                                      }
+                                    },
+                                    "linkDestination": "none",
+                                    "aspectRatio": "1",
+                                    "scale": "cover",
+                                    "flexItem": {
+                                      "selfStretch": "fixed",
+                                      "flexSize": "270px"
+                                    }
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "id": "b4672a8978b7cb603396da00d2b1aeba",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "66.66%"
+                              },
+                              "children": [
+                                {
+                                  "id": "7b8edfc0e00fbea2a1e2cdfefd412860",
+                                  "type": "core/group",
+                                  "attrs": {
+                                    "layout": {
+                                      "type": "flex",
+                                      "orientation": "vertical",
+                                      "justifyContent": "stretch"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "9fa2ebb0e8bccb387f0641b5133b6dcd",
+                                      "type": "core/group",
+                                      "attrs": {
+                                        "blockGap": "20",
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "vertical",
+                                          "justifyContent": "stretch"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "51f38cf7d625cafb537f7b66ed4c6fa2",
+                                          "type": "core/heading",
+                                          "attrs": {
+                                            "text": "<a href=\"#\">Fauna from North America and its characteristics</a>",
+                                            "level": 4
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "18615e47428e2b1b4c892a5dd3f368d7",
+                                          "type": "core/paragraph",
+                                          "attrs": {
+                                            "text": "9 AM — 11 AM"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "750abce1b7faf2822a8b2b6632af6289",
+                                      "type": "core/paragraph",
+                                      "attrs": {
+                                        "text": "Lecture by <a href=\"#\">Prof. Fiona Presley</a>",
+                                        "fontSize": "small"
+                                      },
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "64107cfc3dfd90ee047978ed457b17e1",
+                          "type": "core/columns",
+                          "attrs": {
+                            "marginTop": "40",
+                            "marginBottom": "40",
+                            "isStackedOnMobile": false,
+                            "style": {
+                              "spacing": {
+                                "blockGap": {
+                                  "top": "var:preset|spacing|40",
+                                  "left": "var:preset|spacing|40"
+                                }
+                              }
+                            },
+                            "blockGap": {
+                              "top": "var:preset|spacing|40",
+                              "left": "var:preset|spacing|40"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "ffb5e1ca9a4cd7999d2abdf5359ca1fb",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "33.33%"
+                              },
+                              "children": [
+                                {
+                                  "id": "bff319e04bce1e39656a0bffa6bf3a0b",
+                                  "type": "core/image",
+                                  "attrs": {
+                                    "src": "/_themes/twentytwentyfive/current/images/coral-square.webp",
+                                    "alt": "View of the deep ocean.",
+                                    "size": "full",
+                                    "style": {
+                                      "layout": {
+                                        "selfStretch": "fixed",
+                                        "flexSize": "270px"
+                                      }
+                                    },
+                                    "linkDestination": "none",
+                                    "aspectRatio": "1",
+                                    "scale": "cover",
+                                    "flexItem": {
+                                      "selfStretch": "fixed",
+                                      "flexSize": "270px"
+                                    }
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "id": "d8939ebc7ce11a2367572e5005dd9c7e",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "66.66%"
+                              },
+                              "children": [
+                                {
+                                  "id": "76eb1084ed7989e32209a15b3e958550",
+                                  "type": "core/group",
+                                  "attrs": {
+                                    "layout": {
+                                      "type": "flex",
+                                      "orientation": "vertical",
+                                      "justifyContent": "stretch"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "fe4217e0bec4d3d678187604f626756b",
+                                      "type": "core/group",
+                                      "attrs": {
+                                        "blockGap": "20",
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "vertical",
+                                          "justifyContent": "stretch"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "9546f48238ee40037ed45523d68985b8",
+                                          "type": "core/heading",
+                                          "attrs": {
+                                            "text": "<a href=\"#\">Things you didn’t know about the deep ocean</a>",
+                                            "level": 4
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "388626f1027cacc798825335795e5d07",
+                                          "type": "core/paragraph",
+                                          "attrs": {
+                                            "text": "9 AM — 11 AM"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "75b030293b92b6b652ab18c4e68e3f7f",
+                                      "type": "core/paragraph",
+                                      "attrs": {
+                                        "text": "Lecture by <a href=\"#\">Prof. Fiona Presley</a>",
+                                        "fontSize": "small"
+                                      },
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "cd95d2387f06107d4b7fec7f8b3b4f18",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|30"
+              },
+              "children": []
+            },
+            {
+              "id": "90224d5ae1b3a20c955b4fbce4a99b57",
+              "type": "core/group",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingBottom": "40",
+                "borderTop": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "stretch"
+                }
+              },
+              "children": [
+                {
+                  "id": "a08f20921d67be9da0333f2d3e49a30c",
+                  "type": "core/columns",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "6a69763aea15b435fce032240032fe51",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "40%",
+                        "verticalAlign": "top"
+                      },
+                      "children": [
+                        {
+                          "id": "89799060bc6851b79d4962e38c256028",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Mon, Jan 1",
+                            "level": 3
+                          },
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "id": "14c913ee0ccd58069ef527bb9e00836f",
+                      "type": "core/column",
+                      "attrs": {
+                        "width": "60%",
+                        "verticalAlign": "top"
+                      },
+                      "children": [
+                        {
+                          "id": "74f67b6e224b37602d695fdf4a5f7e55",
+                          "type": "core/columns",
+                          "attrs": {
+                            "marginTop": "40",
+                            "marginBottom": "40",
+                            "isStackedOnMobile": false,
+                            "style": {
+                              "spacing": {
+                                "blockGap": {
+                                  "top": "var:preset|spacing|40",
+                                  "left": "var:preset|spacing|40"
+                                }
+                              }
+                            },
+                            "blockGap": {
+                              "top": "var:preset|spacing|40",
+                              "left": "var:preset|spacing|40"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "5a2a6bd4a21c12292bdb9f0b6f8f6453",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "33.33%"
+                              },
+                              "children": [
+                                {
+                                  "id": "26b803f18522bbc8dc33c8ce681f7ed6",
+                                  "type": "core/image",
+                                  "attrs": {
+                                    "src": "/_themes/twentytwentyfive/current/images/parthenon-square.webp",
+                                    "alt": "The Acropolis of Athens.",
+                                    "size": "full",
+                                    "style": {
+                                      "layout": {
+                                        "selfStretch": "fixed",
+                                        "flexSize": "270px"
+                                      }
+                                    },
+                                    "linkDestination": "none",
+                                    "aspectRatio": "1",
+                                    "scale": "cover",
+                                    "flexItem": {
+                                      "selfStretch": "fixed",
+                                      "flexSize": "270px"
+                                    }
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "id": "08c36779a51c7acde0dceaa2808b4793",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "66.66%"
+                              },
+                              "children": [
+                                {
+                                  "id": "09c59fac0b08310204879a09cef2d8f8",
+                                  "type": "core/group",
+                                  "attrs": {
+                                    "layout": {
+                                      "type": "flex",
+                                      "orientation": "vertical",
+                                      "justifyContent": "stretch"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "5a9c3679d78d9d9936fd14964cadee5f",
+                                      "type": "core/group",
+                                      "attrs": {
+                                        "blockGap": "20",
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "vertical",
+                                          "justifyContent": "stretch"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "e80422c68cc4f5a6c3fd5e9dec501ec4",
+                                          "type": "core/heading",
+                                          "attrs": {
+                                            "text": "<a href=\"#\">Ancient buildings and symbols</a>",
+                                            "level": 4
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "f6eb40cb25465b46b23df32991377367",
+                                          "type": "core/paragraph",
+                                          "attrs": {
+                                            "text": "9 AM — 11 AM"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "b2c98943a89fc7362ecf017bfa67f9d3",
+                                      "type": "core/paragraph",
+                                      "attrs": {
+                                        "text": "Lecture by <a href=\"#\">Prof. Fiona Presley</a>",
+                                        "fontSize": "small"
+                                      },
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "a8f5095603564698e620a9effa652026",
+                          "type": "core/columns",
+                          "attrs": {
+                            "marginTop": "40",
+                            "marginBottom": "40",
+                            "isStackedOnMobile": false,
+                            "style": {
+                              "spacing": {
+                                "blockGap": {
+                                  "top": "var:preset|spacing|40",
+                                  "left": "var:preset|spacing|40"
+                                }
+                              }
+                            },
+                            "blockGap": {
+                              "top": "var:preset|spacing|40",
+                              "left": "var:preset|spacing|40"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "12a51b275ca61c35717ff67f8ba335fe",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "33.33%"
+                              },
+                              "children": [
+                                {
+                                  "id": "9dc16dd9af71901f07c7e3ca07db7eb6",
+                                  "type": "core/image",
+                                  "attrs": {
+                                    "src": "/_themes/twentytwentyfive/current/images/agenda-img-4.webp",
+                                    "alt": "Black and white photo of an African woman.",
+                                    "size": "full",
+                                    "style": {
+                                      "layout": {
+                                        "selfStretch": "fixed",
+                                        "flexSize": "270px"
+                                      }
+                                    },
+                                    "linkDestination": "none",
+                                    "aspectRatio": "1",
+                                    "scale": "cover",
+                                    "flexItem": {
+                                      "selfStretch": "fixed",
+                                      "flexSize": "270px"
+                                    }
+                                  },
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "id": "bc4470c31d5faab42d65fa8e102a2ada",
+                              "type": "core/column",
+                              "attrs": {
+                                "width": "66.66%"
+                              },
+                              "children": [
+                                {
+                                  "id": "8c0e91cc23575abfe478392e08ac0939",
+                                  "type": "core/group",
+                                  "attrs": {
+                                    "layout": {
+                                      "type": "flex",
+                                      "orientation": "vertical",
+                                      "justifyContent": "stretch"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "id": "0572c8c2cb4e1023d3dc32656aaef059",
+                                      "type": "core/group",
+                                      "attrs": {
+                                        "blockGap": "20",
+                                        "layout": {
+                                          "type": "flex",
+                                          "orientation": "vertical",
+                                          "justifyContent": "stretch"
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "id": "ee6536383e34b599fb5b1fffeebbafdb",
+                                          "type": "core/heading",
+                                          "attrs": {
+                                            "text": "<a href=\"#\">An introduction to African dialects</a>",
+                                            "level": 4
+                                          },
+                                          "children": []
+                                        },
+                                        {
+                                          "id": "41a787d569ba501e49a18ab0a4e50bcb",
+                                          "type": "core/paragraph",
+                                          "attrs": {
+                                            "text": "9 AM — 11 AM"
+                                          },
+                                          "children": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "13b2840068412565613b33e966045934",
+                                      "type": "core/paragraph",
+                                      "attrs": {
+                                        "text": "Lecture by <a href=\"#\">Prof. Fiona Presley</a>",
+                                        "fontSize": "small"
+                                      },
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/event-schedule",
+  "title": "Event schedule",
+  "description": "A section with specified dates and times for an event.",
+  "categories": [
+    "about"
+  ],
+  "keywords": [
+    "events",
+    "agenda",
+    "schedule",
+    "lectures"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/event-schedule.php",
+    "categories": [
+      "about"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

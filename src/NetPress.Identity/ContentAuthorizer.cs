@@ -21,13 +21,13 @@ public static class CapabilityMap
         ArgumentException.ThrowIfNullOrWhiteSpace(capabilityType);
         var userId = principal.GetUserId();
         var own = content is null || (content.AuthorId is { } author && author == userId);
-        var published = content?.IsPublished == true;
+        var requiresPublishedEdit = content?.Status is ContentStatus.Published or ContentStatus.Scheduled;
         var isPrivate = content?.Status == ContentStatus.Private;
         var required = new List<string>(3);
         switch (operation)
         {
             case ContentOperation.Read:
-                if (content is null || published)
+                if (content is null || content.IsPublished)
                 {
                     break;
                 }
@@ -50,7 +50,7 @@ public static class CapabilityMap
                 break;
             case ContentOperation.Edit:
                 required.Add(Capabilities.Content(capabilityType, own ? Capabilities.Edit : Capabilities.EditOthers));
-                if (published)
+                if (requiresPublishedEdit)
                 {
                     required.Add(Capabilities.Content(capabilityType, Capabilities.EditPublished));
                 }
@@ -71,7 +71,7 @@ public static class CapabilityMap
                 break;
             case ContentOperation.Delete:
                 required.Add(Capabilities.Content(capabilityType, own ? Capabilities.Delete : Capabilities.DeleteOthers));
-                if (published)
+                if (requiresPublishedEdit)
                 {
                     required.Add(Capabilities.Content(capabilityType, Capabilities.EditPublished));
                 }

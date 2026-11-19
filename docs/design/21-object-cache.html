@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对象缓存 · NetPress</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js" defer></script>
+</head>
+<body data-page="design/21-object-cache.html" data-root="../">
+<main class="main"><article class="page">
+
+<p class="eyebrow">二、.NET 方案设计 · 21</p>
+<h1>对象缓存</h1>
+<p class="lead">在现有 C# SDK 上补充分组对象缓存。宿主使用 Microsoft HybridCache 处理读穿、序列化和同进程并发加载，通过 .NET 的具名 <code>IDistributedCache</code> 选择 Redis 或第三方后端。共享组默认按 TTL 过期，需要与业务写入同步失效的组可采用数据版本。</p>
+
+<h2 id="baseline">现状和设计依据</h2>
+<p>已发布的 <code>IObjectCache</code> 支持泛型读穿、按键和标签移除、清空及诊断计数。<code>MemoryObjectCache</code> 每个 Shell 各有一份，会为页面登记依赖标签，并在失效发生时拦住跨失效回填。当前实现同键并发缺失时各自回源，<code>null</code> 次次重算。旧代码继续通过原接口和本地语义运行。</p>
+<p>WordPress 对象缓存把按组和键访问、是否命中、持久后端替换做成稳定契约。它默认按请求复用，持久插件可接 Redis，部分组只在请求中复用。NetPress 采用这些边界，并使用 C# 泛型、显式生命周期、取消令牌和依赖注入表达同类能力。NetPress 的对象缓存是可重建数据，持久业务状态使用数据库或设置服务。<a href="https://developer.wordpress.org/reference/classes/wp_object_cache/">WordPress 对象缓存</a> · <a href="https://developer.wordpress.org/reference/functions/wp_cache_get/">命中语义</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">方案</th><th scope="col">适用边界</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">HybridCache</th><td>首选，中央包表已锁定 <code>10.11.0</code>。提供同实例加载合并、过期及序列化，支持通过 <code>DistributedCacheServiceKey</code> 解析具名后端。NetPress 按组配置过期与失效。<a href="https://learn.microsoft.com/en-us/aspnet/core/performance/caching/hybrid?view=aspnetcore-10.0#cache-storage">缓存层与失效范围</a> · <a href="https://github.com/dotnet/extensions/blob/v10.11.0/src/Libraries/Microsoft.Extensions.Caching.Hybrid/Internal/DefaultHybridCache.cs#L64-L83">具名后端源码</a></td></tr>
+    <tr><th scope="row">IDistributedCache</th><td>用于传输带 TTL 的字节，Redis 可用 Microsoft 的 StackExchangeRedis 适配器。单独使用时，加载合并、类型、版本键和错误语义均由调用层负责。将它作为后端扩展点，业务调用方只依赖 SDK。<a href="https://learn.microsoft.com/en-us/aspnet/core/performance/caching/distributed?view=aspnetcore-10.0">分布式缓存</a></td></tr>
+    <tr><th scope="row">FusionCache</th><td>可通过其 HybridCache 适配器评估通知、熔断等能力。节点通知适合提前回收内存。接入时以选定组的失效语义验收。<a href="https://github.com/ZiggyCreatures/FusionCache/blob/main/docs/MicrosoftHybridCache.md">FusionCache 适配器</a> · <a href="https://github.com/ZiggyCreatures/FusionCache/blob/main/docs/Backplane.md">节点通知</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="sdk">C# 调用契约</h2>
+<p>为显式登记的组增加 <code>IGroupedObjectCache</code>，与原 <code>IObjectCache</code> 一起发布。后者的同步清理及 <code>Count</code> 继续面向原 Shell 内存。组句柄在 Shell 构建时由登记产生，绑定所属插件、稳定组名、值类型、契约版本、作用域、默认 TTL 和上限。共享组还可选择数据版本策略。通过 <code>AddObjectCacheGroup&lt;T, TLoader&gt;</code> 登记，业务代码从依赖注入取得同一个组句柄。</p>
+<pre data-title="SDK 调用签名"><code class="csharp">public readonly record struct CacheLookup&lt;T&gt;(bool Found, T? Value);
+
+public interface IGroupedObjectCache
+{
+    bool SharedEnabled { get; }
+
+    ValueTask&lt;CacheLookup&lt;T&gt;&gt; TryGetAsync&lt;T&gt;(
+        ObjectCacheGroup&lt;T&gt; group, string key,
+        CancellationToken cancellationToken = default);
+
+    ValueTask&lt;T&gt; GetOrCreateAsync&lt;T&gt;(
+        ObjectCacheGroup&lt;T&gt; group, string key,
+        CancellationToken cancellationToken = default);
+
+    ValueTask SetAsync&lt;T&gt;(
+        ObjectCacheGroup&lt;T&gt; group, string key, T value,
+        TimeSpan? ttl = null, string? sourceVersion = null,
+        CancellationToken cancellationToken = default);
+
+    ValueTask RemoveAsync&lt;T&gt;(
+        ObjectCacheGroup&lt;T&gt; group, string key,
+        CancellationToken cancellationToken = default);
+
+    ValueTask InvalidateGroupAsync&lt;T&gt;(
+        ObjectCacheGroup&lt;T&gt; group,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IObjectCacheLoader&lt;T&gt;
+{
+    ValueTask&lt;T&gt; LoadAsync(string key, CancellationToken cancellationToken);
+}</code></pre>
+<ul>
+  <li><code>TryGetAsync</code> 纯读，以 <code>Found</code> 区分缺失和已缓存的 <code>null</code>、<code>false</code> 或 <code>0</code>。<code>GetOrCreateAsync</code> 缺失或缓存不可用时调用已登记的加载器。合并加载由宿主创建独立 Shell 作用域，并在完成后释放。</li>
+  <li><code>SetAsync</code> 写入已经计算好的值，可在组上限内为单个条目指定 TTL。省略 TTL 时使用组默认值。共享写入沿用 HybridCache 的尽力写入语义，业务数据由来源提交。<code>RemoveAsync</code> 删除当前版本中的一个键，同组其它键仍可命中。<code>InvalidateGroupAsync</code> 切换整个组的缓存版本。<a href="https://developer.wordpress.org/reference/functions/wp_cache_set/">WordPress 写入契约</a> · <a href="https://developer.wordpress.org/reference/functions/wp_cache_delete/">逐键删除契约</a></li>
+  <li>缓存层负责组与站点隔离、序列化、过期、存取和失效。业务调用方决定缓存什么、是否共享、用哪个业务键、何时回源。权限检查和事务或预览视图的选择也由业务负责。参与页面渲染的调用方可通过现有 <code>IPageCacheFeature.AddTag</code> 登记页面依赖。</li>
+</ul>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">组作用域</th><th scope="col">可见范围及清理方式</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">请求</th><td>当前请求或后台任务的作用域字典。清组只影响本作用域。用于请求内重复计算。</td></tr>
+    <tr><th scope="row">Shell</th><td>同一 Shell 内有限容量的内存缓存。清组影响本 Shell，Shell 回收时释放。用于可跨请求复用的进程内对象。</td></tr>
+    <tr><th scope="row">站点共享</th><td>同站节点使用同一个已配置的后端。首批用 Redis L2，通过 <code>DisableLocalCache</code> 关闭共享组的本地读写。</td></tr>
+  </tbody>
+</table></div>
+<p>跨站共享随将来明确的网络作用域扩展。批量操作、原子条件写和计数器按使用场景添加，由后端声明所支持的能力。<a href="https://developer.wordpress.org/reference/functions/wp_cache_supports/">WordPress 后端能力查询</a></p>
+
+<h2 id="providers">后端选择与插件生命周期</h2>
+<p>后端通过现有 <code>Plugin.ConfigureServices</code> 注册具名 <code>IDistributedCache</code>，服务键使用稳定的提供者 ID。宿主选定一个后端，配置示例为 <code>ObjectCache:Provider = core.redis</code>。冻结 Shell 前确认所选服务键有唯一注册。无选定后端时，站点共享组直接访问数据源，请求与 Shell 组可继续使用各自内存。配置错误沿已有候选 Shell 校验流程报告。</p>
+<pre data-title="宿主选择已登记的 Redis 后端"><code class="csharp">services.AddKeyedSingleton&lt;IDistributedCache&gt;("core.redis", (sp, _) =&gt;
+    new RedisCache(sp.GetRequiredService&lt;IOptions&lt;RedisCacheOptions&gt;&gt;()));
+
+services.AddHybridCache(options =&gt;
+    options.DistributedCacheServiceKey = "core.redis");</code></pre>
+<p>示例中的 Redis 配置由宿主读取。生产实现让连接由 DI 管理，按端点复用并按所有者释放。业务插件仍可注册其它具名后端，Shell 只实例化选中的后端。插件包通过宿主共享的 Microsoft 扩展程序集交换接口。组描述、加载器与序列化配置随 Shell 生命周期回收。启停、替换和后端选型沿用构建并交换 Shell 的流程。</p>
+
+<h2 id="versioning">共享缓存的失效方式</h2>
+<p>两种方式共用同一套 SDK 和存储后端，组登记时选择。共享键包含部署实例、站点、组、契约版本与业务键。同站节点共用 <code>ObjectCache:Instance</code>，缺省为 <code>default</code>。恢复数据库时切换标识。清组在缓存后端切换本组的命名空间，由 TTL 回收旧条目。组版本记录缺失时使用新值，避免重新使用仍有条目的命名空间。</p>
+
+<h3>按 TTL 过期</h3>
+<p>共享组的默认方式。读取直接访问缓存后端，适用于 RSS、外部 API 响应等允许短暂陈旧的数据。写入覆盖当前键，删除后同键可重新回填。与写入或删除重叠的加载结果按 TTL 过期，需要在业务提交后立即淘汰旧值的组可选择数据版本。</p>
+
+<h3 id="site-management">站点管理与清理</h3>
+<p><code>ISharedObjectCacheControl</code> 提供已选后端名称与站点级失效。每个共享条目的键都包含读取开始时取得的站点版本与组版本。清本站只更新一个后端版本键，位于其它节点的组同时失效。清单组只更新其组版本。正在回源的旧请求仍写入旧键，条目由原 TTL 回收。已有部署升级时，新版宿主首次使用本站版本生成新键，原条目按原期限回收。同站节点均升级到支持站点版本的宿主后，管理清理覆盖整组节点。</p>
+<p>可重试的调用方通过 <code>InvalidateIfOlderAsync(requestedAt)</code> 传入同一次失效请求的原始时刻。宿主在本站的分布式锁内读取版本，用 UTC 毫秒比较清理时刻。同一毫秒内的请求可以合并。若已有清理覆盖该时刻，重试保留随后回填的对象。版本仍占 16 字节，兼容已有后端中的随机版本。手工调用 <code>InvalidateAsync()</code> 总会推进版本。排期、重试策略和页面输出管理分别由调用方及相应子系统负责。</p>
+<p>扩展可通过 DI 枚举 <code>IObjectCacheGroup</code> 的稳定标识与作用域，并通过 <code>ISharedObjectCachePolicy</code> 为共享组提供期限和分区。宿主取各策略与条目的最短期限，组合分区以隔离设置变更。期限不大于零时使用请求内缓存。Total Cache 用请求组复用本作用域的设置快照，从主库读取一次，使新请求能观察另一节点保存的设置。权限、配置表单及后端连通性提示由管理插件处理。</p>
+
+<h3>按数据版本失效</h3>
+<p>组从业务登记的数据源取得已提交版本。缓存层在读取和回填时使用同一次取得的版本。预计算后的 <code>SetAsync</code> 须带上计算该值时的 <code>sourceVersion</code>。业务提交新版后开始的读会取得新版本，较早开始的加载仍写入旧版本的键。</p>
+<p>首个试点可复用 <code>DatabaseCacheRevision.ForPublicPages</code> 的事务计数。计数与其跟踪的业务写入一起提交或回滚。使用这个版本源的组承担主库读取成本。<a href="https://github.com/dotnet/extensions/blob/v10.11.0/src/Libraries/Microsoft.Extensions.Caching.Hybrid/Internal/DefaultHybridCache.StampedeStateT.cs">HybridCache 回填实现</a></p>
+
+<h2 id="delivery">试点与验收</h2>
+<ol>
+  <li><strong>启用共享。</strong> 同站各个宿主设置 <code>ObjectCache__Provider=core.redis</code> 和 <code>ConnectionStrings__redis</code>。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
+  <li><strong>共享试点。</strong> WordPress.tv 的公开视频 ID 和尺寸按 TTL 共享。公开分类法的祖先路径按事务版本失效，术语存储负责判断是否直接读取当前事务。可在 SQLite、MySQL 和 PostgreSQL 核对版本，再用两个宿主连接同一 Redis 验证写入、失效、回源和站点隔离。</li>
+</ol>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">场景</th><th scope="col">通过条件</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">TTL 共享与回源</th><td>A 写入带单条 TTL 的结果，B 命中。到期或缓存不可用时可回源。</td></tr>
+    <tr><th scope="row">逐键和整组失效</th><td>B 能观察 A 的删除。逐键删除保留同组其它值，清组保留其它组与站点。</td></tr>
+    <tr><th scope="row">事务提交和并发回填</th><td>业务提交新版本后，A、B 的新读只访问新版本。延迟完成的旧加载仍使用旧键。事务回滚保留原版本。</td></tr>
+    <tr><th scope="row">取消与兼容</th><td>同一进程合并的加载中，一个等待方取消后，另一等待方仍可取得结果。旧插件继续使用原对象缓存。</td></tr>
+  </tbody>
+</table></div>
+<p>设计已用独立 .NET 10 探针验证 HybridCache 10.11.0 的具名 Redis、跨实例内存副本行为、仅使用 L2 的读取、版本键、空值命中、站点键隔离及同实例加载取消。探针在同一进程中的两个独立容器连接真实 Redis。上表是实现后的 NetPress 宿主验收。</p>
+
+</article></main>
+</body>
+</html>

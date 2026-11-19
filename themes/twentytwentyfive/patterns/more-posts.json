@@ -1,0 +1,155 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "cdf77fa4233d915018f6ddc699cf5db9",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "wide",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "e083457ef98766279868b054468a6fe3",
+          "type": "core/heading",
+          "attrs": {
+            "text": "More posts",
+            "level": 2,
+            "blockWidth": "wide",
+            "fontSize": "small",
+            "fontStyle": "normal",
+            "fontWeight": "700",
+            "letterSpacing": "1.4px",
+            "textTransform": "uppercase"
+          },
+          "children": []
+        },
+        {
+          "id": "b4ab60a83785902d777e5c9bd2c0168e",
+          "type": "core/query",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            },
+            "postType": "post",
+            "perPage": 4,
+            "offset": 0,
+            "pages": 0,
+            "orderBy": "date",
+            "order": "desc",
+            "search": "",
+            "sticky": "",
+            "inherit": false,
+            "excludeCurrent": false,
+            "query": {
+              "perPage": 4,
+              "pages": 0,
+              "offset": 0,
+              "postType": "post",
+              "order": "desc",
+              "orderBy": "date",
+              "author": "",
+              "search": "",
+              "exclude": [],
+              "sticky": "",
+              "inherit": false,
+              "taxQuery": null,
+              "parents": [],
+              "excludeCurrent": false
+            },
+            "author": null,
+            "authors": [],
+            "exclude": [],
+            "parents": [],
+            "formats": [],
+            "termFilters": [],
+            "taxonomy": "",
+            "terms": ""
+          },
+          "children": [
+            {
+              "id": "eab4ae5a78c24f9e9e6d594f41e2d410",
+              "type": "core/post-template",
+              "attrs": {
+                "customBlockGap": "0",
+                "align": "full",
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "a6af143528cf565f58f00408724c575d",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingTop": "30",
+                    "paddingBottom": "30",
+                    "borderBottom": {
+                      "width": "1px",
+                      "color": "var:preset|color|accent-6"
+                    },
+                    "align": "full",
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "nowrap",
+                      "justifyContent": "space-between",
+                      "verticalAlignment": "center"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "bc5b99c2b0c7cbe114cccfabfc7a9207",
+                      "type": "core/post-title",
+                      "attrs": {
+                        "fontSize": "large",
+                        "level": 3,
+                        "isLink": true,
+                        "linkTarget": "_self"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "cd8270fd89622f047bdcb6211acfe423",
+                      "type": "core/post-date",
+                      "attrs": {
+                        "textAlign": "right",
+                        "isLink": true
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/more-posts",
+  "title": "More posts",
+  "description": "Displays a list of posts with title and date.",
+  "categories": [
+    "query"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/query"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/more-posts.php",
+    "categories": [
+      "query"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

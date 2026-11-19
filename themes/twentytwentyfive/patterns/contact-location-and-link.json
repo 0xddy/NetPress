@@ -1,0 +1,132 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d0df83a0aed58dd6ace1c826c03bf208",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained",
+          "justifyContent": "center"
+        }
+      },
+      "children": [
+        {
+          "id": "8fd985ee546fe2e6f8be91a8b69ba509",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "93c7b7442568e9c4f5e923dec4a10227",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "verticalAlign": "top"
+              },
+              "children": [
+                {
+                  "id": "033215e6d4c236e51b6a282bbc0a2392",
+                  "type": "core/group",
+                  "attrs": {
+                    "minHeight": "100%",
+                    "blockGap": "40",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "stretch",
+                      "verticalAlignment": "space-between"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "fd47cd3d9fd515c805f296feaa6d21e9",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Visit us at 123 Example St. Manhattan, NY 10300, United States",
+                        "style": "text-display",
+                        "fontSize": "xx-large"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "a998af0e325db8a85a2624101d61cb04",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<a href=\"#\">Get directions</a>",
+                        "fontSize": "medium",
+                        "textTransform": "uppercase"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a3b4810002bcb99120c5d9ca537f6ac5",
+              "type": "core/column",
+              "attrs": {
+                "width": "",
+                "verticalAlign": "top"
+              },
+              "children": [
+                {
+                  "id": "024cb58a95d822e1116824d606a833d0",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/location.webp",
+                    "alt": "The business location",
+                    "className": "wp-block-image size-large",
+                    "linkDestination": "none"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/contact-location-and-link",
+  "title": "Contact location and link",
+  "description": "Contact section with a location address, a directions link, and an image of the location.",
+  "categories": [
+    "contact",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/contact-location-and-link.php",
+    "categories": [
+      "contact",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

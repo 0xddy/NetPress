@@ -1,0 +1,15 @@
+.npe-inline-math {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.npe-inline-math label {
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 500;
+}
+.npe-inline-math__error {
+  margin: 0;
+  font-size: var(--npa-wp-fs-sm);
+  color: var(--npa-wp-danger);
+  overflow-wrap: anywhere;
+}

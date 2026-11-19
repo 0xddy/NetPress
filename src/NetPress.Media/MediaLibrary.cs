@@ -4,11 +4,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
+using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Sites;
 
@@ -18,7 +20,7 @@ namespace NetPress.Media;
 /// <see cref="IMediaLibrary"/> 的实现，请求作用域。上传：读入 → 按魔数识别类型并校验 → 哈希与宽高 → <c>Media.Uploading</c>（可否决）→
 /// 写存储 → 建 <c>media</c> 内容（经 <see cref="IContentStore"/>，走钩子）与 <c>media_files</c> 行 → <c>Media.Uploaded</c>。
 /// </summary>
-public sealed class MediaLibrary : IMediaLibrary
+public sealed partial class MediaLibrary : IMediaLibrary, IMediaImageCopies
 {
     private const int MaxBaseNameLength = 80;
 
@@ -30,6 +32,7 @@ public sealed class MediaLibrary : IMediaLibrary
     private readonly MediaOptions _options;
     private readonly ISiteOptions? _siteOptions;
     private readonly ISiteInfo? _site;
+    private readonly IStringLocalizer _translator;
     private TimeZoneInfo? _zone;
     private readonly IImageResizer? _resizer;
     private readonly IImageSizeRegistry? _sizes;
@@ -47,6 +50,7 @@ public sealed class MediaLibrary : IMediaLibrary
     /// <param name="resizer">图像缩放；没有就不生成派生尺寸。</param>
     /// <param name="sizes">图片尺寸注册表；没有就不生成派生尺寸。</param>
     /// <param name="site">站点信息（时区：按月筛选与月份清单按站点时区算）；没有按 UTC。</param>
+    /// <param name="translator">经典音频默认描述的本地化资源。</param>
     public MediaLibrary(
         NetPressDbContext db,
         IFileStore store,
@@ -58,9 +62,11 @@ public sealed class MediaLibrary : IMediaLibrary
         ISiteOptions? siteOptions = null,
         IImageResizer? resizer = null,
         IImageSizeRegistry? sizes = null,
-        ISiteInfo? site = null)
+        ISiteInfo? site = null,
+        IStringLocalizer? translator = null)
     {
         _site = site;
+        _translator = translator ?? I18n.Source;
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(contents);
@@ -108,15 +114,28 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
-        var detected = MediaSniffer.Detect(bytes[..Math.Min(bytes.Length, MediaSniffer.HeaderLength)]);
+        var detected = MediaSniffer.DetectFile(bytes, originalName);
         if (detected is not { } type)
         {
             return Reject(originalName, "无法识别的文件类型");
         }
+        if (type.Mime is "audio/mp4" or "video/mp4" && AudioContainerGuard.IsAudioMp4(bytes) is { } audioOnly)
+            type = audioOnly ? ("audio/mp4", "m4a") : ("video/mp4", "mp4");
 
-        if (type.Mime == "image/svg+xml" && !_options.AllowSvg)
+        if (NativeMediaTypes.Privileged(type.Mime) && !upload.AllowUnfilteredHtml)
+            return Reject(originalName, $"不允许上传 {type.Mime}");
+
+        if (type.Mime == "image/svg+xml")
         {
-            return Reject(originalName, "默认不允许上传 SVG（Media:AllowSvg）");
+            if (!_options.AllowSvg)
+                return Reject(originalName, "默认不允许上传 SVG（Media:AllowSvg）");
+            buffer.Position = 0;
+            var safe = SvgSanitizer.Clean(buffer, limit);
+            if (safe is null)
+                return Reject(originalName, "SVG 格式无效或无法安全读取");
+            buffer.SetLength(0);
+            buffer.Write(safe);
+            bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
         }
 
         if (!_options.AllowedTypes.Contains(type.Mime) && !(type.Mime == "image/svg+xml" && _options.AllowSvg))
@@ -141,46 +160,87 @@ public sealed class MediaLibrary : IMediaLibrary
             return Reject(originalName, problem);
         }
 
-        var path = await UniquePathAsync(stem, type.Extension, cancellationToken);
-        buffer.Position = 0;
-        await _store.SaveAsync(path, buffer, cancellationToken);
-
-        var saved = await _contents.SaveAsync(new ContentDraft(MediaContentType.Name)
+        var audio = AudioMetadataReader.Read(buffer.GetBuffer(), (int)buffer.Length, type.Mime, _time, cancellationToken, upload.ExtractEmbeddedArtwork);
+        var path = await WriteOriginalAsync(stem, type.Extension, buffer, cancellationToken);
+        var attachment = new ContentDraft(MediaContentType.Name)
         {
-            Title = string.IsNullOrWhiteSpace(upload.Title) ? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
+            ImportKey = upload.ImportKey,
+            Title = string.IsNullOrWhiteSpace(upload.Title) ? audio?.Title ?? Path.GetFileNameWithoutExtension(originalName) : upload.Title.Trim(),
             Status = ContentStatus.Published,
             AuthorId = upload.AuthorId,
-        }, cancellationToken);
-        if (saved.Vetoed)
+        };
+
+        var created = new List<string> { path };
+        var trackedBefore = _db.ChangeTracker.Entries<ContentRecord>().Select(static e => e.Entity).ToHashSet();
+        var keepFiles = false;
+        MediaItem item;
+        MediaItem? newArtwork = null;
+        try
         {
-            await _store.DeleteAsync(path, cancellationToken);
-            return MediaSaveResult.Rejected(saved.Messages);
+            // 先缩放和写文件，再开启短事务；内容行和媒体行同时提交。
+            var content = buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+            var derived = await DeriveAsync(_store, content, type.Mime, path, cancellationToken, created: created);
+            if (type.Mime == "image/gif")
+            {
+                await DeriveAnimationAsync(content, path, derived.Variants, created, cancellationToken);
+            }
+            var artwork = await PrepareArtworkAsync(audio?.Cover, stem, upload.AuthorId, created, cancellationToken);
+            await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+            var (cover, addedCover) = await SaveArtworkAsync(artwork, created, cancellationToken);
+            newArtwork = addedCover;
+            attachment = WithAudioFields(attachment with { FeaturedMediaId = cover?.Id }, audio);
+            var description = upload.Description ?? (upload.GenerateAudioDescription && type.Mime.StartsWith("audio/", StringComparison.Ordinal)
+                ? AudioDescription(attachment.Title, audio) : null);
+            var saved = await _contents.SaveAsync(MediaContentType.WithDescription(attachment, description), cancellationToken);
+            if (saved.Vetoed || saved.Content is null)
+                return MediaSaveResult.Rejected(saved.Messages);
+            var row = new MediaFileRecord
+            {
+                ContentId = saved.Content!.Id,
+                FileName = fileName,
+                Storage = _store.Name,
+                Path = path,
+                MimeType = type.Mime,
+                Size = buffer.Length,
+                Width = derived.SourceWidth > 0 ? derived.SourceWidth : dimensions?.Width,
+                Height = derived.SourceHeight > 0 ? derived.SourceHeight : dimensions?.Height,
+                Sha256 = sha256,
+                Alt = upload.Alt?.Trim() ?? "",
+                Caption = string.IsNullOrWhiteSpace(upload.Caption) ? null : upload.Caption.Trim(),
+                Variants = SerializeVariants(derived.Variants),
+                AttachedTo = upload.AttachedTo,
+            };
+            _db.MediaFiles.Add(row);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+                item = Map(saved.Content, row) with { Artwork = ToArtwork(cover) };
+                // 提交的应答若在传输中丢失，宁可留下未引用文件，也不能删除可能已提交的原件。
+                keepFiles = true;
+                if (transaction is not null)
+                    await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                _db.Entry(row).State = EntityState.Detached;
+            }
+        }
+        finally
+        {
+            if (!keepFiles)
+            {
+                // ContentStore 会保留本作用域已保存的内容实体；外层事务回滚后 SQLite 可复用 ID。
+                // 只分离本次上传新进入跟踪的内容，避免随后上传撞上已回滚封面的旧实体。
+                foreach (var entry in _db.ChangeTracker.Entries<ContentRecord>().Where(e => !trackedBefore.Contains(e.Entity)).ToArray())
+                    entry.State = EntityState.Detached;
+                foreach (var file in created)
+                    await TryDeleteAsync(_store, file, CancellationToken.None);
+            }
         }
 
-        // 派生尺寸：上传完成就同步生成（最多三档加插件登记的），失败只记日志、不影响上传
-        var derived = await DeriveAsync(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), type.Mime, path, cancellationToken);
-        var row = new MediaFileRecord
-        {
-            ContentId = saved.Content!.Id,
-            FileName = fileName,
-            Storage = _store.Name,
-            Path = path,
-            MimeType = type.Mime,
-            Size = buffer.Length,
-            Width = derived.SourceWidth > 0 ? derived.SourceWidth : dimensions?.Width,
-            Height = derived.SourceHeight > 0 ? derived.SourceHeight : dimensions?.Height,
-            Sha256 = sha256,
-            Alt = upload.Alt?.Trim() ?? "",
-            Caption = string.IsNullOrWhiteSpace(upload.Caption) ? null : upload.Caption.Trim(),
-            Variants = SerializeVariants(derived.Variants),
-            AttachedTo = upload.AttachedTo,
-        };
-        _db.MediaFiles.Add(row);
-        await _db.SaveChangesAsync(cancellationToken);
-        _db.Entry(row).State = EntityState.Detached;
-
-        var item = Map(saved.Content, row);
         MediaLog.Uploaded(_logger, item.Id, item.Path, item.MimeType, item.Size);
+        if (newArtwork is not null)
+            await _hooks.DoAsync(MediaHooks.Uploaded, new MediaUploaded(newArtwork), cancellationToken);
         await _hooks.DoAsync(MediaHooks.Uploaded, new MediaUploaded(item), cancellationToken);
         return MediaSaveResult.Saved(item);
     }
@@ -209,10 +269,32 @@ public sealed class MediaLibrary : IMediaLibrary
             return result;
         }
 
-        var contents = await _contents.QueryAsync(new ContentQuery { Ids = [.. files.Keys], Types = [MediaContentType.Name], PageSize = Math.Min(files.Count, ContentQuery.MaxPageSize) }, cancellationToken);
-        foreach (var content in contents.Items)
+        var loaded = new Dictionary<long, Content>();
+        foreach (var batch in files.Keys.Chunk(ContentQuery.MaxPageSize))
         {
-            result[content.Id] = Map(content, files[content.Id]);
+            var contents = await _contents.QueryAsync(new ContentQuery { Ids = batch, Types = [MediaContentType.Name], PageSize = batch.Length }, cancellationToken);
+            foreach (var content in contents.Items)
+            {
+                loaded[content.Id] = content;
+                result[content.Id] = Map(content, files[content.Id]);
+            }
+        }
+
+        // 一次取完所有封面，不递归调用 GetAsync，轨道数增长不会变成逐首 SQL。
+        var coverIds = loaded.Values.Where(c => files[c.Id].MimeType.StartsWith("audio/", StringComparison.Ordinal))
+            .Select(static c => c.FeaturedMediaId).OfType<long>().Distinct().ToArray();
+        if (coverIds.Length > 0)
+        {
+            var covers = await (from file in _db.MediaFiles.AsNoTracking()
+                                join content in _db.Contents.AsNoTracking() on file.ContentId equals content.Id
+                                where coverIds.Contains(file.ContentId) && file.MimeType.StartsWith("image/")
+                                    && content.Type == MediaContentType.Name && content.Status == ContentStatus.Published
+                                select file).ToDictionaryAsync(static f => f.ContentId, cancellationToken);
+            foreach (var (id, content) in loaded)
+            {
+                if (content.FeaturedMediaId is { } coverId && covers.TryGetValue(coverId, out var cover))
+                    result[id] = result[id] with { Artwork = new MediaArtwork(coverId, ConfiguredFileStores.For(_store, cover.Storage).PublicUrl(cover.Path), cover.Alt, cover.Width, cover.Height) };
+            }
         }
 
         return result;
@@ -227,16 +309,28 @@ public sealed class MediaLibrary : IMediaLibrary
         var source = _db.Contents.AsNoTracking()
             .Where(c => c.Type == MediaContentType.Name)
             .Join(_db.MediaFiles.AsNoTracking(), static c => c.Id, static f => f.ContentId, static (c, f) => new { Content = c, File = f });
+        if (query.Ids.Count > 0)
+        {
+            var wantedMediaIds = query.Ids;
+            source = source.Where(item => wantedMediaIds.Contains(item.Content.Id));
+        }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Content.Title, pattern, "\\") || EF.Functions.Like(x.File.FileName, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(x => EF.Functions.Like(x.Content.Title, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.File.FileName, pattern, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrEmpty(query.MimePrefix))
         {
-            var prefix = query.MimePrefix;
-            source = source.Where(x => x.File.MimeType.StartsWith(prefix));
+            var pattern = DatabaseDialect.EscapeLike(query.MimePrefix) + "%";
+            source = source.Where(x => EF.Functions.Like(x.File.MimeType, pattern, DatabaseDialect.LikeEscape));
+        }
+
+        if (query.MimePrefixes is { Count: > 0 } allowed)
+        {
+            var patterns = allowed.Where(static value => !string.IsNullOrWhiteSpace(value)).Distinct()
+                .Select(static prefix => DatabaseDialect.EscapeLike(prefix) + "%").ToArray();
+            source = DatabaseDialect.WhereAnyLike(source, static x => x.File.MimeType, patterns);
         }
 
         if (query.AuthorId is { } authorId)
@@ -262,19 +356,42 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         var total = await source.CountAsync(cancellationToken);
-        var ids = await source.OrderByDescending(static x => x.Content.CreatedAt).ThenByDescending(static x => x.Content.Id).Skip((page - 1) * size).Take(size).Select(static x => x.Content.Id).ToListAsync(cancellationToken);
+        var ordered = query.OrderBySortOrder
+            ? query.Ascending ? source.OrderBy(static x => x.Content.SortOrder).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.SortOrder).ThenByDescending(static x => x.Content.Id)
+            : query.OrderByTitle
+            ? query.Ascending ? source.OrderBy(static x => x.Content.Title).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.Title).ThenByDescending(static x => x.Content.Id)
+            : query.Ascending ? source.OrderBy(static x => x.Content.CreatedAt).ThenBy(static x => x.Content.Id) : source.OrderByDescending(static x => x.Content.CreatedAt).ThenByDescending(static x => x.Content.Id);
+        var ids = await ordered.Skip((page - 1) * size).Take(size).Select(static x => x.Content.Id).ToListAsync(cancellationToken);
         var items = await ForIdsAsync(ids, cancellationToken);
         return new MediaPage([.. ids.Where(items.ContainsKey).Select(id => items[id])], page, size, total);
     }
 
     /// <inheritdoc />
-    public async Task<MediaItem> UpdateAsync(long id, string? title = null, string? alt = null, string? caption = null, CancellationToken cancellationToken = default)
+    public Task<MediaItem> UpdateAsync(long id, string? title = null, string? alt = null, string? caption = null, CancellationToken cancellationToken = default) =>
+        UpdateDetailsAsync(id, new ImageCopyMetadata(title, alt, caption, null), cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<MediaItem> UpdateDetailsAsync(long id, ImageCopyMetadata metadata, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(metadata);
+        var (title, alt, caption, description) = metadata;
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if (title is not null && !string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title)
+        if ((metadata.Artist is not null || metadata.Album is not null) && !item.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+            throw new ContentException("Media.OnlyAudioTags");
+        if ((!string.IsNullOrWhiteSpace(title) && title.Trim() != item.Title) || (description is not null && description != (item.Description ?? ""))
+            || metadata.Artist is not null || metadata.Album is not null || (metadata.CommentsOpen is { } commentsOpen && commentsOpen != item.CommentsOpen))
         {
             var content = (await _contents.GetAsync(id, cancellationToken))!;
-            var result = await _contents.SaveAsync(content.ToDraft() with { Title = title.Trim() }, cancellationToken);
+            var draft = content.ToDraft() with
+            {
+                Title = string.IsNullOrWhiteSpace(title) ? item.Title : title.Trim(),
+                CommentsOpen = metadata.CommentsOpen ?? content.CommentsOpen,
+            };
+            if (description is not null)
+                draft = MediaContentType.WithDescription(draft, description);
+            draft = WithAudioTags(draft, metadata.Artist, metadata.Album);
+            var result = await _contents.SaveAsync(draft, cancellationToken);
             if (result.Vetoed)
             {
                 throw new ContentException("改标题被否决：" + string.Join("；", result.Messages));
@@ -298,6 +415,8 @@ public sealed class MediaLibrary : IMediaLibrary
             _db.Entry(row).State = EntityState.Detached;
         }
 
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
         var updated = (await GetAsync(id, CancellationToken.None))!;
         await NotifyUpdatedAsync(item, updated);
         return updated;
@@ -312,11 +431,18 @@ public sealed class MediaLibrary : IMediaLibrary
             return false;
         }
 
-        foreach (var path in item.Variants.Values.Select(static v => v.Path).Append(item.Path))
+        var store = ConfiguredFileStores.For(_store, item.Storage);
+        var variants = await _db.MediaFiles.Where(f => f.ContentId == id).Select(static f => f.Variants).SingleOrDefaultAsync(cancellationToken);
+        if (variants is null)
+        {
+            return false;
+        }
+
+        foreach (var path in DeserializeVariants(variants).Values.Select(static v => v.Path).Append(item.Path).Append(item.OriginalPath).OfType<string>().Distinct(StringComparer.Ordinal))
         {
             try
             {
-                await _store.DeleteAsync(path, cancellationToken);
+                await store.DeleteAsync(path, cancellationToken);
             }
             catch (IOException ex)
             {
@@ -339,7 +465,7 @@ public sealed class MediaLibrary : IMediaLibrary
     public string UrlFor(MediaItem item, string? size = null)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return size is not null && item.Variants.TryGetValue(size, out var variant) ? _store.PublicUrl(variant.Path) : item.Url;
+        return size is not null && item.Variants.TryGetValue(size, out var variant) ? ConfiguredFileStores.For(_store, item.Storage).PublicUrl(variant.Path) : item.Url;
     }
 
     /// <inheritdoc />
@@ -356,7 +482,8 @@ public sealed class MediaLibrary : IMediaLibrary
             return item;
         }
 
-        var source = await _store.OpenReadAsync(item.Path, cancellationToken);
+        var store = ConfiguredFileStores.For(_store, item.Storage);
+        var source = await store.OpenReadAsync(item.Path, cancellationToken);
         if (source is null)
         {
             MediaLog.OriginalMissing(_logger, id, item.Path);
@@ -369,13 +496,13 @@ public sealed class MediaLibrary : IMediaLibrary
             await source.CopyToAsync(buffer, cancellationToken);
         }
 
-        var derived = await DeriveAsync(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), item.MimeType, item.Path, cancellationToken);
+        var derived = await DeriveAsync(store, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), item.MimeType, item.Path, cancellationToken, item.Variants);
         var kept = derived.Variants.Values.Select(static v => v.Path).ToHashSet(StringComparer.Ordinal);
         foreach (var stale in item.Variants.Values.Select(static v => v.Path).Distinct(StringComparer.Ordinal).Where(p => !kept.Contains(p)))
         {
             try
             {
-                await _store.DeleteAsync(stale, cancellationToken);
+                await store.DeleteAsync(stale, cancellationToken);
             }
             catch (IOException ex)
             {
@@ -388,6 +515,7 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
+        KeepAnimation(row.Variants, derived.Variants);
         row.Variants = SerializeVariants(derived.Variants);
         if (derived.SourceWidth > 0 && derived.SourceHeight > 0)
         {
@@ -399,30 +527,47 @@ public sealed class MediaLibrary : IMediaLibrary
         return await GetAsync(id, cancellationToken);
     }
 
-    private MediaItem Map(Content content, MediaFileRecord file) => new()
+    private MediaItem Map(Content content, MediaFileRecord file)
     {
-        Id = content.Id,
-        Uid = content.Uid,
-        Title = content.Title,
-        Slug = content.Slug,
-        Alt = file.Alt,
-        Caption = file.Caption,
-        FileName = file.FileName,
-        Storage = file.Storage,
-        Path = file.Path,
-        MimeType = file.MimeType,
-        Size = file.Size,
-        Width = file.Width,
-        Height = file.Height,
-        Sha256 = file.Sha256,
-        FocalPoint = file.FocalX is { } x && file.FocalY is { } y ? (x, y) : null,
-        Variants = DeserializeVariants(file.Variants),
-        AuthorId = content.AuthorId,
-        AttachedTo = file.AttachedTo,
-        OriginalPath = file.OriginalPath,
-        Url = _store.PublicUrl(file.Path),
-        CreatedAt = content.CreatedAt,
-    };
+        var variants = DeserializeVariants(file.Variants);
+        var store = ConfiguredFileStores.For(_store, file.Storage);
+        variants.Remove(AnimatedVideo, out var video);
+        variants.Remove(AnimatedPoster, out var poster);
+        return new MediaItem
+        {
+            Id = content.Id,
+            Uid = content.Uid,
+            Title = content.Title,
+            Slug = content.Slug,
+            Alt = file.Alt,
+            Caption = file.Caption,
+            Description = content.Fields.GetText(MediaContentType.DescriptionField),
+            Artist = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.ArtistField) : null,
+            Album = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.AlbumField) : null,
+            Year = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetInteger(MediaContentType.YearField) is > 0 and <= 9999 and var year ? (int)year : null,
+            TrackNumber = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.TrackNumberField) : null,
+            Genre = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) ? content.Fields.GetText(MediaContentType.GenreField) : null,
+            DurationSeconds = file.MimeType.StartsWith("audio/", StringComparison.Ordinal) && content.Fields.GetNumber(MediaContentType.DurationField) is { } duration && duration > 0 ? (double)duration : null,
+            FileName = file.FileName,
+            Storage = file.Storage,
+            Path = file.Path,
+            MimeType = file.MimeType,
+            Size = file.Size,
+            Width = file.Width,
+            Height = file.Height,
+            Sha256 = file.Sha256,
+            FocalPoint = file.FocalX is { } x && file.FocalY is { } y ? (x, y) : null,
+            Variants = variants,
+            AnimatedVideoUrl = video is null ? null : store.PublicUrl(video.Path),
+            AnimatedVideoPosterUrl = poster is null ? null : store.PublicUrl(poster.Path),
+            AuthorId = content.AuthorId,
+            AttachedTo = file.AttachedTo,
+            CommentsOpen = content.CommentsOpen,
+            OriginalPath = file.OriginalPath,
+            Url = store.PublicUrl(file.Path),
+            CreatedAt = content.CreatedAt,
+        };
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MediaMonth>> MonthsAsync(CancellationToken cancellationToken = default)
@@ -462,16 +607,45 @@ public sealed class MediaLibrary : IMediaLibrary
         return updated;
     }
 
-    private ValueTask NotifyUpdatedAsync(MediaItem before, MediaItem after) => before == after
-        ? ValueTask.CompletedTask
-        : _hooks.DoAsync(MediaHooks.Updated, new MediaUpdated(before, after), CancellationToken.None);
+    private Task NotifyUpdatedAsync(MediaItem before, MediaItem after) => before == after
+        ? Task.CompletedTask
+        : _db.AfterSaveAsync(token => _hooks.DoAsync(MediaHooks.Updated, new MediaUpdated(before, after), token).AsTask(), CancellationToken.None);
 
     /// <inheritdoc />
-    public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)
+    public bool SupportsImageCopy(string mimeType) => _resizer?.Supports(mimeType) == true;
+
+    /// <inheritdoc />
+    public async Task<MediaSaveResult> CreateEditedCopyAsync(MediaItem source, IReadOnlyList<ImageOperation> operations, ImageCopyMetadata metadata, long? authorId, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(edit);
-        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
-        if (edit.Operations.Count == 0 || edit.Operations.Any(static o => !o.IsValid))
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(metadata);
+        var transformed = await TransformImageAsync(source, operations, cancellationToken);
+        var stem = Path.GetFileNameWithoutExtension(source.FileName);
+        var suffix = stem.LastIndexOf("-edited-", StringComparison.Ordinal);
+        if (suffix >= 0 && int.TryParse(stem.AsSpan(suffix + 8), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            stem = stem[..(suffix + 7)];
+        if (!stem.EndsWith("-edited", StringComparison.Ordinal))
+            stem += "-edited";
+        var extension = ImageExtension(source.FileName, transformed.MimeType);
+        using var pixels = new MemoryStream(transformed.Content.ToArray(), writable: false);
+        return await UploadAsync(new MediaUpload
+        {
+            Content = pixels,
+            FileName = $"{stem}.{extension}",
+            ContentType = transformed.MimeType,
+            AuthorId = authorId,
+            AttachedTo = source.AttachedTo,
+            Title = metadata.Title ?? source.Title,
+            Alt = metadata.Alt ?? source.Alt,
+            Caption = metadata.Caption ?? source.Caption,
+            Description = metadata.Description ?? source.Description,
+        }, cancellationToken);
+    }
+
+    private async Task<ImageResizeResult> TransformImageAsync(MediaItem item, IReadOnlyList<ImageOperation> operations, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+        if (operations.Count == 0 || operations.Any(static o => !o.IsValid))
         {
             throw new ContentException("编辑步骤不合法：至少一步，每步只能是裁剪、旋转、翻转、缩放之一，数值要合法");
         }
@@ -481,8 +655,18 @@ public sealed class MediaLibrary : IMediaLibrary
             throw new ContentException($"{item.MimeType} 不是能编辑的图片");
         }
 
-        var source = await ReadAllAsync(item.Path, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原件 {item.Path} 不在存储里");
-        var result = await _resizer.TransformAsync(source, item.MimeType, edit.Operations, cancellationToken) ?? throw new ContentException("图片解不开、裁剪越界，或缩放会放大");
+        var store = ConfiguredFileStores.For(_store, item.Storage);
+        var source = await ReadAllAsync(store, item.Path, cancellationToken) ?? throw new ContentException($"媒体 {item.Id} 的原件 {item.Path} 不在存储里");
+        return await _resizer.TransformAsync(source, item.MimeType, operations, cancellationToken) ?? throw new ContentException("图片解不开、裁剪越界，或缩放会放大");
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaItem> EditImageAsync(long id, ImageEdit edit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var item = await GetAsync(id, cancellationToken) ?? throw new ContentNotFoundException(id);
+        var result = await TransformImageAsync(item, edit.Operations, cancellationToken);
+        var store = ConfiguredFileStores.For(_store, item.Storage);
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
         try
         {
@@ -492,33 +676,34 @@ public sealed class MediaLibrary : IMediaLibrary
                 // 只换缩略图：原件与别的档不动，按缩略图那一档从编辑结果缩，写成 -e 名字的派生文件
                 var sizes = await EffectiveSizesAsync(cancellationToken);
                 var thumbnailSize = sizes.FirstOrDefault(static s => s.Name == ImageSizes.Thumbnail) ?? throw new ContentException("「媒体」设置里没有缩略图这一档");
-                var set = await _resizer.ResizeAsync(result.Content, result.MimeType, [thumbnailSize], cancellationToken);
+                var set = await _resizer!.ResizeAsync(result.Content, result.MimeType, [thumbnailSize], cancellationToken);
                 var thumbnail = set.Sizes.TryGetValue(ImageSizes.Thumbnail, out var scaled) ? scaled : result;   // 编辑结果比缩略图还小就直接用（不放大）
-                var thumbnailPath = VariantPath(await EditedPathAsync(item.Path, result.MimeType, cancellationToken), thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
+                var thumbnailPath = VariantPath(EditedPath(item.Path, result.MimeType), thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
                 using (var stream = new MemoryStream(thumbnail.Content.ToArray(), writable: false))
                 {
-                    await _store.SaveAsync(thumbnailPath, stream, cancellationToken);
+                    thumbnailPath = await WriteNewAsync(store, thumbnailPath, stream, cancellationToken);
                 }
 
                 variants[ImageSizes.Thumbnail] = new MediaVariant(thumbnailPath, thumbnail.Width, thumbnail.Height, thumbnail.MimeType);
+                KeepAnimation(row.Variants, variants);
                 row.Variants = SerializeVariants(variants);
             }
             else
             {
                 // 另存原件（同 WordPress：{主干}-e{时间戳}，不覆盖；第一次编辑留下的原件记在 OriginalPath，原件的派生文件也留着给还原用）
-                var newPath = await EditedPathAsync(item.Path, result.MimeType, cancellationToken);
+                var newPath = EditedPath(item.Path, result.MimeType);
                 using (var stream = new MemoryStream(result.Content.ToArray(), writable: false))
                 {
-                    await _store.SaveAsync(newPath, stream, cancellationToken);
+                    newPath = await WriteNewAsync(store, newPath, stream, cancellationToken, incrementEditSuffix: true);
                 }
 
-                var derived = await DeriveAsync(result.Content, result.MimeType, newPath, cancellationToken);
+                var derived = await DeriveAsync(store, result.Content, result.MimeType, newPath, cancellationToken);
                 var fresh = derived.Variants;
                 if (edit.Target == ImageEditTarget.AllButThumbnail && item.Variants.TryGetValue(ImageSizes.Thumbnail, out var oldThumbnail))
                 {
                     if (fresh.TryGetValue(ImageSizes.Thumbnail, out var replaced))
                     {
-                        await TryDeleteAsync(replaced.Path, cancellationToken);
+                        await TryDeleteAsync(store, replaced.Path, cancellationToken);
                     }
 
                     fresh[ImageSizes.Thumbnail] = oldThumbnail;
@@ -531,6 +716,7 @@ public sealed class MediaLibrary : IMediaLibrary
                 row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(result.Content.Span));
                 row.Width = result.Width;
                 row.Height = result.Height;
+                KeepAnimation(row.Variants, fresh);
                 row.Variants = SerializeVariants(fresh);
             }
 
@@ -556,11 +742,12 @@ public sealed class MediaLibrary : IMediaLibrary
             return item;
         }
 
-        var source = await ReadAllAsync(originalPath, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原始图片 {originalPath} 不在存储里");
+        var store = ConfiguredFileStores.For(_store, item.Storage);
+        var source = await ReadAllAsync(store, originalPath, cancellationToken) ?? throw new ContentException($"媒体 {id} 的原始图片 {originalPath} 不在存储里");
         var detected = MediaSniffer.Detect(source.AsSpan(0, Math.Min(source.Length, MediaSniffer.HeaderLength)));
         var mime = detected?.Mime ?? item.MimeType;
         // 同 WordPress：编辑另存的副本不删（文章里可能还引用着它们的地址）；派生尺寸按原件重做
-        var derived = await DeriveAsync(source, mime, originalPath, cancellationToken);
+        var derived = await DeriveAsync(store, source, mime, originalPath, cancellationToken);
         var dimensions = derived.SourceWidth > 0 ? (derived.SourceWidth, derived.SourceHeight) : MediaSniffer.ReadDimensions(source, mime) ?? (0, 0);
         var row = await _db.MediaFiles.SingleAsync(f => f.ContentId == id, cancellationToken);
         try
@@ -572,6 +759,7 @@ public sealed class MediaLibrary : IMediaLibrary
             row.Sha256 = Convert.ToHexStringLower(SHA256.HashData(source));
             row.Width = dimensions.Item1 > 0 ? dimensions.Item1 : null;
             row.Height = dimensions.Item2 > 0 ? dimensions.Item2 : null;
+            KeepAnimation(row.Variants, derived.Variants);
             row.Variants = SerializeVariants(derived.Variants);
             await _db.SaveChangesAsync(cancellationToken);
         }
@@ -594,9 +782,9 @@ public sealed class MediaLibrary : IMediaLibrary
     }
 
     /// <summary>读整个文件；不在存储里为 <see langword="null"/>。</summary>
-    private async Task<byte[]?> ReadAllAsync(string path, CancellationToken cancellationToken)
+    private static async Task<byte[]?> ReadAllAsync(IFileStore store, string path, CancellationToken cancellationToken)
     {
-        var source = await _store.OpenReadAsync(path, cancellationToken);
+        var source = await store.OpenReadAsync(path, cancellationToken);
         if (source is null)
         {
             return null;
@@ -612,46 +800,34 @@ public sealed class MediaLibrary : IMediaLibrary
     }
 
     /// <summary>编辑另存的路径（同 WordPress <c>wp_save_image</c>）：同目录，主干去掉旧的 <c>-e…</c> 再加 <c>-e{10 位秒 + 3 位随机}</c>，撞名就把数字加一；扩展名按输出类型（gif 编辑后是 png）。</summary>
-    private async Task<string> EditedPathAsync(string path, string mimeType, CancellationToken cancellationToken)
+    private string EditedPath(string path, string mimeType)
     {
         var slash = path.LastIndexOf('/');
         var folder = slash < 0 ? "" : path[..(slash + 1)];
         var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
         var marker = stem.LastIndexOf("-e", StringComparison.Ordinal);
-        if (marker > 0 && stem.AsSpan(marker + 2).Length > 0 && stem.AsSpan(marker + 2).ToArray().All(char.IsAsciiDigit))
+        var oldSuffix = marker > 0 ? stem.AsSpan(marker + 2) : [];
+        var collisionMarker = oldSuffix.IndexOf('-');
+        var timestamp = collisionMarker < 0 ? oldSuffix : oldSuffix[..collisionMarker];
+        var collision = collisionMarker < 0 ? default : oldSuffix[(collisionMarker + 1)..];
+        if (!timestamp.IsEmpty && timestamp.IndexOfAnyExceptInRange('0', '9') < 0 &&
+            (collisionMarker < 0 || (!collision.IsEmpty && collision.IndexOfAnyExceptInRange('0', '9') < 0)))
         {
             stem = stem[..marker];
         }
 
-        var extension = mimeType switch
-        {
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp",
-            _ => Path.GetExtension(path).TrimStart('.'),
-        };
+        var extension = ImageExtension(path, mimeType);
         var suffix = _time.GetUtcNow().ToUnixTimeSeconds() * 1000 + Random.Shared.Next(100, 1000);
-        var candidate = string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
-        while (await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate, cancellationToken) || await _store.ExistsAsync(candidate, cancellationToken))
-        {
-            suffix++;
-            candidate = string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
-        }
-
-        return candidate;
+        return string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-e{suffix}.{extension}");
     }
 
-    private async Task TryDeleteAsync(string path, CancellationToken cancellationToken)
+    private async Task TryDeleteAsync(IFileStore store, string path, CancellationToken cancellationToken)
     {
         try
         {
-            await _store.DeleteAsync(path, cancellationToken);
+            await store.DeleteAsync(path, cancellationToken);
         }
-        catch (IOException ex)
-        {
-            MediaLog.DeleteFileFailed(_logger, ex, path);
-        }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Amazon.Runtime.AmazonServiceException or HttpRequestException)
         {
             MediaLog.DeleteFileFailed(_logger, ex, path);
         }
@@ -702,19 +878,41 @@ public sealed class MediaLibrary : IMediaLibrary
     }
 
     /// <summary><c>{yyyy}/{MM}/{stem}.{ext}</c>，同名加 <c>-2</c>、<c>-3</c>……（库里与存储里都查）。</summary>
-    private async Task<string> UniquePathAsync(string stem, string extension, CancellationToken cancellationToken)
+    private async Task<string> WriteOriginalAsync(string stem, string extension, Stream content, CancellationToken cancellationToken)
     {
         var now = _time.GetUtcNow();
         // 「媒体」设置：按年月放进目录（WordPress 的 uploads_use_yearmonth_folders），关了就平放
         var byDate = _siteOptions is null || (await _siteOptions.MediaAsync(cancellationToken)).OrganizeByDate;
         var folder = byDate ? string.Create(CultureInfo.InvariantCulture, $"{now:yyyy}/{now:MM}/") : "";
-        var candidate = folder + stem + "." + extension;
-        for (var i = 2; await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate, cancellationToken) || await _store.ExistsAsync(candidate, cancellationToken); i++)
-        {
-            candidate = folder + stem + "-" + i.ToString(CultureInfo.InvariantCulture) + "." + extension;
-        }
+        return await WriteNewAsync(_store, folder + stem + "." + extension, content, cancellationToken);
+    }
 
-        return candidate;
+    private async Task<string> WriteNewAsync(IFileStore store, string requested, Stream content, CancellationToken cancellationToken, bool incrementEditSuffix = false)
+    {
+        var extension = Path.GetExtension(requested);
+        var stem = requested[..^extension.Length];
+        // 编辑原件只递增 -e 后的数字；普通上传与派生仍使用 -2、-3，原子创建重试共用。
+        var editMarker = incrementEditSuffix ? stem.LastIndexOf("-e", StringComparison.Ordinal) : -1;
+        var editSuffix = incrementEditSuffix ? long.Parse(stem.AsSpan(editMarker + 2), CultureInfo.InvariantCulture) : 0;
+        for (var i = 1; ; i++)
+        {
+            var candidate = incrementEditSuffix
+                ? string.Create(CultureInfo.InvariantCulture, $"{stem[..(editMarker + 2)]}{editSuffix + i - 1}{extension}")
+                : i == 1 ? requested : stem + "-" + i.ToString(CultureInfo.InvariantCulture) + extension;
+            if (await _db.MediaFiles.AsNoTracking().AnyAsync(f => f.Path == candidate || f.OriginalPath == candidate, cancellationToken))
+                continue;
+            content.Position = 0;
+            if (store is IAtomicFileStore atomic)
+            {
+                if (await atomic.TryCreateAsync(candidate, content, cancellationToken))
+                    return candidate;
+            }
+            else if (!await store.ExistsAsync(candidate, cancellationToken))
+            {
+                await store.SaveAsync(candidate, content, cancellationToken);
+                return candidate;
+            }
+        }
     }
 
     /// <summary>文件名主干：小写，只留字母、数字、汉字、连字符与下划线，其它换成连字符。</summary>
@@ -749,7 +947,8 @@ public sealed class MediaLibrary : IMediaLibrary
     /// 生成派生文件：按当前「媒体」设置与尺寸注册表缩，写进原图同一目录，名字是 <c>{主干}-{宽}x{高}.{扩展名}</c>（同 WordPress）。
     /// 解不开、缩不出、写不进都只记日志——上传与重做都照常完成，只是少几档。
     /// </summary>
-    private async Task<DerivedFiles> DeriveAsync(ReadOnlyMemory<byte> content, string mimeType, string path, CancellationToken cancellationToken)
+    private async Task<DerivedFiles> DeriveAsync(IFileStore store, ReadOnlyMemory<byte> content, string mimeType, string path, CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, MediaVariant>? previous = null, List<string>? created = null)
     {
         var variants = new Dictionary<string, MediaVariant>(StringComparer.Ordinal);
         if (_resizer is null || _sizes is null || !_resizer.Supports(mimeType))
@@ -770,7 +969,16 @@ public sealed class MediaLibrary : IMediaLibrary
             {
                 var variantPath = VariantPath(path, image.Width, image.Height, image.MimeType);
                 using var stream = new MemoryStream(image.Content.ToArray(), writable: false);
-                await _store.SaveAsync(variantPath, stream, cancellationToken);
+                if (previous is not null && previous.TryGetValue(name, out var old) && old.Width == image.Width && old.Height == image.Height && old.MimeType == image.MimeType)
+                {
+                    variantPath = old.Path;
+                    await store.SaveAsync(variantPath, stream, cancellationToken);
+                }
+                else
+                {
+                    variantPath = await WriteNewAsync(store, variantPath, stream, cancellationToken);
+                    created?.Add(variantPath);
+                }
                 variants[name] = new MediaVariant(variantPath, image.Width, image.Height, image.MimeType);
             }
 
@@ -821,21 +1029,20 @@ public sealed class MediaLibrary : IMediaLibrary
         var slash = path.LastIndexOf('/');
         var folder = slash < 0 ? "" : path[..(slash + 1)];
         var stem = Path.GetFileNameWithoutExtension(path.AsSpan(folder.Length)).ToString();
-        var extension = mimeType switch
-        {
-            "image/jpeg" => "jpg",
-            "image/png" => "png",
-            "image/webp" => "webp",
-            _ => Path.GetExtension(path).TrimStart('.'),
-        };
+        var extension = ImageExtension(path, mimeType);
         return string.Create(CultureInfo.InvariantCulture, $"{folder}{stem}-{width}x{height}.{extension}");
     }
 
     private static string SerializeVariants(Dictionary<string, MediaVariant> variants) =>
         variants.Count == 0 ? "{}" : JsonSerializer.Serialize(variants, MediaJsonContext.Default.DictionaryStringMediaVariant);
 
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+    private static string ImageExtension(string path, string mimeType) => mimeType switch
+    {
+        "image/jpeg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+        _ => Path.GetExtension(path).TrimStart('.'),
+    };
 
     private static Dictionary<string, MediaVariant> DeserializeVariants(string json) =>
         string.IsNullOrWhiteSpace(json) || json == "{}"
@@ -852,4 +1059,7 @@ internal sealed record DerivedFiles(int SourceWidth, int SourceHeight, Dictionar
 /// <summary>媒体文件 JSON 列的源生成上下文。</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(Dictionary<string, MediaVariant>))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(int))]
 public sealed partial class MediaJsonContext : JsonSerializerContext;

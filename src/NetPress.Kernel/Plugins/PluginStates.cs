@@ -41,6 +41,14 @@ public interface IPluginStateStore
     /// <param name="cancellationToken">取消令牌。</param>
     Task SaveAsync(PluginState state, CancellationToken cancellationToken = default);
 
+    /// <summary>仅当记录仍等于指定的未启用状态时原子写入暂停原因；不能覆盖重新启用后的状态。</summary>
+    /// <param name="expected">读取时的未启用状态。</param>
+    /// <param name="suspendedAt">暂停时间。</param>
+    /// <param name="reason">暂停原因。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>已写入为真；状态变化或存储不支持条件写入为假。</returns>
+    Task<bool> TrySuspendAsync(PluginState expected, DateTimeOffset suspendedAt, string reason, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
     /// <summary>删除（卸载并删数据时）。</summary>
     /// <param name="pluginId">插件 ID。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -63,6 +71,15 @@ public sealed class MemoryPluginStateStore : IPluginStateStore
         ArgumentNullException.ThrowIfNull(state);
         _states[state.Id] = state;
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> TrySuspendAsync(PluginState expected, DateTimeOffset suspendedAt, string reason, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(!expected.IsActive && _states.TryUpdate(expected.Id,
+            expected with { SuspendedAt = suspendedAt, SuspendedReason = reason }, expected));
     }
 
     /// <inheritdoc />

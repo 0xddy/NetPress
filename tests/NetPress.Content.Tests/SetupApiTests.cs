@@ -17,12 +17,20 @@ public sealed class SetupApiTests
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin)], install: false, cancellationToken: Ct);
 
+        // 同一站点多个检查不能覆盖目录中原有的文件。
+        Directory.CreateDirectory(factory.Uploads);
+        var existingFile = Path.Combine(factory.Uploads, ".netpress-write-probe");
+        await File.WriteAllTextAsync(existingFile, "existing", Ct);
         // —— 步骤：没装过时匿名可读检查结果 ——
         var response = await ApiClient.GetAsync(site, "/api/v1/setup", cancellationToken: Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
         var body = ApiClient.Json(response);
         Assert.False(body.GetProperty("isInstalled").GetBoolean());
-        Assert.True(body.GetProperty("canInstall").GetBoolean());
+        Assert.True(body.GetProperty("canInstall").GetBoolean(), body.GetProperty("checks").GetRawText());
+        var concurrentChecks = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => ApiClient.GetAsync(site, "/api/v1/setup", cancellationToken: Ct)));
+        Assert.All(concurrentChecks, check => Assert.True(ApiClient.Json(check).GetProperty("canInstall").GetBoolean(), check.Body));
+        Assert.Equal("existing", await File.ReadAllTextAsync(existingFile, Ct));
+        Assert.Empty(Directory.EnumerateFiles(factory.Uploads, ".netpress-write-probe-*"));
         Assert.Equal("sqlite", body.GetProperty("database").GetString());
         Assert.NotEmpty(body.GetProperty("databaseLocation").GetString()!);
         Assert.NotEmpty(body.GetProperty("timeZone").GetString()!);

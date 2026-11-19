@@ -1,0 +1,126 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "8abdc7a8dc71ca3f57a495453694e8bf",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "d7e7bac934983d4b40572e8376a22877",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "a9c59f0819dad9b2e70a4e894c1725db",
+              "type": "core/column",
+              "attrs": {
+                "width": "56%"
+              },
+              "children": [
+                {
+                  "id": "2d18b56c41dd73af2bfecf377293ad63",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/botany-flowers.webp",
+                    "alt": "Picture of a flower",
+                    "size": "full",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "0208e40ea6457b20353ffb3f1816b52f",
+              "type": "core/column",
+              "attrs": {
+                "blockGap": "40",
+                "verticalAlign": "center"
+              },
+              "children": [
+                {
+                  "id": "cf2a4df888c7ba01875dc4ae126f81f6",
+                  "type": "core/heading",
+                  "attrs": {
+                    "text": "New arrivals",
+                    "level": 2
+                  },
+                  "children": []
+                },
+                {
+                  "id": "17e4f1b421ad8525533f10603f3ae3ad",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders."
+                  },
+                  "children": []
+                },
+                {
+                  "id": "b2c0033fedbb7e14dd4bcc81a551f38f",
+                  "type": "core/buttons",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "d7e239b8a4377bdcb340716045be0a75",
+                      "type": "core/button",
+                      "attrs": {
+                        "text": "Learn more"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-intro-image",
+  "title": "Short heading and paragraph and image on the left",
+  "description": "A Intro pattern with Short heading, paragraph and image on the left.",
+  "categories": [
+    "banner",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-intro-image.php",
+    "categories": [
+      "banner",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

@@ -1,0 +1,7 @@
+/* 内容编辑保留图片与头像本身，只收起属于设计编辑的画布缩放手柄。 */
+.npe-canvas [data-npe-editing-mode="contentOnly"] .npe-image-resize,
+.npe-canvas [data-npe-editing-mode="contentOnly"] .npe-avatar-resize,
+.npe-canvas [data-npe-editing-mode="disabled"] .npe-image-resize,
+.npe-canvas [data-npe-editing-mode="disabled"] .npe-avatar-resize {
+  display: none;
+}

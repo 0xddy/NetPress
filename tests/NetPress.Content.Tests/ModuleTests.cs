@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Comments;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Data.Entities;
@@ -15,7 +17,7 @@ using NetPress.Users;
 namespace NetPress.Contents.Tests;
 
 /// <summary>
-/// 三个内置模块的端到端测试：SEO（头部 meta 与 JSON-LD、搜索引擎可见性、设置）；Feeds（头部链接、RSS / Atom、术语归档的 feed、设置）与
+/// 三个内置模块的端到端测试：SEO（头部 meta 与 JSON-LD、搜索引擎可见性、设置）；Feeds（头部链接、文章和评论的 RSS / Atom、术语归档的 feed、设置）与
 /// Sitemaps（robots.txt、索引与分页、可见性关掉后只出 Disallow）一起启用，普通页面照常。
 /// </summary>
 public sealed class ModuleTests
@@ -111,17 +113,20 @@ public sealed class ModuleTests
     {
         await using var factory = new SiteFactory();
         await using var site = await factory.CreateAsync([typeof(PostsPlugin), typeof(SeoPlugin), typeof(FeedsPlugin), typeof(SitemapsPlugin)], cancellationToken: Ct);
-        await SeedAsync(site);
+        var (openPostId, closedPostId) = await SeedAsync(site);
+        await VerifyCommentFeedsAsync(site, openPostId, closedPostId);
 
-        // —— 步骤：每页都有站点 feed 的 alternate 链接，术语归档再加一条本列表的 feed ——
+        // —— 步骤：首页发现文章和评论订阅，术语归档再加一条本列表的订阅 ——
         var front = (await site.SendAsync("/", Ct)).Body;
         Assert.Contains($"<link rel=\"alternate\" type=\"application/rss+xml\" title=\"{SiteName} &#187; Feed\" href=\"/feed\">", front, StringComparison.Ordinal);
-        Assert.Equal(1, Count(front, "type=\"application/rss+xml\""));
+        Assert.Contains("href=\"/comments/feed\">", front, StringComparison.Ordinal);
+        Assert.Equal(2, Count(front, "type=\"application/rss+xml\""));
 
         var archive = (await site.SendAsync("/category/tech", Ct)).Body;
         Assert.Contains("href=\"/feed\">", archive, StringComparison.Ordinal);
+        Assert.Contains("href=\"/comments/feed\">", archive, StringComparison.Ordinal);
         Assert.Contains("href=\"/category/tech/feed\">", archive, StringComparison.Ordinal);
-        Assert.Equal(2, Count(archive, "type=\"application/rss+xml\""));
+        Assert.Equal(3, Count(archive, "type=\"application/rss+xml\""));
 
         // —— 步骤：/feed 出 RSS 2.0、/feed/atom 出 Atom 1.0，只含已发布内容；术语归档加 /feed 出该列表的 feed；设置能改条数与全文 ——
         var rss = await site.SendAsync("/feed", Ct);
@@ -137,6 +142,7 @@ public sealed class ModuleTests
         Assert.Contains($"<guid isPermaLink=\"true\">{BaseUrl}/hello-world</guid>", rss.Body, StringComparison.Ordinal);
         Assert.Contains("<dc:creator>Alice</dc:creator>", rss.Body, StringComparison.Ordinal);
         Assert.Contains("<category>技术</category>", rss.Body, StringComparison.Ordinal);
+        Assert.Contains("<description>第一篇摘要</description>", rss.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("<content:encoded>", rss.Body, StringComparison.Ordinal);
 
         var atom = await site.SendAsync("/feed/atom", Ct);
@@ -144,6 +150,8 @@ public sealed class ModuleTests
         Assert.StartsWith("application/atom+xml", atom.Headers.ContentType.ToString(), StringComparison.Ordinal);
         Assert.Contains("<feed xml:lang=\"zh-CN\" xmlns=\"http://www.w3.org/2005/Atom\">", atom.Body, StringComparison.Ordinal);
         Assert.Equal(3, Count(atom.Body, "<entry>"));
+        Assert.Contains($"<id>{BaseUrl}/hello-world</id>", atom.Body, StringComparison.Ordinal);
+        Assert.Contains("<summary>第一篇摘要</summary>", atom.Body, StringComparison.Ordinal);
 
         var term = await site.SendAsync("/category/tech/feed", Ct);
         Assert.Equal(200, term.StatusCode);
@@ -265,8 +273,99 @@ public sealed class ModuleTests
         Assert.Equal(404, (await site.SendAsync("/nope", Ct)).StatusCode);
     }
 
+    /// <summary>验证评论订阅发现、正文和状态筛选，以及单篇订阅的路径与查询别名。</summary>
+    private static async Task VerifyCommentFeedsAsync(TestSite site, long openPostId, long closedPostId)
+    {
+        const string ApprovedBody = "公开的<strong>评论</strong>";
+        const string ApprovedSummary = "公开的评论";
+        const string ClosedPostComment = "关闭前的评论";
+        const string PendingComment = "等待审核的评论";
+        const string PrivateComment = "私密文章的评论";
+        long approvedId;
+        await using (var scope = site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var privatePost = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
+            {
+                Title = "Private Post",
+                Slug = "private-post",
+                Status = ContentStatus.Private,
+            }, Ct);
+            Assert.False(privatePost.Vetoed, string.Join("；", privatePost.Messages));
+
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            approvedId = await SaveCommentAsync(comments, openPostId, CommentStatus.Approved, ApprovedBody);
+            _ = await SaveCommentAsync(comments, closedPostId, CommentStatus.Approved, ClosedPostComment);
+            _ = await SaveCommentAsync(comments, openPostId, CommentStatus.Pending, PendingComment);
+            _ = await SaveCommentAsync(comments, privatePost.Content!.Id, CommentStatus.Approved, PrivateComment);
+        }
+
+        var open = await site.SendAsync("/hello-world", Ct);
+        Assert.Contains("href=\"/hello-world/feed\">", open.Body, StringComparison.Ordinal);
+        Assert.Equal(3, Count(open.Body, "type=\"application/rss+xml\""));
+        var closedWithComments = await site.SendAsync("/second-post", Ct);
+        Assert.Contains("href=\"/second-post/feed\">", closedWithComments.Body, StringComparison.Ordinal);
+        Assert.Equal(3, Count(closedWithComments.Body, "type=\"application/rss+xml\""));
+        var closedEmpty = await site.SendAsync("/third-post", Ct);
+        Assert.DoesNotContain("href=\"/third-post/feed\">", closedEmpty.Body, StringComparison.Ordinal);
+        Assert.Equal(2, Count(closedEmpty.Body, "type=\"application/rss+xml\""));
+
+        XNamespace atom = "http://www.w3.org/2005/Atom";
+        XNamespace content = "http://purl.org/rss/1.0/modules/content/";
+        var stableId = $"{BaseUrl}/?p={openPostId}#comment-{approvedId}";
+        var permalink = $"{BaseUrl}/hello-world#comment-{approvedId}";
+        foreach (var (path, expectedCount) in new[] { ("/comments/feed", 2), ("/hello-world/feed", 1) })
+        {
+            var rss = await site.SendAsync(path, Ct);
+            Assert.Equal(200, rss.StatusCode);
+            Assert.StartsWith("application/rss+xml", rss.Headers.ContentType.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(PendingComment, rss.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(PrivateComment, rss.Body, StringComparison.Ordinal);
+            var items = XDocument.Parse(rss.Body).Descendants("item").ToArray();
+            Assert.Equal(expectedCount, items.Length);
+            var item = Assert.Single(items, entry => entry.Element("guid")?.Value == stableId);
+            Assert.Equal("false", item.Element("guid")?.Attribute("isPermaLink")?.Value);
+            Assert.Equal(permalink, item.Element("link")?.Value);
+            Assert.Equal(ApprovedSummary, item.Element("description")?.Value);
+            Assert.Equal(ApprovedBody, item.Element(content + "encoded")?.Value);
+            Assert.Equal(expectedCount == 2, items.Any(entry => entry.Element("description")?.Value == ClosedPostComment));
+
+            var atomFeed = await site.SendAsync(path + "/atom", Ct);
+            Assert.Equal(200, atomFeed.StatusCode);
+            Assert.StartsWith("application/atom+xml", atomFeed.Headers.ContentType.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(PendingComment, atomFeed.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(PrivateComment, atomFeed.Body, StringComparison.Ordinal);
+            var entries = XDocument.Parse(atomFeed.Body).Descendants(atom + "entry").ToArray();
+            Assert.Equal(expectedCount, entries.Length);
+            var entry = Assert.Single(entries, item => item.Element(atom + "id")?.Value == stableId);
+            Assert.Equal(permalink, entry.Element(atom + "link")?.Attribute("href")?.Value);
+            Assert.Equal(ApprovedSummary, entry.Element(atom + "summary")?.Value);
+            Assert.Equal(ApprovedBody, entry.Element(atom + "content")?.Value);
+            Assert.Equal(expectedCount == 2, entries.Any(item => item.Element(atom + "summary")?.Value == ClosedPostComment));
+        }
+
+        var alias = await site.SendAsync($"/?p={openPostId}&feed=rss2", Ct);
+        Assert.Equal(200, alias.StatusCode);
+        Assert.Equal((await site.SendAsync("/hello-world/feed", Ct)).Body, alias.Body);
+        Assert.Equal(404, (await site.SendAsync("/private-post/feed", Ct)).StatusCode);
+    }
+
+    private static async Task<long> SaveCommentAsync(ICommentStore comments, long postId, string status, string body)
+    {
+        var saved = await comments.SaveAsync(new CommentDraft(postId)
+        {
+            Imported = true,
+            AuthorName = "订阅读者",
+            AuthorEmail = "reader@example.test",
+            Status = status,
+            Body = body,
+        }, Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        return saved.Comment!.Id;
+    }
+
     /// <summary>站点信息、一个作者、一个分类加一个空标签、三篇已发布文章与一篇草稿。</summary>
-    private static async Task SeedAsync(TestSite site)
+    private static async Task<(long OpenPostId, long ClosedPostId)> SeedAsync(TestSite site)
     {
         await site.HostServices.GetRequiredService<SiteStore>().SaveAsync(SiteName, BaseUrl, "zh-CN", "Asia/Shanghai", "站点副标题", Ct);
         await using var scope = site.CreateScope();
@@ -282,7 +381,7 @@ public sealed class ModuleTests
         _ = await terms.SaveAsync(new TermDraft(PostsPlugin.TagTaxonomy) { Name = "空标签", Slug = "empty" }, Ct);
 
         var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
-        _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
+        var open = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
         {
             Title = "Hello World",
             Slug = "hello-world",
@@ -291,9 +390,10 @@ public sealed class ModuleTests
             Excerpt = "第一篇摘要",
             Body = BlockTree.FromText("你好，世界"),
             AuthorId = author.Id,
+            CommentsOpen = true,
             Terms = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal) { [PostsPlugin.CategoryTaxonomy] = [tech.Id] },
         }, Ct);
-        _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
+        var closed = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
         {
             Title = "Second Post",
             Slug = "second-post",
@@ -301,6 +401,7 @@ public sealed class ModuleTests
             PublishedAt = new DateTimeOffset(2025, 12, 30, 0, 0, 0, TimeSpan.Zero),
             Excerpt = "第二篇摘要",
             AuthorId = author.Id,
+            CommentsOpen = false,
         }, Ct);
         _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType)
         {
@@ -308,8 +409,10 @@ public sealed class ModuleTests
             Slug = "third-post",
             Status = ContentStatus.Published,
             PublishedAt = new DateTimeOffset(2025, 12, 29, 0, 0, 0, TimeSpan.Zero),
+            CommentsOpen = false,
         }, Ct);
         _ = await contents.SaveAsync(new ContentDraft(PostsPlugin.PostType) { Title = "Draft Post", Slug = "draft-post", Status = ContentStatus.Draft }, Ct);
+        return (open.Content!.Id, closed.Content!.Id);
     }
 
     /// <summary>改「阅读」设置里的「对搜索引擎的可见性」。</summary>

@@ -1,0 +1,72 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "aa5ffdea2c53ebbb588d369cf6df2d87",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "paddingTop": "40",
+        "paddingRight": "40",
+        "paddingBottom": "40",
+        "paddingLeft": "40",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c56ecc0031977703d4a5516d84df6ac4",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "The Stories Book, a fine collection of moments in time featuring photographs from Louis Fleckenstein, Paul Strand and Asahachi Kōno, is available for pre-order",
+            "fontStyle": "normal",
+            "fontWeight": "700"
+          },
+          "children": []
+        },
+        {
+          "id": "0a25265544c179682911ccd92c42e11d",
+          "type": "core/group",
+          "attrs": {
+            "fontSize": "medium",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "nowrap",
+              "justifyContent": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "9f567d3c7e19e247ca976798fec75442",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "<a href=\"#\">https://example.com</a>"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/format-link",
+  "title": "Link format",
+  "description": "A link post format with a description and an emphasized link for key content.",
+  "categories": [
+    "twentytwentyfive_post-format"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/format-link.php",
+    "categories": [
+      "twentytwentyfive_post-format"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

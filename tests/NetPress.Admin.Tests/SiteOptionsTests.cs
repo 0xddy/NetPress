@@ -55,14 +55,15 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("<h1 class=\"np-h1\">阅读设置</h1>", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"frontPage\" value=\"posts\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("您的最新文章", page.Body, StringComparison.Ordinal);
-        Assert.Contains("一个静态页面（选择如下）", page.Body, StringComparison.Ordinal);
+        Assert.Matches(@"<a\b[^>]*href=""[^""]+""[^>]*>静态页面</a>", page.Body);
+        Assert.Contains("（在下方选择）", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"frontPageId\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"postsPageId\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"postsPerPage\" value=\"10\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"feedItems\" value=\"20\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"feedContent\" value=\"excerpt\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("建议搜索引擎不索引本站点", page.Body, StringComparison.Ordinal);
-        Assert.Contains("由搜索引擎自行决定是否遵守这个请求。", page.Body, StringComparison.Ordinal);
+        Assert.Contains("并不是所有搜索引擎都会遵守这类请求。", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"discourageSearch\" checked", page.Body, StringComparison.Ordinal);
         // 下拉里是已发布的页面
         Assert.Contains($"<option value=\"{home}\">首页</option>", page.Body, StringComparison.Ordinal);
@@ -107,6 +108,21 @@ public sealed partial class SiteOptionsTests
         Assert.Contains("Feed 条数要在 1 到 100 之间。", tooMany.Body, StringComparison.Ordinal);
         Assert.Equal(5, (await ReadingAsync(site)).PostsPerPage);
 
+        // 切回最新文章后，即使下拉未提交，或无脚本时提交了其他选择，原先的两个页面也应保留。
+        var latest = await PostAsync(site, Reading, "reading", ("frontPage", "posts"), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Equal(StatusCodes.Status302Found, latest.StatusCode);
+        reading = await ReadingAsync(site);
+        Assert.Equal(FrontPageMode.Posts, reading.FrontPage);
+        Assert.Equal(home, reading.FrontPageId);
+        Assert.Equal(blog, reading.PostsPageId);
+
+        var withoutScript = await PostAsync(site, Reading, "reading", ("frontPage", "posts"),
+            ("frontPageId", blog.ToString(Culture)), ("postsPageId", home.ToString(Culture)), ("postsPerPage", "5"), ("feedItems", "30"));
+        Assert.Equal(StatusCodes.Status302Found, withoutScript.StatusCode);
+        reading = await ReadingAsync(site);
+        Assert.Equal(home, reading.FrontPageId);
+        Assert.Equal(blog, reading.PostsPageId);
+
         // —— 步骤：讨论页的当前值、保存与校验 ——
         var discussionPage = await site.GetAsync(Discussion, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, discussionPage.StatusCode);
@@ -121,19 +137,21 @@ public sealed partial class SiteOptionsTests
 
         Assert.Contains("name=\"allowComments\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"requireNameEmail\" checked", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"showCommentsCookiesOptIn\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"requireLogin\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"threaded\" checked", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"threadDepth\" value=\"5\"", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Matches("""<select[^>]*name="threadDepth"[^>]*>[\s\S]*?<option value="5"[^>]*selected""", discussionPage.Body);
+        Assert.Matches("""<select[^>]*name="defaultPage"[^>]*>[\s\S]*?<option value="newest"[^>]*selected""", discussionPage.Body);
         Assert.DoesNotContain("name=\"autoClose\" checked", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"maxLinks\" value=\"2\"", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"moderationKeys\"", discussionPage.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"blocklist\"", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Contains("在每个页面顶部显示", discussionPage.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>较旧</option>", discussionPage.Body);
+        Assert.Contains("在每页顶部显示评论", discussionPage.Body, StringComparison.Ordinal);
+        Assert.Matches("<option value=\"oldest\"[^>]*selected[^>]*>旧的</option>", discussionPage.Body);
 
         var discussionSaved = await PostAsync(site, Discussion, "discussion",
             ("requireLogin", "on"), ("autoClose", "on"), ("autoCloseDays", "30"),
-            ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"),
+            ("paginate", "on"), ("commentsPerPage", "20"), ("order", "newest"), ("threadDepth", "7"), ("defaultPage", "oldest"),
             ("moderateAll", "on"), ("maxLinks", "5"),
             ("moderationKeys", "赌场\n  \n贷款  \n赌场"), ("blocklist", "辣鸡"),
             ("notifyModeration", "on"), ("showAvatars", "on"));
@@ -143,13 +161,16 @@ public sealed partial class SiteOptionsTests
         // 没勾的复选框就是关（allowComments / requireNameEmail / approveKnown / notifyAuthor）
         Assert.False(discussion.AllowComments);
         Assert.False(discussion.RequireNameEmail);
+        Assert.False(discussion.ShowCommentCookiesOptIn);
         Assert.False(discussion.ApproveKnown);
         Assert.False(discussion.NotifyAuthor);
         Assert.True(discussion.RequireLogin);
         Assert.True(discussion.NotifyModeration);
         Assert.Equal(30, discussion.AutoCloseDays);
-        // 没勾「启用嵌套」就是 1 层
-        Assert.Equal(1, discussion.ThreadDepth);
+        // 关闭嵌套保留层数，下次重新启用无需重设。
+        Assert.False(discussion.Threaded);
+        Assert.Equal(7, discussion.ThreadDepth);
+        Assert.False(discussion.DefaultLastPage);
         Assert.True(discussion.Paginate);
         Assert.Equal(20, discussion.CommentsPerPage);
         Assert.True(discussion.NewestFirst);
@@ -160,18 +181,24 @@ public sealed partial class SiteOptionsTests
         Assert.Equal(["辣鸡"], discussion.Blocklist);
 
         var discussionAgain = await site.GetAsync(Discussion, site.Admin, Ct);
+        Assert.DoesNotContain("name=\"showCommentsCookiesOptIn\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"allowComments\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"autoClose\" checked", discussionAgain.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"autoCloseDays\" value=\"30\"", discussionAgain.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"threaded\" checked", discussionAgain.Body, StringComparison.Ordinal);
-        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>较新</option>", discussionAgain.Body);
+        Assert.Matches("<option value=\"newest\"[^>]*selected[^>]*>新的</option>", discussionAgain.Body);
         Assert.Contains("赌场\n贷款", System.Net.WebUtility.HtmlDecode(discussionAgain.Body), StringComparison.Ordinal);
+
+        var cookiesEnabled = await PostAsync(site, Discussion, "discussion", ("showCommentsCookiesOptIn", "on"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
+        Assert.Equal(StatusCodes.Status302Found, cookiesEnabled.StatusCode);
+        Assert.True((await DiscussionAsync(site)).ShowCommentCookiesOptIn);
+        Assert.Contains("name=\"showCommentsCookiesOptIn\" checked", (await site.GetAsync(Discussion, site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         // 校验：嵌套层数越界，什么都不保存
         var bad = await PostAsync(site, Discussion, "discussion", ("threaded", "on"), ("threadDepth", "99"), ("commentsPerPage", "20"), ("maxLinks", "5"), ("order", "newest"));
         Assert.Equal(StatusCodes.Status200OK, bad.StatusCode);
         Assert.Contains("嵌套层数要在 1 到 10 之间。", bad.Body, StringComparison.Ordinal);
-        Assert.Equal(1, (await DiscussionAsync(site)).ThreadDepth);
+        Assert.Equal(7, (await DiscussionAsync(site)).ThreadDepth);
     }
 
     [Fact]
@@ -182,17 +209,17 @@ public sealed partial class SiteOptionsTests
         // —— 步骤：媒体页的当前值、保存与校验 ——
         var page = await site.GetAsync(Media, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
-        Assert.Contains("图片尺寸", page.Body, StringComparison.Ordinal);
+        Assert.Contains("图片大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("缩略图大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("中等大小", page.Body, StringComparison.Ordinal);
         Assert.Contains("大尺寸", page.Body, StringComparison.Ordinal);
-        Assert.Contains("上传文件", page.Body, StringComparison.Ordinal);
+        Assert.Contains("文件上传", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"thumbnailWidth\" value=\"150\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"mediumWidth\" value=\"300\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"largeWidth\" value=\"1024\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"thumbnailCrop\" checked", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"organizeByDate\" checked", page.Body, StringComparison.Ordinal);
-        Assert.Contains("以年月为基础组织上传的文件", page.Body, StringComparison.Ordinal);
+        Assert.Contains("以年—月目录形式组织上传内容", page.Body, StringComparison.Ordinal);
 
         var saved = await PostAsync(site, Media, "media",
             ("thumbnailWidth", "160"), ("thumbnailHeight", "160"),
@@ -220,7 +247,8 @@ public sealed partial class SiteOptionsTests
 
         var privacy = await site.GetAsync(Privacy, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, privacy.StatusCode);
-        Assert.Contains("<h1 class=\"np-h1\">隐私设置</h1>", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"np-h1\">隐私</h1>", privacy.Body, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"np-settings__title\">隐私设置</h2>", privacy.Body, StringComparison.Ordinal);
         Assert.Contains("选择隐私政策页面", privacy.Body, StringComparison.Ordinal);
         Assert.Contains("创建新的隐私政策页面", privacy.Body, StringComparison.Ordinal);
         Assert.Contains(">使用此页面<", privacy.Body, StringComparison.Ordinal);

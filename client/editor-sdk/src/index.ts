@@ -8,24 +8,29 @@
  * 运行期这是后台 import map 里的一个共享模块（/_content/NetPress.Admin/editor/editor-sdk.js），编辑器本体与插件模块
  * 拿到的是同一份；React（实为 preact/compat）、preact 等也由 import map 提供，插件包里不要再打包副本。
  */
-export type { Block, BlockAttributes, BlockTree } from "./blocks";
-export { newBlockId } from "./blocks";
+export type { Block, BlockAttributes, BlockBinding, BlockTree, BlockVisibility } from "./blocks.js";
+export { defineBindingEditor, type BindingEditor, type BindingEditorContext } from "./binding-editor.js";
+export { newBlockId } from "./blocks.js";
+export { SOCIAL_LINK_SERVICES, type SocialLinkService } from "./ui/social-icons.g.js";
 export type {
   AttributeSchemaInfo,
   BlockDefinitionInfo,
   BlockEditContext,
   BlockEditProps,
   BlockEditorDefinition,
-} from "./editor";
-export { ApiError, apiFetch, controlId, pluginApi } from "./helpers";
-export { defineBlockEditor, isBlockEditor } from "./editor";
+} from "./editor.js";
+export { ApiError, apiFetch, controlId, pluginApi, isAbortError, readApiError } from "./helpers.js";
+export type { ApiErrorDetails, FieldErrors } from "./errors.js";
+export { defineBlockEditor, isBlockEditor } from "./editor.js";
 export type {
   PreviewClient,
   PreviewClientOptions,
+  PreviewContext,
   PreviewResult,
+  PreviewTemplatePart,
   ServerPreviewProps,
   ServerPreviewState,
-} from "./preview";
+} from "./preview.js";
 export {
   PREVIEW_DEBOUNCE,
   ServerPreview,
@@ -33,12 +38,21 @@ export {
   nullPreviewClient,
   previewKey,
   useServerPreview,
-} from "./preview";
-export type { InspectorPanelProps } from "./panel";
-export { InspectorPanel } from "./panel";
-export type { MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions } from "./host";
-export { mediaPicker } from "./host";
-export * from "./controls";
-export { Icon, iconPath, iconSvg } from "./ui/icon";
-export type { Translations } from "./i18n";
-export { __, _n, _nx, _x, currentLocale, setTranslations, sprintf } from "./i18n";
+} from "./preview.js";
+export type { InspectorPanelProps } from "./panel.js";
+export { InspectorPanel } from "./panel.js";
+export type { MediaArtwork, MediaChoice, MediaDisplay, MediaPicker, MediaVariant, PickOptions } from "./host.js";
+export { mediaPicker } from "./host.js";
+export * from "./controls/index.js";
+export { Icon, WpIcon, hasWpIcon, iconPath, iconSvg } from "./ui/icon.js";
+export type { Localizer, PluralTranslation, TranslationDomain, Translations } from "./i18n.js";
+export {
+  __,
+  _n,
+  _nx,
+  _x,
+  createLocalizer,
+  currentLocale,
+  setTranslations,
+  sprintf,
+} from "./i18n.js";

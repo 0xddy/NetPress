@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,53 @@ namespace NetPress.Kernel.Tests.Shells;
 public sealed class ShellHostTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 旧运行时正常等待不告警_持续引用需排查_解除引用后自动回收()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(plugins: [typeof(AlphaPlugin)], cancellationToken: Ct);
+        var (holder, weak) = Hold(site.ShellHost);
+        var result = await site.ReloadAsync([typeof(BetaPlugin)], Ct);
+        fixture.Clock.Advance(PluginLoader.LeakGracePeriod);
+        Collect();
+        Assert.Equal(1, site.ShellHost.Diagnostics().RetiredAlive);
+        Assert.Equal(0, site.ShellHost.Diagnostics().RetiredLingering);
+
+        ReleaseRequest(holder);
+        await result.Retirement!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Collect();
+        Assert.Equal(0, site.ShellHost.Diagnostics().RetiredLingering);
+        fixture.Clock.Advance(PluginLoader.LeakGracePeriod);
+        Assert.Equal(1, site.ShellHost.Diagnostics().RetiredLingering);
+
+        holder.Value = null;
+        for (var i = 0; i < 10 && weak.IsAlive; i++)
+        {
+            Collect();
+            await Task.Delay(10, Ct);
+        }
+        Assert.False(weak.IsAlive);
+        Assert.Equal(0, site.ShellHost.Diagnostics().RetiredAlive);
+        Assert.Equal(0, site.ShellHost.Diagnostics().RetiredLingering);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (StrongBox<ShellContext?> Holder, WeakReference Weak) Hold(ShellHost host)
+    {
+        var old = host.Enter();
+        return (new StrongBox<ShellContext?>(old), new WeakReference(old));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReleaseRequest(StrongBox<ShellContext?> holder) => holder.Value!.Exit();
+
+    private static void Collect()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
 
     [Fact]
     public async Task 切换后旧Shell等在途请求归零才释放_排空超时则强制释放()
@@ -76,9 +124,12 @@ public sealed class ShellHostTests
             cancellationToken: Ct);
 
         var retirements = new List<Task<ShellRetireReport>>();
+        var requestsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reloads = Task.Run(
             async () =>
             {
+                // 先启动请求，避免线程池在工作任务开始前就跑完全部切换。
+                await requestsStarted.Task.WaitAsync(Ct);
                 for (var i = 0; i < 20; i++)
                 {
                     var result = await site.ReloadAsync(i % 2 == 0 ? [typeof(BetaPlugin)] : [typeof(AlphaPlugin), typeof(BetaPlugin)], Ct);
@@ -94,6 +145,7 @@ public sealed class ShellHostTests
             {
                 while (!reloads.IsCompleted)
                 {
+                    requestsStarted.TrySetResult();
                     var response = await site.SendAsync("/anything", Ct);
                     Assert.Equal(200, response.StatusCode);
                     Assert.StartsWith("shell ", response.Body, StringComparison.Ordinal);
@@ -135,7 +187,7 @@ public sealed class ShellHostTests
         var descriptor = await site.ShellHost.CreateDefaultDescriptorAsync(7, Ct);
 
         Assert.Equal(7, descriptor.Version);
-        Assert.Equal("aurora", descriptor.Theme);
+        Assert.Equal("twentytwentyfive", descriptor.Theme);
         Assert.Equal([TestPlugin.IdOf<AlphaPlugin>(), TestPlugin.IdOf<BetaPlugin>()], descriptor.Plugins.Select(static p => p.Id));
 
         // —— 步骤：管理员停用问题插件后恢复正常 ——

@@ -1,0 +1,119 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "00641fd262b32b9b13b0f3bda5039fc1",
+      "type": "core/group",
+      "attrs": {
+        "style": "section-3",
+        "paddingTop": "30",
+        "paddingRight": "30",
+        "paddingBottom": "30",
+        "paddingLeft": "30",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "2045a2b0690c9784b716fe1ed7218fda",
+          "type": "core/columns",
+          "attrs": {
+            "isStackedOnMobile": false,
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "left": "var:preset|spacing|30"
+                }
+              }
+            },
+            "blockGap": {
+              "left": "var:preset|spacing|30"
+            }
+          },
+          "children": [
+            {
+              "id": "c57c213d83a5a05c86792eaadcc9d85e",
+              "type": "core/column",
+              "attrs": {
+                "width": "100px"
+              },
+              "children": [
+                {
+                  "id": "874e6660fbc9acbd27c4c37063bf6c6e",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/ruins-image.webp",
+                    "alt": "Event image",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "width": 100,
+                    "height": "auto",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "170a1f4787a55d7009d9c11222ca02a9",
+              "type": "core/column",
+              "attrs": {
+                "width": ""
+              },
+              "children": [
+                {
+                  "id": "17e7f0af0319e2b26ffd3a49afe5a049",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Episode 1: Acoma Pueblo with Prof. Fiona Presley"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "4717ad7070e8dd6fb5102793d0aaf066",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Acoma Pueblo, in New Mexico, stands as a testament to the resilience and cultural heritage of the Acoma people",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "5a2298dc1fc24ee45a834b199d5050db",
+                  "type": "core/audio",
+                  "attrs": {
+                    "src": "#",
+                    "autoplay": false,
+                    "loop": false
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/format-audio",
+  "title": "Audio format",
+  "description": "An audio post format with an image, title, audio player, and description.",
+  "categories": [
+    "twentytwentyfive_post-format"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/format-audio.php",
+    "categories": [
+      "twentytwentyfive_post-format"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

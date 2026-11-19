@@ -20,11 +20,15 @@ public sealed partial class DashboardTests
     [Fact]
     public async Task 小工具快速草稿排布与近期评论()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin), typeof(DashboardInitializationPlugin)], Ct);
 
         // —— 步骤：管理员看到四个小工具 ——
         var response = await site.GetAsync(AdminPaths.Root, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        var initialization = site.Site.Services.GetRequiredService<DashboardInitializationProbe>();
+        Assert.True(initialization.MenuYielded);
+        Assert.True(initialization.ContentQueried);
+        Assert.False(initialization.ContentQueriedBeforeMenuCompleted, "布局菜单异步初始化完成前，仪表盘不得开始查询共享请求作用域的数据。");
         var html = response.Body;
         Assert.Contains("<h1 class=\"np-h1\">仪表盘</h1>", html, StringComparison.Ordinal);
         foreach (var (key, title) in new[] { ("health", "站点健康状态"), ("glance", "概览"), ("activity", "动态"), ("quick-draft", "快速草稿") })

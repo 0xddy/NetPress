@@ -3,10 +3,14 @@
 /* 行操作：照 WordPress 用 left: -9999em 藏（不是 visibility），藏着时也能被键盘与脚本聚焦——快速编辑收起、保存后焦点回到「快速编辑」；
    悬停、行内有焦点时回到原位 */
 [data-np-list-table] .np-row-actions { visibility: visible; position: relative; left: -9999em; }
-[data-np-list-table] tbody tr:hover .np-row-actions, [data-np-list-table] tbody tr:focus-within .np-row-actions, [data-np-list-table] .np-row-actions.is-visible { position: static; }
+[data-np-list-table].table-view-excerpt .np-row-actions, [data-np-list-table] tbody tr:hover .np-row-actions, [data-np-list-table] tbody tr:focus-within .np-row-actions, [data-np-list-table] .np-row-actions.is-visible { position: static; }
 @media screen and (max-width: 782px) {
   [data-np-list-table] .np-row-actions { position: static; }
 }
+
+/* 无标题的紧凑摘要沿用标题链接颜色、使用常规字重；扩展摘要在标题和行操作之间。 */
+[data-np-list-table] .trimmed-post-excerpt { font-weight: var(--npa-fw-regular); }
+[data-np-list-table].table-view-excerpt .pg-list__col-title > strong { display: block; margin-bottom: 0.2em; font-size: var(--npa-fs-lg); }
 
 /* 结果提示里的「撤销」：段落里的普通链接 */
 .pg-list__undo.np-btn--link { height: auto; min-height: 0; padding: 0; vertical-align: baseline; }

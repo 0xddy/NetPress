@@ -30,12 +30,12 @@ public sealed partial class CoreMigrator(IServiceScopeFactory scopes, IOptions<D
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
+        await scope.ServiceProvider.GetRequiredService<IDatabaseProvider>().MigrateAsync(db, cancellationToken);
         if (pending.Length == 0)
         {
             return;
         }
 
-        await db.Database.MigrateAsync(cancellationToken);
         var names = string.Join(", ", pending);
         Log.Migrated(logger, pending.Length, names);
     }

@@ -1,0 +1,154 @@
+@import "../tokens/wp-link-search.css";
+
+/* 单独限定链接搜索浮层，尺寸与建议行按 WP 参考。 */
+.npe-wlink.npe-wlink-search .npe-c-popover__content {
+  width: var(--npa-wp-link-search-width);
+}
+
+.npe-wlink-search .npe-wlink__body {
+  padding: var(--npa-wp-link-search-padding);
+}
+
+.npe-wlink-search .npe-wlink__input {
+  height: 38px;
+  padding-left: 8px;
+}
+
+.npe-c-popover.npe-wlink--inline.is-positioned {
+  animation: none;
+}
+
+.npe-wlink__text-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-wlink__text-field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--npa-wp-input-border);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: inherit;
+}
+
+.npe-wlink__text-field input:focus {
+  border-color: var(--npa-wp-block-outline);
+  outline: none;
+  box-shadow: var(--npa-wp-input-focus);
+}
+
+.npe-wlink-search__list {
+  max-height: var(--npa-wp-link-search-max-height);
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.npe-wlink-search__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--npa-wp-link-search-row);
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: var(--npa-wp-text);
+  font: inherit;
+  font-size: var(--npa-wp-fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-wlink-search__item[aria-selected="true"] {
+  background: var(--npa-wp-link-selected-bg);
+}
+
+.npe-wlink-search__item > svg,
+.npe-wlink-search__type {
+  flex-shrink: 0;
+}
+
+.npe-wlink-search__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.npe-wlink-search__title,
+.npe-wlink-search__url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-wlink-search__url,
+.npe-wlink-search__type {
+  color: var(--npa-wp-link-info);
+  font-size: var(--npa-wp-fs-sm);
+}
+
+/* 按钮属性链接独有的高级区，按 WP 参考保留可见的原生复选框。 */
+.npe-wlink--advanced .npe-wlink__field {
+  padding: 0;
+  border-radius: 0;
+}
+
+.npe-wlink--advanced .npe-wlink__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+}
+
+.npe-wlink--advanced .npe-wlink__advanced-button {
+  height: 40px;
+  margin: 8px 0 0 -8px;
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.npe-wlink--advanced .npe-wlink__advanced-options {
+  padding: 8px 16px 0;
+}
+
+.npe-wlink--advanced .npe-wlink__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  margin-bottom: 12px;
+  font-size: var(--npa-wp-fs-md);
+  cursor: pointer;
+}
+
+.npe-wlink--advanced .npe-wlink__checkbox input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--npa-wp-block-outline);
+}
+
+.npe-wlink--advanced .npe-wlink__checkbox:last-child {
+  margin-bottom: 0;
+}
+
+.npe-wlink--advanced .npe-wlink__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.npe-wlink--advanced .npe-wlink__actions .npe-c-button {
+  height: 40px;
+}

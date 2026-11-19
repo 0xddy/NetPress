@@ -285,69 +285,20 @@ public sealed class MenuStore : IMenuStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveAsync(string location, CancellationToken cancellationToken = default)
     {
-        var menu = await ForLocationAsync(location, cancellationToken);
-        if (menu is null || menu.Items.Count == 0)
-        {
-            return [];
-        }
-
-        var contentIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Content && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
-        var termIds = menu.Items.Where(static i => i.Kind == MenuItemKinds.Term && i.TargetId is not null).Select(static i => i.TargetId!.Value).Distinct().ToList();
-        var contents = contentIds.Count == 0
-            ? new Dictionary<long, Content>()
-            : (await _contents.QueryAsync(new ContentQuery { Ids = contentIds, Statuses = [ContentStatus.Published], PageSize = Math.Min(contentIds.Count, ContentQuery.MaxPageSize) }, cancellationToken)).Items.ToDictionary(static c => c.Id);
-        var terms = termIds.Count == 0
-            ? new Dictionary<long, Term>()
-            : (await _terms.QueryAsync(new TermQuery { Ids = termIds, PageSize = Math.Min(termIds.Count, TermQuery.MaxPageSize) }, cancellationToken)).Items.ToDictionary(static t => t.Id);
-        var byParent = menu.Items.ToLookup(static i => i.ParentId);
-        return Build(null);
-
-        List<ResolvedMenuItem> Build(long? parentId)
-        {
-            var result = new List<ResolvedMenuItem>();
-            foreach (var item in byParent[parentId].OrderBy(static i => i.SortOrder).ThenBy(static i => i.Id))
-            {
-                string label;
-                string? url;
-                string? objectName = null;
-                switch (item.Kind)
-                {
-                    case MenuItemKinds.Content:
-                        if (item.TargetId is not { } contentId || !contents.TryGetValue(contentId, out var content) || _router.PermalinkFor(content) is not { } permalink)
-                        {
-                            continue;   // 未发布、已删除或不公开的内容：整项连同子项不出现
-                        }
-
-                        label = item.Label.Length > 0 ? item.Label : content.Title;
-                        url = permalink;
-                        objectName = content.Type;
-                        break;
-                    case MenuItemKinds.Term:
-                        if (item.TargetId is not { } termId || !terms.TryGetValue(termId, out var term) || _router.TermArchiveFor(term.Taxonomy, term.Slug) is not { } archive)
-                        {
-                            continue;
-                        }
-
-                        label = item.Label.Length > 0 ? item.Label : term.Name;
-                        url = archive;
-                        objectName = term.Taxonomy;
-                        break;
-                    case MenuItemKinds.Url:
-                        label = item.Label;
-                        url = item.Url;
-                        break;
-                    default:
-                        label = item.Label;
-                        url = null;
-                        break;
-                }
-
-                result.Add(new ResolvedMenuItem(item, label, url, Build(item.Id)) { ObjectName = objectName });
-            }
-
-            return result;
-        }
+        return await ResolveItemsAsync(await ForLocationAsync(location, cancellationToken), cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveFallbackAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.Menus.AsNoTracking().OrderByDescending(static row => row.Id).ToListAsync(cancellationToken);
+        var selected = rows.Find(static row => DeserializeLocations(row.Locations).Contains("primary", StringComparer.Ordinal))
+            ?? rows.Find(static row => row.Slug == "primary") ?? rows.FirstOrDefault();
+        return selected is null ? [] : await ResolveItemsAsync(await MapAsync(selected, cancellationToken), cancellationToken);
+    }
+
+    private Task<IReadOnlyList<ResolvedMenuItem>> ResolveItemsAsync(Menu? menu, CancellationToken cancellationToken) =>
+        menu is null ? Task.FromResult<IReadOnlyList<ResolvedMenuItem>>([]) : menu.ResolveItemsAsync(_contents, _terms, _router, cancellationToken);
 
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)

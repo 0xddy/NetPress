@@ -1,0 +1,70 @@
+@{
+    var options = Names(Choices).Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
+}
+<NpField For="@Id" Label="@T["PostTerms.Categories"].Value" Help="@T["Taxonomies.SeparateWithCommasOrTheEnterKey"].Value"
+         class="pg-pattern-category-picker" data-pattern-category-picker data-allow-new="@(AllowNew ? "true" : "false")"
+         data-remove-label="@T["Taxonomies.Remove", "{0}"].Value"
+         data-unknown-label="@T["QueryTermPicker.NoItemsFound"].Value"
+         data-invalid-label="@T["PatternTools.InvalidName"].Value"
+         data-limit-label="@T["Taxonomies.CouldNotAdd"].Value">
+  <input type="hidden" name="categoryChoices" value="1" />
+  <div class="pg-pattern-category-picker__tokens">
+    @foreach (var category in Names(Selected))
+    {
+      @Token(category)
+    }
+    @if (!AllowNew)
+    {
+      <select id="@Id" class="np-select" name="categoryName" data-pattern-category-fallback>
+        <option value=""></option>
+        @foreach (var category in options)
+        {
+          <option value="@category">@category</option>
+        }
+      </select>
+    }
+    <input id="@(AllowNew ? Id : Id + "-editor")" name="categoryName" type="text" class="np-input pg-pattern-category-picker__input"
+           maxlength="200" autocomplete="off" list="@(Id + "-choices")" aria-describedby="@(Id + "-help")"
+           hidden="@(!AllowNew)" disabled="@(!AllowNew)" data-pattern-category-input />
+  </div>
+  <datalist id="@(Id + "-choices")" data-pattern-category-choices>
+    @foreach (var category in options)
+    {
+      <option value="@category"></option>
+    }
+  </datalist>
+  <ul id="@(Id + "-suggestions")" class="pg-pattern-category-picker__suggestions" role="listbox"
+      aria-label="@T["PostTerms.Categories"].Value" data-pattern-category-suggestions hidden></ul>
+  <template data-pattern-category-template>@Token("")</template>
+</NpField>
+
+@code {
+    /// <summary>分类输入框的唯一 ID。</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    /// <summary>可选择的分类名称。</summary>
+    [Parameter]
+    public IReadOnlyList<string> Choices { get; set; } = [];
+
+    /// <summary>打开对话框时已选中的分类名称。</summary>
+    [Parameter]
+    public IReadOnlyList<string> Selected { get; set; } = [];
+
+    /// <summary>是否接受尚未存在的分类名称。</summary>
+    [Parameter]
+    public bool AllowNew { get; set; }
+
+    private static IEnumerable<string> Names(IEnumerable<string> values) => values
+        .Where(static value => !string.IsNullOrWhiteSpace(value))
+        .Select(static value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private RenderFragment Token(string category) => @<span class="pg-pattern-category-picker__token" data-pattern-category-token>
+      <span data-pattern-category-name>@category</span>
+      <input type="hidden" name="categoryName" value="@category" />
+      <button type="button" class="pg-pattern-category-picker__remove" aria-label="@T["Taxonomies.Remove", category].Value"
+              data-pattern-category-remove hidden>
+        <NpIcon Name="close" Size="16" />
+      </button>
+    </span>;
+}

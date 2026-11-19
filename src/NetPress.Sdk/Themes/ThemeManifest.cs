@@ -53,11 +53,20 @@ public sealed record ThemeManifest
     /// <summary>支持的特性，如 <c>featured-image</c>、<c>custom-logo</c>。</summary>
     public IReadOnlyList<string> Supports { get; set; } = [];
 
+    /// <summary>编辑器可选的非标准文章形式；缺省继承父主题，空数组关闭形式选择。</summary>
+    public IReadOnlyList<string>? PostFormats { get; set; }
+
     /// <summary>菜单位置：位置名 → 显示名。</summary>
     public IReadOnlyDictionary<string, string> Menus { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
     /// <summary>区域：区域名 → 显示名。</summary>
     public IReadOnlyDictionary<string, string> Regions { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+
+    /// <summary>区域的缺省内容：区域名 → 主题样板名（<c>patterns/</c> 下的）；区域还没在后台存过内容时前台与编辑器用它（同 WordPress 主题的 <c>parts/*.html</c>）。</summary>
+    public IReadOnlyDictionary<string, string> RegionDefaults { get; set; } = ReadOnlyDictionary<string, string>.Empty;
+
+    /// <summary>样板分类：分类标识 → 可翻译的显示名。</summary>
+    public IReadOnlyDictionary<string, string>? PatternCategories { get; set; }
 
     /// <summary>模板声明：<c>custom</c> 是内容可选的自定义模板（16「theme.json」；同 WordPress 的页面模板）。</summary>
     public ThemeTemplates Templates { get; set; } = new();
@@ -67,6 +76,9 @@ public sealed record ThemeManifest
 
     /// <summary>默认样式。</summary>
     public JsonElement? Styles { get; set; }
+
+    /// <summary>主题声明的可选区块样式：区块名对应包含 name、label 的数组，CSS由主题样式表提供。</summary>
+    public JsonElement? BlockStyles { get; set; }
 
     /// <summary>主题选项的声明：选项名 → 类型、默认值、标签、分组。</summary>
     public JsonElement? Options { get; set; }
@@ -102,6 +114,11 @@ public sealed record ThemeManifest
     public void Validate()
     {
         var errors = new List<string>();
+        if (PostFormats is not null && (PostFormats.Any(format => !Contents.PostFormats.All.Contains(format, StringComparer.Ordinal))
+            || PostFormats.Distinct(StringComparer.Ordinal).Count() != PostFormats.Count))
+        {
+            errors.Add("postFormats 只能声明不重复的 WordPress 非标准文章形式。");
+        }
         if (!IsValidId(Id))
         {
             errors.Add($"主题 id「{Id}」不合法：小写字母开头，只能含小写字母、数字、连字符。");
@@ -155,6 +172,19 @@ public sealed record ThemeManifest
             else if (!templateNames.Add(template.Name))
             {
                 errors.Add($"templates.custom 里的模板名「{template.Name}」重复。");
+            }
+        }
+
+        foreach (var (region, pattern) in RegionDefaults)
+        {
+            // 子主题可以给父主题声明的区域写缺省，这里只查没有父主题的
+            if (Parent is null && !Regions.ContainsKey(region))
+            {
+                errors.Add($"regionDefaults 里的「{region}」不是 regions 里声明的区域。");
+            }
+            else if (string.IsNullOrWhiteSpace(pattern))
+            {
+                errors.Add($"regionDefaults 里「{region}」的样板名不能为空。");
             }
         }
 

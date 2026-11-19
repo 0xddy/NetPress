@@ -8,11 +8,29 @@
 // - form[data-np-shake]：WordPress 登录失败时整张表单左右抖 3 下（CSS 动画，这里不用管）；[data-np-focus-delay]：200ms 后聚焦并全选（wp_attempt_focus）。
 // 显示 / 隐藏按钮在 reveal.ts。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
 
-const CAPS_TEXT = "大写锁定已打开。";
-const LABELS: Record<Strength, string> = { short: "非常弱", bad: "弱", good: "中等", strong: "强", mismatch: "不匹配", empty: "" };
+const LABELS: Record<Strength, string> = {
+  get short() {
+    return __("Passwordfield.VeryWeak");
+  },
+  get bad() {
+    return __("Passwordfield.Weak");
+  },
+  get good() {
+    return __("Sizes.Medium");
+  },
+  get strong() {
+    return __("Passwordfield.Strong");
+  },
+  get mismatch() {
+    return __("Password.Mismatch");
+  },
+  empty: "",
+};
 const CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()";
 
 /** 强度档（WordPress #pass-strength-result 的类名；不匹配也用 short 的颜色）。 */
@@ -36,7 +54,10 @@ export function init(): void {
     if (field.value.length === 0) {
       field.value = generate(18);
       field.type = "text";
-      field.closest("form")?.querySelector<HTMLElement>(`[data-np-reveal="${CSS.escape(field.id)}"]`)?.setAttribute("aria-pressed", "true");
+      field
+        .closest("form")
+        ?.querySelector<HTMLElement>(`[data-np-reveal="${CSS.escape(field.id)}"]`)
+        ?.setAttribute("aria-pressed", "true");
       syncRevealLabel(field);
     }
   }
@@ -118,7 +139,10 @@ function update(field: HTMLInputElement): void {
   }
 
   const confirmId = field.dataset["npPwConfirm"];
-  const confirm = confirmId === undefined ? undefined : (document.getElementById(confirmId) as HTMLInputElement | null)?.value;
+  const confirm =
+    confirmId === undefined
+      ? undefined
+      : (document.getElementById(confirmId) as HTMLInputElement | null)?.value;
   const level = strength(field.value, confirm);
   const css = level === "mismatch" ? "short" : level;
   for (const name of ["short", "bad", "good", "strong", "empty"]) {
@@ -135,7 +159,10 @@ function weak(field: HTMLInputElement, level: Strength): void {
   const form = field.form;
   const row = form?.querySelector<HTMLElement>("[data-np-pw-weak]");
   const box = row?.querySelector<HTMLInputElement>("input[type='checkbox']");
-  const submits = form === null ? [] : [...form.querySelectorAll<HTMLButtonElement>("button[type='submit'][data-np-pw-submit]")];
+  const submits =
+    form === null
+      ? []
+      : [...form.querySelectorAll<HTMLButtonElement>("button[type='submit'][data-np-pw-submit]")];
   if (row === null || row === undefined || box === null || box === undefined) {
     return;
   }
@@ -153,7 +180,9 @@ function weak(field: HTMLInputElement, level: Strength): void {
 
 /** 把主密码抄进藏起来的「重复密码」框（要在浏览器校验 required 之前，所以随输入抄，不等提交）。 */
 function sync(field: HTMLInputElement): void {
-  for (const copy of document.querySelectorAll<HTMLInputElement>(`input[data-np-pw-sync="${CSS.escape(field.id)}"]`)) {
+  for (const copy of document.querySelectorAll<HTMLInputElement>(
+    `input[data-np-pw-sync="${CSS.escape(field.id)}"]`,
+  )) {
     copy.value = field.value;
   }
 }
@@ -171,7 +200,9 @@ function onInput(event: Event): void {
   }
 
   // 改确认框也要重算（不匹配）
-  const owner = document.querySelector<HTMLInputElement>(`input[data-np-pw-confirm="${CSS.escape(field.id)}"]`);
+  const owner = document.querySelector<HTMLInputElement>(
+    `input[data-np-pw-confirm="${CSS.escape(field.id)}"]`,
+  );
   if (owner !== null) {
     update(owner);
   }
@@ -183,7 +214,9 @@ function onChange(event: Event): void {
     return;
   }
 
-  for (const submit of box.form?.querySelectorAll<HTMLButtonElement>("button[type='submit'][data-np-pw-submit]") ?? []) {
+  for (const submit of box.form?.querySelectorAll<HTMLButtonElement>(
+    "button[type='submit'][data-np-pw-submit]",
+  ) ?? []) {
     submit.disabled = !box.checked;
   }
 }
@@ -209,10 +242,13 @@ function syncRevealLabel(field: HTMLInputElement): void {
   }
 
   const shown = field.type === "text";
-  button.setAttribute("aria-label", shown ? "隐藏密码" : "显示密码");
+  button.setAttribute(
+    "aria-label",
+    shown ? __("Passwordfield.HidePassword") : __("Passwordfield.ShowPassword"),
+  );
   const text = button.querySelector("[data-np-reveal-text]");
   if (text !== null) {
-    text.textContent = shown ? "隐藏" : "显示";
+    text.textContent = shown ? __("ListView.Hide") : __("QueryPanel.Show");
   }
 }
 
@@ -230,8 +266,9 @@ function warning(field: HTMLInputElement): HTMLElement {
   element.hidden = true;
   const icon = make("span", "np-caps-warning__icon");
   icon.setAttribute("aria-hidden", "true");
-  icon.innerHTML = '<svg viewBox="0 0 24 26" width="20" height="20" focusable="false"><path d="M12 5L19 15H16V19H8V15H5L12 5Z"></path><rect x="8" y="21" width="8" height="1.5" rx="0.75"></rect></svg>';
-  element.append(icon, make("span", "np-caps-warning__text", CAPS_TEXT));
+  icon.innerHTML =
+    '<svg viewBox="0 0 24 26" width="20" height="20" focusable="false"><path d="M12 5L19 15H16V19H8V15H5L12 5Z"></path><rect x="8" y="21" width="8" height="1.5" rx="0.75"></rect></svg>';
+  element.append(icon, make("span", "np-caps-warning__text", __("Passwordfield.CapsLockIsOn")));
   const wrap = field.closest("[data-np-caps-host]") ?? field.parentElement;
   wrap?.append(element);
   return element;
@@ -244,7 +281,13 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   // 只看可打印的键（WordPress：key 长度为 1、没按 Ctrl / Meta / Alt）
-  if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || typeof event.getModifierState !== "function") {
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.key.length !== 1 ||
+    typeof event.getModifierState !== "function"
+  ) {
     return;
   }
 
@@ -256,7 +299,7 @@ function onKeyDown(event: KeyboardEvent): void {
   capsState.set(field, on);
   warning(field).hidden = !on;
   if (on) {
-    speak(CAPS_TEXT, "assertive");
+    speak(__("Passwordfield.CapsLockIsOn"), "assertive");
   }
 }
 

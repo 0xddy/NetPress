@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.Redirection</RootNamespace>
+    <Description>Redirection：重定向管理、404 日志、站点迁移与多语言管理界面。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+    <Compile Remove="Contracts/**" />
+    <None Remove="Contracts/**" />
+    <EmbeddedResource Remove="Contracts/**" />
+    <ProjectReference Include="Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
+    <ProjectReference Include="../../src/NetPress.Sdk.Data/NetPress.Sdk.Data.csproj" Private="false" />
+  </ItemGroup>
+</Project>

@@ -5,6 +5,26 @@ using NuGet.Versioning;
 
 namespace NetPress.Kernel.Themes;
 
+/// <summary>随部署目录里的主题清单损坏时，后台仍能显示其目录名和已知的主题名称。</summary>
+public sealed record BundledThemeProblem(string Id, string Name);
+
+/// <summary>主题目录提供给后台的只读诊断。</summary>
+public interface IBundledThemeDiagnostics
+{
+    /// <summary>列出清单缺失、无效或 ID 与目录名不一致的随部署主题。</summary>
+    IEnumerable<BundledThemeProblem> InvalidBundledManifests();
+}
+
+/// <summary>共享包存储记录每次安装的唯一标识。同一代可以升级，显式卸载后重装会产生新的标识。</summary>
+public interface IThemePackageSyncHistory
+{
+    /// <summary>确认指定内容仍在共享库，返回该次安装的标识；找不到这份包时返回空。</summary>
+    Task<Guid?> ObserveAsync(string themeId, string sha256, CancellationToken cancellationToken);
+
+    /// <summary>仅当这次安装已被明确卸载且当前无同 ID 包时返回真。</summary>
+    Task<bool> WasRemovedAsync(string themeId, Guid generation, CancellationToken cancellationToken);
+}
+
 /// <summary>主题从哪来。</summary>
 public enum ThemeOrigin
 {
@@ -27,11 +47,14 @@ public sealed class ThemeInstallOptions
     /// <summary>是否审计（宿主版本、程序集的 SDK 版本、共享副本、漏洞库）。</summary>
     public bool Audit { get; set; } = true;
 
-    /// <summary>从源装时指定源名；<see langword="null"/> 依次试全部源（<c>Plugins:Sources</c>）。</summary>
+    /// <summary>从源安装或批量升级时指定源名；<see langword="null"/> 依次试全部源（<c>Plugins:Sources</c>）。</summary>
     public string? Source { get; set; }
 
     /// <summary>同 ID 已装（或随部署）时直接替换（升级或降级）；为 <see langword="false"/> 时结果是 <see cref="ThemeInstallOutcome.Exists"/>，上传的包暂存待确认。</summary>
     public bool Replace { get; set; }
+
+    /// <summary>批量升级时固定管理员选中的目标版本。仅当它仍高于安装版本，且取回的清单确实是该版本时才替换。</summary>
+    public SemanticVersion? UpgradeTarget { get; set; }
 
     /// <summary>
     /// 包里带程序集时是否允许。带程序集等于在站点上执行代码，所以缺省不允许：后台与 REST 按用户有没有 <c>site:plugins</c> 打开，

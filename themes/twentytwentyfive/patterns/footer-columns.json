@@ -1,0 +1,304 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "9f48ae33feaef212d0621543dd2d63b3",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "d47f944143c514372f5e5b34ed0c8e30",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "71f1fec374b0d1d3194d7dc80577448f",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "wrap",
+                  "justifyContent": "space-between",
+                  "verticalAlignment": "top"
+                }
+              },
+              "children": [
+                {
+                  "id": "25c7731c3b5ec6c3ce4e07001d1d27cd",
+                  "type": "core/group",
+                  "attrs": {
+                    "customPaddingTop": "0",
+                    "customPaddingRight": "0",
+                    "customPaddingBottom": "0",
+                    "customPaddingLeft": "0",
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "constrained"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "04da1d98c69d70101e81dd5dc3aa5f35",
+                      "type": "core/site-title",
+                      "attrs": {
+                        "fontSize": "xx-large",
+                        "level": 2
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "8307430bd9528d1d5f25cc0935098d45",
+                      "type": "core/site-tagline",
+                      "attrs": {},
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "7281eddcf9e705be68eca73d5c0f2fb2",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "80",
+                    "layout": {
+                      "type": "flex",
+                      "flexWrap": "wrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "66aa20d327736f28ea8d9942067c4258",
+                      "type": "core/group",
+                      "attrs": {
+                        "customPaddingRight": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "779e1f9ee522f862a7637a312da324ca",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Stories",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "eccbcab4a3e6da50ce467e017d4d4491",
+                          "type": "core/navigation",
+                          "attrs": {
+                            "fontSize": "medium",
+                            "blockGap": "20",
+                            "overlayMenu": "never",
+                            "layout": {
+                              "type": "flex",
+                              "orientation": "vertical"
+                            },
+                            "ariaLabel": "Stories"
+                          },
+                          "children": [
+                            {
+                              "id": "54c338c76d127d932dd4cc1dd8345b00",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Blog",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "edcf3d824fad9fcd4694c7173eef3fed",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "About",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "e040c13ce44a499f90e94a54614ad49e",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "FAQs",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "f2c95d08a70393ea638feb699375f5d3",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Authors",
+                                "url": "#"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "d2e5e84b142139e95294bd1d5c0f093d",
+                      "type": "core/group",
+                      "attrs": {
+                        "customPaddingRight": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "67974640dba1754b5c7cd931ae0b7365",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Fleurs",
+                            "level": 3,
+                            "fontSize": "medium",
+                            "fontStyle": "normal",
+                            "fontWeight": "700"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f1daa9d44b7aedebc56ab99ad7dd5bff",
+                          "type": "core/navigation",
+                          "attrs": {
+                            "fontSize": "medium",
+                            "blockGap": "20",
+                            "overlayMenu": "never",
+                            "layout": {
+                              "type": "flex",
+                              "orientation": "vertical"
+                            },
+                            "ariaLabel": "Featured"
+                          },
+                          "children": [
+                            {
+                              "id": "cbe47fcc241c61cadb3ae71b7649586c",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Events",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "659ee41315615984694a988c5cd2bdeb",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Shop",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "683577dad74fe15491b9a46910d63968",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Patterns",
+                                "url": "#"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "61e049a66f5cd2e8fb2322b6bcf0bd2f",
+                              "type": "core/navigation-link",
+                              "attrs": {
+                                "label": "Themes",
+                                "url": "#"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "4bf54cdcd047e0ba1d4abf583a654cc0",
+              "type": "core/spacer",
+              "attrs": {
+                "height": "var:preset|spacing|60"
+              },
+              "children": []
+            },
+            {
+              "id": "f11cd76e292c7f2f9e166603dc37d1f2",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "flexWrap": "wrap",
+                  "justifyContent": "space-between"
+                }
+              },
+              "children": [
+                {
+                  "id": "07725472bc4317a61409041e0a28192d",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Twenty Twenty-Five",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "9943bc2984b8288b8cf53915a7a60fa7",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Designed with <a href=\"https://github.com/netpress/netpress\" rel=\"nofollow\">NetPress</a>",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/footer-columns",
+  "title": "Footer with columns",
+  "description": "Footer columns with title, tagline and links.",
+  "categories": [
+    "footer"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/footer"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/footer-columns.php",
+    "categories": [
+      "footer"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

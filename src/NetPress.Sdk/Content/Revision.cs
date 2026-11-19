@@ -43,6 +43,9 @@ public sealed record Revision
     /// <summary>字段值。</summary>
     public IReadOnlyDictionary<string, JsonElement> Fields { get; init; } = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
+    /// <summary>作者自定义文本字段的完整快照，同名值保留顺序。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; init; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
     /// <summary>创建时间。</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
@@ -52,11 +55,19 @@ public sealed record Revision
     public bool Equals(Revision? other) =>
         other is not null
         && Id == other.Id && ContentId == other.ContentId && Kind == other.Kind && AuthorId == other.AuthorId && Title == other.Title
-        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && CreatedAt == other.CreatedAt;
+        && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentFields.EqualCustomFields(CustomFields, other.CustomFields) && CreatedAt == other.CreatedAt;
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(Id, ContentId, Kind, Title, Body, ContentFields.Hash(Fields));
 }
+
+/// <summary>修订时间线的一项，不含正文、摘要和字段快照。</summary>
+/// <param name="Id">修订 ID。</param>
+/// <param name="Kind">保存种类。</param>
+/// <param name="AuthorId">保存者。</param>
+/// <param name="Title">此版本标题。</param>
+/// <param name="CreatedAt">保存时间。</param>
+public sealed record RevisionHeader(long Id, RevisionKind Kind, long? AuthorId, string Title, DateTimeOffset CreatedAt);
 
 /// <summary>生成了一条修订（手动或发布；自动保存不触发）。</summary>
 /// <param name="Revision">修订。</param>

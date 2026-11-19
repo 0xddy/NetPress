@@ -1,0 +1,143 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "f3d3744ed930b7d5925b2ea05340bee0",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained",
+          "contentSize": "800px"
+        }
+      },
+      "children": [
+        {
+          "id": "69a895051d0845b674dc77f3e52a853d",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Buy your copy of The Stories Book",
+            "level": 2,
+            "blockWidth": "wide",
+            "align": "center",
+            "fontSize": "x-large"
+          },
+          "children": []
+        },
+        {
+          "id": "bdd0a75a7fa4b3eb8fb3056d091143f3",
+          "type": "core/buttons",
+          "attrs": {
+            "fontSize": "medium",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "justifyContent": "center",
+              "flexWrap": "wrap"
+            }
+          },
+          "children": [
+            {
+              "id": "151226ada0ff96b4026ee614e3248053",
+              "type": "core/button",
+              "attrs": {
+                "text": "Amazon"
+              },
+              "children": []
+            },
+            {
+              "id": "f343a64d50a21fd7ac7916702a8b3826",
+              "type": "core/button",
+              "attrs": {
+                "text": "Audible"
+              },
+              "children": []
+            },
+            {
+              "id": "c06ac0d79f545491b2d76e43828c9c03",
+              "type": "core/button",
+              "attrs": {
+                "text": "Barnes &amp; Noble"
+              },
+              "children": []
+            },
+            {
+              "id": "1430fd8fcb80cc77512222bc033b2676",
+              "type": "core/button",
+              "attrs": {
+                "text": "Apple Books"
+              },
+              "children": []
+            },
+            {
+              "id": "e359beee32197ba4df5ab6e22ba68a51",
+              "type": "core/button",
+              "attrs": {
+                "text": "Bookshop.org"
+              },
+              "children": []
+            },
+            {
+              "id": "30c2e2480467b020488a2f9745512873",
+              "type": "core/button",
+              "attrs": {
+                "text": "Spotify"
+              },
+              "children": []
+            },
+            {
+              "id": "9a77b144c90c0acb259b2b8bf3b33ef9",
+              "type": "core/button",
+              "attrs": {
+                "text": "BAM!"
+              },
+              "children": []
+            },
+            {
+              "id": "e64f873eac0ee095fceb58cb201adeaa",
+              "type": "core/button",
+              "attrs": {
+                "text": "Simon &amp; Schuster"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "9a531bacc68a28d1abeee957b6c9e752",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Outside Europe? View <a href=\"#\" rel=\"nofollow\">international editions</a>.",
+            "align": "center",
+            "fontSize": "medium"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-book-links",
+  "title": "Call to action with book links",
+  "description": "A call to action section with links to get the book in different websites.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-book-links.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

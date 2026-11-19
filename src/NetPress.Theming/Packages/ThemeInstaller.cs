@@ -56,8 +56,8 @@ public sealed class ThemeInstaller(
     public static readonly TimeSpan PendingLifetime = TimeSpan.FromHours(2);
 
     /// <summary>
-    /// ID 目录（<c>{InstallRoot}/{id}/</c>，包里的文件进不来）里「这个主题进过共享存储」的标记，内容是当时的版本目录名：存包成功、从存储同步装上、
-    /// 同步时发现存储里就是本地这份时写。同步只删有标记的（存储里没了才说明是别处删的）；没有标记的从不按「存储里没有」删。
+    /// ID 目录（包内文件无法写入）记录共享安装的唯一标识与已确认包的 SHA-256。
+    /// 旧版只含版本目录名，不能作为卸载证据，正向同步时才升级。
     /// </summary>
     public const string StoredMarkerFileName = ".stored";
 
@@ -330,8 +330,14 @@ public sealed class ThemeInstaller(
                 return Failed("no-source", $"主题 {themeId} 是上传安装的，没有可以更新的来源：上传新版本的包替换它", themeId);
             }
 
-            using var spooled = await pipeline.FetchAsync(packageId, version, cancellationToken: cancellationToken);
-            var result = await InstallSpooledAsync(spooled, install, new InstallRequest(RequiredId: themeId, PackageId: packageId), cancellationToken);
+            var target = options?.UpgradeTarget;
+            if (target is not null && (!SemanticVersion.TryParse(info.Version, out var current) || current >= target))
+            {
+                return Failed("not-newer", "所选版本已不再高于当前版本。", themeId);
+            }
+
+            using var spooled = await pipeline.FetchAsync(packageId, target?.ToNormalizedString() ?? version, target is null ? null : options?.Source, cancellationToken: cancellationToken);
+            var result = await InstallSpooledAsync(spooled, install, new InstallRequest(RequiredId: themeId, PackageId: packageId, UpgradeTarget: target), cancellationToken);
             if (result.Succeeded)
             {
                 _available.TryRemove(themeId, out _);
@@ -347,7 +353,7 @@ public sealed class ThemeInstaller(
 
     /// <summary>
     /// 多实例同步：只认主题 ID 形状的行（插件 ID 带点，主题 ID 不带）；同 ID 取安装时间最新的一行，本地 <c>current</c> 的哈希不同就装上它（替换、不审计、比对哈希、沿用存储里的安装时间）。
-    /// 存储里已经没有、又不在当前主题链上（当前 Shell 与库里的描述都看）、确实进过共享存储（ID 目录里的 <see cref="StoredMarkerFileName"/>）的本地安装主题删掉（别的节点删的）。
+    /// 从当前共享库确认同一次安装的明确卸载记录，且当前主题和父链均未使用时，才移除本地副本。
     /// 不重建 Shell：描述轮询随后按新描述重建。
     /// 第一次在 Shell 就绪之前调用时（启动）先清安装根里的残留：没有指针的 ID 目录、不是指针指向的版本目录、过期的暂存。
     /// </summary>
@@ -383,7 +389,7 @@ public sealed class ThemeInstaller(
                 if (directory.CurrentDirectory(row.Id) is { } current && pipeline.ReadMetadata(current) is { } local && string.Equals(local.Sha256, row.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     // 存储里就是本地这份：补上「进过共享存储」的标记（标记之前装的、或当时没写成的）
-                    MarkStored(Path.Combine(directory.InstallRoot!, row.Id), Path.GetFileName(current));
+                    await MarkStoredAsync(Path.Combine(directory.InstallRoot!, row.Id), local, observed: true, cancellationToken);
                     continue;
                 }
 
@@ -414,14 +420,13 @@ public sealed class ThemeInstaller(
                 }
             }
 
-            // 存储里没有了：别的节点删了它（当前主题链上的留着，那份描述还没跟上）。只删确实进过共享存储的（ID 目录里有 .stored 标记）：
-            // 没有标记的可能是存包失败时装的、关着 SyncPackages 时装的，存储里本来就没有，不能当成「别处删了」
+            // 缺行也可能来自换库或备份恢复。保留旧标记、未确认的包以及其他库的安装。
             var keep = rows.Select(static r => r.Id).ToHashSet(StringComparer.Ordinal);
             var (active, ancestors) = await ActiveThemesAsync(cancellationToken);
             var deleted = 0;
             foreach (var info in Installed())
             {
-                if (keep.Contains(info.Id) || active.Contains(info.Id) || ancestors.Contains(info.Id) || !IsStored(Path.Combine(directory.InstallRoot!, info.Id)))
+                if (keep.Contains(info.Id) || active.Contains(info.Id) || ancestors.Contains(info.Id) || !await ConfirmsRemovalAsync(info, cancellationToken))
                 {
                     continue;
                 }
@@ -570,6 +575,10 @@ public sealed class ThemeInstaller(
         var uploaded = Header(manifest);
         var existing = directory.Find(id);
         var current = existing is null ? null : Header(existing.Manifest);
+        if (request.UpgradeTarget is { } expected && (version != expected || existing is null || existing.Origin != ThemeOrigin.Installed || existing.Version >= version))
+        {
+            return Failed("update-changed", "可用更新已变化，请重新检查更新。", id, version, sha256);
+        }
 
         // 2. 程序集：清单写的 assembly 解开后必须在；nupkg 的 lib/{tfm}/ 平铺到主题根（assembly 只写文件名时）
         string? libPrefix = null;
@@ -646,10 +655,7 @@ public sealed class ThemeInstaller(
         if (previousName == versionName && pipeline.ReadMetadata(target) is { } same && string.Equals(same.Sha256, sha256, StringComparison.OrdinalIgnoreCase))
         {
             // 同一个包已经是生效的那份：文件不动，只补一份共享存储
-            if (request.FromStore || await SaveToStoreAsync(spooled, same, cancellationToken))
-            {
-                MarkStored(themeDirectory, versionName);
-            }
+            await MarkStoredAsync(themeDirectory, same, request.FromStore || await SaveToStoreAsync(spooled, same, cancellationToken), cancellationToken);
 
             return new ThemeInstallResult(true, ThemeInstallOutcome.Reinstalled, id, version, target, sha256, signature, findings) { Uploaded = uploaded, Current = current };
         }
@@ -677,15 +683,12 @@ public sealed class ThemeInstaller(
             return new ThemeInstallResult(false, ThemeInstallOutcome.Failed, id, version, null, sha256, signature, [.. findings, new PluginAuditFinding(PluginAuditSeverity.Error, "locked", message)]) { Uploaded = uploaded, Current = current };
         }
 
-        if (request.FromStore || await SaveToStoreAsync(spooled, metadata, cancellationToken))
-        {
-            MarkStored(themeDirectory, versionName);
-        }
+        await MarkStoredAsync(themeDirectory, metadata, request.FromStore || await SaveToStoreAsync(spooled, metadata, cancellationToken), cancellationToken);
 
         ShellChangeResult? change = null;
         if (inChain && !request.FromStore && shells.IsReady)
         {
-            var rebuilt = await RebuildAsync(id, findings, cancellationToken);
+            var rebuilt = await RebuildAsync(id, target, findings, cancellationToken);
             change = rebuilt.Change;
             if (rebuilt.Failure is { } failure)
             {
@@ -827,9 +830,9 @@ public sealed class ThemeInstaller(
     /// <summary>
     /// 新版本换上后重建 Shell：按当前描述核对主题链（父主题缺失或成环就不建，算失败），描述版本 + 1，插件不动。
     /// 新版本要的插件没启用只给警告、不替它启用：装主题、更新主题只要 <c>site:plugins</c> 之外的权限，随主题启用插件留给启用主题（<see cref="ShellChanges"/>）。
-    /// 构建失败返回失败的发现；保存冲突算成功（本节点已按存储里的描述重建，用的也是新文件）。
+    /// 构建失败返回失败的发现；保存冲突后仍在使用旧主题目录时同样失败，回滚主题文件。
     /// </summary>
-    private async Task<(ShellChangeResult? Change, PluginAuditFinding? Failure, ThemeShellLease? Lease)> RebuildAsync(string themeId, List<PluginAuditFinding> findings, CancellationToken cancellationToken)
+    private async Task<(ShellChangeResult? Change, PluginAuditFinding? Failure, ThemeShellLease? Lease)> RebuildAsync(string themeId, string target, List<PluginAuditFinding> findings, CancellationToken cancellationToken)
     {
         var current = shells.Current.Descriptor;
         var next = current with { Version = current.Version + 1 };
@@ -857,6 +860,11 @@ public sealed class ThemeInstaller(
         if (change.Kind == ShellChangeKind.BuildFailed)
         {
             return (change, new PluginAuditFinding(PluginAuditSeverity.Error, "build-failed", $"主题升级失败。主题 {themeId} 的新版本让 Shell 构建失败（{change.Step}）：{change.Message}"), null);
+        }
+        if (change.Kind == ShellChangeKind.Conflict && shells.Current.Registries.Get<ThemeExtensionRegistry>().Chain
+                .Any(theme => theme.Id == themeId && !string.Equals(theme.Directory, target, StringComparison.Ordinal)))
+        {
+            return (change, new PluginAuditFinding(PluginAuditSeverity.Error, "conflict", $"主题升级失败。站点描述发生冲突，当前 Shell 尚未换上新主题：{change.Message}"), null);
         }
 
         return (change, null, lease);
@@ -1088,25 +1096,64 @@ public sealed class ThemeInstaller(
         return null;
     }
 
-    /// <summary>ID 目录里有没有「进过共享存储」的标记（<see cref="StoredMarkerFileName"/>）。</summary>
-    private static bool IsStored(string themeDirectory) => File.Exists(Path.Combine(themeDirectory, StoredMarkerFileName));
-
-    /// <summary>写「进过共享存储」的标记（内容是版本目录名，排查用）；写不成只记日志：同步不会按「存储里没有」删它，宁可多留。</summary>
-    private void MarkStored(string themeDirectory, string versionName)
+    private async Task<bool> ConfirmsRemovalAsync(InstalledPackageInfo info, CancellationToken cancellationToken)
     {
-        if (packages is null || !pluginOptions.Value.SyncPackages)
+        if (packages is not IThemePackageSyncHistory history)
         {
-            return;
+            return false;
         }
 
         try
         {
-            File.WriteAllText(Path.Combine(themeDirectory, StoredMarkerFileName), versionName);
+            var path = Path.Combine(directory.InstallRoot!, info.Id, StoredMarkerFileName);
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            var marker = await File.ReadAllTextAsync(path, cancellationToken);
+            var parts = marker.Split(' ');
+            return parts.Length == 2 && Guid.TryParseExact(parts[0], "N", out var generation)
+                && string.Equals(info.Sha256, parts[1], StringComparison.OrdinalIgnoreCase)
+                && await history.WasRemovedAsync(info.Id, generation, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ThemingLog.ThemePackageStoreFailed(logger, info.Id, ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>仅给共享库确认的这份包写安装标识。旧格式标记会在下次正向同步时升级。</summary>
+    private async Task MarkStoredAsync(string themeDirectory, InstalledPackageInfo info, bool observed, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(themeDirectory, StoredMarkerFileName);
+        try
+        {
+            if (observed && packages is IThemePackageSyncHistory history
+                && await history.ObserveAsync(info.Id, info.Sha256, cancellationToken) is { } generation)
+            {
+                var marker = $"{generation:N} {info.Sha256}";
+                if (!File.Exists(path) || await File.ReadAllTextAsync(path, cancellationToken) != marker)
+                {
+                    await File.WriteAllTextAsync(path, marker, cancellationToken);
+                }
+
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ThemingLog.ThemeStoredMarkerFailed(logger, info.Id, ex.Message);
+        }
+
+        try
+        {
+            File.Delete(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var themeId = Path.GetFileName(themeDirectory);
-            ThemingLog.ThemeStoredMarkerFailed(logger, themeId, ex.Message);
+            ThemingLog.ThemeStoredMarkerFailed(logger, info.Id, ex.Message);
         }
     }
 
@@ -1401,7 +1448,7 @@ public sealed class ThemeInstaller(
     }
 
     /// <summary>一次安装的来历：从源装时要求的主题 ID 与包 ID、是否来自共享存储（同步）、沿用的安装时间。</summary>
-    private sealed record InstallRequest(string? RequiredId = null, string? PackageId = null, bool FromStore = false, DateTimeOffset? InstalledAt = null);
+    private sealed record InstallRequest(string? RequiredId = null, string? PackageId = null, bool FromStore = false, DateTimeOffset? InstalledAt = null, SemanticVersion? UpgradeTarget = null);
 }
 
 /// <summary>暂存的包的说明（<c>.pending/{id}.json</c>）。</summary>

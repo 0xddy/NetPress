@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "448bffe29e01658f862b5bfe2ec4732d",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "tagName": "main"
+      },
+      "children": [
+        {
+          "id": "f7d526c91b5fb2b9a4e3d50794fdbc77",
+          "type": "core/post-content",
+          "attrs": {
+            "lock": {
+              "move": false,
+              "remove": true
+            },
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/templates/page-no-title",
+  "title": "page-no-title",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "templates/page-no-title.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

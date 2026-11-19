@@ -397,7 +397,8 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             return Stop(steps, Failed("migrate", "执行迁移", ex, step), started);
         }
 
-        if (!request.Force && await sites.LoadAsync(cancellationToken) is { } installed)
+        var installed = await sites.LoadAsync(cancellationToken);
+        if (!request.Force && installed is not null)
         {
             var current = Descriptors() is { } store ? await store.LoadAsync(cancellationToken) : null;
             return new SiteInstallResult
@@ -411,7 +412,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             };
         }
 
-        // 构建站点：默认描述（全部内置模块 + 主题）先构建成功，再保存描述
+        // 构建站点：默认描述先构建成功，再保存描述
         step = Stopwatch.GetTimestamp();
         var shells = services.GetService<ShellHost>();
         var descriptors = Descriptors();
@@ -426,15 +427,13 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
             var stored = await descriptors.LoadAsync(cancellationToken);
             var current = stored ?? await shells.CreateDefaultDescriptorAsync(0, cancellationToken);
             next = current with { Version = current.Version + 1, Theme = request.Theme ?? current.Theme };
-            var reload = await shells.ReloadAsync(next, cancellationToken);
+            var reload = await ShellSwitch.ApplyAsync(shells, descriptors, next, cancellationToken);
             if (!reload.Succeeded)
             {
-                var error = reload.Error!;
-                return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, $"步骤 {error.Step}，插件 {error.PluginId ?? "-"}：{error.Message}", Stopwatch.GetElapsedTime(step)), started);
+                return Stop(steps, new SiteInstallStep("shell", "构建站点", null, false, $"步骤 {reload.Step ?? reload.Kind.ToString()}，插件 {reload.PluginId ?? "-"}：{reload.Message}", Stopwatch.GetElapsedTime(step)), started);
             }
 
-            // 新 Shell 已生效，保存描述不能再被打断
-            await descriptors.SaveAsync(next, CancellationToken.None);
+            next = reload.Descriptor!;
             steps.Add(Done("shell", "构建站点", $"主题 {next.Theme ?? "（无）"} · 插件 {next.Plugins.Count} 个", step));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -507,6 +506,11 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         try
         {
             // 站点已经换成新 Shell，旧 Shell 的服务可能已被回收：站点存储与快照都从新 Shell 的作用域拿
+            if (installed is null && shell.ServiceProvider.GetService<NetPress.Settings.ISiteOptions>() is { } options)
+            {
+                var media = await options.MediaAsync(cancellationToken);
+                await options.SaveMediaAsync(media with { AttachmentPagesEnabled = false }, cancellationToken);
+            }
             site = await Sites(shell.ServiceProvider).SaveAsync(request.Name.Trim(), request.Url.Trim(), request.Locale, request.TimeZone, string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(), cancellationToken);
             shell.ServiceProvider.GetService<SiteSnapshotProvider>()?.Refresh();
             steps.Add(Done("settings", "写设置", "站点名、主域名地址、语言、时区", step));
@@ -515,6 +519,8 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         {
             return Stop(steps, Failed("settings", "写设置", ex, step), started);
         }
+
+        await shell.ServiceProvider.GetRequiredService<DefaultTermSeeder>().StartAsync(cancellationToken);
 
         return new SiteInstallResult
         {
@@ -537,10 +543,7 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
-        if (pending.Length > 0)
-        {
-            await db.Database.MigrateAsync(cancellationToken);
-        }
+        await database.MigrateAsync(db, cancellationToken);
 
         return pending;
     }
@@ -571,9 +574,10 @@ public sealed class SiteInstaller(IServiceProvider services, IDatabaseProvider d
         try
         {
             Directory.CreateDirectory(path);
-            var probe = Path.Combine(path, ".netpress-write-probe");
-            File.WriteAllText(probe, "np");
-            File.Delete(probe);
+            // 同一目录可以同时被多个宿主检查；每个请求只创建和清理自己的探测文件。
+            var probe = Path.Combine(path, $".netpress-write-probe-{Guid.NewGuid():N}");
+            using var file = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            file.WriteByte(1);
             return new SiteCheckItem(key, label, path, true, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)

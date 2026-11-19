@@ -26,20 +26,29 @@
 .pg-import__summary { margin-top: 12px; font-weight: 600; }
 
 /* 导出（export.php 的 #export-filters） */
-.pg-export { max-width: 980px; }
-.pg-export > p { max-width: 70ch; }
-.pg-export h2 { margin: 24px 0 8px; font-size: var(--npa-fs-lg); }
-.pg-export__choices { display: block; margin: 0; padding: 0; border: 0; }
-.pg-export__choices > .np-check { display: flex; margin: 8px 0; }
-.pg-export__indent { margin: 0 0 8px 24px; }
+:is(.np-main, .np-wrap):has(> .pg-export) { row-gap: 0; }
+.pg-export > p { margin: 1em 0; line-height: 1.5; }
+.pg-export > h2 { margin: 1em 0; font-size: 1.3em; line-height: 18.2px; font-weight: var(--npa-fw-semibold); }
+.pg-export__choices, .pg-export__range { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pg-export__choices > p { margin: 0 0 1em; line-height: 1.5; }
+.pg-export__choices .np-check { display: inline; line-height: inherit; vertical-align: middle; }
+.pg-export__choices .np-check > input { margin: -2px 4px 0 0; }
 /* export.js 按选中的单选框显示对应的筛选组；这里用 :has() 做同一件事 */
-.pg-export__filters { display: none; margin: 4px 0 12px 24px; padding: 0; list-style: none; }
-.pg-export__filters li { margin: 6px 0; }
+.pg-export__filters { display: none; margin: 1em 0 1em 18px; padding: 0; list-style: none; }
+.pg-export__filters li { margin: 0 0 6px; }
 .pg-export__choices:has(input[value="post"]:checked) .pg-export__filters[data-for="post"],
 .pg-export__choices:has(input[value="page"]:checked) .pg-export__filters[data-for="page"],
 .pg-export__choices:has(input[value="media"]:checked) .pg-export__filters[data-for="media"] { display: block; }
-.pg-export__label { display: inline-block; min-width: 6em; }
-.pg-export__range { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
-.pg-export__range legend { float: left; display: inline-block; min-width: 6em; padding: 0; }
-.pg-export__range .np-input { width: 11em; }
-.pg-export__submit { margin-top: 20px; }
+.pg-export__label, .pg-export__filters :is(.np-field, .np-select, .np-input) { vertical-align: middle; }
+.pg-export__filters .np-field { display: inline-block; max-width: 100%; }
+.pg-export__filters :is(.np-select, .np-input) { max-width: 100%; margin-inline: 1px; }
+.pg-export__range .np-input { display: inline-block; width: auto; }
+.pg-export__submit { margin: 7px 0 5px; padding: 10px 0 1.5em; }
+
+@media (max-width: 782px) {
+  .pg-export__choices .np-check > input { width: 25px; height: 25px; }
+  .pg-export__choices .np-check > input:checked::before { width: 9px; height: 9px; }
+  .pg-export__filters li { margin-bottom: 0; }
+  .pg-export__label { display: block; margin: 0.5em 0; }
+  .pg-export__filters :is(.np-select, .np-input) { height: 42px; font-size: 16px; }
+}

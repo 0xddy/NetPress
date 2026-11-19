@@ -14,8 +14,36 @@
 <h1>阶段 8 生态与开放：盘点、排序与八周划分</h1>
 <p class="lead"><a href="41-core-gaps.html">41</a> 的六周做完之后，按 <a href="30-roadmap.html">30</a> 进阶段 8「生态与开放」：开发者文档站（钩子 / 注册表 / Liquid 参考自动生成）、编辑器第二期（样板与同步样板、区块钩子、绑定、查询循环、区域可视化编辑）、更多示例插件与示例子主题、OAuth 与能力描述 + MCP 适配、i18n 提取工具与完整翻译。30 写的是 6–8 周，这里排成八周，每周一个提交，门禁同 41，测试照「一个站点一条场景」写（41 第 6 周精简之后的约定）。</p>
 
-<h2>一、盘点（2026-10-26）</h2>
-<p>只列 30 阶段 8 的项。已经有的不重做：Webhook 是内置模块（<code>NetPress.Modules.Webhooks</code>）；站点导出 / 导入在 41 第 6 周用 WXR 做了（NetPress 之间靠 <code>_netpress_blocks</code> 无损往返），30 里的「导出 / 导入包」不再另造格式。</p>
+<h2 id="status-20261102">当前状态核对（2026-11-02）</h2>
+<p>以当前分支的代码、测试和 32 的验收记录核对。下面的初始盘点保留历史背景，不再代表当前待办；“部分完成”不能当作整周验收完成。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>范围</th><th>状态</th><th>依据与下一步</th></tr>
+  <tr><td>第 1–4 周</td><td>已完成</td><td>HookCatalog、docs/reference、PackagePipeline.DownloadAsync、BlockPattern、QueryBlocks、Bindings、HookedBlocks 与区域编辑均已实现；32 有对应验收。查询分类包含/排除、分页、无结果内容和可视化绑定也已补齐，不再列为缺口。</td></tr>
+  <tr><td>第 5 周 OAuth / MCP</td><td>已完成</td><td>OAuth 应用登记、PKCE、同意与撤销、能力注册表和 MCP 模块已接入；32 记录真实 MCP 客户端授权后保存草稿及 CLI 管理验收。</td></tr>
+  <tr><td>第 6 周 i18n</td><td>已完成</td><td>当前使用 IStringLocalizer、稳定语义键、中英文 PO 与生成回退表；i18n extract / compile、语言切换 E2E 已有验证。38cd6b3 完成接口统一，9278005 修正插件缺译回退；旧“代码里的中文原文作键”描述已过期。</td></tr>
+  <tr><td>第 7 周示例</td><td>已完成</td><td>AuroraChild 已验证页脚覆写和父主题回退。Forms、Membership、SeoEnhancements 均已实现并打包。新建站点通过三个真实 HTTP 包地址安装并启用插件，启动宿主后验证了表单、会员访问限制、面包屑 JSON-LD 和页面站点地图。可用 eng/smoke-ecosystem-samples.ps1 复验。</td></tr>
+  <tr><td>正文与引用出处的行内格式</td><td>已验收</td><td>语言方向、键盘输入、内联图片、数学与脚注已经在真实宿主保存重开。访客页验证了可读取的公式、脚注编号和返回链接。删除脚注后可撤销，最后一条删除后不渲染空列表。见 <a href="32-progress.html#inline-objects">行内格式与脚注验收</a>。</td></tr>
+  <tr><td>粘贴 Word / Google 文档</td><td>基础能力已完成</td><td>client/editor/src/paste/html.ts 的 cleanPastedHtml 已处理私有标记、样式语义与 Word 列表，html.test.ts 与 index.test.ts 有专项场景。保真度后续按缺陷补齐，不再列为从零实现。</td></tr>
+  <tr><td>编辑器缓冲与 SDK</td><td>部分完成</td><td>编辑器已显示正式保存返回的待检查区块，能按唯一标识定位，修正并保存后清除。表格工具栏支持按列对齐，HTML 导入、粘贴、序列化与前台渲染保留单元格方向。NumberControl、按属性控制 autoInspector 与示例模块静态检查已实现。表格已支持矩形选区、合并与拆分，鼠标和键盘选区、保存重开与前台预览均已验证。独立 Markdown 区块支持原文编辑、保存重开和安全的前台预览。390×844 触屏 Chromium 已验证中文写作、面板切换、底栏触摸滚动、保存重开。SDK 的 11 个基础 CSS 类已列入插件指南，本地 SDK 与翻译运行时的 tarball 可在独立插件项目中安装、类型检查和构建。真机软键盘待验收。用户决定暂缓外部 registry 发布，继续仓库内开发。</td></tr>
+  <tr><td>WordPress 对齐</td><td>主体已完成，保留细项</td><td>锁定、重命名、可见性、样式复制、颜色、排版、四边间距、最小尺寸与容器布局已有代码和验收（43 §十三至二十二）。嵌套列表范围选择已验收。段落、标题、代码、图片和表格已支持 HTML 正文编辑，列表与画布拖放均有位移反馈，区块页签搜索可插入普通和同步样板。旧图片地址在画布、检查器和前台一致。已对照媒体窗口的页签与附件详情，补齐键盘切换以及独立于图注的描述。按钮、视频和嵌入已接入原位源码编辑。按钮组的父级对齐与独立按钮的文本、链接，视频原生控件、替换、说明、文字音轨和播放设置，以及嵌入失败时的重试和链接转换，已按参考站交互实施。分隔符和经典区块也已接入；经典编辑器的保存、取消及转换与撤销均有真实宿主验收。分隔符背景梯度、高级面板的额外 CSS 声明，以及分隔符全局样式的选择、撤销和保存已验收。剩余范围包含其他区块的内部操作与移动端真机输入法，见 43 §二十五至二十八。 段落与标题的额外 CSS、十六项全局样式审阅及独立分边选择、混合保存与前台作用域已通过真实宿主验收，区块宽度与文字方向独立，详情见 <a href="43-block-editor-wp.html#text-global">43 §二十九至三十三</a>。小屏顶栏、全宽侧栏、发布检查和直接预览已有真实宿主触屏回归，断点与真机待验范围见 <a href="43-block-editor-wp.html#mobile-shell">43 §三十四</a>。代码块的高级样式、全局审阅和预格式化正文见 <a href="43-block-editor-wp.html#code-style">43 §三十五</a>。代码中已选择的文字可设置局部格式，存储兼容及源码/WXR 验收见 <a href="43-block-editor-wp.html#code-format">43 §三十六</a>。父引用的引文操作、嵌套正文与 WXR 往返见 <a href="43-block-editor-wp.html#quote-citation">43 §三十七</a>。引文独立格式栏与链接的新窗口选项见 <a href="43-block-editor-wp.html#quote-format">43 §三十八</a>。列表的局部视图、行操作、编号及站点样式见 <a href="43-block-editor-wp.html#list-inspector">43 §三十九</a>。嵌套 CSS 的作用范围、媒体条件和权限见 <a href="43-block-editor-wp.html#scoped-block-css">43 §四十</a>。引用变体、区块间距及全局审阅见 <a href="43-block-editor-wp.html#quote-appearance">43 §四十一</a>。允许列表、新增子块与旧引用无损保存见 <a href="43-block-editor-wp.html#quote-allowed">43 §四十二</a>。引用背景图片的媒体操作、作用范围和 WXR 见 <a href="43-block-editor-wp.html#quote-background">43 §四十三</a>。引用内的链接与标题颜色见 <a href="43-block-editor-wp.html#quote-elements">43 §四十四</a>。</td></tr>
+  <tr><td>第 8 周整体收尾</td><td>仓库内阶段演示与逐项动效已验收，真机输入待验</td><td>已验证三个示例包的安装与前台行为、五份参考文件与 POT 的重新生成，以及 OAuth/MCP、WXR 导入、样板、绑定、查询、区域与语言切换共八条宿主场景。Webhook 已补齐三类事件，在真实站点验证了管理页保存、CLI 发布、503 重试和 HMAC 验签。</td></tr>
+  <tr><td>阶段 9 生产化</td><td>基础设施已有，阶段未完成</td><td>.github/workflows/ci.yml 有构建、测试、前端检查与容器冒烟；已在本机用两个隔离目录完成 SQLite 停机备份恢复，30 条断言核验页面、上传、密钥、账号登录和后写数据隔离。PostgreSQL 17 已在独立源库和恢复库完成 pg_dump/pg_restore 与配套文件恢复，54 项断言包含修复后两站的仪表盘访问。本机一万条内容、60 次后台列表请求 p95 为 25.5 ms。首轮威胁核对区分了用户提供的下载地址、部署方 Webhook 地址与进程内插件，修正了 CSP 和 Data Protection 的默认值说明。图片、按钮和嵌入的历史危险地址已在渲染时拦住，经 REST 发布和匿名访问验收。两个 Release 宿主共用 PostgreSQL 17，停启 Feed 插件验证两节点 Shell 切换并逐个摘除重启。实发 1456 次公开请求均成功。另用迁移前后的两个真实 Release 构建完成逐节点换版，两台旧实例在线迁移、混合版本、全新版本均可读同一数据，1264 次实发请求全部通过。两个节点已用 8 并发验证 32 篇独立文章的跨节点读写和 4 轮同版本竞争。168 次请求中 28 次按预期报告冲突，两个节点均读到唯一获胜版本。同机双实例另通过 61 分钟连续读验收，四客户端在 Shell 重建与逐节点重启期间实际发出 156,418 次请求，p95 35.37 ms，全部成功。见 <a href="32-progress.html#phase9-local-soak">实测明细</a>。跨机器密钥恢复、生产流量模型的长期压测、外部渗透与公测交付仍待完成。</td></tr>
+</table></div>
+<p>第 8 周已补齐 Webhook 的签名投递和失败重试。仓库内演示已完成，阶段 9 的生产化验收已开始。移动端实机软键盘和逐控件对照单列跟踪。插件市场仍暂缓，内容多语言、站点编辑器、实时协作和进程外插件仍按 §五延后。</p>
+<h3>旧尾项的代码依据</h3>
+<ul>
+  <li><strong>已完成：</strong>修订恢复后的提示由 <code>client/editor/src/revisions/RevisionsApp.tsx</code> 写入 <code>np_flash</code> 再跳转；审计 IP 归一与主题包默认禁程序集已在第 1 周完成。NumberControl 的 null 和 Word 清洗同上，不再留在待办。</li>
+  <li><strong>列表视图。</strong>参考站 WordPress 7.1.4 的列表视图仅用 Shift 扩展连续范围；Ctrl/Meta 点击仍是单选。NetPress 已支持嵌套范围。两端对齐到较浅层级，同父时形成连续范围；同层异父时保留原选区。真实浏览器已验证组内反向选择、创建副本与保存重开。</li>
+  <li><strong>SDK 部分完成。</strong> autoInspector 兼容原有布尔值，也接受属性名映射。映射中为 false 的属性交给插件面板，其余仍由检查器生成。pnpm check:sample-blocks 按宿主的模块映射检查仓库示例编辑模块。插件指南已定义 11 个后台基础类。eng/smoke-editor-sdk.ps1 从仓库打包并在独立插件中验证 Node ESM、模板类型和 Vite 构建。两个包仍标为 private，根据用户决定暂缓正式 npm 发布，0.1.0 保持本地消费。</li>
+  <li><strong>主题诊断与升级：</strong><code>ThemeListService</code> 已列出父主题问题、损坏的安装包清单及随部署主题清单错误。随部署目录的问题仅显示诊断。主题卡片支持单项升级，<code>/admin/themes/updates</code> 按所选版本逐项升级并报告结果，源清单过期或版本不符时保留现有版本。</li>
+  <li><strong>主题安全模式已验收。</strong>启动回退在构建前隔离安装目录；默认主题及父链使用随部署的程序集、模板和资源，期间暂停主题预览。</li>
+  <li><strong>共享主题同步已验收。</strong>每次共享安装有唯一标识。SQLite 和 PostgreSQL 在整包卸载时记录该代的卸载证据，节点同步仅对匹配的本地副本执行移除。换库、还原旧快照和旧格式本地标记均有保留副本的回归场景。</li>
+  <li><strong>评论删除已验收。</strong>表单、批量和 AJAX 调用统一的审核删除入口。正常评论先入回收站，垃圾和回收站评论才永久删除。重复 ID、混合批量计数、撤销及并发恢复已回归。</li>
+  <li><strong>尚无完成证据：</strong>手机物理设备及系统软键盘仍待验收。编辑器逐项动画已完成实机浏览器的录屏与逐帧对照，见 <a href="43-block-editor-wp.html#motion-comparison">43 §五十一</a>。Liquid 区块专项已通过：默认编码输出与显式 raw 输出均按实际站点 HTML 核验，保存时已清理的脚本不出现在两条路径中。</li>
+</ul>
+
+<h2>一、初始盘点（2026-10-26，历史快照）</h2>
+<p>只列 30 阶段 8 的项。已经有的不重做：Webhook 在首次验收时仅有模块清单，随后补齐订阅、签名与队列重试，配置和接收协议见 <a href="../design/19-admin-api.html">19</a>；站点导出 / 导入在 41 第 6 周用 WXR 做了（NetPress 之间靠 <code>_netpress_blocks</code> 无损往返），30 里的「导出 / 导入包」不再另造格式。</p>
 <div class="tbl-wrap"><table>
   <tr><th>项</th><th>现状</th><th>依据</th><th>去向</th></tr>
   <tr><td>钩子目录与开发者参考</td><td>SDK 里六十多个钩子散在各个 <code>*Hooks</code> 静态类；诊断页只列「有人订阅」的处理器与耗时；没有全部钩子的目录，也没有自动生成的钩子 / 注册表 / Liquid / 区块参考</td><td>14「钩子目录」：扫描所有钩子静态字段与 XML 注释生成 hooks.json，CI 用它生成「钩子参考」，后台的开发者页面也读它</td><td>第 1 周</td></tr>
@@ -39,6 +67,7 @@
 </ul>
 
 <h2>三、八周划分</h2>
+<p>2026-11-01，第 5 周已完成操作注册表、JSON Schema 校验、REST 发现与调用，以及使用官方 SDK 的 MCP 模块。OAuth 授权码与 S256 PKCE、应用登记、同意页和撤销均已接入。官方 MCP 客户端通过真实宿主上的 OAuth 授权完成草稿持久化，限定权限的发现和即时撤销已验证，详见 <a href="32-progress.html">实施日志</a>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>周</th><th>范围</th><th>验收</th></tr>
   <tr><td>1 钩子目录与开发者参考</td><td>内核 <code>HookCatalog</code>：扫描 SDK 与当前 Shell 里插件 / 主题程序集的钩子静态字段，读 XML 注释，给出名字、种类（事件 / 过滤 / 异步过滤 / 接管）、带键与否、值 / 参数 / 结果类型、声明位置、说明与 WordPress 对应；<code>GET /api/v1/admin/hooks</code>；诊断页「信息」里加「钩子目录」一节（全部钩子与订阅数）；命令行 <code>netpress docs reference</code> 生成 <code>docs/reference/</code>：<code>hooks.json</code>、钩子参考、注册表参考、Liquid 参考（模板变量 / 过滤器 / 标签）、区块参考；文档站加「五、参考」。顺手清两项尾巴：审计 IP 在落库时统一归一，主题包 <code>AllowAssembly</code> 缺省改为不允许</td><td>每个钩子都有说明；参考文件与代码一致（测试重新生成后逐字比对，不一致就挂并提示重新生成）；核心过滤器 / 标签与参考表一一对应</td></tr>
@@ -51,7 +80,8 @@
   <tr><td>8 缓冲与收尾</td><td>38 缓冲项：粘贴 Word / 在线文档清洗、表格合并与对齐、Markdown 区块；41 第 5 周剩下的尾巴；阶段 8 验收演示，32 记录，18 / 19 / 30 实现状态</td><td>阶段 8 的验收标准逐条跑一遍</td></tr>
 </table></div>
 
-<h2>四、要用户定的</h2>
+<h2>四、历史决定（已定）</h2>
+<p>2026-11-02 更新：源语言仍为简体中文，但资源身份已改为稳定语义键；中文 PO 为维护源，生成 SDK / UI / TypeScript 回退表。以下为最初选型过程，不再是当前实现说明或待确认事项。</p>
 <ul>
   <li><strong>i18n 的源语言（第 6 周之前定）。</strong>后台、核心模板、提示文案现在都是中文写死。A：中文做源语言，提取成 POT，另出英文翻译——改动只在「把字符串包进翻译调用」，界面不变；B：照 WordPress 改成英文源、中文作翻译——每一页的字符串都要改写成英文再配中文，工作量大约是 A 的两倍，好处是插件作者与外部翻译者习惯英文源。缺省按 A。<br>2026-10-31 第 6 周按缺省 A 做了：原文就是代码里的简体中文，<code>netpress i18n extract</code> 提取成 <code>netpress.pot</code>，英文译文在 <code>netpress-en-US.po</code>；后台与核心模板的字符串全部包进翻译调用（<code>T["…"]</code> / <code>I18n.Mark</code> / <code>| t</code>），架构测试扫源码把关。</li>
   <li><del>官方插件源放哪</del>——已定（2026-10-26）：先不做插件市场，保留；插件与主题包靠上传，或给包的静态文件地址安装。</li>
@@ -60,14 +90,16 @@
 <h2>五、不做 / 延后</h2>
 <ul>
   <li>多人实时协作、站点编辑器（区块模板）、内容多语言工作流、进程外插件：30 放在阶段 9 之后，按需求排。</li>
-  <li>XML-RPC、pingback / trackback、文章格式、短代码、多站点：不做（31）。</li>
+  <li>XML-RPC、pingback / trackback、短代码、多站点：不做（31）。</li>
+  <li>文章形式原在本阶段范围外。后续对照真实 WordPress 发布面板时已补齐，见<a href="43-block-editor-wp.html#post-formats">文章形式验收</a>。</li>
 </ul>
 
 <h2>六、进度</h2>
 <ul>
   <li>第 1 周（本条提交）：<strong>钩子目录</strong>——内核 <code>HookCatalog</code>（扫描钩子静态字段 + XML 注释，带键钩子一条、槽位不另列，「相当于 / 近似」解析出 WordPress 名）与 <code>XmlDocs</code> / <code>TypeNames</code>；<code>GET /api/v1/admin/diagnostics/hook-catalog</code>（含订阅数）；诊断页「信息 → 钩子目录」。<strong>开发者参考</strong>——<code>netpress docs reference</code> 生成 <code>docs/reference/</code>：<a href="../reference/hooks.json">hooks.json</a>、<a href="../reference/hooks.html">钩子</a>、<a href="../reference/registries.html">注册表</a>（<code>IShellBuilder</code> 上 19 个注册表与扩展方法）、<a href="../reference/liquid.html">Liquid</a>（16 个顶层变量、11 个核心过滤器、10 个标签、13 个视图类型的成员；主题子系统新增 <code>LiquidReference</code> 参考表）、<a href="../reference/blocks.html">区块</a>（区块子系统新增 <code>CoreBlockCatalog</code>）；文档站加「五、参考」。SDK 62 个钩子全部有说明，补了 42 个钩子的 WordPress 对应（共 54 个）。<strong>尾巴</strong>——审计 IP 在落库时统一归一（审计模块只能引 SDK，拿到的是原样地址）；主题包 <code>AllowAssembly</code> 缺省改为不允许，命令行与多节点同步显式打开。</li>
   <li>第 2 周（提交 ebf7275）：<strong>从地址安装</strong>（用户 2026-10-26 定：先不做插件市场，分发就是上传与给包的静态文件地址）——内核 <code>PackagePipeline.DownloadAsync</code>：只认 http / https，缺省拒绝本机与内网地址（在建连接时按实际解析出的地址判，每一跳都判），最多 5 次跳转、不许 https 跳 http，Content-Length 超限先拒，之后与上传走同一条路；<code>Plugins:AllowPrivatePackageUrls</code> / <code>Plugins:PackageDownloadTimeout</code>；记的来源去掉用户信息与查询串。插件与主题的安装页多一个「从地址安装」框，REST <code>POST /api/v1/admin/plugins/install-from-url</code> 与 <code>…/themes/install-from-url</code>，<code>netpress plugin install https://…</code> / <code>theme install https://…</code>。<strong>样板与同步样板</strong>——SDK <code>BlockPattern</code>、<code>shell.Patterns</code>（<code>IBlockPatternRegistry</code>，插件目录的 <code>patterns/*.json</code> 自动登记）、<code>IBlockPatternSource</code>（主题带 <code>title</code> 的 <code>patterns/*.json</code>）、请求作用域的汇总 <code>IBlockPatterns</code>；用户样板是文章模块登记的内容类型 <code>pattern</code>（字段 <code>sync_status</code>、分类法 <code>pattern-category</code>，相当于 <code>wp_block</code>）；<code>core/pattern-ref</code>（新 supports 项 <code>inserter: false</code>，渲染时现读、自引用只展开一层）；<code>GET /api/v1/patterns</code>；编辑器插入器「样板」页签、引用块的服务端预览与「编辑原样板 / 脱离同步」、「创建样板」对话框；后台「外观 → 样板」（内容类型的新声明 <code>AdminParent</code> / <code>BlockEditorOnly</code>，列表多「同步状态」列与筛选，选项字段可带显示名）；WXR 的 <code>wp_block</code> / <code>wp:block</code> / <code>wp_pattern_sync_status</code> / <code>wp_pattern_category</code> 双向映射。细节见 <a href="../design/18-blocks-editor.html">18</a> 与 <a href="../design/15-plugins.html">15</a>。</li>
-  <li>第 3 周（本条提交）：<strong>上下文</strong>——SDK <code>BlockContextKeys</code>（<code>contentId</code> / <code>contentType</code> / <code>contentRef</code> / <code>query</code>）、区块定义的 <code>RendersChildren</code> 与渲染上下文的 <code>RenderChildrenAsync</code>（渲染器换上下文渲染子区块）。<strong>查询循环</strong>——<code>core/query</code>（条件摊平成属性，可沿用主查询）、<code>core/post-template</code>、文章标题 / 日期 / 摘要 / 特色图 / 作者五个区块（新分类「主题」），两个核心样板，前台基础样式。<strong>绑定</strong>——区块上的 <code>bindings</code>，<code>shell.Bindings</code>（<code>IBlockBindingRegistry</code>、<code>BlockBindingSource</code>），核心数据源 <code>core/field</code> / <code>core/content</code> / <code>core/site</code>，管线在缺省值之后换值（富文本编码或清洗、地址白名单）。用户同日定：编辑器以后照 WordPress 重做，所以编辑器侧只做最小改动（绑定原样带着走、文章区块用服务端预览、「主题」分类），选数据源等界面留到重做时。细节见 <a href="../design/18-blocks-editor.html">18</a>。</li>
+  <li>第 3 周（提交 05cf9ea）：<strong>上下文</strong>——SDK <code>BlockContextKeys</code>（<code>contentId</code> / <code>contentType</code> / <code>contentRef</code> / <code>query</code>）、区块定义的 <code>RendersChildren</code> 与渲染上下文的 <code>RenderChildrenAsync</code>（渲染器换上下文渲染子区块）。<strong>查询循环</strong>——<code>core/query</code>（条件摊平成属性，可沿用主查询）、<code>core/post-template</code>、文章标题 / 日期 / 摘要 / 特色图 / 作者五个区块（新分类「主题」），两个核心样板，前台基础样式。<strong>绑定</strong>——区块上的 <code>bindings</code>，<code>shell.Bindings</code>（<code>IBlockBindingRegistry</code>、<code>BlockBindingSource</code>），核心数据源 <code>core/field</code> / <code>core/content</code> / <code>core/site</code>，管线在缺省值之后换值（富文本编码或清洗、地址白名单）。用户同日定：编辑器以后照 WordPress 重做，所以编辑器侧只做最小改动（绑定原样带着走、文章区块用服务端预览、「主题」分类），选数据源等界面留到重做时。细节见 <a href="../design/18-blocks-editor.html">18</a>。</li>
+  <li>第 4 周（本条提交）：<strong>区块钩子</strong>——SDK <code>BlockDefinition.BlockHooks</code> / <code>BlockHookPosition</code> / <code>BlockHookAnchors.PostContent</code>、<code>Block.IgnoredHookedBlocks</code> 与 <code>BlockTree.IgnoredHookedBlocks</code>、<code>BlockRenderOptions.HookAnchor</code>、过滤 <code>BlockHooks.Hooked</code>（相当于 <code>hooked_block_types</code>）；区块子系统渲染前按索引插钩子区块（<code>HookedBlocks</code>），<code>block.json</code> 的 <code>blockHooks</code>，REST 区块定义带 <code>blockHooks</code>；编辑器打开时实体化并记忽略表，检查器「插件」面板开关。<strong>区域</strong>——主题清单 <code>regionDefaults</code>，<code>ThemeRuntime.RegionContentAsync</code> 沿主题链找存过的、再退到缺省样板；后台「外观 → 区域」列表页与区域编辑页（同一个编辑器外壳，走区域 REST）。<strong>编辑器照 WordPress 7.1 重做</strong>（用户 2026-10-26 定，<a href="43-block-editor-wp.html">43</a>）：主管做外壳、基础部件与服务端，四个执行者并行做插入器、列表视图、区块工具、设置侧栏与发布面板；区块编辑页改成前端应用，文章走 REST；图标是从参考站提取的 @wordpress/icons。验收两条见 E2E <code>BlockHooksRegionFlowTests</code>：启用插件后新建文章画布里已有它的区块、发布后前台正文之后出一次、删掉再保存不再出；页脚区域在「外观 → 区域」改完前台即变。细节见 <a href="../design/18-blocks-editor.html">18</a> 与 43 §五。</li>
 </ul>
 
 <h2>七、做法</h2>

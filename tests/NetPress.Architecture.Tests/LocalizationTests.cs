@@ -1,4 +1,5 @@
 using NetPress.Localization.Extraction;
+using NetPress.Localization.Po;
 
 namespace NetPress.Architecture.Tests;
 
@@ -10,7 +11,7 @@ namespace NetPress.Architecture.Tests;
 public sealed class LocalizationTests
 {
     /// <summary>仓库根（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(LocalizationTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private static readonly string Root = FindRoot();
 
     /// <summary>整目录扫的范围。</summary>
     private static readonly string[] Directories =
@@ -20,11 +21,20 @@ public sealed class LocalizationTests
         "src/NetPress.Api",
         "src/NetPress.Blocks",
         "src/NetPress.Theming/core",
+        "client/editor/src",
+        "client/editor-sdk/src",
+        "client/npui/src",
         "modules",
     ];
 
     /// <summary>单独点名的文件。</summary>
-    private static readonly string[] Files = ["src/NetPress.Sdk/Mail/AccountMail.cs"];
+    private static readonly string[] Files =
+    [
+        "src/NetPress.Sdk/Mail/AccountMail.cs",
+        "src/NetPress.Identity/CapabilityRegistry.cs",
+        "src/NetPress.Identity/OAuthApplicationService.cs",
+        "src/NetPress.Identity/OAuthEndpoints.cs",
+    ];
 
     /// <summary>不扫：构建产物、迁移、生成代码、后台的规范页（设计板，不是给站点用户看的）。</summary>
     private static readonly string[] Excluded = ["/wwwroot/", "/obj/", "/bin/", "/Migrations/", "/Components/Pages/UiSpec/"];
@@ -45,6 +55,31 @@ public sealed class LocalizationTests
         Assert.True(hits.Count == 0, $"{hits.Count} 处写死的中文（前 80 处）：\n{string.Join("\n", hits.Take(80))}");
     }
 
+    [Fact]
+    public void 源码稳定键全部存在于中英文资源中()
+    {
+        var extractor = new PotExtractor(Root);
+        var actual = PotExtractor.ToCatalog(extractor.Scan(extractor.DefaultFiles()), "netpress");
+        var languages = Path.Combine(Root, "src/NetPress.Localization/Languages");
+        var chinese = PoParser.Parse(File.ReadAllText(Path.Combine(languages, "netpress-zh-CN.po")));
+        var english = PoParser.Parse(File.ReadAllText(Path.Combine(languages, "netpress-en-US.po")));
+        var errors = CatalogCompiler.Validate(actual, chinese, english);
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+    }
+
+    private static string FindRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "agent.md")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("找不到 NetPress 仓库根目录");
+    }
+
     private static IEnumerable<string> Sources()
     {
         foreach (var directory in Directories)
@@ -58,7 +93,7 @@ public sealed class LocalizationTests
             foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             {
                 var normalized = file.Replace('\\', '/');
-                if (!SourceScanner.Supports(file) || normalized.EndsWith(".g.cs", StringComparison.Ordinal) || normalized.EndsWith(".ts", StringComparison.Ordinal) || normalized.EndsWith(".tsx", StringComparison.Ordinal))
+                if (!SourceScanner.Supports(file) || normalized.EndsWith(".g.cs", StringComparison.Ordinal) || normalized.Contains(".test.", StringComparison.Ordinal) || normalized.EndsWith("/testing.ts", StringComparison.Ordinal))
                 {
                     continue;
                 }

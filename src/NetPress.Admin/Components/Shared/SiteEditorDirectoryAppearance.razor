@@ -1,0 +1,18 @@
+@inject IStringLocalizer T
+
+<details data-site-menu data-directory-appearance>
+  <summary aria-label="@T["SiteEditor.ViewOptions"].Value" title="@T["SiteEditor.ViewOptions"].Value" aria-haspopup="dialog"><NpIcon Name="settings" /></summary>
+  <dialog class="pg-site-editor__appearance" aria-labelledby="np-directory-appearance-title">
+    <header>
+      <h2 id="np-directory-appearance-title">@T["TypographyPanel.Appearance"].Value</h2>
+      <a href="@ResetUrl" data-directory-reset>@T["SiteEditor.ResetView"].Value</a>
+      <NpIconButton Icon="close" Label="@T["Common.Close"].Value" Size="NpSize.Sm" data-directory-close-appearance />
+    </header>
+    @ChildContent
+  </dialog>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string ResetUrl { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}

@@ -1,0 +1,51 @@
+.npe-site-logo { position: relative; }
+.npe-site-logo img { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; }
+.npe-site-logo[data-align="center"] { text-align: center; }
+.npe-site-logo[data-align="right"] { text-align: right; }
+.npe-doc .npe-site-logo.is-style-rounded img { border-radius: var(--npa-r-full); }
+.npe-site-logo__image { display: inline-block; position: relative; max-width: 100%; }
+.npe-site-logo__image > a { pointer-events: none; }
+.npe-site-logo-resize { display: none; position: absolute; inset: 0; pointer-events: none; }
+@media (min-width: 782px) {
+  .npe-site-logo:is(.npe-selected, .ProseMirror-selectednode) .npe-site-logo-resize:not([hidden]) { display: block; }
+}
+
+/* 这是编辑器操作，使用自身尺寸与配色，避免继承主题的内容按钮外观。 */
+.npe-doc .npe-site-logo > .npe-site-logo__placeholder {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin-inline-end: auto;
+  background: linear-gradient(45deg, transparent calc(50% - 0.5px), var(--npa-wp-border-input) 50%, transparent calc(50% + 0.5px)) var(--npa-wp-surface-hover);
+}
+.npe-doc .npe-site-logo[data-align="center"] > .npe-site-logo__placeholder { margin-inline: auto; }
+.npe-doc .npe-site-logo[data-align="right"] > .npe-site-logo__placeholder { margin-left: auto; margin-right: 0; }
+.npe-doc .npe-site-logo > button.npe-site-logo__placeholder { cursor: pointer; }
+.npe-doc .npe-site-logo > button.npe-site-logo__placeholder:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-site-logo__thumbnail {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: top;
+  inline-size: var(--npe-site-logo-thumbnail-width, 60px);
+  min-inline-size: 48px;
+  block-size: 48px;
+  border-radius: inherit;
+}
+
+.np-site-logo.is-default-size > .npe-site-logo__thumbnail { block-size: 60px; }
+
+.npe-site-logo__thumbnail-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}

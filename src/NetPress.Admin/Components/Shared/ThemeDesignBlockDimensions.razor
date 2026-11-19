@@ -1,0 +1,155 @@
+@using NetPress.Themes
+@inject IThemePalette Palette
+
+<div class="pg-block-controls" data-np-block-dimensions hidden
+     data-inherited="@T["ThemeDesign.BlockInherited"].Value" data-custom="@T["DimensionsPanel.SetCustomValue"].Value"
+     data-preset="@T["DimensionsPanel.UsePreset"].Value" data-link="@T["DimensionsPanel.LinkSides"].Value"
+     data-unlink="@T["DimensionsPanel.UnlinkSides"].Value">
+  <div hidden>
+    @foreach (var preset in Palette.Spacing)
+    {
+      <span data-np-dimension-source="spacing" data-value="@($"var(--np-spacing-{preset.Slug})")"
+            data-label="@T[preset.Name].Value" data-amount="@(SiteLayout ? preset.Value : null)"></span>
+    }
+    @if (!SiteLayout)
+    {
+      @foreach (var preset in Palette.ButtonWidths)
+      {
+        <span data-np-dimension-source="width" data-value="@($"var:preset|dimension|{preset.Slug}")"
+              data-label="@(preset.Name == preset.Slug && preset.Value.EndsWith('%') ? preset.Value : T[preset.Name].Value)"></span>
+      }
+    }
+  </div>
+  @if (SiteLayout)
+  {
+    @foreach (var (group, key) in LayoutWidths)
+    {
+      var label = T[key].Value;
+      <div data-np-dimension-group="@group" role="group" aria-label="@label" hidden>
+        <div class="pg-block-controls__head"><label for="@RowId(group, group)">@label</label></div>
+        @Measure(group, group, label, false, false)
+      </div>
+    }
+  }
+  @foreach (var (group, key) in SpacingGroups)
+  {
+    if (SiteLayout && group == "margin")
+    {
+      continue;
+    }
+
+    var label = T[key].Value;
+    <div data-np-dimension-group="@group" role="group" aria-label="@label" hidden>
+      <div class="pg-block-controls__head">
+        <h4>@label</h4>
+        <span class="pg-design__note" data-np-dimension-mixed hidden>@T["SiteEditor.MixedValues"].Value</span>
+        <button type="button" class="np-btn pg-block-controls__icon" data-np-dimension-link aria-label="@T["DimensionsPanel.UnlinkSides"].Value" hidden>
+          <NpIcon Name="link" Size="16" data-np-dimension-linked />
+          <NpIcon Name="editor-unlink" Size="16" Filled="true" data-np-dimension-unlinked hidden="true" />
+        </button>
+      </div>
+      @foreach (var (edge, part) in Edges)
+      {
+        @Measure(group, edge, Part(label, part), group == "margin", true)
+      }
+    </div>
+  }
+  @foreach (var (group, key, part, presets) in SingleGroups)
+  {
+    if (SiteLayout && group != "blockGap")
+    {
+      continue;
+    }
+
+    var label = part is null ? T[key].Value : Part(T[key].Value, part);
+    <div data-np-dimension-group="@group" role="group" aria-label="@label" hidden>
+      <div class="pg-block-controls__head"><h4>@label</h4></div>
+      @Measure(group, group, SiteLayout ? Part(label, "DimensionsPanel.Top") : label, false, presets)
+    </div>
+  }
+</div>
+
+@code {
+    private static readonly (string Group, string Label)[] LayoutWidths =
+    [
+        ("contentSize", "LayoutPanel.ContentWidth"), ("wideSize", "LayoutPanel.WideWidth"),
+    ];
+
+    private static readonly (string Group, string Label)[] SpacingGroups =
+    [
+        ("padding", "Announce.Padding"), ("margin", "DimensionsPanel.Margin"),
+    ];
+
+    private static readonly (string Edge, string Label)[] Edges =
+    [
+        ("vertical", "DimensionsPanel.Vertical"), ("top", "DimensionsPanel.Top"), ("bottom", "DimensionsPanel.Bottom"),
+        ("horizontal", "DimensionsPanel.Horizontal"), ("left", "Labels.Left"), ("right", "Labels.Right"),
+    ];
+
+    private static readonly (string Group, string Label, string? Part, bool Presets)[] SingleGroups =
+    [
+        ("width", "Common.Width", null, true),
+        ("blockGap", "DimensionsPanel.BlockSpacing", null, true),
+        ("rowGap", "DimensionsPanel.BlockSpacing", "DimensionsPanel.Vertical", true),
+        ("columnGap", "DimensionsPanel.BlockSpacing", "DimensionsPanel.Horizontal", true),
+        ("minHeight", "DimensionsPanel.MinimumHeight", null, false),
+        ("minWidth", "DimensionsPanel.MinimumWidth", null, false),
+    ];
+
+    private static readonly string[] Units = ["px", "em", "rem", "%", "vw", "vh"];
+
+    /// <summary>为站点样式显示正文宽度、宽幅宽度以及全局区块间距。</summary>
+    [Parameter]
+    public bool SiteLayout { get; set; }
+
+    private string Part(string label, string key) => T["ThemeDesign.BlockPropertyPart", label, T[key].Value].Value;
+
+    private string RowId(string group, string row) => $"{(SiteLayout ? "np-style" : "np-block")}-dimension-{group}-{row}";
+
+    private RenderFragment Measure(string group, string row, string label, bool negative, bool presets) =>
+        @<div class="pg-block-controls__row" data-np-dimension-row="@row" hidden>
+          @{ var id = RowId(group, row); }
+          <div class="pg-block-controls__pair">
+            @if (group is "padding" or "margin")
+            {
+              <span data-np-dimension-edge="@row" aria-hidden="true" title="@label"></span>
+            }
+            else if (SiteLayout && group == "blockGap")
+            {
+              <span data-np-dimension-edge="top" aria-hidden="true" title="@label"></span>
+            }
+            @if (presets)
+            {
+              <div class="pg-block-controls__segments" data-np-dimension-preset>
+                <input type="range" min="0" max="1" step="1" value="0" aria-label="@label"
+                       aria-describedby="@(id + "-existing")" data-np-dimension-range />
+                <span data-np-dimension-marks aria-hidden="true"></span>
+              </div>
+            }
+            <div class="pg-block-controls__measure" data-np-dimension-measure>
+              <input id="@(SiteLayout ? id : null)" type="number" class="np-input" step="any" min="@(negative ? null : "0")"
+                     inputmode="@(SiteLayout ? "decimal" : null)" aria-label="@label"
+                     aria-describedby="@(id + "-existing " + id + "-error")" data-np-dimension-number />
+              <select class="np-select" aria-label="@T["ThemeDesign.BlockPropertyPart", label, T["UnitInput.SelectUnit"].Value].Value"
+                      data-np-dimension-unit>
+                @foreach (var unit in Units)
+                {
+                  <option value="@unit">@unit</option>
+                }
+              </select>
+            </div>
+            @if (SiteLayout && presets)
+            {
+              <input type="range" min="0" max="100" step="any" value="0" aria-label="@label"
+                     aria-describedby="@(id + "-existing " + id + "-error")" data-np-dimension-custom-range hidden />
+            }
+            @if (presets)
+            {
+              <button type="button" class="np-btn pg-block-controls__icon" data-np-dimension-custom
+                      aria-label="@T["DimensionsPanel.SetCustomValue"].Value" aria-pressed="false"><NpIcon Name="settings" Size="16" /></button>
+            }
+          </div>
+          <span id="@(id + "-existing")" class="pg-design__note" data-np-dimension-existing hidden></span>
+          <p id="@(id + "-error")" class="np-field-error" role="status" data-np-dimension-error hidden>@T["ThemeDesign.BlockInvalidValue"].Value</p>
+        </div>;
+}

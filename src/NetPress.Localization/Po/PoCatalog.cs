@@ -43,6 +43,9 @@ public sealed class PoEntry
 public sealed class PoCatalog
 {
     private readonly Dictionary<string, PoEntry> _byKey;
+    private readonly Lazy<OrchardCatalog> _runtime;
+
+    internal OrchardCore.Localization.PortableObject.PortableObjectStringLocalizer Localizer(string? context) => _runtime.Value.Localizer(context);
 
     /// <summary>创建。</summary>
     /// <param name="headers">头部字段（照文件里的顺序）。</param>
@@ -53,6 +56,7 @@ public sealed class PoCatalog
         ArgumentNullException.ThrowIfNull(entries);
         Headers = headers;
         Entries = entries;
+        _runtime = new Lazy<OrchardCatalog>(() => new OrchardCatalog(this));
         _byKey = new Dictionary<string, PoEntry>(StringComparer.Ordinal);
         foreach (var entry in entries)
         {

@@ -7,7 +7,7 @@ using NetPress.Users;
 
 namespace NetPress.Cli.Commands;
 
-/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置、写站点描述（全部内置模块 + 主题）、建核心角色，可顺带建管理员。等价于安装向导的命令行形态。</summary>
+/// <summary><c>netpress install</c>：建库（跑迁移）、写站点设置与默认描述、建核心角色，可顺带建管理员。等价于安装向导的命令行形态。</summary>
 internal static class InstallCommand
 {
     public static Command Create(CommandContext context)
@@ -17,7 +17,7 @@ internal static class InstallCommand
         var locale = new Option<string>("--locale") { Description = "区域性", DefaultValueFactory = static _ => "zh-CN" };
         var timeZone = new Option<string>("--time-zone") { Description = "IANA 时区", DefaultValueFactory = static _ => "Asia/Shanghai" };
         var description = new Option<string?>("--description") { Description = "站点描述（副标题）" };
-        var theme = new Option<string>("--theme") { Description = "主题 ID", DefaultValueFactory = static _ => "aurora" };
+        var theme = new Option<string>("--theme") { Description = "主题 ID", DefaultValueFactory = static _ => "twentytwentyfive" };
         var force = new Option<bool>("--force") { Description = "已安装时也覆盖站点设置与主题" };
         var adminUser = new Option<string?>("--admin-user") { Description = "顺带创建的管理员登录名（与 --admin-email、--admin-password 一起给）" };
         var adminEmail = new Option<string?>("--admin-email") { Description = "管理员邮箱" };
@@ -86,7 +86,7 @@ internal static class InstallCommand
 
             if (result.Descriptor is { } next)
             {
-                await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.Select(static p => p.Id))}");
+                await runtime.Output.WriteLineAsync($"站点描述版本 {next.Version}：主题 {next.Theme}，插件 {string.Join(", ", next.Plugins.OrderBy(static p => p.Id, StringComparer.Ordinal).Select(static p => p.Id))}");
             }
 
             if (result.Roles.Count > 0)
@@ -106,7 +106,7 @@ internal static class InstallCommand
                 {
                     "admin" => "管理员没有创建：" + string.Join("；", result.Messages),
                     "shell" => $"Shell 构建失败（{failed.Error}）",
-                    _ => $"{failed?.Label ?? "安装"}失败：{failed?.Error}",
+                    _ => $"{(failed is null ? "安装" : NetPress.Localization.I18n.Source[failed.Label].Value)}失败：{failed?.Error}",
                 });
                 return CliApp.Failed;
             }

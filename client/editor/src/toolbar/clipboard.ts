@@ -28,9 +28,14 @@ async function writeClipboard(html: string, text: string): Promise<boolean> {
 }
 
 /** 把一段区块复制到剪贴板（与 Ctrl C 一样的格式）。 */
-export function copyBlocks(view: EditorView, span: BlockSpan): Promise<boolean> {
+export function copyBlocks(view: EditorView, span: BlockSpan, data?: DataTransfer): Promise<boolean> {
   const slice = view.state.doc.slice(span.from, span.to);
   const { dom, text } = view.serializeForClipboard(slice);
+  if (data) {
+    data.setData("text/html", dom.innerHTML);
+    data.setData("text/plain", text);
+    return Promise.resolve(true);
+  }
   return writeClipboard(dom.innerHTML, text);
 }
 

@@ -1,0 +1,87 @@
+/* 拉引文的尺寸只作兜底，由主题和作者排版优先决定。 */
+:where(.npe-doc figure.np-block-pullquote) {
+  --npa-wp-pullquote-font-size: 1.5em;
+  --npa-wp-pullquote-citation-size: 0.8125em;
+  --npa-wp-pullquote-solid-font-size: 32px;
+  box-sizing: border-box;
+  margin: 0 0 1em;
+  padding: 4em 0;
+  overflow-wrap: break-word;
+  text-align: center;
+  font-size: var(--npa-wp-pullquote-font-size);
+  line-height: 1.6;
+}
+
+.npe-doc .np-block-pullquote > blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.npe-doc .np-block-pullquote > blockquote > p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.npe-doc .np-block-pullquote.has-text-align-left > blockquote {
+  text-align: left;
+}
+
+.npe-doc .np-block-pullquote.has-text-align-center > blockquote {
+  text-align: center;
+}
+
+.npe-doc .np-block-pullquote.has-text-align-right > blockquote {
+  text-align: right;
+}
+
+.npe-doc .np-block-pullquote[data-align="left"],
+.npe-doc .np-block-pullquote[data-align="right"] {
+  max-width: 420px;
+}
+
+/* 空出处至少留一行；行高按继承的比例与主题的出处字号一起计算。 */
+:where(.npe-doc .np-block-pullquote [data-quote-citation] > cite[contenteditable]) {
+  position: relative;
+  min-height: 1lh;
+  margin: 0;
+  color: inherit;
+  font-size: var(--npa-wp-pullquote-citation-size);
+  font-style: normal;
+  line-height: inherit;
+}
+
+.npe-doc .np-block-pullquote > blockquote > p:empty::before,
+.npe-doc
+  .np-block-pullquote
+  > blockquote
+  > p:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* 通用占位装饰挂在 figure 上；实际占位只出现在可编辑正文中。 */
+.npe-doc figure.np-block-pullquote.npe-empty::before {
+  content: none;
+}
+
+.npe-doc .np-block-pullquote.is-style-solid-color {
+  border: none;
+}
+.npe-doc .np-block-pullquote.is-style-solid-color > blockquote {
+  margin-inline: auto;
+  max-width: 60%;
+}
+.npe-doc .np-block-pullquote.is-style-solid-color > blockquote > p {
+  margin-block: 0;
+  font-size: var(--npa-wp-pullquote-solid-font-size);
+}
+.npe-doc .np-block-pullquote.is-style-solid-color [data-quote-citation] > cite {
+  text-transform: none;
+  font-style: normal;
+}

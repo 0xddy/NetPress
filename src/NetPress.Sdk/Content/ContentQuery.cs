@@ -64,12 +64,32 @@ public sealed record FieldFilter(string Field, FieldOp Op, string Value)
 /// <param name="Descending">是否倒序。</param>
 public sealed record FieldOrder(string Field, bool Descending);
 
-/// <summary>一条术语过滤：挂着某分类法下这些术语（slug 或 ID，任一命中）之一的内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
+/// <summary>按插件文档的版本化索引标记筛选内容。文档键为内容 ID，索引格式为「内容版本:标记:其他标记:」。</summary>
+/// <param name="PluginId">文档所属的插件。</param>
+/// <param name="Collection">文档集合。</param>
+/// <param name="Slot">文档登记的索引槽位，从 1 到 3。</param>
+/// <param name="Token">完整标记，不含冒号。</param>
+/// <param name="Exclude">是否只查询当前版本文档缺少标记的内容。</param>
+public sealed record ContentDocumentFilter(string PluginId, string Collection, int Slot, string Token, bool Exclude = false);
+
+/// <summary>发布时间排序的定位点；时间相同再比较内容 ID，不包含定位点本身。</summary>
+/// <param name="PublishedAt">发布时间；未发布内容按创建时间。</param>
+/// <param name="Id">内容 ID。</param>
+public sealed record ContentCursor(DateTimeOffset PublishedAt, long Id);
+
+/// <summary>一条术语过滤：按分类法下的术语（slug 或 ID，任一命中）包含或排除内容；分层分类法默认连后代术语一起算。多条过滤之间是「都满足」。</summary>
 /// <param name="Taxonomy">分类法。</param>
 /// <param name="Slugs">术语 slug。</param>
 /// <param name="Ids">术语 ID。</param>
 /// <param name="IncludeChildren">分层分类法是否包含后代术语。</param>
-public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IReadOnlyList<long> Ids, bool IncludeChildren = true);
+public sealed record TermFilter(string Taxonomy, IReadOnlyList<string> Slugs, IReadOnlyList<long> Ids, bool IncludeChildren = true)
+{
+    /// <summary>排除命中任一术语的内容；未解析到术语时不排除任何内容。缺省为只保留命中的内容。</summary>
+    public bool Exclude { get; init; }
+
+    /// <summary>同时匹配该分类法未关联任何术语的内容；与术语命中做或运算，再应用排除开关。</summary>
+    public bool MatchUnassigned { get; init; }
+}
 
 /// <summary>排序。</summary>
 public enum ContentOrder
@@ -88,6 +108,39 @@ public enum ContentOrder
 
     /// <summary>手动排序值，再按标题。</summary>
     SortOrder,
+
+    /// <summary>标题倒序。</summary>
+    TitleDescending,
+
+    /// <summary>前台搜索相关性，再按发布时间倒序。</summary>
+    SearchRelevance,
+
+    /// <summary>别名正序。</summary>
+    SlugAscending,
+
+    /// <summary>别名倒序。</summary>
+    SlugDescending,
+
+    /// <summary>作者 ID 正序。</summary>
+    AuthorAscending,
+
+    /// <summary>作者 ID 倒序。</summary>
+    AuthorDescending,
+
+    /// <summary>父内容 ID 正序。</summary>
+    ParentAscending,
+
+    /// <summary>父内容 ID 倒序。</summary>
+    ParentDescending,
+
+    /// <summary>关闭讨论的内容在前。</summary>
+    DiscussionAscending,
+
+    /// <summary>开放讨论的内容在前。</summary>
+    DiscussionDescending,
+
+    /// <summary>更新时间正序。</summary>
+    UpdatedAscending,
 }
 
 /// <summary>
@@ -112,17 +165,41 @@ public sealed record ContentQuery
     /// <summary>精确匹配 slug。</summary>
     public string? Slug { get; init; }
 
+    /// <summary>精确匹配内容显式选择的模板名。</summary>
+    public string? Template { get; init; }
+
     /// <summary>只要这些 ID。</summary>
     public IReadOnlyList<long> Ids { get; init; } = [];
+
+    /// <summary>排除这些 ID；先过滤，再计数和分页。</summary>
+    public IReadOnlyList<long> ExcludeIds { get; init; } = [];
 
     /// <summary>父内容；<see langword="null"/> 不限。</summary>
     public long? ParentId { get; init; }
 
+    /// <summary>匹配任一父内容；空不限制，零匹配无父内容，与 <see cref="ParentId"/> 叠加。</summary>
+    public IReadOnlyList<long> ParentIds { get; init; } = [];
+
     /// <summary>作者；<see langword="null"/> 不限。</summary>
     public long? AuthorId { get; init; }
 
-    /// <summary>搜索词（标题与摘要包含）；全文检索随阶段 3 的搜索接口加入。</summary>
+    /// <summary>匹配任一作者；空不限制，与 <see cref="AuthorId"/> 叠加。</summary>
+    public IReadOnlyList<long> AuthorIds { get; init; } = [];
+
+    /// <summary>排除这些作者，保留未分配作者的内容。</summary>
+    public IReadOnlyList<long> ExcludeAuthorIds { get; init; } = [];
+
+    /// <summary>仅把私密状态限制为该作者；其他状态不受影响。空为不限，调用方仍须结合状态及权限决定查询范围。</summary>
+    public long? PrivateAuthorId { get; init; }
+
+    /// <summary>前台列表从仅已发布的查询扩展为当前登录者可读的私密内容，并按当前密码授权搜索正文。</summary>
+    public bool VisitorVisibility { get; init; }
+
+    /// <summary>搜索词。缺省按字面匹配标题和摘要。</summary>
     public string? Search { get; init; }
+
+    /// <summary>启用前台分词搜索，匹配标题、摘要与区块正文，并排除密码保护的内容。</summary>
+    public bool SearchBody { get; init; }
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
@@ -130,11 +207,17 @@ public sealed record ContentQuery
     /// <summary>每页条数。</summary>
     public int PageSize { get; init; } = DefaultPageSize;
 
+    /// <summary>在分页前跳过的条数；负数按零处理，总条数不含跳过的内容。</summary>
+    public int Offset { get; init; }
+
     /// <summary>排序。</summary>
     public ContentOrder Order { get; init; } = ContentOrder.PublishedDescending;
 
     /// <summary>字段过滤（全部满足）。</summary>
     public IReadOnlyList<FieldFilter> FieldFilters { get; init; } = [];
+
+    /// <summary>插件文档索引过滤（全部满足），仅匹配该内容的当前保存版本。</summary>
+    public IReadOnlyList<ContentDocumentFilter> DocumentFilters { get; init; } = [];
 
     /// <summary>按字段排序；给出时优先于 <see cref="Order"/>（<see cref="Order"/> 作为次序）。</summary>
     public FieldOrder? OrderByField { get; init; }
@@ -145,7 +228,19 @@ public sealed record ContentQuery
     /// <summary>发布时间不晚于此（定时发布任务用）。</summary>
     public DateTimeOffset? PublishedBefore { get; init; }
 
-    /// <summary>只要这一年发布的（按站点时区；日期归档用）。</summary>
+    /// <summary>目录日期下限（含），无发布时间时用创建时间。</summary>
+    public DateTimeOffset? PublicationFrom { get; init; }
+
+    /// <summary>目录日期上限（不含），无发布时间时用创建时间。</summary>
+    public DateTimeOffset? PublicationUntil { get; init; }
+
+    /// <summary>发布时间与 ID 严格位于此游标之前；不改变 <see cref="Order"/>，可用于稳定的上一篇查询。</summary>
+    public ContentCursor? PublishedBeforeCursor { get; init; }
+
+    /// <summary>发布时间与 ID 严格位于此游标之后；不改变 <see cref="Order"/>，可用于稳定的下一篇查询。</summary>
+    public ContentCursor? PublishedAfterCursor { get; init; }
+
+    /// <summary>只要这一年发布的（按站点时区；发布时间缺失时回退创建时间，日期归档用）。</summary>
     public int? Year { get; init; }
 
     /// <summary>只要这一月发布的（1–12，按站点时区）；要配 <see cref="Year"/>。</summary>
@@ -153,6 +248,12 @@ public sealed record ContentQuery
 
     /// <summary>只要这一天发布的（1–31，按站点时区）；要配 <see cref="Year"/> 与 <see cref="Month"/>。</summary>
     public int? Day { get; init; }
+
+    /// <summary>指定日历年内的原生 MySQL 周号（0–53）；必须同时指定 Year。</summary>
+    public int? Week { get; init; }
+
+    /// <summary>周号使用的一周起始日；空时由存储读取站点常规设置。</summary>
+    public DayOfWeek? WeekStart { get; init; }
 
     /// <summary>最后更新时间早于此（回收站清理用）。</summary>
     public DateTimeOffset? UpdatedBefore { get; init; }
@@ -184,13 +285,13 @@ public sealed record ContentQuery
         var query = new ContentQuery { Types = route.Types, Statuses = [ContentStatus.Published], Page = route.Page };
         return route.Kind switch
         {
-            RouteKind.Singular => query with { Slug = route.Slug, Ids = route.ContentId is { } id ? [id] : [], PageSize = 1 },
+            RouteKind.Singular => query with { Slug = route.Slug, Ids = route.ContentId is { } id ? [id] : [], PageSize = 1, Page = 1 },
             RouteKind.FrontPage => query with { StickyFirst = true },
             RouteKind.Archive => query,
             RouteKind.TermArchive when route.Taxonomy is { } taxonomy && route.Term is { } term => query with { TermFilters = [new TermFilter(taxonomy, [term], [])] },
             RouteKind.AuthorArchive => query,   // 作者 ID 由前端控制器按 slug 查到后填入
-            RouteKind.DateArchive => query with { Year = route.Year, Month = route.Month, Day = route.Day },
-            RouteKind.Search => query with { Search = route.Search },
+            RouteKind.DateArchive => query with { Year = route.Year, Month = route.Month, Day = route.Day, Week = route.Week is > 0 ? route.Week : null },
+            RouteKind.Search => query with { Search = route.Search, SearchBody = true, Order = ContentOrder.SearchRelevance },
             _ => query with { Ids = [-1], PageSize = 1 },
         };
     }

@@ -213,6 +213,18 @@ public interface IThemeSettingsStore
     IReadOnlyList<ThemeOptionDeclaration> Declarations(string themeId);
 }
 
+/// <summary>在已授权的单个请求里预览当前主题的设置草稿。</summary>
+public interface IThemeSettingsPreview
+{
+    /// <summary>校验草稿并在当前请求中使用它。持久化设置和其他请求的渲染不受影响。</summary>
+    /// <param name="http">已授权的预览请求。</param>
+    /// <param name="themeId">当前主题 ID。</param>
+    /// <param name="settings">预览用设置。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>草稿的校验结果。</returns>
+    Task<ThemeSettingsSaveResult> ApplyAsync(Microsoft.AspNetCore.Http.HttpContext http, string themeId, ThemeSettings settings, CancellationToken cancellationToken = default);
+}
+
 /// <summary>主题设置的 JSON 上下文（存进 <c>settings</c> 表）。</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ThemeSettings))]

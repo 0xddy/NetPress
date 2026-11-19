@@ -65,6 +65,7 @@ public sealed class JobRunner : IJobRunner
         var scheduled = 0;
         await using var scope = _scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var provider = scope.ServiceProvider.GetRequiredService<IDatabaseProvider>();
         foreach (var definition in _registry.All.Where(static d => d.IsRecurring))
         {
             var cron = CronExpression.Parse(definition.Cron!);
@@ -80,18 +81,23 @@ public sealed class JobRunner : IJobRunner
                 continue;
             }
 
-            db.Jobs.Add(new JobRecord
+            var row = new JobRecord
             {
                 PluginId = definition.PluginId,
                 Type = definition.Type,
                 Payload = "{}",
                 UniqueKey = key,
+                ActiveKey = key,
+                ScheduleKey = key,
                 RunAt = due,
                 MaxAttempts = definition.MaxAttempts,
                 Status = JobStatus.Pending,
                 CreatedAt = now,
-            });
-            await db.SaveChangesAsync(cancellationToken);
+            };
+            if (!ReferenceEquals(await JobInsertion.SaveAsync(db, provider, row, cancellationToken), row))
+            {
+                continue;
+            }
             scheduled++;
             JobLog.Scheduled(_logger, definition.Type, due);
         }
@@ -195,12 +201,14 @@ public sealed class JobRunner : IJobRunner
             {
                 var payload = JsonSerializer.Deserialize(job.Payload, definition.PayloadType, _json.Options) ?? throw new InvalidOperationException("负载为空");
                 var invoke = _invokeCache.GetOrAdd(definition.PayloadType, static t => InvokeHandlerMethod.MakeGenericMethod(t));
-                await (Task)invoke.Invoke(null, [handler, payload, context])!;
+                // DoNotWrapExceptions 让同步抛出与异步失败走同一条取消 / 失败分支，并保留原始堆栈。
+                await (Task)invoke.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [handler, payload, context], CultureInfo.InvariantCulture)!;
             }
 
             var finished = _time.GetUtcNow().UtcDateTime;
             var completed = await owned.ExecuteUpdateAsync(s => s
                 .SetProperty(static j => j.Status, JobStatus.Succeeded)
+                .SetProperty(static j => j.ActiveKey, (string?)null)
                 .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                 .SetProperty(static j => j.LeaseId, (Guid?)null)
                 .SetProperty(static j => j.LastError, (string?)null)
@@ -232,6 +240,7 @@ public sealed class JobRunner : IJobRunner
             {
                 var completed = await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(static j => j.Status, JobStatus.Dead)
+                    .SetProperty(static j => j.ActiveKey, (string?)null)
                     .SetProperty(static j => j.LeaseUntil, (DateTime?)null)
                     .SetProperty(static j => j.LeaseId, (Guid?)null)
                     .SetProperty(static j => j.LastError, message)
@@ -267,10 +276,10 @@ public sealed class JobRunner : IJobRunner
         return true;
     }
 
-    /// <summary>任务失败计入插件熔断：插件的任务（非核心、非内置模块）失败时上报，达到阈值由熔断器停用它。取消不算失败。</summary>
+    /// <summary>任务失败计入插件熔断；真正的宿主停止已在取消分支归还租约，不进入这里。</summary>
     private void ReportFault(JobDefinition definition, Exception reason)
     {
-        if (_faults is null || reason is OperationCanceledException)
+        if (_faults is null)
         {
             return;
         }

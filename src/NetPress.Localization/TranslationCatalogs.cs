@@ -15,7 +15,7 @@ internal sealed class TranslationCatalogs
     private readonly IReadOnlyDictionary<string, string> _pluginDirectories;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
-    private readonly ConcurrentDictionary<(string Domain, string Locale), Entry> _cache = new();
+    private readonly ConcurrentDictionary<(string Domain, string Locale, bool IncludeParents), Entry> _cache = new();
     private int _version;
 
     /// <summary>创建。</summary>
@@ -40,9 +40,10 @@ internal sealed class TranslationCatalogs
     /// <summary>取一叠翻译表，优先级从高到低；一层都没有时为空列表。</summary>
     /// <param name="domain">文本域。</param>
     /// <param name="locale">语言代码。</param>
-    public IReadOnlyList<PoCatalog> Get(string domain, string locale)
+    /// <param name="includeParentCultures">包含父语言。</param>
+    public IReadOnlyList<PoCatalog> Get(string domain, string locale, bool includeParentCultures = true)
     {
-        var key = (domain, locale);
+        var key = (domain, locale, includeParentCultures);
         var now = _time.GetTimestamp();
         if (_cache.TryGetValue(key, out var entry))
         {
@@ -58,15 +59,15 @@ internal sealed class TranslationCatalogs
             }
         }
 
-        var fresh = Load(domain, locale, now);
+        var fresh = Load(domain, locale, includeParentCultures, now);
         _cache[key] = fresh;
         Interlocked.Increment(ref _version);
         return fresh.Layers;
     }
 
-    private Entry Load(string domain, string locale, long now)
+    private Entry Load(string domain, string locale, bool includeParentCultures, long now)
     {
-        var names = Names(locale);
+        var names = includeParentCultures ? Names(locale) : [locale];
         var layers = new List<PoCatalog>();
         var files = new List<(string Path, DateTime Stamp)>();
 
@@ -140,10 +141,21 @@ internal sealed class TranslationCatalogs
     }
 
     /// <summary>完整代码与语言部分（相同就一个）。</summary>
-    private static IReadOnlyList<string> Names(string locale)
+    private static List<string> Names(string locale)
     {
-        var language = RequestLocale.LanguageOf(locale);
-        return string.Equals(language, locale, StringComparison.OrdinalIgnoreCase) ? [locale] : [locale, language];
+        var names = new List<string> { locale };
+        var culture = RequestLocale.CultureOf(locale).Parent;
+        while (culture.Name.Length > 0)
+        {
+            if (!names.Contains(culture.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(culture.Name);
+            }
+
+            culture = culture.Parent;
+        }
+
+        return names;
     }
 
     private sealed class Entry(IReadOnlyList<PoCatalog> layers, IReadOnlyList<(string Path, DateTime Stamp)> files, long checkedAt)

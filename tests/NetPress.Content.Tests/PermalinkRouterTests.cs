@@ -24,6 +24,7 @@ public sealed class PermalinkRouterTests
         taxonomies.Add("category", static t => t.Label("分类").Hierarchical().Public("category").For("post"));
         taxonomies.Add("event-category", static t => t.Label("活动分类").Public("event-category").For("event", "note"));
         taxonomies.Add("internal-tag", static t => t.Label("内部标签").For("post"));
+        taxonomies.Add(PostFormats.Taxonomy, static t => t.Public("type").For("post"));
         taxonomies.Add("tag", static t => t.Label("标签").Public("tag").For("post"));
         taxonomies.Freeze();
         return settings is null
@@ -85,6 +86,9 @@ public sealed class PermalinkRouterTests
         Assert.Equal([42L], ContentQuery.FromRoute(byId).Ids);
 
         var plain = CreateRouter(new PermalinkSettings("", null, null));
+        Assert.Equal("/?post_format=quote&paged=2", plain.TermArchiveFor(PostFormats.Taxonomy, "post-format-quote", 2));
+        var formatRoute = plain.Match("/", new QueryCollection(new Dictionary<string, StringValues> { ["post_format"] = "quote", ["paged"] = "2" }));
+        Assert.Equal((RouteKind.TermArchive, PostFormats.Taxonomy, "post-format-quote", 2), (formatRoute.Kind, formatRoute.Taxonomy, formatRoute.Term, formatRoute.Page));
         Assert.Equal("/?p=42", plain.PermalinkFor(Post(42, "hello", DateTimeOffset.UnixEpoch)));
         var query = new QueryCollection(new Dictionary<string, StringValues> { ["p"] = "42" });
         var plainRoute = plain.Match("/", query);
@@ -97,6 +101,17 @@ public sealed class PermalinkRouterTests
         Assert.Equal("/hello/", named.PermalinkFor(Post(1, "hello", DateTimeOffset.UnixEpoch)));
         Assert.Equal(["post", "page"], named.Match("/hello").Types);
         Assert.Equal(["post", "page"], named.Match("/hello/").Types);
+
+        foreach (var configured in new[] { dated, numeric, plain, named,
+            CreateRouter(new PermalinkSettings("/%category%/%postname%/", null, null)),
+            CreateRouter(new PermalinkSettings("/%author%/%postname%/", null, null)) })
+        {
+            Assert.False(configured.CanLinkBySlug("post"));
+            Assert.True(configured.CanLinkBySlug("page"));
+            Assert.True(configured.CanLinkBySlug("event"));
+            Assert.False(configured.CanLinkBySlug("note"));
+            Assert.False(configured.CanLinkBySlug("missing"));
+        }
 
         // —— 步骤：分类与标签前缀可以改 ——
         var prefixed = CreateRouter(new PermalinkSettings(null, "/topics", "/blog/keywords"));
@@ -148,7 +163,7 @@ public sealed class PermalinkRouterTests
     [InlineData("/author/zhang/page/2", RouteKind.AuthorArchive, "post", null, 2)]
     [InlineData("/author", RouteKind.Singular, "post,page", "author", 1)]
     [InlineData("/中文标题", RouteKind.Singular, "post,page", "中文标题", 1)]
-    [InlineData("/search", RouteKind.Search, "post", null, 1)]
+    [InlineData("/search", RouteKind.Search, "post,page,event", null, 1)]
     [InlineData("/a/b/c", RouteKind.NotFound, "", null, 1)]
     [InlineData("/events/meetup/extra", RouteKind.NotFound, "", null, 1)]
     [InlineData("/page/0", RouteKind.NotFound, "", null, 1)]
@@ -166,6 +181,11 @@ public sealed class PermalinkRouterTests
     public void 缺省路由的搜索词链接生成术语作者归档与共用模式候选()
     {
         var router = CreateRouter();
+        Assert.True(router.CanLinkBySlug("post"));
+        Assert.True(router.CanLinkBySlug("page"));
+        Assert.True(router.CanLinkBySlug("event"));
+        Assert.False(router.CanLinkBySlug("note"));
+        Assert.False(router.CanLinkBySlug("missing"));
 
         // —— 步骤：搜索词来自查询串 ——
         var query = new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 " });
@@ -173,6 +193,28 @@ public sealed class PermalinkRouterTests
         Assert.Equal(RouteKind.Search, search.Kind);
         Assert.Equal("钩子", search.Search);
         Assert.Null(router.Match("/search").Search);
+        Assert.Equal(["post", "page", "event"], search.Types);
+        var selected = router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = " 钩子 ", ["post_type"] = "page" }));
+        Assert.Equal(["page"], selected.Types);
+        Assert.Equal("/search/page/2?q=%E9%92%A9%E5%AD%90&post_type=page", router.PageFor(selected, 2));
+        Assert.Equal(["page"], router.Match("/search/page/2", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = "钩子", ["post_type"] = "page" })).Types);
+        Assert.Equal(["post", "page", "event"], router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = "any" })).Types);
+        foreach (var invalid in new[] { "note", "missing", "post,page" })
+            Assert.Equal(RouteKind.NotFound, router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["post_type"] = invalid })).Kind);
+        var legacy = router.Match("/", new QueryCollection(new Dictionary<string, StringValues>
+        {
+            ["s"] = " 钩子 ",
+            ["paged"] = "2",
+            ["post_type"] = "page",
+        }));
+        Assert.Equal(RouteKind.Search, legacy.Kind);
+        Assert.Equal(selected.Search, legacy.Search);
+        Assert.Equal(selected.Types, legacy.Types);
+        Assert.Equal(2, legacy.Page);
+        var empty = router.Match("/", new QueryCollection(new Dictionary<string, StringValues> { ["s"] = "" }));
+        Assert.Equal(RouteKind.Search, empty.Kind);
+        Assert.Null(empty.Search);
+        Assert.Equal(3, router.Match("/search", new QueryCollection(new Dictionary<string, StringValues> { ["q"] = "钩子", ["paged"] = "3" })).Page);
 
         // —— 步骤：生成固定链接与归档链接 ——
         Assert.Equal("/hello-world", router.PermalinkFor("post", "hello-world"));

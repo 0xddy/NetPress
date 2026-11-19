@@ -1,0 +1,13 @@
+/* WordPress 引文格式栏：四个复用按钮，围绕引文字段居中。 */
+.npe-quote-format {
+  position: fixed;
+  z-index: var(--npa-wp-z-block-tools);
+  box-sizing: border-box;
+  width: 158px;
+  height: 50px;
+}
+
+.npe-quote-format > .npe-wbt__group {
+  padding: 0 6px;
+  border-right: 0;
+}

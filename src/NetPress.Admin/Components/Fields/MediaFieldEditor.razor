@@ -1,11 +1,17 @@
 @* 媒体字段的编辑器：NpMediaField（隐藏的 ID + 缩略 + 「选择 / 更换」「移除」），选择由 npui.js 的媒体选择器增强；没有 JS 时只能保留原值。 *@
 @using NetPress.Media
 @inject IMediaLibrary Media
-<FieldRow Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
-  <NpMediaField Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@_item?.Id" Url="@_url" FileName="@(_item is null ? null : string.IsNullOrEmpty(_item.Title) ? _item.FileName : _item.Title)" Mime="@Accept" />
+<FieldRow Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
+  <NpMediaField Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@_item?.Id" Url="@_url" FileName="@(_item is null ? null : string.IsNullOrEmpty(_item.Title) ? _item.FileName : _item.Title)" Mime="@Accept" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     private MediaItem? _item;
     private string? _url;
 

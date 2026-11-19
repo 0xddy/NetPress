@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using NetPress.Settings;
+using NetPress.Users;
 
 namespace NetPress.Data;
 
@@ -57,10 +58,13 @@ public sealed class SiteOptionsStore : ISiteOptions
             AllowComments = json.AllowComments ?? d.AllowComments,
             RequireNameEmail = json.RequireNameEmail ?? d.RequireNameEmail,
             RequireLogin = json.RequireLogin ?? d.RequireLogin,
+            ShowCommentCookiesOptIn = json.ShowCommentCookiesOptIn ?? d.ShowCommentCookiesOptIn,
             AutoCloseDays = json.AutoCloseDays is >= 0 ? json.AutoCloseDays.Value : d.AutoCloseDays,
             ThreadDepth = json.ThreadDepth is >= 1 and <= 10 ? json.ThreadDepth.Value : d.ThreadDepth,
+            Threaded = json.Threaded ?? d.Threaded,
             Paginate = json.Paginate ?? d.Paginate,
             CommentsPerPage = json.CommentsPerPage is >= 1 and <= 500 ? json.CommentsPerPage.Value : d.CommentsPerPage,
+            DefaultLastPage = json.DefaultLastPage ?? d.DefaultLastPage,
             NewestFirst = json.NewestFirst ?? d.NewestFirst,
             ModerateAll = json.ModerateAll ?? d.ModerateAll,
             ApproveKnown = json.ApproveKnown ?? d.ApproveKnown,
@@ -68,6 +72,8 @@ public sealed class SiteOptionsStore : ISiteOptions
             ModerationKeys = Clean(json.ModerationKeys),
             Blocklist = Clean(json.Blocklist),
             ShowAvatars = json.ShowAvatars ?? d.ShowAvatars,
+            AvatarRating = json.AvatarRating is { } rating && GravatarUrl.IsRating(rating) ? rating : d.AvatarRating,
+            AvatarDefault = json.AvatarDefault is { } avatar && GravatarUrl.IsDefault(avatar) ? avatar : d.AvatarDefault,
             NotifyAuthor = json.NotifyAuthor ?? d.NotifyAuthor,
             NotifyModeration = json.NotifyModeration ?? d.NotifyModeration,
         };
@@ -82,10 +88,13 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["allowComments"] = settings.AllowComments;
             node["requireNameEmail"] = settings.RequireNameEmail;
             node["requireLogin"] = settings.RequireLogin;
+            node["showCommentCookiesOptIn"] = settings.ShowCommentCookiesOptIn;
             node["autoCloseDays"] = settings.AutoCloseDays;
             node["threadDepth"] = settings.ThreadDepth;
+            node["threaded"] = settings.Threaded;
             node["paginate"] = settings.Paginate;
             node["commentsPerPage"] = settings.CommentsPerPage;
+            node["defaultLastPage"] = settings.DefaultLastPage;
             node["newestFirst"] = settings.NewestFirst;
             node["moderateAll"] = settings.ModerateAll;
             node["approveKnown"] = settings.ApproveKnown;
@@ -93,6 +102,8 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["moderationKeys"] = new JsonArray([.. Clean(settings.ModerationKeys).Select(static k => JsonValue.Create(k))]);
             node["blocklist"] = new JsonArray([.. Clean(settings.Blocklist).Select(static k => JsonValue.Create(k))]);
             node["showAvatars"] = settings.ShowAvatars;
+            node["avatarRating"] = settings.AvatarRating;
+            node["avatarDefault"] = settings.AvatarDefault;
             node["notifyAuthor"] = settings.NotifyAuthor;
             node["notifyModeration"] = settings.NotifyModeration;
         }, cancellationToken);
@@ -113,6 +124,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             LargeWidth = Size(json.LargeWidth, d.LargeWidth),
             LargeHeight = Size(json.LargeHeight, d.LargeHeight),
             OrganizeByDate = json.OrganizeByDate ?? d.OrganizeByDate,
+            AttachmentPagesEnabled = json.AttachmentPagesEnabled ?? d.AttachmentPagesEnabled,
             ImageDefaultAlign = string.IsNullOrWhiteSpace(json.ImageDefaultAlign) ? d.ImageDefaultAlign : json.ImageDefaultAlign,
             ImageDefaultLink = string.IsNullOrWhiteSpace(json.ImageDefaultLink) ? d.ImageDefaultLink : json.ImageDefaultLink,
             ImageDefaultSize = string.IsNullOrWhiteSpace(json.ImageDefaultSize) ? d.ImageDefaultSize : json.ImageDefaultSize,
@@ -133,6 +145,7 @@ public sealed class SiteOptionsStore : ISiteOptions
             node["largeWidth"] = settings.LargeWidth;
             node["largeHeight"] = settings.LargeHeight;
             node["organizeByDate"] = settings.OrganizeByDate;
+            node["attachmentPagesEnabled"] = settings.AttachmentPagesEnabled;
             node["imageDefaultAlign"] = settings.ImageDefaultAlign;
             node["imageDefaultLink"] = settings.ImageDefaultLink;
             node["imageDefaultSize"] = settings.ImageDefaultSize;
@@ -214,10 +227,15 @@ internal sealed class DiscussionJson
     public bool? RequireNameEmail { get; set; }
 
     public bool? RequireLogin { get; set; }
+    public bool? ShowCommentCookiesOptIn { get; set; }
 
     public int? AutoCloseDays { get; set; }
 
     public int? ThreadDepth { get; set; }
+
+    public bool? Threaded { get; set; }
+
+    public bool? DefaultLastPage { get; set; }
 
     public bool? Paginate { get; set; }
 
@@ -237,6 +255,12 @@ internal sealed class DiscussionJson
 
     public bool? ShowAvatars { get; set; }
 
+    /// <summary>头像最高分级。</summary>
+    public string? AvatarRating { get; set; }
+
+    /// <summary>默认头像。</summary>
+    public string? AvatarDefault { get; set; }
+
     public bool? NotifyAuthor { get; set; }
 
     public bool? NotifyModeration { get; set; }
@@ -244,6 +268,7 @@ internal sealed class DiscussionJson
 
 internal sealed class MediaJson
 {
+    public bool? AttachmentPagesEnabled { get; set; }
     public int? ThumbnailWidth { get; set; }
 
     public int? ThumbnailHeight { get; set; }

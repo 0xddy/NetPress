@@ -1,0 +1,25 @@
+{
+  "name": "@netpress/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build && node ../scripts/package-notices.mjs i18n"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

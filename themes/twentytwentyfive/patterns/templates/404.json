@@ -1,0 +1,136 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "2fadbdf18ca74231dabd471924393d09",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "tagName": "main",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "d317b3a7f3e46e51cd8c259fbb3b5b21",
+          "type": "core/group",
+          "attrs": {
+            "customPaddingRight": "0",
+            "customPaddingLeft": "0",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "41810be2a749f2a0601b0aa3ef57d808",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "top": "var:preset|spacing|50",
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "align": "wide",
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "2030003b3ef48f9b5c7107e803246c53",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "76b23e2daa73ea328b076a62f234adb8",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/404-image.webp",
+                        "alt": "Small totara tree on ridge above Long Point",
+                        "size": "full",
+                        "linkDestination": "none",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "349094130f40bef06237539d0048dd51",
+                  "type": "core/column",
+                  "attrs": {
+                    "verticalAlign": "bottom"
+                  },
+                  "children": [
+                    {
+                      "id": "954aaa7f4b9ee2a1cd76fed04831a214",
+                      "type": "core/group",
+                      "attrs": {
+                        "layout": {
+                          "type": "default"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "653cd9a50241d65f25e6160d515f6eb5",
+                          "type": "core/heading",
+                          "attrs": {
+                            "text": "Page not found",
+                            "level": 1
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "31806610094c140d8793196ba7666432",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "The page you are looking for doesn't exist, or it has been moved. Please try searching using the form below."
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "c05a5ccfa75d4ed736631abace7b167c",
+                          "type": "core/search",
+                          "attrs": {
+                            "label": "Search",
+                            "showLabel": false,
+                            "placeholder": "Type here...",
+                            "buttonText": "Search"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/templates/404",
+  "title": "404",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "templates/404.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

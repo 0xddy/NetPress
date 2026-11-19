@@ -1,0 +1,122 @@
+/* WordPress FormTokenField：候选列表与 token 共用描边容器。 */
+.npe-query-terms__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-sm);
+  font-weight: 600;
+}
+
+.npe-query-terms__box {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+}
+
+.npe-query-terms__box:focus-within {
+  border-color: var(--npa-wp-accent);
+  outline: 1px solid var(--npa-wp-accent);
+}
+
+.npe-query-terms__entry {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px;
+  gap: 4px;
+  cursor: text;
+}
+
+.npe-query-terms__token {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 27px;
+  max-width: 100%;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-separator);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 24px;
+}
+
+.npe-query-terms__name {
+  min-width: 0;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+
+.npe-query-terms__remove {
+  display: inline-flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.npe-query-terms__remove:hover,
+.npe-query-terms__remove:focus-visible {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+  outline: none;
+}
+
+.npe-query-terms__input {
+  box-sizing: border-box;
+  flex: 1 1 60px;
+  width: 60px;
+  min-width: 0;
+  height: 24px;
+  margin: 0 1px 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 13px;
+  outline: none;
+}
+
+.npe-query-terms__suggestions {
+  max-height: 128px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.npe-query-terms__option,
+.npe-query-terms__status {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 8px 12px;
+  font-size: var(--npa-wp-fs-md);
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+
+.npe-query-terms__option {
+  cursor: pointer;
+}
+
+.npe-query-terms__option strong {
+  font-weight: 600;
+}
+
+.npe-query-terms__option[aria-selected="true"] {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}

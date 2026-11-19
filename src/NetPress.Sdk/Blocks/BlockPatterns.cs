@@ -14,6 +14,12 @@ public enum BlockPatternSource
 
     /// <summary>用户在后台或编辑器里存的样板（内容类型 <see cref="PatternContent.Type"/>）。</summary>
     User,
+
+    /// <summary>WordPress.org 样板目录中标为 Core 的样板。</summary>
+    WordPressCore,
+
+    /// <summary>WordPress.org 样板目录中标为 Featured 的样板。</summary>
+    WordPressFeatured,
 }
 
 /// <summary>
@@ -40,6 +46,18 @@ public sealed record BlockPattern
     /// <summary>只在这些内容类型的编辑器里出现（相当于 WordPress 的 <c>postTypes</c>）；空为不限。</summary>
     public IReadOnlyList<string> ContentTypes { get; init; } = [];
 
+    /// <summary>适配的区块或模板区域，例如 core/template-part/navigation-overlay。</summary>
+    public IReadOnlyList<string> BlockTypes { get; init; } = [];
+
+    /// <summary>可以使用此样板替换整页设计的模板类型，例如 <c>home</c>。</summary>
+    public IReadOnlyList<string> TemplateTypes { get; init; } = [];
+
+    /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
+    public int? ViewportWidth { get; init; }
+
+    /// <summary>目录默认排序使用的原始相对路径；为空时使用样板名。</summary>
+    public string? CatalogOrderKey { get; init; }
+
     /// <summary>是否出现在插入器里；<see langword="false"/> 的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。</summary>
     public bool Inserter { get; init; } = true;
 
@@ -60,10 +78,14 @@ public sealed record BlockPattern
 }
 
 /// <summary>样板分类。相当于 WordPress 的 <c>register_block_pattern_category</c>。</summary>
-/// <param name="Name">分类名：小写字母开头，只含小写字母、数字、连字符。</param>
+/// <param name="Name">分类名。插件注册使用小写字母、数字、连字符，主题可保留上游分类标识。</param>
 /// <param name="Label">显示名。</param>
 /// <param name="Description">说明。</param>
-public sealed record BlockPatternCategory(string Name, string Label, string? Description = null);
+public sealed record BlockPatternCategory(string Name, string Label, string? Description = null)
+{
+    /// <summary>资源所属插件，空值使用核心资源。</summary>
+    public string PluginId { get; init; } = "";
+}
 
 /// <summary>
 /// 样板注册表（<c>shell.Patterns</c>）：插件在 <c>Configure</c> 里登记样板与分类，同名只能登记一次，想换先 <see cref="Remove"/>。冻结后只读。
@@ -111,6 +133,25 @@ public interface IBlockPatternSource
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>样板。</returns>
     ValueTask<IReadOnlyList<BlockPattern>> GetPatternsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>这个来源声明的分类。</summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>分类。</returns>
+    ValueTask<IReadOnlyList<BlockPatternCategory>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+        => ValueTask.FromResult<IReadOnlyList<BlockPatternCategory>>([]);
+}
+
+/// <summary>为块插入器提供可按需加载的 WordPress.org 样板目录。</summary>
+public interface IBlockPatternDirectory
+{
+    /// <summary>活动主题是否启用远程目录。</summary>
+    bool Enabled { get; }
+
+    /// <summary>读取指定编辑语言的目录。暂时无法获取的远程来源返回空列表。</summary>
+    /// <param name="locale">编辑界面语言。</param>
+    /// <param name="cancellationToken">取消等待的令牌。</param>
+    /// <returns>可以作为副本插入的样板。</returns>
+    ValueTask<IReadOnlyList<BlockPattern>> GetPatternsAsync(string locale, CancellationToken cancellationToken = default);
 }
 
 /// <summary>运行期的样板汇总（请求作用域）：注册表 + 各个 <see cref="IBlockPatternSource"/>（主题）+ 已发布的用户样板。编辑器的插入器与 REST 读它。</summary>
@@ -164,7 +205,7 @@ public static class PatternContent
 
 /// <summary>
 /// 样板文件（插件与主题的 <c>patterns/*.json</c>）：一棵区块树（<c>v</c>、<c>blocks</c>）加几个可选的元数据键——
-/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>inserter</c>。
+/// <c>title</c>、<c>description</c>、<c>categories</c>、<c>keywords</c>、<c>contentTypes</c>、<c>blockTypes</c>、<c>templateTypes</c>、<c>viewportWidth</c>、<c>catalogOrderKey</c>、<c>inserter</c>。
 /// 有 <c>title</c> 的进插入器；没有的只给模板用（<c>{% blocks 'pattern:名字' %}</c>）。
 /// </summary>
 public static class BlockPatternFiles
@@ -189,6 +230,8 @@ public static class BlockPatternFiles
             return null;
         }
 
+        var templateMetadata = !root.TryGetProperty("templateTypes", out _) &&
+            root.TryGetProperty("upstream", out var upstream) && upstream.ValueKind == JsonValueKind.Object ? upstream : root;
         return new BlockPattern
         {
             Name = name,
@@ -196,7 +239,11 @@ public static class BlockPatternFiles
             Description = root.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String ? description.GetString() : null,
             Categories = Strings(root, "categories"),
             Keywords = Strings(root, "keywords"),
+            BlockTypes = Strings(root, "blockTypes"),
+            TemplateTypes = Strings(templateMetadata, "templateTypes"),
             ContentTypes = Strings(root, "contentTypes"),
+            ViewportWidth = root.TryGetProperty("viewportWidth", out var width) && width.ValueKind == JsonValueKind.Number && width.TryGetInt32(out var pixels) && pixels > 0 ? pixels : null,
+            CatalogOrderKey = root.TryGetProperty("catalogOrderKey", out var orderKey) && orderKey.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(orderKey.GetString()) ? orderKey.GetString() : null,
             Inserter = !root.TryGetProperty("inserter", out var inserter) || inserter.ValueKind != JsonValueKind.False,
             Content = tree,
             Source = source,

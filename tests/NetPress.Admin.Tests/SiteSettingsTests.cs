@@ -52,19 +52,21 @@ public sealed partial class SiteSettingsTests
         Assert.True(html.IndexOf("name=\"adminEmail\"", StringComparison.Ordinal) < html.IndexOf("name=\"membership\"", StringComparison.Ordinal));
         Assert.True(html.IndexOf("name=\"membership\"", StringComparison.Ordinal) < html.IndexOf("name=\"defaultRole\"", StringComparison.Ordinal));
 
-        // 日期 / 时间格式（时区之后）：每个预设一行、文字就是按当前时间的预览，最后一行「自定义」+ 输入框 +「预览」按钮
+        // 时区之后可按示例和格式代码选择预设，也能输入自定义格式并单独查看预览。
         Assert.Contains("日期格式", html, StringComparison.Ordinal);
         Assert.Contains("name=\"dateFormat\" value=\"yyyy年M月d日\" checked", html, StringComparison.Ordinal);
         Assert.Contains("name=\"dateFormat\" value=\"yyyy-MM-dd\"", html, StringComparison.Ordinal);
+        Assert.Contains("name=\"dateFormat\" value=\"dd.MM.yyyy\"", html, StringComparison.Ordinal);
+        Assert.Contains("<code>dd.MM.yyyy</code>", html, StringComparison.Ordinal);
         Assert.Contains("name=\"dateFormat\" value=\"custom\"", html, StringComparison.Ordinal);
         Assert.Contains("name=\"dateFormatCustom\" value=\"yyyy年M月d日\"", html, StringComparison.Ordinal);
         Assert.Contains("时间格式", html, StringComparison.Ordinal);
         Assert.Contains("name=\"timeFormat\" value=\"tth:mm\" checked", html, StringComparison.Ordinal);
         Assert.Contains("name=\"timeFormatCustom\" value=\"tth:mm\"", html, StringComparison.Ordinal);
-        Assert.Contains(">自定义<", html, StringComparison.Ordinal);
-        Assert.Contains("value=\"preview\"", html, StringComparison.Ordinal);
-        Assert.Matches(@"预览：[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日", html);
-        Assert.Matches(@">[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日</span>", html);
+        Assert.Contains("自定义：", html, StringComparison.Ordinal);
+        Assert.Matches(@"(?s)<noscript>(?:(?!</noscript>).)*?<button\b[^>]*value=""preview""", html);
+        Assert.Matches(@"<strong>预览：</strong>\s*<span\b[^>]*data-np-format-output[^>]*>[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日</span>", html);
+        Assert.Matches(@"href=""https://learn\.microsoft\.com/(?:[^/"" ]+/)?dotnet/[^""]*date-and-time-format-strings", html);
         Assert.True(html.IndexOf("name=\"timeZone\"", StringComparison.Ordinal) < html.IndexOf("name=\"dateFormat\"", StringComparison.Ordinal));
 
         // 一周开始于：缺省周一
@@ -229,7 +231,22 @@ public sealed partial class SiteSettingsTests
         Assert.Equal("author", (await GeneralAsync(site)).DefaultRole);
         Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
 
-        // 「预览」动作：不保存，只按填的值重新渲染预览
+        // 实时预览按站点的时区和语言返回纯文本，编辑者无权调用，错误输入返回 400。
+        const string previewUrl = Path + "/format-preview?format=";
+        const string sampleFormat = "yyyy年M月d日 HH:mm";
+        var live = await site.GetAsync(previewUrl + Uri.EscapeDataString(sampleFormat), site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, live.StatusCode);
+        Assert.StartsWith("text/plain", live.Headers.ContentType.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(today.ToString(sampleFormat, culture), live.Body);
+        var deniedPreview = await site.GetAsync(previewUrl + "yyyy", site.Editor, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, deniedPreview.StatusCode);
+        foreach (var invalid in new[] { "", "yyyy年%", new string('d', 101) })
+        {
+            var invalidPreview = await site.GetAsync(previewUrl + Uri.EscapeDataString(invalid), site.Admin, Ct);
+            Assert.Equal(StatusCodes.Status400BadRequest, invalidPreview.StatusCode);
+        }
+
+        // 关闭脚本时，表单上的「预览」重新渲染页面，两种预览都不更改保存的设置。
         var preview = await PostAsync(
             site,
             ("name", "山海笔记"), ("description", ""), ("url", "https://shanhai.example.com"), ("adminEmail", "boss@shanhai.example.com"),
@@ -238,7 +255,7 @@ public sealed partial class SiteSettingsTests
             ("timeFormat", "HH:mm"), ("weekStart", "0"), ("locale", "zh-CN"), ("timeZone", "Asia/Shanghai"),
             ("action", "preview"));
         Assert.Equal(StatusCodes.Status200OK, preview.StatusCode);
-        Assert.Contains("预览：" + today.ToString("yyyy/MM/dd", culture), preview.Body, StringComparison.Ordinal);
+        Assert.Matches(@"<span\b[^>]*data-np-format-output[^>]*>" + Regex.Escape(today.ToString("yyyy/MM/dd", culture)) + "</span>", preview.Body);
         Assert.Equal("yyyy-MM-dd", (await GeneralAsync(site)).DateFormat);
     }
 

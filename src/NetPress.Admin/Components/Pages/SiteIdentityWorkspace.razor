@@ -1,0 +1,69 @@
+@using NetPress.Media
+@inject IStringLocalizer T
+@inject IMediaLibrary Media
+
+<section class="pg-site-editor__identity" aria-labelledby="np-identity-heading" data-identity-panel>
+  <h2 id="np-identity-heading">@T["SiteEditor.Identity"].Value</h2>
+  <fieldset class="pg-site-editor__identity-fields" data-identity-fields disabled>
+    <label for="np-identity-name">@T["SetupPage.SiteTitle"].Value</label>
+    <input id="np-identity-name" class="np-input" maxlength="200" value="@Site.Name"
+           aria-describedby="np-identity-name-help" data-identity-field="name" />
+    <p id="np-identity-name-help">@T["SiteIdentity.TitleDescription"].Value</p>
+    <label for="np-identity-description">@T["SiteIdentity.Tagline"].Value</label>
+    <input id="np-identity-description" class="np-input" maxlength="1000" value="@Site.Description"
+           aria-describedby="np-identity-description-help" data-identity-field="description" />
+    <p id="np-identity-description-help">@T["SiteIdentity.TaglineDescription"].Value</p>
+    @MediaField(Site.LogoId, false)
+    @MediaField(Site.IconId, true)
+  </fieldset>
+  <p class="np-field-error" data-identity-error role="alert" hidden></p>
+  <form method="post" action="@NetPress.Admin.Endpoints.SiteIdentityPreviewPipeline.Path" data-identity-preview data-preview-theme="@Theme" hidden>
+    <AntiforgeryToken />
+  </form>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SiteInfo Site { get; set; } = null!;
+    [Parameter] public string? Theme { get; set; }
+    [Parameter] public bool CanChooseMedia { get; set; }
+    private IReadOnlyDictionary<long, MediaItem> _images = new Dictionary<long, MediaItem>();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var ids = new[] { Site.LogoId, Site.IconId }.OfType<long>().Distinct().ToArray();
+        if (ids.Length > 0)
+            _images = await Media.ForIdsAsync(ids);
+    }
+
+    private RenderFragment MediaField(long? id, bool icon) => @<div class="pg-site-editor__identity-media"
+        data-np-media-field data-np-site-icon="@(icon && CanChooseMedia ? "" : null)" data-np-media-mime="image/"
+        data-np-media-title="@(icon ? T["SiteIcon.Title"].Value : T["SiteLogo.Title"].Value)"
+        data-np-media-button="@T["MediaControl.Select"].Value">
+      @{
+        var media = id is { } key && _images.TryGetValue(key, out var image) && image.IsImage ? image : null;
+        var url = media is null ? null : Media.UrlFor(media, "medium");
+        var label = icon ? T["SiteIcon.Title"].Value : T["SiteLogo.Title"].Value;
+      }
+      <span class="pg-site-editor__identity-label">@label</span>
+      <input type="hidden" value="@(id ?? 0)" data-identity-field="@(icon ? "iconId" : "logoId")" />
+      <div class="pg-site-editor__identity-thumbnail" data-np-media-thumb data-np-media-no-placeholder data-np-media-when="set" hidden="@(url is null)">
+        @if (url is not null)
+        {
+          <img src="@url" alt="" />
+        }
+      </div>
+      @if (CanChooseMedia)
+      {
+        <button class="np-btn pg-site-editor__choose-media" type="button" data-np-media-pick data-np-media-keep-label data-np-media-when="empty" hidden="@(url is not null)">
+          @(icon ? T["SiteEditor.ChooseIcon"].Value : T["SiteEditor.ChooseLogo"].Value)
+        </button>
+        <button class="np-btn" type="button" data-np-media-pick data-np-media-keep-label data-np-media-when="set" hidden="@(url is null)">@T["MediaControl.Replace"].Value</button>
+      }
+      <button class="np-btn" type="button" data-np-media-clear hidden="@(url is null)" aria-label="@(icon ? T["SiteIcon.Remove"].Value : T["SiteEditor.RemoveLogo"].Value)">@T["MediaControl.Remove"].Value</button>
+      <p>@(icon ? T["SiteIcon.Help"].Value : T["SiteEditor.LogoDescription"].Value)</p>
+      @if (icon && CanChooseMedia)
+      {
+        <SiteIconCropDialog />
+      }
+    </div>;
+}

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
-using Microsoft.Data.Sqlite;
 
 namespace NetPress.Cli.Tests;
 
@@ -12,10 +11,9 @@ namespace NetPress.Cli.Tests;
 /// </summary>
 public sealed class ThemePackageCliTests : IDisposable
 {
-    private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "netpress-tests", $"cli-themes-{Guid.NewGuid():N}");
+    private readonly CliTestSite _site = new();
 
-    /// <summary>仓库根：themes/ 与 appsettings 的起点（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(ThemePackageCliTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private string DataDirectory => _site.DataDirectory;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -27,7 +25,7 @@ public sealed class ThemePackageCliTests : IDisposable
 
         // pack：zip 的文件在 {id}/ 下（同 WordPress），点开头的文件不打进去
         await File.WriteAllTextAsync(Path.Combine(source, ".editorconfig"), "root = true", Ct);
-        var zipPath = Path.Combine(_dataDirectory, "out", "acme.zip");
+        var zipPath = Path.Combine(DataDirectory, "out", "acme.zip");
         var pack = await RunAsync("theme", "pack", source, "-o", zipPath);
         Assert.Equal(0, pack.ExitCode);
         Assert.Contains($"已打包主题 Acme（acme 1.0.0）→ {zipPath}：3 个文件", pack.Output, StringComparison.Ordinal);
@@ -38,7 +36,7 @@ public sealed class ThemePackageCliTests : IDisposable
         }
 
         // pack --nupkg：nuspec 的 id / version 同清单，packageType NetPressTheme、标签 netpress-theme，文件在包根
-        var nupkgPath = Path.Combine(_dataDirectory, "out", "acme.1.0.0.nupkg");
+        var nupkgPath = Path.Combine(DataDirectory, "out", "acme.1.0.0.nupkg");
         Assert.Equal(0, (await RunAsync("theme", "pack", source, "--nupkg", "-o", nupkgPath)).ExitCode);
         using (var nupkg = ZipFile.OpenRead(nupkgPath))
         {
@@ -58,23 +56,23 @@ public sealed class ThemePackageCliTests : IDisposable
             Assert.Equal("NetPressTheme", metadata.Element(ns + "packageTypes")!.Element(ns + "packageType")!.Attribute("name")!.Value);
         }
 
-        Assert.Equal(1, (await RunAsync("theme", "pack", Path.Combine(_dataDirectory, "nope"))).ExitCode);
+        Assert.Equal(1, (await RunAsync("theme", "pack", Path.Combine(DataDirectory, "nope"))).ExitCode);
 
         // install：「主题安装成功。」，装到数据目录的 themes/ 下；装了不等于启用
         var install = await RunAsync("theme", "install", zipPath);
         Assert.Equal(0, install.ExitCode);
         Assert.Contains("主题安装成功。", install.Output, StringComparison.Ordinal);
-        Assert.Contains("acme 1.0.0 → " + Path.Combine(_dataDirectory, "themes", "acme"), install.Output, StringComparison.Ordinal);
+        Assert.Contains("acme 1.0.0 → " + Path.Combine(DataDirectory, "themes", "acme"), install.Output, StringComparison.Ordinal);
         Assert.Contains("来源 upload", install.Output, StringComparison.Ordinal);
         Assert.Contains("用 theme use acme 启用", install.Output, StringComparison.Ordinal);
 
         // list：来源一列；installed：每个主题一条
         var list = await RunAsync("theme", "list");
         Assert.Equal(0, list.ExitCode);
-        Assert.Contains("[当前] aurora", list.Output, StringComparison.Ordinal);
-        Assert.Contains("Aurora  随部署", list.Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", list.Output, StringComparison.Ordinal);
+        Assert.Contains("Twenty Twenty-Five for NetPress  随部署", list.Output, StringComparison.Ordinal);
         Assert.Contains("[    ] acme 1.0.0 Acme  已安装", list.Output, StringComparison.Ordinal);
-        Assert.Contains("主题安装目录：" + Path.Combine(_dataDirectory, "themes"), list.Output, StringComparison.Ordinal);
+        Assert.Contains("主题安装目录：" + Path.Combine(DataDirectory, "themes"), list.Output, StringComparison.Ordinal);
         var installed = await RunAsync("theme", "installed");
         Assert.Contains("已安装的主题包 1 个", installed.Output, StringComparison.Ordinal);
         Assert.Contains("  acme 1.0.0  安装于 ", installed.Output, StringComparison.Ordinal);
@@ -82,14 +80,14 @@ public sealed class ThemePackageCliTests : IDisposable
 
         // 同 ID 再装：「该主题已安装。」带比较，提示 --replace；带上 --replace 用 nupkg 升级
         await File.WriteAllTextAsync(Path.Combine(source, "theme.json"), Manifest("acme", "1.1.0", """, "requires": { "plugins": { "netpress.seo": "*" } } """), Ct);
-        var newer = Path.Combine(_dataDirectory, "out", "acme.1.1.0.nupkg");
+        var newer = Path.Combine(DataDirectory, "out", "acme.1.1.0.nupkg");
         Assert.Equal(0, (await RunAsync("theme", "pack", source, "--nupkg", "-o", newer)).ExitCode);
         var exists = await RunAsync("theme", "install", newer);
         Assert.Equal(1, exists.ExitCode);
         Assert.Contains("该主题已安装。", exists.Error, StringComparison.Ordinal);
         Assert.Contains("版本：1.0.0 → 1.1.0（不同）", exists.Error, StringComparison.Ordinal);
         Assert.Contains("加 --replace 使用上传的版本替换已安装版本。", exists.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(Path.Combine(_dataDirectory, "themes", ".pending")) && Directory.EnumerateFiles(Path.Combine(_dataDirectory, "themes", ".pending")).Any(), "命令行不该留下暂存的包");
+        Assert.False(Directory.Exists(Path.Combine(DataDirectory, "themes", ".pending")) && Directory.EnumerateFiles(Path.Combine(DataDirectory, "themes", ".pending")).Any(), "命令行不该留下暂存的包");
         var upgrade = await RunAsync("theme", "install", newer, "--replace");
         Assert.Equal(0, upgrade.ExitCode);
         Assert.Contains("主题升级成功。", upgrade.Output, StringComparison.Ordinal);
@@ -108,8 +106,8 @@ public sealed class ThemePackageCliTests : IDisposable
         var active = await RunAsync("theme", "delete", "acme");
         Assert.Equal(1, active.ExitCode);
         Assert.Contains("是当前主题", active.Error, StringComparison.Ordinal);
-        Assert.Equal(0, (await RunAsync("theme", "use", "aurora")).ExitCode);
-        var bundled = await RunAsync("theme", "delete", "aurora");
+        Assert.Equal(0, (await RunAsync("theme", "use", "twentytwentyfive")).ExitCode);
+        var bundled = await RunAsync("theme", "delete", "twentytwentyfive");
         Assert.Equal(1, bundled.ExitCode);
         Assert.Contains("随部署的", bundled.Error, StringComparison.Ordinal);
 
@@ -133,7 +131,7 @@ public sealed class ThemePackageCliTests : IDisposable
         var orphan = await WriteThemeAsync("orphan", "1.0.0", """, "parent": "ghost" """);
         foreach (var directory in new[] { lonely, needy, orphan })
         {
-            var package = Path.Combine(_dataDirectory, "out", Path.GetFileName(directory) + ".zip");
+            var package = Path.Combine(DataDirectory, "out", Path.GetFileName(directory) + ".zip");
             Assert.Equal(0, (await RunAsync("theme", "pack", directory, "-o", package)).ExitCode);
             var installed = await RunAsync("theme", "install", package);
             Assert.True(installed.ExitCode == 0, installed.Error);
@@ -149,7 +147,7 @@ public sealed class ThemePackageCliTests : IDisposable
         var parentless = await RunAsync("theme", "use", "orphan");
         Assert.Equal(1, parentless.ExitCode);
         Assert.Contains("[parent-missing]", parentless.Error, StringComparison.Ordinal);
-        Assert.Contains("[当前] aurora", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] twentytwentyfive", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
 
         // 要的插件已装而没启用（先停用内置的 netpress.seo）：一并启用
         Assert.Equal(0, (await RunAsync("plugin", "disable", "netpress.seo")).ExitCode);
@@ -167,31 +165,17 @@ public sealed class ThemePackageCliTests : IDisposable
         Assert.Contains("当前主题「Needy」需要插件 netpress.seo", required.Error, StringComparison.Ordinal);
 
         // install --activate：装好就启用
-        var starter = Path.Combine(_dataDirectory, "out", "kid.zip");
-        var kid = await WriteThemeAsync("kid", "1.0.0", """, "parent": "aurora" """);
+        var starter = Path.Combine(DataDirectory, "out", "kid.zip");
+        var kid = await WriteThemeAsync("kid", "1.0.0", """, "parent": "twentytwentyfive" """);
         Assert.Equal(0, (await RunAsync("theme", "pack", kid, "-o", starter)).ExitCode);
         var activated = await RunAsync("theme", "install", starter, "--activate");
         Assert.Equal(0, activated.ExitCode);
         Assert.Contains("主题安装成功。", activated.Output, StringComparison.Ordinal);
         Assert.Contains("已切换到主题 kid", activated.Output, StringComparison.Ordinal);
-        Assert.Contains("[当前] kid 1.0.0 Kid  已安装，父主题 aurora", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
+        Assert.Contains("[当前] kid 1.0.0 Kid  已安装，父主题 twentytwentyfive", (await RunAsync("theme", "list")).Output, StringComparison.Ordinal);
     }
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(_dataDirectory))
-            {
-                Directory.Delete(_dataDirectory, recursive: true);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 留给系统临时目录清理
-        }
-    }
+    public void Dispose() => _site.Dispose();
 
     private static string Manifest(string id, string version, string extra) =>
         $$"""{ "id": "{{id}}", "name": "{{CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id)}}", "version": "{{version}}", "author": "测试", "description": "{{id}} 主题"{{extra}} }""";
@@ -199,7 +183,7 @@ public sealed class ThemePackageCliTests : IDisposable
     /// <summary>在数据目录的 src/ 下写一个最小的主题目录：清单、首页模板、样式。</summary>
     private async Task<string> WriteThemeAsync(string id, string version, string extra)
     {
-        var directory = Path.Combine(_dataDirectory, "src", id);
+        var directory = Path.Combine(DataDirectory, "src", id);
         Directory.CreateDirectory(Path.Combine(directory, "templates"));
         Directory.CreateDirectory(Path.Combine(directory, "assets"));
         await File.WriteAllTextAsync(Path.Combine(directory, "theme.json"), Manifest(id, version, extra), Ct);
@@ -208,11 +192,5 @@ public sealed class ThemePackageCliTests : IDisposable
         return directory;
     }
 
-    private async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
-    {
-        using var output = new StringWriter(CultureInfo.InvariantCulture);
-        using var error = new StringWriter(CultureInfo.InvariantCulture);
-        var exitCode = await CliApp.RunAsync(["--data-directory", _dataDirectory, .. args], output, error, RepositoryRoot, Ct);
-        return (exitCode, output.ToString(), error.ToString());
-    }
+    private Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args) => _site.RunAsync(args);
 }

@@ -1,0 +1,16 @@
+.npe-gallery__dynamic[hidden] {
+  display: none;
+}
+
+.npe-gallery__dynamic > figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.npe-gallery__dynamic img {
+  max-width: 100%;
+}
+
+.npe-gallery[data-dynamic="true"] .npe-gallery__grid > .npe-gallery__item {
+  display: none;
+}

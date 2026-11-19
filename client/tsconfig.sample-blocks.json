@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.base.json",
+  "// scope": "仓库手写区块编辑模块约定为 samples/*/wwwroot/admin/*-block.js；直接检查源码，无需先构建或发布 SDK。",
+  "// paths": "与宿主 import map 一致：React 实为 preact/compat；依赖复用 SDK 工作区已安装的 preact。",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": [],
+    "paths": {
+      "@netpress/editor-sdk": ["./editor-sdk/src/index.ts"],
+      "react": ["./editor-sdk/node_modules/preact/compat"],
+      "react-dom": ["./editor-sdk/node_modules/preact/compat"],
+      "react-dom/client": ["./editor-sdk/node_modules/preact/compat/client"],
+      "react/jsx-runtime": ["./editor-sdk/node_modules/preact/jsx-runtime"],
+      "preact": ["./editor-sdk/node_modules/preact"],
+      "preact/hooks": ["./editor-sdk/node_modules/preact/hooks"],
+      "preact/jsx-runtime": ["./editor-sdk/node_modules/preact/jsx-runtime"]
+    }
+  },
+  "include": ["../samples/*/wwwroot/admin/*-block.js"]
+}

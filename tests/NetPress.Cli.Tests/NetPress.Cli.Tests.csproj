@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/NetPress.Cli/NetPress.Cli.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />

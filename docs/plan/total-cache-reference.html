@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Total Cache 2.11.0 参考站核对 · NetPress</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/total-cache-reference.html" data-root="../">
+<main class="main"><article class="page">
+<h1>Total Cache 2.11.0 参考站核对</h1>
+<p class="lead">此表用于开发 NetPress 插件 <code>netpress.total-cache</code>。同一功能分别记录原版页面上的操作、保存后可观察到的变化，以及受许可证、账户或运行环境限制的分支。</p>
+<p><strong>2026 年 11 月 18 日冻结实施清单。</strong> 49 个功能组已逐项对应源码、实机证据或缺少的运行条件。12 种静态 CDN 中，11 种在原版表单中实际保存并检查设置页。Azure Managed Identity 在本机显示为禁用。4 种整站分发保留 Pro 条件。第一批据已验证的启用、命中、编辑失效与清理行为接入宿主页面缓存。</p>
+
+<h2 id="records">如何查一项功能</h2>
+<p>49 组功能中，13 组观察到了运行效果，7 组核对了后台界面，1 组通过 CLI 验证，25 组仍有许可证、服务商或环境条件，3 组依据源码登记。默认可打开的 18 个本地后台页面共记录了 420 个字段和 195 个操作入口。配置索引另有 527 个扁平描述符。</p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">要查的信息</th><th scope="col">记录</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">后台实际展示什么</th><td>按原版页面 slug 查栏目、控件、初始值、可见状态、禁用状态与按钮，再按状态查补采的视图。<a href="total-cache-reference-ui.json">后台实机台账</a></td></tr>
+    <tr><th scope="row">点击或保存后发生了什么</th><td>查操作步骤、前后状态、前台响应、缓存文件和条件限制。<a href="total-cache-reference-operations.json">操作与运行记录</a></td></tr>
+    <tr><th scope="row">谁提供这项能力，怎样验收</th><td>按功能 ID 查源码入口、运行条件、NetPress 实现归属和验收场景。另附缓存引擎、精简器、静态 CDN、整站 CDN、扩展与命令行明细。<a href="total-cache-reference-capabilities.json">功能及供应商对照</a></td></tr>
+    <tr><th scope="row">某个配置键来自哪里</th><td>按原键名查定义、所属页面或读取位置。扁平配置描述符、扩展参数和派生字段各有来源。<a href="total-cache-reference-config.json">配置键索引</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="environment">对照环境</h2>
+<p>参考站使用 WordPress 7.1.3 单站、W3 Total Cache 2.11.0 免费版和独立的 MySQL 8.4.11 数据库。FrankenPHP 1.13.5 与 Caddy 仅在本机 <code>127.0.0.1:8097</code> 提供测试站。站点文章 <code>/cache-fixture/</code> 与首页展示相同内容标记，可用于检查编辑和清理的传播。浏览器从真实的插件管理页完成启用。</p>
+<p>官方 ZIP 的 SHA-256 为 <code>d73574ef0dc385f4<wbr>4282096e4049c3b5<wbr>f66db39d0c1bebb4<wbr>cc33629e460904e1</code>。源码位置相对于该发布包的 <code>w3-total-cache/</code>。<a href="https://downloads.wordpress.org/plugin/w3-total-cache.2.11.0.zip">官方发布包</a> · <a href="https://github.com/BoldGrid/w3-total-cache/tree/2.11.0">上游版本标签</a></p>
+
+<h2 id="navigation">进入后台</h2>
+<p>正式启用后，未完成向导的管理员首先进入 Setup Guide。此时页面缓存关闭。七步向导的首屏提供数据收集选择和跳过入口。保留初始记录后，通过界面跳过向导，再访问其余菜单。默认侧栏的 19 个条目中，18 个打开本地页面，FAQ 指向外部资料。</p>
+<p>另有三个按条件注册的菜单。Always Cached 与 Fragment Cache 各需满足 Pro 与扩展启用条件，Monitoring 则取决于 New Relic 扩展及 APM 模式。扩展设置、清除日志和数据库集群设置还可能使用附带参数的路由。条件入口和理由见各项记录。<a href="total-cache-reference-capabilities.json">菜单及附加路由</a></p>
+
+<h2 id="observations">操作结果</h2>
+<p>在专用站记录了 29 项有状态操作。其中 28 项观察到了对应效果，站点地图预热记录了回环主机限制。浏览器内未保存的试选及刷新复原另列于界面台账。<a href="total-cache-reference-operations.json">逐项操作与结果</a> · <a href="total-cache-reference-ui.json">浏览器交互</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">原版操作</th><th scope="col">实机观察与实现依据</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">保存、命中与清理</th><td>在 General Settings 启用 Disk Basic，清空缓存后依次访问首页和文章。首访产生有效磁盘条目，热访复用相同内容，文件未被重写。通过 WordPress 文章列表的快速编辑改标题，两处都出现新标题，复原标题后也同步更新。单篇清理另有独立记录。</td></tr>
+    <tr><th scope="row">预览、发布与迁移</th><td>在预览模式保存修改只影响暂存配置。点击 Deploy 后正式配置改变，实机同时退出预览模式。导出、导入和恢复默认均走原版入口。实现和测试需分开读取已发布值和预览值。</td></tr>
+    <tr><th scope="row">条件表单与响应</th><td>Minify 自动和手动模式展示不同字段。数据库与对象缓存的 Disk 选择各有提示。启用 New Relic 后增加 Monitoring。启用 Image Converter 后可进入媒体转换页。浏览器缓存另用 GET、HEAD 和条件请求验证 ETag / 304。</td></tr>
+    <tr><th scope="row">站点地图预热</th><td>测试站的站点地图返回 200。上游仅接受公开主机，本机回环地址不满足该条件。WP-CLI 返回触发成功，磁盘中没有相应有效条目，随后直接匿名访问才产生条目。验收预热须检查目标页面是否实际写入及下次访问是否命中。</td></tr>
+  </tbody>
+</table></div>
+<p>官方 WP-CLI 2.12.0 的帮助与只读查询验明了 3 个别名、11 个子命令和配置读取。命令的复合名称保留下划线。参考站的安装包、脱敏操作轨迹和截图位于仓库的 <code>artifacts/total-cache/reference/</code>，从干净检出复建的命令见 <code>eng/dev/total-cache-reference/README.md</code>。<a href="total-cache-reference-capabilities.json">命令及参数</a></p>
+
+<h2 id="delivery">从对照结果到开发批次</h2>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">批次</th><th scope="col">原版对照及 NetPress 验收</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">第一条页面缓存链</th><td>从 General Settings 启用 Page Cache 和 Dashboard 清理入口开始。请求同一篇公开文章与首页，用渲染次数验证冷、热两次请求。编辑、撤回、管理员清理后再次访问，验证旧正文不可见。补测清理中在途渲染、两个站点隔离、同站两个节点、预热作业完成及停用恢复。</td></tr>
+    <tr><th scope="row">存储与失效</th><td>对照 Page Cache、Database Cache、Object Cache、Cache Groups，以及带条件的片段、REST、预热和统计。使用同一业务用例分别记录数据库查询、对象读取、页面渲染及外部存储调用。</td></tr>
+    <tr><th scope="row">资源与分发</th><td>对照 Minify 自动与手动模式、Browser Cache、User Experience、图片转换、Varnish 与每家 CDN 的具体协议。Caddy 环境中的响应和原版为 Apache / Nginx 生成的配置各自记录。云端成功回调、限流、失败和重试分别验收。</td></tr>
+    <tr><th scope="row">管理与打包</th><td>按源台账补齐向导、预览与发布、导入导出、诊断、日志、扩展和命令行。以中英文、桌面及窄屏验证普通管理员的操作路径。<a href="total-cache-port.html#milestones">修订后的开发计划</a></td></tr>
+  </tbody>
+</table></div>
+<h2 id="first-batch">首批实现与验收</h2>
+<p>开发包 <code>netpress.total-cache 1.0.0-preview.0.767</code> 提供「性能仪表盘」和「常规设置」。管理员可启用匿名首页及已发布文章、页面详情的缓存，设置 1 至 86400 秒有效期，或清理本站页面缓存。默认关闭，有效期默认 3600 秒，首批使用宿主的进程内输出存储。</p>
+<p>插件复用 <code>RequestHooks.Resolved</code>、<code>IPageCacheFeature</code>、设置存储、分布式锁和能力检查。宿主新增的 <code>IPublicPageCachePolicy</code> 供任意扩展声明公开请求的有效期与分区。SQLite、PostgreSQL 和 MySQL 用事务计数标记已提交的公开输出变更，作业状态和审计写入不会使已预热的页面立即失效。<a href="../design/20-crosscutting.html#public-page-cache">宿主缓存契约</a></p>
+<p>在中文站从上一个内部包 <code>.766</code> 覆盖升级后，启用状态和 315 秒有效期都保留下来。英文站从空库安装。两个站均通过浏览器保存为 180 秒、刷新读回，再从仪表盘清理。匿名访问首页返回 200，读取管理设置返回 401。安装包、构建与测试摘要、桌面和 390 像素宽度的截图保存在 <code>artifacts/total-cache/</code>。</p>
+<p>在同一测试数据库上启动两个独立宿主，各自使用进程内输出存储。用主题生成的秒级时间标记验证真实命中。B 节点清理后，两端首页与详情均重新渲染，随后的访问重新命中。分别从 A、B 撤回文章后，两端首页都移除了文章标题，详情均返回 404。该场景以 51 个 HTTP 请求验证。在关闭插件页面缓存的对照运行中，B 曾先访问空首页，A 随后发布的文章没有立即出现在 B 的列表。此项记录为宿主默认行为的后续核查项。</p>
+<p>实现分支为 <code>codex/total-cache</code>，构建本包的源码提交为 <code>0c6b2692f110</code>。从该提交独立构建宿主、CLI 及插件成功。包含当前工作区既有 SDK 改动的隔离副本，Release 构建零警告，格式检查通过。Debug 和 Release 各通过 935 项、失败 0 项。各有 63 个需显式启用的测试跳过。SQLite、PostgreSQL、MySQL 的事务与失效专项 3 项通过。干净检出的全解决方案仍受原分支 Redirection 引用的三个未入库类型阻断，详见 <code>artifacts/total-cache/first-batch/verification.json</code>。</p>
+<p>主管负责清单冻结、SDK 契约、请求与存储的一致性、接线和最终验收。后台台账与双语界面、原版运行行为与请求场景、条件功能与三库事务各由独立任务交付。参考站的有状态操作由一人串行执行，余下探查复用已采集的状态及证据。</p>
+<h2 id="second-batch">第二批页面存储、失效与预热</h2>
+<p>开发包 <code>netpress.total-cache 1.0.0-preview.0.769</code> 在「性能 → 常规设置」提供内存、磁盘、Redis、公开归档和路径排除。操作员可用精确路径 <code>/example</code> 或目录 <code>/example/*</code> 排除页面。磁盘支持同机节点共用目录，Redis 支持各节点共用同一缓存库。存储连接由部署配置提供。<a href="../design/20-crosscutting.html#public-page-cache">宿主匿名页面缓存契约</a></p>
+<p>保存、编辑、撤回和相关公开依赖提交后，站点公开输出版本立即改变。设置和手工全站清理推进插件的配置世代，并回收退役条目。后端读取故障时正常生成页面。对象缓存继续使用原有的进程内存储，公开版本变化时同步失效。</p>
+<p>部署设置 <code>TotalCache:Preload:Origin</code> 指向受信站点源。作业从 <code>/sitemap.xml</code> 或管理员填写的站内路径读取 sitemap 及索引。手工预热和每小时定时预热采用同一个发现入口，按 1 至 50 页将候选路径提交给队列。批次复用真实匿名请求，并检查 <code>Cache-Status: NetPress; hit</code>。发现任务完成代表批次已入队，后续可用 <code>netpress job list</code> 查看批次状态。</p>
+<p>主管实现宿主后端、配置世代与 API，三项独立任务分别交付了站点地图作业、双语后台和双节点验收。预验收发现 CLI 激活相同描述会重复写入审计快照，使已预热页面失效。相同快照现在直接结束，实际发生主题或插件变更时继续记录。</p>
+<p>发布包来自源码提交 <code>e92b618</code>。两个独立 NetPress 进程共用 PostgreSQL 站点数据库，以同机磁盘目录和 Redis 7.4.12 分别跑完 64 个 HTTP 请求。A 首次写入后能由 B 复用。B 清理后，分别以 A 和 B 为该次清理后的首次请求节点，确认两端都需要重新渲染。路径排除和撤回立即生效。</p>
+<p>磁盘的 2 批和 Redis 的 4 批预热作业经 CLI 确认为成功，页面公开版本分别保持为 12 和 47。上述 CLI 查询完成后，B 对每种后端的两篇文章都在首次匿名请求中命中缓存。专用 Redis 停机时两个节点均能正常回源，恢复后再次共享命中。独立 SQLite 界面站另实测了定时预热，并确认首页首次匿名访问命中。</p>
+<p>中文站从 <code>.767</code> 升级后保留了启用状态和 277 秒有效期，英文站通过干净安装验收。两个后台均用桌面和 390 像素宽度验证了保存、刷新、发现任务和清理。发布包、截图、测试摘要与脱敏请求明细在 <code>artifacts/total-cache/second-batch/</code>，安装包位于同级 <code>packages/</code>。</p>
+<p>集成副本的 Debug 和 Release 各通过 936 项测试、失败 0 项，各跳过 63 个默认关闭的场景。两种配置构建零警告，格式检查通过。从干净源码可独立构建宿主、CLI 和插件。该批的干净检出因 Redirection 引用的三个 SDK 类型缺失而中断。后续在独立分支补齐依赖，合并后的整库已从干净检出完成构建、测试和打包。验证详情见 <code>artifacts/total-cache/second-batch/verification.json</code>。</p>
+<h2 id="object-management">对象缓存后台与清理</h2>
+<p>2026 年 11 月 19 日在独立参考站复核了 W3 Total Cache 2.11.0 的 General Settings、Object Cache、Dashboard 及顶部 Performance 菜单。用独立请求写入并读取一个对象，同时比对已预热页面的磁盘文件。仅清对象后，对象未命中，页面文件仍有效。清全部后两者均失效。仪表盘和顶栏的四个入口都返回原页面并显示对应成功提示。Redis、Memcached 和 APC 在原站核对了选项与条件表单，持久化实测使用 Disk。</p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">原版操作</th><th scope="col">NetPress 对应行为</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">启用与查看状态</th><td>原版初始关闭，默认引擎为 Disk。NetPress 从部署选择具名后端，首次使用继承已有的显式选择。性能仪表盘和对象设置分别显示开关及当前节点的后端连接状态。连接凭据由部署提供。</td></tr>
+    <tr><th scope="row">对象期限与非持久组</th><td>原版默认期限为 180 秒，默认非持久组为 <code>counts</code> 和 <code>plugins</code>。NetPress 的 180 秒是共享上限，各组可使用更短期限。按实际登记的 <code>所有者/组名</code> 选择非持久组，组内对象仅在当前请求或任务内复用。</td></tr>
+    <tr><th scope="row">只清对象、清全部</th><td>NetPress 仪表盘和对象页提供两种操作，沿用站点清理权限。清对象切换本站的共享对象版本。清全部还会清页面。已启用但后端不可用时，前台对象读取回源，管理端报告清理失败并允许重试。</td></tr>
+    <tr><th scope="row">平台与后续范围</th><td>原版的 Disk 风险确认、GC、PHP drop-in 与数据库 transient 对应其 PHP 存储实现。NetPress 的组边界由 SDK 登记，跨站全局组属于后续网络作用域。WP-CLI 磁盘开关及其它持久后端保留在功能台账中。定时清理的对照见下节。</td></tr>
+  </tbody>
+</table></div>
+<p>冻结提交 <code>e0e6f1ed</code> 的 <code>1.0.0-preview.0.779</code> 安装包经真实 PostgreSQL 和 Redis 双节点验证。节点 A 填充对象后，B 首读的加载次数为 0。单清对象保留热页面，B 两次读取的加载次数为 1、0。全清使两类缓存失效，独立站点保留原值。中断两个运行中节点的 Redis 连接时，两者均回源成功，清理返回 503。恢复后清理返回 204，B 再次首次命中。浏览器在中英文站点及 390 和 1440 像素宽度通过设置和清理核对。<a href="context-handoff.md">完整验收与证据目录</a></p>
+<p>原版勘察对照 <code>inc/options/objectcache.php</code>、<code>ObjectCache_Plugin_Admin.php</code> 和 <code>Generic_AdminActions_Flush.php</code>。逐步结果与截图保存在本批独立证据目录的 <code>reference/</code>。<a href="../design/21-object-cache.html#site-management">宿主分组与站点级失效</a></p>
+<h2 id="object-scheduled-purge">定时清理对象缓存</h2>
+<p>在独立的 WordPress 7.1.3 参考站逐项操作 W3 Total Cache 2.11.0，将后台保存结果与实际的 <code>w3tc_objectcache_purge_wpcron</code> 事件比对。一次自然到期由普通匿名访问触发，磁盘共享对象由命中变为未命中，数据库 transient 保留，下一次每小时事件比本次晚 3600 秒。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/inc/options/objectcache.php#L195-L275">原版字段</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/ObjectCache_Plugin_Admin.php#L43-L67">原版排期</a></p>
+<div class="tbl-wrap"><table>
+  <thead><tr><th scope="col">后台操作</th><th scope="col">参考站结果与 NetPress 行为</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">启用和保存</th><td>默认关闭，预设 00:00、每天。启用后可选时间和间隔，保存后登记首轮。关闭定时清理会取消待办并保留选值。关闭对象缓存也会取消待办，重开时恢复原定时偏好。</td></tr>
+    <tr><th scope="row">时刻和间隔</th><td>按站点时区提供 00:00 至 23:30 的 48 个时刻。首轮取当天所选时刻，已到或已过则将该 UTC 时刻顺延 24 小时。后续间隔为 1、12、24 或 168 小时。改变时刻或间隔会替换排期，重复保存或单改站点时区会保留现有 UTC 事件。</td></tr>
+    <tr><th scope="row">NetPress 执行</th><td>插件使用现有 Jobs 队列、延迟作业、唯一键和失败重试。当前轮先登记下一轮。两个节点同时处理或重复投递时，宿主合并已完成的对象失效。已预热的页面继续从页面缓存读取。后台显示站点时区与下次执行时间。</td></tr>
+  </tbody>
+</table></div>
+<p>NetPress 提交 <code>818df0ba</code> 的 <code>1.0.0-preview.0.790</code> 包在共享 PostgreSQL 与 Redis 的两个独立宿主完成实测。两个 worker 同时越过到期时间，只有一个作业成功一次，Redis 本站对象版本写入一次。B 的前两次对象读取分别回源 1 次、0 次。站点地图发现及其两个批处理成功后，B 首访两篇文章均命中，定时清对象后的首次匿名访问仍全部命中。改期和关闭后的旧轮都没有写入对象版本。<a href="context-handoff.md">双节点、后台及发布验收记录</a></p>
+</article></main>
+</body>
+</html>

@@ -21,7 +21,7 @@
     <span class="np-pager__input">
       <label class="np-sr" for="@CurrentId">@Text["currentPage"]</label>
       @Text["pageBefore"]
-      <input class="np-input np-pager__current" id="@CurrentId" type="text" inputmode="numeric" size="1" value="@Current" aria-describedby="@(Id + "-of")" data-np-page-template="@Template" data-np-page-max="@Pages" />
+      <input class="np-input np-pager__current" id="@CurrentId" type="text" inputmode="numeric" size="@Pages.ToString(System.Globalization.CultureInfo.InvariantCulture).Length" value="@Current" aria-describedby="@(Id + "-of")" data-np-page-template="@Template" data-np-page-max="@Pages" />
       <span id="@(Id + "-of")">@Text.Get("pageAfter", Pages)</span>
     </span>
     @Nav(Current + 1, "›", Text["next"], Current < Pages)

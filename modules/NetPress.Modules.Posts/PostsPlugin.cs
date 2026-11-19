@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Fields;
 using NetPress.Localization;
+using NetPress.Users;
 
 namespace NetPress.Modules.Posts;
 
@@ -51,15 +53,17 @@ public sealed class PostsPlugin : Plugin
 
         // 文章：固定链接 /{slug}，出现在首页列表；没有单独的归档页（首页就是）
         shell.ContentTypes.Add(PostType, t => t
-            .Label(I18n.Mark("文章"))
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky)
-            .Admin(icon: "posts", order: 10, newLabel: I18n.Mark("写文章"))
+            .Label(I18n.Mark("Linkoptions.Posts"))
+            .ItemLabel(I18n.Mark("PostsPlugin.PostSingular"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Excerpt | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Author | ContentFeature.Sticky | ContentFeature.CustomFields | ContentFeature.EditorNotes)
+            .Admin(icon: "posts", order: 10, newLabel: I18n.Mark("PostsPlugin.AddNewPost"))
             .Public("/{slug}", showOnFrontPage: true));
 
         // 页面：同样 /{slug}，分层、可排序，不进首页列表；只有管理员与编辑能写（作者、投稿者默认没有页面的能力）
         shell.ContentTypes.Add(PageType, t => t
-            .Label(I18n.Mark("页面"))
-            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author)
+            .Label(I18n.Mark("Linkoptions.Pages"))
+            .ItemLabel(I18n.Mark("PostsPlugin.PageSingular"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.FeaturedImage | ContentFeature.Revisions | ContentFeature.Comments | ContentFeature.Hierarchy | ContentFeature.Ordering | ContentFeature.Author | ContentFeature.CustomFields | ContentFeature.EditorNotes)
             .Capabilities(authors: [], contributors: [])
             .Admin(icon: "pages", order: 20)
             .Public("/{slug}"));
@@ -68,51 +72,110 @@ public sealed class PostsPlugin : Plugin
         // 名字照 WordPress 中文版：分类法叫「分类目录」，短语里说「分类」（添加分类、所有分类）；总有一个默认分类「未分类」（slug uncategorized），
         // 文章没选分类就进它，它不能删（设置 → 撰写里可以换成别的分类）
         shell.Taxonomies.Add(CategoryTaxonomy, t => t
-            .Label(I18n.Mark("分类目录"))
-            .ItemLabel(I18n.Mark("分类"))
+            .Label(I18n.Mark("QueryPanel.Categories"))
+            .ItemLabel(I18n.Mark("CreatePatternDialog.Category"))
             .Hierarchical()
             .Public("category")
             .For(PostType)
             .DefaultTerm(UncategorizedSlug, "未分类", UncategorizedNames));  // i18n: ignore
-        shell.Taxonomies.Add(TagTaxonomy, t => t.Label(I18n.Mark("标签")).Public("tag").For(PostType));
+        shell.Taxonomies.Add(TagTaxonomy, t => t.Label(I18n.Mark("QueryPanel.Tag")).Public("tag").For(PostType));
+        shell.Taxonomies.Add(PostFormats.Taxonomy, t => t.Label(I18n.Mark("PostsPlugin.PostFormats")).Public("type").HideFromAdmin().For(PostType));
 
         // 样板：正文就是区块树，只用区块编辑器；不上前台。同步状态照 WordPress 的 wp_pattern_sync_status，缺省同步；
         // 投稿者不能建（同步样板一改处处变），作者能建自己的
+        shell.ContentTypes.Add(NavigationContent.Type, t => t
+            .Label(I18n.Mark("CommandPalette.Navigation"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
+        shell.Hooks.Filter(AuthHooks.RequiredCapabilities, static (required, args) =>
+        {
+            if (args.ContentType is NavigationOverlayTemplate.Type or TemplatePartContent.Type)
+                return [Capabilities.SiteThemes];
+            if (args.ContentType != NavigationContent.Type)
+                return required;
+            if (args.Operation == ContentOperation.Read && args.Content is { } menu &&
+                (menu.IsPublished || (menu.AuthorId is { } author && author == args.User.GetUserId())))
+            {
+                return [];
+            }
+            return [Capabilities.SiteThemes];
+        }, id: "navigation-overlay-theme-access");
+        shell.Hooks.On(ContentHooks.Saving.For(NavigationOverlayTemplate.Type), static (saving, context) =>
+        {
+            var draft = saving.Draft;
+            if (!draft.Fields.TryGetValue(NavigationOverlayTemplate.ThemeField, out var theme) || theme.ValueKind != JsonValueKind.String ||
+                !draft.Fields.TryGetValue(NavigationOverlayTemplate.SlugField, out var slug) || slug.ValueKind != JsonValueKind.String ||
+                NavigationOverlayTemplate.ResolveSlug(slug.GetString(), theme.GetString()) is not { } name || name != slug.GetString() ||
+                draft.Slug != NavigationOverlayTemplate.StorageSlug(theme.GetString()!, name))
+            {
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                saving.Veto(translator["Navigation.InvalidTemplateIdentity"].Value);
+            }
+            return ValueTask.CompletedTask;
+        }, id: "navigation-overlay-identity");
+        shell.ContentTypes.Add(NavigationOverlayTemplate.Type, t => t
+            .Label(I18n.Mark("Navigation.OverlayTemplateTitle"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions)
+            .Fields(fields =>
+            {
+                foreach (var name in new[] { NavigationOverlayTemplate.ThemeField, NavigationOverlayTemplate.SlugField })
+                    fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text, Required = true, Indexed = true });
+            })
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
+        shell.Hooks.On(ContentHooks.Saving.For(TemplatePartContent.Type), static (saving, context) =>
+        {
+            var draft = saving.Draft;
+            if (!TemplatePartContent.HasValidIdentity(draft) || saving.Before is { } before && before.Slug != draft.Slug)
+            {
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                saving.Veto(translator["Navigation.InvalidTemplateIdentity"].Value);
+            }
+            return ValueTask.CompletedTask;
+        }, id: "template-part-identity");
+        shell.ContentTypes.Add(TemplatePartContent.Type, t => t
+            .Label(I18n.Mark("Navigation.TemplatePart"))
+            .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)
+            .Fields(fields =>
+            {
+                foreach (var name in new[] { TemplatePartContent.ThemeField, TemplatePartContent.SlugField, TemplatePartContent.AreaField })
+                    fields.Add(new FieldDefinition { Name = name, Label = name, Type = FieldTypes.Text, Required = true, Indexed = true });
+            })
+            .Internal().Capabilities(authors: [], contributors: []).Admin(show: false).BlockEditorOnly());
         shell.ContentTypes.Add(PatternContent.Type, t => t
-            .Label(I18n.Mark("样板"))
+            .Label(I18n.Mark("PostsPlugin.Pattern"))
             .Supports(ContentFeature.Title | ContentFeature.Body | ContentFeature.Revisions | ContentFeature.Author)
             .Internal()
             .Fields(f => f.Add(new FieldDefinition
             {
                 Name = PatternContent.SyncStatusField,
-                Label = I18n.Mark("同步"),
+                Label = I18n.Mark("PostsPlugin.Synced"),
                 Type = FieldTypes.Select,
                 Required = true,
                 Indexed = true,
-                Description = I18n.Mark("同步样板改一处，所有用到它的地方一起变；不同步的样板插进去是一份副本。"),
+                Description = I18n.Mark("PostsPlugin.EditASyncedPatternOnceAndEveryPlaceThatUses"),
                 Settings = JsonSerializer.SerializeToElement(
                     new SelectSettings
                     {
                         Options = [PatternContent.Synced, PatternContent.Unsynced],
-                        Labels = new Dictionary<string, string>(StringComparer.Ordinal) { [PatternContent.Synced] = I18n.Mark("同步"), [PatternContent.Unsynced] = I18n.Mark("不同步") },
+                        Labels = new Dictionary<string, string>(StringComparer.Ordinal) { [PatternContent.Synced] = I18n.Mark("PostsPlugin.Synced"), [PatternContent.Unsynced] = I18n.Mark("PostsPlugin.NotSynced") },
                     },
                     FieldJsonContext.Default.SelectSettings),
                 Default = JsonSerializer.SerializeToElement(PatternContent.Synced, FieldJsonContext.Default.String),
             }))
             .Capabilities(contributors: [])
-            .Admin(icon: "layout", order: 30, newLabel: I18n.Mark("新建样板"))
+            .Admin(icon: "layout", order: 30, newLabel: I18n.Mark("PostsPlugin.AddNewPattern"))
             .AdminParent(AdminMenuIds.Appearance)
             .BlockEditorOnly());
-        shell.Taxonomies.Add(PatternContent.CategoryTaxonomy, t => t.Label(I18n.Mark("样板分类")).ItemLabel(I18n.Mark("分类")).Internal().For(PatternContent.Type));
+        shell.Taxonomies.Add(PatternContent.CategoryTaxonomy, t => t.Label(I18n.Mark("PostsPlugin.PatternCategories")).ItemLabel(I18n.Mark("CreatePatternDialog.Category")).Internal().For(PatternContent.Type));
 
         // 列表照 WordPress 的样板页：多一列同步状态，可按同步 / 不同步筛
         shell.Admin.Lists.For(PatternContent.Type, list => list
-            .Computed(PatternContent.SyncStatusField, I18n.Mark("同步状态"), static cell =>
+            .Computed(PatternContent.SyncStatusField, I18n.Mark("PostsPlugin.SyncStatus"), static cell =>
             {
-                var translator = cell.Services.GetRequiredService<ITranslator>();
-                return ValueTask.FromResult<string?>(PatternContent.IsSynced(cell.Content) ? translator["同步"] : translator["不同步"]);
+                var translator = cell.Services.GetRequiredService<IStringLocalizer>();
+                return ValueTask.FromResult<string?>(PatternContent.IsSynced(cell.Content) ? translator["PostsPlugin.Synced"].Value : translator["PostsPlugin.NotSynced"].Value);
             }, order: 10)
-            .Filter(PatternContent.Synced, I18n.Mark("同步"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Synced))
-            .Filter(PatternContent.Unsynced, I18n.Mark("不同步"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Unsynced)));
+            .Filter(PatternContent.Synced, I18n.Mark("PostsPlugin.Synced"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Synced))
+            .Filter(PatternContent.Unsynced, I18n.Mark("PostsPlugin.NotSynced"), static (query, _) => query.WhereField(PatternContent.SyncStatusField, FieldOp.Equal, PatternContent.Unsynced)));
     }
 }

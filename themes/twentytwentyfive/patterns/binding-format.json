@@ -1,0 +1,41 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "a48ca81ac54ce74ff8478e6ed3b5b8b2",
+      "type": "core/paragraph",
+      "attrs": {
+        "text": "",
+        "fontSize": "small"
+      },
+      "children": [],
+      "bindings": {
+        "text": {
+          "source": "core/content",
+          "args": {
+            "key": "format"
+          }
+        }
+      }
+    }
+  ],
+  "slug": "twentytwentyfive/binding-format",
+  "title": "Post format name",
+  "description": "Prints the name of the post format with the help of the Block Bindings API.",
+  "categories": [
+    "twentytwentyfive_post-format"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/binding-format.php",
+    "categories": [
+      "twentytwentyfive_post-format"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

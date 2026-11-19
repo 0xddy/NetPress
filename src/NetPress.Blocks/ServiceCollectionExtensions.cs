@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Caching;
 using NetPress.Kernel.Shells;
 
 namespace NetPress.Blocks;
@@ -24,16 +25,42 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             shell.AddSingleton<IBlockSanitizer, BlockSanitizer>();
             shell.AddSingleton(EmbedResolver.DefaultProviders);
-            shell.AddSingleton<IEmbedResolver, EmbedResolver>();
+            shell.AddSingleton<EmbedResolver>();
+            shell.AddSingleton<WordPressTvEmbedResolver>();
+            shell.AddObjectCacheGroup<WordPressTvEmbedResolver.Video, WordPressTvEmbedResolver.VideoLoader>(WordPressTvEmbedResolver.VideoGroup);
+            shell.AddSingleton<ReverbNationEmbedResolver>();
+            shell.AddSingleton<VisualEmbedResolver>();
+            shell.AddSingleton<PublicationEmbedResolver>();
+            shell.AddSingleton<SocialEmbedResolver>();
+            shell.AddSingleton<DiscoveredEmbedResolver>();
+            shell.AddSingleton<IEmbedPlaybackReader, EmbedPlaybackReader>();
+            shell.AddScoped<IEmbedResolver, LocalEmbedResolver>();
+            shell.AddScoped<EmbedAssets>();
+            shell.AddScoped<FiniteAssets>();
+            shell.AddScoped<FileAssets>();
+            shell.AddScoped<IShortcodeRuntime, Shortcodes.ShortcodeRuntime>();
+            shell.AddScoped<Shortcodes.LegacyMedia>();
+            shell.AddSingleton<RssFeedReader>();
             shell.AddScoped<IBlockPatterns, Patterns.BlockPatternCatalog>();
+            shell.AddScoped<ImageLightboxAssets>();
+            shell.AddScoped<NavigationAssets>();
+            shell.AddScoped<QueryNavigationAssets>();
+            shell.AddScoped<CategoriesAssets>();
+            shell.AddScoped<SearchAssets>();
+            shell.AddScoped<FitTextAssets>();
+            shell.AddScoped<AudioPlaylistAssets>();
         }));
         services.AddSingleton<IShellRegistryContributor, BlockStyleRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, BlockRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, Shortcodes.ShortcodeRegistryContributor>();
+        services.AddSingleton<IShellRegistryContributor, Icons.IconRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Patterns.BlockPatternRegistryContributor>();
         services.AddSingleton<IShellRegistryContributor, Bindings.BlockBindingRegistryContributor>();
 
         // 管线第七步「资源」：插件登记完区块之后、冻结之前，把定义里的前台样式表与交互模块登记成资源句柄
         services.AddSingleton<IShellThemeContributor, BlockAssetContributor>();
+        services.AddSingleton<IShellThemeContributor, Bindings.BlockBindingCacheContributor>();
+        services.AddSingleton<IShellThemeContributor, PostTermsVariations>();
         return services;
     }
 }

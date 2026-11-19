@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.Forms</RootNamespace>
+    <Description>NetPress 表单示例：联系表单、文档存储与邮件通知。</Description>
+  </PropertyGroup>
+
+</Project>

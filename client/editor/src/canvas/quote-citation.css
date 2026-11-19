@@ -1,0 +1,53 @@
+:where(.npe-doc .np-block-quote) {
+  --np-child-block-gap: 20px;
+  --npa-wp-quote-font-size: var(--np-font-size-large, 1.33rem);
+  --npa-wp-quote-citation-size: 14px;
+  background-size: cover;
+  border: 0 solid currentColor;
+  border-left-width: 2px;
+  padding: 20px 30px;
+  font-size: var(--npa-wp-quote-font-size);
+  font-weight: 300;
+}
+
+.npe-doc .np-block-quote.is-style-plain {
+  border: 0 none transparent;
+  padding: 0;
+}
+
+:where(.npe-doc .np-block-quote > div:not([data-quote-citation])) > :first-child {
+  margin-block: 0;
+}
+
+:where(.npe-doc .np-block-quote > div:not([data-quote-citation])) > :not(:first-child) {
+  margin-block: var(--np-child-block-gap) 0;
+}
+
+.npe-doc [data-quote-citation] > cite[contenteditable] {
+  display: block;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.npe-doc .np-block-quote > [data-quote-citation] > cite[contenteditable] {
+  min-height: 1.4em;
+  margin-block: var(--np-child-block-gap) 0;
+  font-size: var(--npa-wp-quote-citation-size);
+  font-style: normal;
+  line-height: 1.4;
+}
+
+/* 隐藏出处时连同编辑容器一起收起，避免普通引文留下区块间距。 */
+.npe-doc [data-quote-citation]:has(> cite[hidden]),
+.npe-doc [data-quote-citation] > cite[contenteditable][hidden] {
+  display: none;
+}
+
+.npe-doc [data-quote-citation] > cite[contenteditable]:empty::before,
+.npe-doc
+  [data-quote-citation]
+  > cite[contenteditable]:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}

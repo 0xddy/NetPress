@@ -1,0 +1,109 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "280a984160f039113815a676d6686646",
+      "name": "Vertical site header",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "40",
+        "paddingBottom": "40",
+        "align": "wide",
+        "position": "sticky",
+        "layout": {
+          "type": "default"
+        },
+        "metadata": {
+          "patternName": "twentytwentyfive/vertical-header",
+          "description": "Vertical site header with site title and navigation.",
+          "categories": [
+            "header"
+          ]
+        }
+      },
+      "children": [
+        {
+          "id": "afe6b684c66378fdf0601b76b5c824ba",
+          "type": "core/group",
+          "attrs": {
+            "minHeight": "100vh",
+            "align": "wide",
+            "layout": {
+              "type": "constrained",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "f0f2410fe56443dc2e338f4b5cbacfae",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "center",
+                  "verticalAlignment": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "94fbbf202e3a33c9724dc2c92ba0773c",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "customMarginTop": "0",
+                    "blockGap": "20",
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "overlayMenu": "always",
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "right",
+                      "orientation": "horizontal",
+                      "flexWrap": "wrap"
+                    },
+                    "style": {
+                      "layout": {
+                        "selfStretch": "fit",
+                        "flexSize": null
+                      }
+                    },
+                    "flexItem": {
+                      "selfStretch": "fit",
+                      "flexSize": null
+                    }
+                  },
+                  "children": []
+                },
+                {
+                  "id": "4d04a1fbef15f8ecdc4be65d75b1d7ec",
+                  "type": "core/site-title",
+                  "attrs": {
+                    "fontSize": "large",
+                    "writingMode": "vertical-rl",
+                    "level": 0
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/parts/vertical-header",
+  "title": "vertical-header",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "parts/vertical-header.html",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

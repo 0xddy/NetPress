@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../../src/NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
@@ -14,6 +15,7 @@
     <ProjectReference Include="../../src/NetPress.UI/NetPress.UI.csproj" />
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />

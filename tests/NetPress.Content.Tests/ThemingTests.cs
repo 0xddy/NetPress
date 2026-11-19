@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using Fluid;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using NetPress.Blocks;
 using NetPress.Data;
 using NetPress.Modules.Posts;
@@ -21,7 +24,344 @@ public sealed class ThemingTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void 主题目录层叠文件提供者模板候选与令牌编译()
+    public async Task 导航覆盖层主题文件按子父继承且隔离越界路径与危险正文()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "netpress-tests", $"overlay-themes-{Guid.NewGuid():N}");
+        var parent = Path.Combine(root, "parent");
+        var child = Path.Combine(root, "child");
+        Directory.CreateDirectory(Path.Combine(parent, "parts"));
+        Directory.CreateDirectory(Path.Combine(child, "parts"));
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(parent, "theme.json"), """
+                {"id":"parent","name":"Parent","version":"1.0.0","templateParts":[
+                  {"name":"main","title":"父级主菜单","area":"navigation-overlay"},
+                  {"name":"inherited","title":"继承菜单","area":"navigation-overlay"},
+                  {"name":"header","title":"父级覆盖层","area":"navigation-overlay"}]}
+                """, Ct);
+            await File.WriteAllTextAsync(Path.Combine(child, "theme.json"), """
+                {"id":"child","name":"Child","version":"1.0.0","parent":"parent","templateParts":[
+                  {"name":"main","title":"子级主菜单","area":"navigation-overlay"},
+                  {"name":"header","title":"页头","area":"header"},
+                  {"name":"missing","title":"没有文件","area":"navigation-overlay"},
+                  {"name":"../escape","title":"非法路径","area":"navigation-overlay"},
+                  {"name":"linked","title":"链接文件","area":"navigation-overlay"}]}
+                """, Ct);
+            foreach (var slug in new[] { "main", "inherited", "header" })
+            {
+                await File.WriteAllTextAsync(Path.Combine(parent, "parts", slug + ".html"), "<!-- wp:paragraph --><p>父级正文</p><!-- /wp:paragraph -->", Ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "main.html"), """
+                <!-- wp:group --><div class="wp-block-group">
+                <!-- wp:paragraph --><p>子级正文<strong>加粗</strong><script>alert(1)</script></p><!-- /wp:paragraph -->
+                <!-- wp:navigation-overlay-close {"displayMode":"text","text":"关闭"} /-->
+                </div><!-- /wp:group -->
+                """, Ct);
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "unlisted.html"), "<!-- wp:paragraph --><p>原生别名正文</p><!-- /wp:paragraph -->", Ct);
+            await using var factory = new SiteFactory();
+            await using var site = await factory.CreateAsync([typeof(PostsPlugin)], null, "child", root, Ct);
+            await using var scope = site.CreateScope();
+            var files = scope.ServiceProvider.GetRequiredService<INavigationOverlayFiles>();
+
+            var declared = await files.ListAsync("child", Ct);
+            Assert.Equal(["inherited", "main"], declared.Keys);
+            Assert.Equal("子级主菜单", declared["main"]);
+            Assert.Equal("继承菜单", declared["inherited"]);
+            var main = Assert.Single((await files.ReadAsync("child", "main", Ct))!.Blocks);
+            Assert.Equal("core/group", main.Type);
+            Assert.Equal("core/navigation-overlay-close", main.Children[1].Type);
+            Assert.Equal("关闭", main.Children[1].GetString("text"));
+            Assert.Contains("子级正文", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("<strong>加粗</strong>", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.DoesNotContain("<script", main.Children[0].GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("父级正文", Assert.Single((await files.ReadAsync("child", "inherited", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            Assert.Contains("原生别名正文", Assert.Single((await files.ReadAsync("child", "unlisted", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            foreach (var slug in new[] { "../theme", "..", "parts/main", "parts\\main", "/main", "C:main", "%2e%2e%2fmain", "other//main", "main.html/.." })
+            {
+                Assert.Null(await files.ReadAsync("child", slug, Ct));
+            }
+            Assert.Null(await files.ReadAsync("missing-theme", "main", Ct));
+            Assert.Null(await files.ReadAsync("child", "missing", Ct));
+
+            // 不缓存不存在或旧正文，编辑后下一次读取立即得到新文件。
+            await File.WriteAllTextAsync(Path.Combine(child, "parts", "unlisted.html"), "<!-- wp:paragraph --><p>已更新</p><!-- /wp:paragraph -->", Ct);
+            Assert.Contains("已更新", Assert.Single((await files.ReadAsync("child", "unlisted", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+
+            // 主题文件初次保存时建立覆盖记录。持旧版本的客户端无法覆盖已经保存的修改。
+            var admin = (await TestUsers.CreateAsync(site, Ct)).Admin;
+            const string route = "/api/v1/admin/themes/child/navigation-overlays/main";
+            var fileResponse = await ApiClient.GetAsync(site, route, admin, cancellationToken: Ct);
+            Assert.Equal(200, fileResponse.StatusCode);
+            Assert.Equal(0, ApiClient.Json(fileResponse).GetProperty("version").GetInt32());
+            var edit = new { title = "新菜单", body = new BlockTree { Blocks = [main] }, version = 0 };
+            var saved = await ApiClient.SendAsync(site, "PUT", route, edit, admin, cancellationToken: Ct);
+            Assert.Equal(200, saved.StatusCode);
+            Assert.True(ApiClient.Json(saved).GetProperty("version").GetInt32() > 0);
+            Assert.Equal(409, (await ApiClient.SendAsync(site, "PUT", route, edit, admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(404, (await ApiClient.GetAsync(site, "/api/v1/admin/themes/parent/navigation-overlays/main", admin, cancellationToken: Ct)).StatusCode);
+            var index = await ApiClient.GetAsync(site, "/api/v1/admin/themes/active/navigation-overlays", admin, cancellationToken: Ct);
+            Assert.Equal(200, index.StatusCode);
+            var catalog = ApiClient.Json(index).GetProperty("items").EnumerateArray().ToDictionary(
+                static entry => entry.GetProperty("slug").GetString()!, static entry => entry.GetProperty("title").GetString());
+            Assert.Equal("新菜单", catalog["main"]);
+            Assert.Equal("继承菜单", catalog["inherited"]);
+            var duplicate = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/child/navigation-overlays/inherited/duplicate",
+                new { version = 0, title = "继承菜单副本" }, admin, cancellationToken: Ct);
+            Assert.Equal(201, duplicate.StatusCode);
+            var copy = ApiClient.Json(duplicate);
+            var copyRoute = "/api/v1/admin/themes/child/navigation-overlays/" + copy.GetProperty("slug").GetString();
+            var copyVersion = copy.GetProperty("version").GetInt32();
+            var renamed = await ApiClient.SendAsync(site, "PUT", copyRoute, new { version = copyVersion, title = "新标题", body = edit.body }, admin, cancellationToken: Ct);
+            Assert.Equal(200, renamed.StatusCode);
+            Assert.Equal(409, (await ApiClient.SendAsync(site, "DELETE", copyRoute + "?version=" + copyVersion, user: admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(204, (await ApiClient.SendAsync(site, "DELETE", copyRoute + "?version=" + ApiClient.Json(renamed).GetProperty("version").GetInt32(), user: admin, cancellationToken: Ct)).StatusCode);
+            Assert.Equal(404, (await ApiClient.GetAsync(site, copyRoute, admin, cancellationToken: Ct)).StatusCode);
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var stored = await contents.FindAsync(NavigationOverlayTemplate.Type, NavigationOverlayTemplate.StorageSlug("child", "main"), Ct);
+            Assert.NotNull(stored);
+            var privateBody = new BlockTree { Blocks = [new Block { Type = "core/paragraph", Attrs = JsonSerializer.SerializeToElement(new { text = "未发布的正文" }) }] };
+            Assert.False((await contents.SaveAsync(stored.ToDraft() with { Status = ContentStatus.Draft, Body = privateBody }, Ct)).Vetoed);
+            var fallback = await scope.ServiceProvider.GetRequiredService<IBlockRenderer>().RenderBlockAsync(new Block
+            {
+                Type = "core/navigation",
+                Attrs = JsonSerializer.SerializeToElement(new { overlay = "main", overlayMenu = "always" }),
+            }, cancellationToken: Ct);
+            Assert.Contains("子级正文", fallback.Html.Value, StringComparison.Ordinal);
+            Assert.DoesNotContain("未发布的正文", fallback.Html.Value, StringComparison.Ordinal);
+
+            // 新建覆盖层使用当前站注册的设计副本，不复制或改写既有手工模板与共享菜单。
+            var renderer = scope.ServiceProvider.GetRequiredService<IBlockRenderer>();
+            var menuResult = await contents.SaveAsync(new ContentDraft(NavigationContent.Type)
+            {
+                Title = "保留的原菜单",
+                Slug = "overlay-source-menu",
+                Status = ContentStatus.Published,
+                Body = new BlockTree { Blocks = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "原菜单链接", url = "/original-menu" }) }] },
+            }, Ct);
+            Assert.False(menuResult.Vetoed);
+            var originalMenu = menuResult.Content!;
+            var originalMenuJson = originalMenu.Body.ToJson();
+            var originalTemplate = (await contents.GetAsync(stored.Id, Ct))!;
+            var originalTemplateJson = originalTemplate.Body.ToJson();
+            var originalTemplateVersion = originalTemplate.Version;
+            var pattern = Assert.Single(await scope.ServiceProvider.GetRequiredService<IBlockPatterns>().ListAsync(cancellationToken: Ct),
+                static item => item.Name == "core/navigation-overlay");
+            var patternJson = pattern.Content.ToJson();
+            var created = await ApiClient.SendAsync(site, "POST", "/api/v1/admin/themes/child/navigation-overlays", user: admin, cancellationToken: Ct);
+            Assert.Equal(201, created.StatusCode);
+            var createdRecord = ApiClient.Json(created);
+            var createdSlug = createdRecord.GetProperty("slug").GetString()!;
+            var createdRoute = "/api/v1/admin/themes/child/navigation-overlays/" + createdSlug;
+            var createdBody = BlockTree.Parse(createdRecord.GetProperty("body").GetRawText());
+            var designCopy = BlockTree.Parse(createdBody.ToJson());
+            foreach (var block in designCopy.Flatten())
+                block.Id = null;
+            Assert.Equal(patternJson, designCopy.ToJson());
+            Assert.DoesNotContain("原菜单链接", createdBody.ToJson(), StringComparison.Ordinal);
+            var designedGroup = Assert.Single(createdBody.Blocks);
+            Assert.Equal("core/group", designedGroup.Type);
+            Assert.Equal("core/group", designedGroup.Children[0].Type);
+            Assert.Equal("right", designedGroup.Children[0].Attrs!.Value.GetProperty("layout").GetProperty("justifyContent").GetString());
+            Assert.Equal("core/navigation-overlay-close", Assert.Single(designedGroup.Children[0].Children).Type);
+            var designedNavigation = designedGroup.Children[1];
+            Assert.Equal("core/navigation", designedNavigation.Type);
+            Assert.Equal("vertical", designedNavigation.Attrs!.Value.GetProperty("layout").GetProperty("orientation").GetString());
+            Assert.Empty(designedNavigation.Children);
+            var savedDesign = await ApiClient.SendAsync(site, "PUT", createdRoute,
+                new { title = "新设计副本", body = createdBody, version = createdRecord.GetProperty("version").GetInt32() }, admin, cancellationToken: Ct);
+            Assert.Equal(200, savedDesign.StatusCode);
+            var reopenedDesign = await ApiClient.GetAsync(site, createdRoute, admin, cancellationToken: Ct);
+            Assert.Equal(200, reopenedDesign.StatusCode);
+            Assert.Equal(createdBody.ToJson(), BlockTree.Parse(ApiClient.Json(reopenedDesign).GetProperty("body").GetRawText()).ToJson());
+            Assert.Equal(patternJson, pattern.Content.ToJson());
+            var menuAfter = (await contents.GetAsync(originalMenu.Id, Ct))!;
+            Assert.Equal(originalMenu.Version, menuAfter.Version);
+            Assert.Equal(originalMenuJson, menuAfter.Body.ToJson());
+            var templateAfter = (await contents.GetAsync(stored.Id, Ct))!;
+            Assert.Equal(originalTemplateVersion, templateAfter.Version);
+            Assert.Equal(originalTemplateJson, templateAfter.Body.ToJson());
+
+            // 导航与列表使用同一布局，覆盖层的打开/关闭按钮与内层纵向菜单共同形成可运行初始结构。
+            static Block Navigation(object attrs) => new()
+            {
+                Type = "core/navigation",
+                Attrs = JsonSerializer.SerializeToElement(attrs),
+                Children = [new Block { Type = "core/navigation-submenu", Attrs = JsonSerializer.SerializeToElement(new { label = "栏目", url = "/section" }),
+                    Children = [new Block { Type = "core/navigation-link", Attrs = JsonSerializer.SerializeToElement(new { label = "子项", url = "/child" }) }] }],
+            };
+            var navigation = Navigation(new { overlay = createdSlug, overlayMenu = "always", layout = new { type = "flex", orientation = "vertical", justifyContent = "center" }, showSubmenuIcon = false, submenuVisibility = "hover", openSubmenusOnClick = true });
+            var rendered = await renderer.RenderBlockAsync(navigation, cancellationToken: Ct);
+            using var renderedDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(rendered.Html.Value);
+            var outerNavigation = renderedDocument.QuerySelector("nav.np-navigation")!;
+            Assert.Equal("always", outerNavigation.GetAttribute("data-np-overlay"));
+            Assert.DoesNotContain("is-layout-flex", outerNavigation.ClassList);
+            var list = Assert.Single(outerNavigation.Children, static element => element.LocalName == "ul");
+            Assert.Contains("is-layout-flex", list.ClassList);
+            Assert.Contains("is-vertical", list.ClassList);
+            var layoutClass = Assert.Single(list.ClassList, static name => name.StartsWith("np-layout-", StringComparison.Ordinal));
+            Assert.Contains(layoutClass, outerNavigation.ClassList);
+            Assert.Contains(rendered.Styles, css => css.Contains("." + layoutClass, StringComparison.Ordinal) && css.Contains("flex-direction:column", StringComparison.Ordinal));
+            var trigger = Assert.Single(outerNavigation.Children, static element => element.ClassList.Contains("np-navigation__open"));
+            Assert.Equal("dialog", trigger.GetAttribute("aria-haspopup"));
+            Assert.True(trigger.HasAttribute("hidden"));
+            var handleRects = trigger.QuerySelectorAll("svg rect");
+            Assert.Equal(2, handleRects.Length);
+            Assert.Equal(["7.5", "15"], handleRects.Select(static rectangle => rectangle.GetAttribute("y")));
+            Assert.All(handleRects, static rectangle =>
+            {
+                Assert.Equal("4", rectangle.GetAttribute("x"));
+                Assert.Equal("16", rectangle.GetAttribute("width"));
+                Assert.Equal("1.5", rectangle.GetAttribute("height"));
+            });
+            var dialog = Assert.Single(outerNavigation.Children, static element => element.LocalName == "dialog");
+            Assert.Equal("true", dialog.GetAttribute("aria-modal"));
+            Assert.False(dialog.HasAttribute("open"));
+            Assert.Single(dialog.QuerySelectorAll("button.np-navigation__custom-close"));
+            Assert.Empty(dialog.QuerySelectorAll("button.np-navigation__close, button.np-navigation__open"));
+            Assert.NotNull(dialog.QuerySelector("nav[data-np-overlay='never'] > ul.is-vertical"));
+            var submenuToggle = list.QuerySelector("button.np-navigation__toggle")!;
+            Assert.Equal("click", submenuToggle.GetAttribute("data-trigger"));
+            Assert.Equal("none", submenuToggle.GetAttribute("data-indicator"));
+            var menuIcon = await renderer.RenderBlockAsync(Navigation(new
+            {
+                overlayMenu = "mobile",
+                icon = "menu",
+                hasIcon = true,
+                customBlockGap = "24px",
+                layout = new { type = "flex", orientation = "vertical", justifyContent = "right", flexWrap = "wrap" },
+                viewportStyles = new Dictionary<string, object>
+                {
+                    ["@mobile"] = new
+                    {
+                        spacing = new { blockGap = "0px" },
+                        layout = new { orientation = "horizontal", flexWrap = "nowrap", justifyContent = "left" },
+                    },
+                },
+            }), cancellationToken: Ct);
+            using var iconDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(menuIcon.Html.Value);
+            var mobileNavigation = iconDocument.QuerySelector("nav")!;
+            Assert.Equal("mobile", mobileNavigation.GetAttribute("data-np-overlay"));
+            Assert.NotNull(iconDocument.QuerySelector("nav > ul.np-navigation__list.is-layout-flex"));
+            Assert.Equal("M5 5v1.5h14V5H5zm0 7.8h14v-1.5H5v1.5zM5 19h14v-1.5H5V19z", iconDocument.QuerySelector(".np-navigation__open svg path")!.GetAttribute("d"));
+            var viewportClass = Assert.Single(mobileNavigation.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+            Assert.Contains("@media (width <= 480px){" +
+                $".{viewportClass}>.np-navigation__list{{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:0px!important}}" +
+                $".{viewportClass}{{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important}}" +
+                $".{viewportClass}>.np-navigation__dialog>.np-navigation__list{{flex-wrap:nowrap!important;gap:0px!important;--np-navigation-overlay-align:flex-start!important}}" +
+                "}", menuIcon.Styles);
+            Assert.Contains(".np-navigation>.np-navigation__list.is-layout-flex{flex-grow:1}", BlockBaseCss.Css, StringComparison.Ordinal);
+            Assert.Contains(".np-navigation__dialog>.np-navigation__list{display:flex;flex-direction:column;justify-content:flex-start;",
+                BlockBaseCss.Css, StringComparison.Ordinal);
+            foreach (var (justification, crossAxis, mainAxis) in new[]
+            {
+                ("right", "flex-end", "flex-end"),
+                ("center", "center", "center"),
+                ("space-between", "flex-start", "space-between"),
+            })
+            {
+                var tablet = await renderer.RenderBlockAsync(Navigation(new
+                {
+                    overlayMenu = "mobile",
+                    layout = new { type = "flex", orientation = "horizontal", justifyContent = justification },
+                    viewportStyles = new Dictionary<string, object> { ["@tablet"] = new { layout = new { orientation = "vertical", flexWrap = "nowrap" } } },
+                }), cancellationToken: Ct);
+                using var tabletDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(tablet.Html.Value);
+                var tabletNavigation = tabletDocument.QuerySelector("nav")!;
+                var tabletClass = Assert.Single(tabletNavigation.ClassList, static name => name.StartsWith("np-custom-css-", StringComparison.Ordinal));
+                var layoutDeclarations = $"flex-direction:column!important;flex-wrap:nowrap!important;align-items:{crossAxis}!important;justify-content:{mainAxis}!important";
+                Assert.Contains("@media (480px < width <= 782px){" +
+                    $".{tabletClass}>.np-navigation__list{{{layoutDeclarations}}}" +
+                    $".{tabletClass}{{{layoutDeclarations}}}" +
+                    $".{tabletClass}>.np-navigation__dialog>.np-navigation__list{{flex-wrap:nowrap!important}}" +
+                    "}", tablet.Styles);
+            }
+            var textTrigger = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "always", hasIcon = false }), cancellationToken: Ct);
+            using var textDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(textTrigger.Html.Value);
+            var textButton = textDocument.QuerySelector(".np-navigation__open")!;
+            Assert.Null(textButton.QuerySelector("svg"));
+            Assert.Equal(scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer>()["Navigation.Menu"].Value, textButton.TextContent);
+            Assert.NotEqual("Navigation.Menu", textButton.TextContent);
+            var never = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "never", submenuVisibility = "always" }), cancellationToken: Ct);
+            using var neverDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(never.Html.Value);
+            Assert.Null(neverDocument.QuerySelector(".np-navigation__open, dialog, .np-navigation__toggle"));
+            var legacyHover = await renderer.RenderBlockAsync(Navigation(new { overlayMenu = "never", submenuVisibility = "click", openSubmenusOnClick = false }), cancellationToken: Ct);
+            using var hoverDocument = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(legacyHover.Html.Value);
+            Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-trigger"));
+            Assert.Null(hoverDocument.QuerySelector(".np-navigation__toggle")!.GetAttribute("data-indicator"));
+
+            // 在部件工作台清除覆盖后，原 slug 重新读取继承的主题文件，已删除的内容修订随记录清理。
+            const string parts = "/api/v1/admin/template-workbench/parts/";
+            const string inherited = parts + "inherited";
+            var csrf = await ApiClient.GetAsync(site, "/api/v1/account/csrf", admin, cancellationToken: Ct);
+            Assert.Equal(200, csrf.StatusCode);
+            var csrfHeaders = ApiClient.Headers(("Accept", "application/json"), ("Cookie", ApiClient.Cookie(csrf, "np_csrf")),
+                ("X-CSRF-Token", ApiClient.Json(csrf).GetProperty("token").GetString()!));
+            var firstEdit = await ApiClient.SendAsync(site, "PUT", inherited, new { body = BlockTree.FromText("覆盖层初次保存") }, admin, csrfHeaders, Ct);
+            Assert.Equal(200, firstEdit.StatusCode);
+            var secondEdit = await ApiClient.SendAsync(site, "PUT", inherited,
+                new { body = BlockTree.FromText("覆盖层再次保存"), entityVersion = ApiClient.Json(firstEdit).GetProperty("entityVersion") }, admin, csrfHeaders, Ct);
+            Assert.Equal(200, secondEdit.StatusCode);
+            var expected = ApiClient.Json(secondEdit).GetProperty("entityVersion");
+            var expectedId = expected.GetProperty("id");
+            var expectedVersion = expected.GetProperty("version");
+            Assert.True(await contents.CountRevisionsAsync(expectedId.GetInt64(), Ct) > 0);
+
+            var reset = await site.SendAsync(new TestRequest(parts + "action")
+            {
+                Method = "POST",
+                User = admin,
+                Headers = csrfHeaders,
+                ContentType = "application/x-www-form-urlencoded",
+                Body = $"operation=reset&slug=inherited&expectedId={expectedId.GetRawText()}&expectedVersion={expectedVersion.GetRawText()}",
+            }, Ct);
+            Assert.Equal(204, reset.StatusCode);
+            var resetPart = await ApiClient.GetAsync(site, inherited, admin, cancellationToken: Ct);
+            Assert.Equal(200, resetPart.StatusCode);
+            Assert.Contains("父级正文", ApiClient.Json(resetPart).GetProperty("body").GetRawText(), StringComparison.Ordinal);
+            Assert.Equal(JsonValueKind.Null, ApiClient.Json(resetPart).GetProperty("entityVersion").ValueKind);
+            Assert.Equal(0, await contents.CountRevisionsAsync(expectedId.GetInt64(), Ct));
+
+            // 没有 Transfer 时依然能通过 DI 验证并列出目录，正文不会绕过解析和清洗。
+            var services = new ServiceCollection();
+            services.AddSingleton(site.Shell.Services.GetRequiredService<ThemeDirectory>());
+            services.AddScoped<INavigationOverlayFiles, NavigationOverlayFiles>();
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+            await using var noTransfer = provider.CreateAsyncScope();
+            var optional = noTransfer.ServiceProvider.GetRequiredService<INavigationOverlayFiles>();
+            Assert.Equal(declared, await optional.ListAsync("child", Ct));
+            Assert.Null(await optional.ReadAsync("child", "main", Ct));
+
+            // 支持无特权符号链接的平台同时验证文件和 parts 目录都不会跳出主题。
+            var linked = Path.Combine(child, "parts", "linked.html");
+            try
+            {
+                File.CreateSymbolicLink(linked, Path.Combine(parent, "parts", "main.html"));
+            }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+            {
+                return; // Windows 未授予创建符号链接权限，保留上面完整站点场景的验证。
+            }
+            Assert.Null(await files.ReadAsync("child", "linked", Ct));
+            Assert.DoesNotContain("linked", (await files.ListAsync("child", Ct)).Keys);
+            File.Delete(linked);
+            Directory.CreateSymbolicLink(Path.Combine(child, "parts-link"), Path.Combine(parent, "parts"));
+            Directory.Move(Path.Combine(child, "parts"), Path.Combine(child, "parts-original"));
+            Directory.Move(Path.Combine(child, "parts-link"), Path.Combine(child, "parts"));
+            Assert.Null(await files.ReadAsync("child", "unlisted", Ct));
+            Assert.Contains("父级正文", Assert.Single((await files.ReadAsync("child", "main", Ct))!.Blocks).GetString("text"), StringComparison.Ordinal);
+            Directory.Delete(Path.Combine(child, "parts"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task 主题目录层叠文件提供者模板候选与令牌编译()
     {
         // —— 步骤：主题目录解析主题链 ——
         var directory = new ThemeDirectory(Options.Create(new ThemingOptions { Path = SiteFactory.ThemesPath }));
@@ -50,6 +390,63 @@ public sealed class ThemingTests
         Assert.Contains("templates/404.liquid", core.Paths);
         Assert.False(files.GetFileInfo("templates/nope.liquid").Exists);
 
+        // —— 步骤：失效前已捕获的旧文件允许返回，但迟到加载不能写回新缓存 ——
+        var changingFiles = new ControlledTemplateFiles("templates/changing.liquid");
+        changingFiles.Set("templates/changing.liquid", "旧模板");
+        var changingLayer = new LayeredFileProvider(cacheLookups: true, [changingFiles]);
+        var oldLookup = Task.Run(() => changingLayer.GetFileInfo("templates/changing.liquid"), Ct);
+        try
+        {
+            await changingFiles.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            changingFiles.Set("templates/changing.liquid", "新模板");
+            changingLayer.Invalidate();
+        }
+        finally
+        {
+            changingFiles.Release();
+        }
+
+        using (var oldReader = new StreamReader((await oldLookup.WaitAsync(TimeSpan.FromSeconds(10), Ct)).CreateReadStream()))
+        {
+            Assert.Equal("旧模板", await oldReader.ReadToEndAsync(Ct));
+        }
+        using (var newReader = new StreamReader(changingLayer.GetFileInfo("templates/changing.liquid").CreateReadStream()))
+        {
+            Assert.Equal("新模板", await newReader.ReadToEndAsync(Ct));
+        }
+
+        // —— 步骤：扁平提供者上的旧 JSON 缺失计算不能污染失效后的候选缓存 ——
+        var changingCandidates = new ControlledTemplateFiles("templates/changing.json");
+        changingCandidates.Set("templates/changing.liquid", "旧 Liquid");
+        var changingResolver = new TemplateResolver(changingCandidates);
+        var oldResolution = Task.Run(() => changingResolver.Resolve(["changing"]), Ct);
+        try
+        {
+            await changingCandidates.Entered.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            changingCandidates.Set("templates/changing.json", """{"v":1,"blocks":[]}""");
+            changingResolver.Invalidate();
+        }
+        finally
+        {
+            changingCandidates.Release();
+        }
+
+        Assert.Equal("templates/changing.liquid", await oldResolution.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal("templates/changing.json", changingResolver.Resolve(["changing"]));
+
+        // —— 步骤：候选具体度优先，随后按来源层、同层 JSON 优先 ——
+        var childTemplates = new ControlledTemplateFiles();
+        var parentTemplates = new ControlledTemplateFiles();
+        childTemplates.Set("templates/single.liquid", "子主题 Liquid");
+        parentTemplates.Set("templates/single.json", "父主题 JSON");
+        parentTemplates.Set("templates/single-post.json", "父主题具体候选");
+        var layeredResolver = new TemplateResolver(new LayeredFileProvider(cacheLookups: true, [childTemplates, parentTemplates]));
+        Assert.Equal("templates/single.liquid", layeredResolver.Resolve(["single"]));
+        Assert.Equal("templates/single-post.json", layeredResolver.Resolve(["single-post", "single"]));
+        childTemplates.Set("templates/single.json", "子主题 JSON");
+        layeredResolver.Invalidate();
+        Assert.Equal("templates/single.json", layeredResolver.Resolve(["single"]));
+
         // —— 步骤：模板候选按请求上下文生成 ——
         var context = new RequestContext();
         context.SetMain(new RouteValues { Kind = RouteKind.FrontPage, Path = "/", Types = ["post"] }, ContentPage.Empty);
@@ -66,7 +463,12 @@ public sealed class ThemingTests
 
         var content = new Content { Id = 1, Uid = Guid.Empty, Type = "post", Status = ContentStatus.Published, Slug = "hello", Title = "Hello", Locale = "zh-CN", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch, Version = 0, Template = "full-width" };
         context.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/hello", Types = ["post"], Slug = "hello" }, new ContentPage([content], 1, 1, 1));
-        Assert.Equal(["full-width", "single-post-hello", "single-post", "single", "index"], TemplateResolver.Candidates(context));
+        Assert.Equal(["full-width", "single-post-hello", "single-post", "single", "singular", "index"], TemplateResolver.Candidates(context));
+
+        var page = content with { Type = "page", Slug = "photo-blog", Template = null };
+        context.SetMain(new RouteValues { Kind = RouteKind.Singular, Path = "/photo-blog", Types = ["page"], Slug = page.Slug }, new ContentPage([page], 1, 1, 1));
+        Assert.Equal(["single-page-photo-blog", "page-photo-blog", "page-1", "single-page", "page", "single", "singular", "index"],
+            TemplateResolver.Candidates(context));
 
         // —— 步骤：令牌编译成 CSS 自定义属性，子主题覆盖父主题 ——
         using var parent = JsonDocument.Parse("""{ "color": { "palette": [ { "slug": "primary", "value": "#111" }, { "slug": "text", "value": "#222" } ] }, "layout": { "contentSize": "720px" }, "spacing": { "scale": [ "4px", "8px" ] } }""");
@@ -99,7 +501,7 @@ public sealed class ThemingTests
         // 主题的 assets/main.css 走资源注册表（句柄 = 主题 ID，每页排队）
         Assert.Contains("<link rel=\"stylesheet\" id=\"aurora-css\" href=\"/_themes/aurora/0.1.0/main.css\">", html, StringComparison.Ordinal);
         Assert.Contains("<body class=\"singular singular-post\">", html, StringComparison.Ordinal);
-        Assert.Contains("<article class=\"entry\">", html, StringComparison.Ordinal);
+        Assert.Contains("<article class=\"entry format-standard\">", html, StringComparison.Ordinal);
         Assert.Contains("<h1>Hello World ✦</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<p>你好，世界 &lt;b&gt;</p>", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"site-title\"><a href=\"/\">测试站</a></p>", html, StringComparison.Ordinal);
@@ -127,7 +529,7 @@ public sealed class ThemingTests
         var front = await site.SendAsync("/", Ct);
         Assert.Equal(200, front.StatusCode);
         Assert.Contains("<body class=\"home\">", front.Body, StringComparison.Ordinal);
-        Assert.Contains("<article class=\"card\">", front.Body, StringComparison.Ordinal);
+        Assert.Contains("<article class=\"card format-standard\">", front.Body, StringComparison.Ordinal);
         Assert.Contains("rel=\"next\" href=\"/page/2\"", front.Body, StringComparison.Ordinal);
         Assert.Contains("<title>测试站</title>", front.Body, StringComparison.Ordinal);
 
@@ -207,6 +609,57 @@ public sealed class ThemingTests
         await using var scope = site.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
         _ = await store.SaveAsync(new ContentDraft("post") { Title = "Hello World", Status = ContentStatus.Published, Body = BlockTree.FromText("你好，世界 <b>"), Excerpt = "第一篇" }, Ct);
+    }
+
+    /// <summary>内存模板提供者：首次指定路径查找捕获快照后等待显式释放。</summary>
+    private sealed class ControlledTemplateFiles(string? blockedPath = null) : IFileProvider
+    {
+        private readonly ConcurrentDictionary<string, IFileInfo> _files = new(StringComparer.Ordinal);
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _blocked;
+
+        public Task Entered => _entered.Task;
+
+        public void Set(string path, string content) => _files[path] = new MemoryTemplateFile(path, content);
+
+        public void Release() => _released.TrySetResult();
+
+        public IFileInfo GetFileInfo(string subpath)
+        {
+            var snapshot = _files.TryGetValue(subpath, out var file) ? file : new NotFoundFileInfo(subpath);
+            if (subpath == blockedPath && Interlocked.Exchange(ref _blocked, 1) == 0)
+            {
+                _entered.TrySetResult();
+                _released.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            }
+
+            return snapshot;
+        }
+
+        public IDirectoryContents GetDirectoryContents(string subpath) => NotFoundDirectoryContents.Singleton;
+
+        public IChangeToken Watch(string filter) => NullChangeToken.Singleton;
+    }
+
+    /// <summary>内容不可变的模板文件快照。</summary>
+    private sealed class MemoryTemplateFile(string path, string content) : IFileInfo
+    {
+        private readonly byte[] _bytes = Encoding.UTF8.GetBytes(content);
+
+        public bool Exists => true;
+
+        public long Length => _bytes.Length;
+
+        public string? PhysicalPath => null;
+
+        public string Name => Path.GetFileName(path);
+
+        public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch;
+
+        public bool IsDirectory => false;
+
+        public Stream CreateReadStream() => new MemoryStream(_bytes, writable: false);
     }
 
     private sealed class Leaky

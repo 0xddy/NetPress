@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 
 namespace NetPress.Admin.Services;
@@ -12,18 +13,18 @@ internal static class CoreRoleLabels
     /// <param name="translator">翻译器。</param>
     /// <param name="label">角色表里的显示名。</param>
     /// <returns>当前语言的角色名。</returns>
-    public static string Translate(ITranslator translator, string label)
+    public static string Translate(IStringLocalizer translator, string label)
     {
         ArgumentNullException.ThrowIfNull(translator);
         ArgumentNullException.ThrowIfNull(label);
         return label switch
         {
-            "管理员" => translator.TranslateContext("角色", "管理员"), // i18n: ignore（左边是种子值，右边已是翻译调用）
-            "编辑" => translator.TranslateContext("角色", "编辑"), // i18n: ignore
-            "作者" => translator.TranslateContext("角色", "作者"), // i18n: ignore
-            "投稿者" => translator.TranslateContext("角色", "投稿者"), // i18n: ignore
-            "订阅者" => translator.TranslateContext("角色", "订阅者"), // i18n: ignore
-            _ => translator[label],
+            "管理员" => translator.TranslateContext("角色", "CoreRoleLabels.Administrator"), // i18n: ignore（左边是种子值，右边已是翻译调用）
+            "编辑" => translator.TranslateContext("角色", "CoreRoleLabels.Editor"), // i18n: ignore
+            "作者" => translator.TranslateContext("角色", "CoreRoleLabels.Author"), // i18n: ignore
+            "投稿者" => translator.TranslateContext("角色", "CoreRoleLabels.Contributor"), // i18n: ignore
+            "订阅者" => translator.TranslateContext("角色", "CoreRoleLabels.Subscriber"), // i18n: ignore
+            _ => label,
         };
     }
 }

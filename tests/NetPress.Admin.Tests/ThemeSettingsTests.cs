@@ -9,12 +9,15 @@ namespace NetPress.Admin.Tests;
 
 /// <summary>
 /// 主题设置页（35 P17、P17b），一条场景：清单声明的选项按 group 折叠、走内容字段同一套编辑器并显示缺省值 → 选项填错逐字段报错 → 保存选项标出已自定义
-/// → 全局样式（设计令牌 + 自定义 CSS）→ 风格变体（含父主题的）→ 区域（纯文本填入 / 清空）→「重置为默认」清掉前面存的 → 侧栏链接都打得开 → 404 / 403；
+/// → 全局样式（设计令牌 + 自定义 CSS）→ 风格变体（含父主题的）→ 区域（纯文本填入 / 清空）→「外观 → 区域」列表与区域编辑页（42 第 4 周）
+/// →「重置为默认」清掉前面存的 → 侧栏链接都打得开 → 404 / 403；
 /// 每块各走一张命名表单。
 /// </summary>
 public sealed partial class ThemeSettingsTests
 {
     private const string Path = "/admin/themes/np-demo/settings";
+
+    private const string RegionsPath = "/admin/themes/np-demo/regions";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -210,6 +213,38 @@ public sealed partial class ThemeSettingsTests
         Assert.Equal(StatusCodes.Status200OK, badRegion.StatusCode);
         Assert.Contains("主题没有声明区域 nope。", badRegion.Body, StringComparison.Ordinal);
 
+        // —— 步骤：「外观 → 区域」（42 第 4 周）：列出主题链声明的区域与状态，每个区域用区块编辑器外壳编辑（页面数据带区域与缺省内容），行操作恢复缺省 ——
+        var refilled = await PostAsync(site, Path + "?tab=regions", "region", ("op", "save:sidebar"), ("text.sidebar", "关于我\n山海笔记记录我们走过的山。"));
+        Assert.Equal(StatusCodes.Status302Found, refilled.StatusCode);
+        var regionList = await site.GetAsync(RegionsPath, site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, regionList.StatusCode);
+        Assert.Contains("已自定义，2 个区块", regionList.Body, StringComparison.Ordinal);
+        Assert.Contains("主题缺省内容", regionList.Body, StringComparison.Ordinal);   // 父主题给「页脚区块」声明的缺省样板
+        Assert.Contains($"href=\"{RegionsPath}/sidebar\"", regionList.Body, StringComparison.Ordinal);
+
+        var sidebarEditor = await site.GetAsync(RegionsPath + "/sidebar", site.Admin, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, sidebarEditor.StatusCode);
+        Assert.Contains("data-np-module=\"@netpress/editor\"", sidebarEditor.Body, StringComparison.Ordinal);
+        var sidebarData = EditorData(sidebarEditor.Body);
+        Assert.Equal("region", sidebarData.GetProperty("type").GetProperty("name").GetString());
+        Assert.Equal("侧栏", sidebarData.GetProperty("region").GetProperty("label").GetString());
+        Assert.True(sidebarData.GetProperty("region").GetProperty("saved").GetBoolean());
+        Assert.Equal($"/admin/themes/{DemoThemes.Child}/regions/sidebar", sidebarData.GetProperty("region").GetProperty("apiPath").GetString());
+        var footerData = EditorData((await site.GetAsync(RegionsPath + "/footer-widgets", site.Admin, cancellationToken: Ct)).Body).GetProperty("region");
+        Assert.False(footerData.GetProperty("saved").GetBoolean());
+        Assert.Equal("core/paragraph", footerData.GetProperty("defaultBody").GetProperty("blocks")[0].GetProperty("type").GetString());
+        Assert.Equal(StatusCodes.Status404NotFound, (await site.GetAsync(RegionsPath + "/nope", site.Admin, cancellationToken: Ct)).StatusCode);
+
+        var restored = await PostAsync(site, RegionsPath, "clear", ("region", "sidebar"));
+        Assert.Equal(StatusCodes.Status302Found, restored.StatusCode);
+        Assert.Equal("区域已恢复。", Flash(restored).Text);
+        await using (var scope = site.Site.CreateScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<IRegionStore>().GetAsync(DemoThemes.Child, "sidebar", Ct));
+        }
+
+        Assert.DoesNotContain("已自定义", (await site.GetAsync(RegionsPath, site.Admin, cancellationToken: Ct)).Body, StringComparison.Ordinal);
+
         // —— 步骤：重置清空这个主题存的设置（前面几步存下的选项、样式与变体） ——
         // ?reset=1 弹危险确认；没勾「我知道这不可恢复」不动手
         var dialog = await site.GetAsync(Path + "?tab=options&reset=1", site.Admin, cancellationToken: Ct);
@@ -238,7 +273,7 @@ public sealed partial class ThemeSettingsTests
         // 「外观」下的主题设置 / 模板 / 区域都指向 current，要有启用的主题才打得开，所以放在这里测
         var dashboard = await site.GetAsync("/admin", site.Admin, cancellationToken: Ct);
         var links = NavLinkPattern().Matches(dashboard.Body).Select(static m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToList();
-        Assert.Contains("/admin/themes/current/settings?tab=regions", links);
+        Assert.Contains("/admin/themes/current/regions", links);
         Assert.Contains("/admin/plugins?filter=updates", links);
 
         foreach (var link in links)
@@ -277,8 +312,19 @@ public sealed partial class ThemeSettingsTests
         return (document.RootElement.GetProperty("tone").GetString()!, document.RootElement.GetProperty("text").GetString()!);
     }
 
+    /// <summary>区块编辑器外壳页的页面数据（script#np-editor-data 里的 JSON）。</summary>
+    private static JsonElement EditorData(string html)
+    {
+        var match = EditorDataPattern().Match(html);
+        Assert.True(match.Success, "页面上没有 np-editor-data");
+        return JsonDocument.Parse(match.Groups[1].Value).RootElement.Clone();
+    }
+
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex EditorDataPattern();
 
     [GeneratedRegex("data-np-nav=\"[^\"]+\">\\s*<a (?:class=\"np-menu__link\" )?href=\"([^\"]+)\"")]
     private static partial Regex NavLinkPattern();
@@ -297,6 +343,7 @@ public sealed partial class ThemeSettingsTests
                 {
                   "id": "np-base", "name": "基础", "version": "1.0.0",
                   "regions": { "footer-widgets": "页脚区块" },
+                  "regionDefaults": { "footer-widgets": "footer-default" },
                   "settings": {
                     "color": { "palette": [ { "slug": "primary", "name": "主色", "value": "#2f5fd0" } ] },
                     "typography": { "fontFamilies": [ { "slug": "body", "value": "system-ui" } ], "fontSizes": [ { "slug": "md", "value": "1rem" } ] },
@@ -306,6 +353,7 @@ public sealed partial class ThemeSettingsTests
                 }
                 """);
             Write(Parent, "styles/warm.json", """{ "title": "暖纸", "settings": { "color": { "palette": [ { "slug": "primary", "value": "#8a5a2b" } ] } } }""");
+            Write(Parent, "patterns/footer-default.json", """{ "v": 1, "blocks": [ { "type": "core/paragraph", "attrs": { "text": "主题自带的页脚" } } ] }""");
             Write(Parent, "layouts/base.liquid", "<!doctype html><html><head>{% head %}</head><body><main>{% renderbody %}</main>{% footer %}</body></html>");
             Write(Child, "theme.json", """
                 {

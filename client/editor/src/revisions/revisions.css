@@ -83,6 +83,7 @@
   border: 1px solid var(--npa-border-light);
   text-align: left;
   cursor: pointer;
+  touch-action: pan-y;
 }
 .npe-revs__handle {
   position: absolute;
@@ -371,13 +372,24 @@
 }
 
 @media screen and (max-width: 782px) {
+  .npe-revs__toggle .np-check > input {
+    width: 1.5625rem;
+    height: 1.5625rem;
+  }
   .npe-revs__buttons {
     overflow: hidden;
     margin-bottom: 15px;
   }
+  .npe-revs__buttons .np-btn,
+  .npe-revs__restore.np-btn {
+    min-height: var(--npa-h-md);
+  }
   .npe-revs__tooltip {
     bottom: 155px;
     z-index: calc(var(--npa-z-raise) + 1);
+  }
+  .npe-revs.is-comparing .npe-revs__tooltip {
+    bottom: 200px;
   }
   .npe-revs__diff-meta {
     overflow: hidden;
@@ -394,5 +406,29 @@
   .npe-revs__toggle {
     position: relative;
     padding: 1rem 0;
+  }
+  .npe-revs:not(.is-comparing) .npe-revs__diff-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--npa-sp-4);
+    width: fit-content;
+    max-width: 100%;
+  }
+  .npe-revs__diff-title .npe-revs__card {
+    display: flex;
+  }
+  .npe-revs__diff-title .npe-revs__avatar {
+    flex: none;
+  }
+  .npe-revs__diff-title .npe-revs__author-info {
+    overflow-wrap: anywhere;
+  }
+  .npe-revs__diff-title .npe-revs__restore {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .npe-revs.is-comparing .npe-revs__restore {
+    margin-top: var(--npa-sp-4);
   }
 }

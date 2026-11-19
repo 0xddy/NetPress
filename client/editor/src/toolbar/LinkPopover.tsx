@@ -3,6 +3,7 @@
  * 回车应用、Esc 取消；地址不合法就在输入下面挂一条错误，不关浮层。
  * 「新窗口打开」这一期只收集不保存——schema 的 link 标记还没有 target 属性，值通过 onToggleNewTab 交出去。
  */
+import { __ } from "@netpress/editor-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { linkAt, normalizeHref, removeLink, setLink } from "../canvas/marks";
 import type { EditorStore } from "../ui/store";
@@ -22,8 +23,11 @@ export interface LinkPopoverProps {
    */
   readonly value?: string | undefined;
   readonly newTab?: boolean | undefined;
+  readonly newTabDisabled?: boolean | undefined;
+  readonly nofollow?: boolean | undefined;
+  readonly nofollowDisabled?: boolean | undefined;
   readonly label?: string | undefined;
-  readonly onApply?: ((href: string, newTab: boolean) => void) | undefined;
+  readonly onApply?: ((href: string, newTab: boolean, nofollow?: boolean) => void) | undefined;
   readonly onRemove?: (() => void) | undefined;
 }
 
@@ -36,6 +40,7 @@ export function LinkPopover(props: LinkPopoverProps) {
   const input = useRef<HTMLInputElement>(null);
   const [href, setHref] = useState(attrMode ? (props.value ?? "") : (link?.href ?? ""));
   const [newTab, setNewTab] = useState(props.newTab ?? false);
+  const [nofollow, setNofollow] = useState(props.nofollow ?? false);
   const [bad, setBad] = useState(false);
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
@@ -59,16 +64,18 @@ export function LinkPopover(props: LinkPopoverProps) {
       input.current?.focus();
       return;
     }
-    if (props.onApply) props.onApply(value, newTab);
-    else setLink(value, newTab)(view.state, view.dispatch);
-    props.announce?.("已加链接");
+    if (props.onApply) {
+      if (props.nofollow === undefined) props.onApply(value, newTab);
+      else props.onApply(value, newTab, nofollow);
+    } else setLink(value, newTab)(view.state, view.dispatch);
+    props.announce?.(__("LinkPopover.LinkAdded"));
     close();
   };
 
   const drop = () => {
     if (props.onRemove) props.onRemove();
     else removeLink(view.state, view.dispatch);
-    props.announce?.("已去掉链接");
+    props.announce?.(__("LinkPopover.LinkRemoved"));
     close();
   };
 
@@ -76,7 +83,7 @@ export function LinkPopover(props: LinkPopoverProps) {
     <div
       class="np-popover npe-link"
       role="dialog"
-      aria-label={props.label ?? "链接"}
+      aria-label={props.label ?? __("Common.Link")}
       style={{ top: `${props.top}px`, left: `${props.left}px` }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
@@ -93,7 +100,7 @@ export function LinkPopover(props: LinkPopoverProps) {
       <div class="np-popover__body">
         <div class="np-field">
           <label class="np-label" for={fieldId}>
-            地址
+            {__("Common.URL")}
           </label>
           <input
             ref={input}
@@ -110,7 +117,7 @@ export function LinkPopover(props: LinkPopoverProps) {
           />
           {bad && (
             <div class="np-field-error" id={errorId}>
-              地址不对
+              {__("LinkPopover.InvalidURL")}
             </div>
           )}
         </div>
@@ -118,6 +125,7 @@ export function LinkPopover(props: LinkPopoverProps) {
           <input
             type="checkbox"
             checked={newTab}
+            disabled={props.newTabDisabled}
             onChange={(event) => {
               const on = event.currentTarget.checked;
               setNewTab(on);
@@ -125,8 +133,20 @@ export function LinkPopover(props: LinkPopoverProps) {
             }}
           />
           <span class="np-switch__track"></span>
-          <span class="np-switch__text">新窗口打开</span>
+          <span class="np-switch__text">{__("LinkPopover.OpenInANewWindow")}</span>
         </label>
+        {props.nofollow !== undefined && (
+          <label class="np-switch">
+            <input
+              type="checkbox"
+              checked={nofollow}
+              disabled={props.nofollowDisabled}
+              onChange={(event) => setNofollow(event.currentTarget.checked)}
+            />
+            <span class="np-switch__track"></span>
+            <span class="np-switch__text">{__("Link.MarkAsNofollow")}</span>
+          </label>
+        )}
         <div class="np-row npe-link__actions">
           {hasLink && (
             <button
@@ -134,15 +154,15 @@ export function LinkPopover(props: LinkPopoverProps) {
               class="np-btn np-btn--sm np-btn--link np-btn--link-danger"
               onClick={drop}
             >
-              去掉链接
+              {__("LinkPopover.RemoveLink")}
             </button>
           )}
           <span class="np-spacer"></span>
           <button type="button" class="np-btn np-btn--sm" onClick={close}>
-            取消
+            {__("Common.Cancel")}
           </button>
           <button type="button" class="np-btn np-btn--sm np-btn--primary" onClick={apply}>
-            应用
+            {__("Linktoolbar.Apply")}
           </button>
         </div>
       </div>

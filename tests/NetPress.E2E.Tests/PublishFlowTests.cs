@@ -5,7 +5,7 @@ namespace NetPress.E2E.Tests;
 
 /// <summary>
 /// 流程 ②：登录一次连着走——区块编辑器新建文章 → 标题 + 一段正文 → 发布 → toast「已发布。」→ 前台固定链接上看到标题与正文；
-/// 经典编辑器（缺省）：代码视图写两段 → 「发布」→ 前台按自动分段出两个段落 → 「发布」框里把年份改到明年 → 时间行变「预定发布于」、
+/// 启用经典编辑器插件后：代码视图写两段 → 「发布」→ 前台按自动分段出两个段落 → 「发布」框里把年份改到明年 → 时间行变「预定发布于」、
 /// 主按钮变「定时发布」（照 WordPress post.js 的 updateText）→ 提交后状态「已计划」；
 /// 站内点「写文章」「新建页面」（增强导航，不整页刷新）进经典编辑器：样式表还在、工具条挂上，从一个编辑页直接点到另一个，编辑器重挂，上一页没保存的字不会跑进新页面。
 /// </summary>
@@ -21,39 +21,37 @@ public sealed class PublishFlowTests(HostFixture host) : E2EFlow(host)
         page.SetDefaultTimeout(Timeout);
         page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
 
-        // —— 步骤：区块编辑器写一篇并发布：主按钮是「发布」（有 content:publish 能力时） ——
+        // —— 步骤：区块编辑器写一篇并发布：主按钮是「发布」（有 content:publish 能力时），点了先出右栏的「发布前检查」 ——
         var title = "E2E 发文 " + Guid.NewGuid().ToString("N")[..6];
         var body = "这是端到端测试写进区块编辑器的一段正文。";
 
-        await page.GotoAsync("/admin/content/post/new?editor=block");
-        await page.FillAsync("#np-edit-title", title);
-
-        // 区块编辑器（@netpress/editor）由 npui.js 以 JS 应用页模块挂上：画布出现了才算挂好；新文档是一个带占位的空段落
-        var canvas = page.Locator(".npe-doc[contenteditable=true]");
-        await Assertions.Expect(canvas).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        await canvas.ClickAsync();
+        // 区块编辑器（@netpress/editor）由 npui.js 以 JS 应用页模块挂上：外壳与画布都出现了才算挂好
+        await OpenBlockEditorAsync(page);
+        await FillTitleAsync(page, title);
+        await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync(body);
 
-        var publish = page.Locator("button[name=action][value=publish]").First;
+        var publish = page.Locator(".npe-header__publish");
         await Assertions.Expect(publish).ToHaveTextAsync("发布", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
-        await publish.ClickAsync();
+        await PublishAsync(page);
 
-        // 发布成功：闪存 cookie 弹 toast，地址换成 /admin/content/post/{id}，页头多出「查看」
-        await Assertions.Expect(page.Locator(".np-toast")).ToContainTextAsync("已发布", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator("#np-edit-status")).ToHaveValueAsync("published", new LocatorAssertionsToHaveValueOptions { Timeout = Timeout });
+        // 发布成功：底部提示条、「发布之后」面板说「已发布」、地址换成 /admin/content/post/{id}，主按钮变「保存」
+        await ExpectSnackbarAsync(page, "已发布");
+        await Assertions.Expect(page.Locator(".npe-publish-panel__header-title")).ToHaveTextAsync("已发布", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
+        await Assertions.Expect(publish).ToHaveTextAsync("保存", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
         Assert.Matches(@"/admin/content/post/\d+$", page.Url);
 
-        var permalink = await page.Locator("a.np-btn:has-text('查看')").First.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后页头没有「查看」链接。");
+        var permalink = await PermalinkAsync(page, ContentIdOf(page.Url));
 
         // 前台：固定链接上标题与正文都在
         var front = await page.Context.NewPageAsync();
-        await front.GotoAsync(permalink!);
+        await front.GotoAsync(permalink);
         await Assertions.Expect(front.Locator("h1").First).ToContainTextAsync(title, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync(body, new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await front.CloseAsync();
 
         // —— 步骤：经典编辑器代码视图写两段并发布，前台按自动分段出两个段落 ——
+        await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: true, allowSwitching: false);
         var classic = "E2E 经典 " + Guid.NewGuid().ToString("N")[..8];
         await page.GotoAsync("/admin/content/post/new");
         await page.FillAsync("#np-edit-title", classic);

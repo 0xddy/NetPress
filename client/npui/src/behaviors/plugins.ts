@@ -8,6 +8,8 @@
 // - 批量操作选「更新」「删除」：勾选的逐个排进队列（一次只跑一个，同 wp.updates.queue），更新做完在标题下出汇总提示（失败的可展开详情）。
 // 队列里还有活时离开页面，浏览器会先问一句（beforeunload）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { fadeOut, scrollToTop } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, make } from "./util";
@@ -25,9 +27,6 @@ export interface PluginResponse {
   autoUpdate?: boolean;
   canForce?: boolean;
 }
-
-/** 请求没回 JSON（掉线、登录过期被重定向）时的说法。 */
-export const REQUEST_FAILED = "该请求无法完成。";
 
 const FORM_ID = "np-plugin-actions";
 const DELETED_COLOR = "--npa-row-deleted";
@@ -58,17 +57,22 @@ export function busy(): number {
 export function enqueue<T>(job: () => Promise<T>): Promise<T> {
   pending++;
   const run = chain.then(job, job);
-  chain = run.catch(() => undefined).finally(() => {
-    pending--;
-  });
+  chain = run
+    .catch(() => undefined)
+    .finally(() => {
+      pending--;
+    });
   return run;
 }
 
 /** 用某张表单（缺省 #np-plugin-actions）的防伪令牌与地址，POST 一个动作，回 JSON。 */
-export async function post(fields: Record<string, string>, formId = FORM_ID): Promise<PluginResponse> {
+export async function post(
+  fields: Record<string, string>,
+  formId = FORM_ID,
+): Promise<PluginResponse> {
   const form = document.getElementById(formId);
   if (!(form instanceof HTMLFormElement)) {
-    return { success: false, error: REQUEST_FAILED };
+    return { success: false, error: __("Plugininstall.TheRequestCouldNotBeCompleted") };
   }
 
   const data = new FormData();
@@ -84,16 +88,27 @@ export async function post(fields: Record<string, string>, formId = FORM_ID): Pr
   try {
     // 用 getAttribute：表单上挂着 name="action" 的按钮，form.action 会被它们顶掉
     const url = new URL(form.getAttribute("action") ?? location.pathname, location.href);
-    const response = await fetch(url, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(url, {
+      method: "POST",
+      body: data,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     const type = response.headers.get("content-type") ?? "";
     if (!type.includes("json")) {
-      return { success: false, error: REQUEST_FAILED };
+      return { success: false, error: __("Plugininstall.TheRequestCouldNotBeCompleted") };
     }
 
     const body = (await response.json()) as PluginResponse;
-    return body.success ? body : { ...body, success: false, error: body.error ?? REQUEST_FAILED };
+    return body.success
+      ? body
+      : {
+          ...body,
+          success: false,
+          error: body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+        };
   } catch {
-    return { success: false, error: REQUEST_FAILED };
+    return { success: false, error: __("Plugininstall.TheRequestCouldNotBeCompleted") };
   }
 }
 
@@ -106,13 +121,24 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   // 空格按在「启用自动更新」上不要滚页面（WordPress 5.5）
-  if (event.key === " " && closestFrom(event.target, "[data-np-auto-update]") !== null && !(event.target instanceof HTMLButtonElement)) {
+  if (
+    event.key === " " &&
+    closestFrom(event.target, "[data-np-auto-update]") !== null &&
+    !(event.target instanceof HTMLButtonElement)
+  ) {
     event.preventDefault();
   }
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return;
   }
 
@@ -122,7 +148,12 @@ function onClick(event: MouseEvent): void {
   if (update !== null && updateMessage(updateId) !== null) {
     event.preventDefault();
     event.stopPropagation();
-    void updatePlugin(updateId, update.closest("[data-np-plugin-row]") === null && update.closest("tr") === null ? update : null);
+    void updatePlugin(
+      updateId,
+      update.closest("[data-np-plugin-row]") === null && update.closest("tr") === null
+        ? update
+        : null,
+    );
     return;
   }
 
@@ -150,7 +181,9 @@ function onClick(event: MouseEvent): void {
 
 /** 一个插件的主行（不是提示行、不是别的版本那一行）。 */
 function mainRow(id: string): HTMLTableRowElement | null {
-  return document.querySelector<HTMLTableRowElement>(`tr[data-plugin="${CSS.escape(id)}"]:not([data-plugin-notice]):not([data-plugin-other])`);
+  return document.querySelector<HTMLTableRowElement>(
+    `tr[data-plugin="${CSS.escape(id)}"]:not([data-plugin-notice]):not([data-plugin-other])`,
+  );
 }
 
 function nameOf(id: string): string {
@@ -158,11 +191,25 @@ function nameOf(id: string): string {
 }
 
 function updateMessage(id: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`tr[data-plugin="${CSS.escape(id)}"] [data-np-update-message]`);
+  return document.querySelector<HTMLElement>(
+    `tr[data-plugin="${CSS.escape(id)}"] [data-np-update-message]`,
+  );
 }
 
-function setNotice(notice: HTMLElement, tone: "warning" | "success" | "error", state: string | null, text: string, label: string | null): void {
-  notice.classList.remove("pg-plugins__notice--warning", "pg-plugins__notice--success", "pg-plugins__notice--error", "is-updating", "is-updated");
+function setNotice(
+  notice: HTMLElement,
+  tone: "warning" | "success" | "error",
+  state: string | null,
+  text: string,
+  label: string | null,
+): void {
+  notice.classList.remove(
+    "pg-plugins__notice--warning",
+    "pg-plugins__notice--success",
+    "pg-plugins__notice--error",
+    "is-updating",
+    "is-updated",
+  );
   notice.classList.add(`pg-plugins__notice--${tone}`);
   if (state !== null) {
     notice.classList.add(state);
@@ -199,7 +246,7 @@ function decrementUpdates(): void {
       label.textContent = String(next);
       const sr = bar.querySelector(".np-sr");
       if (sr !== null) {
-        sr.textContent = `${next} 个插件更新`;
+        sr.textContent = sprintf(__("Plugins.PluginUpdates"), next);
       }
     }
   }
@@ -224,13 +271,17 @@ export function changeViewCount(key: string, delta: number): void {
     if (next === 0 && key.length > 0) {
       link.closest("li")?.remove();
     } else {
-      count.textContent = `（${next}）`;
+      count.textContent = sprintf(__("Comments.Label"), next);
     }
   }
 }
 
 /** 详情窗底部的「更新到 x」按钮跟着行里的提示变（WordPress #plugin-information-footer 的 .update-now）。 */
-function setFooterButton(button: HTMLElement | null, state: "is-updating" | "is-updated" | "is-failed", text: string): void {
+function setFooterButton(
+  button: HTMLElement | null,
+  state: "is-updating" | "is-updated" | "is-failed",
+  text: string,
+): void {
   if (button === null) {
     return;
   }
@@ -247,17 +298,33 @@ function setFooterButton(button: HTMLElement | null, state: "is-updating" | "is-
  * 更新一个插件。单独点「立即更新」时提示马上变「正在更新…」，请求排进队列；
  * 批量更新（queued）照 wp.updates.queue：轮到这一项时才变「正在更新…」，之前那一行只标 is-enqueued。
  */
-async function updatePlugin(id: string, footer: HTMLElement | null = null, queued = false): Promise<void> {
+async function updatePlugin(
+  id: string,
+  footer: HTMLElement | null = null,
+  queued = false,
+): Promise<void> {
   const notice = updateMessage(id);
-  if (id.length === 0 || notice === null || notice.classList.contains("is-updating") || notice.classList.contains("is-updated") || notice.classList.contains("is-enqueued")) {
+  if (
+    id.length === 0 ||
+    notice === null ||
+    notice.classList.contains("is-updating") ||
+    notice.classList.contains("is-updated") ||
+    notice.classList.contains("is-enqueued")
+  ) {
     return;
   }
 
   const name = nameOf(id);
   const start = (): void => {
     notice.classList.remove("is-enqueued");
-    setFooterButton(footer, "is-updating", "正在更新…");
-    setNotice(notice, "warning", "is-updating", "正在更新…", `正在更新「${name}」…`);
+    setFooterButton(footer, "is-updating", __("Plugins.Updating"));
+    setNotice(
+      notice,
+      "warning",
+      "is-updating",
+      __("Plugins.Updating"),
+      sprintf(__("Plugins.UpdatingNamed"), name),
+    );
     adminBarUpdates()?.classList.add("is-spinning");
   };
 
@@ -280,8 +347,14 @@ async function updatePlugin(id: string, footer: HTMLElement | null = null, queue
   }
 
   if (body.success) {
-    setNotice(notice, "success", "is-updated", "已更新！", `「${body.pluginName ?? name}」更新完成！`);
-    setFooterButton(footer, "is-updated", "已更新！");
+    setNotice(
+      notice,
+      "success",
+      "is-updated",
+      __("Plugins.Updated"),
+      sprintf(__("Plugins.UpdatedSuccessfully"), body.pluginName ?? name),
+    );
+    setFooterButton(footer, "is-updated", __("Plugins.Updated"));
     const version = mainRow(id)?.querySelector("[data-np-plugin-version]");
     if (version !== null && version !== undefined && body.newVersion !== undefined) {
       version.textContent = body.newVersion;
@@ -291,28 +364,56 @@ async function updatePlugin(id: string, footer: HTMLElement | null = null, queue
       observationRow(id, body.observationUntil);
     }
 
-    speak("更新成功完成。");
+    speak(__("Plugins.UpdateCompletedSuccessfully"));
     decrementUpdates();
-    document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
+    document.dispatchEvent(
+      new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }),
+    );
   } else {
-    const message = `更新失败：${body.error ?? REQUEST_FAILED}`;
-    setNotice(notice, "error", null, message, `「${body.pluginName ?? name}」更新失败。`);
-    setFooterButton(footer, "is-failed", "更新失败。");
+    const message = sprintf(
+      __("Errors.UpdateFailedWithReason"),
+      body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+    );
+    setNotice(
+      notice,
+      "error",
+      null,
+      message,
+      sprintf(__("Plugins.UpdateFailedFor"), body.pluginName ?? name),
+    );
+    setFooterButton(footer, "is-failed", __("Plugins.UpdateFailed"));
     speak(message, "assertive");
-    document.dispatchEvent(new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }));
+    document.dispatchEvent(
+      new CustomEvent("np:plugin-update", { detail: { ...body, plugin: id } }),
+    );
   }
 }
 
 /** 更新后的观察期（NetPress 特有）：照服务端渲染的那一行补上。 */
 function observationRow(id: string, until: string): void {
-  const rows = document.querySelectorAll<HTMLTableRowElement>(`tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice]`);
+  const rows = document.querySelectorAll<HTMLTableRowElement>(
+    `tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice]`,
+  );
   const last = rows.length > 0 ? rows[rows.length - 1] : mainRow(id);
-  if (last === null || last === undefined || document.querySelector(`tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice="observation"]`) !== null) {
+  if (
+    last === null ||
+    last === undefined ||
+    document.querySelector(
+      `tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice="observation"]`,
+    ) !== null
+  ) {
     return;
   }
 
-  const row = noticeRow(id, "observation", "info", `刚更新，观察到 ${until}；期间出错会自动回滚到上一版本。`);
-  row.className = last.className.includes("is-active") ? "pg-plugins__update is-active" : "pg-plugins__update";
+  const row = noticeRow(
+    id,
+    "observation",
+    "info",
+    sprintf(__("Plugins.JustUpdatedUnderObservationUntilIfErrorsOccurDuringThat"), until),
+  );
+  row.className = last.className.includes("is-active")
+    ? "pg-plugins__update is-active"
+    : "pg-plugins__update";
   last.after(row);
   mainRow(id)?.classList.add("has-notice");
 }
@@ -331,7 +432,10 @@ function noticeRow(id: string, kind: string, tone: string, text: string): HTMLTa
 }
 
 function columnCount(): number {
-  return document.querySelectorAll(".pg-plugins__table thead th, .pg-plugins__table thead td").length || 4;
+  return (
+    document.querySelectorAll(".pg-plugins__table thead th, .pg-plugins__table thead td").length ||
+    4
+  );
 }
 
 function deletePlugin(link: HTMLElement): void {
@@ -342,7 +446,13 @@ function deletePlugin(link: HTMLElement): void {
 
   const name = link.dataset["name"] ?? nameOf(id);
   const withData = link.dataset["npDeleteData"] === "1";
-  if (!window.confirm(withData ? `您确定要删除 ${name} 及其数据吗？` : `您确定要删除 ${name} 吗？`)) {
+  if (
+    !window.confirm(
+      withData
+        ? sprintf(__("Plugins.AreYouSureYouWantToDeleteAndItsData"), name)
+        : sprintf(__("Plugins.AreYouSureYouWantToDelete"), name),
+    )
+  ) {
     return;
   }
 
@@ -350,31 +460,34 @@ function deletePlugin(link: HTMLElement): void {
 }
 
 async function runDelete(link: HTMLElement, id: string, name: string): Promise<boolean> {
-  const original = link.textContent ?? "删除";
+  const original = link.textContent ?? __("Common.Delete");
   link.dataset["npDeleting"] = "1";
-  link.textContent = "删除中…";
-  speak("删除中…");
+  link.textContent = __("Plugins.Deleting");
+  speak(__("Plugins.Deleting"));
   const version = link.dataset["npVersion"];
-  const body = await enqueue(() => post({
-    action: `uninstall:${id}`,
-    confirm: "1",
-    deleteData: link.dataset["npDeleteData"] === "1" ? "1" : "0",
-    version: version ?? "all",
-  }));
+  const body = await enqueue(() =>
+    post({
+      action: `uninstall:${id}`,
+      confirm: "1",
+      deleteData: link.dataset["npDeleteData"] === "1" ? "1" : "0",
+      version: version ?? "all",
+    }),
+  );
   delete link.dataset["npDeleting"];
   if (!body.success) {
     link.textContent = original;
-    deleteError(link, id, body.error ?? REQUEST_FAILED);
+    deleteError(link, id, body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"));
     return false;
   }
 
   // 只删一个版本时只动那一行；整个插件删掉时，主行、提示行与别的版本都走
   const own = link.closest<HTMLTableRowElement>("tr");
-  const rows = version !== undefined && own !== null
-    ? [own]
-    : [...document.querySelectorAll<HTMLTableRowElement>(`tr[data-plugin="${CSS.escape(id)}"]`)];
+  const rows =
+    version !== undefined && own !== null
+      ? [own]
+      : [...document.querySelectorAll<HTMLTableRowElement>(`tr[data-plugin="${CSS.escape(id)}"]`)];
   void removeRows(rows, body.pluginName ?? name);
-  speak("已删除！");
+  speak(__("Plugins.Deleted"));
 
   document.dispatchEvent(new CustomEvent("np:plugin-delete", { detail: { ...body, plugin: id } }));
   return true;
@@ -415,7 +528,7 @@ function deletedRow(name: string): HTMLTableRowElement {
   const cell = make("td");
   cell.colSpan = columnCount();
   const strong = make("strong", undefined, name);
-  cell.append(strong, " 被成功删除。");
+  cell.append(strong, __("Plugins.WasSuccessfullyDeleted"));
   row.append(cell);
   return row;
 }
@@ -424,7 +537,7 @@ function deletedRow(name: string): HTMLTableRowElement {
 function countItems(delta: number): void {
   for (const label of document.querySelectorAll<HTMLElement>(".pg-plugins .np-pager__total")) {
     const n = Math.max(0, (Number(label.textContent?.replace(/\D+/g, "")) || 0) + delta);
-    label.textContent = `${n} 项`;
+    label.textContent = sprintf(__("PatternsPanel.Items"), n);
   }
 }
 
@@ -436,13 +549,23 @@ function deleteError(link: HTMLElement, id: string, message: string): void {
 
   // 已经有提示行就接在提示行里，没有就在主行下面加一行（WordPress deletePluginError）
   let anchor: HTMLTableRowElement = own;
-  for (let next = own.nextElementSibling; next instanceof HTMLTableRowElement && next.dataset["plugin"] === id && next.hasAttribute("data-plugin-notice"); next = next.nextElementSibling) {
+  for (
+    let next = own.nextElementSibling;
+    next instanceof HTMLTableRowElement &&
+    next.dataset["plugin"] === id &&
+    next.hasAttribute("data-plugin-notice");
+    next = next.nextElementSibling
+  ) {
     anchor = next;
   }
 
-  document.querySelector(`tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice="delete-error"]`)?.remove();
+  document
+    .querySelector(`tr[data-plugin="${CSS.escape(id)}"][data-plugin-notice="delete-error"]`)
+    ?.remove();
   const row = noticeRow(id, "delete-error", "error", message);
-  row.className = own.className.includes("is-paused") ? "pg-plugins__update is-paused" : "pg-plugins__update";
+  row.className = own.className.includes("is-paused")
+    ? "pg-plugins__update is-paused"
+    : "pg-plugins__update";
   anchor.after(row);
   own.classList.add("has-notice");
   speak(message, "assertive");
@@ -464,7 +587,7 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
     error.hidden = true;
   }
 
-  label.textContent = enable ? "正在启用…" : "正在禁用…";
+  label.textContent = enable ? __("Plugins.Activating") : __("Plugins.Deactivating");
   if (spin !== null) {
     spin.hidden = false;
   }
@@ -476,9 +599,9 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
   }
 
   const now = body.success ? enable : !enable;
-  label.textContent = now ? "禁用自动更新" : "启用自动更新";
+  label.textContent = now ? __("Plugins.DisableAutoUpdates") : __("Plugins.EnableAutoUpdates");
   if (!body.success) {
-    const message = body.error ?? REQUEST_FAILED;
+    const message = body.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted");
     if (error !== null) {
       error.hidden = false;
       const p = error.querySelector("p") ?? error;
@@ -491,32 +614,50 @@ async function toggleAutoUpdate(toggle: HTMLElement): Promise<void> {
 
   toggle.dataset["npAutoEnabled"] = now ? "1" : "0";
   const name = toggle.dataset["name"] ?? nameOf(id);
-  toggle.setAttribute("aria-label", `${now ? "禁用" : "启用"}「${name}」的自动更新`);
+  toggle.setAttribute(
+    "aria-label",
+    sprintf(
+      now ? __("Plugins.DisableAutoUpdatesFor") : __("Plugins.EnableAutomaticUpdatesFor"),
+      name,
+    ),
+  );
   // 没有脚本时提交的那张小表单也跟着翻过来
   const formId = toggle.getAttribute("form");
-  const enabledInput = formId === null ? null : document.querySelector<HTMLInputElement>(`#${CSS.escape(formId)} input[name='enabled']`);
+  const enabledInput =
+    formId === null
+      ? null
+      : document.querySelector<HTMLInputElement>(`#${CSS.escape(formId)} input[name='enabled']`);
   if (enabledInput !== null) {
     enabledInput.value = now ? "0" : "1";
   }
 
-  speak(now ? "自动更新已启用" : "自动更新已禁用");
+  speak(now ? __("Plugins.AutoUpdatesEnabled") : __("Plugins.AutoUpdatesDisabled"));
 }
 
 /** 批量更新 / 删除：排队逐个做（WordPress bulkActionForm 的 [type=submit] 处理）。其余批量操作照常提交。 */
 function bulk(event: MouseEvent, apply: HTMLButtonElement): void {
   const form = apply.form;
-  const select = document.querySelector<HTMLSelectElement>(`select[name='action'][form='${FORM_ID}']`);
+  const select = document.querySelector<HTMLSelectElement>(
+    `select[name='action'][form='${FORM_ID}']`,
+  );
   const action = select?.value ?? "";
   if (form === null || (action !== "bulk-update" && action !== "bulk-delete")) {
     return;
   }
 
-  const boxes = [...document.querySelectorAll<HTMLInputElement>(`input[type='checkbox'][name='ids'][form='${FORM_ID}']:checked`)];
+  const boxes = [
+    ...document.querySelectorAll<HTMLInputElement>(
+      `input[type='checkbox'][name='ids'][form='${FORM_ID}']:checked`,
+    ),
+  ];
   if (boxes.length === 0) {
     return;
   }
 
-  if (action === "bulk-delete" && !window.confirm("您确定要删除选中的插件及其数据吗？")) {
+  if (
+    action === "bulk-delete" &&
+    !window.confirm(__("Plugins.AreYouSureYouWantToDeleteTheSelectedPlugins"))
+  ) {
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -524,7 +665,9 @@ function bulk(event: MouseEvent, apply: HTMLButtonElement): void {
 
   event.preventDefault();
   event.stopPropagation();
-  for (const all of document.querySelectorAll<HTMLInputElement>(`[data-np-check-all='${FORM_ID}']`)) {
+  for (const all of document.querySelectorAll<HTMLInputElement>(
+    `[data-np-check-all='${FORM_ID}']`,
+  )) {
     all.checked = false;
     all.removeAttribute("aria-checked");
   }
@@ -536,7 +679,11 @@ function bulk(event: MouseEvent, apply: HTMLButtonElement): void {
       const link = box.closest("tr")?.querySelector<HTMLElement>("[data-np-plugin-delete]");
       box.checked = false;
       if (link !== null && link !== undefined) {
-        void runDelete(link, link.dataset["npPluginDelete"] ?? "", link.dataset["name"] ?? box.value);
+        void runDelete(
+          link,
+          link.dataset["npPluginDelete"] ?? "",
+          link.dataset["name"] ?? box.value,
+        );
       }
     }
   }
@@ -551,7 +698,12 @@ function bulkUpdate(boxes: HTMLInputElement[]): void {
     const id = box.value;
     const notice = updateMessage(id);
     // 只排有更新、还没出错、没在排队的
-    if (notice === null || notice.classList.contains("pg-plugins__notice--error") || notice.classList.contains("is-updating") || notice.classList.contains("is-updated")) {
+    if (
+      notice === null ||
+      notice.classList.contains("pg-plugins__notice--error") ||
+      notice.classList.contains("is-updating") ||
+      notice.classList.contains("is-updated")
+    ) {
       box.checked = false;
       continue;
     }
@@ -578,7 +730,13 @@ function bulkUpdate(boxes: HTMLInputElement[]): void {
       success++;
     } else {
       failed++;
-      errors.push(`${detail.pluginName ?? nameOf(detail.plugin)}：${detail.error ?? REQUEST_FAILED}`);
+      errors.push(
+        sprintf(
+          __("Announce.Label"),
+          detail.pluginName ?? nameOf(detail.plugin),
+          detail.error ?? __("Plugininstall.TheRequestCouldNotBeCompleted"),
+        ),
+      );
     }
 
     bulkNotice(success, failed, errors);
@@ -601,19 +759,26 @@ function bulkNotice(success: number, failed: number, errors: readonly string[]):
   const id = "np-bulk-action-notice";
   const existing = document.getElementById(id);
   const expanded = existing?.querySelector("button")?.getAttribute("aria-expanded") === "true";
-  const banner = make("div", `np-banner np-banner--${failed > 0 ? "danger" : "success"} pg-plugins__bulk-notice`);
+  const banner = make(
+    "div",
+    `np-banner np-banner--${failed > 0 ? "danger" : "success"} pg-plugins__bulk-notice`,
+  );
   banner.id = id;
   const body = make("div", "np-banner__body");
   const p = make("p", "np-banner__text");
   if (success > 0) {
-    p.append(`${success} 个插件成功更新。`);
+    p.append(sprintf(__("Plugins.PluginsUpdatedSuccessfully"), success));
   }
 
   if (failed > 0) {
     const toggle = make("button", "np-btn np-btn--link pg-plugins__errors-toggle");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    toggle.append(`${failed} 个更新失败。`, make("span", "np-sr", "显示详情"), make("span", "pg-plugins__toggle-indicator"));
+    toggle.append(
+      sprintf(__("Plugins.FailedUpdates"), failed),
+      make("span", "np-sr", __("Plugins.ShowDetails")),
+      make("span", "pg-plugins__toggle-indicator"),
+    );
     p.append(success > 0 ? " " : "", toggle);
   }
 
@@ -643,7 +808,9 @@ function bulkNotice(success: number, failed: number, errors: readonly string[]):
     }
   });
 
-  const head = document.querySelector(".np-main > .np-page-head, .np-wrap > .np-page-head, .np-page-head");
+  const head = document.querySelector(
+    ".np-main > .np-page-head, .np-wrap > .np-page-head, .np-page-head",
+  );
   if (existing !== null) {
     existing.replaceWith(banner);
   } else if (head !== null) {

@@ -8,7 +8,7 @@
  * - 地址栏跟着换成 ?revision=ID 或 ?from=ID&to=ID（replaceState，250ms 防抖）；往下滚过控件时控件钉在顶上。
  * 正文按需取（GET …/revisions/{id} 与 GET …/content/{type}/{id}），对比在前端算（lines.ts / diff.ts）；恢复走 POST …/revisions/{id}/restore 后回编辑页。
  */
-import { apiFetch, Icon, type BlockTree } from "@netpress/editor-sdk";
+import { __, sprintf, apiFetch, ApiError, Icon, type BlockTree } from "@netpress/editor-sdk";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { MountContext } from "../context";
 import { indexDefinitions, type BlockDefinition } from "../schema/definitions";
@@ -58,6 +58,13 @@ export interface VersionBody {
   readonly title: string;
   readonly excerpt: string;
   readonly body: BlockTree;
+  readonly createdAt?: string;
+}
+
+/** 主题画布复用对比交互，并用其自身的版本标识读写。 */
+export interface RevisionSource {
+  readonly read: (revisionId: number | null) => Promise<unknown>;
+  readonly restore: (revisionId: number) => Promise<unknown>;
 }
 
 export interface RevisionsAppProps {
@@ -67,6 +74,7 @@ export interface RevisionsAppProps {
   readonly editUrl: string;
   readonly payload: RevisionsPayload;
   readonly definitions: readonly BlockDefinition[];
+  readonly revisionSource?: RevisionSource | undefined;
   /** 地址栏的查询串（?revision= / ?from=&to= / ?compare=mine）。 */
   readonly search?: string | undefined;
   /** `?compare=mine`：先选我的自动保存（冲突对话框过来的）。 */
@@ -86,12 +94,13 @@ const EMPTY_TREE: BlockTree = { v: 1, blocks: [] };
 const EMPTY_BODY: VersionBody = { title: "", excerpt: "", body: EMPTY_TREE };
 
 function asBody(raw: unknown): VersionBody {
-  const r = (raw ?? {}) as { title?: unknown; excerpt?: unknown; body?: unknown };
+  const r = (raw ?? {}) as { title?: unknown; excerpt?: unknown; body?: unknown; createdAt?: unknown };
   const body = r.body as BlockTree | null | undefined;
   return {
     title: typeof r.title === "string" ? r.title : "",
     excerpt: typeof r.excerpt === "string" ? r.excerpt : "",
     body: body && Array.isArray(body.blocks) ? body : EMPTY_TREE,
+    ...(typeof r.createdAt === "string" && { createdAt: r.createdAt }),
   };
 }
 
@@ -183,6 +192,16 @@ export function initialSelection(
   return { compareTwo: false, from: last - 1, to: last };
 }
 
+function unavailableSelection(positions: readonly Position[], search: string): boolean {
+  const params = new URLSearchParams(search);
+  const indexOf = (id: string | null) => positions.findIndex(position =>
+    position.revisionId !== null && String(position.revisionId) === id);
+  if (params.has("revision") && indexOf(params.get("revision")) < 0) return true;
+  if (!params.has("from") && !params.has("to")) return false;
+  const from = indexOf(params.get("from"));
+  return from < 0 || indexOf(params.get("to")) <= from;
+}
+
 function Segments({ segments }: { readonly segments: readonly TextSegment[] }) {
   return (
     <>
@@ -205,8 +224,8 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
     <table class="npe-revs__table is-split-view">
       <thead>
         <tr class="npe-revs__sub-title">
-          <th>已删除</th>
-          <th>已添加</th>
+          <th>{__("RevisionsApp.Deleted")}</th>
+          <th>{__("RevisionsApp.Added")}</th>
         </tr>
       </thead>
       <tbody>
@@ -216,7 +235,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
               <td>&nbsp;</td>
             ) : row.kind === "context" ? (
               <td class="npe-revs__context">
-                <span class="np-sr">未更改：</span>
+                <span class="np-sr">{__("RevisionsApp.Unchanged")}</span>
                 <Segments segments={row.left} />
               </td>
             ) : (
@@ -224,7 +243,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
                 <span class="npe-revs__sign" aria-hidden="true">
                   <Icon name="minus" size={14} />
                 </span>
-                <span class="np-sr">已删除：</span>
+                <span class="np-sr">{__("Revisions.DeletedLabel")}</span>
                 <Segments segments={row.left} />
               </td>
             )}
@@ -232,7 +251,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
               <td>&nbsp;</td>
             ) : row.kind === "context" ? (
               <td class="npe-revs__context">
-                <span class="np-sr">未更改：</span>
+                <span class="np-sr">{__("RevisionsApp.Unchanged")}</span>
                 <Segments segments={row.right} />
               </td>
             ) : (
@@ -240,7 +259,7 @@ function DiffTable({ rows }: { readonly rows: readonly DiffLine[] }) {
                 <span class="npe-revs__sign" aria-hidden="true">
                   <Icon name="plus" size={14} />
                 </span>
-                <span class="np-sr">已添加：</span>
+                <span class="np-sr">{__("Revisions.AddedLabel")}</span>
                 <Segments segments={row.right} />
               </td>
             )}
@@ -259,6 +278,13 @@ function AuthorCard({
   readonly position: Position;
   readonly labelId?: string | undefined;
 }) {
+  // 用占位符保留作者节点，让译文可以调整语序。
+  const byline = position.autosave
+    ? __("RevisionsApp.AutosaveBy")
+    : position.current
+      ? __("RevisionsApp.CurrentRevisionBy")
+      : __("RevisionsApp.RevisionBy");
+  const [beforeAuthor, afterAuthor] = sprintf(byline, "\u0000").split("\u0000");
   return (
     <div class={position.autosave ? "npe-revs__card is-autosave" : "npe-revs__card"}>
       <span class="npe-revs__avatar" aria-hidden="true">
@@ -266,19 +292,9 @@ function AuthorCard({
       </span>
       <div class="npe-revs__author-info" id={labelId}>
         <span class="npe-revs__byline">
-          {position.autosave ? (
-            <>
-              <span class="npe-revs__author-name">{position.author}</span> 的自动保存
-            </>
-          ) : position.current ? (
-            <>
-              当前修订版本由 <span class="npe-revs__author-name">{position.author}</span> 作出
-            </>
-          ) : (
-            <>
-              由 <span class="npe-revs__author-name">{position.author}</span> 作出的版本
-            </>
-          )}
+          {beforeAuthor}
+          <span class="npe-revs__author-name">{position.author}</span>
+          {afterAuthor}
         </span>
         <span class="npe-revs__ago">{position.ago}</span>{" "}
         <span class="npe-revs__date">({position.dateShort})</span>
@@ -294,7 +310,7 @@ function pageStep(count: number): number {
 
 /** 对比页。 */
 export function RevisionsApp(props: RevisionsAppProps) {
-  const { payload, context, contentType, contentId, fetcher } = props;
+  const { payload, context, contentType, contentId, fetcher, revisionSource } = props;
   const definitions = useMemo(() => indexDefinitions(props.definitions), [props.definitions]);
   const positions = useMemo(() => buildPositions(payload), [payload]);
   const count = positions.length;
@@ -304,11 +320,14 @@ export function RevisionsApp(props: RevisionsAppProps) {
   );
   const [bodies, setBodies] = useState<ReadonlyMap<string, VersionBody>>(new Map());
   const [error, setError] = useState(false);
+  const [unavailable, setUnavailable] = useState(() => !revisionSource && unavailableSelection(positions, props.search ?? ""));
+  const [restoreConflict, setRestoreConflict] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
   const [hovering, setHovering] = useState(false);
   const [scrubbing, setScrubbing] = useState<{ handle: "from" | "to"; x: number } | null>(null);
   const [pinned, setPinned] = useState(false);
+  const drag = useRef<{ handle: "from" | "to"; pointerId: number } | null>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -321,6 +340,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // 取「从」与「到」两版的正文（各取一次）
   useLayoutEffect(() => {
+    if (unavailable) return;
     const base = `${context.apiBase}/content/${contentType}/${contentId}`;
     const want = [fromPos, toPos].filter(
       (p): p is Position => p !== undefined && !bodies.has(p.key),
@@ -334,11 +354,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
           [
             p.key,
             asBody(
-              await apiFetch(
-                context,
-                p.revisionId === null ? base : `${base}/revisions/${p.revisionId}`,
-                { fetcher },
-              ),
+              revisionSource
+                ? await revisionSource.read(p.revisionId)
+                : await apiFetch(
+                    context,
+                    p.revisionId === null ? base : `${base}/revisions/${p.revisionId}`,
+                    { fetcher },
+                  ),
             ),
           ] as const,
       ),
@@ -357,11 +379,11 @@ export function RevisionsApp(props: RevisionsAppProps) {
     return () => {
       cancelled = true;
     };
-  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher]);
+  }, [bodies, fromPos, toPos, context, contentType, contentId, fetcher, revisionSource, unavailable]);
 
   const toBody = bodies.get(toPos.key);
   const fromBody = fromPos === undefined ? EMPTY_BODY : bodies.get(fromPos.key);
-  const loading = toBody === undefined || fromBody === undefined;
+  const loading = !unavailable && (toBody === undefined || fromBody === undefined);
   const fields = useMemo(() => {
     if (toBody === undefined || fromBody === undefined) return null;
     const title = diffLines(textLines(fromBody.title), textLines(toBody.title));
@@ -381,19 +403,18 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // 地址栏：?revision=ID 或 ?from=ID&to=ID（Router.updateUrl，250ms 防抖）
   const replaceUrl = props.replaceUrl;
+  const query = compareTwo && fromPos?.revisionId != null && toPos.revisionId !== null
+    ? `?from=${fromPos.revisionId}&to=${toPos.revisionId}`
+    : toPos.revisionId !== null ? `?revision=${toPos.revisionId}` : "";
+  const writeSelectionUrl = useCallback(() => {
+    if (replaceUrl) replaceUrl(query);
+    else history.replaceState(history.state, "", location.pathname + query);
+  }, [query, replaceUrl]);
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const query =
-        compareTwo && fromPos?.revisionId != null && toPos.revisionId !== null
-          ? `?from=${fromPos.revisionId}&to=${toPos.revisionId}`
-          : toPos.revisionId !== null
-            ? `?revision=${toPos.revisionId}`
-            : "";
-      if (replaceUrl) replaceUrl(query);
-      else history.replaceState(history.state, "", location.pathname + query);
-    }, 250);
+    if (unavailable) return;
+    const timer = window.setTimeout(writeSelectionUrl, 250);
     return () => window.clearTimeout(timer);
-  }, [compareTwo, fromPos, toPos, replaceUrl]);
+  }, [unavailable, writeSelectionUrl]);
 
   // 控件往下滚过就钉在顶上（Controls.ready 的 pinned）
   useEffect(() => {
@@ -409,11 +430,17 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   const announce = props.announce;
   useEffect(() => {
-    if (fields) announce?.(`已载入${compareTwo ? "两个版本" : ""}的对比`);
+    if (fields)
+      announce?.(
+        compareTwo
+          ? __("RevisionsApp.ComparisonOfTheTwoRevisionsLoaded")
+          : __("RevisionsApp.ComparisonLoaded"),
+      );
   }, [fields, compareTwo, announce]);
 
   const go = useCallback(
     (next: Selection) => {
+      setUnavailable(false);
       setSelection(next);
     },
     [setSelection],
@@ -448,7 +475,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
     }
   };
 
-  // ───── 滑块：鼠标 ─────
+  // ───── 滑块：指针 ─────
 
   const indexAt = (clientX: number): number => {
     const slider = sliderRef.current;
@@ -470,33 +497,44 @@ export function RevisionsApp(props: RevisionsAppProps) {
     hoverTimer.current = window.setTimeout(() => setHovering(false), 800);
   };
 
-  const startDrag = (event: MouseEvent, handle: "from" | "to") => {
-    if (event.button !== 0) return;
-    event.preventDefault();
+  const placeDrag = (handle: "from" | "to", clientX: number) => {
+    const rect = sliderRef.current?.getBoundingClientRect();
+    if (!rect || max <= 0) return;
+    const step = rect.width / max;
+    const left = compareTwo && handle === "to" ? (from + 1) * step : 0;
+    const right = compareTwo && handle === "from" ? (to - 1) * step : rect.width;
+    const x = Math.max(left, Math.min(right, clientX - rect.left));
+    setScrubbing({ handle, x });
+    const index = indexAt(rect.left + x);
+    setHovered(index);
+    moveHandle(handle, index);
+  };
+
+  const startDrag = (event: PointerEvent, handle: "from" | "to") => {
     const slider = sliderRef.current;
-    if (slider === null) return;
-    (event.currentTarget as HTMLElement | null)?.focus?.();
-    const rect = slider.getBoundingClientRect();
-    const place = (clientX: number) => {
-      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-      setScrubbing({ handle, x });
-      const index = indexAt(clientX);
-      setHovered(index);
-      moveHandle(handle, index);
-    };
-    place(event.clientX);
-    const onMove = (e: MouseEvent) => place(e.clientX);
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      setScrubbing(null); // 松手回到刻度上
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    if (event.button !== 0 || drag.current !== null || slider === null) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    drag.current = { handle, pointerId: event.pointerId };
+    slider.setPointerCapture(event.pointerId);
+    slider.querySelector<HTMLElement>(handle === "from" ? ".npe-revs__handle.is-from" : ".npe-revs__handle:not(.is-from)")?.focus({ preventScroll: true });
+    placeDrag(handle, event.clientX);
+  };
+
+  const moveDrag = (event: PointerEvent) => {
+    const active = drag.current;
+    if (active?.pointerId === event.pointerId) placeDrag(active.handle, event.clientX);
+  };
+
+  const stopDrag = (event: PointerEvent) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const slider = sliderRef.current;
+    if (slider?.hasPointerCapture(event.pointerId)) slider.releasePointerCapture(event.pointerId);
+    setScrubbing(null); // 松手回到刻度上。
   };
 
   // 点轨道：离得近的那个把手跳过去并开始拖（jQuery UI 的 _mouseCapture）
-  const onTrackDown = (event: MouseEvent) => {
+  const onTrackDown = (event: PointerEvent) => {
     if ((event.target as Element | null)?.closest?.(".npe-revs__handle")) return;
     const index = indexAt(event.clientX);
     const handle = compareTwo && Math.abs(index - from) < Math.abs(index - to) ? "from" : "to";
@@ -582,26 +620,34 @@ export function RevisionsApp(props: RevisionsAppProps) {
 
   // ───── 恢复 ─────
 
+  const restoreDisabled = toPos.current || toPos.revisionId === null || restoring || loading || error || unavailable || restoreConflict;
   const restore = async () => {
-    if (toPos.current || toPos.revisionId === null) return;
+    if (restoreDisabled || toPos.revisionId === null) return;
     setRestoring(true);
     try {
-      await apiFetch(
-        context,
-        `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`,
-        { method: "POST", body: {}, fetcher },
-      );
-      announce?.("已恢复");
+      if (revisionSource) await revisionSource.restore(toPos.revisionId);
+      else {
+        const base = `${context.apiBase}/content/${contentType}/${contentId}/revisions/${toPos.revisionId}/restore`;
+        const query = toPos.autosave && toBody?.createdAt ? `?${new URLSearchParams({ revisionAt: toBody.createdAt })}` : "";
+        await apiFetch(
+          context,
+          base + query,
+          { method: "POST", body: {}, ifMatch: `W/"${payload.current.version}"`, fetcher },
+        );
+      }
+      announce?.(__("RevisionsApp.Restored"));
       // 编辑页打开时弹一句（同静态页表单的闪存 cookie，toast.ts 读完就删）
       const item = payload.revisions.find((r) => r.id === toPos.revisionId);
-      const message = (props.restoredMessage ?? "已恢复到那个版本。").replace(
+      const message = (props.restoredMessage ?? __("RevisionsApp.RestoredToThatVersion")).replace(
         "{date}",
         item?.revisionDate ?? item?.dateShort ?? "",
       );
       document.cookie = `np_flash=${encodeURIComponent(JSON.stringify({ tone: "success", text: message }))}; path=/; max-age=300; samesite=lax`;
       (props.navigate ?? ((url) => window.location.assign(url)))(props.editUrl);
-    } catch {
-      setError(true);
+    } catch (failure) {
+      if (failure instanceof ApiError && (failure.status === 409 || failure.status === 412))
+        setRestoreConflict(true);
+      else setError(true);
       setRestoring(false);
     }
   };
@@ -650,7 +696,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   checked={compareTwo}
                   onChange={(event) => toggleCompare(event.currentTarget.checked)}
                 />
-                比较任意两个版本
+                {__("RevisionsApp.CompareAnyTwoRevisions")}
               </label>
             </div>
           )}
@@ -663,7 +709,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   disabled={to <= 0}
                   onClick={() => goTo(to - 1)}
                 >
-                  上一个
+                  {__("RevisionsApp.Previous")}
                 </button>
               </div>
               <div class="npe-revs__next">
@@ -673,7 +719,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                   disabled={to >= max}
                   onClick={() => goTo(to + 1)}
                 >
-                  下一个
+                  {__("RevisionsApp.Next")}
                 </button>
               </div>
             </div>
@@ -696,16 +742,20 @@ export function RevisionsApp(props: RevisionsAppProps) {
             ))}
           </div>
           <div class="np-sr">
-            <h2>选择修订</h2>
+            <h2>{__("RevisionsApp.SelectARevision")}</h2>
             <p id="npe-revs-help" hidden>
-              使用左右方向键更改版本
+              {__("RevisionsApp.UseTheLeftAndRightArrowKeysToChangeRevisions")}
             </p>
           </div>
           <div
             class="npe-revs__slider"
             ref={sliderRef}
             style={{ width }}
-            onMouseDown={onTrackDown}
+            onPointerDown={onTrackDown}
+            onPointerMove={moveDrag}
+            onPointerUp={stopDrag}
+            onPointerCancel={stopDrag}
+            onLostPointerCapture={stopDrag}
             onMouseMove={onSliderMove}
             onMouseEnter={onSliderEnter}
             onMouseLeave={onSliderLeave}
@@ -718,7 +768,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
                 aria-labelledby="npe-revs-from npe-revs-from-author"
                 aria-describedby="npe-revs-help"
                 style={{ left: handleLeft("from") }}
-                onMouseDown={(event) => startDrag(event, "from")}
+                onPointerDown={(event) => startDrag(event, "from")}
                 onKeyDown={(event) => onHandleKey(event, "from")}
               />
             )}
@@ -729,7 +779,7 @@ export function RevisionsApp(props: RevisionsAppProps) {
               aria-labelledby="npe-revs-to npe-revs-to-author"
               aria-describedby="npe-revs-help"
               style={{ left: handleLeft("to") }}
-              onMouseDown={(event) => startDrag(event, "to")}
+              onPointerDown={(event) => startDrag(event, "to")}
               onKeyDown={(event) => onHandleKey(event, "to")}
             />
           </div>
@@ -737,22 +787,24 @@ export function RevisionsApp(props: RevisionsAppProps) {
             {compareTwo && fromPos && (
               <div class="npe-revs__diff-meta npe-revs__diff-meta--from">
                 <div class="npe-revs__diff-title">
-                  <strong id="npe-revs-from">从：</strong>
+                  <strong id="npe-revs-from">{__("RevisionsApp.From")}</strong>
                   <AuthorCard position={fromPos} labelId="npe-revs-from-author" />
                 </div>
               </div>
             )}
             <div class="npe-revs__diff-meta npe-revs__diff-meta--to">
               <div class="npe-revs__diff-title">
-                <strong id="npe-revs-to">到：</strong>
+                <strong id="npe-revs-to">{__("RevisionsApp.To")}</strong>
                 <AuthorCard position={toPos} labelId="npe-revs-to-author" />
                 <button
                   type="button"
                   class="np-btn np-btn--primary np-btn--sm npe-revs__restore"
-                  disabled={toPos.current || toPos.revisionId === null || restoring}
+                  disabled={restoreDisabled}
                   onClick={() => void restore()}
                 >
-                  {toPos.autosave ? "恢复此自动保存" : "恢复此版本"}
+                  {toPos.autosave
+                    ? __("RevisionsApp.RestoreThisAutosave")
+                    : __("RevisionsApp.RestoreThisRevision")}
                 </button>
               </div>
             </div>
@@ -767,13 +819,29 @@ export function RevisionsApp(props: RevisionsAppProps) {
           </div>
           {error && (
             <div class="npe-revs__error" role="alert">
-              加载比较时发生错误。请刷新页面并重试。
+              {__("RevisionsApp.AnErrorOccurredWhileLoadingTheComparisonPleaseReloadThe")}
             </div>
           )}
+          {unavailable && <div class="npe-revs__error" role="alert">
+            <p>{__("VisualRevision.Missing")}</p>
+            <button type="button" class="np-btn" onClick={() => {
+              const current = positions.findIndex((position) => position.current);
+              go({ compareTwo: false, from: current - 1, to: current });
+            }}>
+              {__("RevisionsApp.ViewAvailableRevisions")}
+            </button>
+          </div>}
+          {restoreConflict && <div class="npe-revs__error" role="alert">
+            <p>{__("VisualRevision.RefreshBeforeRestore")}</p>
+            <button type="button" class="np-btn" onClick={() => {
+              writeSelectionUrl();
+              window.location.reload();
+            }}>{__("RevisionsApp.ReloadComparison")}</button>
+          </div>}
           <div class="npe-revs__fields" aria-busy={loading ? "true" : "false"}>
             {fields && (
               <>
-                <h2>标题</h2>
+                <h2>{__("Decorations.Title")}</h2>
                 {fields.titleChanged ? (
                   <DiffTable rows={fields.title} />
                 ) : (
@@ -789,13 +857,13 @@ export function RevisionsApp(props: RevisionsAppProps) {
                 )}
                 {fields.content && (
                   <>
-                    <h2>内容</h2>
+                    <h2>{__("CommandPalette.Content")}</h2>
                     <DiffTable rows={fields.content} />
                   </>
                 )}
                 {fields.excerpt && (
                   <>
-                    <h2>摘要</h2>
+                    <h2>{__("PostSummary.Excerpt")}</h2>
                     <DiffTable rows={fields.excerpt} />
                   </>
                 )}

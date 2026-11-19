@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +13,7 @@ using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
-/// <summary>评论页（照 WordPress edit-comments.php），三条场景：状态标签页与计数、各行的作者 / 正文 / 所属内容 → 按状态与内容筛选、搜索 → 没有审核能力的人进不来 → 行内回复框；
-/// 行操作与批量操作经动作端点改状态（表单）；脚本就地改状态、回复与快速编辑回 JSON。</summary>
+/// <summary>评论页（照 WordPress edit-comments.php）：状态计数、筛选、搜索与行内回复；表单与脚本的审核操作；所属内容的编辑和查看链接按权限显示。</summary>
 public sealed partial class CommentsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -209,18 +209,39 @@ public sealed partial class CommentsTests
         Assert.Equal(StatusCodes.Status302Found, pending.StatusCode);
         Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
 
-        // —— 步骤：回收站页彻底删除 ——
-        var delete = await PostAsync(site, site.Editor, cookie, [("action", $"delete:{ids.Trashed}"), ("returnUrl", "/admin/comments?status=trashed"), ("__RequestVerificationToken", token)]);
-        Assert.Equal(StatusCodes.Status302Found, delete.StatusCode);
-        Assert.Contains("deleted=1", delete.Headers.Location.ToString(), StringComparison.Ordinal);
+        // —— 步骤：混合批量去重，正常评论移回收站，垃圾与回收站永久删除；撤销仅恢复软删项 ——
+        var mixed = await PostAsync(site, site.Editor, cookie,
+            [("action", "delete"), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)),
+             ("ids", ids.Spam.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Spam.ToString(CultureInfo.InvariantCulture)),
+             ("ids", ids.Trashed.ToString(CultureInfo.InvariantCulture)), ("ids", ids.Trashed.ToString(CultureInfo.InvariantCulture)),
+             ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Equal(StatusCodes.Status302Found, mixed.StatusCode);
+        var mixedQuery = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("http://localhost" + mixed.Headers.Location).Query);
+        Assert.Equal("1", mixedQuery["trashed"].ToString());
+        Assert.Equal("2", mixedQuery["deleted"].ToString());
+        Assert.Equal($"{ids.Approved}:pending", mixedQuery["ids"].ToString());
+        Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Approved)).Status);
+        Assert.Null(await FindAsync(site, ids.Spam));
         Assert.Null(await FindAsync(site, ids.Trashed));
-        Assert.DoesNotContain("这条已经删掉了", (await site.GetAsync("/admin/comments?status=trashed", site.Editor, Ct)).Body, StringComparison.Ordinal);
+        var mixedNotice = (await site.GetAsync(mixed.Headers.Location.ToString(), site.Editor, Ct)).Body;
+        Assert.Contains("已移动 1 条评论到回收站。", mixedNotice, StringComparison.Ordinal);
+        Assert.Contains("已永久删除 2 条评论。", mixedNotice, StringComparison.Ordinal);
+        Assert.Contains($"name=\"from.{ids.Approved}\" value=\"pending\"", mixedNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"from.{ids.Spam}\"", mixedNotice, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"from.{ids.Trashed}\"", mixedNotice, StringComparison.Ordinal);
+        var mixedUndo = await PostAsync(site, site.Editor, cookie,
+            [("action", "untrash"), ("ids", ids.Approved.ToString(CultureInfo.InvariantCulture)),
+             ($"from.{ids.Approved}", "pending"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+        Assert.Contains("untrashed=1", mixedUndo.Headers.Location.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CommentStatus.Pending, (await GetAsync(site, ids.Approved)).Status);
+        Assert.Null(await FindAsync(site, ids.Spam));
+        Assert.Null(await FindAsync(site, ids.Trashed));
 
         // —— 步骤：没有防伪令牌回列表带错误，匿名 401 ——
-        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Spam}"), ("returnUrl", "/admin/comments")]);
+        var expired = await PostAsync(site, site.Editor, null, [("action", $"trash:{ids.Pending}"), ("returnUrl", "/admin/comments")]);
         Assert.Equal(StatusCodes.Status302Found, expired.StatusCode);
         Assert.Contains("error", Flash(expired), StringComparison.Ordinal);
-        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Spam)).Status);
+        Assert.Equal(CommentStatus.Spam, (await GetAsync(site, ids.Pending)).Status);
         Assert.Equal(StatusCodes.Status401Unauthorized, (await PostAsync(site, null, null, [("action", "trash:1")])).StatusCode);
     }
 
@@ -253,8 +274,16 @@ public sealed partial class CommentsTests
             Assert.Equal(2, root.GetProperty("post").GetProperty("approved").GetInt32());
         }
 
-        // —— 步骤：移到回收站，再撤销回到原来的状态（from.{id}） ——
-        Assert.Contains("\"status\":\"trashed\"", (await Ajax(("action", $"trash:{ids.Pending2}"))).Body, StringComparison.Ordinal);
+        // —— 步骤：待审评论直接 delete 也移到回收站，反馈真实状态与计数，再撤销 ——
+        var pendingDelete = await Ajax(("action", $"delete:{ids.Pending2}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(pendingDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("trashed", root.GetProperty("status").GetString());
+            Assert.Equal(0, root.GetProperty("counts").GetProperty("pending").GetInt32());
+            Assert.Equal(2, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
         Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
         var restored = await Ajax(("action", $"untrash:{ids.Pending2}"), ($"from.{ids.Pending2}", "pending"));
         Assert.Contains("\"status\":\"pending\"", restored.Body, StringComparison.Ordinal);
@@ -290,9 +319,154 @@ public sealed partial class CommentsTests
         Assert.Equal("王磊磊", after.AuthorName);
         Assert.Equal("http://wanglei.example", after.AuthorUrl);
 
-        // —— 步骤：永久删除 ——
-        Assert.Contains("\"ok\":true", (await Ajax(("action", $"delete:{ids.Trashed}"))).Body, StringComparison.Ordinal);
+        // —— 步骤：已批准评论直接 delete 也只移回收站，回收站评论才永久删除 ——
+        var approvedDelete = await Ajax(("action", $"delete:{ids.Pending2}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(approvedDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.Equal("trashed", root.GetProperty("status").GetString());
+            Assert.Equal(4, root.GetProperty("counts").GetProperty("approved").GetInt32());
+            Assert.Equal(2, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
+
+        Assert.Equal(CommentStatus.Trashed, (await GetAsync(site, ids.Pending2)).Status);
+        var trashedDelete = await Ajax(("action", $"delete:{ids.Trashed}"));
+        using (var json = System.Text.Json.JsonDocument.Parse(trashedDelete.Body))
+        {
+            var root = json.RootElement;
+            Assert.True(root.GetProperty("ok").GetBoolean());
+            Assert.True(!root.TryGetProperty("status", out var status) || status.ValueKind == System.Text.Json.JsonValueKind.Null);
+            Assert.Equal(4, root.GetProperty("counts").GetProperty("all").GetInt32());
+            Assert.Equal(1, root.GetProperty("counts").GetProperty("trashed").GetInt32());
+        }
+
         Assert.Null(await FindAsync(site, ids.Trashed));
+    }
+
+    [Fact]
+    public async Task 审核评论时按所属文章权限显示链接()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(CommentsPlugin)], Ct);
+        const string privateUrl = "/private-comment-post";
+        const string publicUrl = "/public-comment-post";
+        const string replyBody = "私密文章的回复。";
+        long privatePost, publicPost, parent, reply;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var contents = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
+            privatePost = await SaveContent(contents, new ContentDraft(PostsPlugin.PostType)
+            {
+                Slug = privateUrl[1..],
+                Title = "私密文章的标题",
+                Status = ContentStatus.Private,
+                AuthorId = site.Author.GetUserId(),
+            });
+            publicPost = await SaveContent(contents, new ContentDraft(PostsPlugin.PostType)
+            {
+                Slug = publicUrl[1..],
+                Title = "公开文章的标题",
+                Status = ContentStatus.Published,
+                AuthorId = site.Author.GetUserId(),
+            });
+            parent = await Save(comments, new CommentDraft(privatePost)
+            {
+                AuthorName = "私密文章的访客",
+                Body = "私密文章的上级评论。",
+                Status = CommentStatus.Approved,
+                Imported = true,
+            });
+            reply = await Save(comments, new CommentDraft(privatePost)
+            {
+                ParentId = parent,
+                AuthorName = "回复访客",
+                AuthorEmail = "reply@example.com",
+                Body = replyBody,
+                Status = CommentStatus.Pending,
+                Imported = true,
+            });
+            await Save(comments, new CommentDraft(publicPost)
+            {
+                AuthorName = "公开文章的访客",
+                Body = "公开文章的评论。",
+                Status = CommentStatus.Approved,
+                Imported = true,
+            });
+            await scope.ServiceProvider.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Subscriber, [Capabilities.CommentsModerate], Ct);
+        }
+
+        var editCommentUrl = AdminPaths.CommentEdit(reply);
+        var approvalPage = await site.GetAsync($"{editCommentUrl}/moderate?action=approve", site.Subscriber, Ct);
+        Assert.Contains($"value=\"approve:{reply}\"", approvalPage.Body, StringComparison.Ordinal);
+        var (approveToken, approveCookie) = Csrf(approvalPage);
+        var approval = await PostAsync(site, site.Subscriber, approveCookie,
+            [("action", $"approve:{reply}"), ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", approveToken)]);
+        Assert.Equal(StatusCodes.Status302Found, approval.StatusCode);
+        Assert.Equal(CommentStatus.Approved, (await GetAsync(site, reply)).Status);
+
+        await VerifyLinksAsync(site.Subscriber, canReadPrivate: false, canEdit: false);
+
+        await using (var scope = site.Site.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IRoleDirectory>().GrantAsync(CoreRoles.Subscriber,
+                [Capabilities.Content(PostsPlugin.PostType, Capabilities.ReadPrivate)], Ct);
+        }
+
+        await VerifyLinksAsync(site.Subscriber, canReadPrivate: true, canEdit: false);
+        await VerifyLinksAsync(site.Editor, canReadPrivate: true, canEdit: true);
+
+        async Task VerifyLinksAsync(ClaimsPrincipal user, bool canReadPrivate, bool canEdit)
+        {
+            var list = await site.GetAsync("/admin/comments", user, Ct);
+            var edit = await site.GetAsync(editCommentUrl, user, Ct);
+            var confirm = await site.GetAsync($"{editCommentUrl}/moderate?action=spam", user, Ct);
+            var (token, cookie) = Csrf(list);
+            var ajax = await PostAsync(site, user, cookie, [("action", $"edit:{reply}"), ("body", replyBody), ("ajax", "1"),
+                ("returnUrl", "/admin/comments"), ("__RequestVerificationToken", token)]);
+            Assert.Equal(StatusCodes.Status200OK, ajax.StatusCode);
+            using var json = JsonDocument.Parse(ajax.Body);
+            Assert.True(json.RootElement.GetProperty("ok").GetBoolean(), ajax.Body);
+            var row = json.RootElement.GetProperty("row").GetString();
+            Assert.NotNull(row);
+
+            var privateEditUrl = AdminPaths.ContentEdit(PostsPlugin.PostType, privatePost);
+            var replyAnchor = $"{privateUrl}#comment-{reply}";
+            var parentAnchor = $"{privateUrl}#comment-{parent}";
+            foreach (var page in new[] { list, edit, confirm })
+            {
+                Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+                Assert.Contains(replyBody, page.Body, StringComparison.Ordinal);
+                Assert.Contains("私密文章的标题", page.Body, StringComparison.Ordinal);
+                AssertLink(page.Body, privateEditUrl, canEdit);
+            }
+
+            AssertLink(list.Body, AdminPaths.ContentEdit(PostsPlugin.PostType, publicPost), canEdit);
+            AssertLink(list.Body, publicUrl, expected: true);
+            AssertLink(row, privateEditUrl, canEdit);
+            Assert.Contains(replyBody, row, StringComparison.Ordinal);
+            foreach (var html in new[] { list.Body, row })
+            {
+                AssertLink(html, privateUrl, canReadPrivate);
+                AssertLink(html, replyAnchor, canReadPrivate);
+                AssertLink(html, parentAnchor, canReadPrivate);
+            }
+
+            foreach (var html in new[] { edit.Body, confirm.Body })
+            {
+                AssertLink(html, "http://localhost" + replyAnchor, canReadPrivate);
+                AssertLink(html, "http://localhost" + parentAnchor, canReadPrivate);
+            }
+        }
+
+        static void AssertLink(string html, string url, bool expected)
+        {
+            var href = $"href=\"{url}\"";
+            if (expected)
+                Assert.Contains(href, html, StringComparison.Ordinal);
+            else
+                Assert.DoesNotContain(href, html, StringComparison.Ordinal);
+        }
     }
 
     private sealed record Seeded(long Post, long Other, long Pending, long Pending2, long Approved, long Spam, long Trashed);
@@ -344,9 +518,11 @@ public sealed partial class CommentsTests
         return page.Items[0];
     }
 
-    private static async Task<(string Token, string Cookie)> CsrfAsync(AdminSite site, ClaimsPrincipal user)
+    private static async Task<(string Token, string Cookie)> CsrfAsync(AdminSite site, ClaimsPrincipal user) =>
+        Csrf(await site.GetAsync("/admin/comments", user, Ct));
+
+    private static (string Token, string Cookie) Csrf(TestResponse page)
     {
-        var page = await site.GetAsync("/admin/comments", user, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var token = TokenPattern().Match(page.Body).Groups[1].Value;
         var cookie = page.Headers.SetCookie.Select(static c => c!.Split(';')[0]).First(static c => c.StartsWith("np_csrf=", StringComparison.Ordinal));

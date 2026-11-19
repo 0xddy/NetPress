@@ -1,18 +1,14 @@
 using System.Buffers.Text;
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Primitives;
-using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Api;
@@ -54,20 +50,110 @@ public static class LocalUrls
 
 public static class Problems
 {
-    /// <summary>400：请求不合法，<paramref name="errors"/> 按字段列原因。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <param name="detail">说明。</param>
-    /// <param name="errors">各项原因。</param>
-    /// <returns>结果。</returns>
-    public static IResult BadRequest(ITranslator translator, string detail, IReadOnlyList<string>? errors = null) =>
-        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: translator["请求不合法"], detail: detail, extensions: errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
+    /// <summary>语义键与参数保留到输出时，错误码始终使用未翻译的键。</summary>
+    public static IResult BadRequest(string key, params object[] arguments) =>
+        Problem(StatusCodes.Status400BadRequest, "Errors.BadRequest", key, arguments);
 
-    /// <summary>400：从地址安装时包的地址不合法（<c>code</c> 为 <c>url</c>，同安装器的发现代码）。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <param name="detail">说明。</param>
-    /// <returns>结果。</returns>
-    public static IResult InvalidPackageUrl(ITranslator translator, string detail) =>
-        Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: translator["请求不合法"], detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "url" });
+    /// <summary>字段错误扩展沿用原来的列表形状。</summary>
+    public static IResult BadRequest(string key, IReadOnlyList<string> errors, params object[] arguments) =>
+        Problem(StatusCodes.Status400BadRequest, "Errors.BadRequest", key, arguments,
+            errors.Count > 0 ? new Dictionary<string, object?> { ["errors"] = errors } : null);
+
+    public static IResult NotFound(string key, params object[] arguments) =>
+        Problem(StatusCodes.Status404NotFound, "Errors.NotFound", key, arguments);
+
+    public static IResult Conflict(string key, params object[] arguments) =>
+        Problem(StatusCodes.Status409Conflict, "Errors.Conflict", key, arguments);
+
+    public static IResult PreconditionFailed() =>
+        Problem(StatusCodes.Status412PreconditionFailed, "Errors.PreconditionFailed", "ApiSupport.TheVersionSpecifiedByIfMatchIsNotTheCurrent");
+
+    public static IResult InvalidPackageUrl(string key, params object[] arguments) =>
+        Problem(StatusCodes.Status400BadRequest, "Errors.BadRequest", key, arguments, code: "url");
+
+    /// <summary>外部或已翻译的说明必须显式走 Detail，不能成为错误码。</summary>
+    public static IResult BadRequestDetail(string detail, IReadOnlyList<string>? errors = null, string code = "Errors.BadRequest") =>
+        Detail(StatusCodes.Status400BadRequest, "Errors.BadRequest", detail, code,
+            errors is { Count: > 0 } ? new Dictionary<string, object?> { ["errors"] = errors } : null);
+
+    public static IResult NotFoundDetail(string detail, string code = "Errors.NotFound") =>
+        Detail(StatusCodes.Status404NotFound, "Errors.NotFound", detail, code);
+
+    public static IResult ConflictDetail(string detail, string code = "Errors.Conflict") =>
+        Detail(StatusCodes.Status409Conflict, "Errors.Conflict", detail, code);
+
+    public static IResult InvalidPackageUrlDetail(string detail) =>
+        Detail(StatusCodes.Status400BadRequest, "Errors.BadRequest", detail, "url");
+
+    /// <summary>否决原因可以是语义键或插件原文；未知文本按原样输出。</summary>
+    public static IResult Rejected(IReadOnlyList<string> messages) => new LocalizedProblemResult(translator =>
+    {
+        var errors = messages.Select(message => TranslateKnown(translator, message)).ToArray();
+        return Create(StatusCodes.Status422UnprocessableEntity, translator["Errors.Rejected"], string.Join(translator["Punctuation.Semicolon"].Value, errors),
+            "Errors.Rejected", new Dictionary<string, object?> { ["errors"] = errors });
+    });
+
+    /// <summary>单条语义原因与占位参数也在响应输出时翻译。</summary>
+    public static IResult Rejected(string key, params object[] arguments) => new LocalizedProblemResult(translator =>
+    {
+        string message = arguments.Length > 0 ? translator[key, arguments] : translator[key];
+        return Create(StatusCodes.Status422UnprocessableEntity, translator["Errors.Rejected"], message,
+            key, new Dictionary<string, object?> { ["errors"] = new[] { message } });
+    });
+
+    /// <summary>统一的语义键输出入口，扩展字段按原样保留。</summary>
+    public static IResult Problem(int statusCode, string title, string key, object[]? arguments = null,
+        IDictionary<string, object?>? extensions = null, string? code = null) => new LocalizedProblemResult(translator =>
+            Create(statusCode, translator[title], arguments is { Length: > 0 } ? translator[key, arguments] : translator[key], code ?? key, extensions));
+
+    /// <summary>输出外部说明；标题仍由统一层按请求语言翻译。</summary>
+    public static IResult Detail(int statusCode, string title, string? detail, string? code = null,
+        IDictionary<string, object?>? extensions = null) => new LocalizedProblemResult(translator =>
+            Create(statusCode, translator[title], detail, code ?? title, extensions));
+
+    /// <summary>包安装成功但激活失败时，保留失败状态与扩展，并在输出时补充安装说明。</summary>
+    internal static IResult WithDetail(IResult original, string key, params object[] arguments) => new LocalizedProblemResult(translator =>
+    {
+        var problem = original is LocalizedProblemResult localized
+            ? localized.Resolve(translator)
+            : Create(StatusCodes.Status422UnprocessableEntity, translator["Admin.ActivationFailed"], null, "Admin.ActivationFailed", null);
+        problem.Detail = translator[key, [.. arguments, problem.Detail ?? string.Empty]];
+        return problem;
+    });
+
+    private static string TranslateKnown(IStringLocalizer translator, string message)
+    {
+        var translated = translator[message];
+        return translated.ResourceNotFound ? message : translated.Value;
+    }
+
+    private static ProblemDetails Create(int status, string title, string? detail, string code, IDictionary<string, object?>? extensions)
+    {
+        var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+        if (extensions is not null)
+        {
+            foreach (var extension in extensions)
+            {
+                problem.Extensions[extension.Key] = extension.Value;
+            }
+        }
+
+        problem.Extensions["code"] = code;
+        return problem;
+    }
+
+    /// <summary>仅在执行结果时解析请求作用域的翻译器，保证请求语言与响应一致。</summary>
+    private sealed class LocalizedProblemResult(Func<IStringLocalizer, ProblemDetails> resolve) : IResult
+    {
+        internal ProblemDetails Resolve(IStringLocalizer translator) => resolve(translator);
+
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            ArgumentNullException.ThrowIfNull(httpContext);
+            var translator = httpContext.RequestServices.GetRequiredService<IStringLocalizer>();
+            return Results.Problem(Resolve(translator)).ExecuteAsync(httpContext);
+        }
+    }
 
     /// <summary>从地址安装的请求体里的地址：http / https 的完整地址才算数。</summary>
     /// <param name="text">地址。</param>
@@ -85,55 +171,6 @@ public static class Problems
         return true;
     }
 
-    /// <summary>422：校验没通过或被钩子否决。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <param name="messages">原因。</param>
-    /// <returns>结果。</returns>
-    public static IResult Rejected(ITranslator translator, IReadOnlyList<string> messages) =>
-        Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: translator["保存被拒绝"], detail: JoinReasons(messages), extensions: new Dictionary<string, object?> { ["errors"] = messages });
-
-    /// <summary>把几条原因连成一句（分号是分隔符，不是文案）。</summary>
-    private static string JoinReasons(IReadOnlyList<string> messages) => string.Join("；", messages);  // i18n: ignore
-
-    /// <summary>404。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <param name="what">没找到的东西。</param>
-    /// <returns>结果。</returns>
-    public static IResult NotFound(ITranslator translator, string what) => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: translator["不存在"], detail: what);
-
-    /// <summary>409：版本冲突。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <param name="detail">说明。</param>
-    /// <returns>结果。</returns>
-    public static IResult Conflict(ITranslator translator, string detail) => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: translator["冲突"], detail: detail);
-
-    /// <summary>412：条件请求没满足。</summary>
-    /// <param name="translator">翻译器。</param>
-    /// <returns>结果。</returns>
-    public static IResult PreconditionFailed(ITranslator translator) => Results.Problem(statusCode: StatusCodes.Status412PreconditionFailed, title: translator["版本已变化"], detail: translator["If-Match 指定的版本不是当前版本，请重新读取后再改"]);
-
-    internal static string GetTraceId(HttpContext context) => Activity.Current?.Id ?? context.TraceIdentifier;
-
-    internal static void SetProblemMetadata(HttpContext context, ProblemDetails problem)
-    {
-        var traceId = GetTraceId(context);
-        context.Response.Headers["X-Request-ID"] = traceId;
-        problem.Extensions["traceId"] = traceId;
-        if (!problem.Extensions.ContainsKey("code"))
-        {
-            var status = problem.Status ?? context.Response.StatusCode;
-            problem.Extensions["code"] = status switch
-            {
-                StatusCodes.Status400BadRequest => "Errors.BadRequest",
-                StatusCodes.Status401Unauthorized => "Errors.Unauthenticated",
-                StatusCodes.Status403Forbidden => "Errors.Forbidden",
-                StatusCodes.Status404NotFound => "Errors.NotFound",
-                StatusCodes.Status409Conflict => "Errors.Conflict",
-                StatusCodes.Status500InternalServerError => "Errors.Unexpected",
-                _ => "Errors.Http" + status.ToString(CultureInfo.InvariantCulture),
-            };
-        }
-    }
 }
 
 /// <summary>分页：<c>page / pageSize</c> 参数，响应带 <c>X-Total-Count</c>、<c>X-Total-Pages</c> 与 <c>Link</c> 头。</summary>
@@ -413,89 +450,4 @@ public static class JsonFields
 
         return result;
     }
-}
-
-/// <summary>将核心和插件的领域异常转换为 REST Problem Details。</summary>
-public sealed partial class DomainExceptionFilter : IEndpointFilter
-{
-    /// <inheritdoc />
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(next);
-        var http = context.HttpContext;
-        object? result;
-        try
-        {
-            result = await next(context);
-        }
-        catch (Exception exception) when (!http.Response.HasStarted && !http.RequestAborted.IsCancellationRequested)
-        {
-            result = MapException(http, exception);
-        }
-
-        if (result is ProblemHttpResult problem)
-        {
-            Problems.SetProblemMetadata(http, problem.ProblemDetails);
-        }
-
-        return result;
-    }
-
-    private static IResult MapException(HttpContext http, Exception exception)
-    {
-        try
-        {
-            foreach (var mapper in http.RequestServices.GetServices<IExceptionProblemMapper>())
-            {
-                if (mapper.Map(exception) is not { } problem)
-                {
-                    continue;
-                }
-
-                if (problem.StatusCode is < 400 or > 599 || string.IsNullOrWhiteSpace(problem.Code) ||
-                    string.IsNullOrWhiteSpace(problem.Detail) || problem.RetryAfterSeconds is < 0)
-                {
-                    throw new InvalidOperationException("异常映射器返回的 Problem Details 无效。"); // i18n: ignore
-                }
-
-                if (problem.RetryAfterSeconds is { } retryAfter)
-                {
-                    http.Response.Headers.RetryAfter = retryAfter.ToString(CultureInfo.InvariantCulture);
-                }
-
-                var extensions = new Dictionary<string, object?> { ["code"] = problem.Code };
-                if (problem.FieldErrors is { Count: > 0 } fields)
-                {
-                    extensions.Add("fieldErrors", fields);
-                }
-
-                return Results.Problem(statusCode: problem.StatusCode, detail: problem.Detail, extensions: extensions);
-            }
-        }
-        catch (Exception mappingFailure) when (!http.RequestAborted.IsCancellationRequested)
-        {
-            return Unexpected(http, new AggregateException(exception, mappingFailure));
-        }
-
-        var translator = http.RequestServices.GetRequiredService<ITranslator>();
-        return exception switch
-        {
-            ContentNotFoundException or UserNotFoundException => Problems.NotFound(translator, exception.Message),
-            ContentConflictException => Problems.Conflict(translator, exception.Message),
-            ContentException or UserException or ArgumentException => Problems.BadRequest(translator, exception.Message),
-            JsonException => Problems.BadRequest(translator, translator["请求体不是合法的 JSON：{0}", exception.Message]),
-            _ => Unexpected(http, exception),
-        };
-    }
-
-    private static IResult Unexpected(HttpContext http, Exception exception)
-    {
-        var logger = http.RequestServices.GetRequiredService<ILogger<DomainExceptionFilter>>();
-        LogUnexpected(logger, Problems.GetTraceId(http), exception);
-        return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "REST 请求失败，编号 {TraceId}")] // i18n: ignore
-    private static partial void LogUnexpected(ILogger logger, string traceId, Exception exception);
 }

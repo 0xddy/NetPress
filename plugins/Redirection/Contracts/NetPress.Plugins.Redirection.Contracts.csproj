@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.Redirection.Contracts</RootNamespace>
+    <IsNetPressPlugin>false</IsNetPressPlugin>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>

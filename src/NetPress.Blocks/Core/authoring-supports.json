@@ -1,0 +1,2421 @@
+{
+  "core/paragraph": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/heading": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/list": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "ordered": "content",
+      "values": "content"
+    }
+  },
+  "core/list-item": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [],
+      "border": [],
+      "color": [
+        "text"
+      ]
+    },
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/quote": {
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "value": "content",
+      "citation": "content",
+      "text": "content"
+    }
+  },
+  "core/pullquote": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "value": "content",
+      "citation": "content",
+      "text": "content"
+    }
+  },
+  "core/verse": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/footnotes": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/media-text": {
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "mediaAlt": "content",
+      "mediaId": "content",
+      "mediaUrl": "content",
+      "href": "content",
+      "mediaType": "content"
+    }
+  },
+  "core/cover": {
+    "elementColors": [
+      "heading"
+    ],
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": false,
+    "textColor": true,
+    "layout": true,
+    "aspectRatio": true,
+    "layoutJustification": false,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [],
+      "elements": [
+        "heading"
+      ],
+      "dimensions": [
+        "aspectRatio",
+        "minHeight"
+      ],
+      "spacing": [
+        "padding",
+        "margin",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content"
+    }
+  },
+  "core/columns": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ],
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": false,
+    "gradients": true,
+    "blockGapAxes": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "margin",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/column": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ],
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": true,
+    "gradients": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "margin",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/group": {
+    "elementColors": [
+      "link",
+      "heading",
+      "button"
+    ],
+    "shadow": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "padding": true,
+    "blockGap": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "layout": true,
+    "gradients": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "margin",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ],
+      "color": [
+        "background",
+        "text"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/query-pagination": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": true,
+    "borderControls": [],
+    "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ]
+    },
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/query-no-results": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "borderControls": [],
+    "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "color": []
+    },
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-template": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "align": [
+      "wide",
+      "full"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text"
+      ],
+      "border": [],
+      "spacing": [
+        "blockGap"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-title": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "spacing": [
+        "padding",
+        "margin"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "rel": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    }
+  },
+  "core/post-date": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "datetime": "content",
+      "isLink": "content",
+      "link": "content"
+    },
+    "gradients": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "spacing": [
+        "padding",
+        "margin"
+      ],
+      "border": [
+        "radius",
+        "color",
+        "width",
+        "style"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ]
+    }
+  },
+  "core/post-excerpt": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "textColumns": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "elements": [
+        "link"
+      ],
+      "spacing": [
+        "padding",
+        "margin"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "moreText": "content"
+    }
+  },
+  "core/post-author": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    }
+  },
+  "core/site-title": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [],
+      "border": [],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ]
+    },
+    "writingMode": true,
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    }
+  },
+  "core/page-list": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true
+  },
+  "core/categories": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
+    }
+  },
+  "core/latest-posts": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/term-template": {
+    "elementColors": [
+      "link"
+    ],
+    "defaultControls": {
+      "spacing": ["blockGap"]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/term-name": {
+    "elementColors": [
+      "link"
+    ],
+    "defaultControls": {
+      "elements": ["link"],
+      "spacing": ["padding"],
+      "border": ["color", "width", "style"]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/term-description": {
+    "elementColors": [
+      "link"
+    ],
+    "defaultControls": {
+      "spacing": ["padding", "margin"],
+      "border": ["color", "width", "style", "radius"]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-author-biography": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-terms": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "prefix": "content",
+      "suffix": "content"
+    }
+  },
+  "core/post-comments-link": {
+    "elementColors": [
+      "link"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "padding",
+        "margin"
+      ],
+      "border": [
+        "color",
+        "style",
+        "width",
+        "radius"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-comments-form": {
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/post-navigation-link": {
+    "elementColors": [
+      "link"
+    ],
+    "writingMode": true,
+    "defaultControls": {
+      "color": [],
+      "elements": [
+        "link"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
+    }
+  },
+  "core/loginout": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/archives": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/calendar": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/breadcrumbs": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comments": {
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/comment-author-name": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comment-date": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comment-content": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/comment-edit-link": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comment-reply-link": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/comments-pagination": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/latest-comments": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/rss": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "feedURL": "content"
+    }
+  },
+  "core/playlist": {
+    "elementColors": [
+      "link"
+    ],
+    "interactivity": true,
+    "contentRole": false
+  },
+  "core/button": {
+    "shadow": true,
+    "writingMode": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "title": "content",
+      "text": "content",
+      "linkTarget": "content",
+      "rel": "content",
+      "target": "content"
+    }
+  },
+  "core/image": {
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "radius"
+    ],
+    "interactivity": true,
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "url": "content",
+      "alt": "content",
+      "caption": "content",
+      "title": "content",
+      "href": "content",
+      "id": "content",
+      "src": "content",
+      "media": "content"
+    }
+  },
+  "core/post-featured-image": {
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "radius"
+    ],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "rel": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    },
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ]
+  },
+  "core/buttons": {
+    "layout": true,
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "margin",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ],
+      "color": [
+        "background"
+      ]
+    },
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true
+  },
+  "core/site-tagline": {
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [],
+      "border": [],
+      "color": [
+        "background",
+        "text"
+      ]
+    },
+    "writingMode": true,
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true
+  },
+  "core/video": {
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "defaultControls": {
+      "spacing": []
+    },
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content",
+      "id": "content",
+      "blob": "local",
+      "src": "content",
+      "tracks": "content",
+      "media": "content"
+    }
+  },
+  "core/embed": {
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "margin"
+      ]
+    },
+    "anchor": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "caption": "content",
+      "type": "content",
+      "providerNameSlug": "content",
+      "responsive": "content",
+      "previewable": "content"
+    }
+  },
+  "core/gallery": {
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "blockGap": true,
+    "blockGapAxes": true,
+    "layout": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius"
+      ],
+      "color": []
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content"
+    }
+  },
+  "core/table": {
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "padding": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "borderControls": [
+      "color",
+      "width",
+      "style"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style"
+      ],
+      "spacing": []
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "caption": "content",
+      "rows": "content"
+    }
+  },
+  "core/query": {
+    "fontSize": false,
+    "lineHeight": false,
+    "fontFamily": false,
+    "fontWeight": false,
+    "fontStyle": false,
+    "letterSpacing": false,
+    "textDecoration": false,
+    "textTransform": false,
+    "anchor": true,
+    "backgroundColor": false,
+    "textColor": false,
+    "gradients": false,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": true,
+    "borderControls": [],
+    "align": [
+      "wide",
+      "full"
+    ],
+    "defaultControls": {},
+    "elementColors": [],
+    "interactivity": true,
+    "contentRole": false
+  },
+  "core/query-pagination-previous": {
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "borderControls": [],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background"
+      ]
+    },
+    "elementColors": [],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/query-pagination-numbers": {
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "borderControls": [],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background"
+      ]
+    },
+    "elementColors": [],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/query-pagination-next": {
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "anchor": true,
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "padding": false,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "borderControls": [],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background"
+      ]
+    },
+    "elementColors": [],
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-author-name": {
+    "elementColors": [
+      "link"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [
+        "background",
+        "text",
+        "link"
+      ],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    }
+  },
+  "core/post-content": {
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "fontSize": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "lineHeight": true,
+    "letterSpacing": true,
+    "textDecoration": true,
+    "textTransform": true,
+    "textColor": true,
+    "backgroundColor": true,
+    "gradients": true,
+    "anchor": true,
+    "margin": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "padding": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "color": [],
+      "border": [
+        "color",
+        "width",
+        "style",
+        "radius"
+      ]
+    },
+    "align": [
+      "wide",
+      "full"
+    ],
+    "minHeight": true,
+    "layout": true,
+    "blockGap": true,
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/accordion": {
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    },
+    "contentRole": true
+  },
+  "core/accordion-item": {
+    "interactivity": true,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    },
+    "contentRole": true
+  },
+  "core/accordion-heading": {
+    "interactivity": true,
+    "anchor": true,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize",
+        "fontFamily"
+      ],
+      "spacing": [
+        "padding"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "title": "content"
+    }
+  },
+  "core/accordion-panel": {
+    "interactivity": true,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [],
+    "shadow": true,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ],
+      "border": [
+        "color",
+        "radius",
+        "style",
+        "width"
+      ]
+    },
+    "contentRole": true
+  },
+  "core/avatar": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/audio": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "src": "content",
+      "caption": "content",
+      "id": "content",
+      "media": "content"
+    }
+  },
+  "core/freeform": {
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/code": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/comment-author-avatar": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comment-template": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comments-pagination-previous": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comments-pagination-next": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comments-pagination-numbers": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/comments-title": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/details": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "anchor": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": true,
+    "elementColors": [
+      "link"
+    ],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": true,
+    "fontFamily": true,
+    "fontWeight": true,
+    "fontStyle": true,
+    "textTransform": true,
+    "textDecoration": true,
+    "letterSpacing": true,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "typography": [
+        "fontSize"
+      ],
+      "spacing": []
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "summary": "content"
+    }
+  },
+  "core/file": {
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": false,
+    "gradients": true,
+    "elementColors": [
+      "link"
+    ],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "borderControls": [
+      "radius",
+      "color",
+      "width",
+      "style"
+    ],
+    "defaultControls": {
+      "color": [
+        "background",
+        "link"
+      ],
+      "border": [
+        "radius",
+        "color",
+        "width",
+        "style"
+      ]
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "blob": "local",
+      "href": "content",
+      "fileName": "content",
+      "textLinkHref": "content",
+      "downloadButtonText": "content"
+    }
+  },
+  "core/form": {
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/form-input": {
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "placeholder": "content"
+    }
+  },
+  "core/form-submit-button": {
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/form-submission-notification": {
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/home-link": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content"
+    }
+  },
+  "core/html": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "content": "local",
+      "text": "local"
+    }
+  },
+  "core/icon": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "icon": "content"
+    }
+  },
+  "core/math": {
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "latex": "content"
+    }
+  },
+  "core/missing": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/more": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "customText": "content"
+    }
+  },
+  "core/navigation": {
+    "interactivity": true,
+    "contentRole": true,
+    "blockGap": true,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "defaultControls": {
+      "spacing": [
+        "blockGap"
+      ]
+    }
+  },
+  "core/navigation-link": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "url": "content"
+    }
+  },
+  "core/navigation-submenu": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "url": "content"
+    }
+  },
+  "core/nextpage": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/navigation-overlay-close": {
+    "interactivity": false,
+    "contentRole": false
+  },
+  "core/pattern": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/page-list-item": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/playlist-track": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "blob": "local"
+    }
+  },
+  "core/post-comment": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-comments-count": {
+    "defaultControls": {
+      "spacing": [
+        "padding",
+        "margin"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/post-time-to-read": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/preformatted": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/query-title": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/query-total": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/block": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/read-more": {
+    "padding": true,
+    "gradients": true,
+    "borderControls": [
+      "color",
+      "width",
+      "radius"
+    ],
+    "defaultControls": {
+      "typography": [
+        "fontSize",
+        "textDecoration"
+      ],
+      "color": [],
+      "spacing": [
+        "padding"
+      ],
+      "border": [
+        "width"
+      ]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "content": "content",
+      "text": "content"
+    }
+  },
+  "core/search": {
+    "interactivity": true,
+    "contentRole": true,
+    "attributeRoles": {
+      "label": "content",
+      "placeholder": "content",
+      "buttonText": "content"
+    }
+  },
+  "core/separator": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/shortcode": {
+    "interactivity": false,
+    "contentRole": true,
+    "attributeRoles": {
+      "text": "content"
+    }
+  },
+  "core/site-logo": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "isLink": "content",
+      "linkTarget": "content",
+      "target": "content",
+      "link": "content"
+    }
+  },
+  "core/social-link": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true,
+    "attributeRoles": {
+      "url": "content",
+      "label": "content"
+    }
+  },
+  "core/social-links": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": true
+  },
+  "core/spacer": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/tab-panel": {
+    "interactivity": false,
+    "anchor": true,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "typography": [
+        "fontSize",
+        "fontFamily"
+      ]
+    },
+    "contentRole": false
+  },
+  "core/tab-panels": {
+    "interactivity": false,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [
+      "link",
+      "heading"
+    ],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": false,
+    "layout": false,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ]
+    },
+    "contentRole": false
+  },
+  "core/table-of-contents": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/tab-list": {
+    "interactivity": false,
+    "anchor": false,
+    "align": [],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [
+      "color",
+      "width",
+      "style",
+      "radius"
+    ],
+    "padding": true,
+    "margin": [],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "background",
+        "text"
+      ],
+      "spacing": [
+        "padding",
+        "blockGap"
+      ]
+    },
+    "contentRole": false
+  },
+  "core/tabs": {
+    "interactivity": true,
+    "anchor": true,
+    "align": [
+      "left",
+      "center",
+      "right",
+      "wide",
+      "full"
+    ],
+    "backgroundColor": true,
+    "textColor": true,
+    "gradients": false,
+    "elementColors": [],
+    "shadow": false,
+    "borderControls": [],
+    "padding": true,
+    "margin": [
+      "top",
+      "bottom",
+      "left",
+      "right"
+    ],
+    "blockGap": true,
+    "layout": true,
+    "fontSize": true,
+    "lineHeight": false,
+    "fontFamily": true,
+    "fontWeight": false,
+    "fontStyle": false,
+    "textTransform": false,
+    "textDecoration": false,
+    "letterSpacing": false,
+    "defaultControls": {
+      "color": [
+        "text",
+        "background"
+      ]
+    },
+    "contentRole": false,
+    "attributeRoles": {
+      "editorActiveTabIndex": "local"
+    }
+  },
+  "core/tag-cloud": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/template-part": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/term-count": {
+    "defaultControls": {
+      "spacing": ["padding"],
+      "border": ["color", "width", "style"]
+    },
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/terms-query": {
+    "interactivity": true,
+    "contentRole": false
+  },
+  "core/text-columns": {
+    "interactivity": {
+      "clientNavigation": true
+    },
+    "contentRole": false
+  },
+  "core/pattern-ref": {
+    "interactivity": {
+      "clientNavigation": true
+    }
+  }
+}

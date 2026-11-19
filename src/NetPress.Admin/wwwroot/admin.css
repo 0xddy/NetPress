@@ -4,10 +4,15 @@
 @import url("pages/lists.css");
 @import url("pages/extend.css");
 @import url("pages/themes.css");
+@import url("pages/theme-design.css");
+@import url("pages/theme-design-choices.css");
+@import url("pages/template-workspace.css");
+@import url("pages/pattern-workspace.css");
 @import url("pages/media-settings.css");
 @import url("pages/media-edit.css");
 @import url("pages/dashboard-tools.css");
 @import url("pages/editor.css");
+@import url("pages/site-canvas-motion.css");
 @import url("pages/permalinks.css");
 @import url("pages/content.css");
 @import url("pages/comment-edit.css");

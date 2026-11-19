@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Data;
@@ -211,13 +212,13 @@ public sealed partial class CommentEditService(
     AdminClock clock,
     ISiteInfo site,
     ISiteOptions options,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>无法换上级：嵌套关着（WordPress 原话）。</summary>
-    public static readonly string ThreadingDisabledMessage = I18n.Mark("由于嵌套评论已禁用，因此无法更改评论的上级。");
+    public static readonly string ThreadingDisabledMessage = I18n.Mark("CommentEdit.TheCommentSParentCannotBeChangedBecauseThreadedComments");
 
     /// <summary>无法换上级：连同回复会超过嵌套层数（WordPress 原话）。</summary>
-    public static readonly string TooDeepMessage = I18n.Mark("无法将评论移至此处，因为该评论或其回复会超过最大嵌套层级。");
+    public static readonly string TooDeepMessage = I18n.Mark("CommentEdit.ThisCommentCannotBeMovedHereBecauseItOrIts");
 
     /// <summary>「上级评论」最多列多少条（WordPress 同样只取最近 100 条）。</summary>
     public const int ParentLimit = 100;
@@ -230,14 +231,14 @@ public sealed partial class CommentEditService(
     private const int ExcerptLength = 20;
 
     /// <summary>评论在回收站里时整页的那句话（WordPress 原话）。</summary>
-    public static readonly string TrashedMessage = I18n.Mark("评论在回收站里，如要编辑请移出回收站。");
+    public static readonly string TrashedMessage = I18n.Mark("CommentEdit.TheCommentIsInTheTrashRestoreItFromThe");
 
     /// <summary>所属内容在回收站里时整页的那句话（WordPress 原话）。</summary>
-    public static readonly string ContentTrashedMessage = I18n.Mark("您不能编辑此评论，因为与评论关联的文章已被移至回收站。请先恢复文章后重试。");
+    public static readonly string ContentTrashedMessage = I18n.Mark("CommentEdit.YouCannotEditThisCommentBecauseThePostItIs");
 
     /// <summary>页面上能选的三种状态（WordPress 的 1 / 0 / spam）。</summary>
     public static IReadOnlyList<(string Value, string Label)> Statuses { get; } =
-        [(CommentStatus.Approved, I18n.Mark("已批准")), (CommentStatus.Pending, I18n.Mark("待审")), (CommentStatus.Spam, I18n.Mark("垃圾"))];
+        [(CommentStatus.Approved, I18n.Mark("CommentEdit.Approved")), (CommentStatus.Pending, I18n.Mark("Format.PendingReview")), (CommentStatus.Spam, I18n.Mark("CommentEdit.Spam"))];
 
     /// <summary>打开页面：读评论，组装页面数据。</summary>
     /// <param name="id">评论 ID。</param>
@@ -272,10 +273,10 @@ public sealed partial class CommentEditService(
         ArgumentNullException.ThrowIfNull(principal);
         (string Caution, string Button, string? Target)? texts = action switch
         {
-            CommentListService.Actions.Approve => (translator["您正在批准以下评论："], translator["批准评论"], CommentStatus.Approved),
-            CommentListService.Actions.Trash => (translator["您将移动以下评论到回收站："], translator["移动至回收站"], CommentStatus.Trashed),
-            CommentListService.Actions.Spam => (translator["您将标记以下评论为垃圾评论："], translator["标记为垃圾评论"], CommentStatus.Spam),
-            CommentListService.Actions.Delete => (translator["您将删除以下评论："], translator["永久删除评论"], null),
+            CommentListService.Actions.Approve => (translator["CommentEdit.YouAreAboutToApproveTheFollowingComments"].Value, translator["CommentEdit.ApproveComment"].Value, CommentStatus.Approved),
+            CommentListService.Actions.Trash => (translator["CommentEdit.YouAreAboutToMoveTheFollowingCommentsToThe"].Value, translator["CommentEdit.MoveToTrash"].Value, CommentStatus.Trashed),
+            CommentListService.Actions.Spam => (translator["CommentEdit.YouAreAboutToMarkTheFollowingCommentsAsSpam"].Value, translator["CommentEdit.MarkAsSpam"].Value, CommentStatus.Spam),
+            CommentListService.Actions.Delete => (translator["CommentEdit.YouAreAboutToDeleteTheFollowingComments"].Value, translator["CommentEdit.DeleteCommentPermanently"].Value, null),
             _ => null,
         };
         if (texts is not { } chosen || await comments.GetAsync(id, cancellationToken) is not { } comment)
@@ -285,13 +286,13 @@ public sealed partial class CommentEditService(
 
         var content = await contents.GetAsync(comment.ContentId, cancellationToken);
         var type = content is null ? null : types.Find(content.Type);
-        var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
+        var contentUrl = await ViewUrlAsync(content, type, principal, cancellationToken);
         var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
         var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
         var key = comment.Id.ToString(CultureInfo.InvariantCulture);
         // 同 deletecomment 调的 wp_delete_comment()（不带 $force_delete）：不在回收站、也不是垃圾的评论只移到回收站，
         // 页面照旧是「您将删除以下评论：」与「永久删除评论」，主按钮提交的是 trash
-        var submit = action == CommentListService.Actions.Delete && comment.Status is not (CommentStatus.Trashed or CommentStatus.Spam)
+        var submit = action == CommentListService.Actions.Delete && !CommentStatus.CanPermanentlyDelete(comment.Status)
             ? CommentListService.Actions.Trash
             : action!;
         return new CommentModerateModel
@@ -302,17 +303,17 @@ public sealed partial class CommentEditService(
             Button = chosen.Button,
             Current = comment.Status switch
             {
-                CommentStatus.Approved => translator["此评论当前已获准。"],
-                CommentStatus.Spam => translator["此评论当前已被标记为垃圾评论。"],
-                CommentStatus.Trashed => translator["此评论当前在回收站中。"],
+                CommentStatus.Approved => translator["CommentEdit.ThisCommentIsCurrentlyApproved"].Value,
+                CommentStatus.Spam => translator["CommentEdit.ThisCommentIsCurrentlyMarkedAsSpam"].Value,
+                CommentStatus.Trashed => translator["CommentEdit.ThisCommentIsCurrentlyInTheTrash"].Value,
                 _ => null,
             },
             // 同 comment.php 开头：内容在回收站里的评论不能动
-            Blocked = content?.Status == ContentStatus.Trashed ? translator[ContentTrashedMessage] : null,
+            Blocked = content?.Status == ContentStatus.Trashed ? translator[ContentTrashedMessage].Value : null,
             AuthorName = AuthorOf(comment, translator),
             AuthorEmail = comment.AuthorEmail is { Length: > 0 } email ? email : null,
             AuthorUrl = comment.AuthorUrl is { Length: > 0 } url ? url : null,
-            ContentTitle = content is null ? "" : string.IsNullOrEmpty(content.Title) ? translator["(无标题)"] : content.Title,
+            ContentTitle = content is null ? "" : string.IsNullOrEmpty(content.Title) ? translator["CommentEdit.NoTitle"].Value : content.Title,
             ContentEditUrl = canEdit ? AdminPaths.ContentEdit(content!.Type, content.Id) : null,
             ParentName = parent is null ? null : AuthorOf(parent, translator),
             ParentUrl = parent is null ? null : Link(contentUrl, parent),
@@ -392,28 +393,28 @@ public sealed partial class CommentEditService(
         {
             if (input.AuthorName.Trim().Length == 0)
             {
-                fieldErrors["authorName"] = translator["填显示名称。"];
+                fieldErrors["authorName"] = translator["CommentEdit.EnterADisplayName"].Value;
             }
 
             var email = input.AuthorEmail.Trim();
             if (email.Length == 0)
             {
-                fieldErrors["authorEmail"] = translator["填邮箱。"];
+                fieldErrors["authorEmail"] = translator["CommentEdit.EnterAnEmailAddress"].Value;
             }
             else if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
             {
-                fieldErrors["authorEmail"] = translator["邮箱不合法。"];
+                fieldErrors["authorEmail"] = translator["CommentEdit.TheEmailAddressIsInvalid"].Value;
             }
 
             if (!WebsiteUrl.TryNormalize(input.AuthorUrl, out _, out var urlError))
             {
-                fieldErrors["authorUrl"] = translator["{0}。", urlError];
+                fieldErrors["authorUrl"] = translator["MediaAction.Label", (urlError) ?? string.Empty].Value;
             }
         }
 
         if (input.Content.Trim().Length == 0)
         {
-            fieldErrors["content"] = translator["请输入您的评论文字。"];
+            fieldErrors["content"] = translator["CommentAction.PleaseEnterYourCommentText"].Value;
         }
 
         // 提交于：照 edit_comment()，hidden_aa 等与 aa 等有一项不同才算改了；日 > 31 按 31、时 > 23 减 24、分 > 59 减 60，秒取原来的
@@ -424,7 +425,7 @@ public sealed partial class CommentEditService(
             createdAt = ParseDate(input, local);
             if (createdAt is null)
             {
-                fieldErrors["date"] = translator["提交时间无效。"];
+                fieldErrors["date"] = translator["CommentEdit.TheSubmittedTimeIsInvalid"].Value;
             }
         }
 
@@ -457,18 +458,18 @@ public sealed partial class CommentEditService(
             var result = await comments.SaveAsync(draft, cancellationToken);
             if (result.Vetoed || result.Comment is null)
             {
-                return new CommentEditOutcome.Invalid(result.Messages.Count > 0 ? [.. result.Messages.Select(Sentence)] : [translator["没有更新。"]], fieldErrors);
+                return new CommentEditOutcome.Invalid(result.Messages.Count > 0 ? [.. result.Messages.Select(Sentence)] : [translator["CommentAction.NothingWasUpdated"].Value], fieldErrors);
             }
 
             return new CommentEditOutcome.Saved(result.Comment, RedirectUrl(result.Comment, input.ReferredBy));
         }
         catch (ContentConflictException)
         {
-            return new CommentEditOutcome.Invalid([translator["这条评论刚被人改过，重新打开再试。"]], fieldErrors);
+            return new CommentEditOutcome.Invalid([translator["CommentEdit.ThisCommentWasJustChangedBySomeoneElseReopenIt"].Value], fieldErrors);
         }
         catch (ContentNotFoundException)
         {
-            return new CommentEditOutcome.Invalid([translator["这条评论已不存在。"]], fieldErrors);
+            return new CommentEditOutcome.Invalid([translator["CommentAction.ThisCommentNoLongerExists"].Value], fieldErrors);
         }
         catch (ContentException exception)
         {
@@ -490,15 +491,15 @@ public sealed partial class CommentEditService(
     /// <param name="translator">翻译器（格式串按语言出）。</param>
     /// <param name="local">站点时区的时刻。</param>
     /// <returns>文字。</returns>
-    public static string Stamp(ITranslator translator, DateTime local)
+    public static string Stamp(IStringLocalizer translator, DateTime local)
     {
         ArgumentNullException.ThrowIfNull(translator);
-        return local.ToString(translator["yyyy 年 M 月 d 日 HH:mm"], CultureInfo.InvariantCulture);
+        return local.ToString(translator["ContentEdit.MMMDYyyyHHMm"].Value, CultureInfo.InvariantCulture);
     }
 
     /// <summary>评论或所属内容在回收站里时不能编辑（WordPress comment.php 的两句话）。</summary>
-    private static string? BlockedBy(Comment comment, Content? content, ITranslator translator) =>
-        comment.Status == CommentStatus.Trashed ? translator[TrashedMessage] : content?.Status == ContentStatus.Trashed ? translator[ContentTrashedMessage] : null;
+    private static string? BlockedBy(Comment comment, Content? content, IStringLocalizer translator) =>
+        comment.Status == CommentStatus.Trashed ? translator[TrashedMessage].Value : content?.Status == ContentStatus.Trashed ? translator[ContentTrashedMessage].Value : null;
 
     private static string ReturnUrl(Comment comment, string? referredBy)
     {
@@ -522,7 +523,7 @@ public sealed partial class CommentEditService(
         var content = await contents.GetAsync(comment.ContentId, cancellationToken);
         var type = content is null ? null : types.Find(content.Type);
         // 同 get_comment_link()：完整网址
-        var contentUrl = content is null || !content.IsPublished || type?.IsPublic != true || permalinks.PermalinkFor(content) is not { } path ? null : site.Current.Url.TrimEnd('/') + path;
+        var contentUrl = await ViewUrlAsync(content, type, principal, cancellationToken);
         var parent = comment.ParentId is { } parentId ? await comments.GetAsync(parentId, cancellationToken) : null;
         var canEdit = content is not null && type is { ShowInAdmin: true } && await authorizer.CanAsync(principal, ContentOperation.Edit, content, cancellationToken);
         var depth = await ThreadDepthAsync(cancellationToken);
@@ -532,7 +533,7 @@ public sealed partial class CommentEditService(
             Input = input,
             Blocked = BlockedBy(comment, content, translator),
             Permalink = comment.Status == CommentStatus.Approved ? Link(contentUrl, comment) : null,
-            ContentTitle = content is null ? "" : string.IsNullOrEmpty(content.Title) ? translator["(无标题)"] : content.Title,
+            ContentTitle = content is null ? "" : string.IsNullOrEmpty(content.Title) ? translator["CommentEdit.NoTitle"].Value : content.Title,
             ContentEditUrl = canEdit ? AdminPaths.ContentEdit(content!.Type, content.Id) : null,
             Submitted = clock.Local(comment.CreatedAt).DateTime,
             ParentName = parent is null ? null : AuthorOf(parent, translator),
@@ -544,6 +545,10 @@ public sealed partial class CommentEditService(
             FieldErrors = fieldErrors,
         };
     }
+
+    private async Task<string?> ViewUrlAsync(Content? content, ContentTypeDefinition? type, ClaimsPrincipal principal, CancellationToken cancellationToken) =>
+        content is not null && await CommentContentAccess.CanViewAsync(content, type, principal, authorizer, cancellationToken) &&
+        permalinks.PermalinkFor(content) is { } path ? site.Current.Url.TrimEnd('/') + path : null;
 
     /// <summary>
     /// 「上级评论」的候选（照 edit-form-comment.php）：同一篇内容下按时间取最近 100 条再按先后排，已批准的评论只列已批准的，待审 / 垃圾的另列待审的；
@@ -596,7 +601,7 @@ public sealed partial class CommentEditService(
 
     /// <summary>「讨论」设置的嵌套层数（1 为不嵌套）。</summary>
     private async Task<int> ThreadDepthAsync(CancellationToken cancellationToken) =>
-        Math.Max((await options.DiscussionAsync(cancellationToken)).ThreadDepth, 1);
+        CommentRules.ThreadDepth(await options.DiscussionAsync(cancellationToken));
 
     /// <summary>新的上级评论不行的原因（WordPress edit_comment() 的几句话）；可以为 <see langword="null"/>。</summary>
     private async Task<string?> ParentErrorAsync(Comment comment, long parentId, string status, CancellationToken cancellationToken)
@@ -604,19 +609,19 @@ public sealed partial class CommentEditService(
         var maxDepth = await ThreadDepthAsync(cancellationToken);
         if (maxDepth <= 1)
         {
-            return translator[ThreadingDisabledMessage];
+            return translator[ThreadingDisabledMessage].Value;
         }
 
         if (parentId == comment.Id)
         {
-            return translator["评论不能是对其本身的回复。"];
+            return translator["CommentEdit.ACommentCannotBeAReplyToItself"].Value;
         }
 
         var parent = await comments.GetAsync(parentId, cancellationToken);
         if (parent is null || parent.ContentId != comment.ContentId || parent.Status is CommentStatus.Spam or CommentStatus.Trashed
             || (status == CommentStatus.Approved && parent.Status != CommentStatus.Approved))
         {
-            return translator["无效上级评论。"];
+            return translator["CommentEdit.InvalidParentComment"].Value;
         }
 
         // 顺着新上级往上走，碰到自己就是挂到了自己的回复下面（会成环）；走了几层就是新上级的层数
@@ -627,7 +632,7 @@ public sealed partial class CommentEditService(
         {
             if (up == comment.Id)
             {
-                return translator["评论不能是对其自己的回复之一的回复。"];
+                return translator["CommentEdit.ACommentCannotBeAReplyToOneOfIts"].Value;
             }
 
             if (!seen.Add(up) || await comments.GetAsync(up, cancellationToken) is not { } next)
@@ -640,7 +645,7 @@ public sealed partial class CommentEditService(
         }
 
         // 回复跟着它一起挪，整棵子树都要在层数以内：一层一层量子树的高度（各种状态的回复都算，同 WordPress 的 status=any），放不下就停
-        return parentDepth + await SubtreeHeightAsync(comment, maxDepth - parentDepth, cancellationToken) > maxDepth ? translator[TooDeepMessage] : null;
+        return parentDepth + await SubtreeHeightAsync(comment, maxDepth - parentDepth, cancellationToken) > maxDepth ? translator[TooDeepMessage].Value : null;
     }
 
     /// <summary>
@@ -675,14 +680,14 @@ public sealed partial class CommentEditService(
         return height;
     }
 
-    private static CommentEditParent Option(Comment comment, ITranslator translator)
+    private static CommentEditParent Option(Comment comment, IStringLocalizer translator)
     {
         var author = AuthorOf(comment, translator);
         return new CommentEditParent(comment.Id, author, author + ": " + Excerpt(comment.Body));
     }
 
     /// <summary>作者名；访客没填名字时同 WordPress 的「匿名」。</summary>
-    private static string AuthorOf(Comment comment, ITranslator translator) => comment.AuthorName.Length > 0 ? comment.AuthorName : translator["匿名"];
+    private static string AuthorOf(Comment comment, IStringLocalizer translator) => comment.AuthorName.Length > 0 ? comment.AuthorName : translator["CommentEdit.Anonymous"].Value;
 
     /// <summary>摘要（WordPress get_comment_excerpt：去标签、空白并成一个空格，按字取前 20 个，多了接「…」）。</summary>
     /// <param name="body">评论正文（受限 HTML）。</param>

@@ -1,0 +1,217 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "fdb1492703e567afe911bda09574c749",
+      "type": "core/query",
+      "name": "List of posts, 1 column",
+      "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop",
+          "description": "A list of posts, 1 column, with featured image and post date.",
+          "categories": ["query"]
+        },
+        "align": "full",
+        "layout": {
+          "type": "default"
+        },
+        "postType": "post",
+        "perPage": 3,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": true,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 3,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": true,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": ""
+      },
+      "children": [
+        {
+          "id": "b989eb8e6d7914a86ddd595ac0748e80",
+          "type": "core/post-template",
+          "attrs": {
+            "align": "full",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "07980b8030e1998bd7b2c9cb88dadca4",
+              "type": "core/group",
+              "attrs": {
+                "paddingTop": "60",
+                "paddingBottom": "60",
+                "align": "full",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "f06958f49572a6513eb5b9189686e89c",
+                  "type": "core/post-featured-image",
+                  "attrs": {
+                    "isLink": true,
+                    "aspectRatio": "3/2"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "0cde96ea27ff89d7299717b3abc6c33e",
+                  "type": "core/post-title",
+                  "attrs": {
+                    "fontSize": "x-large",
+                    "isLink": true,
+                    "linkTarget": "_self"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "ffd50e12ef1a6a70281eebaf6a177d90",
+                  "type": "core/post-content",
+                  "attrs": {
+                    "fontSize": "medium",
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "align": "full"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "a02fcef6258dd2895b2bc5ce16f0c5f6",
+                  "type": "core/post-date",
+                  "attrs": {
+                    "fontSize": "small",
+                    "marginTop": "40",
+                    "isLink": true
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "8e6dcb65ac44b47e3dfd40f9326d9499",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "60",
+            "paddingBottom": "60",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "6ba2aa005bd9ab1b70b24ccc83ea28eb",
+              "type": "core/query-no-results",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "a1813945c8daf225e4275f281a24ea98",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c8a7c220282635fc9b6be444566876da",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "eca05be87de6eee3adca562ca0e20d28",
+              "type": "core/query-pagination",
+              "attrs": {
+                "align": "wide",
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "space-between"
+                },
+                "paginationArrow": "arrow"
+              },
+              "children": [
+                {
+                  "id": "261c287cffd5f99af6ac1a98f16fd2c5",
+                  "type": "core/query-pagination-previous",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "d55b53454690cdc0c6bd745a633e4c25",
+                  "type": "core/query-pagination-numbers",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "e1392b8ac6fbc9fff7f9bfe808af3dc4",
+                  "type": "core/query-pagination-next",
+                  "attrs": {},
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/template-query-loop",
+  "title": "List of posts, 1 column",
+  "description": "A list of posts, 1 column, with featured image and post date.",
+  "categories": [
+    "query"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/query"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/template-query-loop.php",
+    "categories": [
+      "query"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

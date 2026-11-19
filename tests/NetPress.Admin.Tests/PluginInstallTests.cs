@@ -120,6 +120,54 @@ public sealed partial class PluginInstallTests
     }
 
     [Fact]
+    public async Task 同ID上传覆盖已启用插件且回滚包只出现在详情()
+    {
+        await using var site = await InstallSite.CreateAsync(Ct);
+        var installer = site.Site.HostServices.GetRequiredService<IPluginInstaller>();
+        using var original = new MemoryStream(InstallSite.Package());
+        Assert.True((await installer.InstallAsync(original, cancellationToken: Ct)).Succeeded);
+
+        const string list = "/admin/plugins";
+        const string versions = list + "/" + PluginId + "?section=versions";
+        var actionPath = Endpoints.PluginActionEndpoints.PluginsPath;
+        var (fields, headers) = await FormAsync(site, "plugins", ("action", $"enable:{PluginId}"), ("returnUrl", list));
+        Assert.Equal(StatusCodes.Status302Found, (await site.FormAsync(actionPath, fields, site.Admin, headers, Ct)).StatusCode);
+
+        // 即使没有勾选「安装后启用」，覆盖后仍启用新版，旧包从安装目录移除。
+        var (uploadFields, uploadHeaders) = await FormAsync(site, "upload");
+        var upload = await site.MultipartAsync(Path20, [("file", $"{PluginId}.1.1.0.nupkg", InstallSite.Package(version: "1.1.0"), "application/octet-stream")], uploadFields, site.Admin, uploadHeaders, Ct);
+        Assert.Equal(StatusCodes.Status200OK, upload.StatusCode);
+        Assert.Contains("已覆盖已有插件", upload.Body, StringComparison.Ordinal);
+        Assert.Equal("1.1.0", Assert.Single(installer.Installed(), p => p.Id == PluginId).Version);
+        Assert.Contains(site.Site.ShellHost.Current.Descriptor.Plugins, p => p.Id == PluginId && p.Version.ToNormalizedString() == "1.1.0");
+
+        // 独立的更新入口仍保留回滚包，但列表与筛选继续按插件计数。
+        var updater = site.Site.HostServices.GetRequiredService<IPluginUpdater>();
+        Assert.True((await updater.UpdateAsync(PluginId, "1.2.0", Ct)).Succeeded);
+        foreach (var query in new[] { "", "?filter=enabled", "?filter=installed", "?q=acme" })
+        {
+            var page = await site.GetAsync(list + query, site.Admin, Ct);
+            Assert.Single(Regex.Matches(page.Body, $"<tr[^>]*data-plugin=\"{Regex.Escape(PluginId)}\" data-name="));
+            Assert.Contains(">1.2.0</span>", page.Body, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain($"data-plugin=\"{PluginId}\"", (await site.GetAsync(list + "?filter=disabled", site.Admin, Ct)).Body, StringComparison.Ordinal);
+
+        var active = await site.GetAsync(versions + "&uninstall=1.2.0", site.Admin, Ct);
+        Assert.DoesNotContain("id=\"np-plugin-uninstall\"", active.Body, StringComparison.Ordinal);
+        Assert.Contains("uninstall=1.1.0", active.Body, StringComparison.Ordinal);
+        var confirm = await site.GetAsync(versions + "&uninstall=1.1.0", site.Admin, Ct);
+        Assert.Contains("id=\"np-plugin-uninstall\"", confirm.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"version\" value=\"1.1.0\"", confirm.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"deleteData\"", confirm.Body, StringComparison.Ordinal);
+
+        var (remove, removeHeaders) = await FormAsync(site, "plugins", ("action", $"uninstall:{PluginId}"), ("version", "1.1.0"), ("confirm", "1"), ("returnUrl", versions));
+        Assert.Equal(versions, (await site.FormAsync(actionPath, remove, site.Admin, removeHeaders, Ct)).Headers.Location.ToString());
+        var kept = Assert.Single(installer.Installed(), p => p.Id == PluginId);
+        Assert.Equal("1.2.0", kept.Version);
+        Assert.Contains(site.Site.ShellHost.Current.Descriptor.Plugins, p => p.Id == PluginId && p.Version.ToNormalizedString() == kept.Version);
+    }
+
+    [Fact]
     public async Task 不可变部署模式只出横幅提交是403()
     {
         await using var site = await InstallSite.CreateAsync(Ct, runtimeInstall: false);
@@ -171,7 +219,7 @@ public sealed partial class PluginInstallTests
     {
         private const string AssemblyFile = "NetPress.Samples.HelloHooks.dll";
 
-        private static readonly Dictionary<string, byte[]> Packages = new(StringComparer.Ordinal);
+        private static readonly Dictionary<(string Id, string Version), byte[]> Packages = [];
 
         private readonly ShellFixture _fixture = new();
         private readonly string _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "netpress-tests", $"p20-{Guid.NewGuid():N}");
@@ -188,6 +236,7 @@ public sealed partial class PluginInstallTests
             var feed = System.IO.Path.Combine(result._root, "feed");
             Directory.CreateDirectory(feed);
             await File.WriteAllBytesAsync(System.IO.Path.Combine(feed, $"{PluginId}.1.0.0.nupkg"), Package(), cancellationToken);
+            await File.WriteAllBytesAsync(System.IO.Path.Combine(feed, $"{PluginId}.1.2.0.nupkg"), Package(version: "1.2.0"), cancellationToken);
             await File.WriteAllBytesAsync(System.IO.Path.Combine(feed, $"{NeedsId}.1.0.0.nupkg"), Package(NeedsId, ["acme.helper"]), cancellationToken);
 
             result.Site = await result._fixture.CreateSiteAsync(
@@ -203,6 +252,7 @@ public sealed partial class PluginInstallTests
                     options.InstallDirectory = System.IO.Path.Combine(result._root, "plugins");
                     options.ShadowCopyDirectory = System.IO.Path.Combine(result._root, "shadow");
                     options.SyncPackages = false;
+                    options.UpdateObservationPeriod = TimeSpan.Zero;
                     options.Sources.Add(new PluginSourceOptions { Name = "local", Url = feed });
                 }),
                 cancellationToken: cancellationToken);
@@ -217,22 +267,22 @@ public sealed partial class PluginInstallTests
         }
 
         /// <summary>拼一个最小插件包：<c>plugin.json</c> + <c>lib/net10.0/</c> 下的主程序集 + nuspec（包 ID = 插件 ID）。
-        /// zip 条目带时间戳，每次拼的字节都不同，所以按 ID 记住第一次的结果：测试才能断言包的 SHA-256。</summary>
-        public static byte[] Package(string id = PluginId, IReadOnlyList<string>? dependencies = null)
+        /// zip 条目带时间戳，每次拼的字节都不同，所以按 ID 和版本记住第一次的结果：测试才能断言包的 SHA-256。</summary>
+        public static byte[] Package(string id = PluginId, IReadOnlyList<string>? dependencies = null, string version = "1.0.0")
         {
             lock (Packages)
             {
-                if (!Packages.TryGetValue(id, out var cached))
+                if (!Packages.TryGetValue((id, version), out var cached))
                 {
-                    cached = Build(id, dependencies);
-                    Packages[id] = cached;
+                    cached = Build(id, dependencies, version);
+                    Packages[(id, version)] = cached;
                 }
 
                 return cached;
             }
         }
 
-        private static byte[] Build(string id, IReadOnlyList<string>? dependencies)
+        private static byte[] Build(string id, IReadOnlyList<string>? dependencies, string version)
         {
             var dependsOn = dependencies is { Count: > 0 }
                 ? ",\n  \"dependencies\": { " + string.Join(", ", dependencies.Select(static d => $"\"{d}\": \"*\"")) + " }"
@@ -241,7 +291,7 @@ public sealed partial class PluginInstallTests
                 {
                   "id": "{{id}}",
                   "name": "安装测试插件",
-                  "version": "1.0.0",
+                  "version": "{{version}}",
                   "assembly": "{{AssemblyFile}}"{{dependsOn}}
                 }
                 """;
@@ -250,7 +300,7 @@ public sealed partial class PluginInstallTests
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                   <metadata>
                     <id>{id}</id>
-                    <version>1.0.0</version>
+                    <version>{version}</version>
                     <description>安装测试</description>
                     <authors>netpress</authors>
                   </metadata>

@@ -10,6 +10,9 @@ namespace NetPress.Kernel.Shells;
 /// <param name="HostServices">宿主容器，用于以工厂形式转发宿主单例。</param>
 public sealed record ShellBuildContext(ShellDescriptor Descriptor, IReadOnlyList<PluginContext> Plugins, IServiceProvider HostServices)
 {
+    /// <summary>本次是否在构建启动失败后的安全模式 Shell。</summary>
+    public bool IsSafeMode { get; init; }
+
     /// <summary>与 <see cref="Plugins"/> 同序的插件主程序集：后台用它找插件里的 Razor 页面（<c>@page "/admin/…"</c>）。</summary>
     public IReadOnlyList<System.Reflection.Assembly> PluginAssemblies { get; init; } = [];
 }

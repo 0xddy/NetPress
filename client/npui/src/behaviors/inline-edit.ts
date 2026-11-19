@@ -9,6 +9,8 @@
 //   （另带一个 terms.{分类法}.indeterminate 隐藏字段，用户点过就去掉），焦点给整块并 200ms 滚回顶部；「更新」照常提交 np-actions。
 // [data-np-clean-url]：动作结果提示（trashed=…&ids=…）出现后，把地址栏换成去掉这些参数的地址（WordPress 的 wp_removable_query_args）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { fadeIn, FAST, scrollToTop } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, icon, make } from "./util";
@@ -114,8 +116,14 @@ function onClick(event: MouseEvent): void {
   // 批量「应用」：lists.ts 在捕获阶段已经拦下了「没选动作 / 没选项目」，走到这里说明可以执行
   const apply = closestFrom<HTMLButtonElement>(event.target, "[data-np-bulk-apply]");
   if (apply !== null && !event.defaultPrevented) {
-    const select = document.querySelector<HTMLSelectElement>(`select[name='action'][form='${apply.getAttribute("form") ?? ""}']`);
-    if (select?.value === "edit" && document.querySelector(BULK_ROW) === null && document.querySelector("template[data-np-bulk-template]") !== null) {
+    const select = document.querySelector<HTMLSelectElement>(
+      `select[name='action'][form='${apply.getAttribute("form") ?? ""}']`,
+    );
+    if (
+      select?.value === "edit" &&
+      document.querySelector(BULK_ROW) === null &&
+      document.querySelector("template[data-np-bulk-template]") !== null
+    ) {
       event.preventDefault();
       bulkOpener = apply;
       setBulk();
@@ -170,7 +178,10 @@ function onChange(event: Event): void {
 
   // 快速编辑：勾「私密」就清空并禁用密码框（两者互斥，同 WordPress）
   if (box.dataset["npInlinePrivate"] !== undefined) {
-    const password = box.closest(QUICK_ROW)?.querySelector<HTMLInputElement>("[data-np-inline-field='password']") ?? null;
+    const password =
+      box
+        .closest(QUICK_ROW)
+        ?.querySelector<HTMLInputElement>("[data-np-inline-field='password']") ?? null;
     if (password !== null) {
       if (box.checked) {
         password.value = "";
@@ -201,7 +212,9 @@ function spacer(): HTMLTableRowElement {
 }
 
 function setValue(root: ParentNode, selector: string, value: string | undefined): void {
-  const control = root.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector);
+  const control = root.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    selector,
+  );
   if (control !== null && value !== undefined) {
     control.value = value;
   }
@@ -231,7 +244,11 @@ function edit(button: Element): void {
     setValue(editRow, `[data-np-inline-field='${part}']`, data[part]);
   }
 
-  setValue(editRow, "[data-np-inline-orig-date]", `${data.aa}-${data.mm}-${data.jj}T${data.hh}:${data.mn}`);
+  setValue(
+    editRow,
+    "[data-np-inline-orig-date]",
+    `${data.aa}-${data.mm}-${data.jj}T${data.hh}:${data.mn}`,
+  );
   setValue(editRow, "[data-np-inline-field='order']", data.order);
 
   // 模板：下拉里没有这一行的模板（换过主题）就补一项（同作者的做法，文字就用那个值）；空值选「默认模板」
@@ -282,11 +299,28 @@ function edit(button: Element): void {
 
   const status = editRow.querySelector<HTMLSelectElement>("[data-np-inline-status]");
   if (status !== null) {
-    const when = new Date(Number(data.aa), Number(data.mm) - 1, Number(data.jj), Number(data.hh), Number(data.mn));
+    const when = new Date(
+      Number(data.aa),
+      Number(data.mm) - 1,
+      Number(data.jj),
+      Number(data.hh),
+      Number(data.mn),
+    );
     const future = data.status === "scheduled";
-    status.querySelector(future || when.getTime() > Date.now() ? "option[value='publish']" : "option[value='future']")?.remove();
-    const value = { published: "publish", scheduled: "future", private: "publish" }[data.status ?? ""] ?? data.status ?? "draft";
-    status.value = [...status.options].some((option) => option.value === value) ? value : (status.options[0]?.value ?? "");
+    status
+      .querySelector(
+        future || when.getTime() > Date.now()
+          ? "option[value='publish']"
+          : "option[value='future']",
+      )
+      ?.remove();
+    const value =
+      { published: "publish", scheduled: "future", private: "publish" }[data.status ?? ""] ??
+      data.status ??
+      "draft";
+    status.value = [...status.options].some((option) => option.value === value)
+      ? value
+      : (status.options[0]?.value ?? "");
   }
 
   // 父级：去掉自己与子孙（下拉按树排，子孙是紧跟在后面、层级更深的那几项）
@@ -347,7 +381,12 @@ async function save(): Promise<void> {
 
   let result: { row?: string; error?: string } = {};
   try {
-    const response = await fetch(form.action, { method: "POST", body: data, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(form.action, {
+      method: "POST",
+      body: data,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     result = (await response.json()) as typeof result;
   } catch {
     result = {};
@@ -362,7 +401,15 @@ async function save(): Promise<void> {
     template.innerHTML = result.row.trim();
     const fresh = template.content.querySelector("tr");
     if (fresh !== null) {
-      document.querySelector(`tr[data-np-row='${CSS.escape(id)}']`)?.remove();
+      const oldRow = document.querySelector(`tr[data-np-row='${CSS.escape(id)}']`);
+      const expanded = oldRow
+        ?.querySelector("button[data-np-row-toggle]")
+        ?.getAttribute("aria-expanded");
+      if (expanded === "true" || expanded === "false") {
+        fresh.querySelector("button[data-np-row-toggle]")?.setAttribute("aria-expanded", expanded);
+      }
+
+      oldRow?.remove();
       if (editRow.previousElementSibling?.hasAttribute(SPACER) === true) {
         editRow.previousElementSibling.remove();
       }
@@ -374,12 +421,15 @@ async function save(): Promise<void> {
       const button = fresh.querySelector<HTMLElement>("[data-np-quick-edit]");
       button?.setAttribute("aria-expanded", "false");
       button?.focus();
-      speak("更改已保存。");
+      speak(__("Inlineedit.ChangesSaved"));
       return;
     }
   }
 
-  const message = typeof result.error === "string" && result.error.length > 0 ? result.error : "保存更改时发生错误。";
+  const message =
+    typeof result.error === "string" && result.error.length > 0
+      ? result.error
+      : __("Inlineedit.AnErrorOccurredWhileSavingYourChanges");
   if (error !== null) {
     const text = error.querySelector<HTMLElement>("[data-np-inline-error-text]") ?? error;
     text.textContent = message;
@@ -424,7 +474,11 @@ export function revert(): void {
 
 function setBulk(): void {
   revert();
-  const checked = [...document.querySelectorAll<HTMLInputElement>("tr[data-np-row] input[type='checkbox'][name='ids']:checked")].filter((box) => box.closest("tr")?.hidden !== true);
+  const checked = [
+    ...document.querySelectorAll<HTMLInputElement>(
+      "tr[data-np-row] input[type='checkbox'][name='ids']:checked",
+    ),
+  ].filter((box) => box.closest("tr")?.hidden !== true);
   const bulkRow = clone("template[data-np-bulk-template]");
   const tbody = checked[0]?.closest("tbody");
   if (checked.length === 0 || bulkRow === null || tbody === null || tbody === undefined) {
@@ -448,13 +502,17 @@ function setBulk(): void {
       datas.push(data);
     }
 
-    const title = data?.title !== undefined && data.title.length > 0 ? data.title : "（无标题）";
+    const title =
+      data?.title !== undefined && data.title.length > 0 ? data.title : __("PublishPanel.NoTitle");
     const item = make("li", "pg-inline__ntdel-item");
     const remove = make("button", "pg-inline__ntdel");
     remove.type = "button";
     remove.id = `_${box.value}`;
     remove.dataset["npBulkRemove"] = box.value;
-    remove.append(icon("close", 16), make("span", "np-sr", `从批量编辑中移除「${title}」`));
+    remove.append(
+      icon("close", 16),
+      make("span", "np-sr", sprintf(__("Inlineedit.RemoveFromBulkEditing"), title)),
+    );
     const label = make("span", "pg-inline__ntdel-title", title);
     label.setAttribute("aria-hidden", "true");
     item.append(remove, label);
@@ -481,7 +539,13 @@ function setBulk(): void {
       } else if (count > 0) {
         box.indeterminate = true;
         box.dataset["npIndeterminate"] = "";
-        box.setAttribute("aria-label", `${box.parentElement?.textContent?.trim() ?? ""}: 某些选定的文章有此分类`);
+        box.setAttribute(
+          "aria-label",
+          sprintf(
+            __("Inlineedit.SomeSelectedPostsHaveThisCategory"),
+            box.parentElement?.textContent?.trim() ?? "",
+          ),
+        );
         const keep = document.createElement("input");
         keep.type = "hidden";
         keep.name = `terms.${taxonomy}.indeterminate`;
@@ -507,26 +571,30 @@ function setBulk(): void {
 function removeFromBulk(button: HTMLElement): void {
   const id = button.dataset["npBulkRemove"] ?? "";
   const item = button.closest("li");
-  const prev = item?.previousElementSibling?.querySelector<HTMLElement>("[data-np-bulk-remove]") ?? null;
-  const next = item?.nextElementSibling?.querySelector<HTMLElement>("[data-np-bulk-remove]") ?? null;
+  const prev =
+    item?.previousElementSibling?.querySelector<HTMLElement>("[data-np-bulk-remove]") ?? null;
+  const next =
+    item?.nextElementSibling?.querySelector<HTMLElement>("[data-np-bulk-remove]") ?? null;
   for (const all of document.querySelectorAll<HTMLInputElement>("[data-np-check-all]")) {
     all.checked = false;
     all.removeAttribute("aria-checked");
   }
 
-  const box = document.querySelector<HTMLInputElement>(`tr[data-np-row] input[name='ids'][value='${CSS.escape(id)}']`);
+  const box = document.querySelector<HTMLInputElement>(
+    `tr[data-np-row] input[name='ids'][value='${CSS.escape(id)}']`,
+  );
   if (box !== null) {
     box.checked = false;
   }
 
   item?.remove();
-  speak("项目已移除。", "assertive");
+  speak(__("Inlineedit.ItemRemoved"), "assertive");
   if (next !== null) {
     next.focus();
   } else if (prev !== null) {
     prev.focus();
   } else {
     revert();
-    speak("所有选定的项目均已移除。 请选择新项目以使用批量操作。");
+    speak(__("Inlineedit.AllSelectedItemsHaveBeenRemovedPleaseSelectNewItems"));
   }
 }

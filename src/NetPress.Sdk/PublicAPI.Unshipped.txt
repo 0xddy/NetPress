@@ -1,4 +1,92 @@
-﻿#nullable enable
+#nullable enable
+NetPress.Contents.IContentCommitParticipant
+NetPress.Contents.IContentCommitParticipant.PrepareSaveAsync(NetPress.Contents.ContentSaved! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Contents.IContentCommitParticipant.PrepareDeleteAsync(NetPress.Contents.ContentRef content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Contents.IContentStore.RestoreSnapshotAsync(long contentId, long revisionId, int version, System.DateTimeOffset revisionAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.ContentSaveResult!>!
+NetPress.Comments.IEditorNoteStore.CountThreadsAsync(System.Collections.Generic.IReadOnlyList<long>! contentIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<long, int>!>
+NetPress.Themes.IThemeSettingsPreview
+NetPress.Themes.IThemeSettingsPreview.ApplyAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! themeId, NetPress.Themes.ThemeSettings! settings, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeSettingsSaveResult!>!
+NetPress.Admin.ClassicEditorSettings
+NetPress.Admin.ClassicEditorSettings.<Clone>$() -> NetPress.Admin.ClassicEditorSettings!
+NetPress.Admin.ClassicEditorSettings.AllowSwitching.get -> bool
+NetPress.Admin.ClassicEditorSettings.AllowSwitching.init -> void
+NetPress.Admin.ClassicEditorSettings.ClassicEditorSettings(bool DefaultToClassic = true, bool AllowSwitching = false) -> void
+NetPress.Admin.ClassicEditorSettings.Deconstruct(out bool DefaultToClassic, out bool AllowSwitching) -> void
+NetPress.Admin.ClassicEditorSettings.DefaultToClassic.get -> bool
+NetPress.Admin.ClassicEditorSettings.DefaultToClassic.init -> void
+NetPress.Admin.ClassicEditorSettings.Equals(NetPress.Admin.ClassicEditorSettings? other) -> bool
+override NetPress.Admin.ClassicEditorSettings.Equals(object? obj) -> bool
+override NetPress.Admin.ClassicEditorSettings.GetHashCode() -> int
+override NetPress.Admin.ClassicEditorSettings.ToString() -> string!
+static NetPress.Admin.ClassicEditorSettings.operator !=(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
+static NetPress.Admin.ClassicEditorSettings.operator ==(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
+NetPress.Admin.IClassicEditor
+NetPress.Admin.IClassicEditor.Form(Microsoft.AspNetCore.Components.RenderFragment! content, Microsoft.AspNetCore.Components.EventCallback onSubmit, string! leaveMessage, string? autosaveUrl) -> Microsoft.AspNetCore.Components.RenderFragment!
+NetPress.Admin.IClassicEditor.ReadPreferenceAsync(long userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
+NetPress.Admin.IClassicEditor.ReadSettingsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Admin.ClassicEditorSettings!>!
+NetPress.Admin.IClassicEditor.SavePreferenceAsync(long userId, bool? classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+NetPress.Admin.IClassicEditor.SaveSettingsAsync(NetPress.Admin.ClassicEditorSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+NetPress.Blocks.BlockSupports.Interactivity.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockSupports.Interactivity.init -> void
+NetPress.Media.MediaQuery.OrderByTitle.get -> bool
+NetPress.Media.MediaQuery.OrderByTitle.init -> void
+NetPress.Media.MediaQuery.Ascending.get -> bool
+NetPress.Media.MediaQuery.Ascending.init -> void
+const NetPress.Blocks.BlockContextKeys.Comment = "netpress.comment" -> string!
+const NetPress.Blocks.BlockContextKeys.CommentId = "commentId" -> string!
+NetPress.Users.UserQuery.DisplayNameSearch.get -> string?
+NetPress.Users.UserQuery.DisplayNameSearch.init -> void
+NetPress.Users.UserQuery.Roles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.UserQuery.Roles.init -> void
+NetPress.Themes.ILoginOutRenderer
+NetPress.Themes.ILoginOutRenderer.RenderAsync(bool displayLoginAsForm, bool redirectToCurrent, NetPress.Blocks.BlockWrapperAttributes! wrapper, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Contents.ContentTypeBuilder.ItemLabel(string! label) -> NetPress.Contents.ContentTypeBuilder!
+NetPress.Contents.ContentTypeDefinition.ItemLabel.get -> string!
+NetPress.Contents.ContentTypeDefinition.ItemLabel.init -> void
+NetPress.Comments.CommentRules
+static NetPress.Comments.CommentRules.IsAutoClosed(NetPress.Contents.Content! content, int autoCloseDays, System.TimeProvider! timeProvider) -> bool
+NetPress.Themes.IThemeTranslations
+NetPress.Themes.IThemeTranslations.Find(string! themeId, string! key) -> string?
+NetPress.Blocks.BlockRenderResult.BindingValues.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockRenderResult.BindingValues.init -> void
+NetPress.Themes.ThemeManifest.BlockStyles.get -> System.Text.Json.JsonElement?
+NetPress.Themes.ThemeManifest.BlockStyles.set -> void
+NetPress.Themes.IThemePalette.SpacingUnits.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.get -> bool?
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowTagCloud.init -> void
+NetPress.Contents.Taxonomies.TaxonomyBuilder.TagCloud(bool show = true) -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Blocks.BlockDefinition.Ancestor.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockDefinition.Ancestor.init -> void
+NetPress.Blocks.BlockDefinitionBuilder.Ancestor(params System.Collections.Generic.IReadOnlyList<string!>! ancestors) -> NetPress.Blocks.BlockDefinitionBuilder!
+const NetPress.Blocks.BlockContextKeys.TermQuery = "termQuery" -> string!
+const NetPress.Blocks.BlockContextKeys.QueryPreviewPage = "queryPreviewPage" -> string!
+const NetPress.Blocks.BlockContextKeys.PatternThumbnail = "netpress.patternThumbnail" -> string!
+const NetPress.Blocks.BlockContextKeys.TemplatePartDraft = "netpress.templatePartDraft" -> string!
+const NetPress.Blocks.BlockContextKeys.TemplatePartPreview = "netpress.templatePartPreview" -> string!
+const NetPress.Blocks.BlockContextKeys.TermId = "termId" -> string!
+const NetPress.Blocks.BlockContextKeys.Taxonomy = "taxonomy" -> string!
+const NetPress.Blocks.BlockContextKeys.Term = "netpress.term" -> string!
+NetPress.Contents.Taxonomies.TermOrder.Id = 8 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.IdDescending = 9 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermOrder.Include = 10 -> NetPress.Contents.Taxonomies.TermOrder
+NetPress.Contents.Taxonomies.TermQuery.AncestorId.get -> long?
+NetPress.Contents.Taxonomies.TermQuery.AncestorId.init -> void
+NetPress.Contents.Taxonomies.TermQuery.IncludeEmptyAncestors.get -> bool
+NetPress.Contents.Taxonomies.TermQuery.IncludeEmptyAncestors.init -> void
+NetPress.Contents.Taxonomies.TermQuery.Unpaged.get -> bool
+NetPress.Contents.Taxonomies.TermQuery.Unpaged.init -> void
+NetPress.Blocks.BlockRenderContext.ContentRenderer.get -> System.Func<NetPress.Blocks.BlockTree!, System.Collections.Generic.IReadOnlyDictionary<string!, object?>?, System.Threading.Tasks.ValueTask<NetPress.Html>>?
+NetPress.Blocks.BlockRenderContext.ContentRenderer.init -> void
+NetPress.Blocks.BlockRenderContext.RenderContentAsync(NetPress.Blocks.BlockTree! tree, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? context = null) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Media.MediaQuery.Ids.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Media.MediaQuery.Ids.init -> void
+NetPress.Contents.Taxonomies.ITermStore.PublishedCountsAsync(string! taxonomy, bool includeDescendants = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, int>!>!
+static NetPress.Blocks.BlockCss.Length(string? value) -> string?
+NetPress.Sites.SiteInfo.IconId.get -> long?
+NetPress.Sites.SiteInfo.IconId.init -> void
+NetPress.Sites.SiteInfo.LogoId.get -> long?
+NetPress.Sites.SiteInfo.LogoId.init -> void
+NetPress.Contents.IContentStore.CountRevisionsAsync(long contentId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 NetPress.Documents.DocumentEntry<T>
 NetPress.Documents.DocumentEntry<T>.Collection.get -> string!
 NetPress.Documents.DocumentEntry<T>.Collection.init -> void
@@ -254,6 +342,7 @@ static NetPress.Admin.AdminNotice.operator !=(NetPress.Admin.AdminNotice? left, 
 static NetPress.Admin.AdminNotice.operator ==(NetPress.Admin.AdminNotice? left, NetPress.Admin.AdminNotice? right) -> bool
 static NetPress.Admin.AdminNoticeAction.operator !=(NetPress.Admin.AdminNoticeAction? left, NetPress.Admin.AdminNoticeAction? right) -> bool
 static NetPress.Admin.AdminNoticeAction.operator ==(NetPress.Admin.AdminNoticeAction? left, NetPress.Admin.AdminNoticeAction? right) -> bool
+static readonly NetPress.Admin.AdminHooks.Toolbar -> NetPress.Hooks.FilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminMenuItem!>!, NetPress.Admin.AdminMenuArgs!>!
 static readonly NetPress.Admin.AdminHooks.Menu -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminMenuEntry!>!, NetPress.Admin.AdminMenuArgs!>!
 static readonly NetPress.Admin.AdminHooks.Notices -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IList<NetPress.Admin.AdminNotice!>!, NetPress.Admin.AdminMenuArgs!>!
 
@@ -369,6 +458,8 @@ NetPress.Admin.AdminListFilter.<Clone>$() -> NetPress.Admin.AdminListFilter!
 NetPress.Admin.AdminListFilter.AdminListFilter() -> void
 NetPress.Admin.AdminListFilter.Apply.get -> System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>!
 NetPress.Admin.AdminListFilter.Apply.init -> void
+NetPress.Admin.AdminListFilter.Group.get -> string?
+NetPress.Admin.AdminListFilter.Group.init -> void
 NetPress.Admin.AdminListFilter.Equals(NetPress.Admin.AdminListFilter? other) -> bool
 NetPress.Admin.AdminListFilter.Id.get -> string!
 NetPress.Admin.AdminListFilter.Id.init -> void
@@ -901,6 +992,7 @@ NetPress.Blocks.BlockDefinitionBuilder.Supports(NetPress.Blocks.BlockSupports! s
 NetPress.Blocks.BlockDefinitionBuilder.Title(string! title) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.UsesContext(params System.Collections.Generic.IReadOnlyList<string!>! keys) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.Variation(string! name, string! title, object! attributes, string? icon = null, string? description = null) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockDefinitionBuilder.DefaultVariation(string! name, string! title, object! attributes, string? icon = null, string? description = null) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockDefinitionBuilder.Version(int version) -> NetPress.Blocks.BlockDefinitionBuilder!
 NetPress.Blocks.BlockRegistryExtensions
 NetPress.Blocks.BlockRender
@@ -949,6 +1041,10 @@ NetPress.Blocks.BlockSupports.ClassName.init -> void
 NetPress.Blocks.BlockSupports.Equals(NetPress.Blocks.BlockSupports? other) -> bool
 NetPress.Blocks.BlockSupports.Margin.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockSupports.Margin.init -> void
+NetPress.Blocks.BlockSupports.MinHeight.get -> bool
+NetPress.Blocks.BlockSupports.MinHeight.init -> void
+NetPress.Blocks.BlockSupports.MinWidth.get -> bool
+NetPress.Blocks.BlockSupports.MinWidth.init -> void
 NetPress.Blocks.BlockSupports.Padding.get -> bool
 NetPress.Blocks.BlockSupports.Padding.init -> void
 NetPress.Blocks.BlockSupports.TextColor.get -> bool
@@ -964,6 +1060,8 @@ NetPress.Blocks.BlockVariation.Description.init -> void
 NetPress.Blocks.BlockVariation.Equals(NetPress.Blocks.BlockVariation? other) -> bool
 NetPress.Blocks.BlockVariation.Icon.get -> string?
 NetPress.Blocks.BlockVariation.Icon.init -> void
+NetPress.Blocks.BlockVariation.IsDefault.get -> bool
+NetPress.Blocks.BlockVariation.IsDefault.init -> void
 NetPress.Blocks.BlockVariation.Name.get -> string!
 NetPress.Blocks.BlockVariation.Name.init -> void
 NetPress.Blocks.BlockVariation.Title.get -> string!
@@ -1154,6 +1252,8 @@ NetPress.Blocks.EmbedResult.EmbedResult(string! Provider, NetPress.Html Html, st
 NetPress.Blocks.EmbedResult.Equals(NetPress.Blocks.EmbedResult? other) -> bool
 NetPress.Blocks.EmbedResult.Html.get -> NetPress.Html
 NetPress.Blocks.EmbedResult.Html.init -> void
+NetPress.Blocks.EmbedResult.Playback.get -> NetPress.Blocks.EmbedPlayback?
+NetPress.Blocks.EmbedResult.Playback.init -> void
 NetPress.Blocks.EmbedResult.Provider.get -> string!
 NetPress.Blocks.EmbedResult.Provider.init -> void
 NetPress.Blocks.EmbedResult.Title.get -> string?
@@ -1169,6 +1269,16 @@ NetPress.Blocks.IEmbedResolver.ResolveAsync(string! url, System.Threading.Cancel
 NetPress.Themes.IThemePalette
 NetPress.Themes.IThemePalette.Colors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
 NetPress.Themes.IThemePalette.FontSizes.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.IThemePalette.FluidTypography.get -> NetPress.Themes.ThemeFluidTypography?
+NetPress.Themes.IThemePalette.ResolveCustomFontSize(string! size) -> string!
+NetPress.Themes.ThemeFluidTypography
+NetPress.Themes.ThemeFluidTypography.ThemeFluidTypography() -> void
+NetPress.Themes.ThemeFluidTypography.MinViewport.get -> double
+NetPress.Themes.ThemeFluidTypography.MinViewport.set -> void
+NetPress.Themes.ThemeFluidTypography.MaxViewport.get -> double
+NetPress.Themes.ThemeFluidTypography.MaxViewport.set -> void
+NetPress.Themes.ThemeFluidTypography.MinFontSize.get -> double
+NetPress.Themes.ThemeFluidTypography.MinFontSize.set -> void
 NetPress.Themes.IThemePalette.Spacing.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
 NetPress.Themes.ThemePreset
 NetPress.Themes.ThemePreset.<Clone>$() -> NetPress.Themes.ThemePreset!
@@ -1347,6 +1457,7 @@ NetPress.Mail.MailSent.Message.init -> void
 NetPress.Mail.MailSent.Transport.get -> string!
 NetPress.Mail.MailSent.Transport.init -> void
 NetPress.Users.IUserDirectory.CreatePasswordResetTokenAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+NetPress.Users.IUserDirectory.VerifyPasswordResetTokenAsync(long id, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 NetPress.Users.IUserDirectory.ResetPasswordAsync(long id, string! token, string! password, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Users.UserSaveResult!>!
 NetPress.Users.UserPasswordChanged
 NetPress.Users.UserPasswordChanged.<Clone>$() -> NetPress.Users.UserPasswordChanged!
@@ -1394,11 +1505,12 @@ static readonly NetPress.Mail.MailHooks.Sending -> NetPress.Hooks.FilterHook<Net
 static readonly NetPress.Mail.MailHooks.Sent -> NetPress.Hooks.ActionHook<NetPress.Mail.MailSent!>!
 static readonly NetPress.Users.UserHooks.PasswordChanged -> NetPress.Hooks.ActionHook<NetPress.Users.UserPasswordChanged!>!
 NetPress.Mail.AccountMail
-static NetPress.Mail.AccountMail.NewUser(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordChanged(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
-static NetPress.Mail.AccountMail.PasswordReset(NetPress.Localization.ITranslator! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.NewUser(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordChanged(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user) -> NetPress.Mail.MailMessage!
+static NetPress.Mail.AccountMail.PasswordReset(Microsoft.Extensions.Localization.IStringLocalizer! translator, NetPress.Sites.SiteInfo! site, NetPress.Users.User! user, string! link) -> NetPress.Mail.MailMessage!
 
 NetPress.Contents.Content.IsProtected.get -> bool
+NetPress.Contents.IContentStore.ListPublicCustomFieldKeysAsync(string! targetType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string![]!>!
 NetPress.Contents.Content.Password.get -> string?
 NetPress.Contents.Content.Password.init -> void
 NetPress.Contents.Content.Sticky.get -> bool
@@ -1417,6 +1529,7 @@ NetPress.Contents.IContentPasswordGate
 NetPress.Contents.IContentPasswordGate.IsLocked(NetPress.Contents.Content! content) -> bool
 NetPress.Contents.IContentPasswordGate.Matches(NetPress.Contents.Content! content, string? password) -> bool
 NetPress.Contents.IContentPasswordGate.PasswordForm(NetPress.Contents.Content! content) -> NetPress.Html
+NetPress.Contents.IContentPasswordGate.RememberedPassword() -> string?
 NetPress.Contents.IContentPasswordGate.Unlock(string! password) -> void
 NetPress.Contents.IContentRow.Sticky.get -> bool
 NetPress.Settings.GeneralSettings
@@ -1497,6 +1610,15 @@ NetPress.Settings.DiscussionSettings.RequireNameEmail.get -> bool
 NetPress.Settings.DiscussionSettings.RequireNameEmail.init -> void
 NetPress.Settings.DiscussionSettings.ShowAvatars.get -> bool
 NetPress.Settings.DiscussionSettings.ShowAvatars.init -> void
+NetPress.Settings.DiscussionSettings.AvatarDefault.get -> string!
+NetPress.Settings.DiscussionSettings.AvatarDefault.init -> void
+NetPress.Settings.DiscussionSettings.AvatarRating.get -> string!
+NetPress.Settings.DiscussionSettings.AvatarRating.init -> void
+NetPress.Users.GravatarUrl
+static NetPress.Users.GravatarUrl.IsRating(string? value) -> bool
+static NetPress.Users.GravatarUrl.IsDefault(string? value) -> bool
+static NetPress.Users.GravatarUrl.EmailHash(string? email) -> string!
+static NetPress.Users.GravatarUrl.Create(string! hash, string? name, long size, NetPress.Settings.DiscussionSettings! settings, bool forceDefault = false) -> string!
 NetPress.Settings.DiscussionSettings.ThreadDepth.get -> int
 NetPress.Settings.DiscussionSettings.ThreadDepth.init -> void
 NetPress.Settings.FrontPageMode
@@ -1519,6 +1641,8 @@ NetPress.Settings.MediaSettings.MediumHeight.get -> int
 NetPress.Settings.MediaSettings.MediumHeight.init -> void
 NetPress.Settings.MediaSettings.MediumWidth.get -> int
 NetPress.Settings.MediaSettings.MediumWidth.init -> void
+NetPress.Settings.MediaSettings.AttachmentPagesEnabled.get -> bool
+NetPress.Settings.MediaSettings.AttachmentPagesEnabled.init -> void
 NetPress.Settings.MediaSettings.OrganizeByDate.get -> bool
 NetPress.Settings.MediaSettings.OrganizeByDate.init -> void
 NetPress.Settings.MediaSettings.ThumbnailCrop.get -> bool
@@ -1744,6 +1868,8 @@ NetPress.Media.ImageScale.Width.get -> int
 NetPress.Media.ImageScale.Width.init -> void
 NetPress.Media.MediaItem.AttachedTo.get -> long?
 NetPress.Media.MediaItem.AttachedTo.init -> void
+NetPress.Media.MediaItem.CommentsOpen.get -> bool
+NetPress.Media.MediaItem.CommentsOpen.init -> void
 NetPress.Media.MediaItem.CanRestore.get -> bool
 NetPress.Media.MediaItem.OriginalPath.get -> string?
 NetPress.Media.MediaItem.OriginalPath.init -> void
@@ -2027,6 +2153,10 @@ NetPress.Blocks.BlockPattern.Content.get -> NetPress.Blocks.BlockTree!
 NetPress.Blocks.BlockPattern.Content.init -> void
 NetPress.Blocks.BlockPattern.ContentId.get -> long?
 NetPress.Blocks.BlockPattern.ContentId.init -> void
+NetPress.Blocks.BlockPattern.BlockTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Contents.IVersionedContentDeletion
+NetPress.Contents.IVersionedContentDeletion.DeleteVersionAsync(long id, int expectedVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Blocks.BlockPattern.BlockTypes.init -> void
 NetPress.Blocks.BlockPattern.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NetPress.Blocks.BlockPattern.ContentTypes.init -> void
 NetPress.Blocks.BlockPattern.Description.get -> string?
@@ -2044,6 +2174,8 @@ NetPress.Blocks.BlockPattern.Source.get -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPattern.Source.init -> void
 NetPress.Blocks.BlockPattern.Synced.get -> bool
 NetPress.Blocks.BlockPattern.Synced.init -> void
+NetPress.Blocks.BlockPattern.TemplateTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockPattern.TemplateTypes.init -> void
 NetPress.Blocks.BlockPattern.Title.get -> string!
 NetPress.Blocks.BlockPattern.Title.init -> void
 NetPress.Blocks.BlockPatternCategory
@@ -2062,6 +2194,8 @@ NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.Plugin = 0 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.Theme = 1 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockPatternSource.User = 2 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.WordPressCore = 3 -> NetPress.Blocks.BlockPatternSource
+NetPress.Blocks.BlockPatternSource.WordPressFeatured = 4 -> NetPress.Blocks.BlockPatternSource
 NetPress.Blocks.BlockSupports.Inserter.get -> bool
 NetPress.Blocks.BlockSupports.Inserter.init -> void
 NetPress.Blocks.IBlockPatternRegistry
@@ -2073,6 +2207,9 @@ NetPress.Blocks.IBlockPatternRegistry.Find(string! name) -> NetPress.Blocks.Bloc
 NetPress.Blocks.IBlockPatternRegistry.Remove(string! name) -> bool
 NetPress.Blocks.IBlockPatternRegistry.RemoveCategory(string! name) -> bool
 NetPress.Blocks.IBlockPatternSource
+NetPress.Blocks.IBlockPatternDirectory
+NetPress.Blocks.IBlockPatternDirectory.Enabled.get -> bool
+NetPress.Blocks.IBlockPatternDirectory.GetPatternsAsync(string! locale, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
 NetPress.Blocks.IBlockPatternSource.GetPatternsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPattern!>!>
 NetPress.Blocks.IBlockPatterns
 NetPress.Blocks.IBlockPatterns.CategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
@@ -2139,6 +2276,8 @@ NetPress.Blocks.BlockBindingContext.Services.init -> void
 NetPress.Blocks.BlockBindingSource
 NetPress.Blocks.BlockBindingSource.<Clone>$() -> NetPress.Blocks.BlockBindingSource!
 NetPress.Blocks.BlockBindingSource.BlockBindingSource() -> void
+NetPress.Blocks.BlockBindingSource.Editor.get -> string?
+NetPress.Blocks.BlockBindingSource.Editor.init -> void
 NetPress.Blocks.BlockBindingSource.Equals(NetPress.Blocks.BlockBindingSource? other) -> bool
 NetPress.Blocks.BlockBindingSource.GetValue.get -> System.Func<NetPress.Blocks.BlockBindingContext!, System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockBindingValue?>>!
 NetPress.Blocks.BlockBindingSource.GetValue.init -> void
@@ -2201,17 +2340,164 @@ static NetPress.Blocks.BlockBindingValue.operator ==(NetPress.Blocks.BlockBindin
 ~NetPress.Blocks.BlockTreeJsonContext.BlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<NetPress.Blocks.BlockBinding>
 ~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyDictionaryStringBlockBinding.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyDictionary<string, NetPress.Blocks.BlockBinding>>
 
+NetPress.Blocks.Block.IgnoredHookedBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Blocks.Block.IgnoredHookedBlocks.set -> void
+NetPress.Blocks.BlockDefinition.BlockHooks.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Blocks.BlockHookPosition>!
+NetPress.Blocks.BlockDefinition.BlockHooks.init -> void
+NetPress.Blocks.BlockDefinitionBuilder.Hook(string! anchor, NetPress.Blocks.BlockHookPosition position) -> NetPress.Blocks.BlockDefinitionBuilder!
+NetPress.Blocks.BlockHookAnchors
+NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.After = 1 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.Before = 0 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.FirstChild = 2 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookPosition.LastChild = 3 -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookedArgs
+NetPress.Blocks.BlockHookedArgs.Anchor.get -> NetPress.Blocks.Block?
+NetPress.Blocks.BlockHookedArgs.Anchor.init -> void
+NetPress.Blocks.BlockHookedArgs.AnchorType.get -> string!
+NetPress.Blocks.BlockHookedArgs.AnchorType.init -> void
+NetPress.Blocks.BlockHookedArgs.BlockHookedArgs() -> void
+NetPress.Blocks.BlockHookedArgs.BlockHookedArgs(NetPress.Blocks.BlockHookPosition Position, string! AnchorType, NetPress.Blocks.Block? Anchor, NetPress.Blocks.BlockRenderOptions! Options) -> void
+NetPress.Blocks.BlockHookedArgs.Deconstruct(out NetPress.Blocks.BlockHookPosition Position, out string! AnchorType, out NetPress.Blocks.Block? Anchor, out NetPress.Blocks.BlockRenderOptions! Options) -> void
+NetPress.Blocks.BlockHookedArgs.Equals(NetPress.Blocks.BlockHookedArgs other) -> bool
+NetPress.Blocks.BlockHookedArgs.Options.get -> NetPress.Blocks.BlockRenderOptions!
+NetPress.Blocks.BlockHookedArgs.Options.init -> void
+NetPress.Blocks.BlockHookedArgs.Position.get -> NetPress.Blocks.BlockHookPosition
+NetPress.Blocks.BlockHookedArgs.Position.init -> void
+NetPress.Blocks.BlockRenderOptions.HookAnchor.get -> string?
+NetPress.Blocks.BlockRenderOptions.HookAnchor.init -> void
+NetPress.Blocks.BlockTree.IgnoredHookedBlocks.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Blocks.BlockTree.IgnoredHookedBlocks.set -> void
+NetPress.Themes.ThemeManifest.RegionDefaults.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.ThemeManifest.RegionDefaults.set -> void
+const NetPress.Blocks.BlockHookAnchors.PostContent = "core/post-content" -> string!
+override NetPress.Blocks.BlockHookedArgs.GetHashCode() -> int
+static NetPress.Blocks.BlockHookedArgs.operator !=(NetPress.Blocks.BlockHookedArgs left, NetPress.Blocks.BlockHookedArgs right) -> bool
+static NetPress.Blocks.BlockHookedArgs.operator ==(NetPress.Blocks.BlockHookedArgs left, NetPress.Blocks.BlockHookedArgs right) -> bool
+static readonly NetPress.Blocks.BlockHooks.Hooked -> NetPress.Hooks.FilterHook<System.Collections.Generic.IReadOnlyList<string!>!, NetPress.Blocks.BlockHookedArgs>!
+~NetPress.Blocks.BlockTreeJsonContext.IReadOnlyListString.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<System.Collections.Generic.IReadOnlyList<string>>
+~override NetPress.Blocks.BlockHookedArgs.Equals(object obj) -> bool
+~override NetPress.Blocks.BlockHookedArgs.ToString() -> string
+NetPress.Abilities.AbilityDefinition
+NetPress.Abilities.AbilityDefinition.<Clone>$() -> NetPress.Abilities.AbilityDefinition!
+NetPress.Abilities.AbilityDefinition.AbilityDefinition() -> void
+NetPress.Abilities.AbilityDefinition.Description.get -> string!
+NetPress.Abilities.AbilityDefinition.Description.init -> void
+NetPress.Abilities.AbilityDefinition.Equals(NetPress.Abilities.AbilityDefinition? other) -> bool
+NetPress.Abilities.AbilityDefinition.Execute.get -> System.Func<NetPress.Abilities.AbilityExecutionContext!, System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>>!
+NetPress.Abilities.AbilityDefinition.Execute.init -> void
+NetPress.Abilities.AbilityDefinition.Idempotent.get -> bool
+NetPress.Abilities.AbilityDefinition.Idempotent.init -> void
+NetPress.Abilities.AbilityDefinition.InputSchema.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityDefinition.InputSchema.init -> void
+NetPress.Abilities.AbilityDefinition.Name.get -> string!
+NetPress.Abilities.AbilityDefinition.Name.init -> void
+NetPress.Abilities.AbilityDefinition.OutputSchema.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityDefinition.OutputSchema.init -> void
+NetPress.Abilities.AbilityDefinition.PluginId.get -> string!
+NetPress.Abilities.AbilityDefinition.PluginId.init -> void
+NetPress.Abilities.AbilityDefinition.ReadOnly.get -> bool
+NetPress.Abilities.AbilityDefinition.ReadOnly.init -> void
+NetPress.Abilities.AbilityDefinition.RequiredCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Abilities.AbilityDefinition.RequiredCapabilities.init -> void
+NetPress.Abilities.AbilityDefinition.Title.get -> string!
+NetPress.Abilities.AbilityDefinition.Title.init -> void
+NetPress.Abilities.AbilityException
+NetPress.Abilities.AbilityException.AbilityException(string! code, string! message) -> void
+NetPress.Abilities.AbilityException.Code.get -> string!
+NetPress.Abilities.AbilityExecutionContext
+NetPress.Abilities.AbilityExecutionContext.<Clone>$() -> NetPress.Abilities.AbilityExecutionContext!
+NetPress.Abilities.AbilityExecutionContext.AbilityExecutionContext(System.Security.Claims.ClaimsPrincipal! User, System.Text.Json.JsonElement Input, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityExecutionContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Abilities.AbilityExecutionContext.CancellationToken.init -> void
+NetPress.Abilities.AbilityExecutionContext.Deconstruct(out System.Security.Claims.ClaimsPrincipal! User, out System.Text.Json.JsonElement Input, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Abilities.AbilityExecutionContext.Equals(NetPress.Abilities.AbilityExecutionContext? other) -> bool
+NetPress.Abilities.AbilityExecutionContext.Input.get -> System.Text.Json.JsonElement
+NetPress.Abilities.AbilityExecutionContext.Input.init -> void
+NetPress.Abilities.AbilityExecutionContext.Services.get -> System.IServiceProvider!
+NetPress.Abilities.AbilityExecutionContext.Services.init -> void
+NetPress.Abilities.AbilityExecutionContext.User.get -> System.Security.Claims.ClaimsPrincipal!
+NetPress.Abilities.AbilityExecutionContext.User.init -> void
+NetPress.Abilities.IAbilityRegistry
+NetPress.Abilities.IAbilityRegistry.Add(NetPress.Abilities.AbilityDefinition! definition) -> void
+NetPress.Abilities.IAbilityRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityDefinition!>!
+NetPress.Abilities.IAbilityRegistry.Find(string! name) -> NetPress.Abilities.AbilityDefinition?
+NetPress.Abilities.IAbilityRegistry.Remove(string! name) -> bool
+NetPress.Abilities.IAbilityService
+NetPress.Abilities.IAbilityService.ExecuteAsync(string! name, System.Text.Json.JsonElement input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>
+NetPress.Abilities.IAbilityService.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Abilities.AbilityDefinition!>!>
+NetPress.IShellBuilder.Abilities.get -> NetPress.Abilities.IAbilityRegistry!
+override NetPress.Abilities.AbilityDefinition.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityDefinition.GetHashCode() -> int
+override NetPress.Abilities.AbilityDefinition.ToString() -> string!
+override NetPress.Abilities.AbilityExecutionContext.Equals(object? obj) -> bool
+override NetPress.Abilities.AbilityExecutionContext.GetHashCode() -> int
+override NetPress.Abilities.AbilityExecutionContext.ToString() -> string!
+static NetPress.Abilities.AbilityDefinition.operator !=(NetPress.Abilities.AbilityDefinition? left, NetPress.Abilities.AbilityDefinition? right) -> bool
+static NetPress.Abilities.AbilityDefinition.operator ==(NetPress.Abilities.AbilityDefinition? left, NetPress.Abilities.AbilityDefinition? right) -> bool
+static NetPress.Abilities.AbilityExecutionContext.operator !=(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool
+static NetPress.Abilities.AbilityExecutionContext.operator ==(NetPress.Abilities.AbilityExecutionContext? left, NetPress.Abilities.AbilityExecutionContext? right) -> bool
+const NetPress.Users.NetPressClaims.OAuthClientId = "np:oauth-client-id" -> string!
+NetPress.Users.IOAuthApplicationService
+NetPress.Users.IOAuthApplicationService.CreateAsync(NetPress.Users.OAuthApplicationDraft! draft, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Users.OAuthApplication!>!
+NetPress.Users.IOAuthApplicationService.DeleteAsync(string! clientId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Users.IOAuthApplicationService.ListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Users.OAuthApplication!>!>!
+NetPress.Users.IOAuthApplicationService.ListGrantsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Users.OAuthGrant!>!>!
+NetPress.Users.IOAuthApplicationService.RevokeGrantAsync(string! id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Users.OAuthApplication
+NetPress.Users.OAuthApplication.<Clone>$() -> NetPress.Users.OAuthApplication!
+NetPress.Users.OAuthApplication.ClientId.get -> string!
+NetPress.Users.OAuthApplication.ClientId.init -> void
+NetPress.Users.OAuthApplication.Deconstruct(out string! ClientId, out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! RedirectUris, out System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthApplication.Equals(NetPress.Users.OAuthApplication? other) -> bool
+NetPress.Users.OAuthApplication.Name.get -> string!
+NetPress.Users.OAuthApplication.Name.init -> void
+NetPress.Users.OAuthApplication.OAuthApplication(string! ClientId, string! Name, System.Collections.Generic.IReadOnlyList<string!>! RedirectUris, System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthApplication.RedirectUris.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplication.RedirectUris.init -> void
+NetPress.Users.OAuthApplication.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplication.Scopes.init -> void
+NetPress.Users.OAuthApplicationDraft
+NetPress.Users.OAuthApplicationDraft.<Clone>$() -> NetPress.Users.OAuthApplicationDraft!
+NetPress.Users.OAuthApplicationDraft.Equals(NetPress.Users.OAuthApplicationDraft? other) -> bool
+NetPress.Users.OAuthApplicationDraft.Name.get -> string!
+NetPress.Users.OAuthApplicationDraft.Name.init -> void
+NetPress.Users.OAuthApplicationDraft.OAuthApplicationDraft() -> void
+NetPress.Users.OAuthApplicationDraft.RedirectUris.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplicationDraft.RedirectUris.init -> void
+NetPress.Users.OAuthApplicationDraft.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthApplicationDraft.Scopes.init -> void
+NetPress.Users.OAuthGrant
+NetPress.Users.OAuthGrant.<Clone>$() -> NetPress.Users.OAuthGrant!
+NetPress.Users.OAuthGrant.ApplicationName.get -> string!
+NetPress.Users.OAuthGrant.ApplicationName.init -> void
+NetPress.Users.OAuthGrant.ClientId.get -> string!
+NetPress.Users.OAuthGrant.ClientId.init -> void
+NetPress.Users.OAuthGrant.CreatedAt.get -> System.DateTimeOffset?
+NetPress.Users.OAuthGrant.CreatedAt.init -> void
+NetPress.Users.OAuthGrant.Deconstruct(out string! Id, out string! ClientId, out string! ApplicationName, out System.DateTimeOffset? CreatedAt, out System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthGrant.Equals(NetPress.Users.OAuthGrant? other) -> bool
+NetPress.Users.OAuthGrant.Id.get -> string!
+NetPress.Users.OAuthGrant.Id.init -> void
+NetPress.Users.OAuthGrant.OAuthGrant(string! Id, string! ClientId, string! ApplicationName, System.DateTimeOffset? CreatedAt, System.Collections.Generic.IReadOnlyList<string!>! Scopes) -> void
+NetPress.Users.OAuthGrant.Scopes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Users.OAuthGrant.Scopes.init -> void
+override NetPress.Users.OAuthApplication.Equals(object? obj) -> bool
+override NetPress.Users.OAuthApplication.GetHashCode() -> int
+override NetPress.Users.OAuthApplication.ToString() -> string!
+override NetPress.Users.OAuthApplicationDraft.Equals(object? obj) -> bool
+override NetPress.Users.OAuthApplicationDraft.GetHashCode() -> int
+override NetPress.Users.OAuthApplicationDraft.ToString() -> string!
+override NetPress.Users.OAuthGrant.Equals(object? obj) -> bool
+override NetPress.Users.OAuthGrant.GetHashCode() -> int
+override NetPress.Users.OAuthGrant.ToString() -> string!
+static NetPress.Users.OAuthApplication.operator !=(NetPress.Users.OAuthApplication? left, NetPress.Users.OAuthApplication? right) -> bool
+static NetPress.Users.OAuthApplication.operator ==(NetPress.Users.OAuthApplication? left, NetPress.Users.OAuthApplication? right) -> bool
+static NetPress.Users.OAuthApplicationDraft.operator !=(NetPress.Users.OAuthApplicationDraft? left, NetPress.Users.OAuthApplicationDraft? right) -> bool
+static NetPress.Users.OAuthApplicationDraft.operator ==(NetPress.Users.OAuthApplicationDraft? left, NetPress.Users.OAuthApplicationDraft? right) -> bool
+static NetPress.Users.OAuthGrant.operator !=(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
+static NetPress.Users.OAuthGrant.operator ==(NetPress.Users.OAuthGrant? left, NetPress.Users.OAuthGrant? right) -> bool
 NetPress.Localization.I18n
-NetPress.Localization.ITranslator
-NetPress.Localization.ITranslator.Domain.get -> string!
-NetPress.Localization.ITranslator.ForDomain(string! domain) -> NetPress.Localization.ITranslator!
-NetPress.Localization.ITranslator.Locale.get -> string!
-NetPress.Localization.ITranslator.Translate(string! text) -> string!
-NetPress.Localization.ITranslator.TranslateContext(string! context, string! text) -> string!
-NetPress.Localization.ITranslator.TranslatePlural(string! singular, string! plural, long count) -> string!
-NetPress.Localization.ITranslator.TranslatePluralContext(string! context, string! singular, string! plural, long count) -> string!
-NetPress.Localization.ITranslator.this[string! text, params object?[]! args].get -> string!
-NetPress.Localization.ITranslator.this[string! text].get -> string!
 NetPress.Localization.LocaleResolving
 NetPress.Localization.LocaleResolving.<Clone>$() -> NetPress.Localization.LocaleResolving!
 NetPress.Localization.LocaleResolving.Deconstruct(out string! SiteLocale, out System.Security.Claims.ClaimsPrincipal? User, out string? Path) -> void
@@ -2229,7 +2515,6 @@ const NetPress.Localization.TextDomains.Core = "netpress" -> string!
 override NetPress.Localization.LocaleResolving.Equals(object? obj) -> bool
 override NetPress.Localization.LocaleResolving.GetHashCode() -> int
 override NetPress.Localization.LocaleResolving.ToString() -> string!
-static NetPress.Localization.I18n.Mark(string! text) -> string!
 static NetPress.Localization.LocaleResolving.operator !=(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
 static NetPress.Localization.LocaleResolving.operator ==(NetPress.Localization.LocaleResolving? left, NetPress.Localization.LocaleResolving? right) -> bool
 static readonly NetPress.Localization.LocalizationHooks.Locale -> NetPress.Hooks.FilterHook<string!, NetPress.Localization.LocaleResolving!>!
@@ -2237,14 +2522,1119 @@ static readonly NetPress.Localization.LocalizationHooks.Locale -> NetPress.Hooks
 NetPress.Localization.IClientTranslations
 NetPress.Localization.IClientTranslations.ToJson() -> string!
 
-static NetPress.Localization.I18n.Source.get -> NetPress.Localization.ITranslator!
+static NetPress.Localization.I18n.Source.get -> Microsoft.Extensions.Localization.IStringLocalizer!
+NetPress.Users.ICapabilityRegistry.GetDescription(string! name, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
+NetPress.Contents.ContentOrder.TitleDescending = 5 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SearchRelevance = 6 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SlugAscending = 7 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.SlugDescending = 8 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.AuthorAscending = 9 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.AuthorDescending = 10 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.ParentAscending = 11 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.ParentDescending = 12 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.DiscussionAscending = 13 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.DiscussionDescending = 14 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentOrder.UpdatedAscending = 15 -> NetPress.Contents.ContentOrder
+NetPress.Contents.ContentQuery.ExcludeAuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ExcludeAuthorIds.init -> void
+NetPress.Contents.ContentQuery.PublicationFrom.get -> System.DateTimeOffset?
+NetPress.Contents.ContentQuery.PublicationFrom.init -> void
+NetPress.Contents.ContentQuery.PublicationUntil.get -> System.DateTimeOffset?
+NetPress.Contents.ContentQuery.PublicationUntil.init -> void
+NetPress.Contents.ContentQuery.SearchBody.get -> bool
+NetPress.Contents.ContentQuery.SearchBody.init -> void
+NetPress.Contents.TermFilter.Exclude.get -> bool
+NetPress.Contents.TermFilter.Exclude.init -> void
+NetPress.Contents.ContentQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ExcludeIds.init -> void
+NetPress.Contents.ContentQuery.Offset.get -> int
+NetPress.Contents.ContentQuery.Offset.init -> void
+NetPress.Routing.PermalinkRouterExtensions
+static NetPress.Routing.PermalinkRouterExtensions.PageFor(this NetPress.Routing.IPermalinkRouter! router, NetPress.Routing.RouteValues! route, int page) -> string!
+NetPress.Blocks.BlockSupports.Lock.get -> bool
+NetPress.Blocks.BlockSupports.Lock.init -> void
+NetPress.Blocks.BlockSupports.TemplateLock.get -> bool
+NetPress.Blocks.BlockSupports.TemplateLock.init -> void
+NetPress.Blocks.BlockAttributeDefinition.Bindable.get -> bool
+NetPress.Blocks.BlockAttributeDefinition.Bindable.init -> void
+NetPress.Blocks.BlockBindingField
+NetPress.Blocks.BlockBindingField.<Clone>$() -> NetPress.Blocks.BlockBindingField!
+NetPress.Blocks.BlockBindingField.Args.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockBindingField.Args.init -> void
+NetPress.Blocks.BlockBindingField.BlockBindingField() -> void
+NetPress.Blocks.BlockBindingField.Equals(NetPress.Blocks.BlockBindingField? other) -> bool
+NetPress.Blocks.BlockBindingField.Label.get -> string!
+NetPress.Blocks.BlockBindingField.Label.init -> void
+NetPress.Blocks.BlockBindingField.Name.get -> string!
+NetPress.Blocks.BlockBindingField.Name.init -> void
+NetPress.Blocks.BlockBindingField.Type.get -> NetPress.Blocks.BlockAttributeType
+NetPress.Blocks.BlockBindingField.Type.init -> void
+NetPress.Blocks.BlockBindingField.Value.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.BlockBindingField.Value.init -> void
+NetPress.Blocks.BlockBindingFieldsContext
+NetPress.Blocks.BlockBindingFieldsContext.<Clone>$() -> NetPress.Blocks.BlockBindingFieldsContext!
+NetPress.Blocks.BlockBindingFieldsContext.Block.get -> NetPress.Blocks.Block!
+NetPress.Blocks.BlockBindingFieldsContext.Block.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.BlockBindingFieldsContext(NetPress.Blocks.Block! Block, System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, System.IServiceProvider! Services, System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingFieldsContext.CancellationToken.get -> System.Threading.CancellationToken
+NetPress.Blocks.BlockBindingFieldsContext.CancellationToken.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.Context.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+NetPress.Blocks.BlockBindingFieldsContext.Context.init -> void
+NetPress.Blocks.BlockBindingFieldsContext.Deconstruct(out NetPress.Blocks.Block! Block, out System.Collections.Generic.IReadOnlyDictionary<string!, object?>! Context, out System.IServiceProvider! Services, out System.Threading.CancellationToken CancellationToken) -> void
+NetPress.Blocks.BlockBindingFieldsContext.Equals(NetPress.Blocks.BlockBindingFieldsContext? other) -> bool
+NetPress.Blocks.BlockBindingFieldsContext.Services.get -> System.IServiceProvider!
+NetPress.Blocks.BlockBindingFieldsContext.Services.init -> void
+NetPress.Blocks.BlockBindingSource.GetFields.get -> System.Func<NetPress.Blocks.BlockBindingFieldsContext!, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockBindingField!>!>>?
+NetPress.Blocks.BlockBindingSource.GetFields.init -> void
+const NetPress.Blocks.BlockContextKeys.Content = "netpress.content" -> string!
+override NetPress.Blocks.BlockBindingField.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingField.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingField.ToString() -> string!
+override NetPress.Blocks.BlockBindingFieldsContext.Equals(object? obj) -> bool
+override NetPress.Blocks.BlockBindingFieldsContext.GetHashCode() -> int
+override NetPress.Blocks.BlockBindingFieldsContext.ToString() -> string!
+static NetPress.Blocks.BlockBindingField.operator !=(NetPress.Blocks.BlockBindingField? left, NetPress.Blocks.BlockBindingField? right) -> bool
+static NetPress.Blocks.BlockBindingField.operator ==(NetPress.Blocks.BlockBindingField? left, NetPress.Blocks.BlockBindingField? right) -> bool
+static NetPress.Blocks.BlockBindingFieldsContext.operator !=(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool
+static NetPress.Blocks.BlockBindingFieldsContext.operator ==(NetPress.Blocks.BlockBindingFieldsContext? left, NetPress.Blocks.BlockBindingFieldsContext? right) -> bool
+NetPress.Blocks.Block.Name.get -> string?
+NetPress.Blocks.Block.Name.set -> void
+NetPress.Blocks.BlockSupports.Renaming.get -> bool
+NetPress.Blocks.BlockSupports.Renaming.init -> void
+NetPress.Blocks.Block.Visibility.get -> System.Text.Json.JsonElement?
+NetPress.Blocks.Block.Visibility.set -> void
+NetPress.Blocks.BlockSupports.Visibility.get -> bool
+NetPress.Blocks.BlockSupports.Visibility.init -> void
+NetPress.Blocks.BlockSupports.FontSize.get -> bool
+NetPress.Blocks.BlockSupports.FontSize.init -> void
+NetPress.Blocks.BlockSupports.FontFamily.get -> bool
+NetPress.Blocks.BlockSupports.FontFamily.init -> void
+NetPress.Blocks.BlockSupports.FontWeight.get -> bool
+NetPress.Blocks.BlockSupports.FontWeight.init -> void
+NetPress.Blocks.BlockSupports.FontStyle.get -> bool
+NetPress.Blocks.BlockSupports.FontStyle.init -> void
+NetPress.Blocks.BlockSupports.LineHeight.get -> bool
+NetPress.Blocks.BlockSupports.LineHeight.init -> void
+NetPress.Blocks.BlockSupports.LetterSpacing.get -> bool
+NetPress.Blocks.BlockSupports.LetterSpacing.init -> void
+NetPress.Blocks.BlockSupports.TextDecoration.get -> bool
+NetPress.Blocks.BlockSupports.TextDecoration.init -> void
+NetPress.Blocks.BlockSupports.TextTransform.get -> bool
+NetPress.Blocks.BlockSupports.TextTransform.init -> void
+NetPress.Blocks.BlockWrapperAttributes.Style.get -> string?
+NetPress.Blocks.BlockWrapperAttributes.Style.init -> void
+NetPress.Themes.IThemePalette.FontFamilies.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Blocks.BlockSupports.Layout.get -> bool
+NetPress.Blocks.BlockSupports.Layout.init -> void
+NetPress.Blocks.BlockSupports.BlockGap.get -> bool
+NetPress.Blocks.BlockSupports.BlockGap.init -> void
+NetPress.Blocks.BlockRenderResult.Styles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockRenderResult.Styles.init -> void
+NetPress.Blocks.IBlockRenderer.RenderDocumentAsync(NetPress.Blocks.BlockTree! tree, NetPress.Blocks.BlockRenderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Blocks.BlockRenderResult!>
+NetPress.Localization.LocalizerExtensions
+NetPress.Localization.PluralTranslation
+NetPress.Localization.PluralTranslation.<Clone>$() -> NetPress.Localization.PluralTranslation!
+NetPress.Localization.PluralTranslation.Count.get -> long
+NetPress.Localization.PluralTranslation.Count.init -> void
+NetPress.Localization.PluralTranslation.Deconstruct(out long Count, out string! FallbackKey) -> void
+NetPress.Localization.PluralTranslation.Equals(NetPress.Localization.PluralTranslation? other) -> bool
+NetPress.Localization.PluralTranslation.FallbackKey.get -> string!
+NetPress.Localization.PluralTranslation.FallbackKey.init -> void
+NetPress.Localization.PluralTranslation.PluralTranslation(long Count, string! FallbackKey) -> void
+override NetPress.Localization.PluralTranslation.Equals(object? obj) -> bool
+override NetPress.Localization.PluralTranslation.GetHashCode() -> int
+override NetPress.Localization.PluralTranslation.ToString() -> string!
+static NetPress.Localization.I18n.Mark(string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.Translate(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslateContext(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! context, string! key) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslatePlural(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! key, string! pluralKey, long count) -> string!
+static NetPress.Localization.LocalizerExtensions.TranslatePluralContext(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! context, string! key, string! pluralKey, long count) -> string!
+static NetPress.Localization.PluralTranslation.operator !=(NetPress.Localization.PluralTranslation? left, NetPress.Localization.PluralTranslation? right) -> bool
+static NetPress.Localization.PluralTranslation.operator ==(NetPress.Localization.PluralTranslation? left, NetPress.Localization.PluralTranslation? right) -> bool
+static NetPress.Localization.I18n.SourceFactory.get -> Microsoft.Extensions.Localization.IStringLocalizerFactory!
+NetPress.Blocks.BlockPatternCategory.PluginId.get -> string!
+NetPress.Blocks.BlockPatternCategory.PluginId.init -> void
+NetPress.Sites.SitemapHooks
+static readonly NetPress.Sites.SitemapHooks.IncludeTaxonomies -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Sites.SiteInfo!>!
+NetPress.Blocks.Block.NeedsReview.get -> bool
+NetPress.Blocks.Block.NeedsReview.set -> void
+~NetPress.Blocks.BlockTreeJsonContext.Boolean.get -> System.Text.Json.Serialization.Metadata.JsonTypeInfo<bool>
+NetPress.Comments.ICommentStore.TrashOrDeleteAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.Comment?>!
+static NetPress.Comments.CommentStatus.CanPermanentlyDelete(string? status) -> bool
+NetPress.Media.MediaItem.Description.get -> string?
+NetPress.Media.MediaItem.Description.init -> void
+NetPress.Media.MediaUpload.Description.get -> string?
+NetPress.Media.MediaUpload.Description.init -> void
+const NetPress.Media.MediaContentType.DescriptionField = "media_description" -> string!
+static NetPress.Media.MediaContentType.WithDescription(NetPress.Contents.ContentDraft! draft, string? description) -> NetPress.Contents.ContentDraft!
+NetPress.Blocks.BlockGradient
+static NetPress.Blocks.BlockGradient.IsValid(string? value) -> bool
+NetPress.Themes.IThemePalette.Gradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Blocks.BlockCss
+static NetPress.Blocks.BlockCss.Declarations(string? css) -> string?
+static NetPress.Blocks.BlockCss.IsScopeClass(string? value) -> bool
+static NetPress.Blocks.BlockCss.IsSupported(string? css) -> bool
+static NetPress.Blocks.BlockCss.IsValidStylesheetText(string? css) -> bool
+static NetPress.Blocks.BlockCss.Scoped(string? css) -> (string! ClassName, string! Stylesheet)?
 
-static readonly NetPress.Admin.AdminHooks.Toolbar -> NetPress.Hooks.FilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Admin.AdminMenuItem!>!, NetPress.Admin.AdminMenuArgs!>!
-static readonly NetPress.Routing.RequestHooks.Authenticated -> NetPress.Hooks.ActionHook<Microsoft.AspNetCore.Http.HttpContext!>!
+NetPress.Themes.ISeparatorGlobalStyles
+NetPress.Themes.ISeparatorGlobalStyles.ApplyAsync(string! theme, int version, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! changes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.SeparatorStyleState?>!
+NetPress.Themes.ISeparatorGlobalStyles.GetAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.SeparatorStyleState!>!
+NetPress.Themes.SeparatorStyleState
+NetPress.Blocks.SanitizeContext.AllowCustomCss.get -> bool
+NetPress.Blocks.SanitizeContext.AllowCustomCss.init -> void
+NetPress.Blocks.SanitizeContext.DropUnsafeUrls.get -> bool
+NetPress.Blocks.SanitizeContext.DropUnsafeUrls.init -> void
 
-NetPress.Contents.IContentCommitParticipant
-NetPress.Contents.IContentCommitParticipant.PrepareSaveAsync(NetPress.Contents.ContentSaved! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-NetPress.Contents.IContentCommitParticipant.PrepareDeleteAsync(NetPress.Contents.ContentRef content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NetPress.Themes.SeparatorStyleState.Inherited.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.SeparatorStyleState.Inherited.set -> void
+NetPress.Themes.SeparatorStyleState.SeparatorStyleState() -> void
+NetPress.Themes.SeparatorStyleState.Theme.get -> string!
+NetPress.Themes.SeparatorStyleState.Theme.set -> void
+NetPress.Themes.SeparatorStyleState.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.SeparatorStyleState.Values.set -> void
+NetPress.Themes.SeparatorStyleState.Version.get -> int
+NetPress.Themes.SeparatorStyleState.Version.set -> void
+NetPress.Contents.ContentDraft.AllowCustomCss.get -> bool
+NetPress.Contents.ContentDraft.AllowCustomCss.init -> void
+NetPress.Transfer.WxrImportOptions.AllowCustomCss.get -> bool
+NetPress.Transfer.WxrImportOptions.AllowCustomCss.init -> void
+NetPress.Themes.IBlockGlobalStyles
+NetPress.Themes.IBlockGlobalStyles.ApplyAsync(string! theme, int version, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.BlockGlobalStyleState?>!
+NetPress.Themes.IBlockGlobalStyles.GetAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.BlockGlobalStyleState!>!
+NetPress.Themes.BlockGlobalStyleState
+NetPress.Themes.BlockGlobalStyleState.Inherited.get -> System.Collections.Generic.Dictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>!
+NetPress.Themes.BlockGlobalStyleState.Inherited.set -> void
+NetPress.Themes.BlockGlobalStyleState.BlockGlobalStyleState() -> void
+NetPress.Themes.BlockGlobalStyleState.Theme.get -> string!
+NetPress.Themes.BlockGlobalStyleState.Theme.set -> void
+NetPress.Themes.BlockGlobalStyleState.Values.get -> System.Collections.Generic.Dictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>!
+NetPress.Themes.BlockGlobalStyleState.Values.set -> void
+NetPress.Themes.BlockGlobalStyleState.Version.get -> int
+NetPress.Themes.BlockGlobalStyleState.Version.set -> void
+NetPress.Themes.IBlockStyleScopes
+NetPress.Themes.IBlockStyleScopes.Classes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Blocks.BlockBorder
+static NetPress.Blocks.BlockBorder.Color(string? value) -> string?
+static NetPress.Blocks.BlockBorder.Declarations(System.Text.Json.JsonElement attrs) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static NetPress.Blocks.BlockBorder.IsLength(string? value) -> bool
+static NetPress.Blocks.BlockBorder.IsLineStyle(string? value) -> bool
+NetPress.Users.UserQuery.ExcludeIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Users.UserQuery.ExcludeIds.init -> void
+NetPress.Blocks.BlockBackground
+static NetPress.Blocks.BlockBackground.Read(string! name, System.Text.Json.JsonElement value) -> string?
+static NetPress.Blocks.BlockBackground.CssValue(string! name, System.Text.Json.JsonElement value) -> string?
+static NetPress.Blocks.BlockBackground.Declarations(System.Text.Json.JsonElement attrs) -> string?
+NetPress.Blocks.BlockElements
+static NetPress.Blocks.BlockElements.StoredColor(string? value) -> string?
+static NetPress.Blocks.BlockElements.Normalize(System.Text.Json.JsonElement elements) -> System.Text.Json.Nodes.JsonObject?
+static NetPress.Blocks.BlockElements.TextColor(System.Text.Json.JsonElement elements, string! target) -> string?
+static NetPress.Blocks.BlockElements.Scoped(System.Text.Json.JsonElement elements) -> (string! ClassName, string! Stylesheet)?
+static NetPress.Blocks.BlockElements.ThemeStyles(System.Text.Json.JsonElement elements) -> string!
+
+NetPress.Media.IMediaUsageQuery
+NetPress.Media.IMediaUsageQuery.FindAsync(long mediaId, System.Security.Claims.ClaimsPrincipal! user, long after = 0, int limit = 20, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaUsagePage!>!
+NetPress.Media.MediaContentUsage
+NetPress.Media.MediaContentUsage.<Clone>$() -> NetPress.Media.MediaContentUsage!
+NetPress.Media.MediaContentUsage.Blocks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Media.MediaContentUsage.Blocks.init -> void
+NetPress.Media.MediaContentUsage.Deconstruct(out long Id, out string! Type, out string! Title, out bool Featured, out System.Collections.Generic.IReadOnlyList<string!>! Fields, out System.Collections.Generic.IReadOnlyList<string!>! Blocks) -> void
+NetPress.Media.MediaContentUsage.Equals(NetPress.Media.MediaContentUsage? other) -> bool
+NetPress.Media.MediaContentUsage.Featured.get -> bool
+NetPress.Media.MediaContentUsage.Featured.init -> void
+NetPress.Media.MediaContentUsage.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Media.MediaContentUsage.Fields.init -> void
+NetPress.Media.MediaContentUsage.Id.get -> long
+NetPress.Media.MediaContentUsage.Id.init -> void
+NetPress.Media.MediaContentUsage.MediaContentUsage(long Id, string! Type, string! Title, bool Featured, System.Collections.Generic.IReadOnlyList<string!>! Fields, System.Collections.Generic.IReadOnlyList<string!>! Blocks) -> void
+NetPress.Media.MediaContentUsage.Title.get -> string!
+NetPress.Media.MediaContentUsage.Title.init -> void
+NetPress.Media.MediaContentUsage.Type.get -> string!
+NetPress.Media.MediaContentUsage.Type.init -> void
+NetPress.Media.MediaUsagePage
+NetPress.Media.MediaUsagePage.<Clone>$() -> NetPress.Media.MediaUsagePage!
+NetPress.Media.MediaUsagePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>! Items, out long? NextAfter) -> void
+NetPress.Media.MediaUsagePage.Equals(NetPress.Media.MediaUsagePage? other) -> bool
+NetPress.Media.MediaUsagePage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>!
+NetPress.Media.MediaUsagePage.Items.init -> void
+NetPress.Media.MediaUsagePage.MediaUsagePage(System.Collections.Generic.IReadOnlyList<NetPress.Media.MediaContentUsage!>! Items, long? NextAfter) -> void
+NetPress.Media.MediaUsagePage.NextAfter.get -> long?
+NetPress.Media.MediaUsagePage.NextAfter.init -> void
+override NetPress.Media.MediaContentUsage.Equals(object? obj) -> bool
+override NetPress.Media.MediaContentUsage.GetHashCode() -> int
+override NetPress.Media.MediaContentUsage.ToString() -> string!
+override NetPress.Media.MediaUsagePage.Equals(object? obj) -> bool
+override NetPress.Media.MediaUsagePage.GetHashCode() -> int
+override NetPress.Media.MediaUsagePage.ToString() -> string!
+static NetPress.Media.MediaContentUsage.operator !=(NetPress.Media.MediaContentUsage? left, NetPress.Media.MediaContentUsage? right) -> bool
+static NetPress.Media.MediaContentUsage.operator ==(NetPress.Media.MediaContentUsage? left, NetPress.Media.MediaContentUsage? right) -> bool
+static NetPress.Media.MediaUsagePage.operator !=(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool
+static NetPress.Media.MediaUsagePage.operator ==(NetPress.Media.MediaUsagePage? left, NetPress.Media.MediaUsagePage? right) -> bool
+
+NetPress.Blocks.IRichTextSanitizer.SanitizeBlockInline(string! html) -> string!
+NetPress.Blocks.InlineImage
+static NetPress.Blocks.InlineImage.IsSafeSource(string? url) -> bool
+static NetPress.Blocks.InlineImage.Markup(string? src, string? alt, string? classes, string? style) -> string?
+static NetPress.Blocks.InlineImage.Width(string? style) -> string?
+
+NetPress.Blocks.InlineMath
+static NetPress.Blocks.InlineMath.Markup(string? markup) -> string?
+
+NetPress.Blocks.BlockFootnotes
+static NetPress.Blocks.BlockFootnotes.Id(string? id) -> string?
+static NetPress.Blocks.BlockFootnotes.Notes(System.Text.Json.JsonElement values, System.Func<string!, string!>? sanitize = null) -> System.Text.Json.Nodes.JsonArray!
+static NetPress.Blocks.BlockFootnotes.Reference(string? id, int number) -> string?
+
+NetPress.Blocks.BlockSupports.Multiple.get -> bool
+NetPress.Blocks.BlockSupports.Multiple.init -> void
+NetPress.Blocks.BlockButtonWidth
+static NetPress.Blocks.BlockButtonWidth.Defaults.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+static NetPress.Blocks.BlockButtonWidth.IsValid(string? value) -> bool
+static NetPress.Blocks.BlockButtonWidth.BoxStyle(string? value, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>? dimensions, bool global = false) -> string?
+NetPress.Themes.IThemePalette.ButtonWidths.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.IThemePalette.SupportsStickyPosition.get -> bool
+NetPress.Caching.IPageCacheFeature
+NetPress.Caching.IPageCacheFeature.Exclude() -> void
+NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
+NetPress.Media.IAtomicFileStore
+NetPress.Media.IAtomicFileStore.TryCreateAsync(string! path, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Contents.PostFormats
+const NetPress.Contents.PostFormats.Standard = "standard" -> string!
+const NetPress.Contents.PostFormats.Taxonomy = "post-format" -> string!
+static NetPress.Contents.PostFormats.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static NetPress.Contents.PostFormats.FromSlug(string? slug) -> string!
+NetPress.Contents.Taxonomies.TaxonomyBuilder.HideFromAdmin() -> NetPress.Contents.Taxonomies.TaxonomyBuilder!
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.get -> bool
+NetPress.Contents.Taxonomies.TaxonomyDefinition.ShowInAdmin.init -> void
+NetPress.Themes.ThemeManifest.PostFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Themes.ThemeManifest.PostFormats.set -> void
+NetPress.Themes.ThemeManifest.PatternCategories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+NetPress.Themes.ThemeManifest.PatternCategories.set -> void
+NetPress.Blocks.BlockPattern.ViewportWidth.get -> int?
+NetPress.Blocks.BlockPattern.ViewportWidth.init -> void
+NetPress.Blocks.BlockPattern.CatalogOrderKey.get -> string?
+NetPress.Blocks.BlockPattern.CatalogOrderKey.init -> void
+NetPress.Blocks.IBlockPatternSource.GetCategoriesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NetPress.Blocks.BlockPatternCategory!>!>
+static NetPress.Contents.PostFormats.Label(string! format, Microsoft.Extensions.Localization.IStringLocalizer! translator) -> string!
+NetPress.Contents.ContentDraft.Format.get -> string?
+NetPress.Contents.ContentDraft.Format.init -> void
+NetPress.Settings.ISettingBatch
+NetPress.Settings.ISettingBatch.ExecuteAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! write, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+NetPress.Contents.IContentStore.RevisionHeadersAsync(long contentId, bool includeAutosaves = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.RevisionHeader!>!>!
+NetPress.Contents.IContentStore.GetAutosaveAsync(long contentId, long authorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Revision?>!
+NetPress.Contents.RevisionHeader
+NetPress.Contents.RevisionHeader.<Clone>$() -> NetPress.Contents.RevisionHeader!
+NetPress.Contents.RevisionHeader.AuthorId.get -> long?
+NetPress.Contents.RevisionHeader.AuthorId.init -> void
+NetPress.Contents.RevisionHeader.CreatedAt.get -> System.DateTimeOffset
+NetPress.Contents.RevisionHeader.CreatedAt.init -> void
+NetPress.Contents.RevisionHeader.Deconstruct(out long Id, out NetPress.Contents.RevisionKind Kind, out long? AuthorId, out string! Title, out System.DateTimeOffset CreatedAt) -> void
+NetPress.Contents.RevisionHeader.Equals(NetPress.Contents.RevisionHeader? other) -> bool
+NetPress.Contents.RevisionHeader.Id.get -> long
+NetPress.Contents.RevisionHeader.Id.init -> void
+NetPress.Contents.RevisionHeader.Kind.get -> NetPress.Contents.RevisionKind
+NetPress.Contents.RevisionHeader.Kind.init -> void
+NetPress.Contents.RevisionHeader.RevisionHeader(long Id, NetPress.Contents.RevisionKind Kind, long? AuthorId, string! Title, System.DateTimeOffset CreatedAt) -> void
+NetPress.Contents.RevisionHeader.Title.get -> string!
+NetPress.Contents.RevisionHeader.Title.init -> void
+override NetPress.Contents.RevisionHeader.Equals(object? obj) -> bool
+override NetPress.Contents.RevisionHeader.GetHashCode() -> int
+override NetPress.Contents.RevisionHeader.ToString() -> string!
+static NetPress.Contents.RevisionHeader.operator !=(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool
+static NetPress.Contents.RevisionHeader.operator ==(NetPress.Contents.RevisionHeader? left, NetPress.Contents.RevisionHeader? right) -> bool
+NetPress.Media.IMediaImageCopies
+NetPress.Media.IMediaImageCopies.CreateEditedCopyAsync(NetPress.Media.MediaItem! source, System.Collections.Generic.IReadOnlyList<NetPress.Media.ImageOperation!>! operations, NetPress.Media.ImageCopyMetadata! metadata, long? authorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaSaveResult!>!
+NetPress.Media.IMediaImageCopies.SupportsImageCopy(string! mimeType) -> bool
+NetPress.Media.ImageCopyMetadata
+NetPress.Media.ImageCopyMetadata.<Clone>$() -> NetPress.Media.ImageCopyMetadata!
+NetPress.Media.ImageCopyMetadata.Alt.get -> string?
+NetPress.Media.ImageCopyMetadata.Alt.init -> void
+NetPress.Media.ImageCopyMetadata.Caption.get -> string?
+NetPress.Media.ImageCopyMetadata.Caption.init -> void
+NetPress.Media.ImageCopyMetadata.Deconstruct(out string? Title, out string? Alt, out string? Caption, out string? Description) -> void
+NetPress.Media.ImageCopyMetadata.Description.get -> string?
+NetPress.Media.ImageCopyMetadata.Description.init -> void
+NetPress.Media.ImageCopyMetadata.Equals(NetPress.Media.ImageCopyMetadata? other) -> bool
+NetPress.Media.ImageCopyMetadata.ImageCopyMetadata(string? Title, string? Alt, string? Caption, string? Description) -> void
+NetPress.Media.ImageCopyMetadata.Title.get -> string?
+NetPress.Media.ImageCopyMetadata.Title.init -> void
+NetPress.Media.ImageOperation.RotationDegrees.get -> double?
+NetPress.Media.IMediaImageCopies.UpdateDetailsAsync(long id, NetPress.Media.ImageCopyMetadata! metadata, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem!>!
+NetPress.Media.ImageOperation.RotationDegrees.init -> void
+override NetPress.Media.ImageCopyMetadata.Equals(object? obj) -> bool
+override NetPress.Media.ImageCopyMetadata.GetHashCode() -> int
+override NetPress.Media.ImageCopyMetadata.ToString() -> string!
+static NetPress.Media.ImageCopyMetadata.operator !=(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool
+static NetPress.Media.ImageCopyMetadata.operator ==(NetPress.Media.ImageCopyMetadata? left, NetPress.Media.ImageCopyMetadata? right) -> bool
+NetPress.Themes.ThemeDuotonePreset
+NetPress.Themes.ThemeDuotonePreset.<Clone>$() -> NetPress.Themes.ThemeDuotonePreset!
+NetPress.Themes.ThemeDuotonePreset.Deconstruct(out string! Slug, out string! Name, out string! Shadow, out string! Highlight) -> void
+NetPress.Themes.ThemeDuotonePreset.Equals(NetPress.Themes.ThemeDuotonePreset? other) -> bool
+NetPress.Themes.ThemeDuotonePreset.Name.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Name.init -> void
+NetPress.Themes.ThemeDuotonePreset.Slug.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Slug.init -> void
+NetPress.Themes.ThemeDuotonePreset.ThemeDuotonePreset(string! Slug, string! Name, string! Shadow, string! Highlight) -> void
+NetPress.Themes.ThemeDuotonePreset.Shadow.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Shadow.init -> void
+static NetPress.Themes.ThemeDuotonePreset.operator !=(NetPress.Themes.ThemeDuotonePreset? left, NetPress.Themes.ThemeDuotonePreset? right) -> bool
+static NetPress.Themes.ThemeDuotonePreset.operator ==(NetPress.Themes.ThemeDuotonePreset? left, NetPress.Themes.ThemeDuotonePreset? right) -> bool
+NetPress.Themes.ThemeDuotonePreset.Highlight.get -> string!
+NetPress.Themes.ThemeDuotonePreset.Highlight.init -> void
+NetPress.Themes.IThemePalette.Duotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.ThemePaletteOrigins
+NetPress.Themes.ThemePaletteOrigins.<Clone>$() -> NetPress.Themes.ThemePaletteOrigins!
+NetPress.Themes.ThemePaletteOrigins.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeGradients, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomGradients, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>! ThemeDuotones, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultColors, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultGradients) -> void
+NetPress.Themes.ThemePaletteOrigins.Equals(NetPress.Themes.ThemePaletteOrigins? other) -> bool
+NetPress.Themes.ThemePaletteOrigins.ThemePaletteOrigins(System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! ThemeGradients, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! CustomGradients, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>! ThemeDuotones, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultColors, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>! DefaultGradients) -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeGradients.init -> void
+NetPress.Themes.ThemePaletteOrigins.CustomColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.CustomColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.CustomGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.CustomGradients.init -> void
+NetPress.Themes.ThemePaletteOrigins.ThemeDuotones.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeDuotonePreset!>!
+NetPress.Themes.ThemePaletteOrigins.ThemeDuotones.init -> void
+NetPress.Themes.ThemePaletteOrigins.DefaultColors.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.DefaultColors.init -> void
+NetPress.Themes.ThemePaletteOrigins.DefaultGradients.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.ThemePaletteOrigins.DefaultGradients.init -> void
+override NetPress.Themes.ThemePaletteOrigins.Equals(object? obj) -> bool
+override NetPress.Themes.ThemePaletteOrigins.GetHashCode() -> int
+override NetPress.Themes.ThemePaletteOrigins.ToString() -> string!
+static NetPress.Themes.ThemePaletteOrigins.operator !=(NetPress.Themes.ThemePaletteOrigins? left, NetPress.Themes.ThemePaletteOrigins? right) -> bool
+static NetPress.Themes.ThemePaletteOrigins.operator ==(NetPress.Themes.ThemePaletteOrigins? left, NetPress.Themes.ThemePaletteOrigins? right) -> bool
+NetPress.Themes.IThemePalette.Origins.get -> NetPress.Themes.ThemePaletteOrigins!
+NetPress.Themes.IThemePalette.BlockDuotones.get -> System.Collections.Generic.IReadOnlyDictionary<string!, NetPress.Themes.ThemeDuotonePreset?>!
+NetPress.Themes.IThemePalette.ImageLightboxVariants.get -> System.Collections.Generic.IReadOnlyDictionary<string!, bool>!
+NetPress.Themes.IThemePalette.SupportsCustomDuotone.get -> bool
+
+override NetPress.Themes.ThemeDuotonePreset.ToString() -> string!
+override NetPress.Themes.ThemeDuotonePreset.GetHashCode() -> int
+override NetPress.Themes.ThemeDuotonePreset.Equals(object? obj) -> bool
+NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.get -> string?
+NetPress.Blocks.EmbedResult.BackgroundPlayerUrl.init -> void
+NetPress.Blocks.EmbedPlayback
+NetPress.Blocks.EmbedPlayback.<Clone>$() -> NetPress.Blocks.EmbedPlayback!
+NetPress.Blocks.EmbedPlayback.Aspect.get -> string?
+NetPress.Blocks.EmbedPlayback.Deconstruct(out string! Url, out int Width, out int Height, out string! Kind) -> void
+NetPress.Blocks.EmbedPlayback.EmbedPlayback(string! Url, int Width, int Height, string! Kind) -> void
+NetPress.Blocks.EmbedPlayback.Equals(NetPress.Blocks.EmbedPlayback? other) -> bool
+NetPress.Blocks.EmbedPlayback.Height.get -> int
+NetPress.Blocks.EmbedPlayback.Height.init -> void
+NetPress.Blocks.EmbedPlayback.Kind.get -> string!
+NetPress.Blocks.EmbedPlayback.Kind.init -> void
+NetPress.Blocks.EmbedPlayback.Matches(string? url) -> bool
+NetPress.Blocks.EmbedPlayback.Url.get -> string!
+NetPress.Blocks.EmbedPlayback.Url.init -> void
+NetPress.Blocks.EmbedPlayback.Width.get -> int
+NetPress.Blocks.EmbedPlayback.Width.init -> void
+NetPress.Blocks.IEmbedPlaybackReader
+NetPress.Blocks.IEmbedPlaybackReader.ReadAsync(NetPress.Blocks.EmbedResult! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Blocks.EmbedPlayback?>
+override NetPress.Blocks.EmbedPlayback.Equals(object? obj) -> bool
+override NetPress.Blocks.EmbedPlayback.GetHashCode() -> int
+override NetPress.Blocks.EmbedPlayback.ToString() -> string!
+static NetPress.Blocks.EmbedPlayback.operator !=(NetPress.Blocks.EmbedPlayback? left, NetPress.Blocks.EmbedPlayback? right) -> bool
+static NetPress.Blocks.EmbedPlayback.operator ==(NetPress.Blocks.EmbedPlayback? left, NetPress.Blocks.EmbedPlayback? right) -> bool
+static NetPress.Blocks.EmbedPlayback.Read(System.Text.Json.JsonElement? value, string? url) -> NetPress.Blocks.EmbedPlayback?
+NetPress.Media.MediaQuery.MimePrefixes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+NetPress.Media.MediaQuery.MimePrefixes.init -> void
+NetPress.Themes.IThemePalette.ImageLightboxEnabled.get -> bool
+NetPress.Themes.IThemePalette.CanEditImageLightbox.get -> bool
+NetPress.Blocks.BlockDuotone
+static NetPress.Blocks.BlockDuotone.TryColor(string? input, out System.Drawing.Color color) -> bool
+NetPress.Blocks.NavigationContent
+const NetPress.Blocks.NavigationContent.Type = "navigation" -> string!
+NetPress.Menus.IMenuStore.ResolveFallbackAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!
+NetPress.Blocks.NavigationOverlayTemplate
+const NetPress.Blocks.NavigationOverlayTemplate.Type = "navigation-overlay" -> string!
+const NetPress.Blocks.NavigationOverlayTemplate.ThemeField = "overlay_theme" -> string!
+const NetPress.Blocks.NavigationOverlayTemplate.SlugField = "overlay_slug" -> string!
+static NetPress.Blocks.NavigationOverlayTemplate.ResolveSlug(string? reference, string? activeTheme) -> string?
+static NetPress.Blocks.NavigationOverlayTemplate.StorageSlug(string! theme, string! slug) -> string!
+NetPress.Blocks.INavigationOverlayFiles
+NetPress.Blocks.INavigationOverlayFiles.ListAsync(string! theme, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+NetPress.Blocks.INavigationOverlayFiles.ReadAsync(string! theme, string! slug, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Blocks.BlockTree?>!
+NetPress.Blocks.IWordPressBlockReader
+NetPress.Blocks.IWordPressBlockReader.Read(string! markup) -> NetPress.Blocks.BlockTree!
+NetPress.Blocks.IWordPressBlockReader.ReadClipboard(string! markup) -> NetPress.Blocks.BlockTree!
+NetPress.Routing.PageListEntry
+NetPress.Routing.PageListEntry.<Clone>$() -> NetPress.Routing.PageListEntry!
+NetPress.Routing.PageListEntry.Deconstruct(out long Id, out long? ParentId, out string! Title, out string! Url) -> void
+NetPress.Routing.PageListEntry.Equals(NetPress.Routing.PageListEntry? other) -> bool
+NetPress.Routing.PageListEntry.Id.get -> long
+NetPress.Routing.PageListEntry.Id.init -> void
+NetPress.Routing.PageListEntry.PageListEntry(long Id, long? ParentId, string! Title, string! Url) -> void
+NetPress.Routing.PageListEntry.ParentId.get -> long?
+NetPress.Routing.PageListEntry.ParentId.init -> void
+NetPress.Routing.PageListEntry.Title.get -> string!
+NetPress.Routing.PageListEntry.Title.init -> void
+NetPress.Routing.PageListEntry.Url.get -> string!
+NetPress.Routing.PageListEntry.Url.init -> void
+NetPress.Routing.PublishedPageLinks
+override NetPress.Routing.PageListEntry.Equals(object? obj) -> bool
+override NetPress.Routing.PageListEntry.GetHashCode() -> int
+override NetPress.Routing.PageListEntry.ToString() -> string!
+static NetPress.Routing.PageListEntry.operator !=(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
+static NetPress.Routing.PageListEntry.operator ==(NetPress.Routing.PageListEntry? left, NetPress.Routing.PageListEntry? right) -> bool
+static NetPress.Routing.PublishedPageLinks.ReadPublishedPageLinksAsync(this NetPress.Contents.IContentStore! store, NetPress.Routing.IPermalinkRouter! router, int page, int pageSize, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyList<NetPress.Routing.PageListEntry!>! Items, int Total, bool HasNext)>!
+NetPress.Menus.MenuResolution
+static NetPress.Blocks.NavigationContent.FromClassicMenu(System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>! items, System.Collections.Generic.ISet<long>? publishedTargets = null) -> NetPress.Blocks.BlockTree!
+static NetPress.Menus.MenuResolution.ResolveItemsAsync(this NetPress.Menus.Menu! menu, NetPress.Contents.IContentStore! contentStore, NetPress.Contents.Taxonomies.ITermStore! termStore, NetPress.Routing.IPermalinkRouter! router, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Menus.ResolvedMenuItem!>!>!
+NetPress.Contents.IContentGroupCreator
+NetPress.Contents.IContentGroupCreator.CreateGroupAsync(int count, System.Func<System.Collections.Generic.IReadOnlyList<long>!, System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDraft!>!>! prepareDrafts, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Content!>!>!
+NetPress.Contents.ContentDraft.ImportKey.get -> string?
+NetPress.Contents.ContentDraft.ImportKey.init -> void
+NetPress.Contents.IContentImportLookup
+NetPress.Contents.IContentImportLookup.FindImportedAsync(string! key, string! type, string? slug, string? title, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Content?>!
+NetPress.Media.MediaUpload.ImportKey.get -> string?
+NetPress.Media.MediaUpload.ImportKey.init -> void
+
+NetPress.Contents.ContentOutline
+NetPress.Contents.ContentOutline.<Clone>$() -> NetPress.Contents.ContentOutline!
+NetPress.Contents.ContentOutline.ContentOutline(long Id, long? ParentId, string! Type, string! Slug, string! Title) -> void
+NetPress.Contents.ContentOutline.Deconstruct(out long Id, out long? ParentId, out string! Type, out string! Slug, out string! Title) -> void
+NetPress.Contents.ContentOutline.Equals(NetPress.Contents.ContentOutline? other) -> bool
+NetPress.Contents.ContentOutline.Id.get -> long
+NetPress.Contents.ContentOutline.Id.init -> void
+NetPress.Contents.ContentOutline.ParentId.get -> long?
+NetPress.Contents.ContentOutline.ParentId.init -> void
+NetPress.Contents.ContentOutline.Slug.get -> string!
+NetPress.Contents.ContentOutline.Slug.init -> void
+NetPress.Contents.ContentOutline.Title.get -> string!
+NetPress.Contents.ContentOutline.Title.init -> void
+NetPress.Contents.ContentOutline.Type.get -> string!
+NetPress.Contents.ContentOutline.Type.init -> void
+NetPress.Contents.ContentOutlinePage
+NetPress.Contents.ContentOutlinePage.<Clone>$() -> NetPress.Contents.ContentOutlinePage!
+NetPress.Contents.ContentOutlinePage.ContentOutlinePage(System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, int Page, int PageSize, int Total) -> void
+NetPress.Contents.ContentOutlinePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, out int Page, out int PageSize, out int Total) -> void
+NetPress.Contents.ContentOutlinePage.Equals(NetPress.Contents.ContentOutlinePage? other) -> bool
+NetPress.Contents.ContentOutlinePage.HasNext.get -> bool
+NetPress.Contents.ContentOutlinePage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>!
+NetPress.Contents.ContentOutlinePage.Items.init -> void
+NetPress.Contents.ContentOutlinePage.Page.get -> int
+NetPress.Contents.ContentOutlinePage.Page.init -> void
+NetPress.Contents.ContentOutlinePage.PageSize.get -> int
+NetPress.Contents.ContentOutlinePage.PageSize.init -> void
+NetPress.Contents.ContentOutlinePage.Total.get -> int
+NetPress.Contents.ContentOutlinePage.Total.init -> void
+NetPress.Contents.ContentOutlinePage.TotalPages.get -> int
+NetPress.Contents.IContentOutlineStore
+NetPress.Contents.IContentOutlineStore.QueryOutlineAsync(NetPress.Contents.ContentQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.ContentOutlinePage!>!
+NetPress.Routing.ISlugPermalinkRouter
+NetPress.Routing.ISlugPermalinkRouter.CanLinkBySlug(string! type) -> bool
+override NetPress.Contents.ContentOutline.Equals(object? obj) -> bool
+override NetPress.Contents.ContentOutline.GetHashCode() -> int
+override NetPress.Contents.ContentOutline.ToString() -> string!
+override NetPress.Contents.ContentOutlinePage.Equals(object? obj) -> bool
+override NetPress.Contents.ContentOutlinePage.GetHashCode() -> int
+override NetPress.Contents.ContentOutlinePage.ToString() -> string!
+static NetPress.Contents.ContentOutline.operator !=(NetPress.Contents.ContentOutline? left, NetPress.Contents.ContentOutline? right) -> bool
+static NetPress.Contents.ContentOutline.operator ==(NetPress.Contents.ContentOutline? left, NetPress.Contents.ContentOutline? right) -> bool
+static NetPress.Contents.ContentOutlinePage.operator !=(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool
+static NetPress.Contents.ContentOutlinePage.operator ==(NetPress.Contents.ContentOutlinePage? left, NetPress.Contents.ContentOutlinePage? right) -> bool
+
+NetPress.Blocks.BlockContentPagination
+static NetPress.Blocks.BlockContentPagination.CountPages(NetPress.Blocks.BlockTree! tree) -> int
+static NetPress.Blocks.BlockContentPagination.GetPage(NetPress.Blocks.BlockTree! tree, int page) -> NetPress.Blocks.BlockTree!
+
+NetPress.Comments.ICommentFormRenderer
+NetPress.Comments.ICommentFormRenderer.RenderAsync(NetPress.Contents.Content! content, NetPress.Blocks.BlockWrapperAttributes! wrapper, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+
+NetPress.Comments.CommenterDetails
+NetPress.Comments.CommenterDetails.CommenterDetails() -> void
+NetPress.Comments.CommenterDetails.Name.get -> string!
+NetPress.Comments.CommenterDetails.Name.set -> void
+NetPress.Comments.CommenterDetails.Email.get -> string!
+NetPress.Comments.CommenterDetails.Email.set -> void
+NetPress.Comments.CommenterDetails.Url.get -> string!
+NetPress.Comments.CommenterDetails.Url.set -> void
+NetPress.Comments.ICommenterCookies
+NetPress.Comments.ICommenterCookies.Read() -> NetPress.Comments.CommenterDetails?
+NetPress.Comments.ICommenterCookies.Write(NetPress.Comments.CommenterDetails? details) -> void
+NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.get -> bool
+NetPress.Settings.DiscussionSettings.ShowCommentCookiesOptIn.init -> void
+
+NetPress.Contents.ContentCursor
+NetPress.Contents.ContentCursor.<Clone>$() -> NetPress.Contents.ContentCursor!
+NetPress.Contents.ContentCursor.ContentCursor(System.DateTimeOffset PublishedAt, long Id) -> void
+NetPress.Contents.ContentCursor.Deconstruct(out System.DateTimeOffset PublishedAt, out long Id) -> void
+NetPress.Contents.ContentCursor.Equals(NetPress.Contents.ContentCursor? other) -> bool
+NetPress.Contents.ContentCursor.Id.get -> long
+NetPress.Contents.ContentCursor.Id.init -> void
+NetPress.Contents.ContentCursor.PublishedAt.get -> System.DateTimeOffset
+NetPress.Contents.ContentCursor.PublishedAt.init -> void
+NetPress.Contents.ContentQuery.PrivateAuthorId.get -> long?
+NetPress.Contents.ContentQuery.PrivateAuthorId.init -> void
+NetPress.Contents.ContentQuery.VisitorVisibility.get -> bool
+NetPress.Contents.ContentQuery.VisitorVisibility.init -> void
+NetPress.Contents.ContentQuery.PublishedAfterCursor.get -> NetPress.Contents.ContentCursor?
+NetPress.Contents.ContentQuery.PublishedAfterCursor.init -> void
+NetPress.Contents.ContentQuery.PublishedBeforeCursor.get -> NetPress.Contents.ContentCursor?
+NetPress.Contents.ContentQuery.PublishedBeforeCursor.init -> void
+override NetPress.Contents.ContentCursor.Equals(object? obj) -> bool
+override NetPress.Contents.ContentCursor.GetHashCode() -> int
+override NetPress.Contents.ContentCursor.ToString() -> string!
+static NetPress.Contents.ContentCursor.operator !=(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool
+static NetPress.Contents.ContentCursor.operator ==(NetPress.Contents.ContentCursor? left, NetPress.Contents.ContentCursor? right) -> bool
+NetPress.Contents.ContentDateCount
+NetPress.Contents.ContentDateCount.<Clone>$() -> NetPress.Contents.ContentDateCount!
+NetPress.Contents.ContentDateCount.ContentDateCount(System.DateOnly Date, int Count) -> void
+NetPress.Contents.ContentDateCount.Count.get -> int
+NetPress.Contents.ContentDateCount.Count.init -> void
+NetPress.Contents.ContentDateCount.Date.get -> System.DateOnly
+NetPress.Contents.ContentDateCount.Date.init -> void
+NetPress.Contents.ContentDateCount.Deconstruct(out System.DateOnly Date, out int Count) -> void
+NetPress.Contents.ContentDateCount.Equals(NetPress.Contents.ContentDateCount? other) -> bool
+NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Day = 2 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Month = 1 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.ContentDateUnit.Year = 0 -> NetPress.Contents.ContentDateUnit
+NetPress.Contents.IContentDateStore
+NetPress.Contents.IContentDateStore.QueryDateCountsAsync(NetPress.Contents.ContentQuery! query, NetPress.Contents.ContentDateUnit unit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDateCount!>!>!
+override NetPress.Contents.ContentDateCount.Equals(object? obj) -> bool
+override NetPress.Contents.ContentDateCount.GetHashCode() -> int
+override NetPress.Contents.ContentDateCount.ToString() -> string!
+static NetPress.Contents.ContentDateCount.operator !=(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool
+static NetPress.Contents.ContentDateCount.operator ==(NetPress.Contents.ContentDateCount? left, NetPress.Contents.ContentDateCount? right) -> bool
+NetPress.Contents.ContentQuery.Week.get -> int?
+NetPress.Contents.ContentQuery.Week.init -> void
+NetPress.Contents.ContentQuery.WeekStart.get -> System.DayOfWeek?
+NetPress.Contents.ContentQuery.WeekStart.init -> void
+NetPress.Routing.RouteValues.Week.get -> int?
+NetPress.Routing.RouteValues.Week.init -> void
+static NetPress.Routing.DateArchive.WeekDays(int year, int week, System.DayOfWeek weekStart) -> System.Collections.Generic.IReadOnlyList<System.DateOnly>!
+static NetPress.Routing.DateArchive.WeekNumberFor(System.DateOnly date, System.DayOfWeek weekStart) -> int?
+static NetPress.Routing.PermalinkRouterExtensions.WeekArchiveFor(this NetPress.Routing.IPermalinkRouter! router, int year, int week, int page = 1) -> string!
+NetPress.Blocks.BlockMath
+static NetPress.Blocks.BlockMath.Markup(string? latex, string? mathML) -> string?
+NetPress.Icons.IconCollectionDefinition
+NetPress.Icons.IconCollectionDefinition.Description.get -> string!
+NetPress.Icons.IconCollectionDefinition.Slug.get -> string!
+NetPress.Icons.IconCollectionDefinition.Label.get -> string!
+NetPress.Icons.IconCollectionDefinition.Description.init -> void
+NetPress.Icons.IconCollectionDefinition.Slug.init -> void
+override NetPress.Icons.IconCollectionDefinition.ToString() -> string!
+static NetPress.Icons.IconCollectionDefinition.operator !=(NetPress.Icons.IconCollectionDefinition? left, NetPress.Icons.IconCollectionDefinition? right) -> bool
+static NetPress.Icons.IconCollectionDefinition.operator ==(NetPress.Icons.IconCollectionDefinition? left, NetPress.Icons.IconCollectionDefinition? right) -> bool
+override NetPress.Icons.IconCollectionDefinition.GetHashCode() -> int
+override NetPress.Icons.IconCollectionDefinition.Equals(object? obj) -> bool
+NetPress.Icons.IconCollectionDefinition.Equals(NetPress.Icons.IconCollectionDefinition? other) -> bool
+NetPress.Icons.IconSvg
+NetPress.Icons.IconCollectionDefinition.<Clone>$() -> NetPress.Icons.IconCollectionDefinition!
+NetPress.Icons.IconCollectionDefinition.Deconstruct(out string! Slug, out string! Label, out string! Description) -> void
+NetPress.Icons.IconCollectionDefinition.Label.init -> void
+NetPress.Icons.IIconRegistry
+NetPress.Icons.IconDefinition
+NetPress.Icons.IconDefinition.Content.get -> string!
+NetPress.Icons.IconDefinition.Name.get -> string!
+NetPress.Icons.IconDefinition.Label.get -> string!
+NetPress.Icons.IconDefinition.Content.init -> void
+NetPress.Icons.IconDefinition.Name.init -> void
+NetPress.Icons.IconDefinition.Label.init -> void
+override NetPress.Icons.IconDefinition.ToString() -> string!
+static NetPress.Icons.IconDefinition.operator !=(NetPress.Icons.IconDefinition? left, NetPress.Icons.IconDefinition? right) -> bool
+static NetPress.Icons.IconDefinition.operator ==(NetPress.Icons.IconDefinition? left, NetPress.Icons.IconDefinition? right) -> bool
+override NetPress.Icons.IconDefinition.GetHashCode() -> int
+override NetPress.Icons.IconDefinition.Equals(object? obj) -> bool
+NetPress.Icons.IconDefinition.Equals(NetPress.Icons.IconDefinition? other) -> bool
+NetPress.Icons.IconDefinition.<Clone>$() -> NetPress.Icons.IconDefinition!
+NetPress.Icons.IconDefinition.Deconstruct(out string! Name, out string! Label, out string! Content) -> void
+NetPress.Icons.IIconRegistry.FindCollection(string! slug) -> NetPress.Icons.IconCollectionDefinition?
+NetPress.Icons.IIconRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Icons.IconDefinition!>!
+NetPress.Icons.IIconRegistry.Collections.get -> System.Collections.Generic.IReadOnlyList<NetPress.Icons.IconCollectionDefinition!>!
+NetPress.Icons.IIconRegistry.Find(string! name) -> NetPress.Icons.IconDefinition?
+NetPress.Icons.IIconRegistry.AddCollection(NetPress.Icons.IconCollectionDefinition! collection) -> void
+NetPress.Icons.IIconRegistry.Remove(string! name) -> bool
+NetPress.Icons.IIconRegistry.RemoveCollection(string! slug) -> bool
+NetPress.Icons.IIconRegistry.Add(NetPress.Icons.IconDefinition! icon) -> void
+NetPress.Icons.IconDefinition.IconDefinition(string! Name, string! Label, string! Content) -> void
+NetPress.Icons.IconDefinition.PluginId.get -> string!
+NetPress.Icons.IconDefinition.PluginId.init -> void
+NetPress.Icons.IconDefinition.Collection.get -> string!
+NetPress.Icons.IconCollectionDefinition.IconCollectionDefinition(string! Slug, string! Label, string! Description = "") -> void
+NetPress.IShellBuilder.Icons.get -> NetPress.Icons.IIconRegistry!
+NetPress.Icons.IconCollectionDefinition.PluginId.get -> string!
+NetPress.Icons.IconCollectionDefinition.PluginId.init -> void
+static NetPress.Icons.IconSvg.Markup(string? svg) -> string?
+NetPress.Contents.ContentAncestorPath.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>!
+NetPress.Contents.ContentAncestorPath.IsComplete.get -> bool
+NetPress.Contents.ContentAncestorPath.Items.init -> void
+NetPress.Contents.IContentAncestryStore
+NetPress.Contents.ContentAncestorPath.IsComplete.init -> void
+NetPress.Contents.ContentAncestorPath
+override NetPress.Contents.ContentAncestorPath.ToString() -> string!
+static NetPress.Contents.ContentAncestorPath.operator !=(NetPress.Contents.ContentAncestorPath? left, NetPress.Contents.ContentAncestorPath? right) -> bool
+static NetPress.Contents.ContentAncestorPath.operator ==(NetPress.Contents.ContentAncestorPath? left, NetPress.Contents.ContentAncestorPath? right) -> bool
+override NetPress.Contents.ContentAncestorPath.GetHashCode() -> int
+override NetPress.Contents.ContentAncestorPath.Equals(object? obj) -> bool
+NetPress.Contents.ContentAncestorPath.Equals(NetPress.Contents.ContentAncestorPath? other) -> bool
+NetPress.Contents.ContentAncestorPath.<Clone>$() -> NetPress.Contents.ContentAncestorPath!
+NetPress.Contents.ContentAncestorPath.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, out bool IsComplete) -> void
+NetPress.Contents.ContentAncestorPath.ContentAncestorPath(System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentOutline!>! Items, bool IsComplete) -> void
+NetPress.Contents.IContentAncestryStore.QueryAncestorsAsync(long contentId, NetPress.Contents.ContentQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.ContentAncestorPath!>!
+NetPress.Contents.Taxonomies.ITermAncestryStore
+NetPress.Contents.Taxonomies.TermOutline.Name.get -> string!
+NetPress.Contents.Taxonomies.TermOutline.Id.get -> long
+NetPress.Contents.Taxonomies.TermOutline.ParentId.get -> long?
+NetPress.Contents.Taxonomies.TermOutline.Taxonomy.get -> string!
+NetPress.Contents.Taxonomies.TermAncestorPath.IsComplete.get -> bool
+NetPress.Contents.Taxonomies.TermAncestorPath.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>!
+NetPress.Contents.Taxonomies.TermAncestorPath
+NetPress.Contents.Taxonomies.TermOutline.ParentId.init -> void
+NetPress.Contents.Taxonomies.TermOutline.Id.init -> void
+NetPress.Contents.Taxonomies.TermOutline.Taxonomy.init -> void
+NetPress.Contents.Taxonomies.TermAncestorPath.IsComplete.init -> void
+override NetPress.Contents.Taxonomies.TermAncestorPath.ToString() -> string!
+NetPress.Contents.Taxonomies.TermAncestorPath.Items.init -> void
+static NetPress.Contents.Taxonomies.TermAncestorPath.operator !=(NetPress.Contents.Taxonomies.TermAncestorPath? left, NetPress.Contents.Taxonomies.TermAncestorPath? right) -> bool
+static NetPress.Contents.Taxonomies.TermAncestorPath.operator ==(NetPress.Contents.Taxonomies.TermAncestorPath? left, NetPress.Contents.Taxonomies.TermAncestorPath? right) -> bool
+override NetPress.Contents.Taxonomies.TermAncestorPath.GetHashCode() -> int
+NetPress.Contents.Taxonomies.TermOutline.Slug.get -> string!
+override NetPress.Contents.Taxonomies.TermAncestorPath.Equals(object? obj) -> bool
+NetPress.Contents.Taxonomies.TermOutline.Slug.init -> void
+NetPress.Contents.Taxonomies.TermAncestorPath.Equals(NetPress.Contents.Taxonomies.TermAncestorPath? other) -> bool
+NetPress.Contents.Taxonomies.TermAncestorPath.<Clone>$() -> NetPress.Contents.Taxonomies.TermAncestorPath!
+NetPress.Contents.Taxonomies.TermAncestorPath.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>! Items, out bool IsComplete) -> void
+NetPress.Contents.Taxonomies.TermOutline
+override NetPress.Contents.Taxonomies.TermOutline.ToString() -> string!
+static NetPress.Contents.Taxonomies.TermOutline.operator !=(NetPress.Contents.Taxonomies.TermOutline? left, NetPress.Contents.Taxonomies.TermOutline? right) -> bool
+static NetPress.Contents.Taxonomies.TermOutline.operator ==(NetPress.Contents.Taxonomies.TermOutline? left, NetPress.Contents.Taxonomies.TermOutline? right) -> bool
+override NetPress.Contents.Taxonomies.TermOutline.GetHashCode() -> int
+NetPress.Contents.Taxonomies.TermOutline.Name.init -> void
+override NetPress.Contents.Taxonomies.TermOutline.Equals(object? obj) -> bool
+NetPress.Contents.Taxonomies.TermOutline.Equals(NetPress.Contents.Taxonomies.TermOutline? other) -> bool
+NetPress.Contents.Taxonomies.TermOutline.<Clone>$() -> NetPress.Contents.Taxonomies.TermOutline!
+NetPress.Contents.Taxonomies.TermOutline.Deconstruct(out long Id, out long? ParentId, out string! Taxonomy, out string! Slug, out string! Name) -> void
+NetPress.Contents.Taxonomies.ITermAncestryStore.QueryAncestorsAsync(long termId, string! taxonomy, bool noCache = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Contents.Taxonomies.TermAncestorPath!>!
+NetPress.Contents.Taxonomies.TermAncestorPath.TermAncestorPath(System.Collections.Generic.IReadOnlyList<NetPress.Contents.Taxonomies.TermOutline!>! Items, bool IsComplete) -> void
+NetPress.Contents.Taxonomies.TermOutline.TermOutline(long Id, long? ParentId, string! Taxonomy, string! Slug, string! Name) -> void
+NetPress.Comments.CommentQuery.ContentStatuses.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Comments.CommentQuery.ContentStatuses.init -> void
+NetPress.Comments.CommentQuery.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Comments.CommentQuery.ContentTypes.init -> void
+NetPress.Comments.CommentThreadPage
+NetPress.Comments.CommentThreadPage.<Clone>$() -> NetPress.Comments.CommentThreadPage!
+NetPress.Comments.CommentThreadPage.ApprovedCount.get -> int
+NetPress.Comments.CommentThreadPage.ApprovedCount.init -> void
+NetPress.Comments.CommentThreadPage.CommentThreadPage(System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>! Items, int Page, int PageSize, int Total, int ApprovedCount) -> void
+NetPress.Comments.CommentThreadPage.Deconstruct(out System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>! Items, out int Page, out int PageSize, out int Total, out int ApprovedCount) -> void
+NetPress.Comments.CommentThreadPage.Equals(NetPress.Comments.CommentThreadPage? other) -> bool
+NetPress.Comments.CommentThreadPage.Items.get -> System.Collections.Generic.IReadOnlyList<NetPress.Comments.CommentNode!>!
+NetPress.Comments.CommentThreadPage.Items.init -> void
+NetPress.Comments.CommentThreadPage.Page.get -> int
+NetPress.Comments.CommentThreadPage.Page.init -> void
+NetPress.Comments.CommentThreadPage.PageSize.get -> int
+NetPress.Comments.CommentThreadPage.PageSize.init -> void
+NetPress.Comments.CommentThreadPage.Total.get -> int
+NetPress.Comments.CommentThreadPage.Total.init -> void
+NetPress.Comments.CommentThreadQuery
+NetPress.Comments.CommentThreadQuery.<Clone>$() -> NetPress.Comments.CommentThreadQuery!
+NetPress.Comments.CommentThreadQuery.CommentThreadQuery(long ContentId, int Page = 1, int PageSize = 0, NetPress.Comments.CommentOrder Order = NetPress.Comments.CommentOrder.OldestFirst) -> void
+NetPress.Comments.CommentThreadQuery.ContentId.get -> long
+NetPress.Comments.CommentThreadQuery.ContentId.init -> void
+NetPress.Comments.CommentThreadQuery.Deconstruct(out long ContentId, out int Page, out int PageSize, out NetPress.Comments.CommentOrder Order) -> void
+NetPress.Comments.CommentThreadQuery.Equals(NetPress.Comments.CommentThreadQuery? other) -> bool
+NetPress.Comments.CommentThreadQuery.Order.get -> NetPress.Comments.CommentOrder
+NetPress.Comments.CommentThreadQuery.Order.init -> void
+NetPress.Comments.CommentThreadQuery.Page.get -> int
+NetPress.Comments.CommentThreadQuery.Page.init -> void
+NetPress.Comments.CommentThreadQuery.PageSize.get -> int
+NetPress.Comments.CommentThreadQuery.PageSize.init -> void
+NetPress.Comments.ICommentThreadStore
+NetPress.Comments.ICommentThreadStore.QueryThreadAsync(NetPress.Comments.CommentThreadQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Comments.CommentThreadPage!>!
+override NetPress.Comments.CommentThreadPage.Equals(object? obj) -> bool
+override NetPress.Comments.CommentThreadPage.GetHashCode() -> int
+override NetPress.Comments.CommentThreadPage.ToString() -> string!
+override NetPress.Comments.CommentThreadQuery.Equals(object? obj) -> bool
+override NetPress.Comments.CommentThreadQuery.GetHashCode() -> int
+override NetPress.Comments.CommentThreadQuery.ToString() -> string!
+static NetPress.Comments.CommentThreadPage.operator !=(NetPress.Comments.CommentThreadPage? left, NetPress.Comments.CommentThreadPage? right) -> bool
+static NetPress.Comments.CommentThreadPage.operator ==(NetPress.Comments.CommentThreadPage? left, NetPress.Comments.CommentThreadPage? right) -> bool
+static NetPress.Comments.CommentThreadQuery.operator !=(NetPress.Comments.CommentThreadQuery? left, NetPress.Comments.CommentThreadQuery? right) -> bool
+static NetPress.Comments.CommentThreadQuery.operator ==(NetPress.Comments.CommentThreadQuery? left, NetPress.Comments.CommentThreadQuery? right) -> bool
+NetPress.Comments.CommentQuery.ExcludeProtectedContents.get -> bool
+NetPress.Comments.CommentQuery.ExcludeProtectedContents.init -> void
+NetPress.Comments.CommentQuery.ExcludeRestrictedAttachmentParents.get -> bool
+NetPress.Comments.CommentQuery.ExcludeRestrictedAttachmentParents.init -> void
+NetPress.Comments.CommentQuery.PublicSearchOnly.get -> bool
+NetPress.Comments.CommentQuery.PublicSearchOnly.init -> void
+NetPress.Comments.CommentLinks
+NetPress.Comments.CommentLocation
+NetPress.Comments.CommentLocation.<Clone>$() -> NetPress.Comments.CommentLocation!
+NetPress.Comments.CommentLocation.CommentId.get -> long
+NetPress.Comments.CommentLocation.CommentId.init -> void
+NetPress.Comments.CommentLocation.CommentLocation(long CommentId, long ContentId, int Page) -> void
+NetPress.Comments.CommentLocation.ContentId.get -> long
+NetPress.Comments.CommentLocation.ContentId.init -> void
+NetPress.Comments.CommentLocation.Deconstruct(out long CommentId, out long ContentId, out int Page) -> void
+NetPress.Comments.CommentLocation.Equals(NetPress.Comments.CommentLocation? other) -> bool
+NetPress.Comments.CommentLocation.Page.get -> int
+NetPress.Comments.CommentLocation.Page.init -> void
+NetPress.Comments.CommentLocationQuery
+NetPress.Comments.CommentLocationQuery.<Clone>$() -> NetPress.Comments.CommentLocationQuery!
+NetPress.Comments.CommentLocationQuery.ChronologicalPages.get -> bool
+NetPress.Comments.CommentLocationQuery.ChronologicalPages.init -> void
+NetPress.Comments.CommentLocationQuery.CommentIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Comments.CommentLocationQuery.CommentIds.init -> void
+NetPress.Comments.CommentLocationQuery.CommentLocationQuery(System.Collections.Generic.IReadOnlyList<long>! CommentIds, int PageSize = 0, NetPress.Comments.CommentOrder Order = NetPress.Comments.CommentOrder.OldestFirst) -> void
+NetPress.Comments.CommentLocationQuery.Deconstruct(out System.Collections.Generic.IReadOnlyList<long>! CommentIds, out int PageSize, out NetPress.Comments.CommentOrder Order) -> void
+NetPress.Comments.CommentLocationQuery.Equals(NetPress.Comments.CommentLocationQuery? other) -> bool
+NetPress.Comments.CommentLocationQuery.Order.get -> NetPress.Comments.CommentOrder
+NetPress.Comments.CommentLocationQuery.Order.init -> void
+NetPress.Comments.CommentLocationQuery.PageSize.get -> int
+NetPress.Comments.CommentLocationQuery.PageSize.init -> void
+NetPress.Comments.CommentLocationQuery.Threaded.get -> bool
+NetPress.Comments.CommentLocationQuery.Threaded.init -> void
+NetPress.Comments.CommentThreadQuery.ChronologicalPages.get -> bool
+NetPress.Comments.CommentThreadQuery.ChronologicalPages.init -> void
+NetPress.Comments.CommentThreadQuery.Threaded.get -> bool
+NetPress.Comments.CommentThreadQuery.Threaded.init -> void
+NetPress.Comments.ICommentLocationStore
+NetPress.Comments.ICommentLocationStore.LocateAsync(NetPress.Comments.CommentLocationQuery! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<long, NetPress.Comments.CommentLocation!>!>!
+NetPress.Settings.DiscussionSettings.DefaultLastPage.get -> bool
+NetPress.Settings.DiscussionSettings.DefaultLastPage.init -> void
+NetPress.Settings.DiscussionSettings.Threaded.get -> bool
+NetPress.Settings.DiscussionSettings.Threaded.init -> void
+override NetPress.Comments.CommentLocation.Equals(object? obj) -> bool
+override NetPress.Comments.CommentLocation.GetHashCode() -> int
+override NetPress.Comments.CommentLocation.ToString() -> string!
+override NetPress.Comments.CommentLocationQuery.Equals(object? obj) -> bool
+override NetPress.Comments.CommentLocationQuery.GetHashCode() -> int
+override NetPress.Comments.CommentLocationQuery.ToString() -> string!
+static NetPress.Comments.CommentLinks.ForComment(string! permalink, long commentId, int page = 0) -> string!
+static NetPress.Comments.CommentLinks.PageFor(string! permalink, int page = 0, string! fragment = "comments") -> string!
+static NetPress.Comments.CommentLinks.ReplyFor(string! permalink, long commentId, int page = 0) -> string!
+static NetPress.Comments.CommentLocation.operator !=(NetPress.Comments.CommentLocation? left, NetPress.Comments.CommentLocation? right) -> bool
+static NetPress.Comments.CommentLocation.operator ==(NetPress.Comments.CommentLocation? left, NetPress.Comments.CommentLocation? right) -> bool
+static NetPress.Comments.CommentLocationQuery.operator !=(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
+static NetPress.Comments.CommentLocationQuery.operator ==(NetPress.Comments.CommentLocationQuery? left, NetPress.Comments.CommentLocationQuery? right) -> bool
+static NetPress.Comments.CommentRules.ThreadDepth(NetPress.Settings.DiscussionSettings! settings) -> int
+const NetPress.Caching.CacheTags.Comments = "comments" -> string!
+NetPress.Comments.ICommentPendingAccess
+NetPress.Comments.ICommentPendingAccess.Issue(NetPress.Comments.Comment! comment) -> string!
+NetPress.Comments.ICommentPendingAccess.Read() -> NetPress.Comments.CommentRef?
+NetPress.Comments.ICommentPendingAccess.Preserve(string! permalink, long contentId) -> string!
+NetPress.Comments.CommentThreadQuery.IncludeOwnPending.get -> bool
+NetPress.Comments.CommentThreadQuery.IncludeOwnPending.init -> void
+NetPress.Comments.CommentLocationQuery.IncludeOwnPending.get -> bool
+NetPress.Comments.CommentLocationQuery.IncludeOwnPending.init -> void
+NetPress.Comments.CommentThreadQuery.IncludeOrphans.get -> bool
+NetPress.Comments.CommentThreadQuery.IncludeOrphans.init -> void
+NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.init -> void
+NetPress.Comments.CommentLocationQuery.UseAncestorDateFallback.get -> bool
+NetPress.Comments.CommentThreadQuery.ClampPage.get -> bool
+NetPress.Comments.CommentThreadQuery.ClampPage.init -> void
+const NetPress.Media.MediaContentType.AlbumField = "media_album" -> string!
+const NetPress.Media.MediaContentType.ArtistField = "media_artist" -> string!
+const NetPress.Media.MediaContentType.DurationField = "media_duration" -> string!
+NetPress.Media.ImageCopyMetadata.Album.get -> string?
+NetPress.Media.ImageCopyMetadata.Album.init -> void
+NetPress.Media.ImageCopyMetadata.Artist.get -> string?
+NetPress.Media.ImageCopyMetadata.Artist.init -> void
+NetPress.Media.ImageCopyMetadata.CommentsOpen.get -> bool?
+NetPress.Media.ImageCopyMetadata.CommentsOpen.init -> void
+NetPress.Media.AttachmentPage
+NetPress.Media.AttachmentPage.<Clone>$() -> NetPress.Media.AttachmentPage!
+NetPress.Media.AttachmentPage.AttachmentPage(NetPress.Media.MediaItem! File, string! ParentStatus) -> void
+NetPress.Media.AttachmentPage.Deconstruct(out NetPress.Media.MediaItem! File, out string! ParentStatus) -> void
+NetPress.Media.AttachmentPage.Equals(NetPress.Media.AttachmentPage? other) -> bool
+NetPress.Media.AttachmentPage.File.get -> NetPress.Media.MediaItem!
+NetPress.Media.AttachmentPage.File.init -> void
+NetPress.Media.AttachmentPage.ParentStatus.get -> string!
+NetPress.Media.AttachmentPage.ParentStatus.init -> void
+override NetPress.Media.AttachmentPage.Equals(object? obj) -> bool
+override NetPress.Media.AttachmentPage.GetHashCode() -> int
+override NetPress.Media.AttachmentPage.ToString() -> string!
+static NetPress.Media.AttachmentPage.operator !=(NetPress.Media.AttachmentPage? left, NetPress.Media.AttachmentPage? right) -> bool
+static NetPress.Media.AttachmentPage.operator ==(NetPress.Media.AttachmentPage? left, NetPress.Media.AttachmentPage? right) -> bool
+NetPress.Media.IAttachmentPageAccess
+NetPress.Media.IAttachmentPageAccess.FindAsync(long id, System.Security.Claims.ClaimsPrincipal! visitor, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.AttachmentPage?>!
+NetPress.Media.MediaArtwork
+NetPress.Media.MediaArtwork.<Clone>$() -> NetPress.Media.MediaArtwork!
+NetPress.Media.MediaArtwork.Alt.get -> string!
+NetPress.Media.MediaArtwork.Alt.init -> void
+NetPress.Media.MediaArtwork.Deconstruct(out long Id, out string! Url, out string! Alt, out int? Width, out int? Height) -> void
+NetPress.Media.MediaArtwork.Equals(NetPress.Media.MediaArtwork? other) -> bool
+NetPress.Media.MediaArtwork.Height.get -> int?
+NetPress.Media.MediaArtwork.Height.init -> void
+NetPress.Media.MediaArtwork.Id.get -> long
+NetPress.Media.MediaArtwork.Id.init -> void
+NetPress.Media.MediaArtwork.MediaArtwork(long Id, string! Url, string! Alt, int? Width, int? Height) -> void
+NetPress.Media.MediaArtwork.Url.get -> string!
+NetPress.Media.MediaArtwork.Url.init -> void
+NetPress.Media.MediaArtwork.Width.get -> int?
+NetPress.Media.MediaArtwork.Width.init -> void
+NetPress.Media.MediaItem.Album.get -> string?
+NetPress.Media.MediaItem.Album.init -> void
+NetPress.Media.MediaItem.Artist.get -> string?
+NetPress.Media.MediaItem.Artist.init -> void
+NetPress.Media.MediaItem.Artwork.get -> NetPress.Media.MediaArtwork?
+NetPress.Media.MediaItem.Artwork.init -> void
+NetPress.Media.MediaItem.AnimatedVideoPosterUrl.get -> string?
+NetPress.Media.MediaItem.AnimatedVideoPosterUrl.init -> void
+NetPress.Media.MediaItem.AnimatedVideoUrl.get -> string?
+NetPress.Media.MediaItem.AnimatedVideoUrl.init -> void
+NetPress.Media.MediaItem.DurationSeconds.get -> double?
+NetPress.Media.MediaItem.DurationSeconds.init -> void
+override NetPress.Media.MediaArtwork.Equals(object? obj) -> bool
+override NetPress.Media.MediaArtwork.GetHashCode() -> int
+override NetPress.Media.MediaArtwork.ToString() -> string!
+static NetPress.Media.MediaArtwork.operator !=(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool
+static NetPress.Media.MediaArtwork.operator ==(NetPress.Media.MediaArtwork? left, NetPress.Media.MediaArtwork? right) -> bool
+NetPress.Blocks.BlockSupports.TextIndent.get -> bool
+NetPress.Blocks.BlockSupports.TextIndent.init -> void
+NetPress.Blocks.BlockSupports.TextColumns.get -> bool
+NetPress.Blocks.BlockSupports.TextColumns.init -> void
+NetPress.Blocks.BlockSupports.WritingMode.get -> bool
+NetPress.Blocks.BlockSupports.WritingMode.init -> void
+NetPress.Blocks.BlockSupports.FitText.get -> bool
+NetPress.Blocks.BlockSupports.FitText.init -> void
+NetPress.Blocks.BlockTextFlow
+static NetPress.Blocks.BlockTextFlow.IsIndent(string? value) -> bool
+static NetPress.Blocks.BlockTextFlow.IsWritingMode(string? value) -> bool
+static NetPress.Blocks.BlockTextFlow.ParseColumns(string? value) -> int?
+NetPress.Blocks.BlockSupports.ElementColors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.ElementColors.init -> void
+NetPress.Blocks.BlockShadow
+static NetPress.Blocks.BlockShadow.Defaults.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+static NetPress.Blocks.BlockShadow.Css(string? value) -> string?
+static NetPress.Blocks.BlockShadow.Stored(string? value) -> string?
+NetPress.Blocks.BlockSupports.Shadow.get -> bool
+NetPress.Blocks.BlockSupports.Shadow.init -> void
+NetPress.Themes.IThemePalette.Shadows.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemePreset!>!
+NetPress.Themes.IThemePalette.ViewportBreakpoints.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Themes.IThemePalette.GlobalColors.get -> (string? Background, string? Text)
+NetPress.Blocks.BlockSupports.BorderControls.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Blocks.BlockSupports.BorderControls.init -> void
+NetPress.Blocks.BlockSupports.Gradients.get -> bool
+NetPress.Blocks.BlockSupports.Gradients.init -> void
+NetPress.Blocks.BlockSupports.AspectRatio.get -> bool
+NetPress.Blocks.BlockSupports.AspectRatio.init -> void
+NetPress.Blocks.BlockSupports.LayoutJustification.get -> bool
+NetPress.Blocks.BlockSupports.LayoutJustification.init -> void
+NetPress.Blocks.BlockSupports.BlockGapAxes.get -> bool
+NetPress.Blocks.BlockSupports.BlockGapAxes.init -> void
+NetPress.Blocks.BlockSupports.DefaultControls.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>?
+NetPress.Blocks.BlockSupports.DefaultControls.init -> void
+NetPress.Contents.ContentQuery.AuthorIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.AuthorIds.init -> void
+NetPress.Contents.ContentQuery.ParentIds.get -> System.Collections.Generic.IReadOnlyList<long>!
+NetPress.Contents.ContentQuery.ParentIds.init -> void
+NetPress.Contents.TermFilter.MatchUnassigned.get -> bool
+NetPress.Contents.TermFilter.MatchUnassigned.init -> void
+NetPress.Routing.IRequestContext.IsResolved.get -> bool
+NetPress.Themes.ITemplateOverrideStore.TrySaveAsync(string! themeId, string! path, string! content, int? expectedVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+const NetPress.Media.MediaContentType.YearField = "media_year" -> string!
+const NetPress.Media.MediaContentType.TrackNumberField = "media_track_number" -> string!
+const NetPress.Media.MediaContentType.GenreField = "media_genre" -> string!
+NetPress.Media.MediaItem.Year.get -> int?
+NetPress.Media.MediaItem.Year.init -> void
+NetPress.Media.MediaItem.TrackNumber.get -> string?
+NetPress.Media.MediaItem.TrackNumber.init -> void
+NetPress.Media.MediaItem.Genre.get -> string?
+NetPress.Media.MediaItem.Genre.init -> void
+NetPress.Media.MediaUpload.GenerateAudioDescription.get -> bool
+NetPress.Media.MediaUpload.GenerateAudioDescription.init -> void
+NetPress.Media.MediaUpload.ExtractEmbeddedArtwork.get -> bool
+NetPress.Media.MediaUpload.ExtractEmbeddedArtwork.init -> void
+NetPress.Media.IMediaLibrary.EnsureAudioArtworkAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Media.MediaItem?>!
+NetPress.Media.MediaUpload.AllowUnfilteredHtml.get -> bool
+NetPress.Media.MediaUpload.AllowUnfilteredHtml.init -> void
+NetPress.Transfer.WxrImportOptions.AllowUnfilteredHtml.get -> bool
+NetPress.Transfer.WxrImportOptions.AllowUnfilteredHtml.init -> void
+NetPress.Blocks.ShortcodeHandler
+virtual NetPress.Blocks.ShortcodeHandler.Invoke(string! tag, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! attributes, System.Collections.Generic.IReadOnlyList<string!>! arguments, string? content, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Blocks.ShortcodeDefinition
+NetPress.Blocks.ShortcodeDefinition.ShortcodeDefinition(string! tag, NetPress.Blocks.ShortcodeHandler! handler, string! pluginId) -> void
+NetPress.Blocks.ShortcodeDefinition.Tag.get -> string!
+NetPress.Blocks.ShortcodeDefinition.Handler.get -> NetPress.Blocks.ShortcodeHandler!
+NetPress.Blocks.ShortcodeDefinition.PluginId.get -> string!
+NetPress.Blocks.IShortcodeRegistry
+NetPress.Blocks.IShortcodeRegistry.All.get -> System.Collections.Generic.IReadOnlyList<NetPress.Blocks.ShortcodeDefinition!>!
+NetPress.Blocks.IShortcodeRegistry.Find(string! tag) -> NetPress.Blocks.ShortcodeDefinition?
+NetPress.Blocks.IShortcodeRegistry.Add(string! tag, NetPress.Blocks.ShortcodeHandler! handler) -> void
+NetPress.Blocks.IShortcodeRegistry.Remove(string! tag) -> bool
+NetPress.Blocks.IShortcodeRuntime
+NetPress.Blocks.IShortcodeRuntime.RenderAsync(string! html, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html>
+NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.get -> bool
+NetPress.Blocks.BlockRenderOptions.ProcessShortcodes.init -> void
+NetPress.Media.MediaQuery.OrderBySortOrder.get -> bool
+NetPress.Media.MediaQuery.OrderBySortOrder.init -> void
+NetPress.Contents.Content.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.Content.CustomFields.init -> void
+NetPress.Contents.ContentDraft.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.ContentDraft.CustomFields.init -> void
+NetPress.Contents.Revision.CustomFields.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Contents.Revision.CustomFields.init -> void
+NetPress.Contents.ContentFeature.CustomFields = 1024 -> NetPress.Contents.ContentFeature
+
+NetPress.Contents.ContentFeature.EditorNotes = 2048 -> NetPress.Contents.ContentFeature
+NetPress.Comments.IEditorNoteStore
+NetPress.Comments.IEditorNoteStore.QueryAsync(long contentId, int page = 1, int pageSize = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.CommentPage!>
+NetPress.Comments.IEditorNoteStore.GetAsync(long contentId, long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.Comment?>
+NetPress.Comments.IEditorNoteStore.SaveAsync(NetPress.Comments.CommentDraft! draft, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Comments.Comment!>
+NetPress.Comments.IEditorNoteStore.DeleteAsync(long contentId, long id, int version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+
+NetPress.Blocks.BlockAttributeDefinition.Role.get -> string?
+NetPress.Blocks.BlockAttributeDefinition.Role.init -> void
+NetPress.Blocks.BlockSupports.ContentRole.get -> bool
+NetPress.Blocks.BlockSupports.ContentRole.init -> void
+
+NetPress.Users.UserQuery.PublicNameSearch.get -> string?
+NetPress.Users.UserQuery.PublicNameSearch.init -> void
+NetPress.Themes.ThemeStyleRevision
+NetPress.Themes.ThemeStyleRevision.<Clone>$() -> NetPress.Themes.ThemeStyleRevision!
+NetPress.Themes.ThemeStyleRevision.Deconstruct(out int Version, out System.DateTimeOffset SavedAt, out string? Author, out string? Variation, out System.Text.Json.JsonElement? Styles) -> void
+NetPress.Themes.ThemeStyleRevision.Equals(NetPress.Themes.ThemeStyleRevision? other) -> bool
+NetPress.Themes.ThemeStyleRevision.ThemeStyleRevision(int Version, System.DateTimeOffset SavedAt, string? Author, string? Variation, System.Text.Json.JsonElement? Styles) -> void
+NetPress.Themes.ThemeStyleRevision.Version.get -> int
+NetPress.Themes.ThemeStyleRevision.Version.init -> void
+NetPress.Themes.ThemeStyleRevision.SavedAt.get -> System.DateTimeOffset
+NetPress.Themes.ThemeStyleRevision.SavedAt.init -> void
+NetPress.Themes.ThemeStyleRevision.Author.get -> string?
+NetPress.Themes.ThemeStyleRevision.Author.init -> void
+NetPress.Themes.ThemeStyleRevision.Variation.get -> string?
+NetPress.Themes.ThemeStyleRevision.Variation.init -> void
+NetPress.Themes.ThemeStyleRevision.Styles.get -> System.Text.Json.JsonElement?
+NetPress.Themes.ThemeStyleRevision.Styles.init -> void
+override NetPress.Themes.ThemeStyleRevision.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeStyleRevision.GetHashCode() -> int
+override NetPress.Themes.ThemeStyleRevision.ToString() -> string!
+static NetPress.Themes.ThemeStyleRevision.operator !=(NetPress.Themes.ThemeStyleRevision? left, NetPress.Themes.ThemeStyleRevision? right) -> bool
+static NetPress.Themes.ThemeStyleRevision.operator ==(NetPress.Themes.ThemeStyleRevision? left, NetPress.Themes.ThemeStyleRevision? right) -> bool
+NetPress.Themes.ThemeStyleTimeline
+NetPress.Themes.ThemeStyleTimeline.<Clone>$() -> NetPress.Themes.ThemeStyleTimeline!
+NetPress.Themes.ThemeStyleTimeline.Deconstruct(out int Version, out NetPress.Themes.ThemeSettings! Settings, out System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>! Revisions) -> void
+NetPress.Themes.ThemeStyleTimeline.Equals(NetPress.Themes.ThemeStyleTimeline? other) -> bool
+NetPress.Themes.ThemeStyleTimeline.ThemeStyleTimeline(int Version, NetPress.Themes.ThemeSettings! Settings, System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>! Revisions) -> void
+NetPress.Themes.ThemeStyleTimeline.Settings.get -> NetPress.Themes.ThemeSettings!
+NetPress.Themes.ThemeStyleTimeline.Settings.init -> void
+NetPress.Themes.ThemeStyleTimeline.Version.get -> int
+NetPress.Themes.ThemeStyleTimeline.Version.init -> void
+NetPress.Themes.ThemeStyleTimeline.Revisions.get -> System.Collections.Generic.IReadOnlyList<NetPress.Themes.ThemeStyleRevision!>!
+NetPress.Themes.ThemeStyleTimeline.Revisions.init -> void
+override NetPress.Themes.ThemeStyleTimeline.Equals(object? obj) -> bool
+override NetPress.Themes.ThemeStyleTimeline.GetHashCode() -> int
+override NetPress.Themes.ThemeStyleTimeline.ToString() -> string!
+static NetPress.Themes.ThemeStyleTimeline.operator !=(NetPress.Themes.ThemeStyleTimeline? left, NetPress.Themes.ThemeStyleTimeline? right) -> bool
+static NetPress.Themes.ThemeStyleTimeline.operator ==(NetPress.Themes.ThemeStyleTimeline? left, NetPress.Themes.ThemeStyleTimeline? right) -> bool
+NetPress.Themes.IThemeStyleHistory
+NetPress.Themes.IThemeStyleHistory.ListAsync(string! themeId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeStyleTimeline!>!
+NetPress.Themes.IThemeStyleHistory.SaveAsync(string! themeId, NetPress.Themes.ThemeSettings! settings, int expectedVersion, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Themes.ThemeSettingsSaveResult?>!
+NetPress.Themes.IBlockGlobalStyleDrafts
+NetPress.Themes.IBlockGlobalStyleDrafts.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NetPress.Themes.IBlockGlobalStyleDrafts.Apply(NetPress.Themes.ThemeSettings! settings, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.Dictionary<string!, string!>!>! changes) -> NetPress.Themes.ThemeSettings?
+NetPress.Rendering.IContentEditorCanvasFeature
+NetPress.Rendering.IContentEditorCanvasFeature.ContentId.get -> long
+NetPress.Rendering.IContentEditorCanvasFeature.ContentOnly.get -> bool
+NetPress.Rendering.ITemplatePreviewFeature
+NetPress.Rendering.ITemplatePreviewFeature.TemplatePath.get -> string!
+NetPress.Blocks.IWordPressBlockWriter
+NetPress.Blocks.IWordPressBlockWriter.WriteAsync(NetPress.Blocks.BlockTree! tree, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+NetPress.Themes.IThemeTemplateParts
+NetPress.Themes.IThemeTemplateParts.RenderAsync(string! name, NetPress.Blocks.BlockRenderContext! context) -> System.Threading.Tasks.ValueTask<NetPress.Html?>
+NetPress.Themes.IVisualTemplateSource
+NetPress.Themes.IVisualTemplateSource.ReadAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateDocument?>!
+NetPress.Themes.VisualTemplateDocument
+NetPress.Themes.VisualTemplateDocument.AuthorId.get -> long?
+NetPress.Themes.VisualTemplateDocument.AuthorId.init -> void
+NetPress.Themes.VisualTemplateDocument.Body.get -> NetPress.Blocks.BlockTree!
+NetPress.Themes.VisualTemplateDocument.Body.init -> void
+NetPress.Themes.VisualTemplateDocument.ContentTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Themes.VisualTemplateDocument.ContentTypes.init -> void
+NetPress.Themes.VisualTemplateDocument.Description.get -> string?
+NetPress.Themes.VisualTemplateDocument.Description.init -> void
+NetPress.Themes.VisualTemplateDocument.Frame.get -> string?
+NetPress.Themes.VisualTemplateDocument.Frame.init -> void
+NetPress.Themes.VisualTemplateDocument.Title.get -> string?
+NetPress.Themes.VisualTemplateDocument.Title.init -> void
+NetPress.Themes.VisualTemplateDocument.VisualTemplateDocument(NetPress.Blocks.BlockTree! Body) -> void
+NetPress.Themes.IRegionStore.HistoryAsync(string! themeId, string! region, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.RegionContent!>!>!
+NetPress.Themes.IRegionStore.TryDeleteAsync(string! themeId, string! region, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Themes.IRegionStore.TrySaveAsync(string! themeId, string! region, NetPress.Blocks.BlockTree! body, NetPress.Themes.VisualEntityVersion? expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.RegionContent?>!
+NetPress.Themes.IVisualTemplateStore
+NetPress.Themes.IVisualTemplateStore.HistoryAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<NetPress.Themes.VisualTemplateRevision!>!>!
+NetPress.Themes.IVisualTemplateStore.OpenAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateSnapshot?>!
+NetPress.Themes.IVisualTemplateStore.OpenForContentAsync(NetPress.Contents.Content! content, bool staticFrontPage, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateSnapshot?>!
+NetPress.Themes.IVisualTemplateStore.OpenPostsPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateSnapshot?>!
+NetPress.Themes.IVisualTemplateStore.OpenFrontPageAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.VisualTemplateSnapshot?>!
+NetPress.Themes.IVisualTemplateStore.ResetAsync(string! path, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Themes.IVisualTemplateStore.RestoreAsync(string! path, int revision, NetPress.Themes.VisualEntityVersion! expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+NetPress.Themes.IVisualTemplateStore.SaveAsync(string! path, NetPress.Themes.VisualTemplateDocument! document, NetPress.Themes.VisualEntityVersion? expected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<NetPress.Themes.TemplateSaveResult?>!
+NetPress.Themes.VisualEntityVersion
+NetPress.Themes.VisualEntityVersion.Id.get -> long
+NetPress.Themes.VisualEntityVersion.Id.init -> void
+NetPress.Themes.VisualEntityVersion.Version.get -> int
+NetPress.Themes.VisualEntityVersion.Version.init -> void
+NetPress.Themes.VisualEntityVersion.VisualEntityVersion(long Id, int Version) -> void
+NetPress.Themes.VisualTemplateRevision
+NetPress.Themes.VisualTemplateRevision.Document.get -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateRevision.Document.init -> void
+NetPress.Themes.VisualTemplateRevision.SavedAt.get -> System.DateTimeOffset
+NetPress.Themes.VisualTemplateRevision.SavedAt.init -> void
+NetPress.Themes.VisualTemplateRevision.Version.get -> int
+NetPress.Themes.VisualTemplateRevision.Version.init -> void
+NetPress.Themes.VisualTemplateRevision.VisualTemplateRevision(int Version, System.DateTimeOffset SavedAt, NetPress.Themes.VisualTemplateDocument! Document) -> void
+NetPress.Themes.VisualTemplateSnapshot
+NetPress.Themes.VisualTemplateSnapshot.Document.get -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateSnapshot.Document.init -> void
+NetPress.Themes.VisualTemplateSnapshot.Path.get -> string!
+NetPress.Themes.VisualTemplateSnapshot.Path.init -> void
+NetPress.Themes.VisualTemplateSnapshot.Version.get -> NetPress.Themes.VisualEntityVersion?
+NetPress.Themes.VisualTemplateSnapshot.Version.init -> void
+NetPress.Themes.VisualTemplateSnapshot.VisualTemplateSnapshot(string! Path, NetPress.Themes.VisualTemplateDocument! Document, NetPress.Themes.VisualEntityVersion? Version) -> void
+NetPress.Themes.VisualEntityVersion.<Clone>$() -> NetPress.Themes.VisualEntityVersion!
+NetPress.Themes.VisualEntityVersion.Deconstruct(out long Id, out int Version) -> void
+NetPress.Themes.VisualEntityVersion.Equals(NetPress.Themes.VisualEntityVersion? other) -> bool
+NetPress.Themes.VisualTemplateDocument.<Clone>$() -> NetPress.Themes.VisualTemplateDocument!
+NetPress.Themes.VisualTemplateDocument.Deconstruct(out NetPress.Blocks.BlockTree! Body) -> void
+NetPress.Themes.VisualTemplateDocument.Equals(NetPress.Themes.VisualTemplateDocument? other) -> bool
+NetPress.Themes.VisualTemplateRevision.<Clone>$() -> NetPress.Themes.VisualTemplateRevision!
+NetPress.Themes.VisualTemplateRevision.Deconstruct(out int Version, out System.DateTimeOffset SavedAt, out NetPress.Themes.VisualTemplateDocument! Document) -> void
+NetPress.Themes.VisualTemplateRevision.Equals(NetPress.Themes.VisualTemplateRevision? other) -> bool
+NetPress.Themes.VisualTemplateSnapshot.<Clone>$() -> NetPress.Themes.VisualTemplateSnapshot!
+NetPress.Themes.VisualTemplateSnapshot.Deconstruct(out string! Path, out NetPress.Themes.VisualTemplateDocument! Document, out NetPress.Themes.VisualEntityVersion? Version) -> void
+NetPress.Themes.VisualTemplateSnapshot.Equals(NetPress.Themes.VisualTemplateSnapshot? other) -> bool
+override NetPress.Themes.VisualEntityVersion.Equals(object? obj) -> bool
+override NetPress.Themes.VisualEntityVersion.GetHashCode() -> int
+override NetPress.Themes.VisualEntityVersion.ToString() -> string!
+override NetPress.Themes.VisualTemplateDocument.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateDocument.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateDocument.ToString() -> string!
+override NetPress.Themes.VisualTemplateRevision.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateRevision.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateRevision.ToString() -> string!
+override NetPress.Themes.VisualTemplateSnapshot.Equals(object? obj) -> bool
+override NetPress.Themes.VisualTemplateSnapshot.GetHashCode() -> int
+override NetPress.Themes.VisualTemplateSnapshot.ToString() -> string!
+static NetPress.Themes.VisualEntityVersion.operator !=(NetPress.Themes.VisualEntityVersion? left, NetPress.Themes.VisualEntityVersion? right) -> bool
+static NetPress.Themes.VisualEntityVersion.operator ==(NetPress.Themes.VisualEntityVersion? left, NetPress.Themes.VisualEntityVersion? right) -> bool
+static NetPress.Themes.VisualTemplateDocument.operator !=(NetPress.Themes.VisualTemplateDocument? left, NetPress.Themes.VisualTemplateDocument? right) -> bool
+static NetPress.Themes.VisualTemplateDocument.operator ==(NetPress.Themes.VisualTemplateDocument? left, NetPress.Themes.VisualTemplateDocument? right) -> bool
+static NetPress.Themes.VisualTemplateRevision.operator !=(NetPress.Themes.VisualTemplateRevision? left, NetPress.Themes.VisualTemplateRevision? right) -> bool
+static NetPress.Themes.VisualTemplateRevision.operator ==(NetPress.Themes.VisualTemplateRevision? left, NetPress.Themes.VisualTemplateRevision? right) -> bool
+static NetPress.Themes.VisualTemplateSnapshot.operator !=(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool
+static NetPress.Themes.VisualTemplateSnapshot.operator ==(NetPress.Themes.VisualTemplateSnapshot? left, NetPress.Themes.VisualTemplateSnapshot? right) -> bool
+NetPress.Blocks.TemplatePartContent
+const NetPress.Blocks.TemplatePartContent.AreaField = "part_area" -> string!
+const NetPress.Blocks.TemplatePartContent.SlugField = "part_slug" -> string!
+const NetPress.Blocks.TemplatePartContent.ThemeField = "part_theme" -> string!
+const NetPress.Blocks.TemplatePartContent.Type = "template-part" -> string!
+static NetPress.Blocks.TemplatePartContent.HasValidIdentity(NetPress.Contents.ContentDraft! draft) -> bool
+static NetPress.Blocks.TemplatePartContent.Identify(NetPress.Contents.Content! content, string! theme) -> (string! Slug, string! Area)?
+static NetPress.Blocks.TemplatePartContent.StorageSlug(string! theme, string! slug) -> string!
+NetPress.Rendering.ITemplatePreviewFeature.UseExamples.get -> bool
+NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.get -> bool
+NetPress.Blocks.BlockRenderOptions.UseTemplateExamples.init -> void
+NetPress.Contents.ContentQuery.Template.get -> string?
+NetPress.Contents.ContentQuery.Template.init -> void
+NetPress.Themes.ThemePresetLayers
+static NetPress.Themes.ThemePresetLayers.Replace(System.Text.Json.JsonElement? target, System.Text.Json.JsonElement? preset, string! group, bool settings) -> System.Text.Json.JsonElement?
+
 NetPress.Api.ExceptionProblem
 NetPress.Api.ExceptionProblem.<Clone>$() -> NetPress.Api.ExceptionProblem!
 NetPress.Api.ExceptionProblem.Code.get -> string!
@@ -2267,6 +3657,151 @@ override NetPress.Api.ExceptionProblem.GetHashCode() -> int
 override NetPress.Api.ExceptionProblem.ToString() -> string!
 static NetPress.Api.ExceptionProblem.operator !=(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
 static NetPress.Api.ExceptionProblem.operator ==(NetPress.Api.ExceptionProblem? left, NetPress.Api.ExceptionProblem? right) -> bool
+NetPress.Routing.IPublicRequestDispatcher
+NetPress.Routing.IPublicRequestDispatcher.DispatchAsync(Microsoft.AspNetCore.Http.HttpContext! http, Microsoft.AspNetCore.Http.PathString path, Microsoft.AspNetCore.Http.QueryString query) -> System.Threading.Tasks.Task!
+static readonly NetPress.Routing.RequestHooks.Authenticated -> NetPress.Hooks.ActionHook<Microsoft.AspNetCore.Http.HttpContext!>!
+static readonly NetPress.Routing.RequestHooks.Starting -> NetPress.Hooks.TakeoverHook<Microsoft.AspNetCore.Http.HttpContext!, Microsoft.AspNetCore.Http.IResult!>!
+NetPress.Admin.AdminModulePage.IsPluginSettings.get -> bool
+NetPress.Admin.AdminModulePage.IsPluginSettings.init -> void
+NetPress.Rendering.ContentEditorHooks
+NetPress.Rendering.ContentEditorPanel
+NetPress.Rendering.ContentEditorPanel.<Clone>$() -> NetPress.Rendering.ContentEditorPanel!
+NetPress.Rendering.ContentEditorPanel.ContentEditorPanel(string! PluginId, string! Id, string! Title, string! Module, System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Rendering.ContentEditorPanel.Data.get -> System.Text.Json.JsonElement?
+NetPress.Rendering.ContentEditorPanel.Data.init -> void
+NetPress.Rendering.ContentEditorPanel.Deconstruct(out string! PluginId, out string! Id, out string! Title, out string! Module, out System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+NetPress.Rendering.ContentEditorPanel.Equals(NetPress.Rendering.ContentEditorPanel? other) -> bool
+NetPress.Rendering.ContentEditorPanel.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.ContentEditorPanel.Fields.init -> void
+NetPress.Rendering.ContentEditorPanel.HiddenFields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Rendering.ContentEditorPanel.HiddenFields.init -> void
+NetPress.Rendering.ContentEditorPanel.Id.get -> string!
+NetPress.Rendering.ContentEditorPanel.Id.init -> void
+NetPress.Rendering.ContentEditorPanel.Module.get -> string!
+NetPress.Rendering.ContentEditorPanel.Module.init -> void
+NetPress.Rendering.ContentEditorPanel.PluginId.get -> string!
+NetPress.Rendering.ContentEditorPanel.PluginId.init -> void
+NetPress.Rendering.ContentEditorPanel.Style.get -> string?
+NetPress.Rendering.ContentEditorPanel.Style.init -> void
+NetPress.Rendering.ContentEditorPanel.Title.get -> string!
+NetPress.Rendering.ContentEditorPanel.Title.init -> void
+NetPress.Rendering.PageMetadata
+NetPress.Rendering.PageMetadata.<Clone>$() -> NetPress.Rendering.PageMetadata!
+NetPress.Rendering.PageMetadata.Canonical.get -> string?
+NetPress.Rendering.PageMetadata.Canonical.init -> void
+NetPress.Rendering.PageMetadata.Deconstruct(out string! Title, out string? Description, out string? Canonical, out NetPress.Html Extra) -> void
+NetPress.Rendering.PageMetadata.Description.get -> string?
+NetPress.Rendering.PageMetadata.Description.init -> void
+NetPress.Rendering.PageMetadata.Equals(NetPress.Rendering.PageMetadata? other) -> bool
+NetPress.Rendering.PageMetadata.Extra.get -> NetPress.Html
+NetPress.Rendering.PageMetadata.Extra.init -> void
+NetPress.Rendering.PageMetadata.PageMetadata(string! Title, string? Description, string? Canonical, NetPress.Html Extra) -> void
+NetPress.Rendering.PageMetadata.Title.get -> string!
+NetPress.Rendering.PageMetadata.Title.init -> void
+NetPress.Rendering.PageMetadataArgs
+NetPress.Rendering.PageMetadataArgs.<Clone>$() -> NetPress.Rendering.PageMetadataArgs!
+NetPress.Rendering.PageMetadataArgs.Deconstruct(out NetPress.Routing.IRequestContext! Request, out NetPress.Rendering.PageMetadata! Defaults) -> void
+NetPress.Rendering.PageMetadataArgs.Defaults.get -> NetPress.Rendering.PageMetadata!
+NetPress.Rendering.PageMetadataArgs.Defaults.init -> void
+NetPress.Rendering.PageMetadataArgs.Equals(NetPress.Rendering.PageMetadataArgs? other) -> bool
+NetPress.Rendering.PageMetadataArgs.PageMetadataArgs(NetPress.Routing.IRequestContext! Request, NetPress.Rendering.PageMetadata! Defaults) -> void
+NetPress.Rendering.PageMetadataArgs.Request.get -> NetPress.Routing.IRequestContext!
+NetPress.Rendering.PageMetadataArgs.Request.init -> void
+NetPress.Sites.FeedEntryArgs
+NetPress.Sites.FeedEntryArgs.<Clone>$() -> NetPress.Sites.FeedEntryArgs!
+NetPress.Sites.FeedEntryArgs.Author.get -> string?
+NetPress.Sites.FeedEntryArgs.Author.init -> void
+NetPress.Sites.FeedEntryArgs.Content.get -> NetPress.Contents.Content!
+NetPress.Sites.FeedEntryArgs.Content.init -> void
+NetPress.Sites.FeedEntryArgs.Deconstruct(out NetPress.Contents.Content! Content, out string! Url, out string? Author) -> void
+NetPress.Sites.FeedEntryArgs.Equals(NetPress.Sites.FeedEntryArgs? other) -> bool
+NetPress.Sites.FeedEntryArgs.FeedEntryArgs(NetPress.Contents.Content! Content, string! Url, string? Author) -> void
+NetPress.Sites.FeedEntryArgs.Url.get -> string!
+NetPress.Sites.FeedEntryArgs.Url.init -> void
+NetPress.Sites.FeedEntryText
+NetPress.Sites.FeedEntryText.<Clone>$() -> NetPress.Sites.FeedEntryText!
+NetPress.Sites.FeedEntryText.Body.get -> string?
+NetPress.Sites.FeedEntryText.Body.init -> void
+NetPress.Sites.FeedEntryText.Deconstruct(out string? Summary, out string? Body) -> void
+NetPress.Sites.FeedEntryText.Equals(NetPress.Sites.FeedEntryText? other) -> bool
+NetPress.Sites.FeedEntryText.FeedEntryText(string? Summary, string? Body) -> void
+NetPress.Sites.FeedEntryText.Summary.get -> string?
+NetPress.Sites.FeedEntryText.Summary.init -> void
+NetPress.Sites.FeedEntryText.SummaryIsHtml.get -> bool
+NetPress.Sites.FeedEntryText.SummaryIsHtml.init -> void
+NetPress.Sites.FeedHooks
+override NetPress.Rendering.ContentEditorPanel.Equals(object? obj) -> bool
+override NetPress.Rendering.ContentEditorPanel.GetHashCode() -> int
+override NetPress.Rendering.ContentEditorPanel.ToString() -> string!
+override NetPress.Rendering.PageMetadata.Equals(object? obj) -> bool
+override NetPress.Rendering.PageMetadata.GetHashCode() -> int
+override NetPress.Rendering.PageMetadata.ToString() -> string!
+override NetPress.Rendering.PageMetadataArgs.Equals(object? obj) -> bool
+override NetPress.Rendering.PageMetadataArgs.GetHashCode() -> int
+override NetPress.Rendering.PageMetadataArgs.ToString() -> string!
+override NetPress.Sites.FeedEntryArgs.Equals(object? obj) -> bool
+override NetPress.Sites.FeedEntryArgs.GetHashCode() -> int
+override NetPress.Sites.FeedEntryArgs.ToString() -> string!
+override NetPress.Sites.FeedEntryText.Equals(object? obj) -> bool
+override NetPress.Sites.FeedEntryText.GetHashCode() -> int
+override NetPress.Sites.FeedEntryText.ToString() -> string!
+static NetPress.Rendering.ContentEditorPanel.operator !=(NetPress.Rendering.ContentEditorPanel? left, NetPress.Rendering.ContentEditorPanel? right) -> bool
+static NetPress.Rendering.ContentEditorPanel.operator ==(NetPress.Rendering.ContentEditorPanel? left, NetPress.Rendering.ContentEditorPanel? right) -> bool
+static NetPress.Rendering.PageMetadata.operator !=(NetPress.Rendering.PageMetadata? left, NetPress.Rendering.PageMetadata? right) -> bool
+static NetPress.Rendering.PageMetadata.operator ==(NetPress.Rendering.PageMetadata? left, NetPress.Rendering.PageMetadata? right) -> bool
+static NetPress.Rendering.PageMetadataArgs.operator !=(NetPress.Rendering.PageMetadataArgs? left, NetPress.Rendering.PageMetadataArgs? right) -> bool
+static NetPress.Rendering.PageMetadataArgs.operator ==(NetPress.Rendering.PageMetadataArgs? left, NetPress.Rendering.PageMetadataArgs? right) -> bool
+static NetPress.Sites.FeedEntryArgs.operator !=(NetPress.Sites.FeedEntryArgs? left, NetPress.Sites.FeedEntryArgs? right) -> bool
+static NetPress.Sites.FeedEntryArgs.operator ==(NetPress.Sites.FeedEntryArgs? left, NetPress.Sites.FeedEntryArgs? right) -> bool
+static NetPress.Sites.FeedEntryText.operator !=(NetPress.Sites.FeedEntryText? left, NetPress.Sites.FeedEntryText? right) -> bool
+static NetPress.Sites.FeedEntryText.operator ==(NetPress.Sites.FeedEntryText? left, NetPress.Sites.FeedEntryText? right) -> bool
+static readonly NetPress.Rendering.ContentEditorHooks.Panels -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Rendering.ContentEditorPanel!>!, NetPress.Contents.ContentTypeDefinition!>!
+static readonly NetPress.Rendering.RenderHooks.Metadata -> NetPress.Hooks.TakeoverHook<NetPress.Rendering.PageMetadataArgs!, NetPress.Rendering.PageMetadata!>!
+static readonly NetPress.Sites.FeedHooks.Entry -> NetPress.Hooks.AsyncFilterHook<NetPress.Sites.FeedEntryText!, NetPress.Sites.FeedEntryArgs!>!
+static readonly NetPress.Routing.RequestHooks.AttachmentPages -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Contents.ContentRef>!
+NetPress.Caching.IPublicPageCachePolicy
+NetPress.Caching.IPublicPageCachePolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicPageCacheRule?>
+NetPress.Caching.PublicPageCacheRule
+NetPress.Caching.PublicPageCacheRule.<Clone>$() -> NetPress.Caching.PublicPageCacheRule!
+NetPress.Caching.PublicPageCacheRule.Deconstruct(out System.TimeSpan Lifetime, out string! Partition) -> void
+NetPress.Caching.PublicPageCacheRule.Equals(NetPress.Caching.PublicPageCacheRule? other) -> bool
+NetPress.Caching.PublicPageCacheRule.Lifetime.get -> System.TimeSpan
+NetPress.Caching.PublicPageCacheRule.Lifetime.init -> void
+NetPress.Caching.PublicPageCacheRule.Partition.get -> string!
+NetPress.Caching.PublicPageCacheRule.Partition.init -> void
+NetPress.Caching.PublicPageCacheRule.PublicPageCacheRule(System.TimeSpan Lifetime, string! Partition = "") -> void
+override NetPress.Caching.PublicPageCacheRule.Equals(object? obj) -> bool
+override NetPress.Caching.PublicPageCacheRule.GetHashCode() -> int
+override NetPress.Caching.PublicPageCacheRule.ToString() -> string!
+static NetPress.Caching.PublicPageCacheRule.operator !=(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+static NetPress.Caching.PublicPageCacheRule.operator ==(NetPress.Caching.PublicPageCacheRule? left, NetPress.Caching.PublicPageCacheRule? right) -> bool
+NetPress.Admin.AdminBulkResult.RedirectPath.get -> string?
+NetPress.Admin.AdminBulkResult.RedirectPath.init -> void
+static readonly NetPress.Sites.FeedHooks.Discovery -> NetPress.Hooks.AsyncFilterHook<bool, NetPress.Routing.RouteValues!>!
+static readonly NetPress.Contents.Taxonomies.TermHooks.AdminFields -> NetPress.Hooks.AsyncFilterHook<System.Collections.Generic.IReadOnlyList<NetPress.Contents.Fields.FieldDefinition!>!, NetPress.Contents.Taxonomies.TaxonomyDefinition!>!
+NetPress.Admin.AdminListBuilder.FilterInGroup(string! group, string! id, string! label, System.Func<NetPress.Contents.ContentQuery!, System.IServiceProvider!, NetPress.Contents.ContentQuery!>! apply) -> NetPress.Admin.AdminListBuilder!
+NetPress.Contents.ContentDocumentFilter
+NetPress.Contents.ContentDocumentFilter.<Clone>$() -> NetPress.Contents.ContentDocumentFilter!
+NetPress.Contents.ContentDocumentFilter.Collection.get -> string!
+NetPress.Contents.ContentDocumentFilter.Collection.init -> void
+NetPress.Contents.ContentDocumentFilter.ContentDocumentFilter(string! PluginId, string! Collection, int Slot, string! Token, bool Exclude = false) -> void
+NetPress.Contents.ContentDocumentFilter.Deconstruct(out string! PluginId, out string! Collection, out int Slot, out string! Token, out bool Exclude) -> void
+NetPress.Contents.ContentDocumentFilter.Equals(NetPress.Contents.ContentDocumentFilter? other) -> bool
+NetPress.Contents.ContentDocumentFilter.Exclude.get -> bool
+NetPress.Contents.ContentDocumentFilter.Exclude.init -> void
+NetPress.Contents.ContentDocumentFilter.PluginId.get -> string!
+NetPress.Contents.ContentDocumentFilter.PluginId.init -> void
+NetPress.Contents.ContentDocumentFilter.Slot.get -> int
+NetPress.Contents.ContentDocumentFilter.Slot.init -> void
+NetPress.Contents.ContentDocumentFilter.Token.get -> string!
+NetPress.Contents.ContentDocumentFilter.Token.init -> void
+NetPress.Contents.ContentQuery.DocumentFilters.get -> System.Collections.Generic.IReadOnlyList<NetPress.Contents.ContentDocumentFilter!>!
+NetPress.Contents.ContentQuery.DocumentFilters.init -> void
+override NetPress.Contents.ContentDocumentFilter.Equals(object? obj) -> bool
+override NetPress.Contents.ContentDocumentFilter.GetHashCode() -> int
+override NetPress.Contents.ContentDocumentFilter.ToString() -> string!
+static NetPress.Contents.ContentDocumentFilter.operator !=(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool
+static NetPress.Contents.ContentDocumentFilter.operator ==(NetPress.Contents.ContentDocumentFilter? left, NetPress.Contents.ContentDocumentFilter? right) -> bool
 NetPress.Blocks.BlockBindingChanged
 NetPress.Blocks.BlockBindingChanged.<Clone>$() -> NetPress.Blocks.BlockBindingChanged!
 NetPress.Blocks.BlockBindingChanged.BlockBindingChanged(string! Source, string? Dependency = null) -> void
@@ -2334,6 +3869,66 @@ static NetPress.Rendering.ContentImageOutput.operator !=(NetPress.Rendering.Cont
 static NetPress.Rendering.ContentImageOutput.operator ==(NetPress.Rendering.ContentImageOutput? left, NetPress.Rendering.ContentImageOutput? right) -> bool
 static readonly NetPress.Blocks.BlockBindingHooks.Changed -> NetPress.Hooks.ActionHook<NetPress.Blocks.BlockBindingChanged!>!
 static readonly NetPress.Media.MediaHooks.Updated -> NetPress.Hooks.ActionHook<NetPress.Media.MediaUpdated!>!
-NetPress.Caching.IPageCacheFeature
-NetPress.Caching.IPageCacheFeature.Exclude() -> void
-NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
+NetPress.Caching.PublicPageCacheRule.StoreKey.get -> string?
+NetPress.Caching.PublicPageCacheRule.StoreKey.init -> void
+NetPress.Caching.CacheLookup<T>
+NetPress.Caching.CacheLookup<T>.CacheLookup() -> void
+NetPress.Caching.CacheLookup<T>.CacheLookup(bool Found, T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Deconstruct(out bool Found, out T? Value) -> void
+NetPress.Caching.CacheLookup<T>.Equals(NetPress.Caching.CacheLookup<T> other) -> bool
+NetPress.Caching.CacheLookup<T>.Found.get -> bool
+NetPress.Caching.CacheLookup<T>.Found.init -> void
+NetPress.Caching.CacheLookup<T>.Value.get -> T?
+NetPress.Caching.CacheLookup<T>.Value.init -> void
+NetPress.Caching.IGroupedObjectCache
+NetPress.Caching.IGroupedObjectCache.GetOrCreateAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.IGroupedObjectCache.InvalidateGroupAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.RemoveAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, T value, System.TimeSpan? ttl = null, string? sourceVersion = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.IGroupedObjectCache.SharedEnabled.get -> bool
+NetPress.Caching.IGroupedObjectCache.TryGetAsync<T>(NetPress.Caching.ObjectCacheGroup<T>! group, string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.CacheLookup<T>>
+NetPress.Caching.IObjectCacheLoader<T>
+NetPress.Caching.IObjectCacheLoader<T>.LoadAsync(string! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<T>
+NetPress.Caching.ObjectCacheGroup<T>
+NetPress.Caching.ObjectCacheGroup<T>.ContractVersion.get -> int
+NetPress.Caching.ObjectCacheGroup<T>.DefaultTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.Id.get -> string!
+NetPress.Caching.ObjectCacheGroup<T>.MaximumTtl.get -> System.TimeSpan
+NetPress.Caching.ObjectCacheGroup<T>.ObjectCacheGroup(string! owner, string! name, NetPress.Caching.ObjectCacheScope scope, System.TimeSpan defaultTtl, System.TimeSpan? maximumTtl = null, int contractVersion = 1) -> void
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.get -> System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string?>>?
+NetPress.Caching.ObjectCacheGroup<T>.ReadVersion.init -> void
+NetPress.Caching.ObjectCacheGroup<T>.Scope.get -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Request = 0 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.Shell = 1 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheScope.SiteShared = 2 -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ObjectCacheServiceExtensions
+override NetPress.Caching.CacheLookup<T>.GetHashCode() -> int
+static NetPress.Caching.CacheLookup<T>.operator !=(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.CacheLookup<T>.operator ==(NetPress.Caching.CacheLookup<T> left, NetPress.Caching.CacheLookup<T> right) -> bool
+static NetPress.Caching.ObjectCacheServiceExtensions.AddObjectCacheGroup<T, TLoader>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, NetPress.Caching.ObjectCacheGroup<T>! group) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~override NetPress.Caching.CacheLookup<T>.Equals(object obj) -> bool
+~override NetPress.Caching.CacheLookup<T>.ToString() -> string
+NetPress.Caching.IObjectCacheGroup
+NetPress.Caching.IObjectCacheGroup.Id.get -> string!
+NetPress.Caching.IObjectCacheGroup.Scope.get -> NetPress.Caching.ObjectCacheScope
+NetPress.Caching.ISharedObjectCacheControl
+NetPress.Caching.ISharedObjectCacheControl.Provider.get -> string?
+NetPress.Caching.ISharedObjectCacheControl.InvalidateAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+NetPress.Caching.ISharedObjectCachePolicy
+NetPress.Caching.ISharedObjectCachePolicy.EvaluateAsync(string! groupId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.SharedObjectCacheRule?>
+NetPress.Caching.SharedObjectCacheRule
+NetPress.Caching.SharedObjectCacheRule.<Clone>$() -> NetPress.Caching.SharedObjectCacheRule!
+NetPress.Caching.SharedObjectCacheRule.Deconstruct(out System.TimeSpan MaximumLifetime, out string! Partition) -> void
+NetPress.Caching.SharedObjectCacheRule.Equals(NetPress.Caching.SharedObjectCacheRule? other) -> bool
+NetPress.Caching.SharedObjectCacheRule.MaximumLifetime.get -> System.TimeSpan
+NetPress.Caching.SharedObjectCacheRule.MaximumLifetime.init -> void
+NetPress.Caching.SharedObjectCacheRule.Partition.get -> string!
+NetPress.Caching.SharedObjectCacheRule.Partition.init -> void
+NetPress.Caching.SharedObjectCacheRule.SharedObjectCacheRule(System.TimeSpan MaximumLifetime, string! Partition = "") -> void
+override NetPress.Caching.SharedObjectCacheRule.Equals(object? obj) -> bool
+override NetPress.Caching.SharedObjectCacheRule.GetHashCode() -> int
+override NetPress.Caching.SharedObjectCacheRule.ToString() -> string!
+static NetPress.Caching.SharedObjectCacheRule.operator !=(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
+static NetPress.Caching.SharedObjectCacheRule.operator ==(NetPress.Caching.SharedObjectCacheRule? left, NetPress.Caching.SharedObjectCacheRule? right) -> bool
+NetPress.Caching.ISharedObjectCacheControl.InvalidateIfOlderAsync(System.DateTimeOffset requestedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

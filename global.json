@@ -4,7 +4,7 @@
     "rollForward": "latestFeature"
   },
   "msbuild-sdks": {
-    "Aspire.AppHost.Sdk": "13.6.2",
+    "Aspire.AppHost.Sdk": "13.6.5",
     "Microsoft.Build.NoTargets": "3.7.134"
   },
   "test": {

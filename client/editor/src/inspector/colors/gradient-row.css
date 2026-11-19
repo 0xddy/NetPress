@@ -1,0 +1,157 @@
+.npe-gradient-row {
+  border-top: 0;
+  border-radius: 0;
+}
+.npe-gradient > .npe-c-popover__content {
+  box-sizing: border-box;
+  width: var(--npa-wp-color-row-popover-width);
+  padding: var(--npa-wp-color-row-popover-padding);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  overflow: visible;
+}
+.npe-gradient__instructions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.npe-gradient__track {
+  position: relative;
+  height: var(--npa-wp-gradient-track-height);
+  cursor: copy;
+}
+.npe-gradient__track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--npe-gradient-preview);
+  opacity: var(--npe-gradient-opacity);
+  pointer-events: none;
+}
+.npe-gradient__stop {
+  position: absolute;
+  top: 50%;
+  width: var(--npa-wp-gradient-stop-size);
+  height: var(--npa-wp-gradient-stop-size);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--npa-wp-surface);
+  border-radius: var(--npa-wp-r-full);
+  box-shadow: var(--npa-wp-gradient-stop-ring);
+  cursor: grab;
+  touch-action: none;
+}
+.npe-gradient__stop:focus-visible,
+.npe-gradient__dial:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 3px;
+}
+.npe-gradient__add {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  width: var(--npa-wp-gradient-stop-size);
+  height: var(--npa-wp-gradient-stop-size);
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  line-height: 1;
+  cursor: copy;
+  opacity: 0;
+}
+.npe-gradient__track:hover .npe-gradient__add,
+.npe-gradient__add:focus-visible,
+.npe-gradient__add.is-pending {
+  opacity: 1;
+}
+@media (hover: none) {
+  .npe-gradient__add {
+    opacity: 1;
+  }
+}
+.npe-gradient__settings {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--npa-wp-gradient-settings-gap);
+  margin-top: var(--npa-wp-gradient-settings-top);
+}
+.npe-gradient__settings label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--npa-wp-gradient-settings-gap);
+  font-size: var(--npa-wp-fs-xs);
+  min-width: 0;
+}
+.npe-gradient__type {
+  flex: 1;
+}
+.npe-gradient__settings select,
+.npe-gradient__angle > span {
+  box-sizing: border-box;
+  height: var(--npa-wp-color-row-height);
+  border: 1px solid var(--npa-wp-text-muted);
+  border-radius: var(--npa-wp-r-xs);
+  color: var(--npa-wp-text);
+  background: var(--npa-wp-surface);
+  font: inherit;
+  font-size: var(--npa-wp-fs-md);
+}
+.npe-gradient__settings select {
+  width: 100%;
+  padding: 0 8px;
+}
+.npe-gradient__angle > span {
+  width: var(--npa-wp-gradient-angle-width);
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+.npe-gradient__angle input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  appearance: textfield;
+}
+.npe-gradient__angle input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.npe-gradient__dial {
+  box-sizing: border-box;
+  position: relative;
+  flex-shrink: 0;
+  width: var(--npa-wp-gradient-dial-size);
+  height: var(--npa-wp-gradient-dial-size);
+  margin-bottom: 4px;
+  border: 1px solid var(--npa-wp-text-muted);
+  border-radius: var(--npa-wp-r-full);
+  touch-action: none;
+}
+.npe-gradient__dial span {
+  position: absolute;
+  top: 4px;
+  left: calc(50% - var(--npa-wp-gradient-dial-dot-size) / 2);
+  width: var(--npa-wp-gradient-dial-dot-size);
+  height: var(--npa-wp-gradient-dial-dot-size);
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-accent);
+  transform-origin: 50% 11px;
+  transform: rotate(var(--npe-gradient-angle));
+  pointer-events: none;
+}
+.npe-gradient__preset {
+  width: var(--npa-wp-color-row-option-size);
+  height: var(--npa-wp-color-row-option-size);
+}
+.npe-gradient__picker > .npe-c-popover__content > .npe-c-button {
+  width: 100%;
+}

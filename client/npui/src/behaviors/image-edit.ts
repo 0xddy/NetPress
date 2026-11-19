@@ -13,6 +13,8 @@
 // 撤销 / 重做是 history 数组 + 已撤销步数（同 image-edit.js 的 undone：新步骤加入前先丢掉被撤销的）。
 // 没有脚本时整条工具条与 canvas 都不出现（np-hide-if-no-js），只剩大图与「还原图片」表单。
 
+import { __ } from "@netpress/i18n";
+
 import { ApiError, apiJson } from "../api";
 import { toast } from "./toast";
 
@@ -100,7 +102,9 @@ export function addStep(history: EditHistory, step: ImageStep): EditHistory {
 
 /** 撤销一步（没得撤销时原样返回）。 */
 export function undo(history: EditHistory): EditHistory {
-  return history.undone >= history.steps.length ? history : { steps: history.steps, undone: history.undone + 1 };
+  return history.undone >= history.steps.length
+    ? history
+    : { steps: history.steps, undone: history.undone + 1 };
 }
 
 /** 重做一步（没得重做时原样返回）。 */
@@ -149,9 +153,10 @@ export function geometry(width: number, height: number, steps: readonly ImageSte
         matrix = then(matrix, { a: -1, b: 0, c: 0, d: -1, e: w, f: h });
       }
     } else if ("flip" in step) {
-      matrix = step.flip === "horizontal"
-        ? then(matrix, { a: -1, b: 0, c: 0, d: 1, e: w, f: 0 })
-        : then(matrix, { a: 1, b: 0, c: 0, d: -1, e: 0, f: h });
+      matrix =
+        step.flip === "horizontal"
+          ? then(matrix, { a: -1, b: 0, c: 0, d: 1, e: w, f: 0 })
+          : then(matrix, { a: 1, b: 0, c: 0, d: -1, e: 0, f: h });
     } else {
       const sw = Math.round(step.scale.width);
       const sh = Math.round(step.scale.height);
@@ -195,7 +200,12 @@ export function toCrop(box: Rect, sizer: number, width: number, height: number):
 }
 
 /** 宽 / 高按比例联动（照 image-edit.js 的 scaleChanged）：改了宽算高、改了高算宽；空的或不合法给空串。 */
-export function linked(value: string, axis: "width" | "height", width: number, height: number): string {
+export function linked(
+  value: string,
+  axis: "width" | "height",
+  width: number,
+  height: number,
+): string {
   const n = Number.parseInt(value, 10);
   if (value.trim().length === 0 || !Number.isFinite(n) || n <= 0 || width <= 0 || height <= 0) {
     return "";
@@ -395,7 +405,9 @@ function closePopup(c: Controller): void {
     popup.hidden = true;
   }
 
-  c.root.querySelector<HTMLElement>("[data-np-imgedit-rotate-menu]")?.setAttribute("aria-expanded", "false");
+  c.root
+    .querySelector<HTMLElement>("[data-np-imgedit-rotate-menu]")
+    ?.setAttribute("aria-expanded", "false");
 }
 
 /** 追加一步：旋转 / 翻转之后清掉选区（同 image-edit.js）。 */
@@ -436,7 +448,10 @@ function onInput(c: Controller, event: Event): void {
   const d = target.dataset;
   if (d["npImgeditScaleWidth"] !== undefined || d["npImgeditScaleHeight"] !== undefined) {
     const axis = d["npImgeditScaleWidth"] !== undefined ? "width" : "height";
-    const other = field(c, axis === "width" ? "[data-np-imgedit-scale-height]" : "[data-np-imgedit-scale-width]");
+    const other = field(
+      c,
+      axis === "width" ? "[data-np-imgedit-scale-height]" : "[data-np-imgedit-scale-width]",
+    );
     if (other !== null) {
       other.value = linked(target.value, axis, c.geo.width, c.geo.height);
     }
@@ -445,8 +460,12 @@ function onInput(c: Controller, event: Event): void {
     return;
   }
 
-  if (d["npImgeditSelWidth"] !== undefined || d["npImgeditSelHeight"] !== undefined
-    || d["npImgeditStartX"] !== undefined || d["npImgeditStartY"] !== undefined) {
+  if (
+    d["npImgeditSelWidth"] !== undefined ||
+    d["npImgeditSelHeight"] !== undefined ||
+    d["npImgeditStartX"] !== undefined ||
+    d["npImgeditStartY"] !== undefined
+  ) {
     readSelection(c);
     return;
   }
@@ -464,7 +483,9 @@ function warnScale(c: Controller): void {
   const w = int(field(c, "[data-np-imgedit-scale-width]")?.value, 0);
   const h = int(field(c, "[data-np-imgedit-scale-height]")?.value, 0);
   const over = w > c.geo.width || h > c.geo.height;
-  c.root.querySelector<HTMLElement>("[data-np-imgedit-scale-warn]")?.classList.toggle("is-shown", over);
+  c.root
+    .querySelector<HTMLElement>("[data-np-imgedit-scale-warn]")
+    ?.classList.toggle("is-shown", over);
   const apply = c.root.querySelector<HTMLButtonElement>("[data-np-imgedit-scale-apply]");
   if (apply !== null) {
     apply.disabled = over || w < 1 || h < 1;
@@ -482,12 +503,16 @@ function readSelection(c: Controller): void {
     return;
   }
 
-  setSelection(c, {
-    x: int(field(c, "[data-np-imgedit-start-x]")?.value, 0),
-    y: int(field(c, "[data-np-imgedit-start-y]")?.value, 0),
-    width: w,
-    height: h,
-  }, true);
+  setSelection(
+    c,
+    {
+      x: int(field(c, "[data-np-imgedit-start-x]")?.value, 0),
+      y: int(field(c, "[data-np-imgedit-start-y]")?.value, 0),
+      width: w,
+      height: h,
+    },
+    true,
+  );
 }
 
 function startDrag(c: Controller, event: PointerEvent): void {
@@ -513,7 +538,6 @@ function startDrag(c: Controller, event: PointerEvent): void {
       sync(c);
       return;
     }
-
 
     setSelection(c, toCrop(box, c.sizer, c.geo.width, c.geo.height), true);
   };
@@ -665,9 +689,12 @@ async function save(c: Controller, steps: readonly ImageStep[]): Promise<void> {
       body: saveBody(steps),
     });
     settle(c, saved);
-    toast({ tone: "success", text: "图片已保存" });
+    toast({ tone: "success", text: __("Imageedit.ImageSaved") });
   } catch (error) {
-    toast({ tone: "error", text: error instanceof ApiError ? error.message : "保存失败，稍后再试" });
+    toast({
+      tone: "error",
+      text: error instanceof ApiError ? error.message : __("Imageedit.SavingFailedTryAgainLater"),
+    });
   } finally {
     c.busy = false;
     sync(c);
@@ -693,11 +720,16 @@ async function restore(c: Controller): Promise<void> {
   c.busy = true;
   sync(c);
   try {
-    const restored = await apiJson<MediaResponse>(`/api/v1/media/${c.id}/restore`, { method: "POST" });
+    const restored = await apiJson<MediaResponse>(`/api/v1/media/${c.id}/restore`, {
+      method: "POST",
+    });
     settle(c, restored);
-    toast({ tone: "success", text: "图片还原成功。" });
+    toast({ tone: "success", text: __("Imageedit.TheImageWasRestoredSuccessfully") });
   } catch (error) {
-    toast({ tone: "error", text: error instanceof ApiError ? error.message : "还原失败，稍后再试" });
+    toast({
+      tone: "error",
+      text: error instanceof ApiError ? error.message : __("Imageedit.RestoreFailedTryAgainLater"),
+    });
   } finally {
     c.busy = false;
     sync(c);

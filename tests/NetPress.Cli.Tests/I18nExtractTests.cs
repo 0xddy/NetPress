@@ -1,19 +1,19 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
+using NetPress.Localization.Extraction;
 using NetPress.Localization.Po;
 
 namespace NetPress.Cli.Tests;
 
 /// <summary>
 /// 界面翻译（42 第 6 周）：<c>netpress i18n extract</c> 重新提取到临时文件，与仓库里的 <c>netpress.pot</c> 逐字比对——改了界面文案没重新提取就挂；
-/// 英文翻译表 <c>netpress-en-US.po</c> 要覆盖 POT 里的每一条（含复数的每一形），占位符不能丢。
+/// 中文与英文 PO 覆盖全部稳定键，中文回退表可重复生成，中英文译文占位符一致。
 /// </summary>
-public sealed partial class I18nExtractTests : IDisposable
+public sealed class I18nExtractTests : IDisposable
 {
     private readonly string _output = Path.Combine(Path.GetTempPath(), "netpress-tests", $"i18n-{Guid.NewGuid():N}", "netpress.pot");
 
     /// <summary>仓库根（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    private static string RepositoryRoot { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(I18nExtractTests).Assembly.Location)!, "..", "..", "..", ".."));
+    private static string RepositoryRoot { get; } = FindRoot();
 
     private static string Languages => Path.Combine(RepositoryRoot, "src", "NetPress.Localization", "Languages");
 
@@ -37,53 +37,65 @@ public sealed partial class I18nExtractTests : IDisposable
     }
 
     [Fact]
-    public async Task 英文翻译表覆盖全部原文且占位符齐全()
+    public async Task 两种语言覆盖全部稳定键且生成结果可重复()
     {
         var pot = PoParser.Parse(await File.ReadAllTextAsync(Path.Combine(Languages, "netpress.pot"), Ct));
+        var chinese = PoParser.Parse(await File.ReadAllTextAsync(Path.Combine(Languages, "netpress-zh-CN.po"), Ct));
         var english = PoParser.Parse(await File.ReadAllTextAsync(Path.Combine(Languages, "netpress-en-US.po"), Ct));
-        Assert.Equal("en-US", english.Header("Language"));
-        Assert.Equal(2, english.Plural.Count);
+        var errors = CatalogCompiler.Validate(pot, chinese, english);
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
 
-        var problems = new List<string>();
-        foreach (var entry in pot.Entries)
+        var directory = Path.GetDirectoryName(_output)!;
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        string[] args = ["i18n", "compile", "--root", RepositoryRoot,
+            "--sdk-output", Path.Combine(directory, "SourceMessages.g.cs"),
+            "--client-output", Path.Combine(directory, "source.ts"),
+            "--ui-output", Path.Combine(directory, "NpTextDefaults.g.cs")];
+        Assert.Equal(0, await CliApp.RunAsync(args, output, error, RepositoryRoot, Ct));
+        var expected = new[]
         {
-            if (!english.TryGet(entry.Context, entry.Id, out var translated) || !translated.IsTranslated)
-            {
-                problems.Add($"没有译文：{Describe(entry)}");
-                continue;
-            }
+            ("SourceMessages.g.cs", "src/NetPress.Sdk/Localization/SourceMessages.g.cs", CatalogCompiler.RenderSdk(chinese)),
+            ("source.ts", "client/i18n/src/source.ts", CatalogCompiler.RenderScript(chinese, pot)),
+            ("NpTextDefaults.g.cs", "src/NetPress.UI/NpTextDefaults.g.cs", CatalogCompiler.RenderUi(chinese, pot)),
+        };
+        foreach (var (name, committed, content) in expected)
+        {
+            Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(directory, name), Ct));
+            Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(RepositoryRoot, committed), Ct));
+        }
 
-            var forms = entry.PluralId is null ? 1 : english.Plural.Count;
-            if (translated.Translations.Count < forms || translated.Translations.Take(forms).Any(static t => t.Length == 0))
-            {
-                problems.Add($"复数形式不全：{Describe(entry)}");
-                continue;
-            }
+        Assert.Equal(0, await CliApp.RunAsync(args, output, error, RepositoryRoot, Ct));
+        foreach (var (name, _, content) in expected)
+        {
+            Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(directory, name), Ct));
+        }
 
-            // 单数形按 msgid 查占位符，复数形按 msgid_plural 查（英文的单数常常不带数字：One plugin has an update available）
-            for (var index = 0; index < forms; index++)
+        // 同一场景中模拟译者误加未知键，失败的编译不能覆盖上次成功结果。
+        var invalidEnglish = new PoCatalog(english.Headers,
+            english.Entries.Concat([new PoEntry { Id = "Unknown.Key", Translations = ["unknown"] }]).ToArray());
+        var invalidPath = Path.Combine(directory, "invalid-en-US.po");
+        await File.WriteAllTextAsync(invalidPath, PoWriter.Write(invalidEnglish), Ct);
+        Assert.NotEqual(0, await CliApp.RunAsync([.. args, "--english", invalidPath], output, error, RepositoryRoot, Ct));
+        Assert.Contains("Unknown.Key", error.ToString(), StringComparison.Ordinal);
+        foreach (var (name, _, content) in expected)
+        {
+            Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(directory, name), Ct));
+        }
+    }
+
+    private static string FindRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "agent.md")))
             {
-                var form = translated.Translations[index];
-                var sources = Placeholders(index == 0 ? entry.Id : entry.PluralId!);
-                var missing = sources.Except(Placeholders(form), StringComparer.Ordinal).ToList();
-                if (missing.Count > 0)
-                {
-                    problems.Add($"译文丢了占位符 {string.Join(" ", missing)}：{Describe(entry)} → {form}");
-                }
+                return directory.FullName;
             }
         }
 
-        var stale = english.Entries.Where(e => !pot.TryGet(e.Context, e.Id, out _)).Select(Describe).ToList();
-        Assert.True(problems.Count == 0, $"{problems.Count} 条（前 60 条）：\n{string.Join("\n", problems.Take(60))}");
-        Assert.True(stale.Count == 0, $"netpress-en-US.po 里有 {stale.Count} 条 POT 里已经没有的原文（删掉或重新提取）：\n{string.Join("\n", stale.Take(60))}");
+        throw new DirectoryNotFoundException("找不到 NetPress 仓库根目录");
     }
-
-    private static string Describe(PoEntry entry) => entry.Context is null ? entry.Id : $"[{entry.Context}] {entry.Id}";
-
-    private static HashSet<string> Placeholders(string text) => PlaceholderPattern().Matches(text).Select(static m => m.Value).ToHashSet(StringComparer.Ordinal);
-
-    [GeneratedRegex(@"\{\d+\}")]
-    private static partial Regex PlaceholderPattern();
 
     public void Dispose()
     {

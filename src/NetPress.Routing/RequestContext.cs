@@ -9,6 +9,9 @@ namespace NetPress.Routing;
 public sealed class RequestContext : IRequestContext
 {
     /// <inheritdoc />
+    public bool IsResolved { get; private set; }
+
+    /// <inheritdoc />
     public RouteValues Route { get; private set; } = RouteValues.NotFound("/");
 
     /// <inheritdoc />
@@ -67,6 +70,14 @@ public sealed class RequestContext : IRequestContext
 
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
 
+    /// <summary>内部重新分派前清除上一个页面的查询与模板数据。</summary>
+    internal void Reset()
+    {
+        SetMain(RouteValues.NotFound("/"), ContentPage.Empty);
+        IsResolved = false;
+        _data.Clear();
+    }
+
     /// <summary>给模板放一个值（自定义页面的 <c>page.{key}</c>）。</summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
@@ -96,6 +107,7 @@ public sealed class RequestContext : IRequestContext
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(contents);
         Route = route;
+        IsResolved = true;
         Contents = contents;
         Content = route.Kind == RouteKind.Singular && contents.Items.Count > 0 ? contents.Items[0] : null;
         Term = route.Kind == RouteKind.TermArchive ? term : null;
@@ -104,11 +116,16 @@ public sealed class RequestContext : IRequestContext
         Is404 = route.Kind switch
         {
             RouteKind.NotFound => true,
-            RouteKind.Singular => Content is null,
+            RouteKind.Singular => Content is null || route.Page > NetPress.Blocks.BlockContentPagination.CountPages(Content.Body),
             RouteKind.TermArchive => Term is null || (route.Page > 1 && contents.Items.Count == 0),
             RouteKind.AuthorArchive => Author is null || (route.Page > 1 && contents.Items.Count == 0),
             RouteKind.DateArchive => contents.Items.Count == 0,   // 同 WordPress：没有一篇的日期归档是 404
             _ => route.Page > 1 && contents.Items.Count == 0,
         };
+        if (route.Kind == RouteKind.Singular && Is404)
+        {
+            Content = null;
+            Contents = ContentPage.Empty;
+        }
     }
 }

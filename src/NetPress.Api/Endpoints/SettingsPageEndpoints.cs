@@ -3,10 +3,10 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Api.Models;
 using NetPress.Contents.Fields;
-using NetPress.Localization;
 using NetPress.Settings;
 using NetPress.Users;
 
@@ -27,11 +27,11 @@ public static class SettingsPageEndpoints
         settings.MapPut("/{key}", PutAsync).WithName("UpdateSettingsPage").WithSummary("保存某个声明式设置页：请求体是「字段名 → 值」的对象，按字段类型校验；没声明的属性原样保留");  // i18n: ignore
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string key, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string key, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
         if (pages.Find(key) is not { } page)
         {
-            return Problems.NotFound(translator, translator["没有「{0}」这个设置页", key]);
+            return Problems.NotFound("SettingsPage.ThereIsNoSettingsPage", key);
         }
 
         if (await DeniedAsync(http, page, checker, cancellationToken) is { } denied)
@@ -39,14 +39,14 @@ public static class SettingsPageEndpoints
             return denied;
         }
 
-        return Results.Ok(await DescribeAsync(page, store, cancellationToken));
+        return Results.Ok(await DescribeAsync(page, store, factory.Create(page.PluginId, string.Empty), factory, cancellationToken));
     }
 
-    private static async Task<IResult> PutAsync(HttpContext http, string key, JsonElement body, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, IFieldTypeRegistry fieldTypes, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> PutAsync(HttpContext http, string key, JsonElement body, IAdminSettingsRegistry pages, ISettingStore store, ICapabilityChecker checker, IFieldTypeRegistry fieldTypes, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
         if (pages.Find(key) is not { } page)
         {
-            return Problems.NotFound(translator, translator["没有「{0}」这个设置页", key]);
+            return Problems.NotFound("SettingsPage.ThereIsNoSettingsPage", key);
         }
 
         if (await DeniedAsync(http, page, checker, cancellationToken) is { } denied)
@@ -56,7 +56,7 @@ public static class SettingsPageEndpoints
 
         if (body.ValueKind != JsonValueKind.Object)
         {
-            return Problems.Rejected(translator, [translator["请求体要是「字段名 → 值」的对象"]]);
+            return Problems.Rejected("SettingsPage.TheRequestBodyMustBeAnObjectOfFieldName");
         }
 
         var errors = new List<string>();
@@ -73,7 +73,7 @@ public static class SettingsPageEndpoints
             {
                 if (field.Required)
                 {
-                    errors.Add(translator["「{0}」必填", field.Label]);
+                    errors.Add(translator["SettingsPage.IsRequired", ApiText.Translate(translator, field.Label)]);
                 }
 
                 merged.Remove(field.Name);
@@ -86,7 +86,7 @@ public static class SettingsPageEndpoints
 
         if (errors.Count > 0)
         {
-            return Problems.Rejected(translator, errors);
+            return Problems.Rejected(errors);
         }
 
         using (var document = JsonDocument.Parse(merged.ToJsonString()))
@@ -94,7 +94,7 @@ public static class SettingsPageEndpoints
             await store.SaveAsync(page.Key, document.RootElement.Clone(), string.IsNullOrEmpty(page.PluginId) ? null : page.PluginId, cancellationToken);
         }
 
-        return Results.Ok(await DescribeAsync(page, store, cancellationToken));
+        return Results.Ok(await DescribeAsync(page, store, factory.Create(page.PluginId, string.Empty), factory, cancellationToken));
     }
 
     private static async Task<IResult?> DeniedAsync(HttpContext http, AdminSettingsPage page, ICapabilityChecker checker, CancellationToken cancellationToken)
@@ -107,7 +107,7 @@ public static class SettingsPageEndpoints
         return await checker.HasAsync(http.User, page.Capability, cancellationToken) ? null : CapabilityEndpointExtensions.Forbidden([page.Capability]);
     }
 
-    private static async Task<SettingsPageResponse> DescribeAsync(AdminSettingsPage page, ISettingStore store, CancellationToken cancellationToken)
+    private static async Task<SettingsPageResponse> DescribeAsync(AdminSettingsPage page, ISettingStore store, IStringLocalizer translator, IStringLocalizerFactory factory, CancellationToken cancellationToken)
     {
         var values = new JsonObject();
         foreach (var field in page.Fields)
@@ -128,10 +128,10 @@ public static class SettingsPageEndpoints
 
         return new SettingsPageResponse(
             page.Key,
-            page.Title,
-            page.Description,
+            ApiText.Translate(translator, page.Title),
+            page.Description is { } description ? ApiText.Translate(translator, description) : null,
             page.Capability,
-            [.. page.Fields.Select(static f => new FieldDefinitionResponse(f.Name, f.Label, f.Type, f.Required, f.Indexed, f.Default, f.Description, f.Settings))],
+            [.. page.Fields.Select(f => new FieldDefinitionResponse(f.Name, ApiText.Translate(translator, f.Label), f.Type, f.Required, f.Indexed, f.Default, f.Description is { } description ? ApiText.Translate(translator, description) : null, f.Settings))],
             values);
     }
 }

@@ -2,9 +2,9 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
 using NetPress.Contents.Taxonomies;
-using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.Users;
 
@@ -26,11 +26,11 @@ public static class TermEndpoints
         group.MapDelete("/{id:long}", DeleteAsync).WithName("DeleteTerm");
     }
 
-    private static async Task<IResult> ListAsync(HttpContext http, string taxonomy, ITaxonomyRegistry taxonomies, ITermStore terms, IPermalinkRouter router, ApiOptions options, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(HttpContext http, string taxonomy, ITaxonomyRegistry taxonomies, ITermStore terms, IPermalinkRouter router, ApiOptions options, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
-            return Problems.NotFound(translator, translator["分类法 {0} 没有注册", taxonomy]);
+            return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
         var q = http.Request.Query;
@@ -52,17 +52,17 @@ public static class TermEndpoints
         return Results.Ok(new PageResponse<TermResponse>([.. result.Items.Select(t => Mappers.ToResponse(t, router))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, string taxonomy, long id, ITaxonomyRegistry taxonomies, ITermStore terms, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, string taxonomy, long id, ITaxonomyRegistry taxonomies, ITermStore terms, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
-            return Problems.NotFound(translator, translator["分类法 {0} 没有注册", taxonomy]);
+            return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
         var term = await terms.GetAsync(id, cancellationToken);
         if (term is null || term.Taxonomy != definition.Name)
         {
-            return Problems.NotFound(translator, translator["术语 {0} 不存在", id]);
+            return Problems.NotFound("Term.TermDoesNotExist", id);
         }
 
         if (Etags.NotModified(http, term.Version))
@@ -74,11 +74,11 @@ public static class TermEndpoints
         return Results.Ok(Mappers.ToResponse(term, router));
     }
 
-    private static async Task<IResult> CreateAsync(HttpContext http, string taxonomy, TermWriteRequest body, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(HttpContext http, string taxonomy, TermWriteRequest body, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
-            return Problems.NotFound(translator, translator["分类法 {0} 没有注册", taxonomy]);
+            return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
         if (await Manage(http, definition.Name, checker, cancellationToken) is { } denied)
@@ -89,18 +89,18 @@ public static class TermEndpoints
         var result = await terms.SaveAsync(Apply(new TermDraft(definition.Name), body), cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         Etags.Write(http, result.Term!.Version);
         return Results.Created($"/api/v1/terms/{definition.Name}/{result.Term.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.Term, router));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, string taxonomy, long id, TermWriteRequest body, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, string taxonomy, long id, TermWriteRequest body, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
-            return Problems.NotFound(translator, translator["分类法 {0} 没有注册", taxonomy]);
+            return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
         if (await Manage(http, definition.Name, checker, cancellationToken) is { } denied)
@@ -111,29 +111,29 @@ public static class TermEndpoints
         var existing = await terms.GetAsync(id, cancellationToken);
         if (existing is null || existing.Taxonomy != definition.Name)
         {
-            return Problems.NotFound(translator, translator["术语 {0} 不存在", id]);
+            return Problems.NotFound("Term.TermDoesNotExist", id);
         }
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed(translator);
+            return Problems.PreconditionFailed();
         }
 
         var result = await terms.SaveAsync(Apply(existing.ToDraft(), body) with { Version = body.Version ?? existing.Version }, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         Etags.Write(http, result.Term!.Version);
         return Results.Ok(Mappers.ToResponse(result.Term, router));
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext http, string taxonomy, long id, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, string taxonomy, long id, ITaxonomyRegistry taxonomies, ITermStore terms, ICapabilityChecker checker, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (taxonomies.Find(taxonomy) is not { } definition)
         {
-            return Problems.NotFound(translator, translator["分类法 {0} 没有注册", taxonomy]);
+            return Problems.NotFound("Term.TaxonomyIsNotRegistered", taxonomy);
         }
 
         if (await Manage(http, definition.Name, checker, cancellationToken) is { } denied)
@@ -144,7 +144,7 @@ public static class TermEndpoints
         var existing = await terms.GetAsync(id, cancellationToken);
         if (existing is null || existing.Taxonomy != definition.Name)
         {
-            return Problems.NotFound(translator, translator["术语 {0} 不存在", id]);
+            return Problems.NotFound("Term.TermDoesNotExist", id);
         }
 
         await terms.DeleteAsync(id, cancellationToken);

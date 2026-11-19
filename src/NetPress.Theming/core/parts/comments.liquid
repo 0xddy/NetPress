@@ -1,40 +1,36 @@
 <section class="comments" id="comments">
-  <h2>{{ content.comment_count }} {{ '条评论' | t }}</h2>
+  <h2>{{ content.comment_count }} {{ "Comments.Comments" | t }}</h2>
   {% if comments.size > 0 %}
   <ol class="comment-list">
     {% for comment in comments %}{% render 'parts/comment', comment: comment %}{% endfor %}
   </ol>
   {% if comment_pagination and comment_pagination.total_pages > 1 %}
   <nav class="comment-pagination">
-    {% if comment_pagination.prev_url %}<a class="prev" href="{{ comment_pagination.prev_url }}">{{ '上一页' | t }}</a>{% endif %}
-    {% if comment_pagination.next_url %}<a class="next" href="{{ comment_pagination.next_url }}">{{ '下一页' | t }}</a>{% endif %}
+    {% if comment_pagination.prev_url %}<a class="prev" href="{{ comment_pagination.prev_url }}">{{ "Querypagination.PreviousPage" | t }}</a>{% endif %}
+    {% if comment_pagination.next_url %}<a class="next" href="{{ comment_pagination.next_url }}">{{ "Querypagination.NextPage" | t }}</a>{% endif %}
   </nav>
   {% endif %}
   {% endif %}
   {% if comment_form.enabled %}
     {% if comment_form.open %}
       {% if comment_form.require_login and user.is_authenticated == false %}
-      <p class="must-log-in"><a href="{{ comment_form.login_url }}">{{ '必须登录才能发表评论。' | t }}</a></p>
+      <p class="must-log-in"><a href="{{ comment_form.login_url }}">{{ "Comments.YouMustBeLoggedInToPostAComment" | t }}</a></p>
       {% else %}
-      <div id="respond" class="comment-respond">
-        {% if comment_form.moderation %}<p class="comment-awaiting-moderation" role="status">{{ '你的评论正在等待审核。' | t }}</p>{% endif %}
-        {% if comment_form.reply_to %}<p class="comment-reply-title">{{ '回复给' | t }} {{ comment_form.reply_to }} · <a class="cancel-reply" href="{{ comment_form.cancel_url }}">{{ '取消回复' | t }}</a></p>{% endif %}
+      <div id="respond" class="comment-respond" data-np-reply-form="{{ comment_form.content_id }}">
+        {% render 'parts/comment-reply-title', classic: true %}
+        {% render 'parts/comment-form-notes' %}
         {% form 'comment' %}
           <input type="hidden" name="contentId" value="{{ content.id }}">
-          <input type="hidden" name="returnUrl" value="{{ request.path }}">
+          <input type="hidden" name="returnUrl" value="{{ comment_form.return_url }}">
           {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
-          {% unless user.is_authenticated %}
-          <p><label>{{ '名字' | t }}<br><input name="authorName" maxlength="100"{% if comment_form.require_name_email %} required{% endif %}></label></p>
-          <p><label>{{ '邮箱' | t }}<br><input name="authorEmail" type="email"{% if comment_form.require_name_email %} required{% endif %}></label></p>
-          <p><label>{{ '站点' | t }}<br><input name="authorUrl" type="url" maxlength="200" autocomplete="url"></label></p>
-          {% endunless %}
-          <p><label>{{ '评论' | t }}<br><textarea name="body" required rows="4"></textarea></label></p>
-          <p><button type="submit">{{ '发表评论' | t }}</button></p>
+          {% render 'parts/comment-form-body' %}
+          {% render 'parts/comment-form-fields' %}
+          <p><button type="submit">{{ "Comments.PostComment" | t }}</button></p>
         {% endform %}
       </div>
       {% endif %}
     {% else %}
-      {% if comments.size > 0 %}<p class="no-comments">{{ '评论已关闭。' | t }}</p>{% endif %}
+      {% if comments.size > 0 %}<p class="no-comments">{{ "Comments.CommentsAreClosed" | t }}</p>{% endif %}
     {% endif %}
   {% endif %}
 </section>

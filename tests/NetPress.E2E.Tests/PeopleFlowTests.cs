@@ -27,20 +27,19 @@ public sealed partial class PeopleFlowTests(HostFixture host) : E2EFlow(host)
         page.SetDefaultTimeout(Timeout);
         // 换页时放行离开确认（个人资料表单改了没存）、吊销令牌的 confirm
         page.Dialog += static (_, dialog) => _ = dialog.AcceptAsync();
-        _ = await PublishPostAsync(page, title, "这篇文章用来接评论。");
-        // 固定链接取编辑页自己的「查看」（新窗口打开的那个）：前一条用例刚换过运行时，页头「查看加载器」通知也是 a.np-btn，会被助手先取到
-        var permalink = await page.Locator("a.np-btn[target=_blank]:has-text('查看')").First.GetAttributeAsync("href");
-        Assert.False(string.IsNullOrEmpty(permalink), "发布后没有拿到固定链接。");
+        // 固定链接由助手从 REST 取（新外壳的页头没有「查看」链接了）
+        var permalink = await PublishPostAsync(page, title, "这篇文章用来接评论。");
 
         await using (var guest = await VisitAsync())
         {
-            await guest.Page.GotoAsync(permalink!);
-            await guest.Page.FillAsync("#comments input[name=authorName]", "E2E 访客");
+            await guest.Page.GotoAsync(permalink);
+            var commentForm = guest.Page.Locator(".np-post-comments-form");
+            await commentForm.Locator("input[name=authorName]").FillAsync("E2E 访客");
             // 「讨论」设置缺省开着「先前须有评论通过」：同一邮箱第二次就直接通过，所以每次用新邮箱
-            await guest.Page.FillAsync("#comments input[name=authorEmail]", "guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
-            await guest.Page.FillAsync("#comments textarea[name=body]", comment);
-            await guest.Page.ClickAsync("#comments button[type=submit]");
-            await Assertions.Expect(guest.Page.Locator("#comments")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+            await commentForm.Locator("input[name=authorEmail]").FillAsync("guest-" + Guid.NewGuid().ToString("N")[..6] + "@example.com");
+            await commentForm.Locator("textarea[name=body]").FillAsync(comment);
+            await commentForm.GetByRole(AriaRole.Button, new() { Name = "发表评论", Exact = true }).ClickAsync();
+            await Assertions.Expect(commentForm).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         }
 
         await page.GotoAsync("/admin/comments");

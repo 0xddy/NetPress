@@ -1,0 +1,20 @@
+{% layout 'base' %}
+<section class="account account-authorize">
+  <h1>{{ "Accountauthorize.AuthorizeApplication" | t }}</h1>
+  <p><strong>{{ page.application_name }}</strong></p>
+  <p>{{ "Accountauthorize.CurrentUser" | t }} {{ page.user_name }}</p>
+  <form method="post" action="{{ page.action }}" class="account-form">
+    {{ csrf_field }}
+    {% for parameter in page.parameters %}
+    <input type="hidden" name="{{ parameter.name }}" value="{{ parameter.value }}">
+    {% endfor %}
+    {% if page.scopes.size > 0 %}
+    <p>{{ "Accountauthorize.RequestedPermissions" | t }}</p>
+    <ul>{% for scope in page.scopes %}<li>{{ scope }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p>
+      <button type="submit" name="decision" value="allow">{{ "ContentList.Allow" | t }}</button>
+      <button type="submit" name="decision" value="deny">{{ "Common.Cancel" | t }}</button>
+    </p>
+  </form>
+</section>

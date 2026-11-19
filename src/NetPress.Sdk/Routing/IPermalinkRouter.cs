@@ -11,7 +11,7 @@ public interface IPermalinkRouter
 {
     /// <summary>把请求路径匹配成路由值。</summary>
     /// <param name="path">请求路径。</param>
-    /// <param name="query">查询串（搜索词 <c>q</c>）。</param>
+    /// <param name="query">查询串（搜索词 <c>q</c>，可用 <c>post_type</c> 限定一个公开内容类型）。</param>
     /// <returns>路由值；匹配不到为 <see cref="RouteKind.NotFound"/>。</returns>
     RouteValues Match(PathString path, IQueryCollection? query = null);
 

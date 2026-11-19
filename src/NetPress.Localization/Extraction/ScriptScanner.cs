@@ -65,7 +65,7 @@ internal static partial class ScriptScanner
         return new ScanResult(messages, stripped, spans);
     }
 
-    /// <summary>把 <c>//</c> 与 <c>/* */</c> 注释换成等长空白（字符串、模板串里的不算；正则字面量不处理）。</summary>
+    /// <summary>把注释和正则字面量换成等长空白；字符串与模板串里的注释符号保留。</summary>
     public static string StripComments(string text)
     {
         var buffer = text.ToCharArray();
@@ -86,6 +86,11 @@ internal static partial class ScriptScanner
                 var stop = close < 0 ? text.Length : close + 2;
                 Blanking.Blank(buffer, i, stop);
                 i = stop;
+            }
+            else if (c == '/' && TrySkipRegex(text, i, out var end))
+            {
+                Blanking.Blank(buffer, i, end);
+                i = end;
             }
             else if (c is '\'' or '"')
             {
@@ -126,7 +131,8 @@ internal static partial class ScriptScanner
             spans[n] = span;
         }
 
-        return true;
+        var end = Literals.SkipWhiteSpace(text, i);
+        return end < text.Length && text[end] is ')' or ',';
     }
 
     private static int SkipQuoted(string text, int index)
@@ -156,6 +162,47 @@ internal static partial class ScriptScanner
         }
 
         return text.Length;
+    }
+
+    /// <summary>表达式起始位置的斜杠是正则；运算数后的斜杠仍按除号处理。</summary>
+    private static bool TrySkipRegex(string text, int index, out int end)
+    {
+        end = index;
+        var previous = index - 1;
+        while (previous >= 0 && char.IsWhiteSpace(text[previous]))
+            previous--;
+        if (previous >= 0 && !"=(:,[!&|?;{>".Contains(text[previous], StringComparison.Ordinal))
+        {
+            var stop = previous + 1;
+            while (previous >= 0 && char.IsLetter(text[previous]))
+                previous--;
+            if (text[(previous + 1)..stop] is not ("return" or "throw" or "case" or "yield"))
+                return false;
+        }
+
+        var inClass = false;
+        for (var i = index + 1; i < text.Length && text[i] is not ('\n' or '\r'); i++)
+        {
+            if (text[i] == '\\')
+            { i++; continue; }
+            if (text[i] == '[')
+            {
+                inClass = true;
+            }
+            else if (text[i] == ']')
+            {
+                inClass = false;
+            }
+            else if (text[i] == '/' && !inClass)
+            {
+                end = i + 1;
+                while (end < text.Length && char.IsAsciiLetter(text[end]))
+                    end++;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int SkipTemplate(string text, int index)
@@ -195,6 +242,11 @@ internal static partial class ScriptScanner
         while (i < text.Length)
         {
             var c = text[i];
+            if (c == '/' && TrySkipRegex(text, i, out var end))
+            {
+                i = end;
+                continue;
+            }
             if (c is '\'' or '"')
             {
                 i = SkipQuoted(text, i);

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Data;
 using NetPress.Hooks;
 using NetPress.Kernel;
 using NetPress.Kernel.Plugins;
@@ -9,8 +11,8 @@ using NetPress.Testing;
 
 namespace NetPress.Contents.Tests;
 
-/// <summary>用 SQLite 临时库起一个带内容、路由、区块、占位渲染的站点。</summary>
-internal sealed class SiteFactory : IAsyncDisposable
+/// <summary>用独立测试库起一个带内容、路由、区块、占位渲染的站点，缺省为 SQLite 临时文件。</summary>
+internal sealed class SiteFactory(IDatabaseProvider? provider = null, string? connectionString = null) : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "netpress-tests", $"content-{Guid.NewGuid():N}.db");
     private readonly string _uploads = Path.Combine(Path.GetTempPath(), "netpress-tests", $"uploads-{Guid.NewGuid():N}");
@@ -26,8 +28,11 @@ internal sealed class SiteFactory : IAsyncDisposable
 
     public ShellFixture Fixture => _fixture;
 
-    /// <summary>仓库里的 themes/ 目录（测试进程的工作目录是 artifacts/bin/…）。</summary>
-    public static string ThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "themes"));
+    /// <summary>独立 Liquid 主题夹具目录；既有主题系统场景不依赖随产品部署的默认主题。</summary>
+    public static string ThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "tests", "Fixtures", "themes"));
+
+    /// <summary>仓库随产品部署的 themes/ 目录，供真实默认主题的集成场景显式使用。</summary>
+    public static string BundledThemesPath { get; } = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(SiteFactory).Assembly.Location)!, "..", "..", "..", "..", "themes"));
 
     public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure = null, string? theme = null, bool install = true, CancellationToken cancellationToken = default) =>
         await CreateAsync(plugins, configure, theme, null, install, cancellationToken);
@@ -37,13 +42,22 @@ internal sealed class SiteFactory : IAsyncDisposable
         await CreateAsync(plugins, configure, theme, themesPath, install: true, cancellationToken);
 
     /// <summary>起站点；<paramref name="install"/> 为假时不写站点行（装之前的样子，安装接口测试用）；<paramref name="hostServices"/> 往宿主容器再加服务（换 Shell 里的实现用）。</summary>
-    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, bool install, CancellationToken cancellationToken, Action<IServiceCollection>? hostServices = null)
+    public async Task<TestSite> CreateAsync(IReadOnlyList<TypePluginSource.Entry> plugins, Action<KernelBuilder>? configure, string? theme, string? themesPath, bool install, CancellationToken cancellationToken, Action<IServiceCollection>? hostServices = null, IConfiguration? configuration = null)
     {
-        // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器、日志收集与仓库里的主题目录
+        // 完整站点由 NetPress.Testing 组合（插件作者用的就是这一行），这里只加记录器、日志收集与独立 Liquid 主题夹具
         var recorder = Recorder;
         var logs = Logs;
         return await _fixture.CreateSiteAsync(
-            new TestSiteOptions { DatabasePath = _path, UploadsDirectory = _uploads, ThemesPath = themesPath ?? ThemesPath, Theme = theme ?? "aurora", Install = install },
+            new TestSiteOptions
+            {
+                DatabasePath = _path,
+                Database = provider is null ? null : (provider, connectionString ?? $"Data Source={_path}"),
+                UploadsDirectory = _uploads,
+                ThemesPath = themesPath ?? ThemesPath,
+                Theme = theme ?? "aurora",
+                Install = install,
+                Configuration = configuration,
+            },
             plugins,
             configure: kernel =>
             {

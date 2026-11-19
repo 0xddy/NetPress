@@ -26,6 +26,9 @@ public static class CommentStatus
     /// <param name="status">状态。</param>
     /// <returns>是则为 <see langword="true"/>。</returns>
     public static bool IsKnown(string? status) => status is not null && All.Contains(status, StringComparer.Ordinal);
+
+    /// <summary>后台仅能永久删除已在垃圾或回收站中的评论。</summary>
+    public static bool CanPermanentlyDelete(string? status) => status is Spam or Trashed;
 }
 
 /// <summary>对某条评论的轻量引用。</summary>
@@ -189,6 +192,21 @@ public enum CommentOrder
 /// <summary>评论查询。不可变。</summary>
 public sealed record CommentQuery
 {
+    /// <summary>所属内容的状态；在计数和分页之前过滤，空表示不限。</summary>
+    public IReadOnlyList<string> ContentStatuses { get; init; } = [];
+
+    /// <summary>所属内容的类型；在计数和分页之前过滤，空表示不限。</summary>
+    public IReadOnlyList<string> ContentTypes { get; init; } = [];
+
+    /// <summary>排除有访问密码的所属内容；在计数和分页之前过滤。</summary>
+    public bool ExcludeProtectedContents { get; init; }
+
+    /// <summary>公开集合中的附件留言只取独立附件和父内容已发布的附件。</summary>
+    public bool ExcludeRestrictedAttachmentParents { get; init; }
+
+    /// <summary>搜索仅匹配公开作者名、网址和正文，不按邮箱或 IP 匹配。</summary>
+    public bool PublicSearchOnly { get; init; }
+
     /// <summary>默认每页条数。</summary>
     public const int DefaultPageSize = 50;
 
@@ -401,4 +419,23 @@ public interface ICommentStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>执行后台删除动作。正常评论先移入回收站，垃圾及回收站评论永久删除。返回动作前的评论，缺失时返回空。</summary>
+    /// <remarks>自定义存储可重写此方法以原子地检查状态和执行删除；核心存储使用同一条记录的并发版本。</remarks>
+    async Task<Comment?> TrashOrDeleteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var before = await GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (before is null)
+        {
+            return null;
+        }
+
+        if (CommentStatus.CanPermanentlyDelete(before.Status))
+        {
+            return await DeleteAsync(id, cancellationToken).ConfigureAwait(false) ? before : null;
+        }
+
+        await SetStatusAsync(id, CommentStatus.Trashed, cancellationToken).ConfigureAwait(false);
+        return before;
+    }
 }

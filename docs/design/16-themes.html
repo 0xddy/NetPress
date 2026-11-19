@@ -15,7 +15,8 @@
 <p class="lead">主题保留 WordPress 最好用的三样：模板层级、子主题文件级覆盖、theme.json 设计令牌分层。换掉两样：PHP 模板换成沙箱化的 Liquid，<code>functions.php</code> 换成只能做呈现扩展的可选程序集。结果是：主题作者可以只会 HTML + Liquid，主题可以在后台在线改而不引入代码执行风险，换主题不会丢功能。</p>
 
 <h2>主题包</h2>
-<pre class="tree" data-title="themes/aurora/"><code>├─ theme.json            清单 + 设计令牌 + 菜单位置 / 区域 / 自定义模板声明
+<p>当前随部署的默认主题是 <code>twentytwentyfive</code>；用法见仓库 <code>themes/twentytwentyfive/README.md</code>，子主题示例位于 <code>samples/TwentyTwentyFiveChild/</code>。以下目录与清单使用假想的 <code>acme-demo</code> 演示主题契约，不是默认主题的文件清单。</p>
+<pre class="tree" data-title="themes/acme-demo/"><code>├─ theme.json            清单 + 设计令牌 + 菜单位置 / 区域 / 自定义模板声明
 ├─ templates/            页面模板，文件名遵循模板层级
 │  ├─ index.liquid
 │  ├─ front-page.liquid
@@ -33,7 +34,7 @@
 ├─ styles/               风格变体：dark.json、warm.json
 ├─ assets/               css / js / fonts / images；screenshot.png（或 .jpg / .jpeg / .webp）是后台卡片的截图，只认这里
 ├─ locales/              翻译
-└─ Aurora.Theme.dll      可选：主题程序集</code></pre>
+└─ Demo.Theme.dll        可选：主题程序集</code></pre>
 <p>没有程序集的主题是纯文件，切换不需要重建 Shell；带程序集的主题和插件一样加载，切换需要重建 Shell。</p>
 <h3>安装、更新与删除（41 第 5 周）</h3>
 <ul>
@@ -45,15 +46,15 @@
   <li><strong>更新</strong>：只查从源装的（<code>install.json</code> 里有包 ID 与来源；上传的与从地址装的没有源，更新时报 <code>no-source</code>）；检查与插件同一个定时任务（<code>Plugins:UpdateCheckInterval</code>），后台与 REST 也能手动查；没有自动更新。</li>
   <li><strong>删除</strong>：只能删安装根里的；当前主题与它的父主题、随部署的不能删。可选连同它的设置、模板覆盖与区域一起删（<code>IThemeDataEraser</code>）。</li>
   <li><strong>损坏的主题</strong>：<code>ThemeDirectory.Problems()</code> 列出读不出或不合法的 <code>theme.json</code>、ID 与目录不一致、指针指向的目录不在、父主题缺失或成环，后台照 WordPress 列在「损坏的主题」表里。</li>
-  <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），只删本地那些带 <code>.stored</code> 记号（进过共享存储）却已不在存储里的主题，手放进安装根的不动。</li>
+  <li><strong>多节点</strong>：包同时存进共享包存储；其他节点启动与描述轮询时同步（<code>IPackageSynchronizer</code>），共享库为每次安装分配唯一标识，升级沿用，整包卸载和该次安装的删除记录在同一事务提交。节点仅在本地 <code>.stored</code> 的安装标识与 SHA-256 匹配、共享库确认该代已卸载、当前无同名包且主题不在使用链上时移除副本。旧格式记号等到共享库仍有同一份包时升级。缺少卸载证据的库或不提供历史记录的自定义存储会保留本地副本。</li>
 </ul>
 
 <h2>theme.json</h2>
 <p>清单和设计令牌放在同一个文件里：</p>
 <pre data-title="theme.json"><code class="json">{
   "$schema": "https://netpress.dev/schemas/theme.v1.json",
-  "id": "aurora",
-  "name": "Aurora",
+  "id": "acme-demo",
+  "name": "Acme Demo",
   "version": "1.0.0",
   "parent": null,
   "requires": { "netpress": "&gt;=1.0.0 &lt;2.0.0", "plugins": { "acme.membership": "^1.0.0" } },
@@ -61,6 +62,7 @@
   "supports": [ "featured-image", "custom-logo", "dark-mode" ],
   "menus":   { "primary": "主导航", "footer": "页脚链接" },
   "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
+  "patternCategories": { "acme-campaigns": "活动样板" },
   "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },
   "templates": {
     "custom": [ { "name": "full-width", "title": "通栏", "for": [ "page", "event" ] } ]
@@ -98,8 +100,9 @@
 <ul>
   <li><strong>settings</strong> 定义可用的令牌（调色板、字体、字号、间距、布局宽度），也决定编辑器里给用户哪些选项。</li>
   <li><strong>styles</strong> 是默认样式，按全局、元素、区块三级，值可以直接引用令牌名。</li>
+  <li><strong>patternCategories</strong> 把样板分类标识映射到可翻译的显示名。子主题优先，同一分类用于后台目录和编辑器插入器。</li>
   <li><strong>options</strong>：主题自己的选项，后台自动生成表单，按主题 ID 存储；模板里通过 <code>theme.options.showAuthorBox</code> 读取。类型与设置页是同一套（见 <a href="19-admin-api.html">19</a>）：<code>boolean</code>、<code>text</code>、<code>number</code>、<code>select</code>、<code>color</code>、<code>media</code>、<code>menu</code>、<code>content</code>、<code>html</code>、<code>list</code>（可重复的一组子选项，如广告位列表）；<code>group</code> 把选项分到标签页。大主题上百个选项也只是声明，不写后台代码。</li>
-  <li><strong>templates.custom</strong>：内容可选的自定义模板（同 WordPress 的页面模板）。每项 <code>name</code>（也是文件名 <code>templates/{name}.liquid</code> 与内容上存的值，只含小写字母、数字、连字符、下划线）、<code>title</code>（后台下拉里的显示名，缺省用名字）、<code>for</code>（适用的内容类型，空表示所有公开类型）。子主题同名的遮住父主题的；声明了但文件不在（含用户覆盖层）的不算。SDK 的 <code>IContentTemplates.ForTypeAsync(type)</code> 给某个类型的清单（按显示名排序），后台编辑页、快速编辑、批量编辑的「模板」下拉从它取，一个都没有就不出这一项；保存时不在清单里的名字拒收（「无效的页面模板。」），内容原来的值例外。选了的模板在模板层级里排第一（见下）。Aurora 带一个给页面的 <code>page-no-title</code>「无标题页面」。（2026-10-26 实现）</li>
+  <li><strong>templates.custom</strong>：内容可选的自定义模板（同 WordPress 的页面模板）。每项 <code>name</code>（也是文件名 <code>templates/{name}.liquid</code> 与内容上存的值，只含小写字母、数字、连字符、下划线）、<code>title</code>（后台下拉里的显示名，缺省用名字）、<code>for</code>（适用的内容类型，空表示所有公开类型）。子主题同名的遮住父主题的；声明了但文件不在（含用户覆盖层）的不算。SDK 的 <code>IContentTemplates.ForTypeAsync(type)</code> 给某个类型的清单（按显示名排序），后台编辑页、快速编辑、批量编辑的「模板」下拉从它取，一个都没有就不出这一项；保存时不在清单里的名字拒收（「无效的页面模板。」），内容原来的值例外。选了的模板在模板层级里排第一（见下）。当前默认主题 Twenty Twenty-Five 提供给页面的 <code>page-no-title</code>「无标题页面」。（2026-10-26 实现）</li>
   <li><strong>requires.plugins</strong> / <strong>recommends.plugins</strong>：主题依赖或推荐的插件。启用主题时一并安装并启用 <code>requires</code> 里的插件（装不上就不能启用主题），<code>recommends</code> 只提示。主题与插件可以打成一个套件分发，见 <a href="15-plugins.html">15</a>。</li>
   <li>令牌编译成 CSS 自定义属性（<code>--np-color-primary</code>、<code>--np-font-size-xl</code>、<code>--np-layout-content</code>）和一份全局样式表，按内容哈希缓存。</li>
 </ul>
@@ -223,7 +226,7 @@
 
 <h2>资源排队</h2>
 <pre data-title="注册与排队"><code class="cs">// 插件里登记（带依赖与版本，相当于 wp_register_style / wp_register_script）；主题程序集用 theme.Assets 做同样的事
-shell.Assets.Style("acme-events", "wwwroot/events.css", dependsOn: ["aurora"]);   // → /_plugins/acme/1.2.0/events.css
+shell.Assets.Style("acme-events", "wwwroot/events.css", dependsOn: ["twentytwentyfive"]);   // 使用默认主题时，跟在主题样式之后输出
 shell.Assets.Script("acme-ui", "/acme/ui.js", attributes: new Dictionary&lt;string, string&gt; { ["defer"] = "" });   // 站内路径默认带 ?v=插件版本
 shell.Assets.Module("acme-map", "wwwroot/map.js", always: false);   // ES 模块：句柄就是 import map 里的裸说明符
 
@@ -240,6 +243,7 @@ shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
 });</code></pre>
 <ul>
   <li>来源三种写法：<code>wwwroot/x</code>（插件目录下的文件，由核心在 <code>/_plugins/{id}/{version}/</code> 出，长期缓存，只出 <code>wwwroot</code>）、<code>/x</code>（站内路径，默认 <code>?v=插件版本</code>）、<code>https://…</code>（原样）。主题链的 <code>assets/main.css</code> / <code>assets/main.js</code> 自动登记成句柄 <code>{主题 ID}</code> / <code>{主题 ID}-script</code>、每页排队，子主题依赖父主题。</li>
+  <li>图案插入正文后引用的素材可使用 <code>/_themes/{id}/current/images/文件名</code> 等稳定地址，路径相对于主题的 <code>assets/</code>，不要重复写 <code>assets</code>。该地址读取仍存在的有效主题版本，切换主题后也可用；卸载或移除素材后不保证可用。它不会把文件复制到媒体库，CSS 与脚本仍沿用版本化资源地址。</li>
   <li>依赖先输出；任一依赖没登记或成环，这条不输出（记警告，页面不 500）；排未登记的句柄也只记警告。<code>Dequeue</code> 能取消 <code>always</code> 的。</li>
   <li>输出位置：<code>{% head %}</code> 出样式（<code>id="{句柄}-css"</code>）、内联样式、import map（排队的与只作依赖的模块都在里面）、只作依赖的模块的 <code>modulepreload</code>、排队的模块的 <code>&lt;script type="module"&gt;</code>、<code>inHead</code> 的脚本、头部内联脚本；<code>{% footer %}</code> 出页脚脚本（<code>id="{句柄}-js"</code>）与页脚内联脚本，再接 <code>Render.Footer</code>。<code>{% head %}</code> 在视图之后执行，所以模板里 <code>{% asset 'acme-map' %}</code> 排的队来得及。</li>
   <li>CSP：每个请求一个随机数（<code>IAssetQueue.Nonce</code>，模板里 <code>{{ csp_nonce }}</code>），令牌样式、import map、内联片段都带 <code>nonce</code>；配置 <code>Themes:ContentSecurityPolicy</code>（<code>{nonce}</code> 占位）就在页面响应上发 CSP 头，默认不发——内容里的内联样式太多，策略由站点自己定。</li>
@@ -248,7 +252,7 @@ shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
 
 <h2>主题程序集</h2>
 <p>相当于 <code>functions.php</code>，但只给呈现相关的 API：</p>
-<pre data-title="AuroraTheme.cs"><code class="cs">public sealed class AuroraTheme : Theme
+<pre data-title="DemoTheme.cs"><code class="cs">public sealed class DemoTheme : Theme
 {
     public override void Configure(IThemeBuilder theme)
     {
@@ -256,19 +260,21 @@ shell.Hooks.On(AssetHooks.Enqueue, static (e, _) =&gt;
         theme.Liquid.Tag("share_buttons", ShareButtons.Render);    // 自定义标签
         theme.Blocks.AddStyle("core/button", "outline", "描边");    // 区块样式
         theme.Patterns.AddDirectory("patterns");
-        theme.Assets.Style("aurora", "assets/main.css", always: true);   // 主题样式，每页排队
+        theme.Assets.Style("acme-demo", "assets/main.css", always: true);   // 主题样式，每页排队
         theme.Hooks.Filter(RenderHooks.BodyClass, AddSeasonClass); // 只能挂呈现类钩子
     }
 }</code></pre>
 <p><code>IThemeBuilder</code> 没有内容类型、分类法、API、数据库、任务这些入口，主题<strong>做不到</strong>注册内容类型——从结构上杜绝了 WordPress 里“换主题丢内容类型”的问题。需要功能就写插件，主题可以在清单里声明推荐插件。</p>
-<p><strong>怎么接上</strong>（阶段 4 第 4 周）：<code>theme.json</code> 的 <code>assembly</code> 指向主题目录里的程序集（如 <code>Aurora.Theme.dll</code>），进自己的可卸载加载上下文（共享程序集回落到宿主），入口是其中唯一的 <code>Theme</code> 非抽象子类；没有 <code>assembly</code> 就是纯文件主题。内置主题与测试可以用 <code>Themes:AssemblyTypes</code>（主题 ID → 类型）直接给类型。Shell 构建的第 7 步（全部插件 <code>Configure</code> 之后、冻结之前）执行主题链的 <code>Configure</code>，登记记在主题 ID 名下。<code>theme.Liquid</code> 与插件的 <code>shell.Liquid</code> 是同一个 <code>ILiquidRegistry</code>：过滤器与标签用普通 CLR 值的契约（<code>LiquidFilter</code> / <code>LiquidTag</code>、<code>LiquidArguments</code>、<code>LiquidContext</code>），运行时负责和 Fluid 值互转，标签参数写法同 <code>{% query %}</code>（位置参数与 <code>name: value</code>），核心与 Liquid 标准名字不能占用。<code>theme.Blocks</code> 是 <code>IBlockStyleRegistry</code>（区块系统的）；<code>theme.Patterns.AddDirectory</code> 加的目录先于 <code>patterns/</code> 查找；<code>theme.Assets</code> 的来源写 <code>assets/x</code>，可以重新登记自动登记的 <code>{id}</code> / <code>{id}-script</code>；<code>theme.Hooks</code> 只放行 <code>render.*</code> / <code>assets.*</code>，挂别的在构建期就报错。</p>
+<p><strong>怎么接上</strong>（阶段 4 第 4 周）：<code>theme.json</code> 的 <code>assembly</code> 指向主题目录里的程序集（如 <code>Demo.Theme.dll</code>），进自己的可卸载加载上下文（共享程序集回落到宿主），入口是其中唯一的 <code>Theme</code> 非抽象子类；没有 <code>assembly</code> 就是纯文件主题。内置主题与测试可以用 <code>Themes:AssemblyTypes</code>（主题 ID → 类型）直接给类型。Shell 构建的第 7 步（全部插件 <code>Configure</code> 之后、冻结之前）执行主题链的 <code>Configure</code>，登记记在主题 ID 名下。<code>theme.Liquid</code> 与插件的 <code>shell.Liquid</code> 是同一个 <code>ILiquidRegistry</code>：过滤器与标签用普通 CLR 值的契约（<code>LiquidFilter</code> / <code>LiquidTag</code>、<code>LiquidArguments</code>、<code>LiquidContext</code>），运行时负责和 Fluid 值互转，标签参数写法同 <code>{% query %}</code>（位置参数与 <code>name: value</code>），核心与 Liquid 标准名字不能占用。<code>theme.Blocks</code> 是 <code>IBlockStyleRegistry</code>（区块系统的）；<code>theme.Patterns.AddDirectory</code> 加的目录先于 <code>patterns/</code> 查找；<code>theme.Assets</code> 的来源写 <code>assets/x</code>，可以重新登记自动登记的 <code>{id}</code> / <code>{id}-script</code>；<code>theme.Hooks</code> 只放行 <code>render.*</code> / <code>assets.*</code>，挂别的在构建期就报错。</p>
 <p>WordPress 里的“大主题”（用户中心、会员、付费内容、圈子、支付、广告位全在一个主题里）在 NetPress 里的形态是<strong>插件套件 + 主题</strong>：功能部分是若干插件（内容类型、自建表、API、任务，后台页与权限自动生成，默认模板放在插件包的 <code>templates/</code>，前端交互用插件自带的 JS 调插件 API），主题提供外观并覆盖这些模板；<code>theme.json</code> 用 <code>requires.plugins</code> 把它们绑在一起，作为套件安装（见 <a href="15-plugins.html">15</a>）。用户得到同样的产品，但换主题不丢功能和数据。代价是功能部分必须用 C# 写插件，模板里不能写逻辑。</p>
+
+<p>纯文件主题也可以在 <code>theme.json</code> 声明 <code>"blockStyles": { "core/post-terms": [{ "name": "pill", "label": "药丸形状" }] }</code>，不需要程序集。CSS 另放在主题样式文件或 <code>styles.css</code> 自定义 CSS 字段中，作用于 <code>.np-post-terms.is-style-pill</code>；登记仅提供可选入口，不自动生成视觉样式。声明按父先子后载入，同一区块的同名样式由子主题覆盖，归属和标签本地化使用声明它的主题 ID。当前默认主题 Twenty Twenty-Five 的文章术语样式名为 <code>post-terms-1</code>；切换主题不会把主题声明的样式当作核心固有样式。</p>
 
 <h2>子主题</h2>
 <ul>
-  <li><code>theme.json</code> 里写 <code>"parent": "aurora"</code>；子主题只放要覆盖的文件。</li>
+  <li>继承当前默认主题时，在 <code>theme.json</code> 里写 <code>"parent": "twentytwentyfive"</code>；子主题只放要覆盖的文件。</li>
   <li><code>theme.json</code> 深度合并（子覆盖父），数组按 slug 合并。</li>
-  <li>两者都有程序集时，先父后子执行 <code>Configure</code>；子主题可以按 ID 移除父主题注册的钩子和样式（钩子完整 ID 是 <code>{父主题 ID}.{id}</code>，<code>theme.Hooks.Remove("aurora.season")</code>；区块样式 <code>theme.Blocks.RemoveStyle(block, name)</code>）。</li>
+  <li>两者都有程序集时，先父后子执行 <code>Configure</code>；子主题可以按 ID 移除父主题注册的钩子和样式（钩子完整 ID 是 <code>{父主题 ID}.{id}</code>，如示例主题的 <code>theme.Hooks.Remove("acme-demo.season")</code>；区块样式 <code>theme.Blocks.RemoveStyle(block, name)</code>）。Twenty Twenty-Five 是纯文件主题，没有主题程序集。</li>
   <li>父主题升级不会覆盖子主题和用户覆盖。</li>
 </ul>
 

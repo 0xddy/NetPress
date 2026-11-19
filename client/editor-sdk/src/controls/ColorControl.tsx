@@ -3,8 +3,9 @@
  * 一组 role=radio：焦点只落在当前项，←→↑↓ 换焦点、空格 / 回车才选（走动不改值）。
  */
 import { useRef, useState } from "preact/hooks";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { ColorControlProps } from "./types";
+import { __ } from "../i18n.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { ColorControlProps } from "./types.js";
 
 /** 颜色控件。 */
 export function ColorControl(props: ColorControlProps) {
@@ -15,7 +16,7 @@ export function ColorControl(props: ColorControlProps) {
   if (props.palette.length === 0) {
     return (
       <FieldFrame id={props.id} label={props.label} help={props.help} htmlFor={false}>
-        <span class="np-help">主题没有调色板</span>
+        <span class="np-help">{__("ColorControl.TheThemeHasNoColorPalette")}</span>
       </FieldFrame>
     );
   }
@@ -76,8 +77,8 @@ export function ColorControl(props: ColorControlProps) {
           }
           role="radio"
           aria-checked={current === 0 ? "true" : "false"}
-          aria-label="无"
-          title="无"
+          aria-label={__("ColorControl.None")}
+          title={__("ColorControl.None")}
           tabIndex={active === 0 ? 0 : -1}
           onClick={() => pick(0)}
         ></span>

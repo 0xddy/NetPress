@@ -8,6 +8,30 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NetPress.Content.Tests" />
+    <EmbeddedResource Include="Core/image-lightbox.js" LogicalName="NetPress.Blocks.ImageLightbox.js" />
+    <EmbeddedResource Include="Core/navigation.js" LogicalName="NetPress.Blocks.Navigation.js" />
+    <EmbeddedResource Include="Core/query-navigation.js" LogicalName="NetPress.Blocks.QueryNavigation.js" />
+    <EmbeddedResource Include="../../client/shared/content-embed.js" LogicalName="NetPress.Blocks.Embed.js" />
+    <EmbeddedResource Include="../../client/shared/social-embed.js" LogicalName="NetPress.Blocks.SocialEmbed.js" />
+    <EmbeddedResource Include="Core/finite.js" LogicalName="NetPress.Blocks.Finite.js" />
+    <EmbeddedResource Include="Core/finite.css" LogicalName="NetPress.Blocks.Finite.css" />
+    <EmbeddedResource Include="Core/file.js" LogicalName="NetPress.Blocks.File.js" />
+    <EmbeddedResource Include="Core/file.css" LogicalName="NetPress.Blocks.File.css" />
+    <EmbeddedResource Include="Shortcodes/legacy-media.js" LogicalName="NetPress.Blocks.LegacyMedia.js" />
+    <EmbeddedResource Include="Shortcodes/legacy-media.css" LogicalName="NetPress.Blocks.LegacyMedia.css" />
+    <EmbeddedResource Include="../../client/npui/src/media/native-mediaelement/player.js" LogicalName="NetPress.Blocks.LegacyMediaPlayer.js" />
+    <EmbeddedResource Include="../../client/npui/src/media/native-mediaelement/player.css" LogicalName="NetPress.Blocks.LegacyMediaPlayer.css" />
+    <EmbeddedResource Include="../../client/npui/src/media/native-mediaelement/mejs-controls.svg" LogicalName="NetPress.Blocks.LegacyMediaControls.svg" />
+    <EmbeddedResource Include="Core/categories.js" LogicalName="NetPress.Blocks.Categories.js" />
+    <EmbeddedResource Include="Core/search.js" LogicalName="NetPress.Blocks.Search.js" />
+    <EmbeddedResource Include="Core/fit-text.js" LogicalName="NetPress.Blocks.FitText.js" />
+    <EmbeddedResource Include="Core/authoring-supports.json" LogicalName="NetPress.Blocks.AuthoringSupports.json" />
+    <EmbeddedResource Include="Core/playlist.js" LogicalName="NetPress.Blocks.Playlist.js" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.js" LogicalName="NetPress.Blocks.NativeWaveform.js" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/player.css" LogicalName="NetPress.Blocks.NativeWaveform.css" />
+    <EmbeddedResource Include="../../client/editor/src/media/native-waveform/THIRD-PARTY-NOTICES.txt" LogicalName="NetPress.Blocks.NativeWaveformNotices.txt" />
+    <EmbeddedResource Include="Icons/core-icons.json" LogicalName="NetPress.Blocks.CoreIcons.json" />
+    <EmbeddedResource Include="../../client/npui/icons/social-icons/social-icons.json" LogicalName="NetPress.Blocks.SocialIcons.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,6 +39,11 @@
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
     <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../client/editor/src/media/native-waveform/THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="THIRD-PARTY-NOTICES.native-waveform.txt" />
   </ItemGroup>
 
 </Project>

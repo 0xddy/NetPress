@@ -1,6 +1,6 @@
 namespace NetPress.Themes;
 
-/// <summary>内容可选的一个自定义模板：主题 <c>theme.json</c> 的 <c>templates.custom</c> 里声明、文件 <c>templates/{name}.liquid</c> 又在的。</summary>
+/// <summary>内容可选的一个自定义模板：主题清单声明，且 <c>templates/{name}.liquid</c> 或区块模板 <c>.json</c> 实际存在。</summary>
 /// <param name="Name">模板名：内容的 <c>Template</c> 存它，模板层级把它排在最前面。</param>
 /// <param name="Title">显示名（后台下拉里的文字）。</param>
 public sealed record ContentTemplate(string Name, string Title);

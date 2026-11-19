@@ -3,24 +3,33 @@
 @using System.Text.Json
 @using NetPress.Contents.Fields
 @inject IAdminFieldEditorRegistry Editors
+@inject IStringLocalizerFactory Localizers
 @if (Fields.Count > 0)
 {
+  <CascadingValue Name="AdminFieldLocalizer" Value="Metadata">
   <NpFields @attributes="AdditionalAttributes">
     @foreach (var field in Fields)
     {
       var editor = Editors.Find(field.Type);
       if (editor is null)
       {
-        <NpAlert Tone="NpTone.Warning">@T["字段「{0}」的类型 {1} 没有编辑器，保存时保留原值。", field.Label, field.Type]</NpAlert>
+        <NpAlert Tone="NpTone.Warning">@T["FieldPanel.TheFieldHasTheTypeWhichHasNoEditorSo", Metadata[field.Label].Value, field.Type].Value</NpAlert>
         continue;
       }
 
       <DynamicComponent Type="editor.Component" Parameters="Parameters(field)" />
     }
   </NpFields>
+  </CascadingValue>
 }
 
 @code {
+    /// <summary>父声明所属模块；主题字段未指定时保留现有翻译入口。</summary>
+    [Parameter]
+    public string? PluginId { get; set; }
+
+    private IStringLocalizer Metadata => PluginId is null ? T : Localizers.Create(PluginId, string.Empty);
+
     /// <summary>字段定义。</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<FieldDefinition> Fields { get; set; } = [];

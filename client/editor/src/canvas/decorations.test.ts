@@ -40,20 +40,31 @@ describe("占位提示", () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)));
     const button = view.dom.querySelector(".npe-button")!;
     expect(button.getAttribute("data-placeholder")).toBe("按钮文字");
-    expect(button.classList.contains("npe-empty")).toBe(true);
+    expect(button.parentElement!.classList.contains("npe-empty")).toBe(true);
+    expect(view.domAtPos(6).node).toBe(button);
   });
 
-  it("有字的块不提示；空段落只在光标处或唯一一块时提示", () => {
+  it("有字的块不提示；空段落不管光标在不在都提示（同 WordPress）", () => {
     const view = setup([
       { id: "h", type: "core/heading", attrs: { text: "有字", level: 2 } },
       { id: "p", type: "core/paragraph" },
+      {
+        id: "empty",
+        type: "core/paragraph",
+        attrs: { placeholder: "添加当查询返回无结果时所要显示的文本或区块。" },
+      },
     ]);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
     expect(view.dom.querySelector("h2")!.hasAttribute("data-placeholder")).toBe(false);
-    expect(view.dom.querySelector("p")!.hasAttribute("data-placeholder")).toBe(false);
+    expect(view.dom.querySelector("p")!.getAttribute("data-placeholder")).toBe(
+      "输入 / 来选择一个区块",
+    );
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5)));
     expect(view.dom.querySelector("p")!.getAttribute("data-placeholder")).toBe(
-      "输入文字，或按 / 插入区块",
+      "输入 / 来选择一个区块",
+    );
+    expect(view.dom.querySelectorAll("p")[1]!.getAttribute("data-placeholder")).toBe(
+      "添加当查询返回无结果时所要显示的文本或区块。",
     );
   });
 
@@ -71,7 +82,7 @@ describe("占位提示", () => {
     ]);
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
     const figure = view.dom.querySelector("figure")!;
-    expect(figure.getAttribute("data-placeholder")).toBe("写一句说明…");
+    expect(figure.getAttribute("data-placeholder")).toBe("添加说明文字");
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
     expect(view.dom.querySelector("figure")!.hasAttribute("data-placeholder")).toBe(false);
   });

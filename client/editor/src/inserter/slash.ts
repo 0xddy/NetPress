@@ -4,7 +4,7 @@
  */
 import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { insertBlockIn } from "../canvas/blocks";
+import { canInsert, insertionPoint, insertBlockIn } from "../canvas/blocks";
 import { nodeName } from "../schema/schema";
 import type { Codec } from "../serialize/json";
 import type { CatalogItem } from "./catalog";
@@ -25,8 +25,8 @@ export interface SlashState {
 
 export const slashKey = new PluginKey<SlashState>("npe-slash");
 
-/** 菜单最多列几项。 */
-export const SLASH_LIMIT = 8;
+/** 菜单最多列几项（同 WordPress 的 SHOWN_BLOCK_TYPES）。 */
+export const SLASH_LIMIT = 9;
 
 /** 插件参数。 */
 export interface SlashOptions {
@@ -87,7 +87,11 @@ export function slashItems(
 ): { items: readonly CatalogItem[]; total: number } {
   const slash = slashKey.getState(state);
   if (!slash?.active) return { items: [], total: 0 };
-  const all = options.search(slash.query);
+  const point = insertionPoint(state);
+  const all = options.search(slash.query).filter((item) => {
+    const type = state.schema.nodes[nodeName(item.definition.name)];
+    return type && canInsert(point, type);
+  });
   return { items: all.slice(0, SLASH_LIMIT), total: all.length };
 }
 
@@ -100,7 +104,7 @@ export function insertFromSlash(
   const slash = slashKey.getState(view.state);
   if (!slash?.active) return false;
   const tr = view.state.tr.delete(slash.from, slash.to);
-  if (!insertBlockIn(tr, options.codec, item.definition, undefined, item.variation?.attributes))
+  if (!insertBlockIn(tr, view.state, options.codec, item.definition, undefined, item.variation?.attributes))
     return false;
   view.dispatch(tr);
   options.onInsert?.(item.key);

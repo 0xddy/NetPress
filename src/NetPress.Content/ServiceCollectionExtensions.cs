@@ -4,6 +4,7 @@ using NetPress.Caching;
 using NetPress.Comments;
 using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Kernel.Shells;
 using NetPress.Menus;
 
@@ -22,16 +23,20 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<IShellRegistryContributor, ContentRegistryContributor>();
-        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(static (shell, context) =>
         {
+            ObjectCacheRegistration.Register(shell, context);
+            shell.AddObjectCacheGroup<TermAncestorPath, TermStore.AncestorsLoader>(TermStore.AncestorsCache);
             shell.AddSingleton<ISlugGenerator, DefaultSlugGenerator>();
             shell.AddSingleton<FieldValidator>();
-            shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>()));
+            shell.AddSingleton<IObjectCache>(static sp => new MemoryObjectCache(sp.GetRequiredService<TimeProvider>(),
+                sp.GetService<DatabaseCacheRevision>(), sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), null));
             shell.AddScoped<IContentStore, ContentStore>();
+            shell.AddScoped<IContentGroupCreator, ContentGroupCreator>();
             shell.AddScoped<IContentIndexer, ContentIndexer>();
             shell.AddScoped<ITermStore, TermStore>();
-            shell.AddSingleton<Microsoft.Extensions.Hosting.IHostedService, DefaultTermSeeder>();
             shell.AddScoped<ICommentStore, CommentStore>();
+            shell.AddScoped<IEditorNoteStore, EditorNoteStore>();
             shell.AddScoped<IMenuStore, MenuStore>();
         }));
         return services;

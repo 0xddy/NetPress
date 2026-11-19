@@ -2,24 +2,79 @@
  * 服务端预览（38 决定 7）：没有编辑模块的区块在画布里就是 POST /api/v1/blocks/render 的单块渲染结果；
  * 有编辑模块的也能用 `props.preview()` 把它嵌进自己的界面。
  * - 防抖 300 ms（第一次立刻渲染，之后改属性才等）；
- * - 按「类型 + 属性 + 子区块」缓存，同样的请求只发一次；
+ * - 按「类型 + 属性 + 子区块 + 绑定」缓存已完成的结果，文章上下文变动时清空；
  * - 属性又变了就取消上一次（AbortController）。
  */
 import type { ComponentChildren } from "preact";
 import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Block } from "./blocks";
-import { Icon } from "./ui/icon";
+import type { Block, BlockTree } from "./blocks.js";
+import { __, sprintf } from "./i18n.js";
+import { Icon } from "./ui/icon.js";
 
 /** 一次渲染的结果。 */
 export interface PreviewResult {
   readonly html: string;
+  /** 与预览 HTML 配套的动态布局样式。 */
+  readonly styles?: readonly string[];
   /** 这次渲染收集到的缓存失效标签。 */
   readonly cacheTags: readonly string[];
+  /** 服务端只返回显式且允许绑定的字段，用于多编辑区的局部只读显示。 */
+  readonly bindingValues?: readonly {
+    readonly blockId: string | null;
+    readonly contentId: number | null;
+    readonly termId: number | null;
+    readonly values: Readonly<Record<string, unknown>>;
+  }[];
+}
+
+/** 预览样式跟随当前视图挂载和移除，不写入正文或全局常驻缓存。 */
+export function PreviewStyles({ styles }: { readonly styles?: readonly string[] | undefined }) {
+  return styles?.length ? <style data-np-preview-styles>{styles.join("\n")}</style> : null;
 }
 
 /** 预览客户端：编辑器挂载时按宿主上下文建一个，节点视图与编辑模块共用。 */
 export interface PreviewClient {
-  render(block: Block, signal?: AbortSignal): Promise<PreviewResult>;
+  render(block: Block, signal?: AbortSignal, safeHtml?: boolean, templatePart?: PreviewTemplatePart): Promise<PreviewResult>;
+  /** 外壳更新文章草稿后，清除旧预览并通知正在显示的区块。 */
+  setContext?(context: PreviewContext): void;
+  getContext?(): PreviewContext;
+  /** 媒体等服务端派生数据改变后，清空结果并刷新当前预览。 */
+  invalidate?(): void;
+  subscribe?(listener: () => void): () => void;
+}
+
+/** 部件的画布快照；revision 区分同一引用在草稿、发布和重新加载后的输出。 */
+export interface PreviewTemplatePart {
+  readonly slug: string;
+  readonly revision: number;
+  readonly body?: BlockTree | undefined;
+}
+
+/** 服务端预览的文章上下文；draft 只参与渲染，不保存。 */
+export interface PreviewContext {
+  /** 模板或部件中的无文章预览，仅用来选择占位内容。 */
+  readonly templateSlug?: string | undefined;
+  readonly contentId?: number | null | undefined;
+  readonly contentType?: string | null | undefined;
+  /** 已保存文章的版本；改变时刷新关联等服务端派生预览，不作为服务端读取条件。 */
+  readonly contentVersion?: number | undefined;
+  readonly draft?:
+    | {
+        readonly title: string;
+        readonly excerpt: string | null;
+        readonly fields: Readonly<Record<string, unknown>>;
+        readonly body?: BlockTree | undefined;
+        readonly publishedAt?: string | null | undefined;
+        /** 当前作者；省略或 null 与保存接口一致，沿用原作者（新文章为本人）。 */
+        readonly authorId?: number | null | undefined;
+        /** 未保存的父级；省略沿用存储值，null 清除。 */
+        readonly parentId?: number | null | undefined;
+        /** 未保存的特色图；省略沿用存储值，null 清除。 */
+        readonly featuredMediaId?: number | null | undefined;
+        /** 当前分类关联；省略沿用存储值，空对象清除。 */
+        readonly terms?: Readonly<Record<string, readonly number[]>> | undefined;
+      }
+    | undefined;
 }
 
 export interface PreviewClientOptions {
@@ -32,12 +87,15 @@ export interface PreviewClientOptions {
   readonly fetcher?: typeof fetch | undefined;
 }
 
-/** 缓存键：类型 + 属性 + 子区块（id 不算，同样的块在哪都一样）。 */
+/** 缓存键：普通块复用相同输出，绑定块保留 ID，以便解析值准确对应原区块。 */
 export function previewKey(block: Block): string {
   return JSON.stringify({
+    ...(block.bindings && Object.keys(block.bindings).length ? { id: block.id ?? null } : {}),
     type: block.type,
     attrs: block.attrs ?? null,
     children: block.children ?? null,
+    bindings: block.bindings ?? null,
+    ignoredHookedBlocks: block.ignoredHookedBlocks ?? null,
   });
 }
 
@@ -49,12 +107,40 @@ export const nullPreviewClient: PreviewClient = {
 /** 建预览客户端。 */
 export function createPreviewClient(options: PreviewClientOptions): PreviewClient {
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cache = new Map<string, Promise<PreviewResult>>();
+  const cache = new Map<string, { readonly revision: number | undefined; readonly result: PreviewResult }>();
+  let context: PreviewContext = {
+    contentId: options.contentId ?? null,
+    contentType: options.contentType ?? null,
+  };
+  let contextKey = JSON.stringify(context);
+  let generation = 0;
+  const listeners = new Set<() => void>();
+  const invalidate = () => {
+    generation++;
+    cache.clear();
+    for (const listener of listeners) listener();
+  };
   return {
-    render(block, signal) {
-      const key = previewKey(block);
+    getContext: () => context,
+    invalidate,
+    setContext(next) {
+      const key = JSON.stringify(next);
+      if (key === contextKey) return;
+      context = next;
+      contextKey = key;
+      invalidate();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    render(block, signal, safeHtml, templatePart) {
+      const key = (safeHtml ? "safe:" : "") + previewKey(block) + (templatePart ? `:${templatePart.slug}` : "");
       const cached = cache.get(key);
-      if (cached) return cached;
+      const revision = templatePart?.revision;
+      if (cached && cached.revision === revision) return Promise.resolve(cached.result);
+      const requestedContext = contextKey;
+      const requestedGeneration = generation;
       const pending = (async (): Promise<PreviewResult> => {
         const response = await fetcher(`${options.apiBase}/blocks/render`, {
           method: "POST",
@@ -66,22 +152,33 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
           },
           body: JSON.stringify({
             block,
+            safeHtml,
             context: {
-              contentId: options.contentId ?? null,
-              contentType: options.contentType ?? null,
+              contentId: context.contentId, contentType: context.contentType, templateSlug: context.templateSlug, draft: context.draft,
+              ...(templatePart?.body && { templatePartDraft: { slug: templatePart.slug, body: templatePart.body } }),
             },
           }),
           ...(signal ? { signal } : {}),
         });
-        if (!response.ok) throw new Error(`预览出错（HTTP ${response.status}）`);
-        const body = (await response.json()) as { html?: string; cacheTags?: string[] };
-        return { html: body.html ?? "", cacheTags: body.cacheTags ?? [] };
+        if (!response.ok)
+          throw new Error(sprintf(__("Preview.PreviewFailedHTTP"), response.status));
+        const body = (await response.json()) as {
+          html?: string;
+          cacheTags?: string[];
+          styles?: string[];
+          bindingValues?: PreviewResult["bindingValues"];
+        };
+        const result = {
+          html: body.html ?? "",
+          cacheTags: body.cacheTags ?? [],
+          ...(body.styles?.length ? { styles: body.styles } : {}),
+          ...(body.bindingValues?.length ? { bindingValues: body.bindingValues } : {}),
+        };
+        if (requestedContext === contextKey && requestedGeneration === generation && !signal?.aborted)
+          cache.set(key, { revision, result });
+        return result;
       })();
-      cache.set(key, pending);
-      // 失败（含取消）不留在缓存里，下次再发
-      pending.catch(() => {
-        if (cache.get(key) === pending) cache.delete(key);
-      });
+      // 只缓存完成的结果：两个相同区块各自拥有取消令牌，卸载一个不会取消另一个。
       return pending;
     },
   };
@@ -91,6 +188,8 @@ export function createPreviewClient(options: PreviewClientOptions): PreviewClien
 export interface ServerPreviewState {
   /** 还没拿到过结果时为 null（第一次加载中）；之后改属性期间保留上一次的 HTML。 */
   readonly html: string | null;
+  /** 当前显示的 HTML 对应的动态样式。 */
+  readonly styles?: readonly string[];
   readonly loading: boolean;
   readonly error: string | null;
   /** 再试一次（出错后）。 */
@@ -105,14 +204,18 @@ export function useServerPreview(
   client: PreviewClient,
   block: Block,
   debounceMs: number = PREVIEW_DEBOUNCE,
+  templatePart?: PreviewTemplatePart,
 ): ServerPreviewState {
   const key = previewKey(block);
   const [state, setState] = useState<{
     html: string | null;
+    styles?: readonly string[];
     loading: boolean;
     error: string | null;
   }>({ html: null, loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
+  const [contextVersion, setContextVersion] = useState(0);
+  useLayoutEffect(() => client.subscribe?.(() => setContextVersion((n) => n + 1)), [client]);
   const first = useRef(true);
   const latest = useRef(block);
   latest.current = block;
@@ -124,17 +227,25 @@ export function useServerPreview(
     const run = () => {
       timer = null;
       setState((s) => ({ ...s, loading: true, error: null }));
-      client.render(latest.current, controller.signal).then(
+      const response = templatePart
+        ? client.render(latest.current, controller.signal, undefined, templatePart)
+        : client.render(latest.current, controller.signal);
+      response.then(
         (result) => {
           if (controller.signal.aborted) return;
-          setState({ html: result.html, loading: false, error: null });
+          setState({
+            html: result.html,
+            ...(result.styles?.length ? { styles: result.styles } : {}),
+            loading: false,
+            error: null,
+          });
         },
         (error: unknown) => {
           if (controller.signal.aborted) return;
           setState((s) => ({
             ...s,
             loading: false,
-            error: error instanceof Error ? error.message : "预览出错",
+            error: error instanceof Error ? error.message : __("Preview.PreviewFailed"),
           }));
         },
       );
@@ -150,10 +261,10 @@ export function useServerPreview(
       if (timer !== null) clearTimeout(timer);
       controller.abort();
     };
-  }, [client, key, attempt, debounceMs]);
+  }, [client, key, attempt, contextVersion, debounceMs, templatePart]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
-  return { html: state.html, loading: state.loading, error: state.error, refresh };
+  return { ...state, refresh };
 }
 
 export interface ServerPreviewProps {
@@ -167,7 +278,7 @@ export interface ServerPreviewProps {
 /** 预览框：加载中 / 出错 / 空 / 正常四态。HTML 是服务端清洗并渲染过的。 */
 export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
   const { state } = props;
-  const title = props.title ?? "这块";
+  const title = props.title ?? __("Preview.ThisBlock");
   if (state.error !== null) {
     return (
       <div class="npe-preview npe-preview--error" role="alert">
@@ -181,7 +292,7 @@ export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
           onMouseDown={(event) => event.preventDefault()}
           onClick={state.refresh}
         >
-          重试
+          {__("Preview.Retry")}
         </button>
       </div>
     );
@@ -189,22 +300,26 @@ export function ServerPreview(props: ServerPreviewProps): ComponentChildren {
   if (state.html === null) {
     return (
       <div class="npe-preview npe-preview--loading" role="status">
-        正在渲染预览…
+        {__("Preview.RenderingPreview")}
       </div>
     );
   }
   if (state.html.trim() === "") {
     return (
       <div class="npe-preview npe-preview--empty">
-        {props.emptyText ?? `${title}还没有内容：在右侧检查器里设置。`}
+        {props.emptyText ??
+          sprintf(__("Preview.HasNoContentYetConfigureItInTheSettingsSidebar"), title)}
       </div>
     );
   }
   return (
-    <div
-      class={state.loading ? "npe-preview is-stale" : "npe-preview"}
-      // 服务端已按白名单清洗并渲染；画布里只展示，不可交互（样式里 pointer-events: none）
-      dangerouslySetInnerHTML={{ __html: state.html }}
-    />
+    <>
+      <PreviewStyles styles={state.styles} />
+      <div
+        class={state.loading ? "npe-preview is-stale" : "npe-preview"}
+        // 服务端已按白名单清洗并渲染；画布里只展示，不可交互（样式里 pointer-events: none）
+        dangerouslySetInnerHTML={{ __html: state.html }}
+      />
+    </>
   );
 }

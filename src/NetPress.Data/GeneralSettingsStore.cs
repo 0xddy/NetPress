@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using NetPress.Settings;
+using NetPress.Sites;
 
 namespace NetPress.Data;
 
@@ -9,22 +10,36 @@ namespace NetPress.Data;
 public sealed class GeneralSettingsStore : IGeneralSettings
 {
     private readonly ISettingStore _settings;
+    private readonly ISiteInfo? _site;
 
     /// <summary>创建。</summary>
     /// <param name="settings">设置存储。</param>
-    public GeneralSettingsStore(ISettingStore settings)
+    public GeneralSettingsStore(ISettingStore settings) : this(settings, null)
+    {
+    }
+
+    /// <summary>创建支持站点语言的设置读取器。</summary>
+    /// <param name="settings">设置存储。</param>
+    /// <param name="site">站点语言来源。</param>
+    public GeneralSettingsStore(ISettingStore settings, ISiteInfo? site)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        _site = site;
     }
 
     /// <inheritdoc />
     public async Task<GeneralSettings> GetAsync(CancellationToken cancellationToken = default)
     {
+        var defaults = new GeneralSettings();
+        if (string.Equals(_site?.Current.Locale, "en-US", StringComparison.OrdinalIgnoreCase))
+        {
+            defaults = defaults with { DateFormat = "MMMM d, yyyy" };
+        }
         var element = await _settings.GetAsync(GeneralSettings.Key, cancellationToken);
         if (element is not { ValueKind: JsonValueKind.Object } value)
         {
-            return new GeneralSettings();
+            return defaults;
         }
 
         GeneralSettingsJson? json;
@@ -39,10 +54,9 @@ public sealed class GeneralSettingsStore : IGeneralSettings
 
         if (json is null)
         {
-            return new GeneralSettings();
+            return defaults;
         }
 
-        var defaults = new GeneralSettings();
         return new GeneralSettings
         {
             AdminEmail = string.IsNullOrWhiteSpace(json.AdminEmail) ? null : json.AdminEmail.Trim(),

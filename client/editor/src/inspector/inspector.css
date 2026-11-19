@@ -47,6 +47,14 @@
   padding: var(--npa-sp-3) var(--npa-sp-4);
 }
 
+.npe-insp__post-author-recreate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--npa-sp-4);
+  padding: var(--npa-sp-4);
+}
+
 /* 卡里的折叠组：平的（np-box 本身带边框与阴影） */
 .npe-insp__box {
   border: 0;

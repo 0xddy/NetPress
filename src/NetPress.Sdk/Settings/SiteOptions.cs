@@ -47,17 +47,26 @@ public sealed record DiscussionSettings
     /// <summary>用户必须注册并登录才可以发表评论。</summary>
     public bool RequireLogin { get; init; }
 
+    /// <summary>显示评论者浏览器记住资料的选择框；只有成功提交且明确选择才保存。</summary>
+    public bool ShowCommentCookiesOptIn { get; init; } = true;
+
     /// <summary>自动关闭发布 N 天后的内容的评论；0 为不自动关闭。</summary>
     public int AutoCloseDays { get; init; }
 
     /// <summary>嵌套评论的最深层数（1 为不嵌套；WordPress 缺省 5）。</summary>
     public int ThreadDepth { get; init; } = 5;
 
+    /// <summary>启用嵌套；关闭时保留层数设置，评论平铺并按每条分页。</summary>
+    public bool Threaded { get; init; } = true;
+
     /// <summary>分页显示评论。</summary>
     public bool Paginate { get; init; }
 
     /// <summary>每页顶级评论数。</summary>
     public int CommentsPerPage { get; init; } = 50;
+
+    /// <summary>未指定评论页时显示最后一页（WordPress 缺省 newest）；关闭时显示第一页。</summary>
+    public bool DefaultLastPage { get; init; } = true;
 
     /// <summary>新的评论排在前面（缺省旧的在前）。</summary>
     public bool NewestFirst { get; init; }
@@ -79,6 +88,12 @@ public sealed record DiscussionSettings
 
     /// <summary>显示头像。</summary>
     public bool ShowAvatars { get; init; } = true;
+
+    /// <summary>允许显示的最高 Gravatar 分级。</summary>
+    public string AvatarRating { get; init; } = "G";
+
+    /// <summary>没有自定义头像时的 Gravatar 样式。</summary>
+    public string AvatarDefault { get; init; } = "mystery";
 
     /// <summary>有人发表评论时发邮件给作者（第 1 周的通知）。</summary>
     public bool NotifyAuthor { get; init; } = true;
@@ -116,6 +131,9 @@ public sealed record MediaSettings
 
     /// <summary>上传的文件按年月放进目录（<c>2026/10/</c>）。</summary>
     public bool OrganizeByDate { get; init; } = true;
+
+    /// <summary>允许公开附件页面。关闭时已存在的附件地址跳转到媒体文件。</summary>
+    public bool AttachmentPagesEnabled { get; init; } = true;
 
     /// <summary>插图的缺省对齐（WordPress 的 <c>image_default_align</c>）：<c>none</c> / <c>left</c> / <c>center</c> / <c>right</c>。媒体窗口没记过用户的选择时用它。</summary>
     public string ImageDefaultAlign { get; init; } = "none";

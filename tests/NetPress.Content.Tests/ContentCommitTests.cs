@@ -70,16 +70,17 @@ public sealed class ContentCommitTests
         Assert.Empty(factory.Recorder.Events);
         await AssertStateAsync(updated, 0, 1, firstJob, secondJob);
 
+        probe.Fail = false;
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
-        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        await db.SaveBatchAsync(async token =>
         {
-            await AssertInjectedFailureAsync(() => contents.DeleteAsync(updated.Id, ct));
-            await transaction.RollbackAsync(ct);
-        }
+            Assert.True(await contents.DeleteAsync(updated.Id, token));
+            Assert.Empty(factory.Recorder.Events);
+            return (false, true);
+        }, ct);
         Assert.Empty(factory.Recorder.Events);
         await AssertStateAsync(updated, 0, 1, firstJob, secondJob);
 
-        probe.Fail = false;
         Assert.True(await contents.DeleteAsync(updated.Id, ct));
         Assert.Equal([$"deleted:{updated.Id}"], factory.Recorder.Events);
         await AssertStateAsync(null, 0, 0, firstJob, secondJob, $"delete:{updated.Id}");

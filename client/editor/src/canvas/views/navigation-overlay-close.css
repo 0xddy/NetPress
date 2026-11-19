@@ -1,0 +1,34 @@
+.npe-navigation-overlay-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-navigation-overlay-close > svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.npe-navigation-overlay-close > .np-navigation__custom-close-text {
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.npe-navigation-overlay-close > .np-navigation__custom-close-text[hidden] {
+  display: none;
+}
+
+.npe-navigation-overlay-close > .np-navigation__custom-close-text[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  pointer-events: none;
+}

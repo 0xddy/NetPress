@@ -2,6 +2,7 @@
  * 检查器的「文档」标签：整篇的统计与大纲。点大纲一行就选中画布里那个标题。
  * 发布状态在页面右栏，这里不做。
  */
+import { currentLocale, __, sprintf } from "@netpress/editor-sdk";
 import { useMemo } from "preact/hooks";
 import type { EditorState } from "prosemirror-state";
 import { blockTarget, selectBlockAt } from "../../canvas/blocks";
@@ -26,7 +27,7 @@ function currentIndex(items: readonly OutlineItem[], state: EditorState): number
 }
 
 function count(value: number): string {
-  return value.toLocaleString("zh-CN");
+  return value.toLocaleString(currentLocale());
 }
 
 /** 文档面板。 */
@@ -51,36 +52,40 @@ export function DocumentPanel(props: DocumentPanelProps) {
     <div class="npe-doc np-stack np-stack--sm">
       <details class="np-box npe-doc-group" open>
         <summary>
-          统计
+          {__("DocumentPanel.Statistics")}
           <span class="np-spacer" />
         </summary>
         <div class="np-box__body">
           <dl class="np-dl">
-            <dt>字数</dt>
+            <dt>{__("DocumentPanel.Words")}</dt>
             <dd class="np-num">{count(stats.words)}</dd>
-            <dt>区块数</dt>
+            <dt>{__("DocumentPanel.Blocks")}</dt>
             <dd class="np-num">{count(stats.blocks)}</dd>
-            <dt>字符数</dt>
+            <dt>{__("DocumentPanel.Characters")}</dt>
             <dd class="np-num">{count(stats.characters)}</dd>
-            <dt>阅读时间</dt>
-            <dd>{stats.readingMinutes === 0 ? "—" : `约 ${stats.readingMinutes} 分钟`}</dd>
+            <dt>{__("DocumentPanel.ReadingTime")}</dt>
+            <dd>
+              {stats.readingMinutes === 0
+                ? "—"
+                : sprintf(__("DocumentPanel.AboutMin"), stats.readingMinutes)}
+            </dd>
           </dl>
         </div>
       </details>
 
       <details class="np-box npe-doc-group" open>
         <summary>
-          大纲
+          {__("ListViewPanel.Outline")}
           <span class="np-spacer" />
           {items.length > 0 && <span class="np-muted np-text-sm">{count(items.length)}</span>}
         </summary>
         <div class="np-box__body">
           {items.length === 0 ? (
             <div class="np-empty np-empty--compact">
-              <p class="np-empty__text">还没有标题</p>
+              <p class="np-empty__text">{__("DocumentPanel.NoHeadingsYet")}</p>
             </div>
           ) : (
-            <ul class="npe-doc-outline" aria-label="大纲">
+            <ul class="npe-doc-outline" aria-label={__("ListViewPanel.Outline")}>
               {items.map((item, index) => (
                 <li
                   class="npe-doc-outline__item"
@@ -99,7 +104,7 @@ export function DocumentPanel(props: DocumentPanelProps) {
                       class={`npe-doc-outline__text${item.text === "" ? " np-muted" : ""}`}
                       title={item.text}
                     >
-                      {item.text === "" ? "（空标题）" : item.text}
+                      {item.text === "" ? __("DocumentPanel.EmptyHeading") : item.text}
                     </span>
                   </button>
                 </li>

@@ -1,0 +1,69 @@
+/* 追加器直接占一个布局子项，空群组始终具有可点击的 40px 高度。 */
+.npe-group-appender {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: var(--npa-wp-r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.npe-group-appender svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.npe-group-appender:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+.npe-group-appender[hidden] {
+  display: none;
+}
+.npe-group-chooser {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  padding: 20px;
+  border: 1px solid var(--npa-wp-border-control);
+  color: var(--npa-wp-text);
+  background: var(--npa-wp-surface);
+  font:
+    13px/1.4 Arial,
+    sans-serif;
+}
+.npe-group-chooser p {
+  margin: 0 0 16px;
+}
+.npe-group-chooser [role="group"] {
+  display: flex;
+  gap: 8px;
+}
+.npe-group-chooser button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--npa-wp-text);
+  cursor: pointer;
+}
+.npe-group-chooser button:hover {
+  color: var(--npa-wp-accent);
+}
+.npe-group-chooser svg {
+  width: 48px;
+  height: 48px;
+  fill: currentColor;
+}

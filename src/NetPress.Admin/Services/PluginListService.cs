@@ -1,23 +1,20 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 using NetPress.UI;
 
 namespace NetPress.Admin.Services;
 
-/// <summary>插件列表的一行：一个目录条目（已安装的包装了几个版本就几行，只有描述里指定的那个版本算启用）。</summary>
+/// <summary>插件列表的一行：同一插件 ID 展示已启用的版本，停用时展示目录推荐的版本。</summary>
 public sealed record PluginListRow
 {
     /// <summary>目录条目。</summary>
     public required PluginDescriptor Plugin { get; init; }
 
-    /// <summary>已启用（这一版本在站点描述里）。</summary>
+    /// <summary>已启用（该插件在当前站点运行时中）。</summary>
     public bool Enabled { get; init; }
-
-    /// <summary>同一插件另有版本已启用，这一行是没启用的版本。</summary>
-    public bool OtherVersion { get; init; }
 
     /// <summary>来源标签。</summary>
     public required string OriginLabel { get; init; }
@@ -56,7 +53,7 @@ public sealed record PluginListRow
     public bool IsInstalled => Plugin.Origin == PluginOrigin.Installed;
 
     /// <summary>被熔断暂停。</summary>
-    public bool Suspended => State?.IsSuspended == true;
+    public bool Suspended => !Enabled && State?.IsSuspended == true;
 }
 
 /// <summary>状态标签页。</summary>
@@ -95,25 +92,26 @@ public sealed record PluginListModel
     /// <summary>要停用但被依赖挡住的插件（<c>?disable=</c>）：ID 与依赖它的插件。</summary>
     public (string Id, string Name, IReadOnlyList<string> Dependents)? DisableBlocked { get; init; }
 
-    /// <summary>要卸载的插件（<c>?uninstall=</c>）：ID、名字、已安装的版本、是否仍启用。</summary>
-    public (string Id, string Name, IReadOnlyList<string> Versions, bool Enabled)? Uninstall { get; init; }
+    /// <summary>要卸载的插件（<c>?uninstall=</c>）：ID 和名字。</summary>
+    public (string Id, string Name)? Uninstall { get; init; }
 
     /// <summary>有筛选在生效。</summary>
     public bool IsFiltered => Query.Search is not null || Query.Text("filter") is not null;
 }
 
-/// <summary>组装插件列表页（35 P19）：目录条目 + 站点描述（启用的版本）+ 激活状态（熔断、自动更新）+ 更新与观察期；按标签页与搜索筛选。请求作用域。</summary>
+/// <summary>组装插件列表页（35 P19）：按 ID 汇总目录、已启用版本、激活状态与更新信息，再按标签页与搜索筛选。请求作用域。</summary>
 public sealed class PluginListService(
     IPluginCatalog catalog,
     IPluginStateStore states,
     IPluginUpdater updater,
-    IPluginInstaller installer,
     IAdminSettingsRegistry settingsPages,
+    IAdminPageRegistry modulePages,
+    AdminContext admin,
     IOptions<PluginOptions> options,
     ShellBuildContext context,
     ShellChanges changes,
     AdminClock clock,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>标签页的键。</summary>
     public static class Filters
@@ -153,51 +151,64 @@ public sealed class PluginListService(
         var all = await states.LoadAsync(cancellationToken);
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
         var observations = updater.Observations.Where(o => o.Until > clock.Now).ToDictionary(static o => o.Id, StringComparer.Ordinal);
-        var settingsByPlugin = settingsPages.All.GroupBy(static p => p.PluginId, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First().Key, StringComparer.Ordinal);
+        var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
+        var settingsByPlugin = settingsPages.All.Where(page => capabilities.Contains(page.Capability))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => AdminPaths.SettingsPage(group.First().Key), StringComparer.Ordinal);
+        foreach (var group in modulePages.All.Where(page => page.IsPluginSettings && AdminContext.Satisfies(capabilities, page.Capabilities))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal))
+        {
+            settingsByPlugin[group.Key] = group.First().Url;
+        }
 
         var rows = new List<PluginListRow>();
-        foreach (var plugin in catalog.Plugins.OrderBy(static p => p.Id, StringComparer.Ordinal).ThenByDescending(static p => p.Version))
+        foreach (var id in catalog.Plugins.Select(static p => p.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
-            var state = all.GetValueOrDefault(plugin.Id);
-            var enabled = enabledVersions.TryGetValue(plugin.Id, out var enabledVersion) && (plugin.Origin != PluginOrigin.Installed || enabledVersion == plugin.Version);
-            var otherVersion = !enabled && plugin.Origin == PluginOrigin.Installed && enabledVersions.ContainsKey(plugin.Id);
-            var observation = enabled ? observations.GetValueOrDefault(plugin.Id) : null;
+            var candidates = catalog.Find(id);
+            if (candidates.Count == 0)
+            {
+                continue;
+            }
+
+            var enabled = enabledVersions.TryGetValue(id, out var enabledVersion);
+            var plugin = (enabled ? candidates.FirstOrDefault(p => p.Version == enabledVersion) : null) ?? candidates[0];
+            var state = all.GetValueOrDefault(id);
+            var observation = enabled ? observations.GetValueOrDefault(id) : null;
             var suspended = state?.IsSuspended == true && !enabled;
-            var status = Status(enabled, otherVersion, suspended, state, observation);
+            var previous = observation?.From ?? state?.PreviousVersion;
             rows.Add(new PluginListRow
             {
                 Plugin = plugin,
                 Enabled = enabled,
-                OtherVersion = otherVersion,
-                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["内置"], PluginOrigin.Development => translator["开发目录"], _ => translator["已安装"] },
-                Status = status,
+                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value, PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value, _ => translator["Plugins.InstalledStatus"].Value },
+                Status = Status(enabled, suspended, state, observation),
                 State = state,
-                UpdateAvailable = enabled && updates.TryGetValue(plugin.Id, out var update) ? update.Latest.ToNormalizedString() : null,
+                UpdateAvailable = enabled && updates.TryGetValue(id, out var update) ? update.Latest.ToNormalizedString() : null,
                 Observation = observation,
-                Dependents = enabled ? changes.DependentsOf(plugin.Id) : [],
-                RollbackTarget = enabled && state?.PreviousVersion is { } previous ? previous.ToNormalizedString() : null,
-                SettingsUrl = enabled && settingsByPlugin.TryGetValue(plugin.Id, out var key) ? AdminPaths.SettingsPage(key) : null,
+                Dependents = enabled ? changes.DependentsOf(id) : [],
+                RollbackTarget = enabled && previous is not null && previous != plugin.Version && candidates.Any(p => p.Version == previous) ? previous.ToNormalizedString() : null,
+                SettingsUrl = enabled ? settingsByPlugin.GetValueOrDefault(id) : null,
             });
         }
 
         var filter = query.Text("filter");
         var tabs = new List<PluginListTab>
         {
-            Tab(null, translator["全部"], rows.Count, query, filter, alert: false),
-            Tab(Filters.Enabled, translator["已启用"], rows.Count(static r => r.Enabled), query, filter, alert: false),
-            Tab(Filters.Disabled, translator["已停用"], rows.Count(static r => !r.Enabled && !r.OtherVersion), query, filter, alert: false),
-            Tab(Filters.BuiltIn, translator["内置"], rows.Count(static r => r.IsBuiltIn), query, filter, alert: false),
-            Tab(Filters.Installed, translator["已安装"], rows.Count(static r => r.IsInstalled), query, filter, alert: false),
-            Tab(Filters.Development, translator["开发目录"], rows.Count(static r => r.IsDevelopment), query, filter, alert: false),
-            Tab(Filters.Updates, translator["有更新"], rows.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
-            Tab(Filters.Suspended, translator["被暂停"], rows.Count(static r => r.Suspended), query, filter, alert: true),
+            Tab(null, translator["PatternsPanel.All"].Value, rows.Count, query, filter, alert: false),
+            Tab(Filters.Enabled, translator["PluginDetailPage.Active"].Value, rows.Count(static r => r.Enabled), query, filter, alert: false),
+            Tab(Filters.Disabled, translator["PluginList.Inactive"].Value, rows.Count(static r => !r.Enabled), query, filter, alert: false),
+            Tab(Filters.BuiltIn, translator["PluginList.BuiltIn"].Value, rows.Count(static r => r.IsBuiltIn), query, filter, alert: false),
+            Tab(Filters.Installed, translator["Plugins.InstalledStatus"].Value, rows.Count(static r => r.IsInstalled), query, filter, alert: false),
+            Tab(Filters.Development, translator["PluginDetailPage.DevelopmentDirectory"].Value, rows.Count(static r => r.IsDevelopment), query, filter, alert: false),
+            Tab(Filters.Updates, translator["PluginList.UpdateAvailable"].Value, rows.Count(static r => r.UpdateAvailable is not null), query, filter, alert: false),
+            Tab(Filters.Suspended, translator["PluginList.Paused"].Value, rows.Count(static r => r.Suspended), query, filter, alert: true),
         };
 
         IEnumerable<PluginListRow> shown = rows;
         shown = filter switch
         {
             Filters.Enabled => shown.Where(static r => r.Enabled),
-            Filters.Disabled => shown.Where(static r => !r.Enabled && !r.OtherVersion),
+            Filters.Disabled => shown.Where(static r => !r.Enabled),
             Filters.BuiltIn => shown.Where(static r => r.IsBuiltIn),
             Filters.Installed => shown.Where(static r => r.IsInstalled),
             Filters.Development => shown.Where(static r => r.IsDevelopment),
@@ -218,11 +229,11 @@ public sealed class PluginListService(
             disableBlocked = (blockedId, blockedRow.Plugin.Manifest.Name, blockedRow.Dependents);
         }
 
-        (string, string, IReadOnlyList<string>, bool)? uninstall = null;
-        if (query.Text("uninstall") is { } uninstallId && rows.FirstOrDefault(r => r.Plugin.Id == uninstallId) is { } target)
+        var immutable = !options.Value.AllowRuntimeInstall;
+        (string, string)? uninstall = null;
+        if (!immutable && query.Text("uninstall") is { } uninstallId && rows.FirstOrDefault(r => r.Plugin.Id == uninstallId && r.IsInstalled && !r.Enabled) is { } target)
         {
-            var versions = installer.Installed().Where(p => p.Id == uninstallId).Select(static p => p.Version.ToString()).Distinct(StringComparer.Ordinal).ToList();
-            uninstall = (uninstallId, target.Plugin.Manifest.Name, versions, rows.Any(r => r.Plugin.Id == uninstallId && r.Enabled));
+            uninstall = (uninstallId, target.Plugin.Manifest.Name);
         }
 
         return new PluginListModel
@@ -232,32 +243,32 @@ public sealed class PluginListService(
             Rows = [.. shown],
             Problems = catalog.Problems,
             CheckedAt = updater.Available.Count > 0 ? updater.Available.Max(static u => u.CheckedAt) : null,
-            Immutable = !options.Value.AllowRuntimeInstall,
+            Immutable = immutable,
             DescriptorVersion = descriptor.Version,
             DisableBlocked = disableBlocked,
             Uninstall = uninstall,
         };
     }
 
-    private (string Label, NpTone Tone, string? Title) Status(bool enabled, bool otherVersion, bool suspended, PluginState? state, PluginUpdateObservation? observation)
+    private (string Label, NpTone Tone, string? Title) Status(bool enabled, bool suspended, PluginState? state, PluginUpdateObservation? observation)
     {
         if (suspended)
         {
             var reason = state?.SuspendedReason;
-            return (translator["已暂停"], NpTone.Danger, reason is { Length: > 0 } ? $"{reason} · {clock.Brief(state!.SuspendedAt ?? clock.Now)}" : null);
+            return (translator["PluginDetailPage.Paused"].Value, NpTone.Danger, reason is { Length: > 0 } ? $"{reason} · {clock.Brief(state!.SuspendedAt ?? clock.Now)}" : null);
         }
 
         if (observation is not null)
         {
-            return (translator["观察期中"], NpTone.Info, translator["至 {0}，出错会自动回滚", clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture)]);
+            return (translator["DiagnosticsPage.InObservationPeriod"].Value, NpTone.Info, translator["PluginList.ToRollsBackAutomaticallyOnError", clock.Local(observation.Until).ToString("HH:mm", CultureInfo.InvariantCulture)].Value);
         }
 
         if (enabled)
         {
-            return (translator["已启用"], NpTone.Success, null);
+            return (translator["PluginDetailPage.Active"].Value, NpTone.Success, null);
         }
 
-        return otherVersion ? (translator["未启用"], NpTone.Neutral, null) : (translator["已停用"], NpTone.Neutral, null);
+        return (translator["PluginList.Inactive"].Value, NpTone.Neutral, null);
     }
 
     private static PluginListTab Tab(string? key, string label, int count, ListQuery query, string? current, bool alert) =>

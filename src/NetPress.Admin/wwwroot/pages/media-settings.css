@@ -8,14 +8,40 @@
 .pg-media__filters .np-select { width: auto; height: var(--npa-h-sm); min-height: var(--npa-h-sm); margin-right: 10px; padding-left: 8px; font-size: var(--npa-fs-lg); }
 .pg-media__filters .np-btn { margin-right: 8px; }
 .pg-media__views { display: flex; margin: 0 12px 0 2px; }
-.pg-media__view { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: var(--npa-text-disabled); }
+.pg-media__view { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: var(--npa-border); }
 .pg-media__view > svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
-:where(.np-app) a.pg-media__view { color: var(--npa-text-disabled); }
-:where(.np-app) a.pg-media__view:hover, :where(.np-app) a.pg-media__view.is-current { color: var(--npa-text-heading); }
+.pg-media__view:hover { color: var(--npa-text-heading); }
+.pg-media__view.is-current { color: var(--npa-text); }
 .pg-media__search { gap: 8px; }
 .pg-media__search .np-input { width: 280px; max-width: 100%; height: var(--npa-h-sm); min-height: var(--npa-h-sm); padding: 0 8px; font-size: var(--npa-fs-lg); }
 .pg-media__search-label { font-size: var(--npa-fs-md); }
-.pg-media__grid { margin: 0; }
+.pg-media__grid { --pg-media-focus-w: 2px; margin: 0; }
+@media (min-resolution: 192dpi) {
+  .pg-media__grid { --pg-media-focus-w: 1.5px; }
+}
+/* 媒体库网格：边线盖在缩略图上，标题条在边线之上；鼠标和键盘焦点均盖过选中框。 */
+.pg-media__grid .np-media-tile__thumb { transition: opacity var(--npa-dur-1); }
+.pg-media__grid .np-media-tile__thumb::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--npa-black-a10); pointer-events: none; }
+.pg-media__grid .np-media-tile__name { z-index: var(--npa-z-raise); line-height: 18.2px; }
+.pg-media__grid .np-media-tile:is([aria-checked="true"], :has(> :where(input:checked))) {
+  outline: 0;
+  box-shadow: inset 0 0 0 5px var(--npa-surface), inset 0 0 0 7px var(--npa-border);
+}
+.pg-media__grid .np-media-tile[aria-current="true"] {
+  outline: 0;
+  box-shadow: inset 0 0 0 3px var(--npa-surface), inset 0 0 0 7px var(--npa-accent-active);
+}
+.pg-media__grid .np-media-tile:focus-within {
+  border-radius: 0;
+  outline: 2px solid transparent;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 var(--pg-media-focus-w) var(--npa-accent);
+}
+/* 选中角标沿用原站图集，悬停切换到取消选择图案。 */
+.pg-media__grid .np-media-tile:is([aria-checked="true"], :has(> :where(input:checked))) .np-media-tile__check { display: block; }
+.pg-media__grid .np-media-tile__check > svg { display: none; }
+.pg-media__grid .np-media-tile__check::before { content: ""; display: block; width: 15px; height: 15px; margin: 5px; background: url("uploader-icons-2x.png") no-repeat -21px 0 / 134px 15px; }
+.pg-media__grid .np-media-tile__check:hover::before { background-position: -60px 0; }
 .pg-media__grid[hidden], .pg-media__none[hidden], .pg-media__pager[hidden] { display: none; }
 .pg-media__none { margin: 0; padding: 2em 0 0 2em; }
 .pg-media__pager { margin-top: 10px; }
@@ -92,6 +118,10 @@ html.np-modal-open { overflow: hidden; }
 .pg-media__body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
 .pg-media__stage { min-height: 0; overflow: auto; padding: 16px; text-align: center; }
 .pg-media__preview { display: block; max-width: 100%; max-height: calc(100vh - 60px - 51px - 32px); margin: 0 auto; }
+/* 原生回退和增强后的音视频共用舞台宽度，窄屏时不被浏览器默认宽度撑开。 */
+.pg-media__player { width: 100%; min-width: 0; }
+.pg-media__player audio, .pg-media__player video { display: block; width: 100%; max-width: 100%; }
+.pg-media__player video { max-height: calc(100vh - 60px - 51px - 32px); }
 .pg-media__doc { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 0; color: var(--npa-text-3); font-size: var(--npa-fs-md); }
 .pg-media__info { min-height: 0; overflow: auto; padding: 0 16px 16px; border-left: 1px solid var(--npa-tab-bg); background: var(--npa-surface-subtle); color: var(--npa-text-3); line-height: 1.5; }
 .pg-media__status { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-height: 30px; margin: 0; padding: 12px 0 0; color: var(--npa-text-3); }
@@ -107,6 +137,9 @@ html.np-modal-open { overflow: hidden; }
 .pg-media__setting .pg-media__alt { height: 50px; }
 .pg-media__setting:has(.pg-media__alt) { margin-bottom: 5px; }
 .pg-media__setting input[readonly] { background: var(--npa-surface-muted); }
+.pg-media__artwork { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 8px; }
+.pg-media__artwork .np-btn { max-width: 100%; white-space: normal; text-align: start; }
+.pg-media__artwork-preview { display: block; max-width: 100%; max-height: 120px; object-fit: contain; }
 .pg-media__desc, .pg-media__copy { margin: 0 0 10px 35%; font-size: var(--npa-fs-sm); }
 .pg-media__copy { display: flex; flex-wrap: wrap; gap: 8px; }
 .pg-media__actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
@@ -155,13 +188,13 @@ html.np-modal-open { overflow: hidden; }
 .pg-menus__inline .np-input { width: 100%; }
 /* 自定义链接的网址不对（WordPress #customlinkdiv.form-invalid + #custom-url-error） */
 .pg-menus__url-error { margin: -4px 0 10px 78px; color: var(--npa-danger-fg); }
-.pg-menus__section-body.is-invalid #np-menu-url { border-color: var(--npa-red-450); box-shadow: var(--npa-shadow-invalid); }
+.pg-menus__section-body.is-invalid #np-menu-url { border-color: var(--npa-border-input-invalid); box-shadow: var(--npa-shadow-invalid); }
 
 /* 菜单结构（.menu-edit）：带框，头部灰底 60 高放「菜单名称」，底部灰底放「保存菜单 / 删除菜单」 */
 .pg-menus__edit { background: var(--npa-surface); border: 1px solid var(--npa-border); box-shadow: var(--npa-shadow-1); }
 .pg-menus__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 10px; background: var(--npa-surface-subtle); border-bottom: 1px solid var(--npa-tab-bg); }
 .pg-menus__head .np-input { width: 270px; max-width: 100%; }
-.pg-menus__head.is-invalid .np-input { border-color: var(--npa-red-450); box-shadow: var(--npa-shadow-invalid); }
+.pg-menus__head.is-invalid .np-input { border-color: var(--npa-border-input-invalid); box-shadow: var(--npa-shadow-invalid); }
 .pg-menus__body { padding: 0 10px 20px; }
 .pg-menus__hint { margin: 0; padding: 13px 0; }
 .pg-menus__hint[hidden] { display: none; }
@@ -304,19 +337,139 @@ html.np-modal-open { overflow: hidden; }
 /* ── 常规选项（options-general.php）与声明式设置页（options-*.php）：标题下直接是 .form-table，没有卡片 ── */
 .pg-site__time { margin: 8px 0 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-site__now { padding: 3px 5px 2px; background: var(--npa-code-bg); font-family: var(--npa-font-mono); font-size: var(--npa-fs-md); }
-/* 日期 / 时间格式的「自定义」一行：输入框 +「预览」按钮 + 预览文字 */
-.pg-site__format { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
-.pg-site__format .np-input { width: 15em; }
-.pg-site__preview { color: var(--npa-text-body); font-size: var(--npa-fs-md); }
+/* 常规选项的格式单选：示例占 10em，代码和自定义输入框共用第二列。 */
+.pg-site__formats { --format-column: 164px; max-width: 100%; }
+.pg-site__formats .pg-site__choice { display: grid; grid-template-columns: 16px calc(var(--format-column) - 32px) auto; align-items: center; justify-content: start; gap: 8px; min-height: 32px; margin: 0; }
+.pg-site__choice > input { margin: 0; }
+.pg-site__choice code { padding: 2px 5px; background: var(--npa-code-bg); font: 13px/16px var(--npa-font-mono); }
+.pg-site__custom { display: grid; grid-template-columns: var(--format-column) minmax(0, 1fr); align-items: start; }
+.pg-site__custom .pg-site__choice { grid-template-columns: 16px auto; }
+.pg-site__custom .np-input { width: 200px; max-width: 100%; }
+@media (max-width: 360px) {
+  .pg-site__custom { grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
+}
+.pg-site__preview, .pg-site__format-help { margin: 4px 0 0; font-size: var(--npa-fs-lg); line-height: 1.4; }
+.pg-site__format-help { margin-top: 14px; }
+.pg-site-icon { max-width: 100%; }
+.pg-site-icon .np-help { margin: 6px 0 0; }
+.pg-site-icon__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-site-icon__choose { min-width: min(186px, 100%); min-height: 48px; }
+.pg-site-icon__preview { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pg-site-icon__app { flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; }
+.pg-site-icon__app img, .pg-site-icon__favicon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pg-site-icon__browser { min-width: 0; width: 240px; padding: 16px 12px 0; border: 1px solid var(--npa-border); border-radius: 6px 6px 0 0; background: var(--npa-surface-subtle); }
+.pg-site-icon__browser-tab { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px 6px 0 0; background: var(--npa-surface); }
+.pg-site-icon__browser-tab > svg, .pg-site-icon__favicon { flex: none; width: 16px; height: 16px; }
+.pg-site-icon__browser-tab [data-np-site-icon-title] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-site-icon__crop-stage { position: relative; align-self: center; width: min(100%, calc(var(--np-site-icon-ratio, 1) * 38vh)); overflow: hidden; touch-action: none; cursor: move; }
+.pg-site-icon__crop-stage img { display: block; width: 100%; height: auto; aspect-ratio: var(--np-site-icon-ratio, 1); }
+.pg-site-icon__crop-frame { position: absolute; border: 2px solid white; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 55%); pointer-events: none; }
+.pg-site-icon dialog label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg-site-icon dialog input[type="range"] { flex: 1; min-width: 120px; }
+.pg-site-icon [hidden] { display: none; }
 /* ── 阅读 / 讨论 / 媒体 / 隐私（options-reading / discussion / media / privacy.php）：句子里嵌着小数字框与下拉的那些行 ── */
 .pg-options__note { margin: 1em 0; color: var(--npa-text-body); font-size: var(--npa-fs-md); line-height: 1.5; }
 .pg-options__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.pg-options__num { width: 5.5em; }
+:is(.pg-reading .np-settings__control > .pg-reading__number, .pg-discussion .pg-discussion__number, .pg-media-options__number) {
+  width: 65px;
+  max-width: 100%;
+  padding: 0 8px;
+}
+
+@media (max-width: 782px) {
+  :is(.pg-reading .np-settings__control > .pg-reading__number, .pg-discussion .pg-discussion__number, .pg-media-options__number) { width: 70px; }
+}
+:is(.np-main, .np-wrap):has(> :is(.pg-reading, .pg-media-options, .pg-site, .pg-writing)) { row-gap: 0; }
 /* 「一个静态页面」下面缩进的两个下拉（同 WordPress 的 #front-static-pages ul） */
-.pg-options__sub { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0 24px; }
+.pg-options__sub { display: flex; flex-direction: column; align-items: start; gap: 18px; margin: 17px 0 21px 18px; }
+.pg-reading .pg-options__line { gap: 1px; max-width: 100%; }
+.pg-reading .pg-options__line .np-field { max-width: 100%; }
+.pg-reading .pg-options__line .np-select { min-width: 148px; width: auto; max-width: 100%; }
+.pg-reading .np-settings__control > .pg-reading__number { margin-left: 1px; }
+.pg-reading .np-check { gap: 8px; }
+.pg-reading .np-fieldset:not([data-np-reading-home]) .np-check { margin-bottom: 3px; }
+.pg-reading .np-settings__control:has(> .pg-reading__help) { gap: 0; }
+.pg-reading__help { margin: 4px 0 0; color: var(--npa-text-3); font-size: var(--npa-fs-lg); line-height: 20px; }
+.np-fieldset > .pg-reading__help { margin-top: 6px; }
+.pg-reading .np-savebar { margin-top: 10px; }
 .pg-options__links { display: flex; gap: 12px; margin: 4px 0 0; font-size: var(--npa-fs-md); }
-.np-check__text .pg-options__num { margin: 0 4px; }
+
+/* 讨论页：数字设置独立成行，关键词说明在输入框上方。 */
+.pg-discussion__close { margin-block: 10px 6px; }
+.pg-discussion__pagination { gap: 6px; margin-top: 10px; }
+.pg-discussion .pg-discussion__number { flex: none; }
+.pg-discussion .np-check__text, .pg-discussion .pg-options__line, .pg-discussion__help { overflow-wrap: anywhere; }
+.pg-discussion__help { margin: 0; line-height: 1.4; }
+.pg-discussion__keywords .pg-discussion__help { margin-bottom: 6px; }
+.pg-discussion__keywords > .np-settings__control > .np-field { align-self: stretch; }
+.pg-discussion__keywords > .np-settings__control > .np-field > .np-textarea { width: 99%; }
+
+/* 只隐藏头像选项行，隐藏的单选框继续参与表单提交。 */
+.pg-discussion__avatars { margin: 21px 0 19px; }
+.pg-discussion__avatars > .np-settings__title { margin: 0; line-height: 18.2px; }
+.pg-discussion__avatars:has([name="showAvatars"]:not(:checked)) .pg-discussion__avatar-options { display: none; }
+.pg-discussion__avatars .np-fieldset { max-width: 100%; }
+.pg-discussion__avatars .np-choice-list { align-items: flex-start; }
+.pg-discussion__avatars .np-choice-list .np-check { gap: 8px; max-width: 100%; margin: 0; }
+.pg-discussion__avatars .pg-discussion__ratings { gap: 11.85px; }
+.pg-discussion__avatars .pg-discussion__defaults { gap: 15.9px; margin-top: 12px; }
+.pg-discussion__avatar-choice { align-items: center; }
+.pg-discussion__avatar-choice > img { flex: none; }
+
+@media (max-width: 782px) {
+  .pg-discussion .np-check > input { width: 25px; height: 25px; margin: 0; }
+  .pg-discussion__close { margin-top: 8px; }
+  .pg-discussion__pagination { align-self: stretch; }
+  .pg-discussion__pagination .pg-options__line:has(select) { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 14px; width: 100%; }
+  .pg-discussion__pagination .np-select { width: 100%; }
+  .pg-discussion__keywords > .np-settings__control > .np-field > .np-textarea { width: 100%; font-size: 16px; line-height: 1.4286; }
+  .pg-discussion__avatars { margin: 7px 0 9px; }
+  .pg-discussion__avatars .pg-discussion__ratings { gap: 8.9px; }
+}
+
+/* 媒体尺寸的宽高共用标签列，上传选项与分区标题左对齐。 */
+.pg-media-options .np-settings__title { margin-top: 17px; font-size: var(--npa-fs-xl); line-height: 18.2px; }
+.pg-media-options .pg-options__note { margin-top: 17px; }
+.pg-media-options .np-settings__control { gap: 0; }
+.pg-media-options__line { display: grid; grid-template-columns: minmax(0, 10em) max-content; align-items: center; column-gap: 4px; width: 100%; margin: 0 0 14px; }
+.pg-media-options .np-check { gap: 8px; margin: 0; }
+.pg-media-options .np-check > input { margin-top: 2px; }
+.pg-media-options__upload { display: flex; padding: 36px 0 31px; font-size: var(--npa-fs-lg); }
+
+@media screen and (max-width: 782px) {
+  .pg-media-options .np-settings__control { padding: 4px 0 6px; }
+  .pg-media-options__line { margin-bottom: 16px; }
+  .pg-media-options .np-settings__control > .np-check { margin-bottom: 5px; }
+  .pg-media-options .np-check > input { width: 25px; height: 25px; margin-top: 0; }
+  .pg-media-options__upload { padding: 38px 0 30px; }
+}
 
 .pg-settings__table { gap: 0; }
 .pg-settings__none { margin: 1em 0; }
 .pg-settings__desc { margin: 1em 0 0; font-size: var(--npa-fs-md); line-height: 1.5; }
+.np-settings__row--check > .np-settings__label { cursor: pointer; }
+@media (max-width: 782px) {
+  .pg-settings__table .np-check > input[type="checkbox"] { width: 25px; height: 25px; margin: 0; }
+  .np-settings__row--check { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 7px 0; }
+  .np-settings__row--check > .np-settings__label { grid-area: 1 / 2; padding: 0; font-weight: var(--npa-fw-regular); }
+  .np-settings__row--check > .np-settings__control { display: contents; }
+  .np-settings__row--check .np-check { grid-area: 1 / 1; margin: 0; }
+  .np-settings__row--check .np-check__text:empty { display: none; }
+  .np-settings__row--check .np-field-error { grid-column: 1 / -1; }
+}
+
+/* 隐私页使用全宽白色页头，表单按 WordPress 的居中内容区排列。 */
+.pg-privacy__head { margin: calc(-1 * var(--npa-page-pt)) -20px 0 -22px; padding-top: 44px; text-align: center; background: var(--npa-surface); border-bottom: 1px solid var(--npa-border-subtle); }
+.pg-privacy__head .np-h1 { margin: 0 0 12px; padding: 0; font-weight: var(--npa-fw-semibold); }
+.pg-privacy__current { display: inline-block; padding: 12px 28px 13px; border-bottom: 3px solid var(--npa-accent); color: var(--npa-text-heading); }
+.pg-privacy { width: 100%; max-width: 800px; margin: 8px auto 0; }
+.pg-privacy .np-settings { border-top: 1px solid var(--npa-border-subtle); }
+.pg-privacy .pg-options__line { max-width: 100%; }
+.pg-privacy .np-field { max-width: 100%; }
+@media (min-width: 783px) {
+  .pg-privacy .np-settings__row { grid-template-columns: 32% minmax(0, 1fr); }
+  .pg-privacy .np-settings__control { align-self: stretch; padding-left: 0; }
+}
+@media (max-width: 782px) {
+  .pg-privacy__head { margin-right: calc(-1 * var(--npa-sp-3)); margin-left: calc(-1 * var(--npa-page-px)); padding-top: 24px; }
+}

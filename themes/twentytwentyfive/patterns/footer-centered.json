@@ -1,0 +1,89 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "b972974041936b8f94b616d25b6e621b",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "70",
+        "paddingBottom": "70",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "0f6b27b6ee59c1ed835a525495b0cf32",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "10",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "584db84ca65e6d1355b6fb3c89579cc8",
+              "type": "core/site-title",
+              "attrs": {
+                "textAlign": "center",
+                "level": 0
+              },
+              "children": []
+            },
+            {
+              "id": "27d86fd28be768ea3144edefc6aabd34",
+              "type": "core/site-tagline",
+              "attrs": {
+                "textAlign": "center"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "76413566c36a8ebd7dafe47f45edfd6e",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|20"
+          },
+          "children": []
+        },
+        {
+          "id": "d2d864bf5d76e70110b86df82c22bc71",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Designed with <a href=\"https://github.com/netpress/netpress\" rel=\"nofollow\">NetPress</a>",
+            "align": "center",
+            "fontSize": "small"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/footer-centered",
+  "title": "Centered footer",
+  "description": "Footer with centered site title and tagline.",
+  "categories": [
+    "footer"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/footer"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/footer-centered.php",
+    "categories": [
+      "footer"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

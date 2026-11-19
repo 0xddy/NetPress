@@ -2,8 +2,10 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Services;
+using NetPress.Kernel.Shells;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Posts;
+using NetPress.Settings;
 using NetPress.UI;
 
 namespace NetPress.Admin.Tests;
@@ -13,6 +15,23 @@ namespace NetPress.Admin.Tests;
 public sealed partial class AdminShellTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task 根组件读取格式后登录页才读取成员资格()
+    {
+        var settings = new YieldingGeneralSettings();
+        await using var site = await AdminSite.CreateAsync([], services =>
+            services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor(
+                (shell, _) => shell.AddScoped<IGeneralSettings>(_ => settings))), Ct);
+
+        var page = await site.GetAsync(AdminPaths.Login, cancellationToken: Ct);
+
+        Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
+        Assert.Equal(2, settings.ReadCount);
+        Assert.False(settings.ConcurrentRead);
+        Assert.Contains("name=\"np-week-start\" content=\"4\"", page.Body, StringComparison.Ordinal);
+        Assert.Contains("href=\"/admin/register\">注册</a>", page.Body, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task 登录登出与找不到页()
@@ -151,21 +170,21 @@ public sealed partial class AdminShellTests
         Assert.Contains("data-np-nav=\"content:post\"", authorHtml, StringComparison.Ordinal);
         Assert.Contains("data-np-nav=\"content:post:new\"", authorHtml, StringComparison.Ordinal);
         // 作者没有页面的能力、不能管理术语、看不到插件 / 设置 / 工具；评论只给能审核的人
-        foreach (var id in new[] { "content:page", "terms:category:post", "appearance", "plugins", "settings", "tools", "roles", "users:all", "comments" })
+        foreach (var id in new[] { "content:page", "terms:category:post", "appearance", "plugins", "settings", "tools", "roles", "users:all", "users:new", "comments" })
         {
             Assert.DoesNotContain($"data-np-nav=\"{id}\"", authorHtml, StringComparison.Ordinal);
         }
 
-        // 「用户」只剩「我的账户」一项：父级折成那一项，用它的图标
+        // 作者的「用户」保留父菜单，子项为「个人资料」和「应用」。
         Assert.Contains("data-np-nav=\"account\"", authorHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-np-nav=\"users\"", authorHtml, StringComparison.Ordinal);
-        Assert.Contains("data-icon-fill=\"account\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"users\"", authorHtml, StringComparison.Ordinal);
+        Assert.Contains("data-np-nav=\"users:applications\"", authorHtml, StringComparison.Ordinal);
         // 没有站点健康状态小工具；新建菜单只有文章
         Assert.DoesNotContain("站点健康状态", authorHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"/admin/content/page/new\"", authorHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("\"id\":\"plugins:check-updates\"", authorHtml, StringComparison.Ordinal);
 
-        // 订阅者：只有仪表盘与我的账户
+        // 订阅者：仪表盘、个人资料与应用。
         var subscriber = await site.GetAsync("/admin", site.Subscriber, Ct);
         Assert.Equal(StatusCodes.Status200OK, subscriber.StatusCode);
         Assert.DoesNotContain("data-np-nav=\"content:post\"", subscriber.Body, StringComparison.Ordinal);
@@ -260,6 +279,32 @@ public sealed partial class AdminShellTests
         var author = await site.GetAsync("/admin/ui", site.Author, Ct);
         Assert.Equal(StatusCodes.Status403Forbidden, author.StatusCode);
         Assert.Contains("没有权限打开这一页", author.Body, StringComparison.Ordinal);
+    }
+
+    private sealed class YieldingGeneralSettings : IGeneralSettings
+    {
+        private bool _reading;
+
+        public int ReadCount { get; private set; }
+
+        public bool ConcurrentRead { get; private set; }
+
+        public async Task<GeneralSettings> GetAsync(CancellationToken cancellationToken = default)
+        {
+            ConcurrentRead |= _reading;
+            if (++ReadCount == 1)
+            {
+                _reading = true;
+                // 让静态 SSR 的同步上下文先处理根组件首次渲染，无需用定时器等待。
+                await Task.Yield();
+                _reading = false;
+            }
+
+            return new GeneralSettings { Membership = true, WeekStart = DayOfWeek.Thursday };
+        }
+
+        public Task SaveAsync(GeneralSettings settings, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

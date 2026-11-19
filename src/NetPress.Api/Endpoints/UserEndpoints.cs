@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Api.Models;
+using NetPress.Contents;
 using NetPress.Hooks;
-using NetPress.Localization;
 using NetPress.Routing;
 using NetPress.Users;
 
@@ -24,6 +25,7 @@ public static class UserEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var users = api.MapGroup("/users").WithTags("用户");  // i18n: ignore
+        users.MapGet("/authors", AuthorsAsync).WithName("ListAuthorOptions").RequireAuthorization();
         users.MapGet("/", ListAsync).WithName("ListUsers").RequireCapability(Capabilities.UsersList);
         users.MapPost("/", CreateAsync).WithName("CreateUser").RequireCapability(Capabilities.UsersCreate);
         users.MapGet("/{id:long}", GetAsync).WithName("GetUser");
@@ -46,6 +48,30 @@ public static class UserEndpoints
         account.MapGet("/csrf", CsrfAsync).WithName("Csrf").WithSummary("取防伪令牌：cookie 登录的写请求把它放在响应里说的头");  // i18n: ignore
     }
 
+    private static async Task<IResult> AuthorsAsync(HttpContext http, IUserDirectory users, IRoleDirectory roles, IContentTypeRegistry types,
+        ICapabilityChecker checker, ApiOptions options, CancellationToken cancellationToken)
+    {
+        var authorCapabilities = types.All.Where(static type => type.Supports.HasFlag(ContentFeature.Author))
+            .SelectMany(static type => new[] { Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Create), Capabilities.Content(type.EffectiveCapabilityType, Capabilities.Edit) })
+            .ToHashSet(StringComparer.Ordinal);
+        var granted = await checker.CapabilitiesAsync(http.User, cancellationToken);
+        if (!granted.Contains(Capabilities.UsersList) && !authorCapabilities.Any(granted.Contains))
+            return CapabilityEndpointExtensions.Forbidden([.. authorCapabilities.Order(StringComparer.Ordinal)]);
+        var eligibleRoles = (await roles.AllAsync(cancellationToken))
+            .Where(role => role.Name == CoreRoles.Administrator || role.Capabilities.Any(authorCapabilities.Contains))
+            .Select(static role => role.Name).ToArray();
+        var (page, size) = Paging.Read(http, 100, Math.Min(100, options.MaxPageSize));
+        var result = eligibleRoles.Length == 0 ? new UserPage([], page, size, 0) : await users.QueryAsync(new UserQuery
+        {
+            DisplayNameSearch = ContentEndpoints.Value(http.Request.Query["search"]),
+            Roles = eligibleRoles,
+            Page = page,
+            PageSize = size,
+        }, cancellationToken);
+        Paging.WriteHeaders(http, result.Page, result.PageSize, result.Total);
+        return Results.Ok(new PageResponse<AuthorOptionResponse>([.. result.Items.Select(static user => new AuthorOptionResponse { Id = user.Id, Name = user.DisplayName })], result.Page, result.PageSize, result.Total));
+    }
+
     private static async Task<IResult> ListAsync(HttpContext http, IUserDirectory users, IPermalinkRouter router, ApiOptions options, CancellationToken cancellationToken)
     {
         var q = http.Request.Query;
@@ -61,12 +87,12 @@ public static class UserEndpoints
         return Results.Ok(new PageResponse<UserResponse>([.. result.Items.Select(u => Mappers.ToResponse(u, router, includeEmail: true))], result.Page, result.PageSize, result.Total));
     }
 
-    private static async Task<IResult> GetAsync(HttpContext http, long id, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> GetAsync(HttpContext http, long id, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var user = await users.GetAsync(id, cancellationToken);
         if (user is null)
         {
-            return Problems.NotFound(translator, translator["用户 {0} 不存在", id]);
+            return Problems.NotFound("User.UserDoesNotExist", id);
         }
 
         var self = http.User.GetUserId() == id;
@@ -74,7 +100,7 @@ public static class UserEndpoints
         return Results.Ok(Mappers.ToResponse(user, router, includeEmail: privileged));
     }
 
-    private static async Task<IResult> CreateAsync(HttpContext http, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateAsync(HttpContext http, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (body.Roles is { Length: > 0 } && !await checker.HasAsync(http.User, Capabilities.UsersPromote, cancellationToken))
         {
@@ -84,13 +110,13 @@ public static class UserEndpoints
         var result = await users.SaveAsync(Apply(new UserDraft(), body), body.Password, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         return Results.Created($"/api/v1/users/{result.User!.Id.ToString(CultureInfo.InvariantCulture)}", Mappers.ToResponse(result.User, router, includeEmail: true));
     }
 
-    private static async Task<IResult> UpdateAsync(HttpContext http, long id, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateAsync(HttpContext http, long id, UserWriteRequest body, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (!RequestIdentity.IsAuthenticated(http.User))
         {
@@ -100,7 +126,7 @@ public static class UserEndpoints
         var existing = await users.GetAsync(id, cancellationToken);
         if (existing is null)
         {
-            return Problems.NotFound(translator, translator["用户 {0} 不存在", id]);
+            return Problems.NotFound("User.UserDoesNotExist", id);
         }
 
         var self = http.User.GetUserId() == id;
@@ -121,14 +147,14 @@ public static class UserEndpoints
 
         if (Etags.PreconditionFails(http, existing.Version))
         {
-            return Problems.PreconditionFailed(translator);
+            return Problems.PreconditionFailed();
         }
 
         var draft = Apply(existing.ToDraft(), body) with { Version = body.Version ?? existing.Version };
         var result = await users.SaveAsync(draft, null, cancellationToken);
         if (result.Vetoed)
         {
-            return Problems.Rejected(translator, result.Messages);
+            return Problems.Rejected(result.Messages);
         }
 
         if (body.Password is { Length: > 0 } password)
@@ -136,42 +162,42 @@ public static class UserEndpoints
             var changed = await users.SetPasswordAsync(id, password, cancellationToken);
             if (changed.Vetoed)
             {
-                return Problems.Rejected(translator, changed.Messages);
+                return Problems.Rejected(changed.Messages);
             }
         }
 
         return Results.Ok(Mappers.ToResponse(result.User!, router, includeEmail: true));
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext http, long id, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(HttpContext http, long id, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (http.User.GetUserId() == id)
         {
-            return Problems.BadRequest(translator, translator["不能删除自己"]);
+            return Problems.BadRequest("User.YouCannotDeleteYourself");
         }
 
         var reassign = ContentEndpoints.Long(http.Request.Query["reassignTo"]);
-        return await users.DeleteAsync(id, reassign, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["用户 {0} 不存在", id]);
+        return await users.DeleteAsync(id, reassign, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.UserDoesNotExist", id);
     }
 
-    private static async Task<IResult> UnlockAsync(long id, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken) =>
-        await users.UnlockAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["用户 {0} 不存在", id]);
+    private static async Task<IResult> UnlockAsync(long id, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken) =>
+        await users.UnlockAsync(id, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.UserDoesNotExist", id);
 
-    private static async Task<IResult> ResetPasswordAsync(HttpContext http, long id, PasswordResetRequest body, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ResetPasswordAsync(HttpContext http, long id, PasswordResetRequest body, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (http.User.GetUserId() == id)
         {
-            return Problems.BadRequest(translator, translator["改自己的密码走 POST /api/v1/me/password"]);
+            return Problems.BadRequest("User.UsePOSTApiV1MePasswordToChangeYourOwn");
         }
 
         if (await users.GetAsync(id, cancellationToken) is null)
         {
-            return Problems.NotFound(translator, translator["用户 {0} 不存在", id]);
+            return Problems.NotFound("User.UserDoesNotExist", id);
         }
 
         var result = await users.SetPasswordAsync(id, body.Password, cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.NoContent();
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
     }
 
     private static async Task<IResult> MeAsync(HttpContext http, ICurrentUser current, ICapabilityChecker checker, IPermalinkRouter router, CancellationToken cancellationToken)
@@ -192,7 +218,7 @@ public static class UserEndpoints
         return Results.Ok(MeResponse.From(Mappers.ToResponse(user, router, includeEmail: true), [.. capabilities.Order(StringComparer.Ordinal)]));
     }
 
-    private static async Task<IResult> UpdateMeAsync(HttpContext http, UserWriteRequest body, ICurrentUser current, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> UpdateMeAsync(HttpContext http, UserWriteRequest body, ICurrentUser current, IUserDirectory users, ICapabilityChecker checker, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } id)
         {
@@ -202,7 +228,7 @@ public static class UserEndpoints
         return await UpdateAsync(http, id, body, users, checker, router, translator, cancellationToken);
     }
 
-    private static async Task<IResult> ChangePasswordAsync(PasswordChangeRequest body, ICurrentUser current, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> ChangePasswordAsync(PasswordChangeRequest body, ICurrentUser current, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } id)
         {
@@ -212,11 +238,11 @@ public static class UserEndpoints
         var user = await current.GetUserAsync(cancellationToken);
         if (user is null || await users.CheckPasswordAsync(user.UserName, body.CurrentPassword, cancellationToken) is null)
         {
-            return Problems.BadRequest(translator, translator["当前密码不对"]);
+            return Problems.BadRequest("User.TheCurrentPasswordIsWrong");
         }
 
         var result = await users.SetPasswordAsync(id, body.NewPassword, cancellationToken);
-        return result.Vetoed ? Problems.Rejected(translator, result.Messages) : Results.NoContent();
+        return result.Vetoed ? Problems.Rejected(result.Messages) : Results.NoContent();
     }
 
     private static async Task<IResult> ListTokensAsync(ICurrentUser current, IAccessTokenService tokens, CancellationToken cancellationToken)
@@ -229,48 +255,48 @@ public static class UserEndpoints
         return Results.Ok((await tokens.ListAsync(id, cancellationToken)).Select(Mappers.ToResponse).ToArray());
     }
 
-    private static async Task<IResult> CreateTokenAsync(HttpContext http, TokenCreateRequest body, ICurrentUser current, IAccessTokenService tokens, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> CreateTokenAsync(HttpContext http, TokenCreateRequest body, ICurrentUser current, IAccessTokenService tokens, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } id)
         {
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        if (http.User.HasClaim(static c => c.Type == NetPressClaims.TokenId))
+        if (http.User.HasClaim(static c => c.Type is NetPressClaims.TokenId or NetPressClaims.OAuthClientId))
         {
-            return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: translator["没有权限"], detail: translator["用个人访问令牌登录的请求不能再创建令牌"]);
+            return Problems.Problem(StatusCodes.Status403Forbidden, "Ability.NoPermission", "User.ARequestAuthenticatedWithAPersonalAccessTokenCannotCreate");
         }
 
         if (string.IsNullOrWhiteSpace(body.Name))
         {
-            return Problems.BadRequest(translator, translator["令牌要有名字"], ["name"]);
+            return Problems.BadRequest("User.TheTokenMustHaveAName", ["name"]);
         }
 
         var created = await tokens.CreateAsync(id, body.Name, body.Scopes, body.ExpiresAt, cancellationToken);
         return Results.Created($"/api/v1/me/tokens/{created.Token.Id.ToString(CultureInfo.InvariantCulture)}", new TokenCreatedResponse(Mappers.ToResponse(created.Token), created.Secret));
     }
 
-    private static async Task<IResult> RevokeTokenAsync(long id, ICurrentUser current, IAccessTokenService tokens, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> RevokeTokenAsync(long id, ICurrentUser current, IAccessTokenService tokens, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (current.Id is not { } userId)
         {
             return CapabilityEndpointExtensions.Unauthenticated();
         }
 
-        return await tokens.RevokeAsync(id, userId, cancellationToken) ? Results.NoContent() : Problems.NotFound(translator, translator["令牌 {0} 不存在或已吊销", id]);
+        return await tokens.RevokeAsync(id, userId, cancellationToken) ? Results.NoContent() : Problems.NotFound("User.TokenDoesNotExistOrHasBeenRevoked", id);
     }
 
-    private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, IPermalinkRouter router, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<IResult> LoginAsync(HttpContext http, LoginRequest body, IUserDirectory users, IPermalinkRouter router, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(body.UserName) || string.IsNullOrEmpty(body.Password))
         {
-            return Problems.BadRequest(translator, translator["要给登录名与密码"]);
+            return Problems.BadRequest("User.AUsernameAndPasswordAreRequired");
         }
 
         var user = await users.CheckPasswordAsync(body.UserName, body.Password, cancellationToken);
         if (user is null)
         {
-            return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: translator["登录失败"], detail: translator["登录名或密码不对，或账户已锁定"]);
+            return Problems.Problem(StatusCodes.Status401Unauthorized, "User.LoginFailed", "AccountPages.TheUsernameOrPasswordIsWrongOrTheAccountIs");
         }
 
         await SignInAsync(http, user, body.Remember);

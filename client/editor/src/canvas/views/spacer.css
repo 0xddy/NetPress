@@ -1,0 +1,62 @@
+.npe-canvas .npe-spacer {
+  position: relative;
+  clear: both;
+  min-height: 1px;
+  cursor: grab;
+}
+
+.npe-spacer.ProseMirror-selectednode,
+.npe-doc[contenteditable="true"] .npe-spacer:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.npe-spacer__handle {
+  position: absolute;
+  z-index: var(--npa-wp-z-raised);
+  right: 0;
+  bottom: -11px;
+  left: 0;
+  height: 23px;
+  cursor: row-resize;
+  touch-action: none;
+  display: none;
+}
+
+.npe-canvas .npe-spacer__handle:not([hidden]) {
+  display: block;
+}
+
+.npe-spacer__handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 2px solid var(--npa-wp-accent);
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-shadow-frame);
+  transform: translate(-50%, -50%);
+}
+
+.npe-canvas .npe-doc[contenteditable="false"] .npe-spacer__handle,
+.npe-canvas .npe-spacer__handle[hidden] {
+  display: none;
+}
+
+.npe-canvas .npe-spacer[data-spacer-direction="vertical"] {
+  min-width: 48px;
+}
+
+.npe-canvas .npe-spacer[data-spacer-direction="horizontal"] {
+  min-width: 0;
+}
+
+.npe-canvas .npe-spacer[data-spacer-direction="horizontal"] > .npe-spacer__handle {
+  inset: 0 -11px 0 auto;
+  width: 23px;
+  height: auto;
+  cursor: col-resize;
+}

@@ -4,6 +4,8 @@
 //   然后把这一组勾选状态 POST 到所在表单（/admin/_actions/screen-options，ajax=1），成功后播报「屏幕选项已更新。」。
 // - 页面没有把关掉的列也输出（找不到 [data-np-col]）时什么都不做，照旧点「应用」提交。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 
 let installed = false;
@@ -48,14 +50,18 @@ function colspanChange(diff: number): void {
       continue;
     }
 
-    for (const cell of table.querySelectorAll<HTMLTableCellElement>("td[data-np-colspan], tbody > tr > td[colspan]:only-child")) {
+    for (const cell of table.querySelectorAll<HTMLTableCellElement>(
+      "td[data-np-colspan], tbody > tr > td[colspan]:only-child",
+    )) {
       cell.colSpan = Math.max(1, cell.colSpan + diff);
     }
   }
 
   // 还没插进表格的快速编辑模板里也改，下次打开就对了
   for (const template of document.querySelectorAll<HTMLTemplateElement>("template")) {
-    for (const cell of template.content.querySelectorAll<HTMLTableCellElement>("td[data-np-colspan]")) {
+    for (const cell of template.content.querySelectorAll<HTMLTableCellElement>(
+      "td[data-np-colspan]",
+    )) {
       cell.colSpan = Math.max(1, cell.colSpan + diff);
     }
   }
@@ -82,7 +88,9 @@ function save(box: HTMLInputElement): void {
     }
   }
 
-  const token = form.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  const token = form.querySelector<HTMLInputElement>(
+    "input[name='__RequestVerificationToken']",
+  )?.value;
   if (token !== undefined) {
     data.append("__RequestVerificationToken", token);
   }
@@ -90,7 +98,7 @@ function save(box: HTMLInputElement): void {
   void fetch(form.action, { method: "POST", body: data, credentials: "same-origin" })
     .then((response) => {
       if (response.ok) {
-        speak("屏幕选项已更新。");
+        speak(__("Columns.ScreenOptionsUpdated"));
       }
     })
     .catch(() => {

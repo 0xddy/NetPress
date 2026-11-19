@@ -13,14 +13,14 @@ using NetPress.Sites;
 namespace NetPress.Routing;
 
 /// <summary>
-/// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。规则：<c>/</c> 首页；<c>/search?q=</c> 搜索；
+/// 由内容类型与分类法注册表生成路由表的固定链接路由器，每个 Shell 一份。<c>/</c> 是首页，<c>/search?q=</c> 与 <c>/?s=</c> 是搜索。
 /// <c>/{年}</c> / <c>/{年}/{月}</c> / <c>/{年}/{月}/{日}</c> 日期归档（全是数字、年四位，排在类型归档之前——同 WordPress 的重写规则顺序）；
 /// <c>/{归档段}</c> 类型归档；<c>/{分类法归档前缀}/{术语 slug}</c> 术语归档；<c>/author/{slug}</c> 作者归档；<c>/attachment/{slug}</c> 附件页（媒体类型登记了才有）；
 /// 按模式匹配单页（字面段多的模式优先，共用同一模式的类型一起作为候选）；任何列表都接受 <c>/page/{n}</c> 后缀。
 /// 固定链接设置（<see cref="PermalinkSettings"/>，同 WordPress「设置 → 固定链接」）改写两处：文章（<c>post</c>）的链接结构——WordPress 的结构标签，
 /// 空串是「朴素」<c>/?p=123</c>——与分类目录 / 标签归档的前缀。设置每次从 <see cref="PermalinkSettingsProvider"/> 取，改了不用重建 Shell。
 /// </summary>
-public sealed partial class PermalinkRouter : IPermalinkRouter
+public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 {
     private const string SearchSegment = "search";
     private const string PageSegment = "page";
@@ -91,33 +91,51 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         var tables = Current();
         var raw = path.Value ?? "/";
         var segments = Split(raw);
-        var page = 1;
-        if (segments.Length >= 2 && segments[^2] == PageSegment && int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 1)
+        var pathPage = PathPage(segments);
+        if (pathPage is not null)
         {
-            page = n;
             segments = segments[..^2];
         }
 
+        var page = pathPage ?? 1;
+        var contentPage = QueryPage(query, "page") ?? page;
         if (segments.Length == 0)
         {
+            if (_types.ContainsKey(MediaContentType.Name) &&
+                long.TryParse(query?["attachment_id"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var attachmentId) && attachmentId > 0)
+            {
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], ContentId = attachmentId, Page = contentPage };
+            }
             // 「朴素」结构：/?p=123
             if (tables.Plain && long.TryParse(query?["p"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0)
             {
-                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = page };
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [PermalinkSettings.PostType], ContentId = id, Page = contentPage };
             }
+            if (long.TryParse(query?["page_id"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var pageId) && pageId > 0)
+            {
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = ["page"], ContentId = pageId, Page = contentPage };
+            }
+            if (query?.ContainsKey("s") == true)
+                return Search(raw, query["s"].ToString(), query, page);
 
-            return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = page };
+            if (query?["post_format"].ToString() is { Length: > 0 } format
+                && tables.TermArchives.FirstOrDefault(static a => a.Taxonomy == PostFormats.Taxonomy) is { } formatArchive)
+            {
+                if (int.TryParse(query["paged"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var requestedPage) && requestedPage > 0)
+                    page = requestedPage;
+                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = formatArchive.Types, Taxonomy = PostFormats.Taxonomy, Term = "post-format-" + format, Page = page };
+            }
+            if (query is not null && (query.ContainsKey("m") || query.ContainsKey("year")))
+                return QueryDate(raw, query, page);
+            return new RouteValues { Kind = RouteKind.FrontPage, Path = raw, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page };
         }
 
         if (segments.Length == 1 && segments[0] == SearchSegment)
-        {
-            var term = query?["q"].ToString();
-            return new RouteValues { Kind = RouteKind.Search, Path = raw, Types = _frontTypes, Page = page, Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim() };
-        }
+            return Search(raw, query?["q"].ToString(), query, page);
 
         if (TryMatchDate(segments, out var date))
         {
-            return new RouteValues { Kind = RouteKind.DateArchive, Path = raw, Types = _frontTypes, Page = page, Year = date.Year, Month = date.Month, Day = date.Day };
+            return new RouteValues { Kind = RouteKind.DateArchive, Path = raw, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page, Year = date.Year, Month = date.Month, Day = date.Day };
         }
 
         if (segments.Length == 1 && _archives.TryGetValue(segments[0], out var archiveType))
@@ -129,7 +147,8 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         {
             if (segments.Length == archive.Base.Length + 1 && segments[^1].Length > 0 && archive.Base.AsSpan().SequenceEqual(segments.AsSpan(0, archive.Base.Length)))
             {
-                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = archive.Types, Taxonomy = archive.Taxonomy, Term = segments[^1], Page = page };
+                var term = archive.Taxonomy == PostFormats.Taxonomy ? "post-format-" + segments[^1] : segments[^1];
+                return new RouteValues { Kind = RouteKind.TermArchive, Path = raw, Types = archive.Types, Taxonomy = archive.Taxonomy, Term = term, Page = page };
             }
         }
 
@@ -141,18 +160,25 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         // 附件页（WordPress 的 is_attachment）：媒体不是公开类型，没有自己的固定链接模式，这里给它一条固定的
         if (segments.Length == 2 && segments[0] == AttachmentSegment && segments[1].Length > 0 && _types.ContainsKey(MediaContentType.Name))
         {
-            return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], Slug = segments[1], Page = page };
+            return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = [MediaContentType.Name], Slug = segments[1], Page = contentPage };
         }
 
         foreach (var pattern in tables.Patterns)
         {
             if (pattern.TryMatch(segments, out var slug, out var contentId))
             {
-                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, ContentId = contentId, Page = page };
+                return new RouteValues { Kind = RouteKind.Singular, Path = raw, Types = pattern.Types, Slug = slug, ContentId = contentId, Page = contentPage };
             }
         }
 
         return RouteValues.NotFound(raw);
+    }
+
+    /// <inheritdoc />
+    public bool CanLinkBySlug(string type)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(type);
+        return _types.TryGetValue(type, out var definition) && definition.IsPublic && definition.Permalink is not null && !Current().Structures.ContainsKey(type);
     }
 
     /// <inheritdoc />
@@ -205,8 +231,15 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
             return null;
         }
 
-        var archive = Current().TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy);
+        var tables = Current();
+        var archive = tables.TermArchives.FirstOrDefault(a => a.Taxonomy == taxonomy);
         var prefix = archive is null ? "/" + definition.Archive : "/" + string.Join('/', archive.Base);
+        if (taxonomy == PostFormats.Taxonomy && slug.StartsWith("post-format-", StringComparison.Ordinal))
+        {
+            slug = slug["post-format-".Length..];
+            if (tables.Plain)
+                return "/?post_format=" + Uri.EscapeDataString(slug) + (page > 1 ? "&paged=" + page.ToString(CultureInfo.InvariantCulture) : "");
+        }
         return WithPage(prefix + "/" + Uri.EscapeDataString(slug), page);
     }
 
@@ -280,6 +313,31 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         page <= 1 ? (basePath.Length == 0 ? "/" : basePath) : string.Create(CultureInfo.InvariantCulture, $"{basePath}/{PageSegment}/{page}");
 
     private static string[] Split(string path) => path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static int? PathPage(string[] segments) => segments.Length >= 2 && segments[^2] == PageSegment &&
+        int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;
+
+    private RouteValues Search(string path, string? term, IQueryCollection? query, int page)
+    {
+        var requestedType = query?["post_type"].ToString();
+        // 搜索包含公开页面，显式筛选也不能查询内部类型。
+        var types = _publicTypes.Where(type => string.IsNullOrEmpty(requestedType) || requestedType == "any"
+                || string.Equals(type.Name, requestedType, StringComparison.Ordinal))
+            .Select(static type => type.Name).ToArray();
+        return types.Length == 0 ? RouteValues.NotFound(path) : new RouteValues
+        {
+            Kind = RouteKind.Search,
+            Path = path,
+            Types = types,
+            Page = QueryPage(query, "paged") ?? page,
+            Search = string.IsNullOrWhiteSpace(term) ? null : term.Trim(),
+        };
+    }
+
+    internal static int? QueryPage(IQueryCollection? query, string name) =>
+        int.TryParse(query?[name].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var page) && page > 0 ? page : null;
+
+    internal static int ListingPage(string path, IQueryCollection query) => QueryPage(query, "paged") ?? PathPage(Split(path)) ?? 1;
 
     /// <summary>当前设置下的路由表（设置换了就重建一份；构建是确定的，并发时多建一次也无妨）。</summary>
     private Tables Current()
@@ -407,22 +465,58 @@ public sealed partial class PermalinkRouter : IPermalinkRouter
         return builder.ToString();
     }
 
-    private DateTimeOffset Local(DateTimeOffset at)
+    private RouteValues QueryDate(string path, IQueryCollection query, int page)
     {
-        if (_site?.Current.TimeZone is { Length: > 0 } zone)
+        var encoded = query["m"].ToString();
+        int year;
+        int? month = null;
+        int? day = null;
+        if (encoded.Length > 0)
         {
-            try
+            if (encoded.Length is not (4 or 6 or 8) || encoded.Any(static value => value is < '0' or > '9'))
+                return RouteValues.NotFound(path);
+            year = int.Parse(encoded.AsSpan(0, 4), CultureInfo.InvariantCulture);
+            if (encoded.Length >= 6)
+                month = int.Parse(encoded.AsSpan(4, 2), CultureInfo.InvariantCulture);
+            if (encoded.Length == 8)
+                day = int.Parse(encoded.AsSpan(6, 2), CultureInfo.InvariantCulture);
+        }
+        else if (!int.TryParse(query["year"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out year))
+        {
+            return RouteValues.NotFound(path);
+        }
+        else
+        {
+            // 原生分项地址中的无效月份回到年归档，无效日期回到对应的月归档。
+            var monthText = query["monthnum"].ToString();
+            var dayText = query["day"].ToString();
+            var monthNumber = 0;
+            var dayNumber = 0;
+            if ((monthText.Length > 0 && !int.TryParse(monthText, NumberStyles.None, CultureInfo.InvariantCulture, out monthNumber)) ||
+                (dayText.Length > 0 && !int.TryParse(dayText, NumberStyles.None, CultureInfo.InvariantCulture, out dayNumber)))
             {
-                return TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(zone));
+                return RouteValues.NotFound(path);
             }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            if (monthNumber is >= 1 and <= 12)
             {
-                // 认不出的时区按 UTC
+                month = monthNumber;
+                if (DateArchive.IsValid(year, month, dayNumber))
+                    day = dayNumber;
             }
         }
-
-        return at.ToUniversalTime();
+        int? week = null;
+        if (query.ContainsKey("w"))
+        {
+            if (!int.TryParse(query["w"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number is < 0 or > 53)
+                return RouteValues.NotFound(path);
+            week = number;
+        }
+        if (!DateArchive.IsValid(year, month, day))
+            return RouteValues.NotFound(path);
+        return new RouteValues { Kind = RouteKind.DateArchive, Path = path, Types = _frontTypes, Page = QueryPage(query, "paged") ?? page, Year = year, Month = month, Day = day, Week = week };
     }
+
+    private DateTime Local(DateTimeOffset at) => SiteTime.LocalClock(at, _site?.Current.TimeZone);
 
     /// <summary><c>%category%</c>：文章的分类目录里 ID 最小的那个的 slug（同 WordPress）；没有分类时给缺省分类（ID 最小的分类目录）。</summary>
     private string? CategorySlug(Content? content)

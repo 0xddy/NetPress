@@ -1,0 +1,190 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "d1282b123d0f0303fd8c472b06145931",
+      "type": "core/cover",
+      "attrs": {
+        "textColor": "accent-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingRight": "50",
+        "paddingBottom": "50",
+        "paddingLeft": "50",
+        "minHeight": "100vh",
+        "align": "full",
+        "elements": {
+          "link": {
+            "color": {
+              "text": "var:preset|color|accent-1"
+            }
+          }
+        },
+        "layout": {
+          "type": "constrained"
+        },
+        "src": "/_themes/twentytwentyfive/current/images/poster-image-background.webp",
+        "alt": "Picture of a historical building in ruins.",
+        "dimRatio": 30,
+        "overlayColor": "contrast"
+      },
+      "children": [
+        {
+          "id": "fd97c38160b5ce4d212b4c1281751adc",
+          "type": "core/group",
+          "attrs": {
+            "minHeight": "100vh",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "stretch",
+              "verticalAlignment": "space-between"
+            }
+          },
+          "children": [
+            {
+              "id": "72974eefc3f80b834776cd1f388c1ba7",
+              "type": "core/columns",
+              "attrs": {
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "top": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "align": "wide",
+                "blockGap": {
+                  "top": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "487879e151bd246e152b7f86925cd597",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "80%"
+                  },
+                  "children": [
+                    {
+                      "id": "702fd74b36aaca5affdd42b6c9a95afb",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "“Stories, <span lang=\"es\">historias</span>, <span lang=\"uk\">iсторії</span>, <span lang=\"el\">iστορίες</span>”",
+                        "level": 2,
+                        "blockWidth": "wide",
+                        "align": "left",
+                        "customFontSize": "12vw",
+                        "fontStyle": "normal",
+                        "fontWeight": "300",
+                        "lineHeight": "0.9"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "53317aa344cb8417f242e10921c83cd0",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "20%"
+                  },
+                  "children": [
+                    {
+                      "id": "16b3cb3ac7d9f02b97fc7fb6dd3a92ab",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Aug 08—10 2025<br>Fuego Bar, Mexico City",
+                        "align": "right"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "4d1602919f9aba4bcf8a239e5a97ca01",
+              "type": "core/columns",
+              "attrs": {
+                "isStackedOnMobile": false,
+                "align": "wide",
+                "className": "are-vertically-aligned-bottom",
+                "verticalAlign": "bottom"
+              },
+              "children": [
+                {
+                  "id": "876d9b08a83dd8b3848d8d4bb5c70c8f",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "80%",
+                    "verticalAlign": "bottom"
+                  },
+                  "children": [
+                    {
+                      "id": "d0f43c687754c00f9c3e1e71d5ee549e",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Let’s hear them.",
+                        "level": 2,
+                        "blockWidth": "wide",
+                        "align": "left",
+                        "fontSize": "xx-large",
+                        "fontStyle": "normal",
+                        "fontWeight": "300",
+                        "lineHeight": "0.9"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "e3954733b9f8b8cf512b2d3688829c29",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "20%",
+                    "verticalAlign": "bottom"
+                  },
+                  "children": [
+                    {
+                      "id": "7c2aca31c837e9ecffc2643b246d4728",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "#stories",
+                        "align": "right"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/banner-poster",
+  "title": "Poster-like section",
+  "description": "A section that can be used as a banner or a landing page to announce an event.",
+  "categories": [
+    "banner",
+    "media"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/banner-poster.php",
+    "categories": [
+      "banner",
+      "media"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

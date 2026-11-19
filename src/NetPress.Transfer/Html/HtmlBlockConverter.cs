@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Web;
 using AngleSharp.Dom;
+using AngleSharp.Html;
 using AngleSharp.Html.Parser;
 using NetPress.Blocks;
 
@@ -23,6 +26,21 @@ public sealed record HtmlConvertOptions
 
     /// <summary>把原站的内容 ID（同步样板 <c>wp:block</c> 的 <c>ref</c>）换成本站的；换不出来给 <see langword="null"/>（引用丢掉）。<see langword="null"/> 不换。</summary>
     public Func<long, long?>? MapContentId { get; init; }
+
+    /// <summary>按原生分类法名和原站术语 ID 映射动态区块的筛选项；空表示保留 ID。</summary>
+    public Func<string, long, long?>? MapTermId { get; init; }
+
+    /// <summary>按原站用户 ID 映射作者筛选；空表示保留 ID。</summary>
+    public Func<long, long?>? MapAuthorId { get; init; }
+
+    /// <summary>WXR 在所有内容登记后再回填查询内容引用；普通转换仍立即使用映射回调。</summary>
+    internal bool DeferQueryContentReferences { get; init; }
+
+    /// <summary>样板和剪贴板保留作者明确登记的空段落。</summary>
+    internal bool PreserveEmptyParagraphs { get; init; }
+
+    /// <summary>剪贴板保留序列化区块周围的经典正文。</summary>
+    internal bool PreserveFreeform { get; init; }
 }
 
 /// <summary>
@@ -31,25 +49,48 @@ public sealed record HtmlConvertOptions
 /// <c>[caption]</c> / <c>[gallery]</c> / <c>[embed]</c> 三个常见短代码也认。富文本属性不在这里清洗——内容存储保存时按白名单清洗。
 /// 任何一步出错都不抛：整段退成一个经典区块（<c>core/freeform</c>），内容不丢。
 /// </summary>
-public sealed partial class HtmlBlockConverter
+public sealed partial class HtmlBlockConverter : IWordPressBlockReader
 {
+    BlockTree IWordPressBlockReader.Read(string markup) => Convert(markup);
+    BlockTree IWordPressBlockReader.ReadClipboard(string markup) =>
+        Convert(markup, new HtmlConvertOptions { PreserveEmptyParagraphs = true, PreserveFreeform = true });
+
+    /// <summary>按钮组仅保存两个轴的安全间距；旧版 WordPress 标量同时作用于两轴。</summary>
+    internal static JsonObject? ButtonGap(JsonNode? source)
+    {
+        var result = new JsonObject();
+        foreach (var axis in new[] { "top", "left" })
+        {
+            var value = source is JsonObject record ? record[axis] : source;
+            if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text) && text.Length <= 128 && ButtonGapValue().IsMatch(text))
+                result[axis] = text;
+        }
+        return result.Count == 0 ? null : result;
+    }
+
+    [GeneratedRegex(@"\A(?:var:preset\|spacing\|[a-z0-9][a-z0-9-]*|0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex ButtonGapValue();
+
     private static readonly HashSet<string> InlineTags = new(StringComparer.OrdinalIgnoreCase)
     {
-        "a", "abbr", "b", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time", "img", "font", "big", "tt", "label",
+        "a", "abbr", "b", "bdo", "strong", "i", "em", "u", "s", "del", "ins", "code", "kbd", "samp", "var", "mark", "sub", "sup", "br", "span", "small", "q", "cite", "wbr", "time", "img", "font", "big", "tt", "label",
     };
 
     private static readonly HashSet<string> EmbedHosts = new(StringComparer.OrdinalIgnoreCase)
     {
-        "youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "player.vimeo.com", "www.bilibili.com", "bilibili.com", "b23.tv", "twitter.com", "x.com", "www.youku.com", "v.qq.com", "soundcloud.com", "open.spotify.com",
+        "youtube.com", "www.youtube.com", "youtu.be", "vimeo.com", "player.vimeo.com", "www.bilibili.com", "bilibili.com", "b23.tv", "www.youku.com", "v.qq.com", "soundcloud.com", "open.spotify.com",
     };
 
     private readonly HtmlParser _parser = new();
+    private static readonly string[] AudioSources = ["src", "mp3", "m4a", "ogg", "wav", "wma"];
 
     /// <summary>转换。</summary>
     /// <param name="html">WordPress 的 <c>post_content</c>。</param>
     /// <param name="options">回调。</param>
     /// <returns>区块树；空白给空树。</returns>
-    public BlockTree Convert(string html, HtmlConvertOptions? options = null)
+    public BlockTree Convert(string html, HtmlConvertOptions? options = null) => Convert(html, options, null);
+
+    internal BlockTree Convert(string html, HtmlConvertOptions? options, Action<Block, string, string?>? capture)
     {
         if (string.IsNullOrWhiteSpace(html))
         {
@@ -60,12 +101,82 @@ public sealed partial class HtmlBlockConverter
         var source = html.Replace("\r\n", "\n", StringComparison.Ordinal);
         try
         {
-            var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options) : ConvertClassic(source, options);
-            return blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
+            var blocks = source.Contains("<!-- wp:", StringComparison.Ordinal) ? ConvertGutenberg(source, options, capture) : ConvertClassic(source, options);
+            var tree = blocks.Count == 0 ? BlockTree.Empty : new BlockTree { Blocks = blocks };
+            if (options.MapMediaId is not null || options.RewriteUrl is not null)
+                RemapBackgroundImages(tree, options.MapMediaId, options.RewriteUrl);
+            return tree;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             return new BlockTree { Blocks = [Make("core/freeform", Attrs(("html", source)))] };
+        }
+    }
+
+    /// <summary>映射基础与设备背景的媒体标识，并为未经平面字段转换的设备背景改写有效 URL。</summary>
+    internal static void RemapBackgroundImages(BlockTree tree, Func<long, long?>? map, Func<string, string>? rewriteViewportUrl = null)
+    {
+        foreach (var block in tree.Flatten())
+        {
+            if (!block.Type.StartsWith("core/", StringComparison.Ordinal) || block.Attrs is not { ValueKind: JsonValueKind.Object } raw ||
+                !raw.TryGetProperty("backgroundImage", out _) && !raw.TryGetProperty("viewportStyles", out _))
+            {
+                continue;
+            }
+
+            var attrs = JsonNode.Parse(raw.GetRawText())!.AsObject();
+            var changed = Remap(attrs["backgroundImage"]);
+            if (attrs["viewportStyles"] is JsonObject styles)
+            {
+                foreach (var (name, value) in styles)
+                {
+                    if (value is not JsonObject style)
+                        continue;
+                    changed |= RemapViewport(style);
+                    if (name is "@mobile" or "@tablet")
+                    {
+                        foreach (var (state, nested) in style)
+                        {
+                            if (state is ":hover" or ":focus" or ":focus-visible" or ":active" && nested is JsonObject pseudo)
+                                changed |= RemapViewport(pseudo);
+                        }
+                    }
+                }
+            }
+            if (changed)
+                block.Attrs = JsonSerializer.SerializeToElement(attrs);
+        }
+
+        bool Remap(JsonNode? candidate)
+        {
+            if (map is null || candidate is not JsonObject image || image["id"] is not JsonValue id || !id.TryGetValue<long>(out var source) || source <= 0)
+                return false;
+            var target = map(source);
+            if (target == source)
+                return false;
+            if (target is > 0)
+                image["id"] = target.Value;
+            else
+                image.Remove("id");
+            return true;
+        }
+
+        bool RemapViewport(JsonObject style)
+        {
+            if ((style["background"] as JsonObject)?["backgroundImage"] is not JsonObject image)
+                return false;
+            var changed = Remap(image);
+            if (rewriteViewportUrl is not null && image["url"] is JsonValue source &&
+                source.TryGetValue<string>(out var url) && url is not null && InlineImage.IsSafeSource(url))
+            {
+                var rewritten = rewriteViewportUrl(url);
+                if (rewritten != url && InlineImage.IsSafeSource(rewritten))
+                {
+                    image["url"] = rewritten;
+                    changed = true;
+                }
+            }
+            return changed;
         }
     }
 
@@ -76,11 +187,14 @@ public sealed partial class HtmlBlockConverter
     {
         public string Name { get; } = name;
 
+        public string? AttributeMarkup { get; } = attributes;
+
         public JsonObject? Attributes { get; } = ParseAttributes(attributes);
 
         public int Start { get; } = start;
 
-        public StringBuilder Inner { get; } = new();
+        public List<StringBuilder> Parts { get; } = [new()];
+        public string Inner => string.Concat(Parts.Select(static part => part.ToString()));
 
         public List<Block> Children { get; } = [];
 
@@ -105,7 +219,7 @@ public sealed partial class HtmlBlockConverter
         }
     }
 
-    private List<Block> ConvertGutenberg(string source, HtmlConvertOptions options)
+    private List<Block> ConvertGutenberg(string source, HtmlConvertOptions options, Action<Block, string, string?>? capture)
     {
         var root = new List<Block>();
         var stack = new Stack<Frame>();
@@ -127,14 +241,14 @@ public sealed partial class HtmlBlockConverter
                 }
 
                 var frame = stack.Pop();
-                Emit(frame, source[frame.Start..position], stack, root, options);
+                Emit(frame, source[frame.Start..position], stack, root, options, capture);
                 continue;
             }
 
             var opened = new Frame(name, match.Groups["attrs"].Success ? match.Groups["attrs"].Value : null, match.Index);
             if (isVoid)
             {
-                Emit(opened, match.Value, stack, root, options);
+                Emit(opened, match.Value, stack, root, options, capture);
                 continue;
             }
 
@@ -145,7 +259,7 @@ public sealed partial class HtmlBlockConverter
         while (stack.Count > 0)
         {
             var frame = stack.Pop();
-            Emit(frame, source[frame.Start..], stack, root, options);
+            Emit(frame, source[frame.Start..], stack, root, options, capture);
         }
 
         return root;
@@ -156,42 +270,128 @@ public sealed partial class HtmlBlockConverter
     {
         if (stack.Count > 0)
         {
-            stack.Peek().Inner.Append(text);
+            stack.Peek().Parts[^1].Append(text);
         }
         else if (!string.IsNullOrWhiteSpace(text))
         {
-            root.AddRange(ConvertClassic(text, options));
+            if (!options.PreserveFreeform)
+            {
+                root.AddRange(ConvertClassic(text, options));
+                return;
+            }
+
+            var body = Body(text);
+            foreach (var meta in body.QuerySelectorAll("meta"))
+                meta.Remove();
+            if (body.Children.Length > 0 || !string.IsNullOrWhiteSpace(body.TextContent))
+                root.Add(Make("core/freeform", Attrs(("html", body.InnerHtml.Trim()))));
         }
     }
 
-    private void Emit(Frame frame, string outer, Stack<Frame> stack, List<Block> root, HtmlConvertOptions options)
+    private void Emit(Frame frame, string outer, Stack<Frame> stack, List<Block> root, HtmlConvertOptions options, Action<Block, string, string?>? capture)
     {
         var blocks = MapFrame(frame, outer, options);
+        // 统一入口覆盖叶子和嵌套容器；未知块的降级结果不继承外来布局属性。
+        foreach (var block in blocks)
+        {
+            if (block.Type == frame.Name || frame.Name == "core/block" && block.Type == PatternContent.RefBlock)
+            {
+                GridSpanTransfer.Import(block, frame.Attributes);
+                ViewportStyleTransfer.Import(block, frame.Attributes);
+                BindingTransfer.Import(block, frame.Attributes);
+            }
+        }
         if (stack.Count > 0)
         {
             var parent = stack.Peek();
+            // 图片无图注转换为封面时，WordPress 仍保存一个空段落作为盖字编辑入口。
+            if (parent.Name == "core/cover" && frame.Name == "core/paragraph" && blocks.Count == 0)
+            {
+                blocks.Add(Make("core/paragraph", TextBlockTransfer.Import(frame.Attributes, Body(frame.Inner).QuerySelector("p"), "", heading: false)));
+                GridSpanTransfer.Import(blocks[0], frame.Attributes);
+                ViewportStyleTransfer.Import(blocks[0], frame.Attributes);
+            }
             parent.Children.AddRange(blocks);
+            foreach (var _ in blocks)
+                parent.Parts.Add(new StringBuilder());
             parent.ChildFrames.Add(frame);
         }
         else
         {
             root.AddRange(blocks);
         }
+        if (capture is not null && blocks.Count == 1)
+            capture(blocks[0], outer, ContainerMarkup(frame));
+    }
+
+    // 仅这些容器的直属子块连续排列，前后包装可独立于子块比对。
+    private static string? ContainerMarkup(Frame frame)
+    {
+        if (frame.Name is not ("core/group" or "core/columns" or "core/column" or "core/buttons") ||
+            frame.Parts.Count < 2 || frame.ChildFrames.Count != frame.Children.Count ||
+            frame.Parts.Skip(1).Take(frame.Parts.Count - 2).Any(static part => !string.IsNullOrWhiteSpace(part.ToString())))
+        {
+            return null;
+        }
+
+        return string.Join('\0', frame.Name, frame.AttributeMarkup?.Trim(), frame.Parts[0].ToString().Trim(), frame.Parts[^1].ToString().Trim());
     }
 
     /// <summary>一个注释块 → 零到多个区块。</summary>
     private List<Block> MapFrame(Frame frame, string outer, HtmlConvertOptions options)
     {
         var attrs = frame.Attributes;
-        var inner = frame.Inner.ToString();
+        if (WordPressFallback.IsPluginType(frame.Name))
+        {
+            var saved = attrs?.DeepClone().AsObject() ?? new JsonObject();
+            saved[WordPressFallback.Attribute] = new JsonArray(frame.Parts.Select(static part => JsonValue.Create(part.ToString())).ToArray());
+            return [Make(frame.Name, saved, frame.Children)];
+        }
+        if (CommentsBlockTransfer.Matches(frame.Name))
+            return [Make(frame.Name == "core/post-comments" ? "core/comments" : frame.Name, CommentsBlockTransfer.Import(frame.Name, attrs), frame.Children)];
+        if (SocialLinksTransfer.Matches(frame.Name))
+            return [Make(frame.Name, SocialLinksTransfer.Import(attrs), frame.Children)];
+        if (AudioPlaylistTransfer.Matches(frame.Name))
+            return [Make(frame.Name, AudioPlaylistTransfer.Import(frame.Name, attrs, Body(frame.Inner), options), frame.Children)];
+        var inner = frame.Inner;
         var body = Body(inner);
+        if (FiniteTransfer.Matches(frame.Name))
+            return [FiniteTransfer.ImportBlock(frame.Name, attrs, body.FirstElementChild, options, frame.Children)];
+        if (frame.Name == "core/file")
+            return [FileTransfer.Import(attrs, body.FirstElementChild, options)];
         switch (frame.Name)
         {
+            case "core/page-list":
+                return [Make(frame.Name, PageListTransfer.Import(attrs))];
+
+            case "core/navigation-overlay-close":
+                return [Make(frame.Name, Attrs(("displayMode", QuoteTransfer.Text(attrs, "displayMode")), ("text", QuoteTransfer.Text(attrs, "text")),
+                    ("className", QuoteTransfer.Text(attrs, "className")), ("anchor", QuoteTransfer.Text(attrs, "anchor"))))];
+
+            case "core/navigation":
+            case "core/navigation-link":
+            case "core/navigation-submenu":
+                return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
+            case "core/home-link":
+                return [Make(frame.Name, NavigationTransfer.Import(frame.Name, attrs, options))];
+
+            case "core/site-title":
+            case "core/site-tagline":
+            case "core/site-logo":
+                return [Make(frame.Name, SiteIdentityTransfer.Import(frame.Name, attrs, body.QuerySelector("h1,h2,h3,h4,h5,h6,p")))];
+
+            case "core/post-date":
+                return [Make(frame.Name, PostDateTransfer.Import(attrs))];
+
+            case "core/footnotes":
+                return [Make("core/footnotes", new JsonObject { ["notes"] = new JsonArray() })];
             case "core/paragraph":
             {
                 var p = body.QuerySelector("p");
                 var text = (p?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/paragraph", Attrs(("text", text), ("align", TextAlign(attrs?["align"]?.GetValue<string>(), p)), ("dropCap", Bool(attrs, "dropCap") ? true : null)))];
+                return text.Length == 0 && !options.PreserveEmptyParagraphs && BindingTransfer.Declarations(attrs) is not { Count: > 0 }
+                    ? [] : [Make("core/paragraph", TextBlockTransfer.Import(attrs, p, RewriteInline(text, options), heading: false))];
             }
 
             case "core/heading":
@@ -199,47 +399,118 @@ public sealed partial class HtmlBlockConverter
                 var h = body.QuerySelector("h1,h2,h3,h4,h5,h6");
                 var level = Int(attrs, "level") ?? (h is not null && h.LocalName.Length == 2 ? h.LocalName[1] - '0' : 2);
                 var text = (h?.InnerHtml ?? inner).Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", Attrs(("text", text), ("level", Math.Clamp(level, 1, 6)), ("align", TextAlign(attrs?["textAlign"]?.GetValue<string>(), h))))];
+                return text.Length == 0 && BindingTransfer.Declarations(attrs) is not { Count: > 0 } ? [] : [Make("core/heading", TextBlockTransfer.Import(attrs, h, RewriteInline(text, options), heading: true, level))];
             }
 
             case "core/list":
             {
                 var list = body.QuerySelector("ul,ol");
-                var ordered = Bool(attrs, "ordered") || list?.LocalName == "ol";
-                var start = Int(attrs, "start") ?? (list is not null && int.TryParse(list.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : 1);
                 var items = frame.ChildFrames.Count > 0 ? frame.Children : list is null ? [] : ListItems(list, options);
-                return items.Count == 0 ? [] : [Make("core/list", Attrs(("ordered", ordered ? true : null), ("start", start != 1 ? start : null)), items)];
+                return items.Count == 0 ? [] : [Make("core/list", TextBlockTransfer.ImportList(attrs, list), items)];
             }
 
             case "core/list-item":
             {
                 var li = body.QuerySelector("li");
-                return li is null ? [] : [ListItem(li, frame.Children.Count > 0 ? frame.Children : null, options)];
+                return li is null ? [] : [ListItem(li, frame.Children.Count > 0 ? frame.Children : null, options, attrs)];
+            }
+
+            case "core/math":
+            {
+                var math = body.QuerySelector("math");
+                return [Make(frame.Name, MathBlockTransfer.Import(attrs, math?.ParentElement is { LocalName: "div" } shell ? shell : math, math))];
             }
 
             case "core/quote":
-            case "core/pullquote":
             {
-                // 新式引用：段落是嵌套的注释块，外壳里只剩 blockquote 与 cite——第一段做引文，其余做子块
-                if (frame.Children.Count > 0)
-                {
-                    var first = frame.Children[0];
-                    var rest = frame.Children.Skip(first.Type == "core/paragraph" ? 1 : 0).ToList();
-                    var text = first.Type == "core/paragraph" ? first.GetString("text") ?? "" : "";
-                    var cite = body.QuerySelector("cite")?.InnerHtml.Trim();
-                    return [Make("core/quote", Attrs(("text", text), ("citation", string.IsNullOrEmpty(cite) ? null : cite)), rest.Count == 0 ? null : rest)];
-                }
-
-                return Quote(body.QuerySelector("blockquote") ?? body, options);
+                // 纯注释子块复用已转换结果；经典内容混排时才重新解析完整保存 HTML。
+                var shell = body.QuerySelector("blockquote");
+                var children = frame.ChildFrames.Count > 0 && shell is not null && shell.Children.All(static child => child.LocalName is "cite" or "footer") ? frame.Children : null;
+                return Quote(Body(outer).QuerySelector("blockquote") ?? body, options, attrs, children);
             }
 
+            case "core/pullquote":
+            {
+                var figure = body.QuerySelector("figure");
+                var quote = figure?.QuerySelector("blockquote") ?? body.QuerySelector("blockquote");
+                return [Pullquote(attrs, figure, quote, options)];
+            }
+
+            case "core/read-more":
+                return [Make(frame.Name, ReadMoreTransfer.Import(attrs))];
+            case "core/categories":
+                return [Make(frame.Name, CategoriesTransfer.Import(attrs))];
+            case "core/icon":
+                return [Make(frame.Name, IconBlockTransfer.Import(attrs))];
+            case "core/latest-posts":
+                return [Make(frame.Name, LatestPostsTransfer.Import(attrs, options))];
+            case "core/tag-cloud":
+                return [Make(frame.Name, TagCloudTransfer.Import(attrs))];
+            case "core/post-comments-count":
+            case "core/post-comments-link":
+            case "core/post-comments-form":
+                return [Make(frame.Name, PostCommentsTransfer.Import(attrs))];
+            case "core/post-time-to-read":
+                return [Make(frame.Name, PostTimeToReadTransfer.Import(attrs))];
+            case "core/post-featured-image":
+                return [Make(frame.Name, FeaturedImageTransfer.Import(attrs))];
+            case "core/post-title":
+            case "core/post-excerpt":
+            case "core/post-author":
+            case "core/post-author-name":
+                return [Make(frame.Name, PostLeafTransfer.Import(frame.Name, attrs))];
+            case "core/post-navigation-link":
+            case "core/post-content":
+            case "core/query-title":
+            case "core/loginout":
+            case "core/search":
+            case "core/archives":
+            case "core/calendar":
+            case "core/breadcrumbs":
+            case "core/rss":
+                return [Make(frame.Name, ContextualBlockTransfer.Import(attrs, frame.Name == "core/post-navigation-link", regularAlign: frame.Name is "core/search" or "core/archives" or "core/calendar" or "core/breadcrumbs" or "core/rss" or "core/post-content"))];
+            case "core/post-author-biography":
+                return [Make(frame.Name, PostAuthorBiographyTransfer.Import(attrs))];
+            case "core/avatar":
+                return [Make(frame.Name, AvatarTransfer.Import(attrs, options))];
+            case "core/post-terms":
+            {
+                var values = PostTermsTransfer.Import(attrs);
+                foreach (var key in new[] { "prefix", "suffix" })
+                    values[key] = RewriteInline(QuoteTransfer.Text(values, key) ?? "", options);
+                return [Make(frame.Name, values)];
+            }
+            case "core/terms-query":
+            case "core/term-template":
+            case "core/term-name":
+            case "core/term-count":
+            case "core/term-description":
+                return [Make(frame.Name, TermsQueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
+            case "core/query":
+            case "core/query-pagination":
+            case "core/query-pagination-previous":
+            case "core/query-pagination-numbers":
+            case "core/query-pagination-next":
+            case "core/query-no-results":
+            case "core/post-template":
+                return [Make(frame.Name, QueryTransfer.Import(frame.Name, attrs, options), frame.Children)];
+
+            case "core/query-total":
+                return [Make(frame.Name, QueryTransfer.Import(frame.Name, attrs, options))];
+
             case "core/code":
+            {
+                var pre = body.QuerySelector("pre");
+                var code = pre?.QuerySelector("code") ?? body.QuerySelector("code") ?? pre ?? body;
+                return [Make("core/code", ImportCode(attrs, pre ?? code, code, options))];
+            }
+
             case "core/preformatted":
             case "core/verse":
             {
-                var code = body.QuerySelector("code") ?? body.QuerySelector("pre") ?? body;
-                var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent.Trim('\n')), ("language", language)))];
+                var pre = body.QuerySelector("pre") ?? body;
+                return [Preformatted(frame.Name, attrs, pre, options)];
             }
 
             case "core/image":
@@ -251,105 +522,111 @@ public sealed partial class HtmlBlockConverter
                 }
 
                 var figure = body.QuerySelector("figure");
-                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), Int(attrs, "id"), attrs?["sizeSlug"]?.GetValue<string>(), options)];
+                long? media = attrs?["id"] is JsonValue value && long.TryParse(value.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
+                return [Image(img, img.ParentElement is { LocalName: "a" } a ? a : null, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs?["align"]?.GetValue<string>() ?? AlignFromClasses(figure ?? img), media, attrs?["sizeSlug"]?.GetValue<string>(), options, Bool(attrs, "isDecorative"), attrs)];
             }
 
             case "core/gallery":
             {
-                var ids = new List<long>();
-                if (attrs?["ids"] is JsonArray array)
-                {
-                    ids.AddRange(array.Select(static n => n?.GetValue<long>() ?? 0).Where(static n => n > 0));
-                }
-
-                foreach (var child in frame.Children.Where(static c => c.Type == "core/image"))
-                {
-                    if (child.Attrs is { } childAttrs && childAttrs.TryGetProperty("media", out var mediaId) && mediaId.TryGetInt64(out var id))
-                    {
-                        ids.Add(id);
-                    }
-                }
-
-                foreach (var img in body.QuerySelectorAll("img"))
-                {
-                    if (WpImageId(img) is { } id)
-                    {
-                        ids.Add(id);
-                    }
-                }
-
-                var mapped = ids.Distinct().Select(id => frame.Children.Count > 0 && frame.Children.Any(c => c.Type == "core/image" && c.GetInt32("media") == id) ? id : options.MapMediaId?.Invoke(id)).Where(static id => id is > 0).Select(static id => id!.Value).Distinct().ToList();
-                if (mapped.Count > 0)
-                {
-                    return [Make("core/gallery", Attrs(("items", mapped), ("columns", Int(attrs, "columns")), ("caption", body.QuerySelector("figure > figcaption")?.InnerHtml.Trim())))];
-                }
-
-                // 对不上媒体 ID 的图集：每张图各自一块，地址照改
-                return [.. body.QuerySelectorAll("img").Select(img => Image(img, null, img.Closest("figure")?.QuerySelector("figcaption")?.InnerHtml.Trim(), null, null, null, options))];
+                return [Gallery(attrs, body.QuerySelector("figure,ul,figcaption"), frame.Children, options)];
             }
 
             case "core/video":
             {
                 var video = body.QuerySelector("video");
-                return video is null ? [Make("core/html", Attrs(("html", inner.Trim())))] : [Video(video, options)];
+                if (video is not null)
+                    return [Video(video, options, Int(attrs, "id"), attrs)];
+                if (body.FirstElementChild is not { LocalName: "figure" } figure || !figure.ClassList.Contains("wp-block-video") ||
+                    figure.NextElementSibling is not null || figure.Children.Length > 0 || !string.IsNullOrWhiteSpace(figure.TextContent))
+                {
+                    return [Make("core/html", Attrs(("html", inner.Trim())))];
+                }
+                var appearance = RootAuthoringTransfer.Import("core/video", attrs, figure);
+                appearance["keepEmptyFrame"] = true;
+                appearance["playsInline"] = false;
+                return [Make("core/video", appearance)];
             }
 
             case "core/embed":
             case var embed when embed.StartsWith("core-embed/", StringComparison.Ordinal):
             {
-                var url = attrs?["url"]?.GetValue<string>() ?? body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
-                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, attrs?["providerNameSlug"]?.GetValue<string>())];
+                var provider = QuoteTransfer.Text(attrs, "providerNameSlug");
+                var wrapperUrl = body.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim();
+                var wrapperProvider = InferEmbedProvider(wrapperUrl);
+                var url = attrs?["url"]?.GetValue<string>() ??
+                    ((wrapperProvider is "speaker-deck" or "flickr" or "cloudup" || PublicationEmbedSource.IsProvider(wrapperProvider)) &&
+                        (provider is null || provider == RootAuthoringTransfer.NativeEmbedProviderSlug(wrapperProvider!)) ? wrapperUrl : null) ??
+                    body.QuerySelector("iframe")?.GetAttribute("src") ?? body.TextContent.Trim();
+                return string.IsNullOrWhiteSpace(url) ? [] : [Embed(url, provider, attrs, body.QuerySelector("figure,p"))];
             }
 
             case "core/separator":
-                return [Make("core/separator", null)];
+                return [Make("core/separator", SeparatorTransfer.Import(attrs, body.QuerySelector("hr,div.wp-block-separator,div.np-separator")))];
 
             case "core/spacer":
+                return [Make("core/spacer", SpacerTransfer.Import(attrs, body.QuerySelector("div")))];
+
             case "core/more":
+                var marker = MoreCommentPattern().Match(inner);
+                return [Make("core/more", Attrs(("customText", QuoteTransfer.Text(attrs, "customText") ?? (marker.Success ? marker.Groups[1].Value.Trim() : "")),
+                    ("noTeaser", attrs?["noTeaser"]?.GetValue<bool>() ?? inner.Contains("<!--noteaser-->", StringComparison.Ordinal))))];
             case "core/nextpage":
             case "core/page-break":
-                return [];
+                return [Make("core/nextpage", null)];
 
             case "core/buttons":
-                return frame.Children.Count == 0 ? [] : [Make("core/buttons", null, frame.Children)];
+                return [Make("core/buttons", RootAuthoringTransfer.Import("core/buttons", attrs, body.QuerySelector(".wp-block-buttons,div")), frame.Children)];
 
             case "core/button":
             {
-                var a = body.QuerySelector("a");
+                var a = body.QuerySelector("a,button");
                 var text = (a?.InnerHtml ?? body.TextContent).Trim();
-                return text.Length == 0 ? [] : [Make("core/button", Attrs(("text", text), ("url", Rewrite(a?.GetAttribute("href"), options)), ("target", a?.GetAttribute("target") == "_blank" ? "_blank" : null)))];
+                return [Button(attrs, body.QuerySelector(".wp-block-button"), a, text, options)];
             }
 
             case "core/columns":
-                return frame.Children.Count == 0 ? [] : [Make("core/columns", Attrs(("verticalAlign", attrs?["verticalAlignment"]?.GetValue<string>())), frame.Children)];
+                return [Make("core/columns", ColumnsTransfer.Import(attrs, body.FirstElementChild), frame.Children)];
 
             case "core/column":
-                return [Make("core/column", Attrs(("width", attrs?["width"]?.GetValue<string>())), frame.Children)];
+                return [Make("core/column", ColumnsTransfer.Import(attrs, body.FirstElementChild), frame.Children)];
+
+            case "core/media-text":
+            {
+                var shell = body.FirstElementChild;
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(shell?.QuerySelector(".wp-block-media-text__content, .np-media-text__content")?.InnerHtml ?? "", options);
+                return [Make("core/media-text", MediaTextTransfer.Import(attrs, shell, options), children)];
+            }
+
+            case "core/cover":
+            {
+                var shell = body.FirstElementChild;
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(shell?.QuerySelector(".wp-block-cover__inner-container")?.InnerHtml ?? "", options);
+                return [Make("core/cover", CoverTransfer.Import(attrs, shell, options), children)];
+            }
 
             case "core/group":
-                return frame.Children.Count == 0 ? [] : [Make("core/group", Attrs(("tagName", attrs?["tagName"]?.GetValue<string>() is { } tag && tag is "section" or "aside" or "header" or "footer" ? tag : null)), frame.Children)];
+            {
+                var children = frame.ChildFrames.Count > 0 ? frame.Children : ConvertClassic(inner, options);
+                return [Make("core/group", TextBlockTransfer.ImportGroup(attrs, body.FirstElementChild), children)];
+            }
 
             case "core/table":
             {
                 var table = body.QuerySelector("table");
-                return table is null ? [] : [Table(table, body.QuerySelector("figcaption")?.InnerHtml.Trim())];
+                return table is null ? [] : [Table(table, body.QuerySelector("figcaption")?.InnerHtml.Trim(), attrs)];
             }
 
             case "core/html":
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/html", Attrs(("html", inner.Trim())))];
 
             case "core/block":
-            {
-                // 同步样板的引用（wp_block）：ref 换成本站样板的 ID；换不出来（样板没导进来）就丢掉这个引用
-                long? reference = Int(attrs, "ref") is { } id and > 0 ? options.MapContentId is { } map ? map(id) : id : null;
-                return reference is > 0 ? [Make(PatternContent.RefBlock, Attrs(("ref", reference.Value)))] : [];
-            }
+                return PatternReferenceTransfer.Import(attrs, options) is { } reference ? [reference] : [];
 
             case "core/freeform":
                 return string.IsNullOrWhiteSpace(inner) ? [] : [Make("core/freeform", Attrs(("html", inner.Trim())))];
 
             case "core/shortcode":
-                return ConvertClassic(inner, options);
+                return [ShortcodeTransfer.Import(attrs, inner, options)];
 
             default:
                 // 没有对应物：有子块的当分组，没有的整块 HTML 留着（保存时按块级白名单清洗）
@@ -367,6 +644,9 @@ public sealed partial class HtmlBlockConverter
 
     // ---------- 经典内容 ----------
 
+    [GeneratedRegex(@"<!--more(.*?)-->", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex MoreCommentPattern();
+
     private List<Block> ConvertClassic(string html, HtmlConvertOptions options)
     {
         var blocks = new List<Block>();
@@ -376,6 +656,16 @@ public sealed partial class HtmlBlockConverter
         {
             if (node.NodeType == NodeType.Comment)
             {
+                var text = ((IComment)node).Data.Trim();
+                if (text == "nextpage" || text == "more" || text.StartsWith("more ", StringComparison.Ordinal))
+                {
+                    Flush(inline, blocks, options);
+                    blocks.Add(text == "nextpage" ? Make("core/nextpage", null) : Make("core/more", Attrs(("customText", text.Length > 4 ? text[4..].Trim() : ""), ("noTeaser", false))));
+                }
+                else if (text == "noteaser" && blocks.LastOrDefault() is { Type: "core/more" } more)
+                {
+                    more.Attrs = JsonSerializer.SerializeToElement(Attrs(("customText", more.GetString("customText") ?? ""), ("noTeaser", true)));
+                }
                 continue;
             }
 
@@ -450,11 +740,35 @@ public sealed partial class HtmlBlockConverter
             return result;
         }
 
+        var audio = AudioShortcodePattern().Match(chunk);
+        if (audio.Success)
+        {
+            var attrs = audio.Groups["attrs"].Value;
+            var src = AudioSources.Select(name => ShortcodeAttribute(attrs, name)).FirstOrDefault(static value => !string.IsNullOrWhiteSpace(value));
+            if (src is not null)
+            {
+                var result = new List<Block>();
+                var before = chunk[..audio.Index].Trim();
+                if (before.Length > 0)
+                    result.AddRange(ConvertChunk(before, options));
+                var preload = ShortcodeAttribute(attrs, "preload");
+                result.Add(Make("core/audio", Attrs(("src", Rewrite(src, options)),
+                    ("autoplay", AudioFlag("autoplay")), ("loop", AudioFlag("loop")),
+                    ("preload", preload is "none" or "metadata" or "auto" ? preload : null))));
+                var after = chunk[(audio.Index + audio.Length)..].Trim();
+                if (after.Length > 0)
+                    result.AddRange(ConvertChunk(after, options));
+                return result;
+
+                bool AudioFlag(string name) => ShortcodeAttribute(attrs, name)?.ToLowerInvariant() is "true" or "1" or "on" or "yes";
+            }
+        }
+
         var gallery = GalleryPattern().Match(chunk);
         if (gallery.Success)
         {
             var ids = (ShortcodeAttribute(gallery.Groups["attrs"].Value, "ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? options.MapMediaId?.Invoke(n) : null)
+                .Select(id => long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (options.MapMediaId is { } map ? map(n) : n) : null)
                 .Where(static id => id is > 0)
                 .Select(static id => id!.Value)
                 .ToList();
@@ -483,7 +797,7 @@ public sealed partial class HtmlBlockConverter
         }
 
         // 单独一行的地址：WordPress 会自动嵌入
-        if (Uri.TryCreate(chunk, UriKind.Absolute, out var bare) && !chunk.Contains('<', StringComparison.Ordinal) && !chunk.Any(char.IsWhiteSpace) && IsEmbedHost(bare.Host))
+        if (Uri.TryCreate(chunk, UriKind.Absolute, out var bare) && !chunk.Contains('<', StringComparison.Ordinal) && !chunk.Any(char.IsWhiteSpace) && IsEmbedUrl(bare))
         {
             return [Embed(chunk, null)];
         }
@@ -510,6 +824,17 @@ public sealed partial class HtmlBlockConverter
 
     private List<Block> ConvertElement(IElement element, HtmlConvertOptions options)
     {
+        if (element.ClassList.Contains("wp-block-file"))
+            return [FileTransfer.Import(null, element, options)];
+        if (FiniteTransfer.TypeOf(element) is { } finite)
+        {
+            var shell = (IElement)element.Clone();
+            if (finite == "core/details")
+                shell.Children.FirstOrDefault(static child => child.LocalName == "summary")?.Remove();
+            return [FiniteTransfer.ImportBlock(finite, null, element, options, FiniteTransfer.HasChildren(finite) ? Children(shell, options) : [])];
+        }
+        if (element.ClassList.Contains("wp-block-gallery"))
+            return [Gallery(null, element, [], options)];
         switch (element.LocalName)
         {
             case "p":
@@ -531,24 +856,24 @@ public sealed partial class HtmlBlockConverter
                     return [Image(children[0].Children[0], children[0], null, AlignFromClasses(children[0].Children[0]), null, null, options)];
                 }
 
-                if (children.Length == 0 && Uri.TryCreate(text, UriKind.Absolute, out var bare) && IsEmbedHost(bare.Host))
+                if (children.Length == 0 && Uri.TryCreate(text, UriKind.Absolute, out var bare) && IsEmbedUrl(bare))
                 {
                     return [Embed(text, null)];
                 }
 
-                return [Make("core/paragraph", Attrs(("text", RewriteInline(text, options)), ("align", TextAlign(null, element))))];
+                return [Make("core/paragraph", TextBlockTransfer.Import(null, element, RewriteInline(text, options), heading: false))];
             }
 
             case "h1" or "h2" or "h3" or "h4" or "h5" or "h6":
             {
                 var text = element.InnerHtml.Trim();
-                return text.Length == 0 ? [] : [Make("core/heading", Attrs(("text", text), ("level", element.LocalName[1] - '0'), ("align", TextAlign(null, element))))];
+                return text.Length == 0 ? [] : [Make("core/heading", TextBlockTransfer.Import(null, element, text, heading: true, element.LocalName[1] - '0'))];
             }
 
             case "ul" or "ol":
             {
                 var items = ListItems(element, options);
-                return items.Count == 0 ? [] : [Make("core/list", Attrs(("ordered", element.LocalName == "ol" ? true : null), ("start", int.TryParse(element.GetAttribute("start"), NumberStyles.None, CultureInfo.InvariantCulture, out var start) && start != 1 ? start : null)), items)];
+                return items.Count == 0 ? [] : [Make("core/list", TextBlockTransfer.ImportList(null, element), items)];
             }
 
             case "blockquote":
@@ -556,19 +881,26 @@ public sealed partial class HtmlBlockConverter
 
             case "pre":
             {
+                var verse = element.ClassList.Contains("wp-block-verse") || element.ClassList.Contains("np-block-verse");
+                var preformatted = element.ClassList.Contains("wp-block-preformatted") || element.ClassList.Contains("np-block-preformatted");
+                if (verse || preformatted || element.Children.Length != 1 || element.FirstChild is not IElement { LocalName: "code" })
+                    return [Preformatted(verse ? "core/verse" : "core/preformatted", null, element, options)];
                 var code = element.QuerySelector("code") ?? element;
-                var language = code.ClassList.FirstOrDefault(static c => c.StartsWith("language-", StringComparison.Ordinal))?["language-".Length..];
-                return [Make("core/code", Attrs(("text", code.TextContent.Trim('\n')), ("language", language)))];
+                return [Make("core/code", ImportCode(null, element, code, options))];
             }
 
             case "hr":
-                return [Make("core/separator", null)];
+                return [Make("core/separator", SeparatorTransfer.Import(null, element))];
 
             case "img":
                 return [Image(element, null, null, AlignFromClasses(element), null, null, options)];
 
             case "figure":
             {
+                if (element.ClassList.Contains("wp-block-embed") && element.QuerySelector(".wp-block-embed__wrapper")?.TextContent.Trim() is { Length: > 0 } embedUrl)
+                    return [Embed(embedUrl, null, null, element)];
+                if (element.ClassList.Contains("wp-block-pullquote") || element.ClassList.Contains("np-block-pullquote"))
+                    return [Pullquote(null, element, element.QuerySelector("blockquote"), options)];
                 if (element.QuerySelector("table") is { } table)
                 {
                     return [Table(table, element.QuerySelector("figcaption")?.InnerHtml.Trim())];
@@ -579,9 +911,11 @@ public sealed partial class HtmlBlockConverter
                     return [Video(video, options)];
                 }
 
+                if (element.QuerySelector("audio") is not null)
+                    return [Make("core/audio", AudioPlaylistTransfer.Import("core/audio", null, element, options))];
                 if (element.QuerySelector("iframe") is { } iframe && iframe.GetAttribute("src") is { Length: > 0 } src)
                 {
-                    return [Embed(src, null)];
+                    return [Embed(src, null, null, element)];
                 }
 
                 if (element.QuerySelector("img") is { } img)
@@ -603,14 +937,29 @@ public sealed partial class HtmlBlockConverter
             case "video":
                 return [Video(element, options)];
 
+            case "audio":
+                return [Make("core/audio", AudioPlaylistTransfer.Import("core/audio", null, element, options))];
+
             case "iframe":
             {
                 var src = element.GetAttribute("src");
-                return !string.IsNullOrEmpty(src) && Uri.TryCreate(src, UriKind.Absolute, out var uri) && IsEmbedHost(uri.Host) ? [Embed(src, null)] : [Make("core/html", Attrs(("html", element.OuterHtml)))];
+                return !string.IsNullOrEmpty(src) && Uri.TryCreate(src, UriKind.Absolute, out var uri) && IsEmbedUrl(uri) ? [Embed(src, null)] : [Make("core/html", Attrs(("html", element.OuterHtml)))];
             }
 
             case "div" or "section" or "article" or "aside" or "main" or "header" or "footer" or "nav" or "center":
             {
+                if (element.ClassList.Contains("wp-block-buttons"))
+                {
+                    var buttons = element.Children.Where(static child => child.ClassList.Contains("wp-block-button")).SelectMany(child => ConvertElement(child, options)).ToList();
+                    return [Make("core/buttons", RootAuthoringTransfer.Import("core/buttons", null, element), buttons)];
+                }
+                if (element.ClassList.Contains("wp-block-button") && element.QuerySelector("a,button") is { } button)
+                    return [Button(null, element, button, button.InnerHtml.Trim(), options)];
+                if (element.LocalName == "div" && (element.ClassList.Contains("wp-block-separator") || element.ClassList.Contains("np-separator")) && element.Children.Length == 0 && string.IsNullOrWhiteSpace(element.TextContent))
+                {
+                    return [Make("core/separator", SeparatorTransfer.Import(null, element))];
+                }
+
                 if (element.ClassList.Contains("wp-caption") && element.QuerySelector("img") is { } captioned)
                 {
                     var text = element.QuerySelector(".wp-caption-text")?.InnerHtml.Trim();
@@ -623,6 +972,21 @@ public sealed partial class HtmlBlockConverter
             default:
                 return [Make("core/html", Attrs(("html", element.OuterHtml)))];
         }
+    }
+
+    private Block Button(JsonObject? attrs, IElement? wrapper, IElement? link, string text, HtmlConvertOptions options)
+    {
+        var result = TextBlockTransfer.ImportButton(attrs, wrapper, link, RewriteInline(text, options));
+        if (result["tagName"]?.GetValue<string>() == "button")
+            return Make("core/button", result);
+        var url = Rewrite(link?.GetAttribute("href"), options);
+        if (SafeLink(url))
+            result["url"] = url;
+        if (link?.GetAttribute("target") is { } target)
+            result["target"] = target;
+        if (link?.GetAttribute("rel") is { } rel)
+            result["rel"] = rel;
+        return Make("core/button", result);
     }
 
     /// <summary>容器元素：子节点按经典规则各自成块。</summary>
@@ -655,7 +1019,7 @@ public sealed partial class HtmlBlockConverter
         [.. list.Children.Where(static c => c.LocalName == "li").Select(li => ListItem(li, null, options))];
 
     /// <summary>列表项：自己的文字（不含嵌套列表）做 text，嵌套的 <c>ul</c> / <c>ol</c> 做子块。</summary>
-    private Block ListItem(IElement li, List<Block>? childBlocks, HtmlConvertOptions options)
+    private Block ListItem(IElement li, List<Block>? childBlocks, HtmlConvertOptions options, JsonObject? source = null)
     {
         var text = new StringBuilder();
         var children = childBlocks ?? [];
@@ -668,7 +1032,7 @@ public sealed partial class HtmlBlockConverter
                     var items = ListItems(nested, options);
                     if (items.Count > 0)
                     {
-                        children.Add(Make("core/list", Attrs(("ordered", nested.LocalName == "ol" ? true : null)), items));
+                        children.Add(Make("core/list", TextBlockTransfer.ImportList(null, nested), items));
                     }
                 }
             }
@@ -678,108 +1042,456 @@ public sealed partial class HtmlBlockConverter
             }
             else if (node.NodeType == NodeType.Text)
             {
-                text.Append(node.TextContent);
+                text.Append(WebUtility.HtmlEncode(node.TextContent));
             }
         }
 
-        return Make("core/list-item", Attrs(("text", RewriteInline(text.ToString().Trim(), options))), children.Count == 0 ? null : children);
+        var appearance = RootAuthoringTransfer.Import("core/list-item", source, li);
+        appearance["text"] = RewriteInline(text.ToString().Trim(), options);
+        return Make("core/list-item", appearance, children.Count == 0 ? null : children);
     }
 
-    private static List<Block> Quote(IElement quote, HtmlConvertOptions options)
+    private Block Preformatted(string name, JsonObject? attrs, IElement pre, HtmlConvertOptions options) =>
+        Make(name, PreformattedTransfer.Import(attrs, pre, ProjectInline(pre, options) ?? RewriteInline(pre.InnerHtml, options), options.RewriteUrl));
+
+    private Block Pullquote(JsonObject? attrs, IElement? figure, IElement? quote, HtmlConvertOptions options)
     {
-        var cite = quote.QuerySelector("cite") ?? quote.QuerySelector("footer");
-        var paragraphs = quote.Children.Where(static c => c.LocalName == "p").ToList();
-        string text;
-        var children = new List<Block>();
-        if (paragraphs.Count > 0)
-        {
-            text = paragraphs[0].InnerHtml.Trim();
-            children.AddRange(paragraphs.Skip(1).Select(p => p.InnerHtml.Trim()).Where(static t => t.Length > 0).Select(t => Make("core/paragraph", Attrs(("text", t)))));
-        }
-        else
-        {
-            var clone = quote.Clone() as IElement ?? quote;
-            clone.QuerySelector("cite")?.Remove();
-            clone.QuerySelector("footer")?.Remove();
-            text = clone.InnerHtml.Trim();
-        }
-
-        if (text.Length == 0 && children.Count == 0)
-        {
-            return [];
-        }
-
-        _ = options;
-        return [Make("core/quote", Attrs(("text", text), ("citation", cite?.InnerHtml.Trim())), children.Count == 0 ? null : children)];
+        var result = QuoteTransfer.Import(attrs, figure, options.RewriteUrl, pullquote: true);
+        result.Remove("allowedBlocks");
+        if (attrs?["metadata"] is JsonObject metadata)
+            result["metadata"] = metadata.DeepClone();
+        result["value"] = RewriteInline(quote?.QuerySelector("p")?.InnerHtml ?? QuoteTransfer.Text(attrs, "value") ?? "", options);
+        result["citation"] = RewriteInline(quote?.QuerySelector("cite,footer")?.InnerHtml ?? QuoteTransfer.Text(attrs, "citation") ?? "", options);
+        return Make("core/pullquote", result);
     }
 
-    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options)
+    private List<Block> Quote(IElement quote, HtmlConvertOptions options, JsonObject? attrs = null, IReadOnlyList<Block>? framedChildren = null)
     {
+        var clone = (IElement)quote.Clone();
+        var cite = clone.Children.FirstOrDefault(static child => child.LocalName is "cite" or "footer");
+        var citation = cite?.TextContent ?? QuoteTransfer.Text(attrs, "citation");
+        cite?.Remove();
+        var children = (framedChildren ?? Convert(clone.InnerHtml, options).Blocks).ToList();
+        var text = QuoteTransfer.Text(attrs, "text") ?? "";
+        if (children.FirstOrDefault() is { Type: "core/paragraph", Attrs: { ValueKind: JsonValueKind.Object } paragraph } lead)
+        {
+            // 仅折叠纯正文段落。带排版或绑定的首段保留为可编辑的子区块。
+            text = "";
+            if (lead.Name is null && lead.Visibility is null && lead.Bindings is null && lead.IgnoredHookedBlocks is null &&
+                paragraph.EnumerateObject().All(static property => property.NameEquals("text")))
+            {
+                text = lead.GetString("text") ?? "";
+                children.RemoveAt(0);
+            }
+        }
+        var result = QuoteTransfer.Import(attrs, quote, options.RewriteUrl);
+        result["text"] = text;
+        var formattedCitation = cite?.LocalName == "cite" ? ProjectInline(cite, options, preserveBreakElements: true) : null;
+        if (!string.IsNullOrWhiteSpace(citation) || formattedCitation is not null && cite?.QuerySelector("img,math") is not null)
+        {
+            if (cite is not null)
+            {
+                result["citation"] = formattedCitation ?? WebUtility.HtmlEncode(citation);
+                result["citationFormat"] = "html";
+            }
+            else
+            {
+                result["citation"] = citation;
+            }
+        }
+        return [Make("core/quote", result, children.Count == 0 ? null : children)];
+    }
+
+    private static Block Gallery(JsonObject? source, IElement? shell, IReadOnlyList<Block> nested, HtmlConvertOptions options)
+    {
+        var children = nested.Where(static child => child.Type == "core/image").ToList();
+        // 嵌套块已经完成映射，不能重新从包装 HTML 扫描或二次映射附件。
+        if (children.Count == 0 && shell is not null)
+        {
+            foreach (var img in shell.QuerySelectorAll("img"))
+            {
+                var figure = img.Closest("figure");
+                var item = img.Closest("li");
+                var caption = figure != shell ? figure?.Children.FirstOrDefault(static c => c.LocalName == "figcaption")?.InnerHtml.Trim() : null;
+                caption ??= item?.QuerySelector("figcaption")?.InnerHtml.Trim();
+                children.Add(Image(img, img.ParentElement is { LocalName: "a" } anchor ? anchor : null, caption, null, long.TryParse(img.GetAttribute("data-id"), NumberStyles.None, CultureInfo.InvariantCulture, out var legacyId) && legacyId > 0 ? legacyId : null,
+                    source?["sizeSlug"]?.GetValue<string>(), options));
+            }
+        }
+        var ids = children.Select(ImageTransfer.MediaId).Where(static id => id > 0).ToList();
+        if (children.Count == 0 && source?["ids"] is JsonArray oldIds)
+        {
+            foreach (var node in oldIds)
+            {
+                if (node is JsonValue value && value.TryGetValue<long>(out var raw) && raw > 0 &&
+                    (options.MapMediaId is { } map ? map(raw) : raw) is > 0 and var mapped)
+                {
+                    ids.Add(mapped);
+                }
+            }
+        }
+        var columns = Int(source, "columns");
+        if (columns is null && shell?.ClassList.FirstOrDefault(static c => c.StartsWith("columns-", StringComparison.Ordinal)) is { } columnClass &&
+            int.TryParse(columnClass.AsSpan(8), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+        {
+            columns = parsed;
+        }
+
+        var attrs = Attrs(("items", ids.Count > 0 ? ids : null), ("columns", columns),
+            ("caption", shell?.LocalName == "figcaption" ? shell.InnerHtml.Trim() : shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim()),
+            ("align", source?["align"]?.GetValue<string>() ?? (shell is null ? null : AlignFromClasses(shell)))) ?? new JsonObject();
+        foreach (var key in new[] { "linkTo", "linkTarget", "navigationButtonType", "imageCrop", "randomOrder", "fixedHeight", "sizeSlug", "aspectRatio", "dynamicContent" })
+        {
+            if (source?[key] is { } value)
+                attrs[key] = value.DeepClone();
+        }
+
+        if (source?["imageCrop"] is null && shell is not null && shell.LocalName != "figcaption" && !shell.ClassList.Contains("is-cropped"))
+            attrs["imageCrop"] = false;
+        foreach (var field in RootAuthoringTransfer.Import("core/gallery", source, shell))
+            attrs[field.Key] = field.Value?.DeepClone();
+        return Make("core/gallery", attrs, children);
+    }
+
+    private static Block Image(IElement img, IElement? anchor, string? caption, string? align, long? wpId, string? sizeSlug, HtmlConvertOptions options, bool decorative = false, JsonObject? wpAttrs = null)
+    {
+        decorative |= img.GetAttribute("role") is "none" or "presentation";
         var id = wpId ?? WpImageId(img);
-        long? media = id is { } raw ? options.MapMediaId?.Invoke(raw) : null;
+        long? media = id is { } raw ? options.MapMediaId is { } map ? map(raw) : raw : null;
         var size = sizeSlug ?? img.ClassList.FirstOrDefault(static c => c.StartsWith("size-", StringComparison.Ordinal))?["size-".Length..];
         var href = anchor?.GetAttribute("href");
-        return Make("core/image", Attrs(
+        var attributes = Attrs(
             ("media", media),
             ("src", Rewrite(img.GetAttribute("src"), options)),
-            ("alt", img.GetAttribute("alt") ?? ""),
-            ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption),
+            ("alt", decorative ? "" : img.GetAttribute("alt") ?? ""),
+            ("title", img.GetAttribute("title")),
+            ("isDecorative", decorative ? true : null),
+            ("caption", decorative || string.IsNullOrWhiteSpace(caption) ? null : caption),
             ("width", int.TryParse(img.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null),
             ("height", int.TryParse(img.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out var height) && height > 0 ? height : null),
             ("align", align is "left" or "center" or "right" or "wide" or "full" ? align : null),
-            ("link", string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
-            ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null)));
+            ("link", decorative || string.IsNullOrEmpty(href) ? null : Rewrite(href, options)),
+            ("size", size is "thumbnail" or "medium" or "large" or "full" ? size : null));
+        ImageTransfer.Import(attributes ??= new JsonObject(), wpAttrs, img, decorative ? null : anchor);
+        return Make("core/image", attributes);
     }
 
-    private static Block Video(IElement video, HtmlConvertOptions options)
+    private static Block Video(IElement video, HtmlConvertOptions options, long? wpId = null, JsonObject? source = null)
     {
         var src = video.GetAttribute("src") ?? video.QuerySelector("source")?.GetAttribute("src");
-        return Make("core/video", Attrs(
-            ("src", Rewrite(src, options)),
-            ("poster", Rewrite(video.GetAttribute("poster"), options)),
-            ("autoplay", video.HasAttribute("autoplay") ? true : null),
-            ("loop", video.HasAttribute("loop") ? true : null),
-            ("muted", video.HasAttribute("muted") ? true : null),
-            ("controls", video.HasAttribute("controls") ? null : false)));
-    }
-
-    private static Block Embed(string url, string? provider)
-    {
-        provider ??= Uri.TryCreate(url, UriKind.Absolute, out var uri) ? ProviderOf(uri.Host) : null;
-        return Make("core/embed", Attrs(("url", url), ("provider", provider)));
-    }
-
-    private static Block Table(IElement table, string? caption)
-    {
-        var rows = new JsonArray();
-        var hasHeader = false;
-        var first = true;
-        foreach (var tr in table.QuerySelectorAll("tr"))
+        var tracks = new JsonArray();
+        var hasDefault = false;
+        foreach (var item in video.Children.Where(static child => child.LocalName == "track"))
         {
-            var cells = new JsonArray();
-            foreach (var cell in tr.Children.Where(static c => c.LocalName is "td" or "th"))
-            {
-                cells.Add(cell.InnerHtml.Trim());
-            }
-
-            if (cells.Count == 0)
+            var kind = item.GetAttribute("kind") ?? "subtitles";
+            var url = Rewrite(item.GetAttribute("src"), options);
+            if (string.IsNullOrWhiteSpace(url) || kind is not ("captions" or "subtitles" or "chapters" or "descriptions" or "metadata") ||
+                url.Any(char.IsControl) || url.Contains('\\', StringComparison.Ordinal) ||
+                !Uri.TryCreate(new Uri("https://netpress.invalid/"), url, out var resolved) || resolved.Scheme is not ("http" or "https"))
             {
                 continue;
             }
 
-            if (first)
-            {
-                hasHeader = tr.ParentElement?.LocalName == "thead" || tr.Children.All(static c => c.LocalName == "th");
-                first = false;
-            }
-
-            rows.Add(new JsonObject { ["cells"] = cells });
+            var selected = !hasDefault && item.HasAttribute("default");
+            tracks.Add(Attrs(("src", url), ("kind", kind), ("label", item.GetAttribute("label")),
+                ("srcLang", item.GetAttribute("srclang")), ("default", selected ? true : null)));
+            hasDefault |= selected;
         }
 
-        return Make("core/table", Attrs(("rows", rows), ("hasHeader", hasHeader ? true : null), ("caption", string.IsNullOrWhiteSpace(caption) ? null : caption)));
+        var appearance = RootAuthoringTransfer.Import("core/video", source, video.Closest("figure") ?? video);
+        var media = Attrs(
+            ("media", wpId is { } id ? options.MapMediaId?.Invoke(id) : null),
+            ("caption", video.Closest("figure")?.QuerySelector("figcaption")?.InnerHtml.Trim()),
+            ("tracks", tracks.Count > 0 ? tracks : null),
+            ("preload", video.GetAttribute("preload") is "auto" or "metadata" or "none" ? video.GetAttribute("preload") : null),
+            ("playsInline", video.HasAttribute("playsinline")),
+            ("src", Rewrite(src, options)),
+            ("poster", Rewrite(video.GetAttribute("poster"), options)),
+            ("width", Int(source, "width") is > 0 and var savedWidth ? savedWidth :
+                int.TryParse(video.GetAttribute("width"), NumberStyles.None, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null),
+            ("height", Int(source, "height") is > 0 and var savedHeight ? savedHeight :
+                int.TryParse(video.GetAttribute("height"), NumberStyles.None, CultureInfo.InvariantCulture, out var height) && height > 0 ? height : null),
+            ("autoplay", video.HasAttribute("autoplay") ? true : null),
+            ("loop", video.HasAttribute("loop") ? true : null),
+            ("muted", video.HasAttribute("muted") ? true : null),
+            ("controls", video.HasAttribute("controls") ? null : false));
+        foreach (var field in media!)
+            appearance[field.Key] = field.Value?.DeepClone();
+        return Make("core/video", appearance);
+    }
+
+    private static Block Embed(string url, string? provider, JsonObject? source = null, IElement? shell = null)
+    {
+        if (provider is null && Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            provider = InferEmbedProvider(uri) ?? ProviderOf(uri.Host);
+        provider = provider switch
+        {
+            "wordpress-tv-embed" => "wordpress-tv",
+            "reverbnation-embed" => "reverbnation",
+            "bluesky-social" => "bluesky",
+            "x" => "twitter",
+            "amazon" when PublicationEmbedSource.Find(url)?.Provider == "amazon-kindle" => "amazon-kindle",
+            _ => provider,
+        };
+        url = NormalizeEmbedUrl(url, provider);
+        var appearance = RootAuthoringTransfer.Import("core/embed", source, shell);
+        var responsive = source?["allowResponsive"] is JsonValue flag && flag.TryGetValue<bool>(out var value) ? (bool?)value : null;
+        var slug = QuoteTransfer.Text(source, "providerNameSlug") ?? (provider switch
+        {
+            "wordpress-tv" or "reverbnation" or "bluesky" or "twitter" or "amazon-kindle" => RootAuthoringTransfer.NativeEmbedProviderSlug(provider),
+            "canva" or "issuu" or "scribd" or "pinterest" => provider,
+            "soundcloud" or "ted" or "videopress" or "pocket-casts" or "mixcloud" or "speaker-deck" or "flickr" or "cloudup" or "tiktok" or "reddit" or "tumblr" => provider,
+            _ => null,
+        });
+        if (slug is not null && QuoteTransfer.Text(appearance, "className") is { } classes)
+        {
+            // 原生保存自动生成类型和提供者类，显式作者类与比例类保留。
+            var providerClass = "is-provider-" + slug;
+            var nativeType = QuoteTransfer.Text(source, "type") ?? (slug switch
+            {
+                "soundcloud" or "pocket-casts" or "mixcloud" or "reverbnation" or "reverbnation-embed" or "reddit" or "bluesky" or "bluesky-social" or "tumblr" or "twitter" or "x" => "rich",
+                "ted" or "videopress" or "wordpress-tv" or "wordpress-tv-embed" or "tiktok" => "video",
+                "canva" or "issuu" or "scribd" or "pinterest" or "amazon" => "rich",
+                _ => NativeVisualEmbedType(url, slug),
+            });
+            var typeClass = nativeType is null ? null : "is-type-" + nativeType;
+            var declared = QuoteTransfer.Text(source, "className")?.Split(' ') ?? [];
+            // 原生比例类由提供者和缩放设置决定，导出时重新生成。
+            var defaultRatio = typeClass == "is-type-video" && slug is "youtube" or "vimeo" &&
+                source?["responsive"] is JsonValue support && support.TryGetValue<bool>(out var enabled) && enabled &&
+                declared.Contains("wp-embed-aspect-16-9", StringComparer.Ordinal) && declared.Contains("wp-has-aspect-ratio", StringComparer.Ordinal);
+            var providerRatio = provider is "mixcloud" or "reverbnation" or "flickr" or "cloudup" ||
+                provider == "speaker-deck" && responsive == false || PublicationEmbedSource.IsProvider(provider);
+            var custom = string.Join(' ', classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(token =>
+                (!defaultRatio || token is not ("wp-embed-aspect-16-9" or "wp-has-aspect-ratio")) &&
+                (!providerRatio || token != "wp-has-aspect-ratio" && !token.StartsWith("wp-embed-aspect-", StringComparison.Ordinal)) &&
+                ((token != providerClass && token != typeClass) || declared.Contains(token, StringComparer.Ordinal))));
+            if (custom.Length == 0)
+                appearance.Remove("className");
+            else
+                appearance["className"] = custom;
+        }
+        appearance["url"] = url;
+        appearance["provider"] = provider;
+        if (provider is "spotify" or "canva" && QuoteTransfer.Text(source, "type") == "video")
+        {
+            // 原生保存壳只保留类型及比例类，没有播放器宽高。
+            appearance["playback"] = new JsonObject { ["url"] = url, ["width"] = 0, ["height"] = 0, ["kind"] = "video" };
+        }
+        if (shell?.Children.FirstOrDefault(static child => child.LocalName == "figcaption")?.InnerHtml.Trim() is { } caption)
+            appearance["caption"] = caption;
+        if (responsive is { } allowResponsive)
+            appearance["allowResponsive"] = allowResponsive;
+        return Make("core/embed", appearance);
+    }
+
+    private static Block Table(IElement table, string? caption, JsonObject? source = null)
+    {
+        var rows = new JsonArray();
+        var headerCount = 0;
+        var footerCount = 0;
+        var sections = table.QuerySelectorAll("tr").Where(tr => tr.Closest("table") == table)
+            .GroupBy(static tr => tr.ParentElement)
+            .OrderBy(static section => section.Key?.LocalName switch { "thead" => 0, "tfoot" => 2, _ => 1 });
+        foreach (var section in sections)
+        {
+            var sectionRows = section.ToArray();
+            var coveredThrough = -1;
+            for (var index = 0; index < sectionRows.Length; index++)
+            {
+                var tr = sectionRows[index];
+                var elements = tr.Children.Where(static c => c.LocalName is "td" or "th").ToArray();
+                if (elements.Length == 0 && index > coveredThrough)
+                {
+                    continue;
+                }
+
+                var nativeHeader = section.Key?.LocalName == "thead";
+                var footer = section.Key?.LocalName == "tfoot";
+                var inferredHeader = !nativeHeader && !footer && rows.Count == 0 && elements.All(static cell => cell.LocalName == "th");
+                if (nativeHeader || inferredHeader)
+                    headerCount++;
+                if (footer)
+                    footerCount++;
+
+                var cells = new JsonArray();
+                var alignments = new JsonArray();
+                var spans = new JsonArray();
+                foreach (var cell in elements)
+                {
+                    cells.Add(cell.InnerHtml.Trim());
+                    alignments.Add(TextAlign(null, cell, tableCell: true));
+                    var span = new JsonObject();
+                    var width = ReadSpan(cell, "colspan", 1000);
+                    var height = ReadSpan(cell, "rowspan", inferredHeader ? 1 : Math.Min(65534, sectionRows.Length - index));
+                    if (width > 1)
+                    {
+                        span["colspan"] = width;
+                    }
+                    if (height > 1)
+                    {
+                        span["rowspan"] = height;
+                        coveredThrough = Math.Max(coveredThrough, index + height - 1);
+                    }
+
+                    spans.Add(span.Count == 0 ? null : span);
+                }
+
+                var row = new JsonObject { ["cells"] = cells };
+                if (alignments.Any(static item => item is not null))
+                {
+                    row["alignments"] = alignments;
+                }
+
+                if (spans.Any(static item => item is not null))
+                {
+                    row["spans"] = spans;
+                }
+
+                rows.Add(row);
+            }
+        }
+
+        var attrs = TableTransfer.Import(source, table);
+        attrs["rows"] = rows;
+        if (headerCount > 0)
+            attrs["hasHeader"] = true;
+        if (headerCount > 1)
+            attrs["headerRowCount"] = headerCount;
+        attrs["footerRowCount"] = footerCount;
+        caption ??= table.QuerySelector("caption")?.InnerHtml;
+        if (!string.IsNullOrWhiteSpace(caption))
+            attrs["caption"] = caption;
+        return Make("core/table", attrs);
+    }
+
+    private static int ReadSpan(IElement cell, string attribute, int maximum)
+    {
+        if (!int.TryParse(cell.GetAttribute(attribute)?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+        {
+            return 1;
+        }
+
+        return size == 0 && attribute == "rowspan" ? maximum : Math.Clamp(size, 1, maximum);
     }
 
     // ---------- 小工具 ----------
+
+    /// <summary>仅将编辑器已建模的标记投影为可选格式；源码本身始终保留 DOM 字面文本。</summary>
+    private static JsonObject ImportCode(JsonObject? attrs, IElement pre, IElement code, HtmlConvertOptions options)
+    {
+        var literal = code.TextContent;
+        if (code.QuerySelector("math[data-latex], br") is not null)
+        {
+            var clone = (IElement)code.Clone();
+            foreach (var math in clone.QuerySelectorAll("math[data-latex]"))
+                math.Parent!.ReplaceChild(code.Owner!.CreateTextNode(math.GetAttribute("data-latex")!), math);
+            foreach (var lineBreak in clone.QuerySelectorAll("br"))
+                lineBreak.Parent!.ReplaceChild(code.Owner!.CreateTextNode("\n"), lineBreak);
+            literal = clone.TextContent;
+        }
+        var result = TextBlockTransfer.ImportCode(attrs, pre, code, literal);
+        if (pre.LocalName != "pre" || code.ChildElementCount == 0 ||
+            code != pre && (code.LocalName != "code" || code.ParentElement != pre))
+        {
+            return result;
+        }
+        if (ProjectInline(code, options) is { } formatted && formatted.Contains('<'))
+            result["formattedText"] = formatted;
+        return result;
+    }
+
+    /// <summary>按编辑器已建模的标记复用安全投影；任何无法表达的节点使整个格式降级为字面文本。</summary>
+    private static string? ProjectInline(IElement source, HtmlConvertOptions options, bool preserveBreakElements = false)
+    {
+        var formatted = new StringBuilder();
+        return Append(source, formatted) ? formatted.ToString() : null;
+
+        bool Append(INode parent, StringBuilder html)
+        {
+            foreach (var node in parent.ChildNodes)
+            {
+                if (node is IText text)
+                {
+                    html.Append(HtmlMarkupFormatter.Instance.Text(text));
+                    continue;
+                }
+                if (node is IElement { LocalName: "br" })
+                {
+                    if (preserveBreakElements)
+                        html.Append("<br>");
+                    else
+                        html.Append('\n');
+                    continue;
+                }
+                if (node is IElement { LocalName: "img" } image)
+                {
+                    if (InlineImageMarkup(image, options) is not { } markup)
+                        return false;
+                    html.Append(markup);
+                    continue;
+                }
+                if (node is IElement { LocalName: "math" } math)
+                {
+                    if (InlineMath.Markup(math.OuterHtml) is not { } markup)
+                        return false;
+                    html.Append(markup);
+                    continue;
+                }
+                if (node is IElement { LocalName: "sup" } footnote && int.TryParse(footnote.TextContent, out var number) &&
+                    BlockFootnotes.Reference(footnote.GetAttribute("data-fn"), number) is { } reference)
+                {
+                    html.Append(reference);
+                    continue;
+                }
+                if (node is not IElement element || element.LocalName is not ("a" or "strong" or "b" or "bdo" or "kbd" or "em" or "i" or "u" or "s" or "del" or "code" or "mark" or "sub" or "sup"))
+                    return false;
+                var tag = element.LocalName switch { "b" => "strong", "i" => "em", "del" => "s", var name => name };
+                html.Append('<').Append(tag);
+                if (tag == "bdo")
+                {
+                    if (element.GetAttribute("lang") is { } language)
+                        html.Append(" lang=\"").Append(WebUtility.HtmlEncode(language)).Append('"');
+                    if (element.GetAttribute("dir") is "ltr" or "rtl")
+                        html.Append(" dir=\"").Append(element.GetAttribute("dir")).Append('"');
+                }
+                if (tag == "a")
+                {
+                    var href = element.GetAttribute("href");
+                    if (!SafeLink(href))
+                        return false;
+                    href = Rewrite(href, options);
+                    if (!SafeLink(href))
+                        return false;
+                    html.Append(" href=\"").Append(WebUtility.HtmlEncode(href)).Append('"');
+                    if (element.GetAttribute("title") is { } title)
+                        html.Append(" title=\"").Append(WebUtility.HtmlEncode(title)).Append('"');
+                    var newTab = element.GetAttribute("target") == "_blank";
+                    var relations = (element.GetAttribute("rel") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(static token => token.ToLowerInvariant())
+                        .Where(token => (!newTab || token != "opener") && token.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-'));
+                    if (newTab)
+                    {
+                        html.Append(" target=\"_blank\"");
+                        relations = relations.Append("noopener");
+                    }
+                    var rel = string.Join(' ', relations.Distinct(StringComparer.Ordinal));
+                    if (rel.Length > 0)
+                        html.Append(" rel=\"").Append(WebUtility.HtmlEncode(rel)).Append('"');
+                }
+                html.Append('>');
+                if (!Append(element, html))
+                    return false;
+                html.Append("</").Append(tag).Append('>');
+            }
+            return true;
+        }
+
+    }
+
+    internal static bool SafeLink(string? href) => !string.IsNullOrWhiteSpace(href) &&
+        !href.Contains('\\', StringComparison.Ordinal) && !href.Any(char.IsControl) &&
+        Uri.TryCreate(new Uri("https://netpress.invalid/"), href, out var uri) && uri.Scheme is "http" or "https" or "mailto" or "tel";
 
     private IElement Body(string html) => _parser.ParseDocument("<!doctype html><html><body>" + html + "</body></html>").Body!;
 
@@ -835,8 +1547,8 @@ public sealed partial class HtmlBlockConverter
         return null;
     }
 
-    /// <summary>文字对齐：注释属性优先，再看 <c>has-text-align-*</c> 类与 <c>style="text-align:…"</c>；左对齐是缺省，不写。</summary>
-    private static string? TextAlign(string? fromAttributes, IElement? element)
+    /// <summary>文字对齐：注释属性优先，再看样式类与内联样式。表格还认旧 align 属性，并保留显式左对齐（表头默认通常居中）。</summary>
+    private static string? TextAlign(string? fromAttributes, IElement? element, bool tableCell = false, bool allowLeft = false)
     {
         var align = fromAttributes;
         if (align is null && element is not null)
@@ -849,10 +1561,168 @@ public sealed partial class HtmlBlockConverter
             }
         }
 
-        return align is "center" or "right" ? align : null;
+        if (tableCell && align is null)
+        {
+            align = element?.GetAttribute("align")?.Trim().ToLowerInvariant();
+        }
+
+        return align is "center" or "right" || ((tableCell || allowLeft) && align == "left") ? align : null;
     }
 
-    private static bool IsEmbedHost(string host) => EmbedHosts.Contains(host) || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase);
+    private static bool IsEmbedUrl(Uri url) => url.Host is "youtube.com" or "www.youtube.com" or "m.youtube.com" && IsYouTubePlaylistPath(url)
+        ? InferEmbedProvider(url) == "youtube"
+        : EmbedHosts.Contains(url.Host) || url.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) || InferEmbedProvider(url) is not null;
+
+    internal static string? InferEmbedProvider(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        ? InferEmbedProvider(uri) : null;
+
+    private static string? InferEmbedProvider(Uri url) => url.Scheme is "http" or "https" ? url.Host.ToLowerInvariant() switch
+    {
+        "youtube.com" or "www.youtube.com" or "m.youtube.com" when IsYouTubeShare(url) => "youtube",
+        "youtu.be" when url.IsDefaultPort && url.UserInfo.Length == 0 && YouTubeShortLinkPath().IsMatch(url.AbsolutePath) => "youtube",
+        "tiktok.com" or "www.tiktok.com" when url.IsDefaultPort && url.UserInfo.Length == 0 && TikTokVideoPath().IsMatch(url.AbsolutePath) => "tiktok",
+        "soundcloud.com" or "www.soundcloud.com" or "m.soundcloud.com" => "soundcloud",
+        "ted.com" or "www.ted.com" or "embed.ted.com" when TedUrlPattern().IsMatch(url.OriginalString) => "ted",
+        "videopress.com" or "video.wordpress.com" when VideoPressUrlPattern().IsMatch(url.OriginalString) => "videopress",
+        "wordpress.tv" when url.IsDefaultPort && url.UserInfo.Length == 0 && WordPressTvPathPattern().IsMatch(url.AbsolutePath) => "wordpress-tv",
+        "pca.st" when PocketCastsUrlPattern().IsMatch(url.OriginalString) => "pocket-casts",
+        "mixcloud.com" or "www.mixcloud.com" when MixcloudUrlPattern().IsMatch(url.OriginalString) => "mixcloud",
+        "reverbnation.com" or "www.reverbnation.com" or "legacy.reverbnation.com" when ReverbNationSharePath(url) => "reverbnation",
+        "reddit.com" or "www.reddit.com" when PublicEmbedAddress(url) && RedditPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "reddit",
+        "bsky.app" when PublicEmbedAddress(url) && BlueskyPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "bluesky",
+        "twitter.com" or "www.twitter.com" or "x.com" or "www.x.com" when PublicEmbedAddress(url) && TwitterPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "twitter",
+        "tumblr.com" or "www.tumblr.com" when PublicEmbedAddress(url) && TumblrModernPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
+        _ when PublicEmbedAddress(url) && TumblrHost().IsMatch(url.Host) && TumblrPostPath().IsMatch(url.AbsolutePath.TrimEnd('/')) => "tumblr",
+        _ => IdentifyVisualEmbed(url)?.Provider ?? PublicationEmbedSource.Find(url.OriginalString)?.Provider,
+    } : null;
+
+    /// <summary>按公开分享地址区分演示、相册和照片。</summary>
+    internal static string? NativeVisualEmbedType(string? url, string provider) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        IdentifyVisualEmbed(uri) is { } media && media.Provider == provider ? media.Type : null;
+
+    private static (string Provider, string Type)? IdentifyVisualEmbed(Uri url)
+    {
+        if (!url.IsDefaultPort || url.UserInfo.Length != 0 || url.Scheme is not ("http" or "https"))
+        {
+            return null;
+        }
+
+        // 这里只识别可编辑的公开分享地址，路径与核心解析器的入口保持一致。
+        var path = url.AbsolutePath.TrimEnd('/');
+        return url.Host switch
+        {
+            "speakerdeck.com" or "www.speakerdeck.com" when SpeakerDeckSharePath().IsMatch(path) && !path.StartsWith("/player/", StringComparison.OrdinalIgnoreCase) => ("speaker-deck", "rich"),
+            "flickr.com" or "www.flickr.com" when FlickrAlbumSharePath().IsMatch(path) => ("flickr", "rich"),
+            "flickr.com" or "www.flickr.com" when FlickrPhotoSharePath().IsMatch(path) => ("flickr", "photo"),
+            "flic.kr" when FlickrShortPhotoSharePath().IsMatch(path) => ("flickr", "photo"),
+            "cloudup.com" when CloudupPhotoSharePath().IsMatch(path) => ("cloudup", "photo"),
+            _ => null,
+        };
+    }
+
+    /// <summary>生成原生区块保存时使用的公共分享地址。</summary>
+    internal static string NormalizeEmbedUrl(string url, string? provider)
+    {
+        if (PublicationEmbedSource.IsProvider(provider) && PublicationEmbedSource.Find(url) is { } publication && publication.Provider == provider)
+            return publication.Url;
+        if (provider == "ted")
+            return NormalizeTedEmbedUrl(url);
+        if (provider is "twitter" or "x" && Uri.TryCreate(url, UriKind.Absolute, out var post) && InferEmbedProvider(post) == "twitter")
+        {
+            var match = TwitterPostPath().Match(post.AbsolutePath.TrimEnd('/'));
+            return $"https://twitter.com/{match.Groups["user"].Value}/status/{match.Groups["id"].Value}";
+        }
+        // 旧域名也可能用于分享，播放器地址不会替代可编辑的艺人或歌曲地址。
+        if (provider is "reverbnation" or "reverbnation-embed" && Uri.TryCreate(url, UriKind.Absolute, out var uri) && InferEmbedProvider(uri) == "reverbnation")
+            return "https://www.reverbnation.com" + uri.AbsolutePath.TrimEnd('/');
+        return url;
+    }
+
+    /// <summary>双段分享地址为节目，单段地址为资料卡。</summary>
+    internal static bool IsMixcloudShow(string? url) => url is not null && MixcloudUrlPattern().Match(url).Groups["show"].Success;
+
+    private static bool ReverbNationSharePath(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0 && ReverbNationSharePathPattern().IsMatch(url.AbsolutePath);
+
+    // 原生 WordPress 保存 TED 的公共演讲地址，播放器地址只用于播放。
+    private static string NormalizeTedEmbedUrl(string url)
+    {
+        var match = TedUrlPattern().Match(url);
+        if (match.Groups["language"] is { Success: true } language)
+            return $"https://www.ted.com/talks/{match.Groups["slug"].Value}?language={language.Value.ToLowerInvariant()}";
+
+        return match.Groups["player"].Success ? "https://www.ted.com" + match.Groups["path"].Value : url;
+    }
+
+    private static bool IsYouTubePlaylistPath(Uri url) => url.AbsolutePath.TrimEnd('/') == "/playlist";
+
+    private static bool PublicEmbedAddress(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0;
+
+    [GeneratedRegex(@"\A/r/[a-z0-9_]{2,32}/comments/[a-z0-9]{3,16}(?:/[a-z0-9_-]{1,300}(?:/[a-z0-9]{3,16})?)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RedditPostPath();
+
+    [GeneratedRegex(@"\A/profile/[a-z0-9.:-]{3,253}/post/[a-z0-9_-]{1,64}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BlueskyPostPath();
+
+    [GeneratedRegex(@"\A/(?<user>[a-z0-9_]{1,15})/status(?:es)?/(?<id>[0-9]{1,20})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TwitterPostPath();
+
+    [GeneratedRegex(@"\A[a-z0-9-]{1,63}\.tumblr\.com\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrHost();
+
+    [GeneratedRegex(@"\A/post/[0-9]{1,20}(?:/[a-z0-9_-]{1,240})?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrPostPath();
+
+    [GeneratedRegex(@"\A/[a-z0-9-]{1,63}/[0-9]{1,20}(?:/[a-z0-9_-]{1,240})?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TumblrModernPath();
+
+    private static bool IsYouTubeShare(Uri url) => url.IsDefaultPort && url.UserInfo.Length == 0 &&
+        (IsYouTubePlaylistPath(url) ? HttpUtility.ParseQueryString(url.Query).GetValues("list") is [var id] && YouTubeListId().IsMatch(id)
+            : YouTubeSharePath().IsMatch(url.AbsolutePath));
+
+    [GeneratedRegex(@"\A/(?:watch|(?:shorts|live)/[a-z0-9_-]{11})/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeSharePath();
+
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{10,100}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeListId();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{11}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex YouTubeShortLinkPath();
+
+    [GeneratedRegex(@"\A/@[a-z0-9._]{2,24}/video/[0-9]{19}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TikTokVideoPath();
+
+    [GeneratedRegex(@"\Ahttps?://(?:(?<player>embed\.)|www\.)?ted\.com(?<path>/talks/(?:lang/(?<language>(?-i:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}))/)?(?<slug>[a-z0-9_-]{1,160})/?(?:[?#].*)?)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TedUrlPattern();
+
+    [GeneratedRegex(@"\Ahttps?://(?:videopress\.com/v|(?:videopress\.com|video\.wordpress\.com)/embed)/[a-z0-9]{8}/?(?:\?[^#]*)?(?:#.*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex VideoPressUrlPattern();
+
+    [GeneratedRegex(@"\A/[0-9]{4}/[0-9]{2}/[0-9]{2}/(?:[a-z0-9_-]|%[0-9a-f]{2}){1,200}/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WordPressTvPathPattern();
+
+    [GeneratedRegex(@"\Ahttps?://pca\.st/(?:embed/)?[a-z0-9]{4,16}/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PocketCastsUrlPattern();
+
+    [GeneratedRegex(@"\Ahttps?://(?:www\.)?mixcloud\.com/[a-z0-9_-]{1,100}(?:/(?<show>[a-z0-9_-]{1,160}))?/?(?:[?#].*)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MixcloudUrlPattern();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{1,100}(?:/song/[0-9]{1,12}(?:-[a-z0-9_-]{1,160})?)?/?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReverbNationSharePathPattern();
+
+    [GeneratedRegex(@"\A/[a-z0-9_-]{1,80}/[a-z0-9_-]{1,160}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SpeakerDeckSharePath();
+
+    [GeneratedRegex(@"\A/photos/[a-z0-9_@-]{1,100}/(?:albums|sets)/[0-9]{1,24}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrAlbumSharePath();
+
+    [GeneratedRegex(@"\A/photos/[a-z0-9_@-]{1,100}/[0-9]{1,24}(?:/in/(?:album-[0-9]{1,24}|photostream))?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrPhotoSharePath();
+
+    [GeneratedRegex(@"\A/p/[a-z0-9]{1,22}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FlickrShortPhotoSharePath();
+
+    [GeneratedRegex(@"\A/[ci][a-zA-Z0-9_-]{10}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CloudupPhotoSharePath();
 
     private static string? ProviderOf(string host)
     {
@@ -883,14 +1753,48 @@ public sealed partial class HtmlBlockConverter
     private static string? Rewrite(string? url, HtmlConvertOptions options) => string.IsNullOrEmpty(url) ? null : options.RewriteUrl?.Invoke(url) ?? url;
 
     /// <summary>行内 HTML 里的 <c>src</c> / <c>href</c> 也换地址。</summary>
-    private static string RewriteInline(string html, HtmlConvertOptions options)
+    internal string RewriteInline(string html, HtmlConvertOptions options)
     {
+        if (html.Contains("<img", StringComparison.OrdinalIgnoreCase))
+        {
+            var root = Body(html);
+            foreach (var image in root.QuerySelectorAll("img"))
+            {
+                if (InlineImageMarkup(image, options) is { } markup)
+                    image.OuterHtml = markup;
+                else
+                    image.Remove();
+            }
+            if (options.RewriteUrl is not null)
+            {
+                foreach (var anchor in root.QuerySelectorAll("a[href]"))
+                {
+                    var href = anchor.GetAttribute("href");
+                    if (SafeLink(href) && Rewrite(href, options) is { } next && SafeLink(next))
+                        anchor.SetAttribute("href", next);
+                    else
+                        anchor.RemoveAttribute("href");
+                }
+            }
+            return root.InnerHtml;
+        }
         if (options.RewriteUrl is null || !html.Contains('=', StringComparison.Ordinal))
         {
             return html;
         }
 
         return UrlAttributePattern().Replace(html, m => m.Groups["attr"].Value + "=\"" + options.RewriteUrl(m.Groups["url"].Value) + "\"");
+    }
+
+    private static string? InlineImageMarkup(IElement image, HtmlConvertOptions options)
+    {
+        var src = image.GetAttribute("src");
+        if (!InlineImage.IsSafeSource(src))
+            return null;
+        var sourceId = WpImageId(image);
+        var localId = sourceId is { } id && options.MapMediaId is not null ? options.MapMediaId(id) : sourceId;
+        var classes = localId is > 0 ? "wp-image-" + localId.Value.ToString(CultureInfo.InvariantCulture) : null;
+        return InlineImage.Markup(Rewrite(src, options), image.GetAttribute("alt"), classes, image.GetAttribute("style"));
     }
 
     private static int? Int(JsonObject? attrs, string name)
@@ -972,9 +1876,307 @@ public sealed partial class HtmlBlockConverter
     [GeneratedRegex(@"\[gallery(?<attrs>[^\]]*)\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GalleryPattern();
 
+    [GeneratedRegex(@"\[audio(?<attrs>[^\]]*)\](?:\s*\[/audio\])?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AudioShortcodePattern();
+
     [GeneratedRegex(@"\[embed[^\]]*\](?<url>.*?)\[/embed\]", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EmbedShortcodePattern();
 
     [GeneratedRegex(@"(?<attr>\b(?:src|href))=""(?<url>[^""]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlAttributePattern();
+}
+
+/// <summary>引用复用文本外观投影，同时保留独立的摆放、文字对齐和引文身份。</summary>
+internal static partial class QuoteTransfer
+{
+    internal static readonly (string Key, string Css)[] BackgroundFields = [
+        ("backgroundImage", "background-image"), ("backgroundSize", "background-size"),
+        ("backgroundPosition", "background-position"), ("backgroundAttachment", "background-attachment"),
+        ("backgroundRepeat", "background-repeat"),
+    ];
+
+    internal static string? Text(JsonObject? attrs, string key) => attrs?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    internal static JsonObject Import(JsonObject? attrs, IElement? element, Func<string, string>? rewriteUrl = null, bool pullquote = false)
+    {
+        var result = TextBlockTransfer.Import(attrs, element, "", heading: false, quote: true);
+        foreach (var key in new[] { "text", "align", "dropCap", "blockWidth" })
+            result.Remove(key);
+        if (!pullquote && Text(result, "style") is not ("plain" or "default"))
+            result.Remove("style");
+        var tokens = ((Text(attrs, "className") ?? "") + " " + element?.ClassName).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var align = Text(attrs, "align") ?? tokens.FirstOrDefault(static token => token is "alignleft" or "alignright" or "aligncenter" or "alignwide" or "alignfull")?[5..];
+        if (align is "left" or "right" or "center" or "wide" or "full")
+            result["align"] = align;
+        var textAlign = Text(attrs, "textAlign") ?? Text((attrs?["style"] as JsonObject)?["typography"] as JsonObject, "textAlign") ?? tokens.FirstOrDefault(static token => token.StartsWith("has-text-align-", StringComparison.Ordinal))?[15..] ??
+            element?.GetAttribute("style")?.Split(';').Select(static item => item.Split(':', 2)).Where(static pair => pair.Length == 2 && pair[0].Trim().Equals("text-align", StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
+        if (textAlign is "left" or "center" or "right")
+            result["textAlign"] = textAlign;
+        var anchor = Text(attrs, "anchor") ?? element?.Id;
+        if (anchor is not null && Anchor().IsMatch(anchor))
+            result["anchor"] = anchor;
+        var custom = (Text(result, "className") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(static token => ClassToken().IsMatch(token) && token is not ("wp-block-quote" or "np-block-quote" or "np-quote" or "wp-block-pullquote" or "np-block-pullquote" or "alignleft" or "alignright" or "aligncenter")).ToArray();
+        result.Remove("className");
+        if (custom.Length > 0)
+            result["className"] = string.Join(' ', custom);
+        // 缺省与显式空数组含义不同；未知插件名称可保留，但不据此实例化或放宽清洗。
+        if (attrs?["allowedBlocks"] is JsonArray allowed)
+        {
+            var names = allowed.OfType<JsonValue>().Select(static value => value.TryGetValue<string>(out var name) ? name : null)
+                .Where(static name => name is not null && BlockName().IsMatch(name)).Distinct(StringComparer.Ordinal);
+            result["allowedBlocks"] = new JsonArray(names.Select(static name => (JsonNode?)JsonValue.Create(name)).ToArray());
+        }
+        // 仅从结构化属性恢复元素设置，不从外部样式表或标记类猜测内部链接、标题的颜色。
+        if ((attrs?["elements"] ?? (attrs?["style"] as JsonObject)?["elements"]) is { } elements &&
+            BlockElements.Normalize(JsonSerializer.SerializeToElement(elements)) is { } normalizedElements)
+        {
+            result["elements"] = normalizedElements;
+        }
+        var background = (attrs?["style"] as JsonObject)?["background"] as JsonObject;
+        foreach (var (key, property) in BackgroundFields)
+        {
+            // 注释优先于经典内联声明；不把任意 CSS 简写或转义解释成媒体 URL。
+            var raw = attrs?[key] ?? background?[key];
+            if (raw is null && element is not null)
+            {
+                var css = element.GetAttribute("style")?.Split(';').Select(static item => item.Split(':', 2))
+                    .LastOrDefault(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase))?[1].Trim();
+                if (css is not null)
+                {
+                    if (key == "backgroundImage")
+                    {
+                        var match = BackgroundUrl().Match(css);
+                        if (match.Success)
+                            raw = new JsonObject { ["url"] = match.Groups["url"].Value };
+                    }
+                    else
+                    {
+                        raw = JsonValue.Create(css);
+                    }
+                }
+            }
+            if (raw is null || BlockBackground.Read(key, JsonSerializer.SerializeToElement(raw)) is not { } value)
+                continue;
+            if (key == "backgroundImage")
+            {
+                var image = JsonNode.Parse(value)!.AsObject();
+                if (rewriteUrl is not null)
+                    image["url"] = rewriteUrl(image["url"]!.GetValue<string>());
+                if (BlockBackground.Read(key, JsonSerializer.SerializeToElement(image)) is { } rewritten)
+                    result[key] = JsonNode.Parse(rewritten);
+            }
+            else
+            {
+                result[key] = value;
+            }
+        }
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block, string children, string? renderedCitation = null)
+    {
+        var html = children;
+        if (block.GetString("citation") is { } citation && !string.IsNullOrWhiteSpace(citation))
+            html += "<cite>" + (block.GetString("citationFormat") == "html" ? renderedCitation ?? WebUtility.HtmlEncode(citation) : WebUtility.HtmlEncode(citation)) + "</cite>";
+        return TextBlockTransfer.Export(block, quoteContent: html);
+    }
+
+    [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
+    private static partial Regex ClassToken();
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Anchor();
+    [GeneratedRegex(@"\A[a-z][a-z0-9_-]*/[a-z][a-z0-9_-]*\z")]
+    private static partial Regex BlockName();
+    [GeneratedRegex("\\Aurl\\((?:\"(?<url>[^\"'()\\\\\\s]+)\"|'(?<url>[^\"'()\\\\\\s]+)'|(?<url>[^\"'()\\\\\\s]+))\\)\\z", RegexOptions.IgnoreCase)]
+    private static partial Regex BackgroundUrl();
+}
+
+/// <summary>分隔符的 WordPress 投影：只接受核心契约支持的元素、样式、类名、纯色和渐变。</summary>
+internal static partial class SeparatorTransfer
+{
+    internal static JsonObject Import(JsonObject? attrs, IElement? element)
+    {
+        var result = new JsonObject();
+        var tag = Text(attrs, "tagName");
+        result["tagName"] = tag is "hr" or "div" ? tag : element?.LocalName == "div" ? "div" : "hr";
+        var opacity = Text(attrs, "opacity");
+        result["opacity"] = opacity is "css" or "alpha-channel" ? opacity : element?.ClassList.Contains("has-css-opacity") == true ? "css" : "alpha-channel";
+        var tokens = (Text(attrs, "className") ?? element?.ClassName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var variant = Text(attrs, "style");
+        variant = variant is "wide" or "dots" ? variant : tokens.Contains("is-style-dots", StringComparer.Ordinal) ? "dots" : tokens.Contains("is-style-wide", StringComparer.Ordinal) ? "wide" : null;
+        if (variant is not null)
+            result["style"] = variant;
+        var custom = tokens.Where(static token => ClassToken().IsMatch(token) && !IsGeneratedClass(token) && !token.StartsWith("is-style-", StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToArray();
+        if (custom.Length > 0)
+            result["className"] = string.Join(' ', custom);
+        var anchor = Text(attrs, "anchor") ?? element?.Id;
+        if (anchor is not null && Anchor().IsMatch(anchor))
+            result["anchor"] = anchor;
+        var align = Text(attrs, "align") ?? element?.ClassList.FirstOrDefault(static token => token is "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull")?[5..];
+        if (align is "left" or "center" or "right" or "wide" or "full")
+            result["align"] = align;
+        var preset = Text(attrs, "backgroundColor") ?? element?.ClassList.FirstOrDefault(static token => token.Length > 21 && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-background-color", StringComparison.Ordinal))?[4..^17];
+        preset ??= element?.ClassList.FirstOrDefault(static token => token.Length > 10 && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-color", StringComparison.Ordinal) && token != "has-text-color" && !token.EndsWith("-background-color", StringComparison.Ordinal))?[4..^6];
+        if (preset is not null && Slug().IsMatch(preset))
+            result["backgroundColor"] = preset;
+        var color = Text(attrs, "customBackgroundColor");
+        if (color is null && attrs?["style"] is JsonObject style && style["color"] is JsonObject colors)
+            color = Text(colors, "background");
+        color ??= CssValue(element, "background-color");
+        if (color is not null && Hex().IsMatch(color))
+            result["customBackgroundColor"] = color;
+        var gradient = Text(attrs, "gradient") ?? element?.ClassList.FirstOrDefault(static token => token.Length > 24 && token.StartsWith("has-", StringComparison.Ordinal) && token.EndsWith("-gradient-background", StringComparison.Ordinal))?[4..^20];
+        if (gradient is not null && Slug().IsMatch(gradient))
+            result["gradient"] = gradient;
+        var customGradient = Text(attrs, "customGradient");
+        if (customGradient is null && attrs?["style"] is JsonObject gradientStyle && gradientStyle["color"] is JsonObject gradientColors)
+            customGradient = Text(gradientColors, "gradient");
+        customGradient ??= CssValue(element, "background");
+        customGradient ??= CssValue(element, "background-image");
+        if (BlockGradient.IsValid(customGradient))
+            result["customGradient"] = customGradient;
+        var customCss = Text(attrs, "customCss");
+        if (customCss is null && attrs?["style"] is JsonObject cssStyle)
+            customCss = Text(cssStyle, "css");
+        if (BlockCss.IsSupported(customCss))
+            result["customCss"] = customCss;
+        foreach (var side in new[] { "top", "bottom" })
+        {
+            var suffix = side == "top" ? "Top" : "Bottom";
+            var marginPreset = Text(attrs, "margin" + suffix);
+            var margin = Text(attrs, "customMargin" + suffix);
+            if (attrs?["style"] is JsonObject wpStyle && wpStyle["spacing"] is JsonObject spacing && spacing["margin"] is JsonObject margins)
+                margin ??= Text(margins, side);
+            margin ??= CssValue(element, "margin-" + side);
+            if (margin?.StartsWith("var:preset|spacing|", StringComparison.Ordinal) == true)
+                marginPreset ??= margin[19..];
+            if (margin?.StartsWith("var(--wp--preset--spacing--", StringComparison.Ordinal) == true && margin.EndsWith(')'))
+                marginPreset ??= margin[27..^1];
+            marginPreset ??= element?.ClassList.FirstOrDefault(token => token.StartsWith("has-margin-" + side + "-", StringComparison.Ordinal))?[(12 + side.Length)..];
+            if (marginPreset is not null && Slug().IsMatch(marginPreset))
+                result["margin" + suffix] = marginPreset;
+            if (margin is not null && SignedLength().IsMatch(margin))
+                result["customMargin" + suffix] = margin;
+        }
+        return result;
+    }
+
+    internal static (string? Attributes, string Html) Export(Block block)
+    {
+        var source = block.Attrs is { ValueKind: JsonValueKind.Object } attrs ? JsonNode.Parse(attrs.GetRawText()) as JsonObject : null;
+        var normalized = Import(source, null);
+        var wp = new JsonObject();
+        var tag = Text(normalized, "tagName")!;
+        var opacity = Text(normalized, "opacity")!;
+        if (opacity != "alpha-channel")
+            wp["opacity"] = opacity;
+        if (tag != "hr")
+            wp["tagName"] = tag;
+        var align = Text(normalized, "align");
+        if (align is not null)
+            wp["align"] = align;
+        var preset = Text(normalized, "backgroundColor");
+        var color = Text(normalized, "customBackgroundColor");
+        var gradient = Text(normalized, "gradient");
+        var customGradient = Text(normalized, "customGradient");
+        if (preset is not null)
+            wp["backgroundColor"] = preset;
+        if (gradient is not null)
+            wp["gradient"] = gradient;
+        var styles = new JsonObject();
+        var customCss = Text(normalized, "customCss");
+        if (customCss is not null)
+            styles["css"] = customCss;
+        var declarations = new List<string>();
+        if (color is not null)
+            styles["color"] = new JsonObject { ["background"] = color };
+        if (customGradient is not null)
+        {
+            if (styles["color"] is not JsonObject)
+                styles["color"] = new JsonObject();
+            styles["color"]!["gradient"] = customGradient;
+        }
+        var margins = new JsonObject();
+        foreach (var side in new[] { "top", "bottom" })
+        {
+            var suffix = side == "top" ? "Top" : "Bottom";
+            if (Text(normalized, "margin" + suffix) is { } marginPreset)
+            {
+                margins[side] = "var:preset|spacing|" + marginPreset;
+                declarations.Add("margin-" + side + ":var(--wp--preset--spacing--" + marginPreset + ")");
+            }
+            else if (Text(normalized, "customMargin" + suffix) is { } margin)
+            {
+                margins[side] = margin;
+                declarations.Add("margin-" + side + ":" + margin);
+            }
+        }
+        if (margins.Count > 0)
+            styles["spacing"] = new JsonObject { ["margin"] = margins };
+        if (styles.Count > 0)
+            wp["style"] = styles;
+        var custom = Text(normalized, "className");
+        if (Text(normalized, "style") is { } variant)
+            custom = custom is null ? "is-style-" + variant : custom + " is-style-" + variant;
+        if (custom is not null)
+            wp["className"] = custom;
+        var anchor = Text(normalized, "anchor");
+        if (anchor is not null)
+            wp["anchor"] = anchor;
+        var classes = new List<string> { "wp-block-separator" };
+        if (align is not null)
+            classes.Add("align" + align);
+        if (preset is not null || color is not null)
+        {
+            classes.Add("has-text-color");
+            if (preset is not null)
+                classes.Add("has-" + preset + "-color");
+        }
+        classes.Add("has-" + opacity + "-opacity");
+        if (preset is not null && gradient is null && customGradient is null)
+            classes.Add("has-" + preset + "-background-color");
+        if (gradient is not null)
+            classes.Add("has-" + gradient + "-gradient-background");
+        if (preset is not null || color is not null || gradient is not null || customGradient is not null)
+            classes.Add("has-background");
+        if (custom is not null)
+            classes.Add(custom);
+        if (customCss is not null)
+            classes.Add("has-custom-css");
+        var html = "<" + tag + " class=\"" + WebUtility.HtmlEncode(string.Join(' ', classes)) + "\"";
+        if (anchor is not null)
+            html += " id=\"" + WebUtility.HtmlEncode(anchor) + "\"";
+        if (color is not null)
+        {
+            declarations.Insert(0, "background-color:" + color);
+            if (preset is null)
+                declarations.Add("color:" + color);
+        }
+        if (declarations.Count > 0)
+            html += " style=\"" + string.Join(';', declarations) + "\"";
+        html += tag == "hr" ? "/>" : "></div>";
+        return (wp.Count == 0 ? null : wp.ToJsonString(), html);
+    }
+
+    private static string? Text(JsonObject? attrs, string name) => attrs?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>只提取白名单属性的独立声明；调用方还须校验值，不执行其余 CSS。</summary>
+    private static string? CssValue(IElement? element, string property) => element?.GetAttribute("style")?.Split(';').Select(static declaration => declaration.Split(':', 2)).Where(pair => pair.Length == 2 && pair[0].Trim().Equals(property, StringComparison.OrdinalIgnoreCase)).Select(static pair => pair[1].Trim()).LastOrDefault();
+
+    private static bool IsGeneratedClass(string token) => BlockCss.IsScopeClass(token) || token is "has-custom-css" or "wp-block-separator" or "np-separator" or "has-alpha-channel-opacity" or "has-css-opacity" or "has-background" or "has-text-color" or "alignleft" or "aligncenter" or "alignright" or "alignwide" or "alignfull" || token.StartsWith("has-", StringComparison.Ordinal) && (token.EndsWith("-color", StringComparison.Ordinal) || token.EndsWith("-gradient-background", StringComparison.Ordinal)) || token.StartsWith("has-margin-top-", StringComparison.Ordinal) || token.StartsWith("has-margin-bottom-", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\A[A-Za-z_][A-Za-z0-9_-]*\z")]
+    private static partial Regex ClassToken();
+
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Anchor();
+
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]*\z")]
+    private static partial Regex Slug();
+
+    [GeneratedRegex(@"\A#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\z")]
+    private static partial Regex Hex();
+
+    [GeneratedRegex(@"\A(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|vw|vh|%))\z")]
+    private static partial Regex SignedLength();
 }

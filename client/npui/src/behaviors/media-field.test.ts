@@ -95,6 +95,28 @@ describe("[data-np-media-field]", () => {
     expect(clear().hidden).toBe(true);
   });
 
+  it("恢复草稿值和缩略图，只有用户移除时才派发 input", () => {
+    const onInput = vi.fn();
+    field().addEventListener("input", onInput);
+    const hydrate = (detail: { id: number; name: string; url?: string }) => {
+      field().dispatchEvent(new CustomEvent("np:media-field-hydrate", { detail, bubbles: true }));
+    };
+
+    hydrate({ id: 7, name: "" });
+    expect(hidden().value).toBe("7");
+    expect(clear().hidden).toBe(false);
+    expect(pick().textContent).toBe("更换");
+
+    hydrate({ id: 7, name: "logo.webp", url: "/media/logo.webp" });
+    expect(field().querySelector("img")?.getAttribute("src")).toBe("/media/logo.webp");
+    expect(field().querySelector("[data-np-media-name]")?.textContent).toBe("logo.webp");
+    expect(onInput).not.toHaveBeenCalled();
+
+    clear().click();
+    expect(hidden().value).toBe("");
+    expect(onInput).toHaveBeenCalledOnce();
+  });
+
   it("移除清空并把文案改回「选择」", async () => {
     picked.push([
       {

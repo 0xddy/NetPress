@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
-using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -30,7 +30,7 @@ public sealed class ThemeListService(
     AdminContext admin,
     IPluginCatalog plugins,
     IOptions<PluginOptions> pluginOptions,
-    ITranslator translator,
+    IStringLocalizer translator,
     IThemeInstaller? installer = null)
 {
     /// <summary>读一页。</summary>
@@ -99,10 +99,19 @@ public sealed class ThemeListService(
             });
         }
 
-        // 装进安装根、清单却读不出来的（install.json 在、theme.json 缺失或不合法）：目录里没有它，只能从安装记录里认出来
+        // 随部署主题没有安装记录，清单损坏时由目录报告，只允许在部署目录中修复。
+        if (catalog is IBundledThemeDiagnostics diagnostics)
+        {
+            foreach (var problem in diagnostics.InvalidBundledManifests())
+            {
+                broken.Add(new BrokenThemeRow(problem.Id, problem.Name, translator["ThemeList.TheThemeManifestThemeJsonIsMissingOrInvalid"].Value, false, null));
+            }
+        }
+
+        // 安装副本缺失清单时仍可从安装记录里发现。
         foreach (var info in installed.Where(i => !ids.Contains(i.Id)))
         {
-            broken.Add(new BrokenThemeRow(info.Id, info.Id, translator["主题清单 theme.json 缺失或不合法。"], canInstall && !chain.Contains(info.Id), null));
+            broken.Add(new BrokenThemeRow(info.Id, info.Id, translator["ThemeList.TheThemeManifestThemeJsonIsMissingOrInvalid"].Value, canInstall && !chain.Contains(info.Id), null));
         }
 
         var ordered = rows
@@ -122,15 +131,15 @@ public sealed class ThemeListService(
     /// 卡片与浮层上的不兼容提示（WordPress themes.php 的 notice-error，「此主题未适配您当前的 WordPress 版本。」）：
     /// NetPress 版本不够、必需插件缺失或没启用（没有 <c>site:plugins</c> 时装着没启用的也算）；父主题的问题另走「损坏的主题」。都满足为 <see langword="null"/>。
     /// </summary>
-    private static string? Incompatible(ThemeRequirementResolution resolution, ITranslator translator)
+    private static string? Incompatible(ThemeRequirementResolution resolution, IStringLocalizer translator)
     {
         var host = resolution.Missing.Any(static m => m.Code == "host-version");
         var plugin = resolution.Missing.Any(static m => m.Code is "plugin-missing" or "plugin-version" or "plugin-inactive");
         return (host, plugin) switch
         {
-            (true, true) => translator["此主题未适配您当前的 NetPress 版本，而且缺少所需的插件或插件未启用。"],
-            (true, false) => translator["此主题未适配您当前的 NetPress 版本。"],
-            (false, true) => translator["由于缺少所需的插件或插件未启用，因此无法启用此主题。"],
+            (true, true) => translator["Themes.IncompatibleVersionAndDependencies"].Value,
+            (true, false) => translator["ThemeList.ThisThemeIsNotCompatibleWithYourCurrentVersionOf"].Value,
+            (false, true) => translator["ThemeList.ThisThemeCannotBeActivatedBecauseARequiredPluginIs"].Value,
             _ => null,
         };
     }
@@ -159,14 +168,14 @@ public sealed class ThemeListService(
             if (!seen.Add(parent))
             {
                 return parent == theme.Id && path.Count == 1
-                    ? (translator["此主题指定自己为自己的父主题。请检查 theme.json 的 parent。"], null)
-                    : (translator["父主题链成环：{0} → {1}。", string.Join(" → ", path), parent], null);
+                    ? (translator["ThemeList.ThisThemeNamesItselfAsItsOwnParentThemePlease"].Value, null)
+                    : (translator["ThemeList.ParentThemeChainFormsALoop", string.Join(" → ", path), parent].Value, null);
             }
 
             path.Add(parent);
             if (catalog.Find(parent) is not { } found)
             {
-                return (translator["缺失父级主题。请安装「{0}」父级主题。", parent], parent);
+                return (translator["ThemeList.TheParentThemeIsMissingPleaseInstallTheParentTheme", parent].Value, parent);
             }
 
             parent = found.Parent;

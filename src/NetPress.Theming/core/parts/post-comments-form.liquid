@@ -1,0 +1,19 @@
+<div{{ comment_form.wrapper }} data-np-reply-form="{{ comment_form.content_id }}">
+  {% if comment_form.needs_respond_anchor %}<span id="respond"></span>{% endif %}
+  {% render 'parts/comment-reply-title' %}
+  {% if comment_form.must_log_in %}
+  <p class="must-log-in"><a href="{{ comment_form.login_url }}">{{ "Comments.YouMustBeLoggedInToPostAComment" | t }}</a></p>
+  {% else %}
+    {% if comment_form.moderation %}<p class="comment-awaiting-moderation np-comment-form-moderation" role="status">{{ "Comments.YourCommentIsAwaitingModeration" | t }}</p>{% endif %}
+    {% render 'parts/comment-form-notes' %}
+    <form method="{{ comment_form.method }}" action="{{ comment_form.action }}" class="comment-form np-form np-form-comment" data-form="comment">
+      {{ comment_form.csrf }}
+      <input type="hidden" name="contentId" value="{{ comment_form.content_id }}">
+      <input type="hidden" name="returnUrl" value="{{ comment_form.return_url }}">
+      {% if comment_form.parent_id %}<input type="hidden" name="parentId" value="{{ comment_form.parent_id }}">{% endif %}
+      {% render 'parts/comment-form-body' %}
+      {% render 'parts/comment-form-fields' %}
+      <p class="form-submit wp-block-button"><input name="submit" type="submit" class="wp-block-button__link wp-element-button" value="{{ 'Comments.PostComment' | t }}"></p>
+    </form>
+  {% endif %}
+</div>

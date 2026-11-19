@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Modules.Posts;
 using NetPress.Users;
@@ -9,6 +11,43 @@ namespace NetPress.Admin.Tests;
 /// <summary>安装服务本身的两条底线：开始写库之后不被请求取消打断；没装完就还是「未安装」。</summary>
 public sealed partial class SetupTests
 {
+    [Theory]
+    [InlineData("en-US", "Uncategorized")]
+    [InlineData("zh-CN", "未分类")]
+    public async Task 首次安装按站点语言建默认分类并保留作者改名(string locale, string expectedName)
+    {
+        await using var site = await AdminSite.CreateUninstalledAsync([typeof(PostsPlugin)], Ct);
+        await using (var before = site.Site.CreateScope())
+        {
+            var terms = before.ServiceProvider.GetRequiredService<ITermStore>();
+            Assert.Null(await terms.DefaultAsync("category", Ct));
+            Assert.Empty((await terms.QueryAsync(TermQuery.For("category"), Ct)).Items);
+            var installer = before.ServiceProvider.GetRequiredService<SiteInstaller>();
+            Assert.Equal(SiteInstallOutcome.Installed, (await installer.InstallAsync(Request() with { Locale = locale }, Ct)).Outcome);
+        }
+
+        long categoryId;
+        const string renamed = "Editorial desk";
+        await using (var installed = site.Site.CreateScope())
+        {
+            var terms = installed.ServiceProvider.GetRequiredService<ITermStore>();
+            var category = Assert.Single((await terms.QueryAsync(TermQuery.For("category"), Ct)).Items);
+            Assert.Equal(expectedName, category.Name);
+            Assert.Equal(PostsPlugin.UncategorizedSlug, category.Slug);
+            categoryId = category.Id;
+            var contents = installed.ServiceProvider.GetRequiredService<IContentStore>();
+            var post = (await contents.SaveAsync(new ContentDraft("post") { Title = "First dispatch", Status = ContentStatus.Published }, Ct)).Content!;
+            Assert.Equal([categoryId], post.Terms["category"]);
+            Assert.Equal(renamed, (await terms.SaveAsync(category.ToDraft() with { Name = renamed }, Ct)).Term!.Name);
+        }
+
+        Assert.True((await site.Site.ReloadAsync([typeof(PostsPlugin)], Ct)).Succeeded);
+        await using var restarted = site.Site.CreateScope();
+        var defaults = restarted.ServiceProvider.GetRequiredService<ITermStore>();
+        Assert.Equal(categoryId, Assert.Single((await defaults.QueryAsync(TermQuery.For("category"), Ct)).Items).Id);
+        Assert.Equal(renamed, (await defaults.DefaultAsync("category", Ct))!.Name);
+    }
+
     [Fact]
     public async Task 安装开始写库之后请求取消也会装完()
     {

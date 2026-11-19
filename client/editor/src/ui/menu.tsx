@@ -3,6 +3,7 @@
  * 鼠标：点按钮开合，点外面关；键盘：↑↓ 走、Home / End、回车 / 空格选、Esc 关并回到按钮。
  * 按钮 mousedown 不抢画布焦点；菜单打开后焦点进第一项，选完或关掉后交回画布（onClose 里 view.focus()）。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icon";
@@ -21,7 +22,9 @@ export interface MenuItem {
   readonly disabled?: boolean;
   /** 右侧的小字说明。 */
   readonly hint?: string;
-  readonly onSelect?: () => void;
+  readonly onSelect?: ((trigger?: HTMLElement, close?: () => void) => void) | undefined;
+  readonly closeOnSelect?: boolean | undefined;
+  readonly hasPopup?: "dialog" | undefined;
 }
 
 /** 分隔线。 */
@@ -37,7 +40,7 @@ export function menuLabel(label: string): MenuItem {
  * 否则读屏念的名字和屏幕上的字对不上（axe 的 label-content-name-mismatch）。
  */
 export function valueLabel(name: string, value: string | null | undefined): string {
-  return value && value !== name ? `${name}：${value}` : name;
+  return value && value !== name ? sprintf(__("Announce.Label"), name, value) : name;
 }
 
 export interface DropMenuProps {
@@ -76,6 +79,7 @@ export function DropMenu(props: DropMenuProps) {
     );
     first?.focus();
     const onDown = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(".npe-c-modal")) return;
       if (!root.current?.contains(event.target as Node)) close("canvas");
     };
     document.addEventListener("mousedown", onDown, true);
@@ -116,10 +120,10 @@ export function DropMenu(props: DropMenuProps) {
     event.stopPropagation();
   };
 
-  const select = (item: MenuItem) => {
+  const select = (item: MenuItem, trigger: HTMLElement) => {
     if (item.disabled) return;
-    close("canvas");
-    item.onSelect?.();
+    if (item.closeOnSelect !== false) close("canvas");
+    item.onSelect?.(trigger, () => close("canvas"));
   };
 
   return (
@@ -163,13 +167,14 @@ export function DropMenu(props: DropMenuProps) {
                 role={radio ? "menuitemradio" : "menuitem"}
                 aria-checked={radio ? item.checked : undefined}
                 aria-disabled={item.disabled ? true : undefined}
+                aria-haspopup={item.hasPopup}
                 tabIndex={-1}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => select(item)}
+                onClick={event => select(item, event.currentTarget)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    select(item);
+                    select(item, event.currentTarget);
                   }
                 }}
               >

@@ -56,7 +56,7 @@
     },
     "supports": {
       "$ref": "#/$defs/supports",
-      "description": "通用能力：对齐、颜色、间距、锚点、自定义 class。"
+      "description": "通用能力：对齐、颜色、排版、间距、锚点、自定义 class。"
     },
     "parent": {
       "type": "array",
@@ -136,6 +136,11 @@
         "required": {
           "type": "boolean",
           "description": "必填：属性缺失或为 null 时报错。",
+          "default": false
+        },
+        "bindable": {
+          "type": "boolean",
+          "description": "是否在编辑器的属性面板提供动态绑定入口。关闭不影响已有绑定的渲染。",
           "default": false
         },
         "values": {
@@ -220,6 +225,20 @@
           },
           "additionalProperties": false
         },
+        "typography": {
+          "type": "object",
+          "properties": {
+            "fontSize": { "type": "boolean", "description": "字号预设与自定义字号。" },
+            "fontFamily": { "type": "boolean", "description": "主题字体预设。" },
+            "fontWeight": { "type": "boolean", "description": "字重。" },
+            "fontStyle": { "type": "boolean", "description": "正体与斜体。" },
+            "lineHeight": { "type": "boolean", "description": "行高。" },
+            "letterSpacing": { "type": "boolean", "description": "字间距。" },
+            "textDecoration": { "type": "boolean", "description": "文字装饰。" },
+            "textTransform": { "type": "boolean", "description": "字母大小写。" }
+          },
+          "additionalProperties": false
+        },
         "spacing": {
           "type": "object",
           "properties": {
@@ -233,7 +252,11 @@
           "additionalProperties": false
         },
         "anchor": { "type": "boolean", "description": "锚点（id）。" },
-        "className": { "type": "boolean", "description": "自定义 class；缺省支持。", "default": true }
+        "className": { "type": "boolean", "description": "自定义 class；缺省支持。", "default": true },
+        "lock": { "type": "boolean", "description": "是否提供锁定与解锁控件。", "default": true },
+        "templateLock": { "type": "boolean", "description": "是否提供内部区块的模板锁定。", "default": false },
+        "renaming": { "type": "boolean", "description": "是否提供区块重命名控件；关闭控件仍保留已有名称。", "default": true },
+        "visibility": { "type": "boolean", "description": "是否提供可见性控件与按设备隐藏；关闭后仍遵守已有的完全省略设置。", "default": true }
       },
       "additionalProperties": false
     },

@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -41,7 +41,7 @@ public static class RoleActionEndpoints
         IUserDirectory users,
         ICapabilityRegistry capabilities,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -61,11 +61,11 @@ public static class RoleActionEndpoints
         {
             if (ajax)
             {
-                await JsonAsync(http, new RoleActionResponse { Error = translator["表单已过期，请刷新页面。"] }, cancellationToken);
+                await JsonAsync(http, new RoleActionResponse { Error = translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value }, cancellationToken);
                 return;
             }
 
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -74,11 +74,11 @@ public static class RoleActionEndpoints
         {
             if (ajax)
             {
-                await JsonAsync(http, new RoleActionResponse { Error = translator["抱歉，您不能进行此操作。"] }, cancellationToken);
+                await JsonAsync(http, new RoleActionResponse { Error = translator["RoleAction.SorryYouAreNotAllowedToDoThat"].Value }, cancellationToken);
                 return;
             }
 
-            AdminFlash.Error(http.Response, translator["没有权限管理角色。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.YouDoNotHavePermissionToManageRoles"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -101,24 +101,24 @@ public static class RoleActionEndpoints
         http.Response.Redirect(redirect is null ? returnUrl : Select(returnUrl, redirect));
     }
 
-    private static string? Unknown(HttpContext http, ITranslator translator)
+    private static string? Unknown(HttpContext http, IStringLocalizer translator)
     {
-        AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+        AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
         return null;
     }
 
-    private static async Task<string?> SaveAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, ICapabilityRegistry capabilities, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string?> SaveAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, ICapabilityRegistry capabilities, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await roles.FindAsync(form["role"].ToString(), cancellationToken) is not { } role)
         {
-            AdminFlash.Error(http.Response, translator["这个角色已不存在。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.ThisRoleNoLongerExists"].Value);
             return null;
         }
 
         var wanted = new HashSet<string>(form["capabilities"].Where(static v => v is not null).Select(static v => v!).Where(capabilities.Contains), StringComparer.Ordinal);
         if (RoleListService.AdministratorLocks.Any(c => RoleListService.IsLocked(role.Name, c) && capabilities.Contains(c) && !wanted.Contains(c)))
         {
-            AdminFlash.Error(http.Response, translator["管理员的站点与角色能力不能去掉。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.TheAdministratorSSiteAndRoleCapabilitiesCannotBeRemoved"].Value);
             return null;
         }
 
@@ -136,29 +136,29 @@ public static class RoleActionEndpoints
             await roles.RevokeAsync(role.Name, revoke, cancellationToken);
         }
 
-        AdminFlash.Success(http.Response, grant.Length + revoke.Length == 0 ? translator["没有改动。"] : translator["已保存「{0}」的能力。", CoreRoleLabels.Translate(translator, role.Label)]);
+        AdminFlash.Success(http.Response, grant.Length + revoke.Length == 0 ? translator["RoleAction.NoChangesMade"].Value : translator["RoleAction.SavedTheCapabilitiesFor", CoreRoleLabels.Translate(translator, role.Label)].Value);
         return role.Name;
     }
 
-    private static async Task<string?> CreateAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, ICapabilityRegistry capabilities, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string?> CreateAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, ICapabilityRegistry capabilities, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var name = form["name"].ToString().Trim();
         var label = form["label"].ToString().Trim();
         if (label.Length == 0)
         {
-            AdminFlash.Error(http.Response, translator["先填显示名。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.EnterADisplayNameFirst"].Value);
             return null;
         }
 
         if (!RoleNames.IsValid(name))
         {
-            AdminFlash.Error(http.Response, translator["角色名要以小写字母开头，只能含小写字母、数字、连字符。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.ARoleNameMustStartWithALowercaseLetterAnd"].Value);
             return null;
         }
 
         if (await roles.FindAsync(name, cancellationToken) is not null)
         {
-            AdminFlash.Error(http.Response, translator["这个角色名已被占用。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.ThisRoleNameIsAlreadyTaken"].Value);
             return null;
         }
 
@@ -167,7 +167,7 @@ public static class RoleActionEndpoints
         {
             if (await roles.FindAsync(source, cancellationToken) is not { } copied)
             {
-                AdminFlash.Error(http.Response, translator["要复制的角色已不存在。"]);
+                AdminFlash.Error(http.Response, translator["RoleAction.TheRoleToCopyNoLongerExists"].Value);
                 return null;
             }
 
@@ -175,28 +175,28 @@ public static class RoleActionEndpoints
         }
 
         var role = await roles.CreateAsync(name, label, granted, cancellationToken);
-        AdminFlash.Success(http.Response, translator["已新建角色「{0}」。", role.Label]);
+        AdminFlash.Success(http.Response, translator["RoleAction.CreatedTheRole", role.Label].Value);
         return role.Name;
     }
 
-    private static async Task<string?> DeleteAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string?> DeleteAsync(HttpContext http, IFormCollection form, IRoleDirectory roles, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var name = form["role"].ToString();
         if (await roles.FindAsync(name, cancellationToken) is not { } role)
         {
-            AdminFlash.Error(http.Response, translator["这个角色已不存在。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.ThisRoleNoLongerExists"].Value);
             return null;
         }
 
         if (role.IsCore)
         {
-            AdminFlash.Error(http.Response, translator["预置角色不能删。"]);
+            AdminFlash.Error(http.Response, translator["RoleAction.BuiltInRolesCannotBeDeleted"].Value);
             return null;
         }
 
         if (!IsChecked(form["confirm"].ToString()))
         {
-            AdminFlash.Error(http.Response, translator["请勾选确认。"]);
+            AdminFlash.Error(http.Response, translator["PluginAction.PleaseCheckTheConfirmationBox"].Value);
             return null;
         }
 
@@ -206,7 +206,7 @@ public static class RoleActionEndpoints
             var target = form["reassignTo"].ToString();
             if (target.Length == 0 || target == role.Name || await roles.FindAsync(target, cancellationToken) is null)
             {
-                AdminFlash.Error(http.Response, translator["先选把用户转到哪个角色。"]);
+                AdminFlash.Error(http.Response, translator["RoleAction.FirstChooseTheRoleToMoveTheUsersTo"].Value);
                 return null;
             }
 
@@ -215,37 +215,37 @@ public static class RoleActionEndpoints
                 var result = await users.SetRolesAsync(member.Id, Moved(member.Roles, role.Name, target), cancellationToken);
                 if (result.Vetoed)
                 {
-                    AdminFlash.Error(http.Response, translator["没有转移用户，角色未删除。"]);
+                    AdminFlash.Error(http.Response, translator["RoleAction.NoUsersWereReassignedTheRoleWasNotDeleted"].Value);
                     return null;
                 }
             }
         }
 
         await roles.DeleteAsync(role.Name, cancellationToken);
-        AdminFlash.Success(http.Response, translator["已删除角色「{0}」。", CoreRoleLabels.Translate(translator, role.Label)]);
+        AdminFlash.Success(http.Response, translator["RoleAction.DeletedTheRole", CoreRoleLabels.Translate(translator, role.Label)].Value);
         return null;
     }
 
     /// <summary>就地删一个没有用户的自定义角色（脚本已经 confirm 过）。</summary>
-    private static async Task<RoleActionResponse> DeleteEmptyAsync(string name, IRoleDirectory roles, IUserDirectory users, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<RoleActionResponse> DeleteEmptyAsync(string name, IRoleDirectory roles, IUserDirectory users, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (await roles.FindAsync(name, cancellationToken) is not { } role)
         {
-            return new RoleActionResponse { Error = translator["这个角色已不存在。"] };
+            return new RoleActionResponse { Error = translator["RoleAction.ThisRoleNoLongerExists"].Value };
         }
 
         if (role.IsCore)
         {
-            return new RoleActionResponse { Error = translator["预置角色不能删。"] };
+            return new RoleActionResponse { Error = translator["RoleAction.BuiltInRolesCannotBeDeleted"].Value };
         }
 
         if ((await users.QueryAsync(new UserQuery { Role = role.Name, Page = 1, PageSize = 1 }, cancellationToken)).Total > 0)
         {
-            return new RoleActionResponse { Error = translator["这个角色里还有用户，先选把他们转到哪个角色。"] };
+            return new RoleActionResponse { Error = translator["RoleAction.ThereAreStillUsersInThisRoleFirstChooseThe"].Value };
         }
 
         await roles.DeleteAsync(role.Name, cancellationToken);
-        return new RoleActionResponse { Ok = true, Message = translator["已删除角色「{0}」。", CoreRoleLabels.Translate(translator, role.Label)] };
+        return new RoleActionResponse { Ok = true, Message = translator["RoleAction.DeletedTheRole", CoreRoleLabels.Translate(translator, role.Label)].Value };
     }
 
     private static Task JsonAsync(HttpContext http, RoleActionResponse body, CancellationToken cancellationToken)

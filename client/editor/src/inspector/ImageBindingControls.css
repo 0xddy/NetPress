@@ -1,0 +1,98 @@
+/* 图片媒体保持 WordPress 的常开面板、100px 替代文本与真实复选框。 */
+.npe-image-media {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  font-family: var(--npa-wp-font-components);
+  color: var(--npa-wp-text);
+}
+
+.npe-image-media__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.npe-image-media__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}
+
+.npe-image-media__heading .npe-c-dropdown {
+  margin-block: -4px;
+}
+
+.npe-image-media__heading .npe-c-button {
+  min-width: 24px;
+  padding: 0;
+}
+
+.npe-image-media-menu .npe-c-menu {
+  min-width: 0;
+}
+
+.npe-image-media-menu .npe-c-menu__item[aria-disabled="true"] {
+  color: var(--npa-wp-text-muted);
+  cursor: default;
+}
+
+.npe-image-media-menu .npe-c-menu__shortcut {
+  color: var(--npa-wp-accent-hover);
+  font-weight: 600;
+}
+
+.npe-image-media-menu .npe-c-menu__item:is(:hover, :focus) .npe-c-menu__shortcut {
+  color: var(--npa-wp-accent-hover);
+}
+
+.npe-image-media-menu .npe-c-menu__group:last-child .npe-c-menu__item:not([aria-disabled]) {
+  color: var(--npa-wp-accent);
+}
+
+.npe-image-media-menu
+  .npe-c-menu__group:last-child
+  .npe-c-menu__item:not([aria-disabled]):is(:hover, :active) {
+  background: var(--npa-wp-accent-tint);
+  color: var(--npa-wp-accent-active);
+}
+
+.npe-image-media-menu .npe-c-menu__group:last-child .npe-c-menu__item[aria-disabled="true"] {
+  color: var(--npa-wp-accent-hover);
+  opacity: 0.3;
+}
+
+.npe-image-media__fields > * + * {
+  margin-top: 16px;
+}
+
+.npe-image-media .npe-image-media-row {
+  box-sizing: border-box;
+  min-height: 40px;
+  border: 1px solid var(--npa-wp-separator);
+}
+
+.npe-image-media .npe-image-add-trigger {
+  height: 38px;
+  font-weight: 400;
+}
+
+.npe-image-media__alt textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  border-radius: var(--npa-wp-r-xs);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.npe-image-media__alt a {
+  color: var(--npa-wp-accent);
+}
+
+.npe-image-media__alt a > svg {
+  vertical-align: middle;
+}

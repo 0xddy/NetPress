@@ -23,7 +23,9 @@ public sealed class ThemeDataEraser(IServiceScopeFactory scopes) : IThemeDataEra
         }
 
         var key = ThemeSettingsStore.KeyOf(themeId);
-        await db.Settings.Where(s => s.Key == key).ExecuteDeleteAsync(cancellationToken);
+        var templateIds = await db.ThemeTemplates.Where(t => t.ThemeId == themeId).Select(static t => t.Id).ToListAsync(cancellationToken);
+        var histories = templateIds.Select(TemplateOverrideStore.HistoryKey).ToArray();
+        await db.Settings.Where(s => s.Key == key || histories.Contains(s.Key)).ExecuteDeleteAsync(cancellationToken);
         await db.ThemeTemplates.Where(t => t.ThemeId == themeId).ExecuteDeleteAsync(cancellationToken);
         await db.ThemeRegions.Where(r => r.ThemeId == themeId).ExecuteDeleteAsync(cancellationToken);
     }

@@ -1,21 +1,21 @@
-@* 常规选项（照 WordPress options-general.php 的行序）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、
+@* 常规选项（照 WordPress options-general.php 的行序）：整页一张静态表单，标题下直接是 .form-table（没有卡片）：站点标题、副标题、站点图标、
    站点地址（URL）、管理员电子邮箱、成员资格、新用户默认角色、站点语言、时区（下面写当地时间）、日期格式、时间格式、一周开始于，
    最后「保存更改」。由 Blazor 的表单处理接 POST（POST 那次也先把表单渲染出来）；校验没过就用用户填的值回到页面，错误进汇总与控件下方；
    成功后照 WordPress 跳回 ?settings-updated=true，标题下出可关闭的「设置已保存。」，地址栏随即去掉这个参数（data-np-canonical，刷新不再出）。
    站点那几项的校验规则与 REST 的 PUT /api/v1/settings/site 一致，其余几项与 PUT /api/v1/settings/general 一致。
    交互照 options_general_add_js：改站点标题时管理栏里的站点名当场跟着变（options.ts）。WordPress 的设置页没有「离开前提醒」，这里也不加。
    站点行之外的几项存设置表的 netpress.general（GeneralSettings）：管理员电子邮箱没设过时填第一个管理员的邮箱、留空就是不单独指定；
-   日期 / 时间格式是 .NET 格式串，预设各一行、右边是按当前时间的预览，最后一行「自定义」——WordPress 用 AJAX 实时预览，这里不引脚本：
-   「预览」按钮是同一张表单的另一个动作（不保存，只按填的值重新渲染预览）。表单开头藏一个保存按钮，输入框里回车走保存而不是预览。
-   WordPress 的站点图标在 NetPress 里不是站点设置（在主题选项）。 *@
+   日期 / 时间预设各一行，示例右侧显示可直接使用的 .NET 格式串。自定义时实时预览；禁用脚本时可用「预览」按钮。 *@
 @page "/admin/settings"
 @inherits AdminPage
+@using NetPress.Media
 @inject SiteSettingsService Settings
 @inject NavigationManager Navigation
-<PageTitle>@T["常规选项"] · @Admin.Site.Name</PageTitle>
+@inject IMediaLibrary Media
+<PageTitle>@T["SiteSettingsPage.GeneralOptions"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["常规选项"]" />
+  <NpPageHeader Title="@T["SiteSettingsPage.GeneralOptions"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -26,56 +26,99 @@
 @{
   var input = _input;
 }
-<NpPageHeader Title="@T["常规选项"]" />
+<NpPageHeader Title="@T["SiteSettingsPage.GeneralOptions"].Value" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" class="pg-site__updated" data-np-canonical="@AdminPaths.Settings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" class="pg-site__updated" data-np-canonical="@AdminPaths.Settings" />
 }
 
 <form method="post" @formname="site" @onsubmit="SubmitAsync" class="pg-site">
   <AntiforgeryToken />
   @* 回车提交时浏览器用表单里的第一个提交按钮：放一个看不见的「保存更改」在最前面，免得回车走「预览」 *@
-  <button type="submit" name="action" value="@Save" class="np-sr" tabindex="-1" aria-hidden="true">@T["保存更改"]</button>
+  <button type="submit" name="action" value="@Save" class="np-sr" tabindex="-1" aria-hidden="true">@T["DiscussionSettingsPage.SaveChanges"].Value</button>
   @if (_errors.Count > 0)
   {
     <NpErrorSummary Errors="@([.. _errors.Values])" Anchors="@([.. _errors.Keys.Select(FieldId)])" />
   }
 
   <NpSettings>
-    <NpSettingsRow For="np-site-name" Label="@T["站点标题"]">
+    <NpSettingsRow For="np-site-name" Label="@T["SetupPage.SiteTitle"].Value">
       <NpInput Id="np-site-name" Name="name" Value="@input.Name" Error="@Error("name")" MaxLength="200" Required data-np-site-title="@input.Url" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-description" Label="@T["副标题"]">
-      <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="@T["用几句话解释一下这个站点的内容。"]" />
+    <NpSettingsRow For="np-site-description" Label="@T["SetupPage.Tagline"].Value">
+      <NpInput Id="np-site-description" Name="description" Value="@input.Description" MaxLength="200" Help="@T["SiteSettingsPage.InAFewWordsExplainWhatThisSiteIsAbout"].Value" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-url" Label="@T["站点地址（URL）"]">
-      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["所有链接都指向它；随请求域名的开关在部署配置里。"]" MaxLength="300" Required Mono />
+    @if (_canChooseIcon)
+    {
+      <NpSettingsRow Label="@T["SiteIcon.Title"].Value">
+        <input type="hidden" name="previousIconId" value="@input.PreviousIconId" />
+        <div class="pg-site-icon" id="np-site-icon" data-np-media-field data-np-site-icon data-np-media-mime="image/"
+             data-np-media-title="@T["SiteIcon.Choose"].Value" data-np-media-button="@T["SiteIcon.Set"].Value">
+          <input type="hidden" name="iconId" value="@input.IconId" />
+          <div class="pg-site-icon__preview" data-np-media-when="set" hidden="@(_iconUrl is null)">
+            <span class="pg-site-icon__app" data-np-media-thumb data-np-media-no-placeholder role="img" aria-label="@T["SiteIcon.AppPreview"].Value">
+              @if (_iconUrl is not null)
+              {
+                <img src="@_iconUrl" alt="" />
+              }
+            </span>
+            <span class="pg-site-icon__browser" role="img" aria-label="@T["SiteIcon.BrowserPreview"].Value">
+              <span class="pg-site-icon__browser-tab">
+                <span class="pg-site-icon__favicon" data-np-media-thumb data-np-media-no-placeholder>
+                  @if (_iconUrl is not null)
+                  {
+                    <img src="@_iconUrl" alt="" />
+                  }
+                </span>
+                <span data-np-site-icon-title>@input.Name</span>
+                <NpIcon Name="close" Size="16" />
+              </span>
+            </span>
+          </div>
+          <div class="pg-site-icon__actions">
+            <button type="button" class="np-btn pg-site-icon__choose" data-np-media-pick data-np-media-keep-label data-np-media-when="empty"
+                    aria-describedby="np-site-icon-help" hidden="@(_iconUrl is not null)">@T["SiteIcon.Choose"].Value</button>
+            <button type="button" class="np-btn" data-np-media-pick data-np-media-keep-label data-np-media-when="set"
+                    hidden="@(_iconUrl is null)">@T["SiteIcon.Change"].Value</button>
+            <button type="button" class="np-btn np-btn--danger-quiet" data-np-media-clear hidden="@(_iconUrl is null)">@T["SiteIcon.Remove"].Value</button>
+          </div>
+          <p class="np-help" id="np-site-icon-help">@T["SiteIcon.Help"].Value</p>
+          <SiteIconCropDialog />
+        </div>
+        @if (Error("iconId") is { } iconError)
+        {
+          <p class="np-field-error" role="alert">@iconError</p>
+        }
+      </NpSettingsRow>
+    }
+    <NpSettingsRow For="np-site-url" Label="@T["SiteSettingsPage.SiteAddressURL"].Value">
+      <NpInput Id="np-site-url" Name="url" Type="url" Value="@input.Url" Error="@Error("url")" Help="@T["SiteSettingsPage.AllLinksPointToItTheSwitchThatFollowsThe"].Value" MaxLength="300" Required Mono />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-admin-email" Label="@T["管理员电子邮箱"]">
-      <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="@T["用于管理事项，例如评论审核通知。"]" MaxLength="200" />
+    <NpSettingsRow For="np-site-admin-email" Label="@T["SiteSettingsPage.AdministrationEmailAddress"].Value">
+      <NpInput Id="np-site-admin-email" Name="adminEmail" Type="email" Value="@input.AdminEmail" Error="@Error("adminEmail")" Help="@T["SiteSettingsPage.UsedForAdministrativePurposesSuchAsCommentModerationNotifications"].Value" MaxLength="200" />
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["成员资格"]">
-      <NpCheckbox Name="membership" Value="@input.Membership" Text="@T["任何人都可以注册"]" />
+    <NpSettingsRow Label="@T["SiteSettingsPage.Membership"].Value">
+      <NpCheckbox Name="membership" Value="@input.Membership" Text="@T["SiteSettingsPage.AnyoneCanRegister"].Value" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-default-role" Label="@T["新用户默认角色"]">
+    <NpSettingsRow For="np-site-default-role" Label="@T["SiteSettingsPage.NewUserDefaultRole"].Value">
       <NpSelect Id="np-site-default-role" Name="defaultRole" Value="@input.DefaultRole" Options="@_roles" Error="@Error("defaultRole")" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-locale" Label="@T["站点语言"]" Icon="translation">
+    <NpSettingsRow For="np-site-locale" Label="@T["SiteSettingsPage.SiteLanguage"].Value" Icon="translation">
       <NpSelect Id="np-site-locale" Name="locale" Value="@input.Locale" Options="@SiteSettingsService.Locales(T, input.Locale)" Error="@Error("locale")" />
     </NpSettingsRow>
-    <NpSettingsRow For="np-site-timezone" Label="@T["时区"]">
-      <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="@T["选择与您在同一时区的城市或一个 UTC（协调世界时）时区偏移。"]" />
+    <NpSettingsRow For="np-site-timezone" Label="@T["SetupPage.Timezone"].Value">
+      <NpSelect Id="np-site-timezone" Name="timeZone" Value="@input.TimeZone" Options="@Settings.TimeZones(input.TimeZone)" Error="@Error("timeZone")" Help="@T["SiteSettingsPage.ChooseEitherACityInTheSameTimezoneAsYou"].Value" />
       @* 句子整条交给翻译器，<code> 当参数传进去（同 WordPress 的 printf('… %s …', '<code>…</code>')） *@
-      <p class="pg-site__time">@((MarkupString)T["当地时间为 {0}。", "<code class=\"pg-site__now\">" + WebUtility.HtmlEncode(Settings.Now(input.TimeZone)) + "</code>"])</p>
+      <p class="pg-site__time">@((MarkupString)T["SiteSettingsPage.LocalTimeIs", "<code class=\"pg-site__now\">" + WebUtility.HtmlEncode(Settings.Now(input.TimeZone)) + "</code>"].Value)</p>
     </NpSettingsRow>
-    @FormatRow(T["日期格式"], "dateFormat", "np-site-date", Settings.DateFormats(), input.DateFormat)
-    @FormatRow(T["时间格式"], "timeFormat", "np-site-time", Settings.TimeFormats(), input.TimeFormat)
-    <NpSettingsRow For="np-site-week-start" Label="@T["一周开始于"]">
+    @FormatRow(T["SiteSettingsPage.DateFormat"].Value, "dateFormat", "np-site-date", Settings.DateFormats(), input.DateFormat)
+    @FormatRow(T["SiteSettingsPage.TimeFormat"].Value, "timeFormat", "np-site-time", Settings.TimeFormats(), input.TimeFormat)
+    <NpSettingsRow For="np-site-week-start" Label="@T["SiteSettingsPage.WeekStartsOn"].Value">
       <NpSelect Id="np-site-week-start" Name="weekStart" Value="@Day(input.WeekStart)" Options="@Settings.WeekDays()" Error="@Error("weekStart")" />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+  <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
 
 @code {
@@ -89,6 +132,8 @@
     private SiteSettingsInput? _input;
     private IReadOnlyList<NpOption> _roles = [];
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
+    private bool _canChooseIcon;
+    private string? _iconUrl;
 
     protected override async Task OnInitializedAsync()
     {
@@ -101,6 +146,8 @@
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 里再换成用户填的值
         _input = await Settings.CurrentAsync(cancellationToken);
         _roles = await Settings.Roles(cancellationToken);
+        _canChooseIcon = await Admin.HasAsync(Capabilities.MediaUpload, cancellationToken);
+        await ReadIconPreviewAsync(_input.IconId, cancellationToken);
     }
 
     private async Task SubmitAsync()
@@ -113,7 +160,10 @@
         var cancellationToken = HttpContext.RequestAborted;
         var form = HttpContext.Request.Form;
         var input = SiteSettingsService.Read(form, _input);
+        if (!_canChooseIcon)
+            input = input with { IconId = _input.IconId, PreviousIconId = _input.PreviousIconId };
         _input = input;
+        await ReadIconPreviewAsync(input.IconId, cancellationToken);
         if (form["action"].ToString() == Preview)
         {
             // 「预览」：不保存，按填的值重新渲染（格式串不对也在这里说）
@@ -131,31 +181,42 @@
         _errors = outcome.FieldErrors;
     }
 
-    /// <summary>日期 / 时间格式一行：预设各一个单选（文字就是预览），最后「自定义」+ 输入框 +「预览」按钮 + 当前预览。</summary>
+    private async Task ReadIconPreviewAsync(long id, CancellationToken cancellationToken)
+    {
+        _iconUrl = _canChooseIcon && id > 0 && await Media.GetAsync(id, cancellationToken) is { IsImage: true } image
+            ? Media.UrlFor(image) : null;
+    }
+
+    /// <summary>日期 / 时间格式一组：示例、格式串、自定义输入和当前预览。</summary>
     private RenderFragment FormatRow(string label, string name, string id, IReadOnlyList<FormatChoice> choices, string current) => __builder =>
     {
         var custom = !choices.Any(c => string.Equals(c.Format, current, StringComparison.Ordinal));
         <NpSettingsRow Label="@label">
-          <fieldset class="np-fieldset">
+          <fieldset class="np-fieldset pg-site__formats" data-np-format-preview="@Endpoints.AdminActionEndpoints.FormatPreviewPath">
             <legend class="np-sr">@label</legend>
-            <div class="np-choice-list">
-              @foreach (var choice in choices)
-              {
-                <label class="np-check">
-                  <input type="radio" name="@name" value="@choice.Format" checked="@(!custom && string.Equals(choice.Format, current, StringComparison.Ordinal))" />
-                  <span class="np-check__text">@choice.Preview</span>
-                </label>
-              }
-              <label class="np-check">
-                <input type="radio" name="@name" value="@SiteSettingsService.Custom" checked="@custom" />
-                <span class="np-check__text">@T["自定义"]</span>
+            @foreach (var choice in choices)
+            {
+              <label class="np-check pg-site__choice">
+                <input type="radio" name="@name" value="@choice.Format" checked="@(!custom && string.Equals(choice.Format, current, StringComparison.Ordinal))" />
+                <span class="np-check__text">@choice.Preview</span>
+                <code>@choice.Format</code>
               </label>
+            }
+            <div class="pg-site__custom">
+              <label class="np-check pg-site__choice">
+                <input type="radio" name="@name" value="@SiteSettingsService.Custom" checked="@custom" />
+                <span class="np-check__text">@T["SiteSettings.CustomLabel"].Value</span>
+              </label>
+              <NpInput Id="@id" Name="@(name + "Custom")" Value="@current" Error="@Error(name)" MaxLength="100" Size="NpSize.Sm" data-np-custom-format="" aria-label="@T["SiteSettingsPage.Custom", label].Value" />
             </div>
-            <p class="pg-site__format">
-              <NpInput Id="@id" Name="@(name + "Custom")" Value="@current" Error="@Error(name)" MaxLength="100" Mono aria-label="@T["{0}（自定义）", label]" />
-              <NpButton Type="submit" name="action" value="@Preview" Size="NpSize.Sm">@T["预览"]</NpButton>
-              <span class="pg-site__preview">@T["预览：{0}", Settings.Preview(current)]</span>
-            </p>
+            <p class="pg-site__preview"><strong>@T["SiteSettingsPage.Preview"].Value</strong> <span data-np-format-output aria-live="polite">@Settings.Preview(current)</span></p>
+            <noscript>
+              <NpButton Type="submit" name="action" value="@Preview" Size="NpSize.Sm">@T["ContentEdit.Preview"].Value</NpButton>
+            </noscript>
+            @if (name == "timeFormat")
+            {
+              <p class="pg-site__format-help">@((MarkupString)T["SiteSettingsPage.AHrefDocumentationOnDateAndTimeFormattingA", "https://learn.microsoft.com/zh-cn/dotnet/standard/base-types/custom-date-and-time-format-strings"].Value)</p>
+            }
           </fieldset>
         </NpSettingsRow>
     };
@@ -170,6 +231,7 @@
     {
         "name" => "np-site-name",
         "url" => "np-site-url",
+        "iconId" => "np-site-icon",
         "adminEmail" => "np-site-admin-email",
         "defaultRole" => "np-site-default-role",
         "dateFormat" => "np-site-date",

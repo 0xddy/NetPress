@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const nativePlayers = vi.hoisted(() => ({ create: vi.fn(() => ({ pause: vi.fn(), remove: vi.fn() })) }));
+vi.mock("../media/native-player", () => ({ createNativeMediaPlayer: nativePlayers.create }));
+
 // 媒体库页：批量选择就地切换、搜索停 500ms 才取、按月下拉就地刷新、查找浮层（附加）、拖文件进来的蒙层、复制后就地「已复制！」。
 const library = await import("./media-library");
 const picker = await import("./media-picker");
@@ -8,7 +11,7 @@ const copy = await import("./copy");
 copy.init();
 
 function grid(tiles = 3): string {
-  const items = Array.from({ length: tiles }, (_, i) => `<li><a class="np-media-tile" href="/admin/media?media=${String(i + 1)}" aria-label="图${String(i + 1)}" data-np-media-id="${String(i + 1)}">图</a></li>`).join("");
+  const items = Array.from({ length: tiles }, (_, i) => `<li><a class="np-media-tile" href="/admin/media?media=${String(i + 1)}" aria-label="图${String(i + 1)}" data-np-media-id="${String(i + 1)}">图<span class="np-media-tile__check" aria-hidden="true"></span></a></li>`).join("");
   return `
     <form id="np-filters" method="get" action="/admin/media">
       <div class="pg-media__toolbar">
@@ -66,8 +69,8 @@ function foundResponse(): Response {
   return new Response(JSON.stringify(rows), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
-function click(element: Element): MouseEvent {
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+function click(element: Element, options: MouseEventInit = {}): MouseEvent {
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...options });
   element.dispatchEvent(event);
   return event;
 }
@@ -87,22 +90,116 @@ describe("媒体网格", () => {
     expect(document.getElementById("np-filter-mime")!.hasAttribute("data-np-autosubmit")).toBe(false);
   });
 
-  it("批量选择就地切换：格子变成复选框，选了才能删，Esc 退出", () => {
+  it("批量选择支持双向范围、组合键和勾选操作，重查后从新网格开始选择", async () => {
+    document.body.innerHTML = grid(7);
+    library.init();
+    const tile = (id: number) => document.querySelector<HTMLElement>(`[data-np-media-id='${String(id)}']`)!;
+    const selected = () => [...document.querySelectorAll<HTMLElement>("[data-np-media-id][aria-checked='true']")]
+      .map((item) => Number(item.dataset["npMediaId"]));
+    const current = () => document.querySelector("[data-np-media-id][aria-current='true']");
+    const key = (id: number, key: string, options: KeyboardEventInit = {}) => {
+      const item = tile(id);
+      item.focus();
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+      item.dispatchEvent(event);
+      return event;
+    };
     const bulk = document.querySelector("[data-np-media-bulk]")!;
     expect(click(bulk).defaultPrevented).toBe(true);
     expect(bulk.textContent).toBe("取消");
     const remove = document.querySelector<HTMLButtonElement>("[data-np-media-delete-selected]")!;
     expect(remove.hidden).toBe(false);
     expect(remove.disabled).toBe(true);
-    const tile = document.querySelector<HTMLElement>("[data-np-media-id='2']")!;
-    expect(tile.getAttribute("role")).toBe("checkbox");
-    expect(click(tile).defaultPrevented).toBe(true);
-    expect(tile.getAttribute("aria-checked")).toBe("true");
+    expect(tile(7).getAttribute("role")).toBe("checkbox");
+    expect(click(tile(7)).defaultPrevented).toBe(true);
+    expect(click(tile(2), { metaKey: true }).defaultPrevented).toBe(true);
     expect(remove.disabled).toBe(false);
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+
+    click(tile(4), { shiftKey: true });
+    expect(selected()).toEqual([2, 3, 4, 7]);
+    expect(current()).toBe(tile(4));
+    click(tile(1), { shiftKey: true });
+    expect(selected()).toEqual([1, 2, 3, 4, 7]);
+    expect(current()).toBe(tile(1));
+    click(tile(1), { ctrlKey: true });
+    expect(selected()).toEqual([2, 3, 4, 7]);
+    expect(current()).toBe(tile(4));
+
+    expect(key(6, " ", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(selected()).toEqual([2, 3, 4, 5, 6, 7]);
+    expect(current()).toBe(tile(6));
+    expect(key(1, "Enter", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(current()).toBe(tile(1));
+    expect(key(1, "Enter", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(key(1, "Enter", { metaKey: true }).defaultPrevented).toBe(true);
+    expect(selected()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(current()).toBe(tile(1));
+    click(tile(1).querySelector(".np-media-tile__check")!);
+    expect(selected()).toEqual([2, 3, 4, 5, 6, 7]);
+
+    const oldTile = tile(2);
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(grid(6)))));
+    const filter = document.querySelector<HTMLSelectElement>("#np-filter-mime")!;
+    filter.value = "image";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(oldTile.isConnected).toBe(false));
+    expect(current()).toBeNull();
+    expect(remove.disabled).toBe(true);
+    click(tile(2), { shiftKey: true });
+    expect(selected()).toEqual([2]);
+    expect(current()).toBe(tile(2));
+
+    key(2, "Escape");
     expect(bulk.textContent).toBe("批量选择");
-    expect(tile.hasAttribute("aria-checked")).toBe(false);
+    expect(tile(2).hasAttribute("aria-checked")).toBe(false);
+    expect(current()).toBeNull();
     expect(remove.hidden).toBe(true);
+  });
+
+  it("按网格内容宽度响应侧栏和窗口变化，重新挂载时断开旧观察器", () => {
+    const observers: GridObserver[] = [];
+    class GridObserver {
+      readonly observe = vi.fn();
+      readonly disconnect = vi.fn();
+
+      constructor(readonly resize: () => void) {
+        observers.push(this);
+      }
+    }
+    vi.stubGlobal("ResizeObserver", GridObserver);
+    vi.stubGlobal("innerWidth", 1801);
+    const tiles = document.querySelector<HTMLElement>("[data-np-media-tiles]")!;
+    tiles.style.padding = "2px";
+    let width = 1599;
+    tiles.getBoundingClientRect = () => new DOMRect(0, 0, width, 0);
+    const columns = () => tiles.style.getPropertyValue("grid-template-columns");
+    library.init();
+    expect(columns()).toBe("repeat(11, minmax(0, 1fr))");
+    expect(observers[0]!.observe).toHaveBeenCalledWith(tiles);
+
+    width = 0;
+    tiles.style.removeProperty("grid-template-columns");
+    observers[0]!.resize();
+    expect(columns()).toBe("");
+    width = 2050;
+    observers[0]!.resize();
+    expect(columns()).toBe("repeat(12, minmax(0, 1fr))");
+    width = 227;
+    vi.stubGlobal("innerWidth", 640);
+    window.dispatchEvent(new Event("resize"));
+    expect(columns()).toBe("repeat(1, minmax(0, 1fr))");
+    vi.stubGlobal("innerWidth", 639);
+    window.dispatchEvent(new Event("resize"));
+    expect(columns()).toBe("repeat(2, minmax(0, 1fr))");
+
+    library.init();
+    expect(observers[0]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(observers[1]!.observe).toHaveBeenCalledWith(tiles);
+    document.body.innerHTML = `<ul class="np-media-grid" data-np-media-tiles></ul>`;
+    library.init();
+    expect(observers[1]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(observers).toHaveLength(2);
+    expect(document.querySelector<HTMLElement>("[data-np-media-tiles]")!.style.gridTemplateColumns).toBe("");
   });
 
   it("搜索停 500ms、2 个字起才去取", () => {
@@ -191,6 +288,95 @@ describe("查找浮层（附加到已有内容）", () => {
   });
 });
 
+it("音频艺术家与专辑改动只发送对应 PATCH，详情移除后忽略迟到错误", async () => {
+  document.head.innerHTML = '<meta name="np-csrf" content="token">';
+  document.body.innerHTML = `${grid()}<div data-np-media-detail><div data-np-media-modal data-np-media-id="7"><input data-np-media-field="artist" value="歌手"><input data-np-media-field="album" value="专辑"><span data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden></span></span></div></div>`;
+  library.init();
+  const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+  vi.stubGlobal("fetch", fetchMock);
+  const artist = document.querySelector<HTMLInputElement>('[data-np-media-field="artist"]')!;
+  const album = document.querySelector<HTMLInputElement>('[data-np-media-field="album"]')!;
+  let completeFirst!: (response: Response) => void;
+  let serverArtist = "歌手";
+  fetchMock.mockImplementationOnce(() => new Promise<Response>((done) => { completeFirst = done; }).then((response) => { serverArtist = "中间歌手"; return response; }));
+  fetchMock.mockImplementationOnce((...args: unknown[]) => {
+    const options = args[1] as RequestInit;
+    serverArtist = (JSON.parse(String(options.body)) as { artist: string }).artist;
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+  artist.value = "中间歌手";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  artist.value = "新歌手";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  completeFirst(new Response(null, { status: 204 }));
+  await vi.waitFor(() => expect(serverArtist).toBe("新歌手"));
+  expect(artist.value).toBe(serverArtist);
+  expect(artist.dataset["npSaved"]).toBe(serverArtist);
+  album.value = "";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(fetchMock.mock.calls.map((call) => {
+    const [url, options] = call as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/media/7");
+    expect(options.method).toBe("PATCH");
+    return JSON.parse(String(options.body));
+  })).toEqual([{ artist: "中间歌手" }, { artist: "新歌手" }, { album: "" }]);
+  let reject!: (error: Error) => void;
+  fetchMock.mockImplementationOnce(() => new Promise<Response>((_resolve, fail) => { reject = fail; }));
+  artist.value = "迟到";
+  artist.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  album.value = "不应发送";
+  album.dispatchEvent(new Event("change", { bubbles: true }));
+  document.querySelector("[data-np-media-detail]")!.remove();
+  reject(new Error("迟到失败"));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(document.body.textContent).not.toContain("迟到失败");
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  vi.unstubAllGlobals();
+});
+
+it("附件评论开关仅在勾选状态改变时排队发送布尔值", async () => {
+  document.head.innerHTML = '<meta name="np-csrf" content="token">';
+  document.body.innerHTML = `${grid()}
+    <div data-np-media-detail><div data-np-media-modal data-np-media-id="7">
+      <label><input type="checkbox" data-np-media-field="commentsOpen" value="open" checked>允许评论</label>
+      <span data-np-media-status><span class="np-spinner" hidden></span><span class="pg-media__saved" hidden></span></span>
+    </div></div>`;
+  library.init();
+  const checkbox = document.querySelector<HTMLInputElement>('[data-np-media-field="commentsOpen"]')!;
+  const saved = document.querySelector<HTMLElement>(".pg-media__saved")!;
+  let completeFirst!: (response: Response) => void;
+  const fetchMock = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
+    .mockImplementationOnce(() => new Promise<Response>((done) => { completeFirst = done; }))
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  try {
+    checkbox.focus();
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    checkbox.click();
+    checkbox.click();
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    completeFirst(new Response(null, { status: 204 }));
+
+    await vi.waitFor(() => expect(saved.hidden).toBe(false));
+    expect(fetchMock.mock.calls.map(([url, options]) => {
+      expect(url).toBe("/api/v1/media/7");
+      expect(options.method).toBe("PATCH");
+      return JSON.parse(String(options.body));
+    })).toEqual([{ commentsOpen: false }, { commentsOpen: true }]);
+    expect(checkbox.checked).toBe(true);
+    expect(document.activeElement).toBe(checkbox);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("拖文件进来的蒙层", () => {
   it("showDrop 显示后加 is-shown，hideDrop 去掉后藏起来", () => {
     vi.useFakeTimers();
@@ -222,4 +408,45 @@ describe("复制后就地「已复制！」", () => {
     expect(success.hidden).toBe(true);
     vi.useRealTimers();
   });
+});
+
+
+it("库详情原始播放器在替换、关闭、删除前释放，迟到详情响应不能重开窗口", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  const detail = (id: number, kind: "audio" | "video"): string => `<div data-np-media-detail><div data-np-media-modal data-np-media-id="${String(id)}"><div class="pg-media__frame"><button data-np-media-close>关闭</button><button data-np-media-delete>删除</button><a href="?media=2" data-np-media-nav="next">下一项</a><div class="wp-media-wrapper"><${kind} controls preload="${kind === "audio" ? "none" : "metadata"}" data-np-media-player><source src="/file.${kind === "audio" ? "mp3" : "mp4"}" type="${kind === "audio" ? "audio/mpeg" : "video/mp4"}"></${kind}></div></div></div></div>`;
+  document.body.innerHTML = grid() + detail(1, "audio");
+  history.replaceState(null, "", "/admin/media?media=1");
+  library.init();
+  const first = document.querySelector("audio")!;
+  await vi.waitFor(() => expect(nativePlayers.create).toHaveBeenCalledWith(first));
+  const firstPlayer = nativePlayers.create.mock.results.at(-1)!.value;
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(detail(2, "video")))));
+  click(document.querySelector("a[data-np-media-nav='next']")!);
+  await vi.waitFor(() => expect(document.querySelector("video")).not.toBeNull());
+  expect(firstPlayer.pause).toHaveBeenCalledTimes(1);
+  expect(firstPlayer.remove).toHaveBeenCalledTimes(1);
+  expect(first.querySelector("source")!.hasAttribute("src")).toBe(false);
+  const movie = document.querySelector("video")!;
+  await vi.waitFor(() => expect(nativePlayers.create).toHaveBeenCalledWith(movie));
+  let complete!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { complete = done; }));
+  click(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")!);
+  click(document.querySelector("[data-np-media-close]")!);
+  expect(movie.querySelector("source")!.hasAttribute("src")).toBe(false);
+  complete(new Response(detail(3, "audio")));
+  await new Promise((done) => setTimeout(done, 0));
+  expect(document.querySelector("[data-np-media-modal]")).toBeNull();
+  expect(location.search).not.toContain("media=");
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(detail(3, "audio")));
+  click(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")!);
+  await vi.waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
+  const deleted = document.querySelector("audio")!;
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  click(document.querySelector("[data-np-media-delete]")!);
+  await vi.waitFor(() => expect(document.querySelector("[data-np-media-modal]")).toBeNull());
+  expect(deleted.querySelector("source")!.hasAttribute("src")).toBe(false);
+  expect(document.querySelector("[data-np-media-grid] [data-np-media-id='3']")).toBeNull();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });

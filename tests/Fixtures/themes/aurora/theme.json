@@ -1,0 +1,50 @@
+{
+  "$schema": "https://netpress.dev/schemas/theme.v1.json",
+  "id": "aurora",
+  "name": "Aurora",
+  "version": "0.1.0",
+  "author": "NetPress",
+  "description": "NetPress 默认主题。",
+  "parent": null,
+  "requires": { "netpress": ">=0.1.0" },
+  "supports": [ "featured-image", "custom-logo", "dark-mode" ],
+  "postFormats": [ "aside", "audio", "chat", "gallery", "image", "link", "quote", "status", "video" ],
+  "blockStyles": { "core/post-terms": [ { "name": "default", "label": "缺省" }, { "name": "pill", "label": "药丸形状" } ] },
+  "menus": { "primary": "主导航", "footer": "页脚链接" },
+  "regions": { "sidebar": "侧栏", "footer-widgets": "页脚区块" },
+  "imageSizes": { "card": { "width": 640, "height": 360, "crop": true } },
+  "templates": { "custom": [ { "name": "page-no-title", "title": "无标题页面", "for": [ "page" ] } ] },
+  "settings": {
+    "color": {
+      "palette": [
+        { "slug": "primary", "name": "主色", "value": "#2f5fd0" },
+        { "slug": "surface", "name": "底色", "value": "#ffffff" },
+        { "slug": "text", "name": "文字", "value": "#1f2328" }
+      ],
+      "custom": true
+    },
+    "typography": {
+      "fontFamilies": [ { "slug": "body", "value": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif" } ],
+      "fontSizes": [ { "slug": "md", "value": "1rem" }, { "slug": "xl", "value": "1.75rem" } ]
+    },
+    "layout": { "contentSize": "720px", "wideSize": "1200px" },
+    "position": { "sticky": true },
+    "spacing": { "scale": [ "0.25rem", "0.5rem", "1rem", "2rem", "4rem" ] }
+  },
+  "styles": {
+    "css": ".np-post-terms.is-style-pill a,.np-post-terms.is-style-pill span:not([class],[data-rich-text-placeholder]){display:inline-block;background-color:var(--np-color-surface,#fff);padding:0.375rem 0.875rem;border-radius:var(--np-spacing-20,0.44rem)}.np-post-terms.is-style-pill a:hover{background-color:var(--np-color-contrast-3,#a4a4a4)}",
+    "color": { "background": "surface", "text": "text" },
+    "elements": { "link": { "color": "primary" }, "h1": { "fontSize": "xl" } }
+  },
+  "options": {
+    "showAuthorBox": { "type": "boolean", "default": true, "label": "文章底部显示作者", "group": "文章" },
+    "listStyle": { "type": "select", "options": [ "card", "list" ], "default": "card", "label": "列表样式", "group": "首页" },
+    "heroText": { "type": "text", "default": "", "label": "首页标语", "group": "首页" },
+    "accentColor": { "type": "color", "default": "#2f5fd0", "label": "强调色", "group": "外观" },
+    "heroImage": { "type": "media", "label": "首页大图", "group": "首页" },
+    "footerHtml": { "type": "html", "label": "页脚附加内容", "group": "页脚" },
+    "adSlots": { "type": "list", "label": "广告位", "group": "广告",
+      "item": { "position": { "type": "select", "options": [ "header", "sidebar", "post-bottom" ], "label": "位置" },
+                "html": { "type": "html", "label": "代码" } } }
+  }
+}

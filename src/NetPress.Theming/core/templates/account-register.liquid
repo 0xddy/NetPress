@@ -1,15 +1,15 @@
 {% layout 'base' %}
 <section class="account account-register">
-  <h1>{{ '注册' | t }}</h1>
+  <h1>{{ "Login.Register" | t }}</h1>
   {% if page.error %}<p class="form-error" role="alert">{{ page.error }}</p>{% endif %}
   {% if page.message %}<p class="form-message" role="status">{{ page.message }}</p>{% endif %}
   <form method="post" action="{{ page.action }}" class="account-form">
     {{ csrf_field }}
     {% if page.reset_url %}<input type="hidden" name="resetUrl" value="{{ page.reset_url }}">{% endif %}
-    <p><label>{{ '用户名' | t }}<br><input name="userName" value="{{ page.user_name }}" required autocomplete="username"></label></p>
-    <p><label>{{ '电子邮箱' | t }}<br><input name="email" type="email" value="{{ page.email }}" required autocomplete="email"></label></p>
-    <p class="form-help">{{ '注册确认将会通过电子邮件发送给您。' | t }}</p>
-    <p><button type="submit">{{ '注册' | t }}</button></p>
+    <p><label>{{ "AccountPage.Username" | t }}<br><input name="userName" value="{{ page.user_name }}" required autocomplete="username"></label></p>
+    <p><label>{{ "Register.Email" | t }}<br><input name="email" type="email" value="{{ page.email }}" required autocomplete="email"></label></p>
+    <p class="form-help">{{ "Register.RegistrationConfirmationWillBeEmailedToYou" | t }}</p>
+    <p><button type="submit">{{ "Login.Register" | t }}</button></p>
   </form>
-  <p class="account-nav"><a href="{{ page.login_url }}">{{ '登录' | t }}</a> · <a href="{{ page.lost_password_url }}">{{ '忘记密码？' | t }}</a></p>
+  <p class="account-nav"><a href="{{ page.login_url }}">{{ "Login.LogIn" | t }}</a> · <a href="{{ page.lost_password_url }}">{{ "Login.LostYourPassword" | t }}</a></p>
 </section>

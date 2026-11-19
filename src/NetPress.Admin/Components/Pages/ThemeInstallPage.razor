@@ -16,23 +16,23 @@
 @inject ThemeInstallService Install
 @inject IThemeCatalog Themes
 @inject NavigationManager Navigation
-<PageTitle>@(_view is null || _view.Source is ThemeInstallSource.Source or ThemeInstallSource.Url ? T["安装主题"] : T["上传主题"]) · @Admin.Site.Name</PageTitle>
+<PageTitle>@(_view is null || _view.Source is ThemeInstallSource.Source or ThemeInstallSource.Url ? T["ThemeInstallPage.InstallThemes"].Value : T["ThemeInstallPage.UploadTheme"].Value) · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["安装主题"]" />
+  <NpPageHeader Title="@T["ThemeInstallPage.InstallThemes"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
 @if (_blocked)
 {
-  <NpPageHeader Title="@T["安装主题"]" />
+  <NpPageHeader Title="@T["ThemeInstallPage.InstallThemes"].Value" />
   @if (Install.Immutable)
   {
-    <NpBanner Tone="NpTone.Warning" Title="@T["不可变部署模式。"]">@T["这里不能安装主题，改动随部署一起发布。"]</NpBanner>
+    <NpBanner Tone="NpTone.Warning" Title="@T["PluginInstallPage.ImmutableDeploymentMode"].Value">@T["ThemeInstallPage.ThemesCannotBeInstalledHereChangesShipWithTheDeployment"].Value</NpBanner>
   }
   else
   {
-    <NpBanner Tone="NpTone.Warning" Title="@T["没有配置主题安装目录。"]">@T["设置 Themes:InstallDirectory 之后才能在这里上传或安装主题。"]</NpBanner>
+    <NpBanner Tone="NpTone.Warning" Title="@T["ThemeInstallPage.NoThemeInstallDirectoryConfigured"].Value">@T["ThemeInstallPage.SetThemesInstallDirectoryBeforeUploadingOrInstallingThemesHere"].Value</NpBanner>
   }
   @* 空表单：POST 也要有处理器可派发，判定仍是 403 *@
   <form method="post" @formname="upload" @onsubmit="UploadAsync" class="np-sr"><AntiforgeryToken /></form>
@@ -47,14 +47,14 @@ else
       @Steps(view)
       @if (view.Exists && view.Result is { } existing)
       {
-        <h2 class="pg-theme-install__heading">@T["该主题已安装。"]</h2>
+        <h2 class="pg-theme-install__heading">@T["ThemeInstallPage.ThisThemeIsAlreadyInstalled"].Value</h2>
         <table class="pg-theme-install__compare">
           <tbody>
-            <tr><th></th><th>@T["已安装"]</th><th>@T["主题已上传"]</th></tr>
+            <tr><th></th><th>@T["Plugins.InstalledStatus"].Value</th><th>@T["ThemeInstallPage.ThemeUploaded"].Value</th></tr>
             @foreach (var row in view.Comparison)
             {
               <tr>
-                <td class="pg-theme-install__label">@T[row.Label]</td>
+                <td class="pg-theme-install__label">@T[row.Label].Value</td>
                 <td>@row.Installed</td>
                 <td class="@(row.Warning ? "is-warning" : null)">@row.Uploaded</td>
               </tr>
@@ -63,11 +63,11 @@ else
         </table>
         @if (existing.CanReplace)
         {
-          <p class="pg-theme-install__notice">@(view.Downgrade ? T["您正在上传已安装主题的旧版本。您可以继续安装旧版本，但请务必先备份您的数据库和文件。"] : T["您正在升级一款主题。请确保事先备份您的数据库和文件。"])</p>
+          <p class="pg-theme-install__notice">@(view.Downgrade ? T["ThemeInstallPage.YouAreUploadingAnOlderVersionOfACurrentlyInstalled"].Value : T["ThemeInstallPage.YouAreUpdatingAThemeBeSureToBackUp"].Value)</p>
         }
         else
         {
-          <p>@T["主题无法更新，原因如下："]</p>
+          <p>@T["ThemeInstallPage.TheThemeCouldNotBeUpdatedForTheFollowingReasons"].Value</p>
           <ul class="pg-theme-install__blocked">
             @foreach (var reason in view.BlockedReasons)
             {
@@ -75,19 +75,19 @@ else
             }
           </ul>
         }
-        <p class="pg-theme-install__expired" hidden data-np-upload-expired>@T["原上传文件已过期。请返回并重新上传该文件。"]</p>
+        <p class="pg-theme-install__expired" hidden data-np-upload-expired>@T["ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"].Value</p>
         <p class="pg-theme-install__actions" data-np-upload-expires="@((long)ThemeInstallService.PendingShownFor.TotalMilliseconds)">
           @if (existing.CanReplace && existing.PendingId is not null)
           {
-            <button type="submit" form="np-theme-replace" class="np-btn np-btn--primary" data-np-upload-overwrite data-np-long="@(view.Downgrade ? T["正在降级主题…"] : T["正在升级主题…"])">@T["使用上传的版本替换已安装版本"]</button>
+            <button type="submit" form="np-theme-replace" class="np-btn np-btn--primary" data-np-upload-overwrite data-np-long="@(view.Downgrade ? T["ThemeInstallPage.DowngradingTheTheme"].Value : T["ThemeInstallPage.UpdatingTheTheme"].Value)">@T["ThemeInstallPage.ReplaceTheInstalledVersionWithTheUploadedVersion"].Value</button>
           }
           @if (existing.PendingId is not null)
           {
-            <button type="submit" form="np-theme-discard" class="np-btn">@T["取消并返回"]</button>
+            <button type="submit" form="np-theme-discard" class="np-btn">@T["ThemeInstallPage.CancelAndGoBack"].Value</button>
           }
           else
           {
-            <a class="np-btn" href="@AddPath">@T["取消并返回"]</a>
+            <a class="np-btn" href="@AddPath">@T["ThemeInstallPage.CancelAndGoBack"].Value</a>
           }
         </p>
       }
@@ -100,21 +100,21 @@ else
         @* 升级器皮肤 after()：「实时预览 | 启用 | 转到「主题」页面」（装的就是当前主题时没有「启用」）；
            从主题源装的（'web' === $this->type）最后一项是「转到「主题安装器」页面」，回安装页 *@
         <p class="pg-theme-install__links">
-          <button type="submit" form="np-theme-result-preview" name="action" value="@("preview:" + installedId)" class="pg-theme-install__link" aria-label="@(T["实时预览「{0}」", view.ThemeName])">@T["实时预览"]</button>
+          <button type="submit" form="np-theme-result-preview" name="action" value="@("preview:" + installedId)" class="pg-theme-install__link" aria-label="@(T["Themes.PreviewNamed", view.ThemeName].Value)">@T["ThemeInstallPage.LivePreview"].Value</button>
           <span aria-hidden="true"> | </span>
           @if (installedId != Install.ActiveTheme)
           {
-            <button type="submit" form="np-theme-result-activate" name="action" value="@("activate:" + installedId)" class="pg-theme-install__link" aria-label="@(T["启用「{0}」", view.ThemeName])"
-                    data-np-long="@T["正在重建站点运行时…"]" data-np-confirm="@(done.Uploaded?.HasAssembly == true ? T["这个主题带程序集，启用会重建站点运行时。"] : null)">@T["启用"]</button>
+            <button type="submit" form="np-theme-result-activate" name="action" value="@("activate:" + installedId)" class="pg-theme-install__link" aria-label="@(T["ThemeInstallPage.Activate", view.ThemeName].Value)"
+                    data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value" data-np-confirm="@(done.Uploaded?.HasAssembly == true ? T["ThemeInstallPage.ThisThemeShipsAssembliesActivatingItRebuildsTheSiteRuntime"].Value : null)">@T["DiscussionSettingsPage.Activate"].Value</button>
             <span aria-hidden="true"> | </span>
           }
           @if (view.Source == ThemeInstallSource.Source)
           {
-            <a href="@AddPath">@T["转到「主题安装器」页面"]</a>
+            <a href="@AddPath">@T["ThemeInstallPage.GoToTheThemeInstallerPage"].Value</a>
           }
           else
           {
-            <a href="@AdminPaths.Themes">@T["转到「主题」页面"]</a>
+            <a href="@AdminPaths.Themes">@T["ThemeInstallPage.GoToTheThemesPage"].Value</a>
           }
         </p>
         <form method="post" action="@Endpoints.ThemeActionEndpoints.ThemesPath" id="np-theme-result-preview" class="np-sr">
@@ -134,16 +134,16 @@ else
         }
         @if (CanForce(view))
         {
-          <p>@(view.Source == ThemeInstallSource.Url ? T["勾选「强制安装」后重新填地址再装。"] : T["勾选「强制安装」后重新选文件再装。"])</p>
+          <p>@(view.Source == ThemeInstallSource.Url ? T["PluginInstallPage.SelectForceInstallEnterTheURLAgainAndInstallOnce"].Value : T["PluginInstallPage.SelectForceInstallChooseTheFileAgainAndInstallOnce"].Value)</p>
         }
         <p class="pg-theme-install__links">
           @if (CanForce(view))
           {
-            <a href="@(AddPath + "?upload=1&force=1")">@T["返回「主题安装器」页面"]</a>
+            <a href="@(AddPath + "?upload=1&force=1")">@T["ThemeInstallPage.BackToTheThemeInstallerPage"].Value</a>
           }
           else
           {
-            <a href="@AddPath">@T["返回「主题安装器」页面"]</a>
+            <a href="@AddPath">@T["ThemeInstallPage.BackToTheThemeInstallerPage"].Value</a>
           }
         </p>
       }
@@ -151,46 +151,46 @@ else
   }
   else
   {
-    <NpPageHeader Title="@T["安装主题"]">
+    <NpPageHeader Title="@T["ThemeInstallPage.InstallThemes"].Value">
       <Actions>
         @* 照 WordPress .upload-view-toggle：有脚本时是开关按钮（就地显示上传区），没有脚本时是 ?upload=1 的链接 *@
-        <NpButton Href="@(AddPath + "?upload=1")" Size="NpSize.Sm" data-np-upload-toggle="np-theme-upload">@T["上传主题"]</NpButton>
+        <NpButton Href="@(AddPath + "?upload=1")" Size="NpSize.Sm" data-np-upload-toggle="np-theme-upload">@T["ThemeInstallPage.UploadTheme"].Value</NpButton>
       </Actions>
     </NpPageHeader>
   }
 
   @* 上传区总要渲染出来（POST 时 Blazor 按 @formname 找表单派发）；结果页与没展开时藏起来，同 WordPress 的 .upload-theme *@
   <div class="pg-upload pg-theme-upload" id="np-theme-upload" hidden="@(_view is not null || !_showUpload)">
-    <p class="pg-upload__help">@T["如果您有 .zip 格式的主题，可以在这里通过上传的方式安装。"]</p>
+    <p class="pg-upload__help">@T["ThemeInstallPage.IfYouHaveAThemeInZipFormatYouMay"].Value</p>
     <form method="post" @formname="upload" @onsubmit="UploadAsync" id="np-theme-upload-form" enctype="multipart/form-data" class="pg-upload__form" data-np-upload-form>
       <AntiforgeryToken />
       <div class="pg-upload__row">
-        <label class="np-sr" for="themezip">@T["主题压缩文件"]</label>
+        <label class="np-sr" for="themezip">@T["ThemeInstallPage.ThemeZipFile"].Value</label>
         <input id="themezip" type="file" name="themezip" accept=".zip,.nupkg" />
         @* WordPress 这里是常规尺寸的 .button（40 高），不是标题旁那种紧凑按钮 *@
-        <NpButton Type="submit" id="install-theme-submit" data-np-long="@T["正在安装主题…"]">@T["立即安装"]</NpButton>
+        <NpButton Type="submit" id="install-theme-submit" data-np-long="@T["ThemeInstallPage.InstallingTheTheme"].Value">@T["PluginInstallPage.InstallNow"].Value</NpButton>
       </div>
       <div class="pg-upload__opts">
-        <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="@T["强制安装"]" title="@T["越过审计里能越过的错误；签名、哈希、带程序集但没有插件权限不能越过。"]" />
+        <NpCheckbox Name="force" SubmitValue="1" Value="@_forced" Text="@T["PluginInstallPage.ForceInstall"].Value" title="@T["ThemeInstallPage.OverrideTheAuditErrorsThatCanBeOverriddenSignatureHash"].Value" />
         <span class="pg-upload__sha">
-          <label for="np-theme-upload-sha">@T["期望 SHA-256"]</label>
-          <input class="np-input np-mono" id="np-theme-upload-sha" type="text" name="sha256" placeholder="@T["可留空"]" />
+          <label for="np-theme-upload-sha">@T["PluginInstallPage.ExpectedSHA"].Value</label>
+          <input class="np-input np-mono" id="np-theme-upload-sha" type="text" name="sha256" placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
         </span>
       </div>
     </form>
-    <p class="pg-upload__help">@T["也可以填主题包（.zip 或 .nupkg）的地址，从地址安装（由服务器下载）。"]</p>
+    <p class="pg-upload__help">@T["ThemeInstallPage.YouCanAlsoEnterTheURLOfAThemePackage"].Value</p>
     <form method="post" @formname="url" @onsubmit="UrlAsync" id="np-theme-url-form" class="pg-upload__form">
       <AntiforgeryToken />
       <div class="pg-upload__row">
-        <label class="np-sr" for="np-theme-url">@T["主题包地址"]</label>
+        <label class="np-sr" for="np-theme-url">@T["ThemeInstallPage.ThemePackageURL"].Value</label>
         <input class="np-input np-mono pg-upload__url" id="np-theme-url" type="url" name="url" placeholder="https://example.com/packages/my-theme.1.0.0.zip" />
-        <NpButton Type="submit" data-np-long="@T["正在下载并安装主题…"]">@T["立即安装"]</NpButton>
+        <NpButton Type="submit" data-np-long="@T["ThemeInstallPage.DownloadingAndInstallingTheTheme"].Value">@T["PluginInstallPage.InstallNow"].Value</NpButton>
       </div>
       <div class="pg-upload__opts">
-        <NpCheckbox Id="np-theme-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="@T["强制安装"]" title="@T["越过审计里能越过的错误；签名、哈希、带程序集但没有插件权限不能越过。"]" />
+        <NpCheckbox Id="np-theme-url-force" Name="force" SubmitValue="1" Value="@_forced" Text="@T["PluginInstallPage.ForceInstall"].Value" title="@T["ThemeInstallPage.OverrideTheAuditErrorsThatCanBeOverriddenSignatureHash"].Value" />
         <span class="pg-upload__sha">
-          <label for="np-theme-url-sha">@T["期望 SHA-256"]</label>
-          <input class="np-input np-mono" id="np-theme-url-sha" type="text" name="sha256" placeholder="@T["可留空"]" />
+          <label for="np-theme-url-sha">@T["PluginInstallPage.ExpectedSHA"].Value</label>
+          <input class="np-input np-mono" id="np-theme-url-sha" type="text" name="sha256" placeholder="@T["PluginInstallPage.CanBeLeftEmpty"].Value" />
         </span>
       </div>
     </form>
@@ -198,9 +198,9 @@ else
 
   @if (_view is null && Install.HasSources)
   {
-    <h2 class="np-sr">@T["筛选主题列表"]</h2>
+    <h2 class="np-sr">@T["ThemeInstallPage.FilterThemesList"].Value</h2>
     <div class="pg-filter pg-theme-install__filter">
-      <ul class="pg-filter__links" aria-label="@T["主题源"]">
+      <ul class="pg-filter__links" aria-label="@T["ThemeInstallPage.ThemeSource"].Value">
         @foreach (var option in Install.Sources())
         {
           var current = option.Value == _source;
@@ -212,15 +212,15 @@ else
         {
           <input type="hidden" name="source" value="@_source" />
         }
-        <label for="np-theme-install-q">@T["搜索主题"]</label>
+        <label for="np-theme-install-q">@T["ThemeInstallPage.SearchThemes"].Value</label>
         <input class="np-input" id="np-theme-install-q" type="search" name="q" value="@_query" />
-        <button type="submit" class="np-btn np-btn--sm">@T["搜索主题"]</button>
+        <button type="submit" class="np-btn np-btn--sm">@T["ThemeInstallPage.SearchThemes"].Value</button>
       </form>
     </div>
-    <h2 class="np-sr">@T["主题列表"]</h2>
+    <h2 class="np-sr">@T["ThemeInstallPage.ThemesList"].Value</h2>
     @if (_results.Count == 0)
     {
-      <p class="pg-themes__none">@T["未找到主题，请重新搜索。"]</p>
+      <p class="pg-themes__none">@T["Themes.NoThemesFoundTryADifferentSearch"].Value</p>
     }
     else
     {
@@ -233,22 +233,22 @@ else
             <span class="pg-theme__shot"><span class="pg-theme__blank" aria-hidden="true"></span></span>
             @if (package.Authors is { Length: > 0 } authors)
             {
-              <div class="pg-theme__author">@T["作者：{0}", authors]</div>
+              <div class="pg-theme__author">@T["NotificationMail.Author", authors].Value</div>
             }
             @if (installed is not null)
             {
-              <div class="pg-plugins__notice pg-plugins__notice--success pg-theme__notice"><p>@T["已安装"]</p></div>
+              <div class="pg-plugins__notice pg-plugins__notice--success pg-theme__notice"><p>@T["Plugins.InstalledStatus"].Value</p></div>
             }
             <div class="pg-theme__bar">
               <h3 class="pg-theme__name">@title</h3>
               <div class="pg-theme__actions">
                 @if (installed is null)
                 {
-                  <button type="submit" form="np-theme-source" name="id" value="@package.Id" class="np-btn np-btn--sm np-btn--primary" aria-label="@(T["安装 {0}", title])" data-np-long="@T["正在安装主题…"]">@T["安装"]</button>
+                  <button type="submit" form="np-theme-source" name="id" value="@package.Id" class="np-btn np-btn--sm np-btn--primary" aria-label="@(T["Themes.InstallNamed", title].Value)" data-np-long="@T["ThemeInstallPage.InstallingTheTheme"].Value">@T["ThemeInstallPage.Install"].Value</button>
                 }
                 else
                 {
-                  <a class="np-btn np-btn--sm" href="@(AdminPaths.Themes + "?theme=" + Uri.EscapeDataString(package.Id))" aria-label="@(T["查看 {0} 的主题详情", title])">@T["主题详情"]</a>
+                  <a class="np-btn np-btn--sm" href="@(AdminPaths.Themes + "?theme=" + Uri.EscapeDataString(package.Id))" aria-label="@(T["ThemeInstallPage.ViewThemeDetailsFor", title].Value)">@T["ThemeInstallPage.ThemeDetails"].Value</a>
                 }
               </div>
             </div>
@@ -415,7 +415,7 @@ else
           }
           else if (view.Expired)
           {
-            <p class="pg-theme-install__error">@T["原上传文件已过期。请返回并重新上传该文件。"]</p>
+            <p class="pg-theme-install__error">@T["ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"].Value</p>
           }
           else
           {
@@ -425,36 +425,36 @@ else
             @if (view.Source == ThemeInstallSource.Source)
             {
               @* 整句交给翻译器，<span class="np-mono"> 包着的来源当参数传进去（同 WordPress 的 printf） *@
-              <p>@((MarkupString)T["正在从 {0} 下载安装包…", Mono(view.Input.Source.Length > 0 ? view.Input.Source : T["主题源"])])</p>
+              <p>@((MarkupString)T["ThemeInstallPage.DownloadingThePackageFrom", Mono(view.Input.Source.Length > 0 ? view.Input.Source : T["ThemeInstallPage.ThemeSource"].Value)].Value)</p>
             }
             else if (view.Source == ThemeInstallSource.Url)
             {
-              <p>@((MarkupString)T["正在从 {0} 下载安装包…", Mono(view.Input.Url)])</p>
+              <p>@((MarkupString)T["ThemeInstallPage.DownloadingThePackageFrom", Mono(view.Input.Url)].Value)</p>
             }
-            <p>@T["正在解压缩安装包…"]</p>
-            <p>@(downgrading ? T["正在降级主题…"] : replacing ? T["正在升级主题…"] : T["正在安装主题…"])</p>
+            <p>@T["ThemeInstallPage.UnpackingThePackage"].Value</p>
+            <p>@(downgrading ? T["ThemeInstallPage.DowngradingTheTheme"].Value : replacing ? T["ThemeInstallPage.UpdatingTheTheme"].Value : T["ThemeInstallPage.InstallingTheTheme"].Value)</p>
             @if (view.Exists)
             {
               @* WordPress 先报「目标目录已存在。」，「主题安装失败。」被覆盖页藏掉（hide_process_failed） *@
-              <p class="pg-theme-install__error">@T["目标目录已存在。"]</p>
+              <p class="pg-theme-install__error">@T["ThemeInstallPage.TheTargetDirectoryAlreadyExists"].Value</p>
             }
             else if (result.Succeeded)
             {
               @if (result.Uploaded?.Parent is { Length: > 0 } parentId)
               {
-                <p>@T["该主题需要父主题的支持。正在检查是否安装了正确的父主题…"]</p>
+                <p>@T["ThemeInstallPage.ThisThemeRequiresAParentThemeCheckingWhetherTheCorrect"].Value</p>
                 @if (Themes.Find(parentId) is { } parent)
                 {
-                  <p>@((MarkupString)T["其父主题（{0}）当前已安装。", Strong(parent.Name + " " + parent.Version)])</p>
+                  <p>@((MarkupString)T["ThemeInstallPage.ItsParentThemeIsCurrentlyInstalled", Strong(parent.Name + " " + parent.Version)].Value)</p>
                 }
                 else
                 {
-                  <p><strong>@T["未能找到父主题。"]</strong>@T["您需要安装父主题 {0} 后才能使用这个子主题。", parentId]</p>
+                  <p><strong>@T["ThemeInstallPage.TheParentThemeCouldNotBeFound"].Value</strong>@T["ThemeInstallPage.YouNeedToInstallTheParentThemeBeforeYouCan", parentId].Value</p>
                 }
               }
               @if (replacing)
               {
-                <p>@T["正在移除主题的旧版本…"]</p>
+                <p>@T["ThemeInstallPage.RemovingTheOldVersionOfTheTheme"].Value</p>
               }
               <p>@SuccessLine(result.Outcome)</p>
             }
@@ -464,7 +464,7 @@ else
               {
                 <p class="pg-theme-install__error">@ThemeInstallService.Sentence(T, finding.Message)</p>
               }
-              <p>@(downgrading ? T["主题降级失败。"] : replacing ? T["主题升级失败。"] : T["主题安装失败。"])</p>
+              <p>@(downgrading ? T["ThemeInstallPage.TheThemeCouldNotBeDowngraded"].Value : replacing ? T["ThemeInstallPage.TheThemeCouldNotBeUpgraded"].Value : T["ThemeInstallPage.TheThemeCouldNotBeInstalled"].Value)</p>
             }
           }
         </div>
@@ -472,9 +472,9 @@ else
 
     private string SuccessLine(ThemeInstallOutcome outcome) => outcome switch
     {
-        ThemeInstallOutcome.Updated => T["主题升级成功。"],
-        ThemeInstallOutcome.Downgraded => T["主题降级成功。"],
-        _ => T["主题安装成功。"],
+        ThemeInstallOutcome.Updated => T["ThemeInstallPage.TheThemeWasUpgradedSuccessfully"].Value,
+        ThemeInstallOutcome.Downgraded => T["ThemeInstallPage.TheThemeWasDowngradedSuccessfully"].Value,
+        _ => T["ThemeInstallPage.TheThemeWasInstalledSuccessfully"].Value,
     };
 
     /// <summary>把一段文字包进 <c>&lt;strong&gt;</c>（整句交给翻译器时当参数传进去）。</summary>
@@ -491,23 +491,23 @@ else
     private RenderFragment FindingsTable(IReadOnlyList<PluginAuditFinding> findings) => __builder =>
     {
         <div class="pg-install__findings">
-          <NpTable Caption="@T["审计发现"]" Compact Middle>
+          <NpTable Caption="@T["PluginInstallPage.AuditFindings"].Value" Compact Middle>
             <Header>
               <tr>
-                <th class="pg-install__col-level">@T["级别"]</th>
-                <th class="pg-install__col-code">@T["代码"]</th>
-                <th>@T["消息"]</th>
-                <th class="pg-install__col-force">@T["能否强制"]</th>
+                <th class="pg-install__col-level">@T["Common.Level"].Value</th>
+                <th class="pg-install__col-code">@T["Decorations.Code"].Value</th>
+                <th>@T["PluginInstallPage.Message"].Value</th>
+                <th class="pg-install__col-force">@T["PluginInstallPage.CanBeForced"].Value</th>
               </tr>
             </Header>
             <ChildContent>
               @foreach (var finding in findings.Where(static f => f.Code != "exists"))
               {
                 <tr>
-                  <td><NpBadge Tone="PluginInstallService.LevelTone(finding)">@T[PluginInstallService.LevelLabel(finding)]</NpBadge></td>
+                  <td><NpBadge Tone="PluginInstallService.LevelTone(finding)">@T[PluginInstallService.LevelLabel(finding)].Value</NpBadge></td>
                   <td class="np-mono">@finding.Code</td>
                   <td>@finding.Message</td>
-                  <td class="np-text-sm np-soft">@T[ThemeInstallService.ForceLabel(finding)]</td>
+                  <td class="np-text-sm np-soft">@T[ThemeInstallService.ForceLabel(finding)].Value</td>
                 </tr>
               }
             </ChildContent>

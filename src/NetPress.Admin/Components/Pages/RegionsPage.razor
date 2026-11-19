@@ -1,0 +1,134 @@
+@* 区域画廊展示实际保存或主题缺省的区块，打开预览进入区块编辑器。 *@
+@page "/admin/themes/{Id}/regions"
+@inherits AdminPage
+@using NetPress.Blocks
+@using NetPress.Themes
+@inject RegionAdminService Regions
+@inject IBlockRenderer Renderer
+@inject IRegionStore Store
+@inject IThemeCatalog Catalog
+@inject AdminClock Clock
+@inject NavigationManager Navigation
+<PageTitle>@T["RegionEditorPage.Area"].Value · @Admin.Site.Name</PageTitle>
+@if (Forbidden)
+{
+  <NpPageHeader Title="@T["RegionEditorPage.Area"].Value" />
+  <ForbiddenPanel Required="RequiredCapabilities" />
+  return;
+}
+@if (_rows is null)
+{
+  return;
+}
+<NpPageHeader Title="@T["RegionEditorPage.Area"].Value">
+  <Actions>
+    <NpButton Href="@AdminPaths.ThemeSettings(Id)" Size="NpSize.Sm">@T["ThemeSettingsPage.ThemeSettings"].Value</NpButton>
+  </Actions>
+</NpPageHeader>
+<p class="pg-regions__intro">@T["RegionsPage.RegionsAreAreasInTheThemeLayoutWhereYouCan"].Value<strong>@_themeName</strong></p>
+<form method="post" @formname="clear" @onsubmit="ClearAsync" id="np-regions-clear">
+  <AntiforgeryToken />
+</form>
+@if (_rows.Count == 0)
+{
+  <p>@T["RegionsPage.ThisThemeDoesNotDeclareAnyAreas"].Value</p>
+}
+else
+{
+  <ul class="pg-regions__gallery">
+    @foreach (var row in _rows)
+    {
+      var edit = AdminPaths.RegionEdit(Id, row.Name);
+      var label = T[row.Label].Value;
+      <li class="pg-regions__card">
+        <div class="pg-regions__entry">
+          @if (_previews.TryGetValue(row.Name, out var preview))
+          {
+            <div class="pg-regions__preview" aria-hidden="true" inert>
+              <iframe title="@label" srcdoc="@preview" sandbox="allow-same-origin" loading="lazy" tabindex="-1"></iframe>
+            </div>
+          }
+          <a class="pg-regions__edit" href="@edit" aria-label="@T["Dashboard.Edit", label].Value" data-enhance-nav="false">@label</a>
+        </div>
+        <div class="pg-regions__details">
+          <span>@Describe(row)</span>
+          @if (row.UpdatedAt is { } at)
+          {
+            <time datetime="@at.ToString("O")" title="@Clock.Full(at)">@Clock.Brief(at)</time>
+          }
+          @if (row.Saved)
+          {
+            <button type="submit" form="np-regions-clear" name="region" value="@row.Name" class="np-btn np-btn--sm np-btn--danger-quiet"
+                    data-np-confirm="@(row.HasDefault ? T["RegionsPage.ClearThisWillRestoreTheThemeSDefaultContent", label].Value : T["RegionsPage.ClearTheRegionWillBeEmpty", label].Value)">
+              @(row.HasDefault ? T["RegionsPage.RestoreDefault"].Value : T["RegionsPage.Clear"].Value)
+            </button>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+}
+
+@code {
+    private IReadOnlyList<RegionRow>? _rows;
+    private readonly Dictionary<string, string> _previews = new(StringComparer.Ordinal);
+    private string _themeId = "";
+    private string _themeName = "";
+
+    /// <summary>主题 ID；<c>current</c> 是当前启用的主题。</summary>
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await RequireAsync(NetPress.Users.Capabilities.SiteThemes))
+        {
+            return;
+        }
+
+        _themeId = string.Equals(Id, "current", StringComparison.Ordinal) ? Admin.Descriptor.Theme ?? Id : Id;
+        _themeName = Catalog.Find(_themeId)?.Name ?? _themeId;
+        _rows = await Regions.ListAsync(_themeId, Aborted);
+        if (_rows is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (string.Equals(_themeId, Admin.Descriptor.Theme, StringComparison.Ordinal))
+        {
+            foreach (var row in _rows)
+            {
+                var model = await Regions.LoadAsync(_themeId, row.Name, Aborted);
+                if (await RegionAdminService.RenderPreviewAsync(model, Renderer, Aborted) is { } preview)
+                    _previews.Add(row.Name, preview);
+            }
+        }
+    }
+
+    private string Describe(RegionRow row) => row switch
+    {
+        { Blocks: { } count } => T["RegionsPage.CustomizedBlocks", count].Value,
+        { HasDefault: true } => T["RegionsPage.ThemeDefaultContent"].Value,
+        _ => T["RegionsPage.Empty"].Value,
+    };
+
+    private async Task ClearAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var region = HttpContext.Request.Form["region"].ToString();
+        if (Regions.Declared(_themeId).Any(r => r.Name == region))
+        {
+            await Store.DeleteAsync(_themeId, region, Aborted);
+            AdminFlash.Success(HttpContext.Response, T["RegionsPage.RegionRestored"].Value);
+        }
+
+        Navigation.NavigateTo(AdminPaths.Regions(Id));
+    }
+}

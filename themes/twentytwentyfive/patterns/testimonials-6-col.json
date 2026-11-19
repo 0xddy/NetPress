@@ -1,0 +1,474 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "9942977d963db3d8608a8c2d6488d0f5",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "blockGap": "50",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c04970c21f5538a3a5997d3ea6aae553",
+          "type": "core/heading",
+          "attrs": {
+            "text": "What people are saying",
+            "level": 2,
+            "blockWidth": "wide",
+            "fontSize": "xx-large"
+          },
+          "children": []
+        },
+        {
+          "id": "369dbb4f334882c8a2f6a40c2dbab489",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "81d6772c2704bc8cb3f740b2804be4e8",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "f966aa789d6dc9d42d3100f8501f3faa",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "e505dc665bfcb19a9fe0fe44b992a54e",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "cda9fb98adb90bd3c86efc103156441a",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "45553c62885ef37ab216a9052994f05a",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "b6e3b94f460f25dc8125379eaeea8388",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "75f73ffc5dd234f41d95d731513e6e51",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "5a42df7aeae5dbea74481432de516c85",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "9e183cb4ca095659c02c121f5db8bd0f",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "74d6b0c45fc304316e5b5328d8a10c5f",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "5190304b410a39e6bb9a6325313dc659",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "7f59f2deac746ad4b95a78feea77937e",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "2e0752f58f8d6e049e5fd66c960857d3",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "b3c08b3380b537ee5570ed60737da126",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "c756da529361e7fa8ef8b1a0ad2c14df",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "a67a374ed129a6f2ac10e9bf05345105",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "9a63848ac33f5983eff373d2aca0630a",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a87e6a5a7499670f5b8d15bc50842395",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "33358a64fd276e37ae06d25674d13fb3",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "7b7a37b22f7fab7cde16277819222f94",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "6dc3f2b4f7fda1680279e5d9ca327ede",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "416b683ef4121026a1be439f880fcfd3",
+              "type": "core/column",
+              "attrs": {
+                "paddingTop": "40",
+                "paddingRight": "40",
+                "paddingBottom": "40",
+                "paddingLeft": "40",
+                "border": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "borderRadius": {
+                  "all": "10px"
+                }
+              },
+              "children": [
+                {
+                  "id": "08012c6758f5b7c541aa66232ce09dff",
+                  "type": "core/quote",
+                  "attrs": {
+                    "style": "plain",
+                    "fontSize": "x-large",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "blockGap": "40",
+                    "text": "",
+                    "citation": "Otto Reid <br><sub>Springfield, IL</sub>",
+                    "citationFormat": "html"
+                  },
+                  "children": [
+                    {
+                      "id": "436127d6b785624f3d8f3d44cfe24353",
+                      "type": "core/group",
+                      "attrs": {
+                        "customMarginTop": "0",
+                        "customMarginBottom": "0",
+                        "customPaddingTop": "0",
+                        "customPaddingRight": "0",
+                        "customPaddingBottom": "0",
+                        "customPaddingLeft": "0",
+                        "layout": {
+                          "type": "constrained",
+                          "contentSize": "400px",
+                          "justifyContent": "left"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "53884d5976b9ef0ea11b0a5516bee573",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "“Amazing quality and care. I love all your products.”",
+                            "lineHeight": "1.1"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/testimonials-6-col",
+  "title": "3 column layout with 6 testimonials",
+  "description": "A section with three columns and two rows, each containing a testimonial and citation.",
+  "categories": [
+    "testimonials"
+  ],
+  "keywords": [
+    "testimonial"
+  ],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/testimonials-6-col.php",
+    "categories": [
+      "testimonials"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

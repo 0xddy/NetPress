@@ -1,14 +1,23 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin.Endpoints;
+using NetPress.Contents;
+using NetPress.Data;
+using NetPress.Data.Entities;
+using NetPress.Media;
 using NetPress.Modules.Posts;
 using NetPress.Testing;
+using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
 /// <summary>用户列表页（照 WordPress users.php），一条场景：列与按角色的视图链接 → 搜索与角色筛选 → 删除确认页 → 缺接收者 / 没勾确认 / 防伪令牌不对 / 删自己都不删
-/// → 没有能力 403、动作端点自己判能力、匿名 401 → 删除动作端点把内容转给别人 → 批量「将角色变更为…」跳过自己与批量删除先到确认页。</summary>
+/// → 没有能力 403、动作端点自己判能力、匿名 401 → 删除动作端点把内容转给别人 → 批量「将角色变更为…」跳过自己与批量删除先到确认页
+/// → 本站头像与失效回退、大量候选分页搜索、排除待删集合并把文章转给第 101 位以后的账号。</summary>
 public sealed partial class UsersTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -69,6 +78,36 @@ public sealed partial class UsersTests
         Assert.Contains("name=\"changeit\" value=\"1\" data-np-bulk-apply=\"np-new-role\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-bulk-mirror=\"np-new-role\"", html, StringComparison.Ordinal);
         Assert.Contains(">查看</a>", html, StringComparison.Ordinal);
+
+        // 头像来自本站媒体；未设置或媒体已不存在时仍用方形剪影。
+        string avatarUrl;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var media = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            using var image = new MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="));
+            var uploaded = await media.UploadAsync(new MediaUpload { FileName = "user-avatar.png", Content = image, ContentType = "image/png", AuthorId = self.Id }, Ct);
+            Assert.False(uploaded.Vetoed, string.Join("；", uploaded.Messages));
+            avatarUrl = media.UrlFor(uploaded.Item!, ImageSizes.Thumbnail);
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            (await db.UserProfiles.SingleAsync(p => p.UserId == editor.Id, Ct)).AvatarMediaId = uploaded.Item!.Id;
+            (await db.UserProfiles.SingleAsync(p => p.UserId == contributor.Id, Ct)).AvatarMediaId = long.MaxValue;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var avatars = (await site.GetAsync("/admin/users", site.Admin, Ct)).Body;
+        var editorRow = UserRow(avatars, "editor");
+        Assert.Contains("np-avatar--square", editorRow, StringComparison.Ordinal);
+        var avatar = ImagePattern().Match(editorRow).Value;
+        Assert.Contains($"src=\"{WebUtility.HtmlEncode(avatarUrl)}\"", avatar, StringComparison.Ordinal);
+        Assert.Contains("alt=\"\"", avatar, StringComparison.Ordinal);
+        Assert.Contains("width=\"32\" height=\"32\"", avatar, StringComparison.Ordinal);
+        foreach (var name in new[] { "subscriber", "contributor" })
+        {
+            var row = UserRow(avatars, name);
+            Assert.DoesNotContain("<img", row, StringComparison.Ordinal);
+            Assert.Contains("np-avatar--square", row, StringComparison.Ordinal);
+            Assert.Contains("<svg", row, StringComparison.Ordinal);
+        }
 
         // —— 步骤：搜索与角色筛选各自只留下匹配的用户 ——
         var search = await site.GetAsync("/admin/users?q=author", site.Admin, Ct);
@@ -251,7 +290,114 @@ public sealed partial class UsersTests
         Assert.Null(await site.Site.Users.GetAsync(contributor.Id, Ct));
         Assert.Null(await site.Site.Users.GetAsync(subscriber.Id, Ct));
         Assert.NotNull(await site.Site.Users.GetAsync(self.Id, Ct));
+
+        // —— 大站点：接收者在原列表第 106 位，不能被前 100 位的截断藏起来 ——
+        await SeedRecipients(site);
+        var recipient = await site.Site.Users.FindByNameAsync("bulk104", Ct);
+        Assert.NotNull(recipient);
+        var recipientId = Id(recipient);
+        var deleteUrl = $"/admin/users?delete={editor.Id}";
+        var first = await site.GetAsync(deleteUrl, site.Admin, Ct);
+        Assert.DoesNotContain(recipientId, ReassignOptions(first.Body));
+        Assert.Contains("name=\"recipientSearch\"", first.Body, StringComparison.Ordinal);
+        var nextUrl = Links(first.Body).Single(url => url.Contains("recipientPage=2", StringComparison.Ordinal));
+        var second = await site.GetAsync(nextUrl, site.Admin, Ct);
+        Assert.Contains(recipientId, ReassignOptions(second.Body));
+        Assert.DoesNotContain(Id(editor), ReassignOptions(second.Body));
+
+        // 登录名或邮箱都能找到后面的接收者，过滤只作用于候选，不丢删除目标。
+        foreach (var searchTerm in new[] { recipient.UserName, recipient.Email })
+        {
+            var found = await site.GetAsync(deleteUrl + "&recipientSearch=" + Uri.EscapeDataString(searchTerm), site.Admin, Ct);
+            Assert.Equal([recipientId], ReassignOptions(found.Body));
+            Assert.Contains($"name=\"ids\" value=\"{editor.Id}\"", found.Body, StringComparison.Ordinal);
+        }
+
+        var emptyRecipients = await site.GetAsync(deleteUrl + "&recipientSearch=missing-recipient", site.Admin, Ct);
+        Assert.Empty(ReassignOptions(emptyRecipients.Body));
+        Assert.Contains("name=\"recipientSearch\"", emptyRecipients.Body, StringComparison.Ordinal);
+        Assert.Matches("<button[^>]*disabled[^>]*>确认删除</button>", emptyRecipients.Body);
+        var clearUrl = Links(emptyRecipients.Body).Single(url => url.Contains("delete=", StringComparison.Ordinal) && !url.Contains("recipientSearch", StringComparison.Ordinal));
+        Assert.NotEmpty(ReassignOptions((await site.GetAsync(clearUrl, site.Admin, Ct)).Body));
+        var noRecipient = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = Id(editor),
+            ["reassignTo"] = "",
+            ["confirm"] = "1",
+        });
+        AssertFlashError(noRecipient);
+        Assert.NotNull(await site.Site.Users.GetAsync(editor.Id, Ct));
+
+        // 原排序的前 100 位全选（含当前用户），仍须从排除后的完整集合提供接收者。
+        var firstHundred = await site.Site.Users.QueryAsync(new UserQuery { Order = UserOrder.UserName }.Paged(1, 100), Ct);
+        Assert.Equal(100, firstHundred.Items.Count);
+        var selected = string.Join(',', firstHundred.Items.Select(Id));
+        var excluded = await site.GetAsync("/admin/users?delete=" + selected, site.Admin, Ct);
+        var eligible = ReassignOptions(excluded.Body);
+        Assert.Contains(recipientId, eligible);
+        foreach (var target in firstHundred.Items.Where(u => u.Id != self.Id))
+        {
+            Assert.DoesNotContain(Id(target), eligible);
+        }
+
+        // 被删用户不能靠搜索重新进入候选；无匹配时也不能误提交。
+        var excludedSearch = await site.GetAsync(deleteUrl + "&recipientSearch=editor", site.Admin, Ct);
+        Assert.Empty(ReassignOptions(excludedSearch.Body));
+
+        long contentId;
+        await using (var scope = site.Site.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<IContentStore>().SaveAsync(
+                new ContentDraft("post") { Title = "转交给第 106 位用户", AuthorId = editor.Id }, Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            contentId = saved.Content!.Id;
+        }
+
+        var transferred = await Post(site, new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["action"] = "delete",
+            ["id"] = Id(editor),
+            ["reassignTo"] = recipientId,
+            ["confirm"] = "1",
+            ["returnUrl"] = "/admin/users",
+        });
+        Assert.Equal(StatusCodes.Status302Found, transferred.StatusCode);
+        Assert.Contains(transferred.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("success", StringComparison.Ordinal));
+        Assert.Null(await site.Site.Users.GetAsync(editor.Id, Ct));
+        await using (var scope = site.Site.CreateScope())
+        {
+            var content = await scope.ServiceProvider.GetRequiredService<IContentStore>().GetAsync(contentId, Ct);
+            Assert.NotNull(content);
+            Assert.Equal(recipient.Id, content.AuthorId);
+        }
     }
+
+    /// <summary>只用于选择器的免登录账号：一批落库，不为每个候选执行密码哈希。</summary>
+    private static async Task SeedRecipients(AdminSite site)
+    {
+        await using var scope = site.Site.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var firstId = await db.Users.MaxAsync(static user => user.Id, Ct) + 1;
+        for (var index = 0; index < 105; index++)
+        {
+            var name = "bulk" + index.ToString("D3", CultureInfo.InvariantCulture);
+            var email = name + "@recipients.example";
+            db.Users.Add(new UserRecord { Id = firstId + index, UserName = name, NormalizedUserName = name.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant() });
+            db.UserProfiles.Add(new UserProfileRecord { UserId = firstId + index, DisplayName = name + "显示名", Slug = name, Fields = "{}" });
+        }
+
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private static string UserRow(string html, string name) =>
+        RowPattern().Matches(html).Single(match => match.Value.Contains($">{name}</a>", StringComparison.Ordinal)).Value;
+
+    private static string[] ReassignOptions(string html) =>
+        [.. OptionPattern().Matches(ReassignSelectPattern().Match(html).Value).Select(static m => m.Groups[1].Value).Where(static value => value.Length > 0)];
+
+    private static IEnumerable<string> Links(string html) =>
+        LinkPattern().Matches(html).Select(static match => WebUtility.HtmlDecode(match.Groups[1].Value)).Distinct(StringComparer.Ordinal);
 
     private static void AssertFlashError(TestResponse response) =>
         Assert.Contains(response.Headers.SetCookie, static c => c!.Contains("np_flash=", StringComparison.Ordinal) && c.Contains("error", StringComparison.Ordinal));
@@ -298,4 +444,13 @@ public sealed partial class UsersTests
 
     [GeneratedRegex("<option value=\"(\\d*)\"")]
     private static partial Regex OptionPattern();
+
+    [GeneratedRegex("<tr\\b[^>]*>[\\s\\S]*?</tr>")]
+    private static partial Regex RowPattern();
+
+    [GeneratedRegex("<img\\b[^>]*>")]
+    private static partial Regex ImagePattern();
+
+    [GeneratedRegex("href=\"([^\"]+)\"")]
+    private static partial Regex LinkPattern();
 }

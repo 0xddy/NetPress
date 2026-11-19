@@ -1,9 +1,9 @@
 @* 没有权限（照 WordPress wp_die 的「抱歉，您不能访问此页面。」）：页面标题由调用方给，这里是白框里的一段说明；没有按钮。 *@
 @inject ICapabilityRegistry Capabilities
 <div class="pg-die" role="alert">
-  <p>@T["抱歉，您没有权限打开这一页。"]@if (Required.Count > 0)
+  <p>@T["ForbiddenPanel.SorryYouDoNotHavePermissionToOpenThisPage"].Value@if (Required.Count > 0)
     {
-      <text>@T["需要「{0}」能力。", string.Join(T["」或「"], Required.Select(Describe))]</text>
+      <text>@T["ForbiddenPanel.TheCapabilityIsRequired", string.Join(T["ForbiddenPanel.Or"].Value, Required.Select(Describe))].Value</text>
     }</p>
 </div>
 
@@ -12,5 +12,5 @@
     [Parameter]
     public IReadOnlyList<string> Required { get; set; } = [];
 
-    private string Describe(string capability) => Capabilities.Find(capability)?.Description is { Length: > 0 } description ? T[description] : capability;
+    private string Describe(string capability) => Capabilities.Find(capability)?.Description is { Length: > 0 } ? Capabilities.GetDescription(capability, T) : capability;
 }

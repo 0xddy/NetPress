@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetPress.Data.Documents;
 using NetPress.Data.Plugins;
 using NetPress.Data.Shells;
@@ -44,18 +45,30 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddHostedService<CoreMigrator>();
+        var trackWrites = configuration?.GetValue<bool>("Caching:TrackDatabaseWrites") == true
+            || configuration?.GetValue<bool>("Caching:Pages:Enabled") == true;
         // 每个 Shell 的容器里也要有 DbContext（请求作用域）与数据库提供者
         services.AddSingleton<IShellServiceContributor>(new DelegateShellServiceContributor((shell, _) =>
         {
             shell.AddSingleton(provider);
             shell.AddSingleton(provider.Features);
+            if (trackWrites && provider is IDatabaseCacheRevisionProvider revisionProvider)
+                shell.AddSingleton(_ => revisionProvider.CreateCacheRevision(connectionString));
+            if (provider is IPublicPageRevisionProvider pageRevision)
+                shell.AddKeyedSingleton<DatabaseCacheRevision>(typeof(IPublicPageRevisionProvider), (_, _) => pageRevision.CreatePageRevision(connectionString));
             shell.AddDbContext<NetPressDbContext>(options => provider.Configure(options, connectionString));
+            if (provider is IContentIdReservation contentIds)
+                shell.AddSingleton(contentIds);
             shell.AddSingleton<SiteSnapshotProvider>();
+            shell.AddSingleton<DefaultTermSeeder>();
+            shell.AddSingleton<IHostedService>(static sp => sp.GetRequiredService<DefaultTermSeeder>());
             shell.AddSingleton<PermalinkSettingsProvider>();
             shell.AddSingleton(new DatabaseTarget(provider.Name, connectionString));
             shell.AddScoped<SiteInstaller>();
             shell.AddSingleton<Sites.ISiteInfo, SiteInfoAdapter>();
-            shell.AddScoped<Settings.ISettingStore, SettingStore>();
+            shell.AddScoped<SettingStore>();
+            shell.AddScoped<Settings.ISettingStore>(static sp => sp.GetRequiredService<SettingStore>());
+            shell.AddScoped<Settings.ISettingBatch>(static sp => sp.GetRequiredService<SettingStore>());
             shell.AddScoped<Settings.IGeneralSettings, GeneralSettingsStore>();
             shell.AddScoped<Settings.ISiteOptions, SiteOptionsStore>();
             shell.AddSingleton<Audit.IAuditLog, AuditLog>();

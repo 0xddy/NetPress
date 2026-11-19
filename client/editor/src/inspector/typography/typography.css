@@ -1,0 +1,415 @@
+/* 静态 ToolsPanel，按 WordPress 的双列网格与控件尺寸排布。 */
+.npe-typography {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+  margin-top: var(--npa-wp-typography-panel-offset);
+  border-top: 1px solid var(--npa-wp-separator);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-typography-font-admin);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.4;
+}
+
+.npe-typography__heading,
+.npe-typography__size-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.npe-typography__heading {
+  margin-bottom: 16px;
+}
+
+.npe-typography__heading > .npe-c-dropdown {
+  margin-block: var(--npa-wp-typography-options-offset);
+}
+
+.npe-typography__heading h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.npe-typography__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.npe-typography__full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.npe-typography__field {
+  min-width: 0;
+}
+
+.npe-typography__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.npe-typography__size-heading {
+  min-height: 24px;
+  margin-bottom: 8px;
+}
+
+.npe-typography__size-heading .npe-typography__label {
+  margin-bottom: 0;
+}
+
+.npe-typography__select,
+.npe-typography__unit-input,
+.npe-typography__number {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+  font: inherit;
+}
+
+.npe-typography__select {
+  position: relative;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 30px 1px 12px;
+  font-weight: 400;
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-typography__select > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npe-typography__select > svg {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.npe-typography__popover {
+  font-family: var(--npa-wp-typography-font-admin);
+  font-size: var(--npa-wp-fs-md);
+}
+
+.npe-typography__list {
+  min-width: 160px;
+  max-height: 320px;
+  padding: 4px;
+  overflow: auto;
+}
+
+.npe-typography__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  color: var(--npa-wp-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.npe-typography__option:hover,
+.npe-typography__option:focus {
+  outline: none;
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-surface);
+}
+
+.npe-typography__choices {
+  display: flex;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  font-family: var(--npa-wp-font-components);
+}
+
+.npe-typography__choices.is-icons {
+  display: inline-flex;
+  border-color: transparent;
+}
+
+.npe-typography__choices.is-icons button {
+  flex: none;
+  width: 38px;
+  padding: 0;
+}
+
+.npe-typography__choices:empty {
+  display: none;
+}
+
+.npe-typography__choices button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: none;
+  color: var(--npa-wp-typography-choice-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.npe-typography__choices button:hover:not(:disabled) {
+  background: var(--npa-wp-surface-hover);
+}
+
+.npe-typography__choices button[aria-checked="true"],
+.npe-typography__choices button[aria-pressed="true"] {
+  background: var(--npa-wp-typography-choice-selected);
+  color: var(--npa-wp-text);
+  box-shadow: var(--npa-wp-typography-choice-ring);
+}
+
+.npe-typography__length.has-slider > .npe-typography__unit-input {
+  width: calc((100% - 16px) / 2);
+}
+
+.npe-typography__unit-input input,
+.npe-typography__number input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: var(--npa-wp-fs-md);
+  appearance: textfield;
+}
+
+.npe-typography__unit-input input::-webkit-inner-spin-button,
+.npe-typography__number input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.npe-typography__unit-input select {
+  box-sizing: border-box;
+  min-width: 24px;
+  max-width: 48px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-inline-end: 8px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--npa-wp-accent);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1;
+  text-align-last: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  appearance: none;
+  field-sizing: content;
+}
+
+.npe-typography__unit-input:focus-within,
+.npe-typography__number:focus-within,
+.npe-typography__select:focus-visible {
+  border-color: var(--npa-wp-accent);
+  outline: none;
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-typography__unit-input input:focus,
+.npe-typography__number input:focus {
+  outline: none;
+}
+
+.npe-typography__steppers {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.npe-typography__steppers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--npa-wp-accent);
+  cursor: pointer;
+}
+
+.npe-typography__range {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 12px 0 0;
+  background: none;
+  accent-color: var(--npa-wp-typography-thumb);
+  appearance: none;
+}
+
+.npe-typography__range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-typography-track);
+}
+
+.npe-typography__range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-typography-thumb);
+  appearance: none;
+}
+
+.npe-typography__range::-moz-range-track {
+  height: 4px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-typography-track);
+}
+
+.npe-typography__range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-typography-thumb);
+}
+
+.npe-typography__choices button:focus-visible,
+.npe-typography__steppers button:focus-visible,
+.npe-typography__range:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-typography button:disabled,
+.npe-typography input:disabled,
+.npe-typography select:disabled {
+  color: var(--npa-wp-text-disabled);
+  cursor: default;
+}
+
+/* 原生缩进的数字框与滑块并排。 */
+.npe-typography__indent {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.npe-typography__indent > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.npe-typography__indent .npe-typography__range {
+  margin: 0;
+}
+
+.npe-typography__indent .np-field,
+.npe-typography__columns .np-field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.npe-typography__indent .np-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.npe-typography__indent .np-input {
+  height: 38px;
+  box-shadow: none;
+}
+
+.npe-typography__columns {
+  position: relative;
+}
+
+.npe-typography__columns .np-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--npa-wp-fs-xs);
+  font-weight: 600;
+}
+
+.npe-typography__columns input {
+  width: 100%;
+  height: 40px;
+  padding-inline-end: 28px;
+  appearance: textfield;
+}
+
+.npe-typography__columns input::-webkit-inner-spin-button,
+.npe-typography__columns input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.npe-typography__column-steppers {
+  position: absolute;
+  inset-inline-end: 4px;
+  bottom: 2px;
+  display: flex;
+  flex-direction: column;
+}
+
+.npe-typography__column-steppers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--npa-wp-text);
+  cursor: pointer;
+}
+
+.npe-typography__warning {
+  padding: 12px;
+  border-inline-start: 4px solid var(--npa-warning-line);
+  background: var(--npa-warning-bg);
+}

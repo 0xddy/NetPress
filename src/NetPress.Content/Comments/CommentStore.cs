@@ -5,22 +5,24 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Hooks;
 using NetPress.Kernel.Http;
+using NetPress.Media;
 using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Comments;
 
 /// <summary>
-/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容要存在、已发布且开了评论（含「讨论」设置的规则）→ 作者（登录用户或访客）→
+/// <see cref="ICommentStore"/> 的 EF 实现，请求作用域。写入路径：内容可读且开了评论（含「讨论」设置的规则）→ 作者（登录用户或访客）→
 /// <c>Comment.Normalize</c>（可改写草稿）→ 状态（调用方给的，否则 <c>Comment.InitialStatus</c>）→ 正文清洗 → <c>Comment.Saving</c>（可否决）→
 /// 并发检查并写库 → <c>Comment.Saved</c> / <c>StatusChanged</c>。
 /// </summary>
-public sealed class CommentStore : ICommentStore
+public sealed partial class CommentStore : ICommentThreadStore, ICommentLocationStore
 {
     private const int MaxBodyLength = 20000;
 
@@ -41,6 +43,11 @@ public sealed class CommentStore : ICommentStore
     private readonly ILogger<CommentStore> _logger;
     private readonly ISiteOptions? _siteOptions;
     private readonly TimeProvider _time;
+    private readonly IObjectCache? _cache;
+    private readonly ICommentPendingAccess? _pendingAccess;
+    private readonly IContentAuthorizer? _authorizer;
+    private readonly IContentPasswordGate? _passwords;
+    private readonly IAttachmentPageAccess? _attachmentPages;
     private string? _salt;
 
     /// <summary>创建存储。</summary>
@@ -55,6 +62,11 @@ public sealed class CommentStore : ICommentStore
     /// <param name="logger">日志。</param>
     /// <param name="siteOptions">站点选项（「讨论」设置：必须登录、名字邮箱、自动关闭）；没有就按缺省。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
+    /// <param name="cache">内容页面与全站评论缓存的失效通知。</param>
+    /// <param name="pendingAccess">当前请求已验证的本人待审凭据；没有时不接受匿名扩读。</param>
+    /// <param name="authorizer">私密文章的读取授权。</param>
+    /// <param name="passwords">当前请求的内容密码授权。</param>
+    /// <param name="attachmentPages">附件的父内容访问授权。</param>
     public CommentStore(
         NetPressDbContext db,
         IContentStore contents,
@@ -66,7 +78,12 @@ public sealed class CommentStore : ICommentStore
         IHooks hooks,
         ILogger<CommentStore> logger,
         ISiteOptions? siteOptions = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IObjectCache? cache = null,
+        ICommentPendingAccess? pendingAccess = null,
+        IContentAuthorizer? authorizer = null,
+        IContentPasswordGate? passwords = null,
+        IAttachmentPageAccess? attachmentPages = null)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(contents);
@@ -78,6 +95,11 @@ public sealed class CommentStore : ICommentStore
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(logger);
         _db = db;
+        _cache = cache;
+        _pendingAccess = pendingAccess;
+        _authorizer = authorizer;
+        _passwords = passwords;
+        _attachmentPages = attachmentPages;
         _contents = contents;
         _types = types;
         _users = users;
@@ -119,19 +141,42 @@ public sealed class CommentStore : ICommentStore
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
         // 导入来的评论（WXR）不套对新评论的提交规则：原站当时能发，这里就照收
         var submitting = before is null && !draft.Imported;
+        var publicSubmission = submitting && !_currentUser.Principal.IsSystem();
+        var effectiveStatus = content.Status;
+        if (publicSubmission && content.Type == MediaContentType.Name)
+        {
+            if (_siteOptions is null || !(await _siteOptions.MediaAsync(cancellationToken)).AttachmentPagesEnabled ||
+                _attachmentPages is null || await _attachmentPages.FindAsync(content.Id, _currentUser.Principal, cancellationToken) is not { } attachment)
+            {
+                throw new ContentNotFoundException(draft.ContentId);
+            }
+
+            effectiveStatus = attachment.ParentStatus;
+        }
+        if (submitting && content.Status == ContentStatus.Private &&
+            !(type.IsPublic && _currentUser.IsAuthenticated && _currentUser.Id is > 0 &&
+                _authorizer is not null && await _authorizer.CanAsync(_currentUser.Principal, ContentOperation.Read, content, cancellationToken)))
+        {
+            throw new ContentNotFoundException(draft.ContentId);
+        }
+
         if (!type.Supports.HasFlag(ContentFeature.Comments))
         {
             errors.Add($"内容类型 {type.Name} 不开放评论");
         }
-        else if (submitting && !content.IsPublished)
+        else if (submitting && effectiveStatus is not (ContentStatus.Published or ContentStatus.Private))
         {
             errors.Add("内容未发布，不能评论");
+        }
+        else if (publicSubmission && (_passwords?.IsLocked(content) ?? content.IsProtected))
+        {
+            errors.Add("这条内容已关闭评论");
         }
         else if (submitting && !content.CommentsOpen)
         {
             errors.Add("这条内容已关闭评论");
         }
-        else if (submitting && discussion.AutoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(discussion.AutoCloseDays) < _time.GetUtcNow())
+        else if (submitting && CommentRules.IsAutoClosed(content, discussion.AutoCloseDays, _time))
         {
             errors.Add("这条内容已关闭评论");   // 「讨论」设置：自动关闭发布 N 天后的评论
         }
@@ -207,7 +252,7 @@ public sealed class CommentStore : ICommentStore
         if (draft.ParentId is { } parentId)
         {
             var parent = await _db.Comments.AsNoTracking().SingleOrDefaultAsync(c => c.Id == parentId, cancellationToken);
-            if (parent is null || parent.ContentId != draft.ContentId)
+            if (parent is null || parent.ContentId != draft.ContentId || publicSubmission && parent.Status != CommentStatus.Approved)
             {
                 errors.Add($"回复的评论 {parentId} 不存在或不属于这条内容");
             }
@@ -330,6 +375,7 @@ public sealed class CommentStore : ICommentStore
             throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再改", ex);
         }
 
+        InvalidateReadCaches(row.ContentId);
         var comment = Map(row);
         ContentLog.CommentSaved(_logger, comment.Id, comment.ContentId, comment.Status);
         await _hooks.DoAsync(CommentHooks.Saved.For(type.Name), new CommentSaved(comment, before, before is null), cancellationToken);
@@ -355,9 +401,30 @@ public sealed class CommentStore : ICommentStore
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, CommentQuery.MaxPageSize);
         var source = _db.Comments.AsNoTracking().AsQueryable();
+        if (query.ContentStatuses.Count > 0 || query.ContentTypes.Count > 0 || query.ExcludeProtectedContents)
+        {
+            var statuses = query.ContentStatuses;
+            var types = query.ContentTypes;
+            if (_contents is ContentStore core)
+            {
+                var allowed = core.CommentContentIds(types, statuses);
+                source = source.Where(comment => allowed.Contains(comment.ContentId));
+            }
+            source = source.Where(comment => _db.Contents.Any(content => content.Id == comment.ContentId
+                && (statuses.Count == 0 || statuses.Contains(content.Status))
+                && (types.Count == 0 || types.Contains(content.Type))
+                && (!query.ExcludeProtectedContents || content.Password == null)));
+        }
         if (query.ContentId is { } contentId)
         {
             source = source.Where(c => c.ContentId == contentId);
+        }
+
+        if (query.ExcludeRestrictedAttachmentParents)
+        {
+            source = source.Where(comment => !_db.Contents.Any(owner => owner.Id == comment.ContentId && owner.Type == MediaContentType.Name) ||
+                _db.MediaFiles.Any(file => file.ContentId == comment.ContentId && (file.AttachedTo == null ||
+                    !_db.Contents.Any(parent => parent.Id == file.AttachedTo && parent.Status != ContentStatus.Published))));
         }
 
         if (query.Statuses.Count > 0)
@@ -390,34 +457,30 @@ public sealed class CommentStore : ICommentStore
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
             // 同 WP_Comment_Query 的搜索列：名字、邮箱、网址、IP、正文
-            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, "\\")
-                || (c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, "\\"))
-                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, "\\"))
-                || (c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, "\\"))
-                || EF.Functions.Like(c.Body, pattern, "\\"));
+            source = source.Where(c => EF.Functions.Like(c.AuthorName, pattern, DatabaseDialect.LikeEscape)
+                || (!query.PublicSearchOnly && c.AuthorEmail != null && EF.Functions.Like(c.AuthorEmail, pattern, DatabaseDialect.LikeEscape))
+                || (c.AuthorUrl != null && EF.Functions.Like(c.AuthorUrl, pattern, DatabaseDialect.LikeEscape))
+                || (!query.PublicSearchOnly && c.AuthorIp != null && EF.Functions.Like(c.AuthorIp, pattern, DatabaseDialect.LikeEscape))
+                || EF.Functions.Like(c.Body, pattern, DatabaseDialect.LikeEscape));
         }
 
         var total = await source.CountAsync(cancellationToken);
+        var offset = (long)(page - 1) * size;
+        if (offset >= total)
+            return new CommentPage([], page, size, total);
         source = query.Order == CommentOrder.NewestFirst
             ? source.OrderByDescending(static c => c.CreatedAt).ThenByDescending(static c => c.Id)
             : source.OrderBy(static c => c.CreatedAt).ThenBy(static c => c.Id);
-        var rows = await source.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        var rows = await source.Skip((int)offset).Take(size).ToListAsync(cancellationToken);
         return new CommentPage([.. rows.Select(Map)], page, size, total);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<CommentNode>> TreeAsync(long contentId, CancellationToken cancellationToken = default)
     {
-        var rows = await _db.Comments.AsNoTracking()
-            .Where(c => c.ContentId == contentId && c.Status == CommentStatus.Approved)
-            .OrderBy(static c => c.CreatedAt).ThenBy(static c => c.Id)
-            .ToListAsync(cancellationToken);
-        var byParent = rows.ToLookup(static r => r.ParentId);
-        return Build(null);
-
-        List<CommentNode> Build(long? parentId) => [.. byParent[parentId].Select(r => new CommentNode(Map(r), Build(r.Id)))];
+        return (await QueryThreadAsync(new CommentThreadQuery(contentId), cancellationToken).ConfigureAwait(false)).Items;
     }
 
     /// <inheritdoc />
@@ -445,6 +508,11 @@ public sealed class CommentStore : ICommentStore
         }
 
         var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new ContentNotFoundException($"评论 {id} 不存在");
+        return await SetStatusAsync(row, status, cancellationToken);
+    }
+
+    private async Task<Comment> SetStatusAsync(CommentRecord row, string status, CancellationToken cancellationToken)
+    {
         var before = Map(row);
         if (before.Status == status)
         {
@@ -453,7 +521,8 @@ public sealed class CommentStore : ICommentStore
 
         row.StatusBefore = StatusBeforeFor(before, status);
         row.Status = status;
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveModerationAsync(row, cancellationToken);
+        InvalidateReadCaches(row.ContentId);
         var comment = Map(row);
         var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
         await _hooks.DoAsync(CommentHooks.StatusChanged.For(type), new CommentStatusChanged(comment, before.Status, status), cancellationToken);
@@ -469,11 +538,59 @@ public sealed class CommentStore : ICommentStore
             return false;
         }
 
-        var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
-        _db.Comments.Remove(row);
-        await _db.SaveChangesAsync(cancellationToken);
-        await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
+        await DeleteRowAsync(row, cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<Comment?> TrashOrDeleteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var row = await _db.Comments.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var before = Map(row);
+        if (CommentStatus.CanPermanentlyDelete(before.Status))
+        {
+            await DeleteRowAsync(row, cancellationToken);
+        }
+        else
+        {
+            await SetStatusAsync(row, CommentStatus.Trashed, cancellationToken);
+        }
+
+        return before;
+    }
+
+    private async Task DeleteRowAsync(CommentRecord row, CancellationToken cancellationToken)
+    {
+        var type = (await _db.Contents.AsNoTracking().Where(c => c.Id == row.ContentId).Select(static c => c.Type).FirstOrDefaultAsync(cancellationToken)) ?? "";
+        // 数据库执行级联。条件不匹配时父评论与所有回复都保留，本作用域也没有待删除的回复。
+        var deleted = await _db.Comments.Where(c => c.Id == row.Id && c.Version == row.Version && c.Status == row.Status)
+            .ExecuteDeleteAsync(cancellationToken);
+        _db.Entry(row).State = EntityState.Detached;
+        if (deleted == 0)
+        {
+            throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作");
+        }
+
+        InvalidateReadCaches(row.ContentId);
+        await _hooks.DoAsync(CommentHooks.Deleted.For(type), new CommentRef(row.Id, row.ContentId), cancellationToken);
+    }
+
+    private async Task SaveModerationAsync(CommentRecord row, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            throw new ContentConflictException($"评论 {row.Id} 已被别人修改，请重新读取后再操作", ex);
+        }
     }
 
     private static Comment Map(CommentRecord row) => new()
@@ -529,13 +646,18 @@ public sealed class CommentStore : ICommentStore
         return value[..length];
     }
 
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
-
     /// <summary>IP 只存哈希：以站点 UID 做盐，同一站点内可比对、跨站点不可反查。</summary>
     private async Task<string> HashIpAsync(string ip, CancellationToken cancellationToken)
     {
         _salt ??= (await _db.Sites.AsNoTracking().OrderBy(static s => s.Id).Select(static s => s.Uid).FirstOrDefaultAsync(cancellationToken)).ToString("N");
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_salt + "|" + ip.Trim())));
     }
+    private void InvalidateReadCaches(long contentId)
+    {
+        _threadReads.Clear();
+        _locationReads.Clear();
+        _cache?.RemoveByTag(CacheTags.Content(contentId));
+        _cache?.RemoveByTag(CacheTags.Comments);
+    }
+
 }

@@ -1,14 +1,22 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Api;
 using NetPress.Blocks;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Data;
 using NetPress.Data.Entities;
 using NetPress.Identity;
 using NetPress.Jobs;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
+using NetPress.Kernel.Themes;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Posts;
@@ -23,21 +31,67 @@ using NuGet.Versioning;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>两种数据库共用的用例。新增用例写在这里，SQLite 与 PostgreSQL 的测试类各调用一次。</summary>
+/// <summary>SQLite、PostgreSQL 和 MySQL 共用的数据库场景。</summary>
 internal static class DatabaseAssertions
 {
     public static async Task 内容保存查询与前台请求(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
     {
         await using var fixture = new ShellFixture();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Caching:TrackDatabaseWrites"] = "true",
+        }).Build();
+        var hookProbe = new HookContractAssertions.Probe();
         await using var site = await fixture.CreateSiteAsync(
-            plugins: [typeof(PostsPlugin)],
-            hostServices: services => services.AddNetPressData(provider, connectionString).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
+            plugins: [typeof(PostsPlugin), typeof(HookContractAssertions.ContractPlugin)],
+            configure: static kernel => kernel.ConfigureShell(static options => options.ForwardedServices.Add(typeof(HookContractAssertions.Probe))),
+            hostServices: services => services.AddSingleton(hookProbe).AddNetPressData(provider, connectionString, configuration).AddNetPressLocalization().AddNetPressContent().AddNetPressRouting().AddNetPressTheming().AddNetPressBlocks().AddNetPressIdentity().AddNetPressMedia(),
             cancellationToken: cancellationToken);
         var slug = $"roundtrip-{Guid.NewGuid():N}";
         await using (var scope = site.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+            var database = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            await provider.MigrateAsync(database, cancellationToken);
             var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+            // 同一批附件同时验证封面分页和超过内容查询单页上限的图库。
+            var attachments = Enumerable.Range(0, ContentQuery.MaxPageSize + 1).Select(index => new ContentRecord
+            {
+                Uid = Guid.NewGuid(),
+                Type = "media",
+                Status = ContentStatus.Published,
+                Locale = "zh-CN",
+                Slug = $"{slug}-{index}",
+                Title = $"{slug}-{index}",
+                Body = """{"v":1,"blocks":[]}""",
+                Fields = "{}",
+            }).ToArray();
+            database.Contents.AddRange(attachments);
+            await database.SaveChangesAsync(cancellationToken);
+            foreach (var (index, attachment) in attachments.Index())
+            {
+                database.MediaFiles.Add(new MediaFileRecord
+                {
+                    ContentId = attachment.Id,
+                    FileName = attachment.Slug,
+                    MimeType = index switch { 0 => "image/png", 1 => "video/mp4", _ => "audio/mpeg" },
+                    Path = attachment.Slug,
+                    Storage = "local",
+                    Variants = "{}",
+                    Sha256 = new string('0', 64),
+                });
+            }
+            await database.SaveChangesAsync(cancellationToken);
+            var library = scope.ServiceProvider.GetRequiredService<IMediaLibrary>();
+            var ids = attachments.Select(static item => item.Id).ToArray();
+            var all = await library.ForIdsAsync([.. ids, ids[0], long.MaxValue], cancellationToken);
+            Assert.Equal(ids.Order(), all.Keys.Order());
+            var filter = new MediaQuery { MimePrefixes = ["video/", "image/"], Search = slug, PageSize = 1 };
+            var first = await library.QueryAsync(filter, cancellationToken);
+            var second = await library.QueryAsync(filter with { Page = 2 }, cancellationToken);
+            Assert.Equal(2, first.Total);
+            Assert.Equal(2, second.Total);
+            Assert.Equal(new[] { "image/png", "video/mp4" }, new[] { first.Items.Single().MimeType, second.Items.Single().MimeType }.Order());
+            Assert.Equal("image/png", Assert.Single((await library.QueryAsync(new MediaQuery { MimePrefix = "image/", Search = slug }, cancellationToken)).Items).MimeType);
             var saved = await store.SaveAsync(new ContentDraft("post") { Title = "往返", Slug = slug, Status = ContentStatus.Published, Body = BlockTree.FromText("正文 <b>"), Excerpt = "摘要" }, cancellationToken);
             Assert.False(saved.Vetoed);
             var content = saved.Content!;
@@ -60,15 +114,159 @@ internal static class DatabaseAssertions
 
         var response = await site.SendAsync("/" + slug, cancellationToken);
         Assert.Equal(200, response.StatusCode);
-        Assert.Contains("<h1>往返（改）</h1>", response.Body, StringComparison.Ordinal);
-        Assert.Contains("<p>正文 &lt;b&gt;</p>", response.Body, StringComparison.Ordinal);
+        Assert.Matches("<h1\\b[^>]*>往返（改）</h1>", response.Body);
+        Assert.Matches("<p\\b[^>]*>正文 &lt;b&gt;</p>", response.Body);
         Assert.Equal(404, (await site.SendAsync("/" + slug + "-missing", cancellationToken)).StatusCode);
         Assert.NotNull(site.Shell.Services.GetRequiredService<IPermalinkRouter>().PermalinkFor("post", slug));
+
+        await 前台搜索正文与相关性分页(site, slug, cancellationToken);
+
+        // 在各数据库上执行主题安装记录与明确卸载回执的查询。
+        var packages = site.HostServices.GetRequiredService<IPluginPackageStore>();
+        var history = Assert.IsAssignableFrom<IThemePackageSyncHistory>(packages);
+        var theme = $"shared-{Guid.NewGuid():N}";
+        byte[] bytes = [1, 2, 3];
+        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        using var stream = new MemoryStream(bytes);
+        await packages.SaveAsync(new StoredPackageInfo(theme, "1.0.0", hash, "test", null, null, fixture.Clock.GetUtcNow(), bytes.LongLength), stream, cancellationToken);
+        var generation = await history.ObserveAsync(theme, hash, cancellationToken);
+        Assert.NotNull(generation);
+        Assert.False(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
+        Assert.True(await packages.RemoveAsync(theme, cancellationToken: cancellationToken));
+        Assert.True(await history.WasRemovedAsync(theme, generation.Value, cancellationToken));
+
+        await 独立连接提交后版本与对象缓存共同更新(site, provider, slug, cancellationToken);
+        await HookContractAssertions.VerifyAsync(site, hookProbe, cancellationToken);
+    }
+
+    private static async Task 前台搜索正文与相关性分页(TestSite site, string slug, CancellationToken cancellationToken)
+    {
+        await using var scope = site.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IContentStore>();
+        async Task<Content> Save(ContentDraft draft, string status = ContentStatus.Published) => (await store.SaveAsync(draft with
+        {
+            Slug = $"{slug}-{draft.Slug}",
+            Status = status,
+        }, cancellationToken)).Content!;
+
+        var title = await Save(new ContentDraft("post") { Slug = "title", Title = "Violet survey" });
+        var reverse = await Save(new ContentDraft("post") { Slug = "reverse", Title = "Survey violet" });
+        var excerpt = await Save(new ContentDraft("post") { Slug = "excerpt", Title = "Abstract", Excerpt = "Violet survey" });
+        var page = await Save(new ContentDraft("page") { Slug = "body", Title = "Appendix", Body = BlockTree.FromText("Violet survey 路线 100% CAFÉ 路径!_\\完成") });
+        _ = await Save(new ContentDraft("page") { Slug = "protected", Title = "Violet survey", Body = BlockTree.FromText("路线"), Password = "protected" });
+        _ = await Save(new ContentDraft("page") { Slug = "draft", Title = "Violet survey" }, ContentStatus.Draft);
+
+        var router = scope.ServiceProvider.GetRequiredService<IPermalinkRouter>();
+        var query = ContentQuery.FromRoute(new RouteValues { Kind = RouteKind.Search, Path = "/search", Search = "Violet survey", Types = ["post", "page"] }) with { PageSize = 2 };
+        var first = await store.QueryAsync(query, cancellationToken);
+        var second = await store.QueryAsync(query with { Page = 2 }, cancellationToken);
+        Assert.Equal(4, first.Total);
+        Assert.Equal(4, second.Total);
+        Assert.Equal(new[] { title.Id, reverse.Id }, first.Items.Select(static item => item.Id));
+        Assert.Equal(new[] { excerpt.Id, page.Id }, second.Items.Select(static item => item.Id));
+        Assert.Equal(reverse.Id, (await store.QueryAsync(query with { Search = "Survey violet" }, cancellationToken)).Items[0].Id);
+        Assert.Equal(3, (await store.QueryAsync(query with { Search = "\"Violet survey\"" }, cancellationToken)).Total);
+        Assert.Empty((await store.QueryAsync(query with { Search = "Violet -survey" }, cancellationToken)).Items);
+        Assert.Equal(page.Id, Assert.Single((await store.QueryAsync(query with { Search = "路线 100% café" }, cancellationToken)).Items).Id);
+        Assert.Empty((await store.QueryAsync(query with { Search = "100_" }, cancellationToken)).Items);
+        Assert.Equal(page.Id, Assert.Single((await store.QueryAsync(query with { Search = "路径!_\\完成" }, cancellationToken)).Items).Id);
+        Assert.Empty((await store.QueryAsync(query with { Search = "路径!X\\完成" }, cancellationToken)).Items);
+        Assert.Empty((await store.QueryAsync(new ContentQuery { Search = "路线" }, cancellationToken)).Items);
+
+        var publicResult = await site.SendAsync("/search?q=%E8%B7%AF%E7%BA%BF&post_type=page", cancellationToken);
+        Assert.Equal(200, publicResult.StatusCode);
+        var main = publicResult.Body[publicResult.Body.IndexOf("<main", StringComparison.Ordinal)..];
+        Assert.Contains(router.PermalinkFor("page", page.Slug)!, main, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{slug}-protected", main, StringComparison.Ordinal);
+    }
+
+    private static async Task 独立连接提交后版本与对象缓存共同更新(TestSite site, IDatabaseProvider provider, string slug, CancellationToken cancellationToken)
+    {
+        // 始终复用 Shell 的观察者：SQLite 的 data_version 只能在同一连接上比较。
+        var revision = site.Shell.Services.GetRequiredService<DatabaseCacheRevision>();
+        var cache = site.Shell.Services.GetRequiredService<IObjectCache>();
+        var key = $"revision-test:{slug}";
+        var builds = 0;
+        async ValueTask<string> ReadDatabase(CancellationToken ct)
+        {
+            await using var scope = site.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Contents
+                .AsNoTracking().Where(c => c.Slug == slug).Select(c => c.Title).SingleAsync(ct);
+        }
+        async ValueTask<string> Build(CancellationToken ct)
+        {
+            builds++;
+            return await ReadDatabase(ct);
+        }
+        ValueTask<string> ReadCache() => cache.GetOrCreateAsync(key, Build, [], cancellationToken: cancellationToken);
+
+        var stable = await revision.ReadAsync(cancellationToken);
+        Assert.True(stable > 0);
+        Assert.Equal(stable, await revision.ReadAsync(cancellationToken));
+        Assert.Equal(stable, await revision.ReadAsync(cancellationToken));
+        var original = await ReadDatabase(cancellationToken);
+        Assert.Equal(original, await ReadCache());
+        Assert.Equal(original, await ReadCache());
+        Assert.Equal(1, builds);
+
+        await using var writerScope = site.CreateScope();
+        var writer = writerScope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        // 原生 SQL 绕过 SaveChanges；独立读取连接只能看见已提交内容。
+        await using (var transaction = await writer.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await writer.Database.ExecuteSqlInterpolatedAsync($"UPDATE contents SET title = {"应回滚"} WHERE slug = {slug}", cancellationToken));
+            var duringWrite = await revision.ReadAsync(cancellationToken);
+            Assert.True(duringWrite >= stable);
+            if (provider.Name is "sqlite" or "mysql")
+                Assert.Equal(stable, duringWrite);
+            Assert.Equal(original, await ReadDatabase(cancellationToken));
+            Assert.Equal(original, await ReadCache());
+            await transaction.RollbackAsync(cancellationToken);
+            var afterRollback = await revision.ReadAsync(cancellationToken);
+            Assert.True(afterRollback >= duringWrite);
+            if (provider.Name == "mysql")
+                Assert.Equal(stable, afterRollback);
+            Assert.Equal(afterRollback, await revision.ReadAsync(cancellationToken));
+            Assert.Equal(original, await ReadCache());
+        }
+
+        // PostgreSQL 的快照可在事务开始或回滚时变化，提交必须仍产生新代。
+        await using (var transaction = await writer.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await writer.Contents.Where(c => c.Slug == slug)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, "跨连接已提交"), cancellationToken));
+            var beforeCommit = await revision.ReadAsync(cancellationToken);
+            Assert.Equal(original, await ReadCache());
+            await transaction.CommitAsync(cancellationToken);
+            var afterCommit = await revision.ReadAsync(cancellationToken);
+            Assert.True(afterCommit > beforeCommit);
+            Assert.Equal(afterCommit, await revision.ReadAsync(cancellationToken));
+            var previousBuilds = builds;
+            Assert.Equal("跨连接已提交", await ReadCache());
+            Assert.Equal(previousBuilds + 1, builds);
+            Assert.Equal("跨连接已提交", await ReadCache());
+            Assert.Equal(previousBuilds + 1, builds);
+        }
+
+        // 建值读取后、回填缓存前提交，旧结果可以返回本次调用，但不能复用到下次。
+        cache.Remove(key);
+        var beforeRace = builds;
+        var raced = await cache.GetOrCreateAsync(key, async ct =>
+        {
+            var old = await Build(ct);
+            Assert.Equal(1, await writer.Database.ExecuteSqlInterpolatedAsync($"UPDATE contents SET title = {"建值期间已提交"} WHERE slug = {slug}", ct));
+            return old;
+        }, [], cancellationToken: cancellationToken);
+        Assert.Equal("跨连接已提交", raced);
+        Assert.Equal("建值期间已提交", await ReadCache());
+        Assert.Equal(beforeRace + 2, builds);
+        Assert.Equal("建值期间已提交", await ReadCache());
+        Assert.Equal(beforeRace + 2, builds);
     }
 
     public static async Task 插件自建表的迁移与读写(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
     {
-        // Events 示例只有一套迁移（中立列类型），两种数据库上都要建出对的表：Shell 构建的迁移步会执行它
+        // Events 示例共用一套中立迁移，由 Shell 构建步骤执行。
         await using var fixture = new ShellFixture();
         await using var site = await fixture.CreateSiteAsync(
             plugins: [typeof(EventsPlugin)],
@@ -80,8 +278,19 @@ internal static class DatabaseAssertions
         Assert.Equal("netpress_samples_events_", db.TablePrefix);
         Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
         Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
+        var publication = Assert.IsAssignableFrom<IPublicPageRevisionProvider>(provider);
+        using var publicRevision = publication.CreatePageRevision(connectionString);
+        using var secondReader = publication.CreatePageRevision(connectionString);
+        var core = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        await 公开输出版本只在业务事务提交后前进(provider, core, db, publicRevision, secondReader, cancellationToken);
 
-        // 自增主键、唯一索引与幂等的重复报名在两种数据库上行为一致
+        using var revision = provider.Name == "mysql" && provider is IDatabaseCacheRevisionProvider tracked
+            ? tracked.CreateCacheRevision(connectionString)
+            : null;
+        var beforeRegistration = revision is null ? 0 : await revision.ReadAsync(cancellationToken);
+        var beforePublicRegistration = await publicRevision.ReadAsync(cancellationToken);
+
+        // 自增主键、唯一索引与幂等的重复报名在各数据库上行为一致。
         var slug = $"party-{Guid.NewGuid():N}";
         var calendar = scope.ServiceProvider.GetRequiredService<IEventCalendar>();
         Assert.Equal(1, await calendar.RegisterAsync(slug, "张三", "A@example.com", cancellationToken));
@@ -92,6 +301,164 @@ internal static class DatabaseAssertions
         Assert.Equal(["a@example.com", "b@example.com"], rows.Select(static r => r.Email));
         Assert.All(rows, static r => Assert.True(r.Id > 0, "自增主键没生效"));
         Assert.Equal("张三（改）", rows[0].Name);
+        if (revision is not null)
+            Assert.True(await revision.ReadAsync(cancellationToken) > beforeRegistration);
+        var afterRegistration = await publicRevision.ReadAsync(cancellationToken);
+        Assert.True(afterRegistration > beforePublicRegistration);
+        Assert.Equal(afterRegistration, await secondReader.ReadAsync(cancellationToken));
+
+        // 原始 SQL 同样被插件表的事务触发器观察。
+        const string newName = "原始 SQL 更新";
+        var registrationId = rows[0].Id;
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE netpress_samples_events_registrations SET name = {newName} WHERE id = {registrationId}", cancellationToken));
+            Assert.Equal(afterRegistration, await secondReader.ReadAsync(cancellationToken));
+            await transaction.RollbackAsync(cancellationToken);
+        }
+        Assert.Equal(afterRegistration, await publicRevision.ReadAsync(cancellationToken));
+        Assert.Equal(1, await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM netpress_samples_events_registrations WHERE id = {registrationId}", cancellationToken));
+        var afterDelete = await publicRevision.ReadAsync(cancellationToken);
+        Assert.True(afterDelete > afterRegistration);
+        Assert.Equal(afterDelete, await secondReader.ReadAsync(cancellationToken));
+
+        if (provider.Name == "postgresql")
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("TRUNCATE TABLE netpress_samples_events_registrations", cancellationToken);
+            Assert.Equal(afterDelete, await secondReader.ReadAsync(cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+            Assert.True(await publicRevision.ReadAsync(cancellationToken) > afterDelete);
+        }
+
+        // 插件可以使用 int 主键；添加自增不能把列改宽，否则同类型的外键将无法创建。
+        var migration = new MigrationBuilder(db.Database.ProviderName);
+        migration.CreateTable("np_identity_int", columns => new
+        {
+            id = columns.Column<int>(nullable: false),
+            title = columns.Column<string>(maxLength: 20, nullable: false),
+        }, constraints: table => table.PrimaryKey("pk_np_identity_int", static row => row.id));
+        migration.AddIdentity("np_identity_int");
+        migration.CreateTable("np_identity_ref", columns => new
+        {
+            id = columns.Column<int>(nullable: false),
+            parent_id = columns.Column<int>(nullable: false),
+        }, constraints: table =>
+        {
+            table.PrimaryKey("pk_np_identity_ref", static row => row.id);
+            table.ForeignKey("fk_np_identity_ref", static row => row.parent_id, "np_identity_int", "id");
+        });
+        foreach (var command in db.GetService<IMigrationsSqlGenerator>().Generate(migration.Operations))
+            await db.Database.ExecuteSqlRawAsync(command.CommandText, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO np_identity_int (title) VALUES ('first'), ('second')", cancellationToken);
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO np_identity_ref (id, parent_id) VALUES (1, 2)", cancellationToken);
+        var integerIds = await db.Database.SqlQueryRaw<int>("SELECT id AS Value FROM np_identity_int ORDER BY id").ToArrayAsync(cancellationToken);
+        Assert.Equal([1, 2], integerIds);
+    }
+
+    private static async Task 公开输出版本只在业务事务提交后前进(
+        IDatabaseProvider provider,
+        NetPressDbContext core,
+        EventsDbContext plugin,
+        DatabaseCacheRevision revision,
+        DatabaseCacheRevision secondReader,
+        CancellationToken cancellationToken)
+    {
+        async Task<long> RevisionInMode(int mode)
+        {
+            await core.Database.OpenConnectionAsync(cancellationToken);
+            try
+            {
+                await using var command = core.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "SELECT revision FROM __netpress_public_output_revision WHERE id = 1 AND observing = @mode";
+                var parameter = command.CreateParameter();
+                parameter.ParameterName = "@mode";
+                parameter.Value = mode;
+                command.Parameters.Add(parameter);
+                var result = await command.ExecuteScalarAsync(cancellationToken);
+                Assert.NotNull(result);
+                return Convert.ToInt64(result, CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                await core.Database.CloseConnectionAsync();
+            }
+        }
+
+        var dormant = await RevisionInMode(0);
+        var dormantKey = $"dormant-{Guid.NewGuid():N}";
+        core.Settings.Add(new SettingRecord { Key = dormantKey, Owner = dormantKey, Value = "{}" });
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(dormant, await RevisionInMode(0));
+        const string activeOwner = "activated";
+        Task<long> activate;
+        await using (var transaction = await core.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await core.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE settings SET owner = {activeOwner} WHERE owner = {dormantKey}", cancellationToken));
+            activate = Task.Run(async () => await revision.ReadAsync(cancellationToken), cancellationToken);
+            await Assert.ThrowsAsync<TimeoutException>(
+                () => activate.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+        }
+        var initial = await activate.WaitAsync(cancellationToken);
+        Assert.True(initial >= dormant && dormant >= 1);
+        Assert.Equal(initial, await RevisionInMode(1));
+        Assert.True(await core.Settings.AnyAsync(setting => setting.Key == dormantKey && setting.Owner == activeOwner, cancellationToken));
+        Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
+        await provider.MigrateAsync(core, cancellationToken);
+        await provider.MigrateAsync(plugin, cancellationToken);
+        Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
+
+        using var allWrites = provider.Name == "mysql" && provider is IDatabaseCacheRevisionProvider tracked
+            ? tracked.CreateCacheRevision(core.Database.GetConnectionString()!)
+            : null;
+        var beforeMaintenance = allWrites is null ? 0 : await allWrites.ReadAsync(cancellationToken);
+        var time = TimeProvider.System.GetUtcNow().UtcDateTime;
+        core.Jobs.Add(new JobRecord
+        {
+            PluginId = "netpress.test",
+            Type = "revision-probe",
+            Payload = "{}",
+            Status = JobStatus.Pending,
+            MaxAttempts = 1,
+            CreatedAt = time,
+            RunAt = time,
+        });
+        core.AuditLog.Add(new AuditRecord
+        {
+            UserName = "",
+            Action = "revision-probe",
+            ObjectType = "cache",
+            Summary = "运维写入不失效公开输出缓存",
+            At = time,
+        });
+        await core.SaveChangesAsync(cancellationToken);
+        Assert.Equal(initial, await revision.ReadAsync(cancellationToken));
+        Assert.Equal(initial, await secondReader.ReadAsync(cancellationToken));
+        if (allWrites is not null)
+            Assert.True(await allWrites.ReadAsync(cancellationToken) > beforeMaintenance);
+
+        var marker = $"revision-probe-{Guid.NewGuid():N}";
+        core.Settings.Add(new SettingRecord { Key = marker, Owner = marker, Value = "{}" });
+        await core.SaveChangesAsync(cancellationToken);
+        var inserted = await revision.ReadAsync(cancellationToken);
+        Assert.True(inserted > initial);
+        Assert.Equal(inserted, await secondReader.ReadAsync(cancellationToken));
+
+        var newOwner = marker + "-changed";
+        await using (var transaction = await core.Database.BeginTransactionAsync(cancellationToken))
+        {
+            Assert.Equal(1, await core.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE settings SET owner = {newOwner} WHERE owner = {marker}", cancellationToken));
+            Assert.Equal(inserted, await secondReader.ReadAsync(cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+        }
+        var committed = await revision.ReadAsync(cancellationToken);
+        Assert.True(committed > inserted);
+        Assert.Equal(committed, await secondReader.ReadAsync(cancellationToken));
     }
 
     public static async Task 站点描述存储往返(IDatabaseProvider provider, string connectionString, CancellationToken cancellationToken)
@@ -101,7 +468,7 @@ internal static class DatabaseAssertions
         {
             await using (var scope = services.CreateAsyncScope())
             {
-                await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Database.MigrateAsync(cancellationToken);
+                await provider.MigrateAsync(scope.ServiceProvider.GetRequiredService<NetPressDbContext>(), cancellationToken);
             }
 
             var store = services.GetRequiredService<IShellDescriptorStore>();
@@ -145,11 +512,13 @@ internal static class DatabaseAssertions
                 var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
                 Assert.Same(provider.Features, scope.ServiceProvider.GetRequiredService<IDatabaseFeatures>());
 
-                await db.Database.MigrateAsync(cancellationToken);
+                await provider.MigrateAsync(db, cancellationToken);
 
                 Assert.Contains(await db.Database.GetAppliedMigrationsAsync(cancellationToken), static m => m.EndsWith("_Initial", StringComparison.Ordinal));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync(cancellationToken));
-                Assert.Equal(["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"], db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
+                string[] coreTables = ["access_tokens", "audit_log", "comments", "content_field_index", "content_revisions", "content_slug_history", "content_terms", "contents", "jobs", "media_files", "menu_items", "menus", "oauth_applications", "oauth_authorizations", "oauth_scopes", "oauth_tokens", "plugin_documents", "plugin_packages", "plugin_states", "role_claims", "roles", "settings", "shell_descriptors", "sites", "terms", "theme_package_generations", "theme_regions", "theme_templates", "user_claims", "user_logins", "user_profiles", "user_roles", "user_tokens", "users"];
+                string[] expectedTables = provider.Name == "mysql" ? ["__netpress_time_zone_intervals", .. coreTables] : coreTables;
+                Assert.Equal(expectedTables, db.Model.GetEntityTypes().Where(static e => !e.IsOwned()).Select(static e => e.GetTableName()).Distinct().Order(StringComparer.Ordinal));
                 Assert.Equal("primary_url", db.Model.FindEntityType(typeof(SiteRecord))!.FindProperty(nameof(SiteRecord.PrimaryUrl))!.GetColumnName());
 
                 var site = new SiteRecord

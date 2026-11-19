@@ -9,6 +9,8 @@
 // 编辑页「显示选项」里的 [data-np-screen-box="框 id"] 勾选框：当场显隐那个框；[data-np-screen-columns] 单选切 1 / 2 栏（[data-np-post-body] 的 is-columns-1）；
 // 两样都 POST 到外层 [data-np-screen-boxes="键"] 的 data-np-screen-save（ajax=1，带页面上表单里的防伪令牌），成功后播报「屏幕选项已更新。」。
 
+import { __ } from "@netpress/i18n";
+
 import { speak } from "./speak";
 import { closestFrom } from "./util";
 
@@ -50,8 +52,13 @@ export function groupOf(holder: HTMLElement): HTMLElement[] {
     return [holder];
   }
 
-  return [...document.querySelectorAll<HTMLElement>(`[data-np-postboxes][data-np-sortable="${CSS.escape(key)}"]`)].sort(
-    (a, b) => Number(a.dataset["npPostboxesIndex"] ?? "0") - Number(b.dataset["npPostboxesIndex"] ?? "0"),
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      `[data-np-postboxes][data-np-sortable="${CSS.escape(key)}"]`,
+    ),
+  ].sort(
+    (a, b) =>
+      Number(a.dataset["npPostboxesIndex"] ?? "0") - Number(b.dataset["npPostboxesIndex"] ?? "0"),
   );
 }
 
@@ -60,11 +67,15 @@ function boxes(holder: HTMLElement): HTMLElement[] {
 }
 
 function visibleBoxes(group: HTMLElement[]): HTMLElement[] {
-  return group.flatMap((holder) => boxes(holder).filter((box) => !box.hidden && box.style.display !== "none"));
+  return group.flatMap((holder) =>
+    boxes(holder).filter((box) => !box.hidden && box.style.display !== "none"),
+  );
 }
 
 function restore(group: HTMLElement[]): void {
-  const byId = new Map(group.flatMap((holder) => boxes(holder).map((box) => [box.id, box] as const)));
+  const byId = new Map(
+    group.flatMap((holder) => boxes(holder).map((box) => [box.id, box] as const)),
+  );
   for (const holder of group) {
     const saved = load(holder);
     for (const id of saved.order ?? []) {
@@ -87,7 +98,9 @@ function restore(group: HTMLElement[]): void {
 
 function setClosed(box: HTMLElement, closed: boolean): void {
   box.classList.toggle("is-closed", closed);
-  box.querySelector<HTMLElement>("[data-np-postbox-toggle]")?.setAttribute("aria-expanded", closed ? "false" : "true");
+  box
+    .querySelector<HTMLElement>("[data-np-postbox-toggle]")
+    ?.setAttribute("aria-expanded", closed ? "false" : "true");
 }
 
 /** 上移 / 下移按钮的 aria-disabled（postboxes.updateOrderButtonsProperties）。 */
@@ -113,7 +126,10 @@ function onClick(event: MouseEvent): void {
     }
   }
 
-  const button = closestFrom(event.target, "[data-np-postbox-toggle], [data-np-postbox-up], [data-np-postbox-down], [data-np-postbox] > .np-postbox__head > .np-postbox__title");
+  const button = closestFrom(
+    event.target,
+    "[data-np-postbox-toggle], [data-np-postbox-up], [data-np-postbox-down], [data-np-postbox] > .np-postbox__head > .np-postbox__title",
+  );
   const box = button?.closest<HTMLElement>("[data-np-postbox]") ?? null;
   const holder = box?.parentElement?.closest<HTMLElement>("[data-np-postboxes]") ?? null;
   if (button === null || box === null) {
@@ -127,13 +143,16 @@ function onClick(event: MouseEvent): void {
 
   event.preventDefault();
   const group = holder === null ? [] : groupOf(holder);
-  if (button.hasAttribute("data-np-postbox-toggle") || button.classList.contains("np-postbox__title")) {
+  if (
+    button.hasAttribute("data-np-postbox-toggle") ||
+    button.classList.contains("np-postbox__title")
+  ) {
     setClosed(box, !box.classList.contains("is-closed"));
     if (holder !== null) {
       save(holder);
     }
 
-    speak("屏幕选项已更新。");
+    speak(__("Columns.ScreenOptionsUpdated"));
     return;
   }
 
@@ -143,7 +162,9 @@ function onClick(event: MouseEvent): void {
 
   const up = button.hasAttribute("data-np-postbox-up");
   if (button.getAttribute("aria-disabled") === "true") {
-    speak(up ? "模块已位于顶端位置" : "模块已位于尾端位置");
+    speak(
+      up ? __("Dashboard.ThePanelIsAlreadyAtTheTop") : __("Dashboard.PanelIsAlreadyAtTheBottom"),
+    );
     return;
   }
 
@@ -169,7 +190,7 @@ function onClick(event: MouseEvent): void {
     save(each);
   }
 
-  speak("模块顺序已保存。");
+  speak(__("Dashboard.PanelOrderSaved"));
 }
 
 function key(holder: HTMLElement): string {
@@ -187,7 +208,10 @@ function load(holder: HTMLElement): Saved {
 /** 记下一个容器里的顺序与收起的框。 */
 export function save(holder: HTMLElement): void {
   const list = boxes(holder);
-  const value: Saved = { order: list.map((b) => b.id), closed: list.filter((b) => b.classList.contains("is-closed")).map((b) => b.id) };
+  const value: Saved = {
+    order: list.map((b) => b.id),
+    closed: list.filter((b) => b.classList.contains("is-closed")).map((b) => b.id),
+  };
   try {
     localStorage.setItem(key(holder), JSON.stringify(value));
   } catch {
@@ -261,7 +285,9 @@ function saveScreen(): void {
     data.append("layout", layout.value);
   }
 
-  const token = document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value;
+  const token = document.querySelector<HTMLInputElement>(
+    "input[name='__RequestVerificationToken']",
+  )?.value;
   if (token !== undefined) {
     data.append("__RequestVerificationToken", token);
   }
@@ -269,7 +295,7 @@ function saveScreen(): void {
   void fetch(url, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
     .then((response) => {
       if (response.ok) {
-        speak("屏幕选项已更新。");
+        speak(__("Columns.ScreenOptionsUpdated"));
       }
     })
     .catch(() => {
@@ -299,14 +325,33 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
 
-  const title = closestFrom(event.target, "[data-np-postbox] > .np-postbox__head > .np-postbox__title");
+  const title = closestFrom(
+    event.target,
+    "[data-np-postbox] > .np-postbox__head > .np-postbox__title",
+  );
   const box = title?.closest<HTMLElement>("[data-np-postbox]") ?? null;
   const holder = box?.parentElement ?? null;
-  if (title === null || box === null || holder === null || !holder.matches("[data-np-postboxes][data-np-sortable]")) {
+  if (
+    title === null ||
+    box === null ||
+    holder === null ||
+    !holder.matches("[data-np-postboxes][data-np-sortable]")
+  ) {
     return;
   }
 
-  drag = { box, group: groupOf(holder), startX: event.clientX, startY: event.clientY, pointerId: event.pointerId, started: false, offsetX: 0, offsetY: 0, helper: null, placeholder: null };
+  drag = {
+    box,
+    group: groupOf(holder),
+    startX: event.clientX,
+    startY: event.clientY,
+    pointerId: event.pointerId,
+    started: false,
+    offsetX: 0,
+    offsetY: 0,
+    helper: null,
+    placeholder: null,
+  };
   document.addEventListener("pointermove", onPointerMove);
   document.addEventListener("pointerup", onPointerUp);
   document.addEventListener("pointercancel", onPointerUp);
@@ -448,5 +493,5 @@ function onPointerUp(event: PointerEvent): void {
     save(holder);
   }
 
-  speak("模块顺序已保存。");
+  speak(__("Dashboard.PanelOrderSaved"));
 }

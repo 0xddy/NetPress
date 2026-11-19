@@ -1,0 +1,373 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
+using NetPress.Admin;
+using NetPress.Blocks;
+using NetPress.Caching;
+using NetPress.Contents;
+using NetPress.Contents.Fields;
+using NetPress.Contents.Taxonomies;
+using NetPress.Documents;
+using NetPress.Hooks;
+using NetPress.Media;
+using NetPress.Rendering;
+using NetPress.Routing;
+using NetPress.Settings;
+using NetPress.Sites;
+using NetPress.Users;
+using NuGet.Versioning;
+
+namespace NetPress.Plugins.SeoTools;
+
+/// <summary>通过 SDK 接入后台、内容编辑、站点元数据与公开索引。</summary>
+public sealed class SeoToolsPlugin : Plugin
+{
+    internal const string Id = "netpress.seo-tools";
+    internal const string Manage = "seo-tools:manage";
+    internal const string Bulk = "seo-tools:bulk";
+    internal const string Advanced = "seo-tools:advanced";
+    internal const string AdminPath = "/admin/seo";
+
+    /// <inheritdoc />
+    public override void ConfigureServices(IServiceCollection services, PluginContext context)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddScoped<SeoStore>();
+        services.AddScoped<SeoMetadata>();
+        services.AddScoped<SeoBreadcrumbs>();
+        services.AddScoped<SeoTransfer>();
+        services.AddScoped<SeoContentAdmin>();
+        services.AddScoped<SeoAssessmentStore>();
+        services.AddDocumentStore(context, SeoJson.Default.SeoAssessment, SeoAssessmentStore.Indexes);
+        services.AddDocumentStore(context, SeoJson.Default.SeoAssessmentDependency, SeoAssessmentStore.DependencyIndexes);
+    }
+
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        shell.Capabilities.Add(Manage, "Manage site SEO", CoreRoles.Administrator);
+        shell.Capabilities.Add(Bulk, "Edit SEO in bulk", CoreRoles.Administrator, CoreRoles.Editor);
+        shell.Capabilities.Add(Advanced, "Edit advanced SEO metadata", CoreRoles.Administrator, CoreRoles.Editor);
+
+        RegisterPages(shell);
+        foreach (var type in shell.ContentTypes.All.Where(IsManagedType).ToArray())
+        {
+            shell.ContentTypes.Modify(type.Name, static builder => builder.Fields(SeoFields.Declare));
+            shell.Admin.Lists.For(type.Name, RegisterList);
+        }
+        foreach (var taxonomy in shell.Taxonomies.All.Where(static taxonomy => taxonomy.IsPublic && taxonomy.Archive is not null).ToArray())
+            shell.Taxonomies.Modify(taxonomy.Name, static builder => builder.Fields(SeoFields.Declare));
+
+        shell.Hooks.FilterAsync(ContentEditorHooks.Panels, EditorPanelAsync, id: "document");
+        shell.Hooks.On(ContentHooks.Saving, ValidateContentAsync, id: "validate-fields");
+        shell.Hooks.On(ContentHooks.Saved, ScoreSavedAsync, id: "score-saved");
+        shell.Hooks.On(ContentHooks.Deleted, RemoveScoreAsync, id: "score-deleted");
+        shell.Hooks.On(MediaHooks.Uploaded, static (change, context) => ScoreMediaAsync(change.Item, null, context), id: "score-media-uploaded");
+        shell.Hooks.On(MediaHooks.Updated, static (change, context) => ScoreMediaAsync(change.After, change.Before.AttachedTo, context), id: "score-media-updated");
+        shell.Hooks.On(MediaHooks.Edited, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-edited");
+        shell.Hooks.On(MediaHooks.Deleted, static (item, context) => ScoreMediaAsync(item, null, context), id: "score-media-deleted");
+        shell.Hooks.On(BlockBindingHooks.Changed, static (change, context) =>
+            InvalidateScoresAsync([BlockBindingHooks.TagFor(change.Source, change.Dependency)], context), id: "score-binding-changed");
+        shell.Hooks.On(TermHooks.Saving, ValidateTermAsync, id: "validate-term-fields");
+        shell.Hooks.On(TermHooks.Saved, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-saved");
+        shell.Hooks.On(TermHooks.Deleted, static (_, context) => InvalidateScoresAsync([CacheTags.Terms], context), id: "score-term-deleted");
+        shell.Hooks.On(SettingsHooks.Changed.For(ReadingSettings.Key), ScoreReadingSettingsAsync, id: "score-reading-settings");
+        shell.Hooks.FilterAsync(TermHooks.AdminFields, SelectTermFieldsAsync, id: "term-form");
+        shell.Hooks.Takeover(RenderHooks.Metadata, static async (args, context) => Takeover.Handled(
+            await context.Services.GetRequiredService<SeoMetadata>().ForPageAsync(args, context.CancellationToken)), id: "metadata");
+        shell.Hooks.Takeover(RequestHooks.Intercept, SeoDiscovery.HandleAsync, priority: 2, id: "discovery");
+        shell.Hooks.Takeover(RequestHooks.Intercept, ArchiveRedirectAsync, priority: 3, id: "archive-redirect");
+        shell.Hooks.FilterAsync(RequestHooks.AttachmentPages, static async (_, _, context) =>
+            (await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)).MediaPages, id: "attachment-pages");
+        shell.Hooks.FilterAsync(FeedHooks.Entry, SeoFeed.ApplyAsync, id: "feed-content");
+        shell.Hooks.FilterAsync(FeedHooks.Discovery, static async (advertise, route, context) =>
+            advertise && SeoDiscovery.FeedAvailable(route, await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken)), id: "feed-links");
+        shell.Liquid.Tag("seo_breadcrumbs", SeoBreadcrumbs.TagAsync);
+        shell.Jobs.AddRecurring<SeoAssessmentBackfill>(SeoAssessmentBackfill.JobType, "*/5 * * * *");
+        SeoStructuredBlocks.Configure(shell);
+        shell.Api.Map("v1", SeoApi.Map);
+    }
+
+    /// <inheritdoc />
+    public override async Task OnActivatedAsync(PluginLifecycleContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.IsFirstActivation)
+        {
+            _ = await context.Services.GetRequiredService<IRoleDirectory>()
+                .GrantAsync(CoreRoles.Editor, [Bulk, Advanced], context.CancellationToken);
+        }
+        _ = await SeoAssessmentBackfill.QueueAsync(context);
+    }
+
+    /// <inheritdoc />
+    public override Task OnUpgradedAsync(PluginLifecycleContext context, SemanticVersion from, SemanticVersion to) =>
+        SeoAssessmentBackfill.QueueAsync(context);
+
+    internal static bool IsManagedType(ContentTypeDefinition type) => type.IsPublic && type.Permalink is not null && type.ShowInAdmin && type.Name != "attachment";
+
+    private static void RegisterList(AdminListBuilder list)
+    {
+        list.Column(SeoFields.Title, "SEO title", hidden: true)
+            .Column(SeoFields.Keyphrase, "Focus keyphrase", hidden: true)
+            .Computed("seo-score", "SEO score", static cell => ScoreCellAsync(cell, readability: false))
+            .Computed("seo-readability", "Readability score", static cell => ScoreCellAsync(cell, readability: true))
+            .Computed("seo-images", "Image alt text issues", ImageCellAsync, hidden: true)
+            .BulkAction("seo-selection", "Edit SEO for selected items", BulkSelectionAsync, Bulk);
+        foreach (var level in SeoAssessmentStore.Levels)
+        {
+            list.FilterInGroup("SEO score", "seo-score-" + level, LevelLabel(level), (query, _) => SeoAssessmentStore.Filter(query, 1, level));
+            list.FilterInGroup("Readability score", "seo-readability-" + level, LevelLabel(level), (query, _) => SeoAssessmentStore.Filter(query, 2, level));
+        }
+        foreach (var issue in SeoAssessmentStore.ImageCodes)
+            list.FilterInGroup("Image alt text issues", "seo-" + issue, ImageLabel(issue), (query, _) => SeoAssessmentStore.Filter(query, 3, issue));
+    }
+
+    internal static string LevelLabel(string level) => level switch
+    {
+        "good" => "Good",
+        "ok" => "Needs improvement",
+        "bad" => "Poor",
+        _ => "Not scored",
+    };
+
+    internal static string ImageLabel(string code) => code switch
+    {
+        "alt-length" => "Alt text length",
+        "alt-duplicate" => "Duplicate alt text",
+        "alt-redundant" => "Redundant phrase",
+        "alt-description" => "Non-descriptive alt text",
+        _ => "Keyphrase stuffing",
+    };
+
+    private static async ValueTask<string?> ScoreCellAsync(AdminCellContext cell, bool readability)
+    {
+        var score = await cell.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(cell.Content, cell.CancellationToken);
+        var localizer = cell.Services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+        var value = readability ? score.ReadabilityScore : score.SeoScore;
+        var text = localizer[LevelLabel(SeoAssessment.Level(value))].Value;
+        return value == 0 ? text : localizer["{0} ({1})", text, value].Value;
+    }
+
+    private static async ValueTask<string?> ImageCellAsync(AdminCellContext cell)
+    {
+        var score = await cell.Services.GetRequiredService<SeoAssessmentStore>().GetAsync(cell.Content, cell.CancellationToken);
+        return score.Images.Length == 0 ? null : score.Images.Count(static check => check.Score < 9).ToString(System.Globalization.CultureInfo.CurrentCulture);
+    }
+
+    private static async ValueTask ScoreSavedAsync(ContentSaved change, HookContext context)
+    {
+        var content = change.Content;
+        if (content.Type == MediaContentType.Name)
+            return;
+        var scores = context.Services.GetRequiredService<SeoAssessmentStore>();
+        await scores.InvalidateAsync([CacheTags.Content(content.Id)], content.Id, context.CancellationToken);
+        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Field(SeoFields.Title) is not null)
+            _ = await scores.GetAsync(content, context.CancellationToken);
+    }
+
+    private static async ValueTask RemoveScoreAsync(ContentRef content, HookContext context)
+    {
+        if (content.Type == MediaContentType.Name)
+            return;
+        var scores = context.Services.GetRequiredService<SeoAssessmentStore>();
+        if (context.Services.GetRequiredService<IContentTypeRegistry>().Find(content.Type)?.Field(SeoFields.Title) is not null)
+            await scores.DeleteAsync(content.Id, context.CancellationToken);
+        await scores.InvalidateAsync([CacheTags.Content(content.Id)], content.Id, context.CancellationToken);
+    }
+
+    private static ValueTask ScoreMediaAsync(MediaItem item, long? previousOwner, HookContext context)
+    {
+        var tags = new List<string> { FormattableString.Invariant($"media:{item.Id}"), CacheTags.Content(item.Id) };
+        if (item.AttachedTo is { } owner)
+            tags.Add(MediaHooks.AttachmentCollectionTag(owner));
+        if (previousOwner is { } previous && previousOwner != item.AttachedTo)
+            tags.Add(MediaHooks.AttachmentCollectionTag(previous));
+        return InvalidateScoresAsync(tags, context);
+    }
+
+    private static ValueTask ScoreReadingSettingsAsync(SettingChanged change, HookContext context)
+    {
+        var tags = new List<string>();
+        foreach (var value in new[] { change.Before, change.After })
+        {
+            if (value is not { ValueKind: JsonValueKind.Object } settings)
+                continue;
+            foreach (var name in new[] { "frontPageId", "postsPageId" })
+            {
+                if (settings.TryGetProperty(name, out var page) && page.ValueKind == JsonValueKind.Number && page.TryGetInt64(out var id))
+                    tags.Add(CacheTags.Content(id));
+            }
+        }
+        return tags.Count == 0 ? ValueTask.CompletedTask : InvalidateScoresAsync(tags, context);
+    }
+
+    private static ValueTask InvalidateScoresAsync(IEnumerable<string> tags, HookContext context) =>
+        new(context.Services.GetRequiredService<SeoAssessmentStore>().InvalidateAsync(tags, except: null, context.CancellationToken));
+
+    private static async Task<AdminBulkResult> BulkSelectionAsync(AdminBulkContext context)
+    {
+        var services = context.Services;
+        var settings = await services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        if (!settings.ForType(context.ContentType).Controls || context.Ids.Count > 100)
+        {
+            var localizer = services.GetRequiredService<IStringLocalizerFactory>().Create(Id, "");
+            var message = context.Ids.Count > 100 ? "Select between one and 100 distinct items." : "Select a content type with SEO controls enabled.";
+            return new AdminBulkResult(0, context.Ids.Count, localizer[message].Value);
+        }
+        var contents = services.GetRequiredService<IContentStore>();
+        var authorization = services.GetRequiredService<IContentAuthorizer>();
+        var selected = new List<string>();
+        foreach (var id in context.Ids)
+        {
+            if (await contents.GetAsync(id, context.CancellationToken) is { Status: not ContentStatus.Trashed } content
+                && content.Type == context.ContentType
+                && await authorization.CanAsync(context.User, ContentOperation.Edit, content, context.CancellationToken))
+            {
+                selected.Add(id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+        return new AdminBulkResult(selected.Count, context.Ids.Count - selected.Count)
+        {
+            RedirectPath = selected.Count == 0 ? null : QueryHelpers.AddQueryString(AdminPath + "/bulk", new Dictionary<string, string?>
+            {
+                ["type"] = context.ContentType,
+                ["ids"] = string.Join(',', selected),
+            }),
+        };
+    }
+
+    private static void RegisterPages(IShellBuilder shell)
+    {
+        var pages = new[]
+        {
+            ("", "Site SEO", Manage), ("/tasks", "SEO tasks", Manage), ("/alerts", "SEO alerts", Manage),
+            ("/setup", "First-time SEO configuration", Manage), ("/settings", "SEO settings", Manage),
+            ("/tools", "SEO tools", Manage), ("/bulk", "Bulk SEO editor", Bulk),
+            ("/transfer", "SEO import and export", Manage), ("/robots", "robots.txt editor", Manage),
+        };
+        foreach (var (path, title, capability) in pages)
+        {
+            shell.Admin.Pages.Module(new AdminModulePage
+            {
+                Url = AdminPath + path,
+                Title = title,
+                Capabilities = [capability],
+                Module = "admin/seo.js",
+                Style = "admin/seo.css",
+                IsPluginSettings = path == "/settings",
+            });
+        }
+
+        shell.Admin.Menu.Remove(AdminMenuIds.SettingsPage("netpress.seo"));
+        shell.Admin.Menu.Add(Id, "Site SEO", null, icon: "search", order: 85, capability: [Manage, Bulk]);
+        shell.Admin.Menu.AddChild(Id, Id + ":overview", "SEO overview", AdminPath, order: 5, capability: Manage);
+        foreach (var (path, title, capability) in pages.Where(static page => page.Item1 is "/settings" or "/tools" or "/bulk" or "/setup"))
+        {
+            shell.Admin.Menu.AddChild(Id, Id + ":" + path[1..], title, AdminPath + path, order: path == "/settings" ? 10 : 30, capability: capability);
+        }
+    }
+
+    private static async ValueTask<IReadOnlyList<ContentEditorPanel>> EditorPanelAsync(IReadOnlyList<ContentEditorPanel> panels, ContentTypeDefinition type, HookContext context)
+    {
+        if (type.Field(SeoFields.Title) is null)
+            return panels;
+        var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        var rule = settings.ForType(type.Name);
+        if (!rule.Controls)
+            return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "", []) { HiddenFields = SeoFields.All }];
+
+        var site = context.Services.GetRequiredService<ISiteInfo>().Current;
+        var reading = await context.Services.GetRequiredService<ISiteOptions>().ReadingAsync(context.CancellationToken);
+        var allowAdvanced = await CanEditAdvancedAsync(context, settings);
+        var data = JsonSerializer.SerializeToElement(new SeoEditorData
+        {
+            Features = settings.Features,
+            Rule = rule,
+            SiteName = SeoText.Plain(settings.SiteName) ?? site.Name,
+            SiteDescription = site.Description ?? "",
+            SiteLocale = site.Locale,
+            Separator = settings.Separator,
+            DefaultImage = settings.DefaultImage,
+            AllowAdvanced = allowAdvanced,
+            SiteIndexable = reading.SearchEngineVisible,
+        }, SeoJson.Default.SeoEditorData);
+        return [.. panels, new ContentEditorPanel(Id, "metadata", "Search engine optimization", "editor/seo.js",
+            allowAdvanced ? SeoFields.All : [.. SeoFields.All.Except(SeoFields.Advanced, StringComparer.Ordinal)])
+        {
+            Style = "editor/seo.css", Data = data, HiddenFields = allowAdvanced ? [] : SeoFields.Advanced,
+        }];
+    }
+
+    private static async ValueTask<IReadOnlyList<FieldDefinition>> SelectTermFieldsAsync(IReadOnlyList<FieldDefinition> fields,
+        TaxonomyDefinition taxonomy, HookContext context)
+    {
+        if (taxonomy.Field(SeoFields.Title) is null)
+        {
+            return fields;
+        }
+        var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        var hidden = !settings.ForTaxonomy(taxonomy.Name).Controls ? SeoFields.All
+            : await CanEditAdvancedAsync(context, settings) ? [] : SeoFields.Advanced;
+        return hidden.Length == 0 ? fields : fields.Where(field => !hidden.Contains(field.Name, StringComparer.Ordinal)).ToArray();
+    }
+
+    private static ValueTask ValidateContentAsync(ContentSaving change, HookContext context) =>
+        ValidateFieldsAsync(change.Draft.Fields, change.Before?.Fields, change, context);
+
+    private static ValueTask ValidateTermAsync(TermSaving change, HookContext context) =>
+        ValidateFieldsAsync(change.Draft.Fields, change.Before?.Fields, change, context);
+
+    private static async ValueTask ValidateFieldsAsync(IReadOnlyDictionary<string, JsonElement> fields, IReadOnlyDictionary<string, JsonElement>? before,
+        VetoableArgs result, HookContext context)
+    {
+        if (!SeoFields.All.Any(fields.ContainsKey) && (before is null || !SeoFields.All.Any(before.ContainsKey)))
+            return;
+
+        var services = context.Services;
+        var settings = await services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        if (SeoFields.Advanced.Any(name => Changed(fields, before, name)) && !await CanEditAdvancedAsync(context, settings))
+        {
+            result.Veto("You do not have permission to edit advanced SEO metadata.");
+            return;
+        }
+
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        foreach (var key in new[] { SeoFields.Canonical, SeoFields.OpenGraphImage, SeoFields.TwitterImage })
+        {
+            if (Changed(fields, before, key) && fields.GetText(key) is { Length: > 0 } url && SeoText.Url(site, url) is null)
+                result.Veto("Enter a valid HTTP, HTTPS or site-relative URL in the SEO panel.");
+        }
+    }
+
+    private static bool Changed(IReadOnlyDictionary<string, JsonElement> fields, IReadOnlyDictionary<string, JsonElement>? before, string name)
+    {
+        var next = fields.TryGetValue(name, out var value) ? value.GetRawText() : null;
+        var previous = before?.TryGetValue(name, out var prior) == true ? prior.GetRawText() : null;
+        return !string.Equals(next, previous, StringComparison.Ordinal);
+    }
+
+    private static async ValueTask<bool> CanEditAdvancedAsync(HookContext context, SeoSettings settings)
+    {
+        var principal = context.Services.GetRequiredService<ICurrentUser>().Principal;
+        return !settings.RestrictAdvanced || await context.Services.GetRequiredService<ICapabilityChecker>().HasAsync(principal, Advanced, context.CancellationToken);
+    }
+
+    private static async ValueTask<Takeover<IResult>> ArchiveRedirectAsync(RequestResolved resolved, HookContext context)
+    {
+        var request = resolved.Request;
+        if (!request.IsAuthorArchive && !request.IsDateArchive && request.Route.Taxonomy != PostFormats.Taxonomy)
+            return Takeover.Unhandled<IResult>();
+        var http = context.Services.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request;
+        if (http is null || (!HttpMethods.IsGet(http.Method) && !HttpMethods.IsHead(http.Method)))
+            return Takeover.Unhandled<IResult>();
+
+        var settings = await context.Services.GetRequiredService<SeoStore>().GetAsync(context.CancellationToken);
+        if (SeoDiscovery.ArchiveUnavailable(request.Route, settings))
+            return Takeover.Handled(Results.Redirect(context.Services.GetRequiredService<IPermalinkRouter>().FrontPage(), permanent: true));
+        return Takeover.Unhandled<IResult>();
+    }
+}

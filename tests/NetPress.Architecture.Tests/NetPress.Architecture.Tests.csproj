@@ -6,6 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../plugins/QueryMonitor/NetPress.Plugins.QueryMonitor.csproj" />
+    <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
+    <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
+    <ProjectReference Include="../../plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
   </ItemGroup>
 
@@ -16,6 +21,7 @@
     <ProjectReference Include="../../src/NetPress.Data/NetPress.Data.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.Sqlite/NetPress.Data.Sqlite.csproj" />
+    <ProjectReference Include="../../src/NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <ProjectReference Include="../../src/NetPress.Content/NetPress.Content.csproj" />
     <ProjectReference Include="../../src/NetPress.Routing/NetPress.Routing.csproj" />
     <ProjectReference Include="../../src/NetPress.Theming/NetPress.Theming.csproj" />
@@ -31,19 +37,24 @@
     <ProjectReference Include="../../src/NetPress.Testing/NetPress.Testing.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Posts/NetPress.Modules.Posts.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Comments/NetPress.Modules.Comments.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.ClassicEditor/NetPress.Modules.ClassicEditor.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Menus/NetPress.Modules.Menus.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Seo/NetPress.Modules.Seo.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Feeds/NetPress.Modules.Feeds.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Sitemaps/NetPress.Modules.Sitemaps.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Search/NetPress.Modules.Search.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Webhooks/NetPress.Modules.Webhooks.csproj" />
+    <ProjectReference Include="../../modules/NetPress.Modules.Mcp/NetPress.Modules.Mcp.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Audit/NetPress.Modules.Audit.csproj" />
     <ProjectReference Include="../../modules/NetPress.Modules.Notifications/NetPress.Modules.Notifications.csproj" />
     <ProjectReference Include="../../samples/HelloHooks/NetPress.Samples.HelloHooks.csproj" />
     <ProjectReference Include="../../samples/Events/NetPress.Samples.Events.csproj" />
     <ProjectReference Include="../../samples/Events/Contracts/NetPress.Samples.Events.Contracts.csproj" />
     <ProjectReference Include="../../samples/EventReminders/NetPress.Samples.EventReminders.csproj" />
+    <ProjectReference Include="../../samples/Forms/NetPress.Samples.Forms.csproj" />
+    <ProjectReference Include="../../samples/Membership/NetPress.Samples.Membership.csproj" />
     <ProjectReference Include="../../samples/ReadingTime/NetPress.Samples.ReadingTime.csproj" />
+    <ProjectReference Include="../../samples/SeoEnhancements/NetPress.Samples.SeoEnhancements.csproj" />
   </ItemGroup>
 
 </Project>

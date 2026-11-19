@@ -1,0 +1,25 @@
+.npe-pattern-overrides__trigger {
+  align-self: flex-start;
+  height: 40px;
+}
+
+.npe-pattern-overrides__trigger + .np-help {
+  margin: 0;
+}
+
+.npe-pattern-overrides-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.npe-pattern-overrides-dialog__form > p {
+  margin: 0;
+}
+
+@media (width <= 600px) {
+  .npe-c-modal__frame.has-size-small.npe-pattern-overrides-dialog {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

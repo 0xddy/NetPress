@@ -80,11 +80,22 @@ public interface ITemplateOverrideStore
 
     /// <summary>保存（新建或替换）。先校验，错误即拒绝。</summary>
     /// <param name="themeId">主题 ID。</param>
-    /// <param name="path">相对路径：<c>templates/ | parts/ | layouts/ | blocks/</c> 下的 <c>.liquid</c>，或 <c>patterns/</c> 下的 <c>.json</c>。</param>
+    /// <param name="path">相对路径：<c>templates/ | parts/ | layouts/ | blocks/</c> 下的 <c>.liquid</c>，或 <c>templates/ | patterns/</c> 下的 <c>.json</c>。</param>
     /// <param name="content">内容。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果。</returns>
     Task<TemplateSaveResult> SaveAsync(string themeId, string path, string content, CancellationToken cancellationToken = default);
+
+    /// <summary>按打开时的版本保存模板；版本不符时不写入。旧存储须显式实现，不能降级为无版本覆盖。</summary>
+    /// <param name="themeId">主题 ID。</param>
+    /// <param name="path">相对路径。</param>
+    /// <param name="content">模板内容。</param>
+    /// <param name="expectedVersion">期望版本；<see langword="null"/> 表示尚无数据库覆盖，零是已有覆盖的合法初始版本。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>保存或校验结果；版本冲突为 <see langword="null"/>。</returns>
+    /// <exception cref="NotSupportedException">存储未实现版本化保存。</exception>
+    Task<TemplateSaveResult?> TrySaveAsync(string themeId, string path, string content, int? expectedVersion, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
 
     /// <summary>删除覆盖（恢复主题文件）。</summary>
     /// <param name="themeId">主题 ID。</param>
@@ -164,12 +175,25 @@ public interface IRegionStore
     /// <returns>保存后的内容。</returns>
     Task<RegionContent> SaveAsync(string themeId, string region, BlockTree body, CancellationToken cancellationToken = default);
 
+    /// <summary>按打开时的版本保存区域。没有覆盖时传空；版本不符时不写入。</summary>
+    Task<RegionContent?> TrySaveAsync(string themeId, string region, BlockTree body, VisualEntityVersion? expected, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    /// <summary>当前区域及其正式保存的快照，最新版本在前；缺少覆盖时为空。</summary>
+    Task<IReadOnlyList<RegionContent>> HistoryAsync(string themeId, string region, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RegionContent>>([]);
+
     /// <summary>清空区域。</summary>
     /// <param name="themeId">主题 ID。</param>
     /// <param name="region">区域名。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>是否存在并已删除。</returns>
     Task<bool> DeleteAsync(string themeId, string region, CancellationToken cancellationToken = default);
+
+    /// <summary>仅在当前覆盖的标识和版本匹配时删除覆盖及其修订。</summary>
+    /// <returns>已删除为 <see langword="true"/>，缺失或版本不匹配为 <see langword="false"/>。</returns>
+    Task<bool> TryDeleteAsync(string themeId, string region, VisualEntityVersion expected, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 }
 
 /// <summary>一个前台表单的声明：<c>{% form 'comment' %}</c> 按名字找到 action（16「核心提供的标签」）。</summary>

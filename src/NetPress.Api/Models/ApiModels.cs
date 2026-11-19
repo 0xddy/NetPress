@@ -5,6 +5,16 @@ using NetPress.Blocks;
 
 namespace NetPress.Api.Models;
 
+/// <summary>作者选择所需的公开资料，不含登录名、邮箱或账号管理字段。</summary>
+public sealed class AuthorOptionResponse
+{
+    /// <summary>用户 ID。</summary>
+    public long Id { get; set; }
+
+    /// <summary>显示名。</summary>
+    public string Name { get; set; } = "";
+}
+
 /// <summary>写内容的请求体：缺省的属性不改（PUT 时）或取默认（POST 时）。</summary>
 public sealed class ContentWriteRequest
 {
@@ -29,22 +39,28 @@ public sealed class ContentWriteRequest
     /// <summary>字段值（对象）。</summary>
     public JsonElement? Fields { get; set; }
 
+    /// <summary>作者自定义文本字段：键对应有序文本值数组；缺省保留，空对象清空。</summary>
+    public Dictionary<string, string[]>? CustomFields { get; set; }
+
     /// <summary>术语：分类法 → 术语 ID 数组。</summary>
     public JsonElement? Terms { get; set; }
 
-    /// <summary>特色图媒体 ID。</summary>
+    /// <summary>文章形式；standard 清除已有形式，缺省保留。</summary>
+    public string? Format { get; set; }
+
+    /// <summary>特色图媒体 ID，0 清除，缺省保留。</summary>
     public long? FeaturedMediaId { get; set; }
 
     /// <summary>作者；缺省为当前用户。</summary>
     public long? AuthorId { get; set; }
 
-    /// <summary>父内容。</summary>
+    /// <summary>父内容 ID，0 清除，缺省保留。</summary>
     public long? ParentId { get; set; }
 
     /// <summary>排序值。</summary>
     public int? SortOrder { get; set; }
 
-    /// <summary>模板。</summary>
+    /// <summary>模板；空字符串恢复默认模板，<see langword="null"/> 保持原值。</summary>
     public string? Template { get; set; }
 
     /// <summary>区域性。</summary>
@@ -81,7 +97,14 @@ public sealed record ContentCountsResponse(IReadOnlyDictionary<string, int> Coun
 public sealed record SettingsPageResponse(string Key, string Title, string? Description, string Capability, IReadOnlyList<FieldDefinitionResponse> Fields, JsonObject Values);
 
 /// <summary>修订。</summary>
-public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt);
+public sealed record RevisionResponse(long Id, long ContentId, string Kind, long? AuthorId, string Title, string? Excerpt, BlockTree Body, JsonObject Fields, DateTimeOffset CreatedAt)
+{
+    /// <summary>修订中的作者自定义文本字段。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> CustomFields { get; set; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+}
+
+/// <summary>时间线项，仅含版本标识和保存者的显示名称。</summary>
+public sealed record RevisionHeaderResponse(long Id, string Kind, long? AuthorId, string? AuthorName, string Title, DateTimeOffset CreatedAt);
 
 /// <summary>术语。</summary>
 public sealed record TermResponse(long Id, Guid Uid, string Taxonomy, string Name, string Slug, string? Description, long? ParentId, JsonObject Fields, int Count, string? Url, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, int Version);
@@ -203,8 +226,65 @@ public sealed record CsrfResponse(string Token, string HeaderName);
 /// <summary>媒体。<c>attachedTo</c> 是「上传至」的内容；<c>canRestore</c> 表示编辑过图片、原件还在；<c>variants</c> 是已生成的派生尺寸（尺寸名 → 地址与宽高）；<c>link</c> 是附件页（WordPress 的 <c>attachment_link</c>）。</summary>
 public sealed record MediaResponse(long Id, Guid Uid, string Title, string Alt, string? Caption, string FileName, string Path, string MimeType, long Size, int? Width, int? Height, string Url, long? AuthorId, DateTimeOffset CreatedAt, long? AttachedTo, bool CanRestore, IReadOnlyDictionary<string, MediaVariantResponse> Variants)
 {
+    /// <summary>附件页是否接受新评论。</summary>
+    public bool CommentsOpen { get; set; }
+
+    /// <summary>动画 GIF 的伴生视频地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AnimatedVideoUrl { get; set; }
+
+    /// <summary>动画 GIF 的伴生视频海报地址。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AnimatedVideoPosterUrl { get; set; }
+
+    /// <summary>音频艺术家。</summary>
+    public string? Artist { get; set; }
+
+    /// <summary>音频专辑。</summary>
+    public string? Album { get; set; }
+
+    /// <summary>音频发行年份。</summary>
+    public int? Year { get; set; }
+
+    /// <summary>音频曲目编号，可含总曲目数。</summary>
+    public string? TrackNumber { get; set; }
+
+    /// <summary>音频流派。</summary>
+    public string? Genre { get; set; }
+
+    /// <summary>音频时长（秒）。</summary>
+    public double? DurationSeconds { get; set; }
+
+    /// <summary>音频封面的独立图片附件。</summary>
+    public MediaArtworkResponse? Artwork { get; set; }
+
+    /// <summary>当前编辑者能否从此附件制作新图片。只在编辑上下文中提供。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? CanCreateEditedCopy { get; init; }
+
+    /// <summary>打开媒体编辑器时显示的附件作者。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AuthorName { get; init; }
+    /// <summary>附件描述，独立于图片说明。</summary>
+    public string? Description { get; init; }
+
     /// <summary>附件页的站内地址（<c>/attachment/{slug}</c>）；没有路由器时为 <see langword="null"/>。</summary>
     public string? Link { get; init; }
+}
+
+/// <summary>音频封面的独立图片附件。</summary>
+public sealed class MediaArtworkResponse
+{
+    /// <summary>图片 ID。</summary>
+    public long Id { get; set; }
+    /// <summary>图片地址。</summary>
+    public required string Url { get; set; }
+    /// <summary>替代文字。</summary>
+    public required string Alt { get; set; }
+    /// <summary>宽。</summary>
+    public int? Width { get; set; }
+    /// <summary>高。</summary>
+    public int? Height { get; set; }
 }
 
 /// <summary>WXR 文件里的一位作者。</summary>
@@ -239,9 +319,28 @@ public sealed record MediaDefaultsResponse(string Align, string Link, string Siz
 /// <summary>一档可选尺寸：名字、显示名、最大宽高、是否裁剪。</summary>
 public sealed record MediaSizeResponse(string Name, string Label, int Width, int Height, bool Crop);
 
+/// <summary>设置附件描述，空字符串表示清除。</summary>
+public sealed class MediaDescriptionRequest
+{
+    /// <summary>描述正文。</summary>
+    public required string Description { get; set; }
+}
+
 /// <summary>改媒体元数据。</summary>
 public sealed class MediaUpdateRequest
 {
+    /// <summary>附件页评论开关；省略不改。</summary>
+    public bool? CommentsOpen { get; set; }
+
+    /// <summary>音频艺术家；省略不改，空字符串清除。</summary>
+    public string? Artist { get; set; }
+
+    /// <summary>音频专辑；省略不改，空字符串清除。</summary>
+    public string? Album { get; set; }
+
+    /// <summary>附件描述；省略则不修改。</summary>
+    public string? Description { get; set; }
+
     /// <summary>标题。</summary>
     public string? Title { get; set; }
 
@@ -253,6 +352,13 @@ public sealed class MediaUpdateRequest
 
     /// <summary>「上传至」：内容 ID；<c>0</c> 解开（同 WordPress 的 post_parent = 0）；<see langword="null"/> 不改。</summary>
     public long? AttachedTo { get; set; }
+}
+
+/// <summary>音频附件的封面选择。</summary>
+public sealed class MediaArtworkRequest
+{
+    /// <summary>站内图片附件 ID；<see langword="null"/> 移除封面。</summary>
+    public required long? MediaId { get; set; }
 }
 
 /// <summary>媒体库里有上传记录的一个月（站点时区）。</summary>
@@ -271,6 +377,8 @@ public sealed class MediaEditRequest
 /// <summary>编辑图片的一步（四选一）。</summary>
 public sealed class MediaEditStep
 {
+    /// <summary>另存图片的顺时针旋转角度；与原有正交旋转二选一。</summary>
+    public double? RotationDegrees { get; set; }
     /// <summary>裁剪（原图像素）。</summary>
     public MediaCropRequest? Crop { get; set; }
 
@@ -282,6 +390,28 @@ public sealed class MediaEditStep
 
     /// <summary>缩放（只缩小）。</summary>
     public MediaScaleRequest? Scale { get; set; }
+}
+
+/// <summary>区块媒体编辑器另存新附件。请求的源网址仅用于核对当前附件。</summary>
+public sealed class MediaImageCopyRequest
+{
+    /// <summary>打开时的原图网址。</summary>
+    public string? SourceUrl { get; set; }
+
+    /// <summary>按顺序应用的图像操作。</summary>
+    public List<MediaEditStep> Operations { get; set; } = [];
+
+    /// <summary>新标题；未提供则沿用。</summary>
+    public string? Title { get; set; }
+
+    /// <summary>新替代文字；未提供则沿用。</summary>
+    public string? Alt { get; set; }
+
+    /// <summary>新说明；未提供则沿用。</summary>
+    public string? Caption { get; set; }
+
+    /// <summary>新描述；未提供则沿用。</summary>
+    public string? Description { get; set; }
 }
 
 /// <summary>裁剪框。</summary>
@@ -456,7 +586,28 @@ public sealed class MenuItemWriteRequest
 }
 
 /// <summary>站点设置。</summary>
-public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled);
+public sealed record SiteSettingsResponse(string Name, string? Description, string Url, string Locale, string TimeZone, bool IsInstalled, long LogoId, long IconId);
+
+/// <summary>编辑器只提交被修改的站点字段及其原值。空串表示清空，未提交的字段不改。</summary>
+public sealed class SiteIdentityRequest
+{
+    /// <summary>新的站点名称。</summary>
+    public string? Name { get; set; }
+    /// <summary>修改前的名称。</summary>
+    public string? PreviousName { get; set; }
+    /// <summary>新的站点副标题。</summary>
+    public string? Description { get; set; }
+    /// <summary>修改前的副标题，无副标题时传空串。</summary>
+    public string? PreviousDescription { get; set; }
+    /// <summary>站点 Logo 附件。0 表示清除。</summary>
+    public long? LogoId { get; set; }
+    /// <summary>修改前的 Logo，无 Logo 时为 0。</summary>
+    public long? PreviousLogoId { get; set; }
+    /// <summary>站点图标附件。0 表示清除。</summary>
+    public long? IconId { get; set; }
+    /// <summary>修改前的图标，无图标时为 0。</summary>
+    public long? PreviousIconId { get; set; }
+}
 
 /// <summary>改站点设置。</summary>
 public sealed class SiteSettingsRequest
@@ -547,11 +698,20 @@ public sealed record DiscussionSettingsResponse
     /// <summary>必须注册并登录。</summary>
     public required bool RequireLogin { get; init; }
 
+    /// <summary>显示评论者记住资料的选择框；关闭时不回填或记住。</summary>
+    public required bool ShowCommentCookiesOptIn { get; set; }
+
     /// <summary>发布 N 天后自动关闭评论；0 为不关。</summary>
     public required int AutoCloseDays { get; init; }
 
     /// <summary>嵌套层数（1–10）。</summary>
     public required int ThreadDepth { get; init; }
+
+    /// <summary>独立的嵌套开关。</summary>
+    public bool Threaded { get; set; } = true;
+
+    /// <summary>默认显示最后一页。</summary>
+    public bool DefaultLastPage { get; set; } = true;
 
     /// <summary>分页显示评论。</summary>
     public required bool Paginate { get; init; }
@@ -580,6 +740,12 @@ public sealed record DiscussionSettingsResponse
     /// <summary>显示头像。</summary>
     public required bool ShowAvatars { get; init; }
 
+    /// <summary>最高头像分级。</summary>
+    public required string AvatarRating { get; init; }
+
+    /// <summary>默认头像。</summary>
+    public required string AvatarDefault { get; init; }
+
     /// <summary>有人评论时通知作者。</summary>
     public required bool NotifyAuthor { get; init; }
 
@@ -599,11 +765,20 @@ public sealed class DiscussionSettingsRequest
     /// <summary>必须注册并登录。</summary>
     public bool? RequireLogin { get; set; }
 
+    /// <summary>显示评论者记住资料的选择框；关闭时不回填或记住。</summary>
+    public bool? ShowCommentCookiesOptIn { get; set; }
+
     /// <summary>发布 N 天后自动关闭评论（≥ 0）。</summary>
     public int? AutoCloseDays { get; set; }
 
     /// <summary>嵌套层数（1–10）。</summary>
     public int? ThreadDepth { get; set; }
+
+    /// <summary>独立的嵌套开关。</summary>
+    public bool? Threaded { get; set; }
+
+    /// <summary>默认显示最后一页。</summary>
+    public bool? DefaultLastPage { get; set; }
 
     /// <summary>分页显示评论。</summary>
     public bool? Paginate { get; set; }
@@ -631,6 +806,12 @@ public sealed class DiscussionSettingsRequest
 
     /// <summary>显示头像。</summary>
     public bool? ShowAvatars { get; set; }
+
+    /// <summary>最高头像分级。</summary>
+    public string? AvatarRating { get; set; }
+
+    /// <summary>默认头像。</summary>
+    public string? AvatarDefault { get; set; }
 
     /// <summary>有人评论时通知作者。</summary>
     public bool? NotifyAuthor { get; set; }
@@ -662,7 +843,11 @@ public sealed record MediaSettingsResponse(
     bool OrganizeByDate,
     string ImageDefaultAlign,
     string ImageDefaultLink,
-    string ImageDefaultSize);
+    string ImageDefaultSize)
+{
+    /// <summary>允许公开附件页面。</summary>
+    public bool AttachmentPagesEnabled { get; init; }
+}
 
 /// <summary>改「媒体」设置；只改给了的字段。</summary>
 public sealed class MediaSettingsRequest
@@ -690,6 +875,9 @@ public sealed class MediaSettingsRequest
 
     /// <summary>按年月组织上传目录。</summary>
     public bool? OrganizeByDate { get; set; }
+
+    /// <summary>允许公开附件页面。</summary>
+    public bool? AttachmentPagesEnabled { get; set; }
 
     /// <summary>插图缺省对齐：none / left / center / right。</summary>
     public string? ImageDefaultAlign { get; set; }
@@ -800,6 +988,10 @@ public sealed record SetupStepResponse(string Key, string Label, string? Detail,
 /// <summary>全部区块定义。</summary>
 public sealed class BlockDefinitionsResponse
 {
+    /// <summary>绑定来源名称与编辑模块的站内地址。未注册编辑模块时省略。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? BindingEditors { get; set; }
+
     /// <summary>定义，按登记顺序。</summary>
     public IReadOnlyList<BlockDefinitionResponse> Items { get; set; } = [];
 }
@@ -844,6 +1036,9 @@ public sealed class BlockDefinitionResponse
     /// <summary>只能出现在这些父区块里；空表示任意位置。</summary>
     public IReadOnlyList<string> Parent { get; set; } = [];
 
+    /// <summary>可放置的祖先区块名；不要求是直接父级。</summary>
+    public IReadOnlyList<string> Ancestor { get; set; } = [];
+
     /// <summary>向子区块提供的上下文键。</summary>
     public IReadOnlyList<string> ProvidesContext { get; set; } = [];
 
@@ -877,11 +1072,16 @@ public sealed class BlockDefinitionResponse
 
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; set; } = "";
+
+    /// <summary>区块钩子：锚点区块名 → <c>before</c> / <c>after</c> / <c>firstChild</c> / <c>lastChild</c>（同 <c>block.json</c> 的 <c>blockHooks</c>）；没有为空对象。</summary>
+    public Dictionary<string, string> BlockHooks { get; set; } = [];
 }
 
 /// <summary>一个属性的 schema。</summary>
 public sealed class BlockAttributeResponse
 {
+    /// <summary>属性的原生角色：content / local；未声明时省略。</summary>
+    public string? Role { get; set; }
     /// <summary>类型：<c>string</c> / <c>integer</c> / <c>number</c> / <c>boolean</c> / <c>enum</c> / <c>array</c> / <c>object</c> / <c>richtext</c> / <c>media</c> / <c>ref</c> / <c>color</c> / <c>url</c>。</summary>
     public string Type { get; set; } = "";
 
@@ -923,11 +1123,15 @@ public sealed class BlockAttributeResponse
     public string? To { get; set; }
 
     /// <summary>
-    /// 纯文本的行内内容（<c>core/code</c> 的 <c>text</c>）：类型是 <c>richtext</c>，但不按白名单清洗、输出时整段编码，
-    /// 编辑器据此把它当纯文本编辑。只有 <see langword="true"/> 时出现。
+    /// 纯文本内容属性，如代码区块的 text、Markdown 区块的 source。编辑器可以据此保留源码，
+    /// 服务端渲染器负责安全输出。只有 <see langword="true"/> 时出现。
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Plain { get; set; }
+
+    /// <summary>编辑器可为此属性选择动态绑定。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Bindable { get; set; }
 }
 
 /// <summary>内容模型。</summary>
@@ -947,6 +1151,8 @@ public sealed class BlockContentResponse
 /// <summary>通用能力。</summary>
 public sealed class BlockSupportsResponse
 {
+    /// <summary>区块是否具有内容角色。</summary>
+    public bool ContentRole { get; set; }
     /// <summary>允许的对齐；空表示不支持对齐。</summary>
     public IReadOnlyList<string> Align { get; set; } = [];
 
@@ -956,11 +1162,87 @@ public sealed class BlockSupportsResponse
     /// <summary>文字色。</summary>
     public bool TextColor { get; set; }
 
+    /// <summary>可编辑的内部元素颜色目标。</summary>
+    public IReadOnlyList<string> ElementColors { get; set; } = [];
+
+    /// <summary>主题阴影预设。</summary>
+    public bool Shadow { get; set; }
+
+    /// <summary>明确开放的边框控件。</summary>
+    public IReadOnlyList<string> BorderControls { get; set; } = [];
+
+    /// <summary>各类作者控件的默认显示项。</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? DefaultControls { get; set; }
+
+    /// <summary>交互能力声明，允许布尔值或带有客户端导航标记的对象。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Interactivity { get; set; }
+
+    /// <summary>背景渐变。</summary>
+    public bool Gradients { get; set; }
+
+    /// <summary>字号预设与自定义字号。</summary>
+    public bool FontSize { get; set; }
+
+    /// <summary>主题字体预设。</summary>
+    public bool FontFamily { get; set; }
+
+    /// <summary>字重。</summary>
+    public bool FontWeight { get; set; }
+
+    /// <summary>正体与斜体。</summary>
+    public bool FontStyle { get; set; }
+
+    /// <summary>行高。</summary>
+    public bool LineHeight { get; set; }
+
+    /// <summary>字间距。</summary>
+    public bool LetterSpacing { get; set; }
+
+    /// <summary>文字装饰。</summary>
+    public bool TextDecoration { get; set; }
+
+    /// <summary>字母大小写。</summary>
+    public bool TextTransform { get; set; }
+
+    /// <summary>首行缩进。</summary>
+    public bool TextIndent { get; set; }
+
+    /// <summary>文本流分栏。</summary>
+    public bool TextColumns { get; set; }
+
+    /// <summary>横排与竖排。</summary>
+    public bool WritingMode { get; set; }
+
+    /// <summary>按容器适应文字大小。</summary>
+    public bool FitText { get; set; }
+
     /// <summary>内边距。</summary>
     public bool Padding { get; set; }
 
     /// <summary>外边距；空表示不支持。</summary>
     public IReadOnlyList<string> Margin { get; set; } = [];
+
+    /// <summary>最小高度。</summary>
+    public bool MinHeight { get; set; }
+
+    /// <summary>最小宽度。</summary>
+    public bool MinWidth { get; set; }
+
+    /// <summary>根容器宽高比例。</summary>
+    public bool AspectRatio { get; set; }
+
+    /// <summary>普通流与内容宽度布局。</summary>
+    public bool Layout { get; set; }
+
+    /// <summary>布局面板的内容对齐入口。</summary>
+    public bool LayoutJustification { get; set; } = true;
+
+    /// <summary>布局容器的相邻子区块间距。</summary>
+    public bool BlockGap { get; set; }
+
+    /// <summary>横纵独立的区块间距。</summary>
+    public bool BlockGapAxes { get; set; }
 
     /// <summary>锚点。</summary>
     public bool Anchor { get; set; }
@@ -970,6 +1252,18 @@ public sealed class BlockSupportsResponse
 
     /// <summary>是否出现在插入器与斜杠菜单里。</summary>
     public bool Inserter { get; set; } = true;
+
+    /// <summary>是否提供锁定与解锁控件。</summary>
+    public bool Lock { get; set; } = true;
+
+    /// <summary>是否提供区块重命名控件。</summary>
+    public bool Renaming { get; set; } = true;
+
+    /// <summary>是否提供区块可见性控件与按设备隐藏。</summary>
+    public bool Visibility { get; set; } = true;
+
+    /// <summary>是否提供内部区块的模板锁定。</summary>
+    public bool TemplateLock { get; set; }
 }
 
 /// <summary>一个可选的区块样式。</summary>
@@ -985,6 +1279,8 @@ public sealed class BlockStyleResponse
 /// <summary>一个变体。</summary>
 public sealed class BlockVariationResponse
 {
+    /// <summary>插入器省略重复的区块自身入口。</summary>
+    public bool IsDefault { get; set; }
     /// <summary>变体名。</summary>
     public string Name { get; set; } = "";
 
@@ -1015,24 +1311,151 @@ public sealed class BlockRenderRequest
     /// <summary>只渲染一个区块（编辑器里单块预览）；给了它就不看树。</summary>
     public Block? Block { get; set; }
 
+    /// <summary>给画布降级预览返回清洗后的单块 HTML，并省略动态样式。</summary>
+    public bool SafeHtml { get; set; }
+
+    /// <summary>整棵树用于只读样板缩略图，动态块可以显示编辑占位。</summary>
+    public bool PatternThumbnail { get; set; }
+
     /// <summary>渲染上下文：这块所在的内容。</summary>
     public BlockRenderContextRequest? Context { get; set; }
+}
+
+/// <summary>剪贴板里的 WordPress 序列化区块。</summary>
+public sealed class BlockClipboardRequest
+{
+    /// <summary>含 WordPress 区块注释的正文。</summary>
+    public string? Markup { get; set; }
 }
 
 /// <summary>单块预览的渲染上下文：下传给区块的 <c>contentId</c> / <c>contentType</c>。</summary>
 public sealed class BlockRenderContextRequest
 {
+    /// <summary>模板编辑上下文的标识，只影响无文章时的预览占位，不读取或修改模板。</summary>
+    public string? TemplateSlug { get; set; }
+
     /// <summary>内容 ID。</summary>
     public long? ContentId { get; set; }
 
     /// <summary>内容类型。</summary>
     public string? ContentType { get; set; }
+
+    /// <summary>编辑器尚未保存的内容快照；只用于本次预览，不写入存储。</summary>
+    public BlockPreviewContentRequest? Draft { get; set; }
+
+    /// <summary>编辑器尚未保存的模板部件快照；只用于本次预览。</summary>
+    public BlockPreviewTemplatePartRequest? TemplatePartDraft { get; set; }
+}
+
+/// <summary>按引用名称投影模板部件的草稿。</summary>
+public sealed class BlockPreviewTemplatePartRequest
+{
+    /// <summary>当前主题部件的引用名。</summary>
+    public string? Slug { get; set; }
+
+    /// <summary>共享部件当前的区块树。</summary>
+    public BlockTree? Body { get; set; }
+}
+
+/// <summary>预览使用的编辑中内容；标题、摘要和字段是当前完整值，正文不给时使用已保存的正文。</summary>
+public sealed class BlockPreviewContentRequest
+{
+    /// <summary>未保存的特色图；省略沿用存储值，显式空值清除。</summary>
+    public long? FeaturedMediaId
+    {
+        get;
+        set { field = value; HasFeaturedMediaId = true; }
+    }
+
+    internal bool HasFeaturedMediaId { get; private set; }
+
+    /// <summary>未保存的父级；省略沿用存储值，显式空值清除父级。</summary>
+    public long? ParentId
+    {
+        get;
+        set { field = value; HasParentId = true; }
+    }
+
+    internal bool HasParentId { get; private set; }
+
+    /// <summary>未保存的分类关联；省略沿用存储值，空字典清除关联。</summary>
+    public Dictionary<string, IReadOnlyList<long>>? Terms { get; set; }
+
+    /// <summary>当前标题。</summary>
+    public string Title { get; set; } = "";
+
+    /// <summary>当前摘要。</summary>
+    public string? Excerpt { get; set; }
+
+    /// <summary>本次预览的发布时间；显式清空时使用文章创建日期，省略沿用存储值。</summary>
+    public DateTimeOffset? PublishedAt
+    {
+        get;
+        set { field = value; HasPublishedAt = true; }
+    }
+
+    internal bool HasPublishedAt { get; private set; }
+
+    /// <summary>未保存的作者；省略或空值与保存接口一致，沿用原作者。</summary>
+    public long? AuthorId { get; set; }
+
+    /// <summary>当前字段值。</summary>
+    public Dictionary<string, JsonElement> Fields { get; set; } = [];
+
+    /// <summary>当前正文。</summary>
+    public BlockTree? Body { get; set; }
+}
+
+/// <summary>区块绑定数据源与当前可选字段。</summary>
+public sealed class BlockBindingSourcesResponse
+{
+    /// <summary>已注册的数据源，含没有编辑选项的数据源。</summary>
+    public IReadOnlyList<BlockBindingSourceResponse> Items { get; set; } = [];
+}
+
+/// <summary>一个绑定数据源。</summary>
+public sealed class BlockBindingSourceResponse
+{
+    /// <summary>数据源名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>当前上下文可选的字段。</summary>
+    public IReadOnlyList<BlockBindingFieldResponse> Fields { get; set; } = [];
+}
+
+/// <summary>一个绑定字段。</summary>
+public sealed class BlockBindingFieldResponse
+{
+    /// <summary>源内字段名。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>显示名。</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>值的类型，与区块属性 schema 的类型名一致。</summary>
+    public string Type { get; set; } = "";
+
+    /// <summary>选择字段时保存的参数。</summary>
+    public JsonElement? Args { get; set; }
+
+    /// <summary>当前值，仅用于菜单预览。</summary>
+    public JsonElement? Value { get; set; }
 }
 
 /// <summary>预览结果。</summary>
 /// <param name="Html">HTML。</param>
-/// <param name="CacheTags">这次渲染收集到的缓存失效标签（整棵树时为空）。</param>
-public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags);
+/// <param name="CacheTags">这次渲染收集到的缓存失效标签。</param>
+public sealed record BlockRenderResponse(string Html, IReadOnlyList<string> CacheTags)
+{
+    /// <summary>已请求且允许绑定的字段快照，含区块和文章／术语上下文，仅预览返回。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? BindingValues { get; set; }
+    /// <summary>与预览 HTML 配套的动态布局样式。</summary>
+    public IReadOnlyList<string> Styles { get; set; } = [];
+}
 
 /// <summary>调色板里的一个槽。</summary>
 /// <param name="Slug">槽名。</param>
@@ -1043,19 +1466,72 @@ public sealed record ThemePresetResponse(string Slug, string Name, string Value)
 /// <summary>当前主题合并后的设计预设：编辑器的颜色、字号、间距控件按它出选项。</summary>
 public sealed class BlockPaletteResponse
 {
+    /// <summary>作者字号的主题流体范围；空表示固定字号。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NetPress.Themes.ThemeFluidTypography? FluidTypography { get; set; }
+
+    /// <summary>已启用设备的主题响应式样式上界。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? ViewportBreakpoints { get; set; }
+
+    /// <summary>主题允许的尺寸单位；未配置时省略，空数组保留显式设置。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? SpacingUnits { get; set; }
+    /// <summary>活动主题的双色过滤器。</summary>
+    public IReadOnlyList<NetPress.Themes.ThemeDuotonePreset> Duotones { get; set; } = [];
+
+    /// <summary>各区块及变体的全局双色过滤器。</summary>
+    public IReadOnlyDictionary<string, NetPress.Themes.ThemeDuotonePreset?> BlockDuotones { get; set; } = new Dictionary<string, NetPress.Themes.ThemeDuotonePreset?>();
+
+    /// <summary>覆盖全局图片放大设置的变体。</summary>
+    public IReadOnlyDictionary<string, bool> ImageLightboxVariants { get; set; } = new Dictionary<string, bool>();
+
+    /// <summary>是否允许为图片自定义双色过滤器。</summary>
+    public bool SupportsCustomDuotone { get; set; } = true;
+
     /// <summary>调色板。</summary>
     public IReadOnlyList<ThemePresetResponse> Colors { get; set; } = [];
 
     /// <summary>字号。</summary>
     public IReadOnlyList<ThemePresetResponse> FontSizes { get; set; } = [];
 
+    /// <summary>渐变。</summary>
+    public IReadOnlyList<ThemePresetResponse> Gradients { get; set; } = [];
+
+    /// <summary>可选择的主题阴影预设。</summary>
+    public IReadOnlyList<ThemePresetResponse> Shadows { get; set; } = [];
+
+    /// <summary>字体。</summary>
+    public IReadOnlyList<ThemePresetResponse> FontFamilies { get; set; } = [];
+
     /// <summary>间距。</summary>
     public IReadOnlyList<ThemePresetResponse> Spacing { get; set; } = [];
+
+    /// <summary>按钮的尺寸预设。</summary>
+    public IReadOnlyList<ThemePresetResponse> ButtonWidths { get; set; } = [];
+
+    /// <summary>当前主题允许为分组设置置顶位置。</summary>
+    public bool SupportsStickyPosition { get; set; }
+
+    /// <summary>主题的图片放大默认值。</summary>
+    public bool ImageLightboxEnabled { get; set; }
+
+    /// <summary>编辑器是否显示单张图片的放大设置。</summary>
+    public bool CanEditImageLightbox { get; set; }
 }
 
 /// <summary>插入器里的一个样板。</summary>
 public sealed class PatternResponse
 {
+    /// <summary>当前请求用户能否编辑此原样板；由对象授权得出，不由服务可用性推断。</summary>
+    public bool CanEdit { get; set; }
+
+    /// <summary>样板适配的区块或模板区域。</summary>
+    public IReadOnlyList<string> BlockTypes { get; set; } = [];
+
+    /// <summary>缩略预览的排版宽度（CSS 像素）；为空时使用编辑器默认值。</summary>
+    public int? ViewportWidth { get; set; }
+
     /// <summary>名字：<c>命名空间/名字</c>；用户样板是 <c>user/{id}</c>。</summary>
     public string Name { get; set; } = "";
 
@@ -1071,7 +1547,7 @@ public sealed class PatternResponse
     /// <summary>搜索关键词。</summary>
     public IReadOnlyList<string> Keywords { get; set; } = [];
 
-    /// <summary>来源：<c>theme</c>、<c>plugin</c>、<c>user</c>。</summary>
+    /// <summary>来源：主题、插件、用户或 WordPress.org 目录中的核心与精选。</summary>
     public string Source { get; set; } = "plugin";
 
     /// <summary>是否同步样板（插进去是 <c>core/pattern-ref</c> 引用）。</summary>
@@ -1103,6 +1579,10 @@ public sealed class PatternCategoryResponse
 /// <summary><c>GET /patterns</c> 的结果。</summary>
 public sealed class PatternsResponse
 {
+    /// <summary>活动主题启用远程目录时，可另行请求目录样板。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DirectoryAvailable { get; set; }
+
     /// <summary>样板。</summary>
     public IReadOnlyList<PatternResponse> Items { get; set; } = [];
 
@@ -1115,6 +1595,9 @@ public sealed class EmbedRequest
 {
     /// <summary>地址。</summary>
     public string? Url { get; set; }
+
+    /// <summary>作者提交链接时可同时读取播放器尺寸。</summary>
+    public bool IncludePlayback { get; set; }
 }
 
 /// <summary>一个嵌入的解析结果。</summary>
@@ -1122,7 +1605,26 @@ public sealed class EmbedRequest
 /// <param name="Html">可直接输出的嵌入 HTML（核心按提供者模板生成）。</param>
 /// <param name="Title">标题。</param>
 /// <param name="Url">规范化后的地址。</param>
-public sealed record EmbedResponse(string Provider, string Html, string? Title, string Url);
+public sealed record EmbedResponse(string Provider, string Html, string? Title, string Url)
+{
+    /// <summary>可直接用于静音循环背景的受信任播放器地址。</summary>
+    public string? BackgroundPlayerUrl { get; set; }
+
+    /// <summary>已确认的播放器尺寸和类型。</summary>
+    public EmbedPlayback? Playback { get; set; }
+}
+
+/// <summary>编辑器当前预览的站外链接。</summary>
+public sealed class LinkPreviewRequest
+{
+    /// <summary>公开 HTTP 或 HTTPS 地址。</summary>
+    public string? Url { get; set; }
+}
+
+/// <summary>正文链接预览使用的网页标题及可安全显示的内联图标。</summary>
+/// <param name="Title">网页标题。</param>
+/// <param name="Icon">内联位图数据地址。</param>
+public sealed record LinkPreviewResponse(string? Title, string? Icon);
 
 /// <summary>搜索命中。</summary>
 public sealed record SearchHit(long Id, string Type, string Title, string Slug, string? Excerpt, string? Url, DateTimeOffset? PublishedAt);
@@ -1373,6 +1875,26 @@ public sealed class TemplateWriteRequest
     public string Content { get; set; } = "";
 }
 
+/// <summary>当前主题可选的覆盖层模板。</summary>
+public sealed record NavigationOverlayIndex(string Theme, NavigationOverlaySummary[] Items);
+
+/// <summary>模板列表项的公开别名与标题。</summary>
+public sealed record NavigationOverlaySummary(string Slug, string Title);
+
+/// <summary>编辑中的模板组件。</summary>
+public sealed record NavigationOverlayRecord(string Theme, string Slug, string Title, BlockTree Body, int Version, DateTimeOffset? UpdatedAt = null);
+
+/// <summary>提交覆盖层模板的内容与原版本。</summary>
+public sealed class NavigationOverlayWriteRequest
+{
+    /// <summary>原版本，拒绝覆盖并发更新。</summary>
+    public int Version { get; set; }
+    /// <summary>标题；省略沿用原值。</summary>
+    public string? Title { get; set; }
+    /// <summary>编辑后的完整区块树。</summary>
+    public BlockTree? Body { get; set; }
+}
+
 /// <summary>区域内容。</summary>
 public sealed record RegionResponse(string ThemeId, string Region, BlockTree Body, DateTimeOffset UpdatedAt, int Version);
 
@@ -1433,7 +1955,29 @@ public sealed record ThemeSettingsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Options,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Styles);
 
-/// <summary>写主题设置（整体替换，没给的属性按清空算）。</summary>
+/// <summary>编辑器中确认要存为站点默认值的分隔符样式。</summary>
+public sealed class SeparatorStylesWriteRequest
+{
+    /// <summary>打开样式对话框时的主题。</summary>
+    public string? Theme { get; set; }
+    /// <summary>打开时的主题设置版本。</summary>
+    public int? Version { get; set; }
+    /// <summary>选中的分隔符样式。</summary>
+    public Dictionary<string, string>? Changes { get; set; }
+}
+
+/// <summary>按区块类型分组，一次保存到同一主题版本。</summary>
+public sealed class BlockGlobalStylesWriteRequest
+{
+    /// <summary>活动主题。</summary>
+    public string? Theme { get; set; }
+    /// <summary>读取时的设置版本。</summary>
+    public int? Version { get; set; }
+    /// <summary>所选区块类型与样式。</summary>
+    public Dictionary<string, Dictionary<string, string>>? Changes { get; set; }
+}
+
+/// <summary>整体替换主题的设置。</summary>
 public sealed class ThemeSettingsWriteRequest
 {
     /// <summary>选中的风格变体。</summary>
@@ -1523,7 +2067,7 @@ public sealed record DiagnosticsSafeModeResponse(string Step, [property: JsonIgn
 /// <param name="ReplacedServices">核心服务替换。</param>
 /// <param name="Warnings">构建期告警。</param>
 /// <param name="Migrations">这次构建执行的插件迁移。</param>
-/// <param name="RetiredAlive">已下线但尚未被回收的旧 Shell 数（持续不为零说明有引用泄漏）。</param>
+/// <param name="RetiredAlive">已切换下线但尚未被回收的旧 Shell 数，包含正常排空和等待 GC，不能仅据此判定引用泄漏。</param>
 public sealed record DiagnosticsShellResponse(
     long Version,
     DateTimeOffset BuiltAt,
@@ -1685,12 +2229,20 @@ public sealed record TaxonomyDefinitionResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Archive,
     IReadOnlyList<string> Capabilities,
     IReadOnlyList<FieldDefinitionResponse> Fields,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ContentTypes);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ContentTypes)
+{
+    /// <summary>选择等短语使用的单个术语名。</summary>
+    public string? ItemLabel { get; set; }
+
+    /// <summary>是否在标签云的分类法选择器中显示。</summary>
+    public bool ShowTagCloud { get; set; }
+}
 
 /// <summary>一个内容类型的注册信息。后台侧栏、列表页与编辑器按它生成。</summary>
 /// <param name="Name">类型名。</param>
 /// <param name="Label">显示名。</param>
 /// <param name="NewLabel">「新建」项与按钮的文字（没单独设的话是「新建{显示名}」）。</param>
+/// <param name="ItemLabel">单个内容的显示名。</param>
 /// <param name="Icon">侧栏图标名。</param>
 /// <param name="MenuOrder">侧栏「内容」组里的顺序，越小越靠前。</param>
 /// <param name="Supports">启用的特性：<c>title</c>、<c>body</c>、<c>excerpt</c>、<c>featuredImage</c>、<c>revisions</c>、<c>comments</c>、<c>hierarchy</c>、<c>ordering</c>、<c>author</c>。</param>
@@ -1707,6 +2259,7 @@ public sealed record ContentTypeDefinitionResponse(
     string Name,
     string Label,
     string NewLabel,
+    string ItemLabel,
     string Icon,
     int MenuOrder,
     IReadOnlyList<string> Supports,
@@ -1875,16 +2428,23 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(RoleCreateRequest))]
 [JsonSerializable(typeof(RoleUpdateRequest))]
 [JsonSerializable(typeof(ContentWriteRequest))]
+[JsonSerializable(typeof(EditorNoteWriteRequest))]
+[JsonSerializable(typeof(EditorNoteResponse))]
+[JsonSerializable(typeof(PageResponse<EditorNoteUserResponse>))]
+[JsonSerializable(typeof(PageResponse<EditorNoteResponse>))]
 [JsonSerializable(typeof(ContentCountsResponse))]
+[JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(SettingsPageResponse))]
 [JsonSerializable(typeof(RevisionResponse))]
 [JsonSerializable(typeof(PageResponse<RevisionResponse>))]
+[JsonSerializable(typeof(PageResponse<RevisionHeaderResponse>))]
 [JsonSerializable(typeof(TermResponse))]
 [JsonSerializable(typeof(PageResponse<TermResponse>))]
 [JsonSerializable(typeof(TermWriteRequest))]
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(MeResponse))]
 [JsonSerializable(typeof(PageResponse<UserResponse>))]
+[JsonSerializable(typeof(PageResponse<AuthorOptionResponse>))]
 [JsonSerializable(typeof(UserWriteRequest))]
 [JsonSerializable(typeof(LoginRequest))]
 [JsonSerializable(typeof(PasswordChangeRequest))]
@@ -1901,8 +2461,11 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(Dictionary<string, WxrAuthorAssignmentRequest>))]
 [JsonSerializable(typeof(PageResponse<MediaResponse>))]
 [JsonSerializable(typeof(MediaUpdateRequest))]
+[JsonSerializable(typeof(MediaDescriptionRequest))]
+[JsonSerializable(typeof(MediaArtworkRequest))]
 [JsonSerializable(typeof(MediaMonthResponse[]))]
 [JsonSerializable(typeof(MediaEditRequest))]
+[JsonSerializable(typeof(MediaImageCopyRequest))]
 [JsonSerializable(typeof(MediaDefaultsResponse))]
 [JsonSerializable(typeof(CommentResponse))]
 [JsonSerializable(typeof(CommentResponse[]))]
@@ -1917,6 +2480,7 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(MenuWriteRequest))]
 [JsonSerializable(typeof(SiteSettingsResponse))]
 [JsonSerializable(typeof(SiteSettingsRequest))]
+[JsonSerializable(typeof(SiteIdentityRequest))]
 [JsonSerializable(typeof(GeneralSettingsResponse))]
 [JsonSerializable(typeof(GeneralSettingsRequest))]
 [JsonSerializable(typeof(ReadingSettingsResponse))]
@@ -1932,12 +2496,17 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(SetupResultResponse))]
 [JsonSerializable(typeof(BlockDefinitionsResponse))]
 [JsonSerializable(typeof(BlockRenderRequest))]
+[JsonSerializable(typeof(BlockClipboardRequest))]
 [JsonSerializable(typeof(BlockRenderResponse))]
+[JsonSerializable(typeof(BlockBindingSourcesResponse))]
 [JsonSerializable(typeof(BlockPaletteResponse))]
 [JsonSerializable(typeof(PatternsResponse))]
 [JsonSerializable(typeof(EmbedRequest))]
 [JsonSerializable(typeof(EmbedResponse))]
+[JsonSerializable(typeof(LinkPreviewRequest))]
+[JsonSerializable(typeof(LinkPreviewResponse))]
 [JsonSerializable(typeof(PageResponse<SearchHit>))]
+[JsonSerializable(typeof(PageResponse<NetPress.Routing.PageListEntry>))]
 [JsonSerializable(typeof(PluginsResponse))]
 [JsonSerializable(typeof(PluginInstallResponse))]
 [JsonSerializable(typeof(PluginSourceInstallRequest))]
@@ -1968,6 +2537,9 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(TemplateOverrideResponse[]))]
 [JsonSerializable(typeof(TemplateWriteRequest))]
 [JsonSerializable(typeof(ThemeFileResponse[]))]
+[JsonSerializable(typeof(NavigationOverlayIndex))]
+[JsonSerializable(typeof(NavigationOverlayRecord))]
+[JsonSerializable(typeof(NavigationOverlayWriteRequest))]
 [JsonSerializable(typeof(RegionResponse))]
 [JsonSerializable(typeof(RegionResponse[]))]
 [JsonSerializable(typeof(RegionWriteRequest))]
@@ -1975,6 +2547,10 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(ThemeOptionsWriteRequest))]
 [JsonSerializable(typeof(ThemeVariationResponse[]))]
 [JsonSerializable(typeof(ThemeSettingsResponse))]
+[JsonSerializable(typeof(BlockGlobalStylesWriteRequest))]
+[JsonSerializable(typeof(NetPress.Themes.BlockGlobalStyleState))]
+[JsonSerializable(typeof(SeparatorStylesWriteRequest))]
+[JsonSerializable(typeof(NetPress.Themes.SeparatorStyleState))]
 [JsonSerializable(typeof(ThemeSettingsWriteRequest))]
 [JsonSerializable(typeof(DescriptorResponse))]
 [JsonSerializable(typeof(JobResponse))]
@@ -1989,4 +2565,8 @@ public sealed class RoleUpdateRequest
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(JsonObject[]))]
 [JsonSerializable(typeof(PageResponse<JsonObject>))]
+[JsonSerializable(typeof(IconResponse))]
+[JsonSerializable(typeof(IconResponse[]))]
+[JsonSerializable(typeof(IconCollectionResponse))]
+[JsonSerializable(typeof(IconCollectionResponse[]))]
 public sealed partial class ApiJsonContext : JsonSerializerContext;

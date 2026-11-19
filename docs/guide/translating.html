@@ -12,38 +12,62 @@
 
 <p class="eyebrow">四、指南 · 给插件与主题作者</p>
 <h1>怎么翻译界面文案</h1>
-<p class="lead">NetPress 的界面文案照 gettext 的路子：代码里写源语言（简体中文）的原文，<code>netpress i18n extract</code> 从源码提取成 POT，译者填成 PO，运行时按站点语言换。核心、每个插件、每个主题各是一个文本域。</p>
+<p class="lead">NetPress 的界面文案照 gettext 的路子：核心代码里写稳定语义键，简体中文 PO 保存原文，<code>netpress i18n extract</code> 从源码提取成 POT，译者填成 PO，运行时按站点语言换。核心、每个插件、每个主题各是一个文本域。</p>
 
 <h2>一、源语言与文本域</h2>
 <div class="tbl-wrap"><table>
   <tr><th>文本域</th><th>翻译表放哪</th><th>谁来翻</th></tr>
-  <tr><td>核心 <code>netpress</code>（后台、核心模板、核心区块、内置模块、REST 文案）</td><td>随程序集：<code>src/NetPress.Localization/Languages/netpress.pot</code> 与 <code>netpress-en-US.po</code></td><td>NetPress</td></tr>
+  <tr><td>核心 <code>netpress</code>（后台、核心模板、核心区块、内置模块、REST 文案）</td><td>随程序集：<code>src/NetPress.Localization/Languages/netpress.pot</code> 与 <code>netpress-zh-CN.po</code>、<code>netpress-en-US.po</code></td><td>NetPress</td></tr>
   <tr><td>插件（域名缺省等于插件 ID）</td><td>插件目录 <code>languages/{插件 ID}-{语言}.po</code></td><td>插件作者</td></tr>
   <tr><td>主题</td><td>主题目录 <code>locales/{语言}.json</code>（原文 → 译文），主题没有的词落到核心翻译表</td><td>主题作者</td></tr>
   <tr><td>站点自己改译文</td><td>数据目录 <code>languages/{域}-{语言}.po</code>，同域同语言时盖过上面两种；文件改了几秒内生效</td><td>站点管理员</td></tr>
 </table></div>
-<p>语言按完整代码再按语言部分找：<code>en-US</code> 先找 <code>netpress-en-US.po</code>，没有的词再找 <code>netpress-en.po</code>。请求的语言等于源语言（<code>zh-CN</code>）时不查表、直接出原文。</p>
+<p>语言按完整代码再按语言部分找：<code>en-US</code> 先找 <code>netpress-en-US.po</code>，没有的词再找 <code>netpress-en.po</code>。缺少译文时核心回退到中文 PO 编译出的默认资源；稳定键不作为中文显示文案。SDK 与独立 UI 宿主都携带生成的中文回退表。</p>
 
 <h2>二、在代码里怎么写</h2>
-<p>原文必须是普通字符串字面量——提取器靠扫源码认，拼接、内插、常量都提取不到。带参数的句子用 <code>{0}</code> 占位。</p>
+<p>使用 <code>Microsoft.Extensions.Localization</code> 的官方 <code>IStringLocalizer</code> / <code>IStringLocalizerFactory</code>。核心直接注入 <code>IStringLocalizer</code>；插件用工厂选择自己的模块，模块之间的同名键相互隔离。</p>
+<p>资源键必须是普通字符串字面量，例如已存在的 <code>Common.Save</code>（保存）与 <code>OAuth.ScopesMustBeArray</code>（能力范围必须为数组）。只改中文措辞时保留键，修改中文 PO。带参数的译文使用 <code>{0}</code> 占位，并通过本地化索引器传入参数；不要拼接或内插生成键。</p>
 <div class="tbl-wrap"><table>
   <tr><th>在哪</th><th>写法</th><th>说明</th></tr>
-  <tr><td>Blazor 组件（后台页面）</td><td><code>@T["保存"]</code>、<code>title="@T["保存"]"</code>、<code>@T["已删除 {0} 项", count]</code></td><td>后台的 <code>_Imports.razor</code> 已注入 <code>ITranslator T</code>；插件的 Razor 页面自己 <code>@inject ITranslator T</code></td></tr>
-  <tr><td>C# 服务、端点</td><td>注入 <code>ITranslator translator</code>，<code>translator["新密码至少 {0} 位。", min]</code></td><td>字段叫 <code>_translator</code>；<code>TranslateContext("动词", "发布")</code> 区分同词不同译，<code>TranslatePlural(单数, 复数, n)</code> 按翻译表的复数规则选形</td></tr>
-  <tr><td>Shell 启动时登记的标签</td><td><code>.Label(I18n.Mark("活动"))</code>、<code>Description = I18n.Mark("…")</code></td><td>登记时没有请求语言，只标记不翻译；后台显示时用 <code>T[definition.Label]</code> 翻。核心翻译器在自己的表里找不到时会再查各插件的表，所以插件的标签放在插件自己的 PO 里就行</td></tr>
-  <tr><td>插件自己的文案</td><td><code>translator.ForDomain("acme.events")["报名"]</code></td><td>核心翻译器换到插件的文本域</td></tr>
-  <tr><td>Liquid 模板</td><td><code>{{ '还没有评论。' | t }}</code></td><td>先查主题的 <code>locales/{语言}.json</code>，再查核心翻译表</td></tr>
-  <tr><td>浏览器端脚本</td><td><code>import { __, _x, _n, sprintf } from "@netpress/editor-sdk";</code> → <code>__("保存")</code>、<code>sprintf(__("{0} 项"), n)</code></td><td>后台页面把当前语言与出处在 <code>client/</code> 的译文写进 <code>&lt;script type="application/json" id="np-i18n"&gt;</code>；源语言时是空表。页面给的表只有单形译文，<code>_n</code> 按数量选单复数原文各自翻</td></tr>
+  <tr><td>Blazor 组件</td><td><code>@inject IStringLocalizer T</code>，再用 <code>@T["Common.Save"]</code></td><td>后台 <code>_Imports.razor</code> 已导入官方命名空间并注入核心本地化服务。插件组件须选择插件自己的模块</td></tr>
+  <tr><td>C# 服务、端点</td><td>注入 <code>IStringLocalizer translator</code>，读取 <code>translator["OAuth.ScopesMustBeArray"]</code></td><td>返回 <code>LocalizedString</code>；需要纯字符串时读取 <code>.Value</code>。带参数使用 <code>translator[key, arguments]</code></td></tr>
+  <tr><td>插件文案</td><td>注入 <code>IStringLocalizerFactory factory</code>，用 <code>factory.Create(pluginId, string.Empty)</code></td><td>显式选模块；用返回的本地化服务读取该插件 PO 中的键，核心不会遍历其他插件寻找同名资源</td></tr>
+  <tr><td>泛型本地化服务</td><td><code>IStringLocalizer&lt;PluginResource&gt;</code></td><td>资源类型所属程序集唯一对应一个插件时，工厂自动映射到插件 ID；多个插件共用一个程序集时，应显式调用 <code>Create(pluginId, string.Empty)</code>，不能靠泛型类型区分模块</td></tr>
+  <tr><td>Shell 启动时登记的标签</td><td><code>I18n.Mark("Common.Save")</code></td><td>只声明键，显示时再翻译；插件标签须用所属插件模块的本地化服务读取。经静态 helper 参数或 switch 元组传递的键也应显式 Mark</td></tr>
+  <tr><td>Liquid 模板</td><td><code>{{ 'Common.Save' | t }}</code></td><td>先查主题 <code>locales/{语言}.json</code>，再查核心 PO；主题原有原文到译文的 JSON 仍受支持，未找到资源时保留输入</td></tr>
+  <tr><td>浏览器脚本</td><td><code>createLocalizer(domain)</code></td><td>核心使用 <code>netpress</code> 域，插件使用自己的 ID；编辑器 SDK 与 NP/UI 共用 <code>@netpress/i18n</code>。核心缺译使用编译出的中文默认表</td></tr>
 </table></div>
-<pre data-title="给译者留说明"><code class="csharp">// translators: 这里的「发布」是按钮上的动词
-var label = T["发布"];</code></pre>
-<p>紧挨着上一行的 <code>translators:</code> 注释会作为 <code>#.</code> 提取注释进 POT。</p>
+<pre data-title="核心服务与插件模块"><code class="csharp">using Microsoft.Extensions.Localization;
+using NetPress.Localization;
+
+// 核心文案：translator 由依赖注入提供。
+var message = translator["OAuth.ScopesMustBeArray"].Value;
+
+// 插件文案：factory 由依赖注入提供，pluginId 为插件清单中的 ID。
+var pluginTranslator = factory.Create(pluginId, string.Empty);
+
+// translators: 保存按钮
+var label = translator["Common.Save"].Value;</code></pre>
+<p>紧挨着上一行的 <code>translators:</code> 注释会作为 <code>#.</code> 提取注释进 POT。使用 <code>I18n</code> 与 <code>TranslateContext</code> 等扩展时导入 <code>NetPress.Localization</code>；插件通过 SDK 获取这些声明。</p>
+<pre data-title="浏览器按模块读取"><code class="typescript">import { createLocalizer } from "@netpress/i18n";
+
+const core = createLocalizer("netpress");
+const saveLabel = core.__("Common.Save");
+const plugin = createLocalizer(pluginId);</code></pre>
+<p>页面通过 <code>&lt;script type="application/json" id="np-i18n"&gt;</code> 提供 <code>{ locale, domains }</code>，每个模块包含 <code>messages</code> 与可选的 <code>plurals</code>。只下发有 <code>.ts</code> / <code>.tsx</code> 出处的资源；增强导航更换页面数据后重新读取。每个 localizer 的 <code>_x</code>、<code>_n</code>、<code>_nx</code> 与 <code>sprintf</code> 分别用于上下文、复数和参数格式化。</p>
+<p>C# 的 <code>TranslateContext(context, key)</code> 与 <code>TranslatePlural(key, pluralKey, count)</code> 是官方接口上的 SDK 扩展。上下文对应 PO 的 <code>msgctxt</code>，复数按 PO 的 <code>Plural-Forms</code> 选形；复数扩展返回模板，调用方再格式化数量。复数两个键都应是资源中已声明的稳定键。</p>
+<p>API 的 <code>Problems.BadRequest / NotFound / Conflict / InvalidPackageUrl / Rejected</code> 首参也是稳定键；<code>WithDetail</code> 的第二参为键。提取器按签名识别：<code>Problem</code> 提取标题与说明键，<code>Detail</code> 只提取会翻译的标题键，外部正文、错误码与格式参数均不作为资源。</p>
 
 <h2>三、提取与翻译</h2>
 <pre data-title="插件目录里"><code class="bash">netpress i18n extract --root . --domain acme.events --output languages/acme.events.pot
 msginit --input languages/acme.events.pot --locale en_US --output languages/acme.events-en-US.po   # 或任何 PO 编辑器</code></pre>
-<p>提取器扫 <code>.cs</code> / <code>.razor</code> / <code>.liquid</code> / <code>.ts</code> / <code>.tsx</code>（跳过 <code>bin</code>、<code>obj</code>、<code>node_modules</code>、<code>wwwroot</code>、迁移、测试与生成文件），同一原文合成一条、<code>#:</code> 记出处，含 <code>{0}</code> 的标 <code>csharp-format</code>，输出确定——重新提取没改动就一字不差。PO 的 <code>msgctxt</code> / <code>msgid_plural</code> / <code>Plural-Forms</code> 都认；标了 <code>fuzzy</code> 的译文不用。</p>
-<p>核心的 POT 与英文 PO 有测试把关：架构测试扫源码不许有不在翻译调用里的中文；<code>netpress.pot</code> 要与源码一致；<code>netpress-en-US.po</code> 里每条都要有译文。改了核心文案就重新提取并补译文。</p>
+<p>提取器扫 <code>.cs</code> / <code>.razor</code> / <code>.liquid</code> / <code>.ts</code> / <code>.tsx</code>（跳过 <code>bin</code>、<code>obj</code>、<code>node_modules</code>、<code>wwwroot</code>、迁移、测试与生成文件），同一上下文与稳定键合成一条、<code>#:</code> 记出处，输出确定——重新提取没改动就一字不差。PO 的 <code>msgctxt</code> / <code>msgid_plural</code> / <code>Plural-Forms</code> 都认；标了 <code>fuzzy</code> 的译文不用。</p>
+<p>核心 <code>msgid</code> 与 <code>msgid_plural</code> 都使用稳定键，须符合 <code>^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+$</code>，保留原 <code>msgctxt</code>；中文与英文 PO 均显式填写全部 <code>msgstr</code>。只改措辞时保留键，修改中文 PO 并同步英文 PO。新调用须重新提取 POT，补齐两语言资源后编译。</p>
+<pre data-title="在仓库根更新核心资源"><code class="bash">netpress i18n extract --root . --output src/NetPress.Localization/Languages/netpress.pot
+netpress i18n compile --root .</code></pre>
+<p><code>compile</code> 校验 POT / PO 稳定语义键格式、重复键、未知与缺失键、复数形式及中英文译文的占位符一致性（不从稳定键推断占位符）。有错误时返回非零退出码，不覆盖生成文件。架构测试还检查源码调用覆盖与未翻译中文。</p>
+<p>中文 PO 是默认资源的唯一维护源。编译输出 <code>src/NetPress.Sdk/Localization/SourceMessages.g.cs</code>、<code>src/NetPress.UI/NpTextDefaults.g.cs</code> 和 <code>client/i18n/src/source.ts</code>；前端仅包含中文 PO 中有 <code>.ts</code> / <code>.tsx</code> 出处的条目，独立 UI 仅包含引用 <code>src/NetPress.UI/NpText.cs</code> 的条目。输出按键排序、使用 LF、不含日期，重复生成逐字一致，无需构建客户端静态资产。</p>
+<p><code>--pot</code>、<code>--chinese</code>、<code>--english</code> 可覆盖输入路径，<code>--sdk-output</code>、<code>--ui-output</code>、<code>--client-output</code> 可覆盖输出路径；相对路径均基于 <code>--root</code>，缺省输入位于 <code>src/NetPress.Localization/Languages</code>。生成文件不要手工维护。</p>
 
 <h2>四、哪个语言生效</h2>
 <ul>
@@ -55,9 +79,9 @@ msginit --input languages/acme.events.pot --locale en_US --output languages/acme
 
 <h2>五、常见问题</h2>
 <ul>
-  <li><strong>提取不到我的字符串</strong>：原文是 <code>$""</code> 内插、<code>@""</code> 逐字、常量或拼接——改成普通字面量 + <code>{0}</code> 占位；翻译器变量要叫 <code>T</code>、<code>translator</code> 或 <code>_translator</code>。</li>
+  <li><strong>提取不到我的字符串</strong>：键是 <code>$""</code> 内插、<code>@""</code> 逐字、常量或拼接——改成普通字面量 + <code>{0}</code> 占位；翻译器变量要叫 <code>T</code>、<code>translator</code> 或 <code>_translator</code>。</li>
   <li><strong>日志要不要翻</strong>：不翻。日志、异常给开发者看，保持源语言；只给开发者看的字符串那一行加 <code>// i18n: ignore</code>，架构测试就不管它。</li>
-  <li><strong>同一个词两种译法</strong>：用 <code>TranslateContext("上下文", "原文")</code>，PO 里是 <code>msgctxt</code>。</li>
+  <li><strong>同一个词两种译法</strong>：在 <code>IStringLocalizer</code> 上调用 <code>TranslateContext(context, key)</code>，PO 里保留对应 <code>msgctxt</code>。</li>
   <li><strong>想在后台用英文、前台用中文</strong>：挂 <code>LocalizationHooks.Locale</code>，按路径是否以 <code>/admin</code> 开头返回不同语言。</li>
 </ul>
 

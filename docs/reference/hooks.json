@@ -131,6 +131,21 @@
       ]
     },
     {
+      "name": "blocks.hooked",
+      "kind": "filter",
+      "keyed": false,
+      "value": "IReadOnlyList<string>",
+      "args": "BlockHookedArgs",
+      "owner": "BlockHooks",
+      "namespace": "NetPress.Blocks",
+      "field": "Hooked",
+      "assembly": "NetPress.Sdk",
+      "summary": "钩子区块：某个锚点的某个位置上要自动插的区块名（来自各定义的 `BlockDefinition.BlockHooks`，已去掉锚点忽略表里的）； 插件可以按上下文增删（只在某类内容里插、某些页面不插）。同步、热路径。相当于 WordPress 的 `hooked_block_types`。",
+      "wordPress": [
+        "hooked_block_types"
+      ]
+    },
+    {
       "name": "blocks.rendered",
       "kind": "filter",
       "keyed": true,
@@ -170,7 +185,7 @@
       "namespace": "NetPress.Blocks",
       "field": "Unknown",
       "assembly": "NetPress.Sdk",
-      "summary": "没有定义的区块类型：缺省前台什么都不输出；插件可以给占位或按旧格式渲染。",
+      "summary": "没有定义的区块类型：缺省使用已保存子区块的正常渲染结果；插件可替换、清空或按旧格式渲染，未知属性不直接作为 HTML 执行。",
       "wordPress": []
     },
     {
@@ -257,6 +272,19 @@
       "wordPress": [
         "transition_comment_status"
       ]
+    },
+    {
+      "name": "content-editor.panels",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<ContentEditorPanel>",
+      "args": "ContentTypeDefinition",
+      "owner": "ContentEditorHooks",
+      "namespace": "NetPress.Rendering",
+      "field": "Panels",
+      "assembly": "NetPress.Sdk",
+      "summary": "给当前内容类型的区块编辑器添加文档面板。字段仍由内容类型和常规保存管线管理。",
+      "wordPress": []
     },
     {
       "name": "content.body",
@@ -413,6 +441,32 @@
       "wordPress": [
         "the_title"
       ]
+    },
+    {
+      "name": "feed.discovery",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "RouteValues",
+      "owner": "FeedHooks",
+      "namespace": "NetPress.Sites",
+      "field": "Discovery",
+      "assembly": "NetPress.Sdk",
+      "summary": "当前页面是否公布其列表订阅链接。全站和评论订阅不受此开关影响。",
+      "wordPress": []
+    },
+    {
+      "name": "feed.entry",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "FeedEntryText",
+      "args": "FeedEntryArgs",
+      "owner": "FeedHooks",
+      "namespace": "NetPress.Sites",
+      "field": "Entry",
+      "assembly": "NetPress.Sdk",
+      "summary": "变换 RSS、Atom 条目的摘要和全文。受密码保护的内容不调用此钩子。",
+      "wordPress": []
     },
     {
       "name": "localization.locale",
@@ -615,6 +669,19 @@
       ]
     },
     {
+      "name": "render.metadata",
+      "kind": "takeover",
+      "keyed": false,
+      "args": "PageMetadataArgs",
+      "result": "PageMetadata",
+      "owner": "RenderHooks",
+      "namespace": "NetPress.Rendering",
+      "field": "Metadata",
+      "assembly": "NetPress.Sdk",
+      "summary": "生成整个页面 SEO 元数据。可在默认 SEO 生成器之前接管，避免输出重复标签。",
+      "wordPress": []
+    },
+    {
       "name": "render.region",
       "kind": "filter",
       "keyed": true,
@@ -645,6 +712,19 @@
       ]
     },
     {
+      "name": "request.attachment-pages",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "ContentRef",
+      "owner": "RequestHooks",
+      "namespace": "NetPress.Routing",
+      "field": "AttachmentPages",
+      "assembly": "NetPress.Sdk",
+      "summary": "决定已通过访问检查的媒体是显示附件页，还是重定向到原文件。",
+      "wordPress": []
+    },
+    {
       "name": "request.authenticated",
       "kind": "action",
       "keyed": false,
@@ -665,7 +745,7 @@
       "namespace": "NetPress.Routing",
       "field": "Completed",
       "assembly": "NetPress.Sdk",
-      "summary": "响应写完之后。相当于 `shutdown`。",
+      "summary": "公开请求的响应写完之后；内部重新分派只收尾一次。提前接管时 `Request.IsResolved` 为假。相当于 `shutdown`。",
       "wordPress": [
         "shutdown"
       ]
@@ -714,6 +794,19 @@
       "wordPress": [
         "parse_request"
       ]
+    },
+    {
+      "name": "request.starting",
+      "kind": "takeover",
+      "keyed": false,
+      "args": "HttpContext",
+      "result": "IResult",
+      "owner": "RequestHooks",
+      "namespace": "NetPress.Routing",
+      "field": "Starting",
+      "assembly": "NetPress.Sdk",
+      "summary": "公开前台请求开始、匹配路由之前；返回结果可省去主查询。认证已完成，管理、API、静态文件和预览不经过此入口。",
+      "wordPress": []
     },
     {
       "name": "settings.changed",
@@ -796,6 +889,19 @@
       ]
     },
     {
+      "name": "sitemap.include-taxonomies",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "bool",
+      "args": "SiteInfo",
+      "owner": "SitemapHooks",
+      "namespace": "NetPress.Sites",
+      "field": "IncludeTaxonomies",
+      "assembly": "NetPress.Sdk",
+      "summary": "是否生成分类法站点地图，默认开启。索引和子地图在站点允许搜索引擎访问时共用此判定。",
+      "wordPress": []
+    },
+    {
       "name": "template.candidates",
       "kind": "filter",
       "keyed": false,
@@ -824,6 +930,19 @@
       "wordPress": [
         "template_include"
       ]
+    },
+    {
+      "name": "term.admin-fields",
+      "kind": "asyncFilter",
+      "keyed": false,
+      "value": "IReadOnlyList<FieldDefinition>",
+      "args": "TaxonomyDefinition",
+      "owner": "TermHooks",
+      "namespace": "NetPress.Contents.Taxonomies",
+      "field": "AdminFields",
+      "assembly": "NetPress.Sdk",
+      "summary": "筛选当前用户可在后台术语表单查看和提交的已声明字段。",
+      "wordPress": []
     },
     {
       "name": "term.deleted",

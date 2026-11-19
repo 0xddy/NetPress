@@ -14,7 +14,7 @@ public sealed class LayeredFileProvider : IFileProvider
 {
     private readonly IReadOnlyList<IFileProvider> _layers;
     private readonly bool _cacheLookups;
-    private readonly ConcurrentDictionary<string, IFileInfo> _lookups = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<string, IFileInfo> _lookups = new(StringComparer.Ordinal);
 
     /// <summary>创建提供者。</summary>
     /// <param name="cacheLookups">是否缓存查找结果与内容快照。</param>
@@ -38,7 +38,7 @@ public sealed class LayeredFileProvider : IFileProvider
             return Lookup(path);
         }
 
-        return _lookups.GetOrAdd(path, static (p, self) =>
+        return Volatile.Read(ref _lookups).GetOrAdd(path, static (p, self) =>
         {
             var found = self.Lookup(p);
             return found.Exists ? new SnapshotFileInfo(found) : found;
@@ -64,8 +64,8 @@ public sealed class LayeredFileProvider : IFileProvider
     /// <inheritdoc />
     public IChangeToken Watch(string filter) => new CompositeChangeToken([.. _layers.Select(l => l.Watch(filter))]);
 
-    /// <summary>层版本变化（主题文件改动、用户在后台覆盖模板）时清空查找缓存。</summary>
-    public void Invalidate() => _lookups.Clear();
+    /// <summary>层版本变化时替换查找快照，在途旧加载不能重新污染新缓存。</summary>
+    public void Invalidate() => Volatile.Write(ref _lookups, new(StringComparer.Ordinal));
 
     /// <summary>某个路径在哪一层命中（诊断用）；没有为 -1。</summary>
     /// <param name="subpath">路径。</param>

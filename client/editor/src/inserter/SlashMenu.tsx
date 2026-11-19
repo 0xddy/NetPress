@@ -1,14 +1,17 @@
 /**
- * 斜杠菜单的画法（E2）：列表框浮在当前行下方，最多 8 项，当前项带 ↵；页脚是键位提示；超过 8 项提示继续输入。
- * 状态与按键在 slash.ts 的插件里。
+ * 斜杠菜单的画法（照 WordPress 的 components-autocomplete + block-editor-autocompleters__block）：
+ * 当前行下面一个最小 200 宽的小浮层，内边距 8；每项 36 高、图标 + 名称，当前项主题色底白字、圆角 2。
+ * 状态与按键（↑↓ 选、回车插入、Esc 关掉）在 slash.ts 的插件里。
  */
-import { useEditorState, type EditorStore } from "../ui/store";
-import { Icon } from "../ui/icon";
+import { sprintf, __, WpIcon } from "@netpress/editor-sdk";
 import { clampLeft, px, rangeRect } from "../ui/position";
-import { insertFromSlash, slashItems, slashKey, SLASH_LIMIT, type SlashOptions } from "./slash";
+import { useEditorState, type EditorStore } from "../ui/store";
+import { blockIcon } from "./catalog";
+import { insertFromSlash, slashItems, slashKey, type SlashOptions } from "./slash";
 import "./inserter.css";
 
-const WIDTH = 300;
+/** 浮层最小宽度（WP 的 components-autocomplete__popover）。 */
+const WIDTH = 200;
 
 export interface SlashMenuProps {
   readonly store: EditorStore;
@@ -23,32 +26,32 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
   const slash = slashKey.getState(state);
   if (!slash?.active) return null;
   const { view } = store.canvas;
-  const { items, total } = slashItems(options, state);
+  const { items } = slashItems(options, state);
   const rect = container
     ? rangeRect(view, slash.from, slash.to, container)
     : { top: 0, left: 0, width: 0, height: 0 };
-  const top = rect.top + rect.height + 6;
-  const left = clampLeft(rect.left - 4, WIDTH, container ? container.clientWidth : WIDTH + 8);
+  const top = rect.top + rect.height + 8;
+  const left = clampLeft(rect.left - 8, WIDTH, container ? container.clientWidth : WIDTH + 8);
   const pick = (index: number) => {
     const item = items[index];
     if (item && insertFromSlash(view, options, item)) {
-      announce(`已插入${item.title}`);
+      announce(sprintf(__("InserterLibrary.Inserted"), item.title));
       view.focus();
     }
   };
   return (
     <div
-      class="np-dropdown npe-slash"
+      class="npe-slash"
       role="listbox"
-      aria-label="插入区块"
-      style={{ top: px(top), left: px(left), width: px(WIDTH) }}
+      aria-label={__("SlashMenu.InsertBlock")}
+      style={{ top: px(top), left: px(left) }}
     >
       {items.length === 0 ? (
-        <div class="np-dropdown__hint npe-slash__none">没有叫「{slash.query}」的区块</div>
+        <div class="npe-slash__none">{sprintf(__("QuickInserter.NoBlockNamed"), slash.query)}</div>
       ) : (
         items.map((item, index) => (
           <div
-            class={`np-dropdown__item ${index === slash.index ? "is-current" : ""}`}
+            class={`npe-slash__item ${index === slash.index ? "is-current" : ""}`}
             role="option"
             aria-selected={index === slash.index}
             key={item.key}
@@ -56,24 +59,13 @@ export function SlashMenu({ store, container, options, announce }: SlashMenuProp
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(index)}
           >
-            <Icon name={item.icon} size={18} />
-            <span class="npe-menu__text">{item.title}</span>
-            {item.plugin && <span class="np-badge np-badge--outline">插件</span>}
-            {index === slash.index && <kbd class="np-kbd">↵</kbd>}
+            <span class="npe-slash__icon" aria-hidden="true">
+              <WpIcon name={blockIcon(item.icon)} />
+            </span>
+            <span class="npe-slash__text">{item.title}</span>
           </div>
         ))
       )}
-      <div class="npe-slash__foot">
-        {total > SLASH_LIMIT ? (
-          <span>还有 {total - SLASH_LIMIT} 个，继续输入筛选</span>
-        ) : (
-          <>
-            <span>↑↓ 选择</span>
-            <span>↵ 插入</span>
-            <span>Esc 关闭</span>
-          </>
-        )}
-      </div>
     </div>
   );
 }

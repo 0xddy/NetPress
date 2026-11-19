@@ -1,9 +1,16 @@
 @* 布尔字段的编辑器：一个复选框，标签就是字段名（form-table 里左边是字段名、复选框文字用说明，同 WordPress 的「成员资格 □ 任何人都可以注册」）；没勾时表单里没有这一项（读表单按假处理）。 *@
-<FieldRow Label="@T[Field.Field.Label]" Context="stacked">
-  <NpCheckbox Name="@Field.Name" Id="@Field.Id" Text="@(stacked || string.IsNullOrEmpty(Field.Field.Description) ? T[Field.Field.Label] : T[Field.Field.Description])" Help="@(stacked ? Field.Field.Description : null)" Error="@Field.Error" Disabled="@Field.Disabled" Value="@Field.IsTrue" SubmitValue="true" />
+<FieldRow For="@(Description is null ? Field.Id : null)" Label="@Metadata[Field.Field.Label].Value" Class="@(Description is null ? "np-settings__row--check" : null)" Context="stacked">
+  <NpCheckbox Name="@Field.Name" Id="@Field.Id" Text="@(stacked ? Metadata[Field.Field.Label].Value : Description)" Help="@(stacked ? Description : null)" Error="@Field.Error" Disabled="@Field.Disabled" Value="@Field.IsTrue" SubmitValue="true" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+    private string? Description => Field.Field.Description is { Length: > 0 } help ? Metadata[help].Value : null;
+
     /// <summary>字段上下文。</summary>
     [Parameter, EditorRequired]
     public AdminFieldContext Field { get; set; } = null!;

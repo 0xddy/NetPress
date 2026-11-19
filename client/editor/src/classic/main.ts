@@ -5,35 +5,42 @@
 // 表单级的自动保存与离开确认照常工作。
 
 import { baseKeymap } from "prosemirror-commands";
-import { history, redo, undo } from "prosemirror-history";
+import { history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PmNode } from "prosemirror-model";
 import { EditorState, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { splitListItem } from "prosemirror-schema-list";
-import { mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
+import { __, mediaPicker, type MediaChoice } from "@netpress/editor-sdk";
 import { DASHICON_PATHS, FILLED_ICON_PATHS } from "../../../editor-sdk/src/ui/icons.g";
 import {
   clearFormatting,
+  applyClassicLink,
   currentAlign,
   currentFormat,
   currentLink,
-  FORMATS,
   indent,
+  indentList,
   inQuote,
   insertBlock,
   listType,
   mark,
   markActive,
   outdent,
+  outdentList,
   setAlign,
   setFormat,
-  setLink,
+  setTextColor,
   toggleList,
   toggleQuote,
 } from "./commands";
-import { countWords, parseHtml, serializeHtml } from "./html";
+import { countWords, parseHtml, parsePreservedHtml, serializeHtml } from "./html";
+import { classicPreview } from "./preview";
 import { schema } from "./schema";
+import { FormatMenu, formatShortcutModifiers } from "./format-menu";
+import { ClassicLinkToolbar } from "./link-toolbar";
+import { ColorControl } from "./color-control";
+import { showCharacterDialog, showShortcutsDialog } from "./tools-dialog";
 import "./classic.css";
 
 /** 挂载点 ctx（服务端写在 script[data-np-ctx] 里）。 */
@@ -60,20 +67,32 @@ export default function mount(_el: HTMLElement, ctx: ClassicContext): () => void
   return () => editor.destroy();
 }
 
-class ClassicEditor {
+export class ClassicEditor {
   private readonly wrap: HTMLElement;
   private readonly container: HTMLElement;
   private readonly textarea: HTMLTextAreaElement;
   private readonly toolbar: HTMLElement;
+  private readonly formatMenu = new FormatMenu((value) => this.run(setFormat(value)));
+  private readonly colorControl = new ColorControl((color) => this.run(setTextColor(color)));
   private readonly quicktags: HTMLElement;
   private readonly surface: HTMLElement;
   private readonly counter: HTMLElement | null;
+  private linkToolbar: ClassicLinkToolbar | null = null;
   private view: EditorView | null = null;
   private mode: Mode = "html";
   private pastePlain = false;
   private readonly cleanup: Array<() => void> = [];
 
-  constructor(wrap: HTMLElement, container: HTMLElement, textarea: HTMLTextAreaElement) {
+  private initialDoc: PmNode | null = null;
+  private readonly initialHtml: string;
+
+  constructor(
+    wrap: HTMLElement,
+    container: HTMLElement,
+    textarea: HTMLTextAreaElement,
+    private readonly preserve = false,
+  ) {
+    this.initialHtml = textarea.value;
     this.wrap = wrap;
     this.container = container;
     this.textarea = textarea;
@@ -93,7 +112,7 @@ class ClassicEditor {
       this.on(form, "formdata", () => this.sync(), true);
     }
 
-    this.switchTo(readSetting(MODE_KEY) === "html" ? "html" : "tmce");
+    this.switchTo(!preserve && readSetting(MODE_KEY) === "html" ? "html" : "tmce");
     this.setKitchenSink(readSetting(SINK_KEY) === "1");
     this.updateCount();
   }
@@ -104,8 +123,11 @@ class ClassicEditor {
       this.sync();
     }
 
+    this.linkToolbar?.destroy();
     this.view?.destroy();
     this.view = null;
+    this.formatMenu.destroy();
+    this.colorControl.destroy();
     for (const undo of this.cleanup) {
       undo();
     }
@@ -125,10 +147,21 @@ class ClassicEditor {
     }
 
     if (mode === "tmce") {
-      this.view = this.createView(parseHtml(this.textarea.value));
+      const doc = this.preserve
+        ? parsePreservedHtml(this.textarea.value)
+        : parseHtml(this.textarea.value);
+      this.initialDoc ??= doc;
+      this.view = this.createView(doc);
+      this.linkToolbar = new ClassicLinkToolbar(
+        this.view,
+        this.container,
+        this.toolbar.querySelector<HTMLButtonElement>("[data-cmd=link]")!,
+      );
       this.textarea.hidden = true;
     } else {
       this.sync();
+      this.linkToolbar?.destroy();
+      this.linkToolbar = null;
       this.view?.destroy();
       this.view = null;
       this.textarea.hidden = false;
@@ -157,13 +190,19 @@ class ClassicEditor {
           "Mod-z": undo,
           "Mod-y": redo,
           "Shift-Mod-z": redo,
+          "Mod-k": () => {
+            this.linkToolbar?.edit();
+            return true;
+          },
           "Mod-b": mark("strong"),
           "Mod-i": mark("em"),
           Enter: splitListItem(listItem),
-          Tab: indent,
-          "Shift-Tab": outdent,
+          Tab: indentList,
+          "Shift-Tab": outdentList,
           "Shift-Enter": (state, dispatch) => {
-            dispatch?.(state.tr.replaceSelectionWith(schema.nodes["hard_break"]!.create()).scrollIntoView());
+            dispatch?.(
+              state.tr.replaceSelectionWith(schema.nodes["hard_break"]!.create()).scrollIntoView(),
+            );
             return true;
           },
         }),
@@ -172,8 +211,51 @@ class ClassicEditor {
     });
     return new EditorView(this.surface, {
       state,
-      attributes: { class: "npc-content", role: "textbox", "aria-multiline": "true", "aria-label": "正文" },
-      transformPastedHTML: (html) => (this.pastePlain ? escapeText(stripTags(html)) : html),
+      ...(this.preserve
+        ? {
+            nodeViews: {
+              raw: (node: PmNode) => ({ dom: classicPreview(String(node.attrs["html"])) }),
+              image: (node: PmNode) => {
+                const image = document.createElement("img");
+                const src = String(node.attrs["src"] ?? "");
+                if (/^(https?:\/\/|\/|\.\.?\/)/i.test(src)) image.src = src;
+                image.alt = String(node.attrs["alt"] ?? "");
+                return { dom: image };
+              },
+            },
+            handleDOMEvents: {
+              click: (_view: EditorView, event: Event) => {
+                if (event.target instanceof Element && event.target.closest("a"))
+                  event.preventDefault();
+                return false;
+              },
+            },
+          }
+        : {}),
+      attributes: {
+        class: "npc-content",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": __("Create.Content"),
+      },
+      transformPastedHTML: (html) =>
+        this.pastePlain || this.preserve ? escapeText(stripTags(html)) : html,
+      handleKeyDown: (view, event) => {
+        // 使用物理数字键，兼容 Shift+数字在不同键盘布局上产生的符号。
+        const digit = /^Digit([1-7])$/.exec(event.code)?.[1];
+        const mac = formatShortcutModifiers === "Ctrl+Alt";
+        if (
+          !digit ||
+          !event.altKey ||
+          event.metaKey ||
+          event.ctrlKey !== mac ||
+          event.shiftKey === mac ||
+          event.isComposing
+        ) {
+          return false;
+        }
+        return setFormat(digit === "7" ? "p" : `h${digit}`)(view.state, view.dispatch);
+      },
       dispatchTransaction: (tr) => {
         const view = this.view;
         if (view === null) {
@@ -187,6 +269,7 @@ class ClassicEditor {
         }
 
         this.updateToolbar();
+        if (tr.selectionSet || tr.docChanged) this.linkToolbar?.selectionChanged();
       },
     });
   }
@@ -194,10 +277,19 @@ class ClassicEditor {
   /** 可视化里的内容写回 textarea。 */
   private sync(): void {
     if (this.view !== null) {
-      this.textarea.value = serializeHtml(this.view.state.doc);
+      this.textarea.value =
+        this.preserve && this.initialDoc?.eq(this.view.state.doc)
+          ? this.initialHtml
+          : serializeHtml(this.view.state.doc, this.preserve);
     }
 
     this.scheduleCount();
+  }
+
+  /** 同步当前草稿；模态保存前读取，不写宿主文档。 */
+  getHtml(): string {
+    this.sync();
+    return this.textarea.value;
   }
 
   private countTimer: number | undefined;
@@ -220,44 +312,43 @@ class ClassicEditor {
   private buildToolbar(): HTMLElement {
     const bar = el("div", "npc-toolbar");
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "格式");
+    bar.setAttribute("aria-label", __("Main.Format"));
     const row1 = el("div", "npc-toolbar__row");
-    const select = document.createElement("select");
-    select.className = "npc-format";
-    select.setAttribute("aria-label", "段落格式");
-    for (const format of FORMATS) {
-      select.append(new Option(format.label, format.value));
-    }
-
-    this.on(select, "change", () => {
-      this.run(setFormat(select.value));
-    });
     row1.append(
-      wrapIn("npc-listbox", select),
-      button("bold", "粗体（Ctrl+B）", icon("editor-bold")),
-      button("italic", "斜体（Ctrl+I）", icon("editor-italic")),
-      button("ul", "项目符号列表", icon("editor-ul")),
-      button("ol", "编号列表", icon("editor-ol")),
-      button("quote", "块引用", icon("editor-quote")),
-      button("alignleft", "左对齐", icon("editor-alignleft")),
-      button("aligncenter", "居中", icon("editor-aligncenter")),
-      button("alignright", "右对齐", icon("editor-alignright")),
-      button("link", "插入 / 编辑链接", icon("editor-link")),
-      button("more", "插入「阅读更多」标签", icon("editor-more")),
-      button("sink", "工具栏开关", icon("editor-kitchensink")),
-      button("dfw", "无干扰写作模式", icon("editor-expand"), "npc-btn--dfw"),
+      this.formatMenu.element,
+      button("bold", __("Main.BoldCtrlB"), icon("editor-bold")),
+      button("italic", __("Main.ItalicCtrlI"), icon("editor-italic")),
+      button("ul", __("Main.BulletedList"), icon("editor-ul")),
+      button("ol", __("Main.NumberedList"), icon("editor-ol")),
+      button("quote", __("Main.Blockquote"), icon("editor-quote")),
+      button("alignleft", __("Main.AlignLeft"), icon("editor-alignleft")),
+      button("aligncenter", __("Main.AlignCenter"), icon("editor-aligncenter")),
+      button("alignright", __("Main.AlignRight"), icon("editor-alignright")),
+      button("link", __("Linktoolbar.InsertEditLink"), icon("editor-link")),
+      ...(this.preserve
+        ? [button("unlink", __("Linktoolbar.RemoveLink"), icon("editor-unlink"))]
+        : []),
+      button("more", __("Main.InsertReadMoreTag"), icon("editor-more")),
+      ...(this.preserve && mediaPicker()
+        ? [button("media", __("Main.AddMedia"), icon("media"))]
+        : []),
+      button("sink", __("Main.ToolbarToggle"), icon("editor-kitchensink")),
+      button("dfw", __("Main.DistractionFreeWritingMode"), icon("editor-expand"), "npc-btn--dfw"),
     );
     const row2 = el("div", "npc-toolbar__row npc-toolbar__row--2");
     row2.hidden = true;
     row2.append(
-      button("strike", "删除线", icon("editor-strikethrough")),
-      button("hr", "水平线", icon("editor-hr")),
-      button("pastetext", "粘贴为文本", icon("editor-paste-text")),
-      button("clear", "清除格式", icon("editor-removeformatting")),
-      button("outdent", "减少缩进", icon("editor-outdent")),
-      button("indent", "增加缩进", icon("editor-indent")),
-      button("undo", "撤销（Ctrl+Z）", icon("editor-undo")),
-      button("redo", "重做（Ctrl+Y）", icon("editor-redo")),
+      button("strike", __("Main.Strikethrough"), icon("editor-strikethrough")),
+      button("hr", __("Main.HorizontalLine"), icon("editor-hr")),
+      this.colorControl.element,
+      button("pastetext", __("Main.PasteAsText"), icon("editor-paste-text")),
+      button("clear", __("Main.ClearFormatting"), icon("editor-removeformatting")),
+      button("charmap", __("Main.SpecialCharacter"), icon("editor-customchar")),
+      button("outdent", __("Main.DecreaseIndent"), icon("editor-outdent")),
+      button("indent", __("Main.IncreaseIndent"), icon("editor-indent")),
+      button("undo", __("Main.UndoCtrlZ"), icon("editor-undo")),
+      button("redo", __("Main.RedoCtrlY"), icon("editor-redo")),
+      button("shortcuts", __("CommandPalette.KeyboardShortcuts"), icon("editor-help")),
     );
     bar.append(row1, row2);
     return bar;
@@ -270,10 +361,7 @@ class ClassicEditor {
     }
 
     const state = view.state;
-    const select = this.toolbar.querySelector<HTMLSelectElement>(".npc-format");
-    if (select !== null) {
-      select.value = currentFormat(state);
-    }
+    this.formatMenu.update(currentFormat(state));
 
     const align = currentAlign(state);
     const list = listType(state);
@@ -294,6 +382,10 @@ class ClassicEditor {
     };
     for (const btn of this.toolbar.querySelectorAll<HTMLButtonElement>("[data-cmd]")) {
       const key = btn.dataset["cmd"] ?? "";
+      if (key === "undo" || key === "redo") {
+        btn.disabled = (key === "undo" ? undoDepth(state) : redoDepth(state)) === 0;
+      }
+      if (key === "unlink") btn.disabled = currentLink(state) === null;
       if (key in pressed) {
         btn.setAttribute("aria-pressed", pressed[key] ? "true" : "false");
       }
@@ -310,25 +402,57 @@ class ClassicEditor {
     view.focus();
   }
 
-  private onCommand(name: string): void {
+  private onCommand(name: string, trigger: HTMLElement): void {
     switch (name) {
-      case "bold": return this.run(mark("strong"));
-      case "italic": return this.run(mark("em"));
-      case "strike": return this.run(mark("del"));
-      case "ul": return this.run(toggleList("bullet_list"));
-      case "ol": return this.run(toggleList("ordered_list"));
-      case "quote": return this.run(toggleQuote);
-      case "alignleft": return this.run(setAlign("left"));
-      case "aligncenter": return this.run(setAlign("center"));
-      case "alignright": return this.run(setAlign("right"));
-      case "more": return this.run(insertBlock("more"));
-      case "hr": return this.run(insertBlock("horizontal_rule"));
-      case "clear": return this.run(clearFormatting);
-      case "outdent": return this.run(outdent);
-      case "indent": return this.run(indent);
-      case "undo": return this.run(undo);
-      case "redo": return this.run(redo);
-      case "link": return this.editLink();
+      case "bold":
+        return this.run(mark("strong"));
+      case "italic":
+        return this.run(mark("em"));
+      case "strike":
+        return this.run(mark("del"));
+      case "ul":
+        return this.run(toggleList("bullet_list"));
+      case "ol":
+        return this.run(toggleList("ordered_list"));
+      case "quote":
+        return this.run(toggleQuote);
+      case "alignleft":
+        return this.run(setAlign("left"));
+      case "aligncenter":
+        return this.run(setAlign("center"));
+      case "alignright":
+        return this.run(setAlign("right"));
+      case "more":
+        return this.run(insertBlock("more"));
+      case "hr":
+        return this.run(insertBlock("horizontal_rule"));
+      case "charmap":
+        return showCharacterDialog(trigger, (character) => {
+          const view = this.view;
+          if (view) {
+            view.dispatch(view.state.tr.insertText(character).scrollIntoView());
+            view.focus();
+          }
+        });
+      case "shortcuts":
+        return showShortcutsDialog(trigger);
+      case "clear":
+        return this.run(clearFormatting);
+      case "outdent":
+        return this.run(outdent);
+      case "indent":
+        return this.run(indent);
+      case "undo":
+        return this.run(undo);
+      case "redo":
+        return this.run(redo);
+      case "link":
+        return this.linkToolbar?.edit();
+      case "unlink":
+        return this.run(applyClassicLink("", false));
+      case "media":
+        void this.addMedia();
+        return;
       case "pastetext":
         this.pastePlain = !this.pastePlain;
         return this.updateToolbar();
@@ -338,7 +462,10 @@ class ClassicEditor {
       }
       case "dfw":
         this.wrap.classList.toggle("is-dfw");
-        document.documentElement.classList.toggle("npc-dfw-open", this.wrap.classList.contains("is-dfw"));
+        document.documentElement.classList.toggle(
+          "npc-dfw-open",
+          this.wrap.classList.contains("is-dfw"),
+        );
         this.updateToolbar();
         return this.view?.focus();
     }
@@ -354,82 +481,25 @@ class ClassicEditor {
     this.updateToolbar();
   }
 
-  /** 插入 / 编辑链接：工具条下方弹一个小框（地址 + 在新标签页打开），回车应用、Esc 取消、清空地址等于去掉链接。 */
-  private editLink(): void {
-    const view = this.view;
-    if (view === null) {
-      return;
-    }
-
-    this.wrap.querySelector(".npc-linkbox")?.remove();
-    const box = el("div", "npc-linkbox");
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "插入 / 编辑链接");
-    const input = document.createElement("input");
-    input.type = "url";
-    input.className = "npc-linkbox__url";
-    input.placeholder = "粘贴网址或输入以搜索";
-    input.value = currentLink(view.state) ?? "";
-    const apply = el("button", "npc-linkbox__apply");
-    (apply as HTMLButtonElement).type = "button";
-    apply.innerHTML = svg("editor-link");
-    apply.setAttribute("aria-label", "应用");
-    const newTab = document.createElement("label");
-    newTab.className = "npc-linkbox__tab";
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    newTab.append(check, document.createTextNode("在新标签页中打开链接"));
-    const row = el("div", "npc-linkbox__row");
-    row.append(input, apply);
-    box.append(row, newTab);
-    const coords = view.coordsAtPos(view.state.selection.from);
-    const host = this.container.getBoundingClientRect();
-    box.style.left = `${Math.max(0, coords.left - host.left)}px`;
-    box.style.top = `${coords.bottom - host.top + 6}px`;
-    this.container.append(box);
-    input.focus();
-    input.select();
-
-    const done = (commit: boolean): void => {
-      if (commit) {
-        this.run(setLink(input.value, check.checked));
-      } else {
-        view.focus();
-      }
-
-      box.remove();
-    };
-    apply.addEventListener("click", () => done(true));
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        done(true);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        done(false);
-      }
-    });
-  }
-
   // ───────── 代码视图的快捷标签（WordPress quicktags） ─────────
 
   private buildQuicktags(): HTMLElement {
     const bar = el("div", "npc-quicktags");
     bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", "快捷标签");
+    bar.setAttribute("aria-label", __("Main.QuickTags"));
     const tags: Array<[string, string, string, string]> = [
-      ["b", "<strong>", "</strong>", "粗体"],
-      ["i", "<em>", "</em>", "斜体"],
-      ["link", "", "</a>", "插入链接"],
-      ["b-quote", "\n\n<blockquote>", "</blockquote>\n\n", "块引用"],
-      ["del", "<del>", "</del>", "删除的文本（删除线）"],
-      ["ins", "<ins>", "</ins>", "插入的文本"],
-      ["img", "", "", "插入图片"],
-      ["ul", "<ul>\n", "</ul>\n\n", "项目符号列表"],
-      ["ol", "<ol>\n", "</ol>\n\n", "编号列表"],
-      ["li", "\t<li>", "</li>\n", "列表项"],
-      ["code", "<code>", "</code>", "代码"],
-      ["more", "<!--more-->", "", "插入「阅读更多」标签"],
+      ["b", "<strong>", "</strong>", __("Main.Bold")],
+      ["i", "<em>", "</em>", __("Main.Italic")],
+      ["link", "", "</a>", __("Main.InsertLink")],
+      ["b-quote", "\n\n<blockquote>", "</blockquote>\n\n", __("Main.Blockquote")],
+      ["del", "<del>", "</del>", __("Main.DeletedTextStrikethrough")],
+      ["ins", "<ins>", "</ins>", __("Main.InsertedText")],
+      ["img", "", "", __("Main.InsertImage")],
+      ["ul", "<ul>\n", "</ul>\n\n", __("Main.BulletedList")],
+      ["ol", "<ol>\n", "</ol>\n\n", __("Main.NumberedList")],
+      ["li", "\t<li>", "</li>\n", __("Main.ListItem")],
+      ["code", "<code>", "</code>", __("Decorations.Code")],
+      ["more", "<!--more-->", "", __("Main.InsertReadMoreTag")],
     ];
     for (const [label, open, close, title] of tags) {
       const b = document.createElement("input");
@@ -445,14 +515,14 @@ class ClassicEditor {
     const closeAll = document.createElement("input");
     closeAll.type = "button";
     closeAll.className = "npc-qt";
-    closeAll.value = "关闭标签";
-    closeAll.title = "关闭所有打开的标签";
+    closeAll.value = __("Main.CloseTags");
+    closeAll.title = __("Main.CloseAllOpenTags");
     closeAll.dataset["qtCloseAll"] = "";
     bar.append(closeAll);
     const dfw = el("button", "npc-qt-dfw");
     (dfw as HTMLButtonElement).type = "button";
     dfw.dataset["cmd"] = "dfw";
-    dfw.title = "无干扰写作模式";
+    dfw.title = __("Main.DistractionFreeWritingMode");
     dfw.innerHTML = svg("editor-expand");
     bar.append(dfw);
     this.on(bar, "click", (event) => this.onQuicktag(event as MouseEvent));
@@ -473,7 +543,10 @@ class ClassicEditor {
     const end = area.selectionEnd;
     const selected = area.value.slice(start, end);
     if (b.dataset["qtCloseAll"] !== undefined) {
-      const closing = this.openTags.reverse().map((t) => t.dataset["qtClose"] ?? "").join("");
+      const closing = this.openTags
+        .reverse()
+        .map((t) => t.dataset["qtClose"] ?? "")
+        .join("");
       for (const t of this.openTags) {
         t.value = t.value.replace(/^\//, "");
       }
@@ -487,7 +560,7 @@ class ClassicEditor {
     const close = b.dataset["qtClose"] ?? "";
     if (b.value === "link" || b.value === "/link") {
       if (b.value === "link") {
-        const href = window.prompt("输入目标网址", "https://");
+        const href = window.prompt(__("Main.EnterTheDestinationURL"), "https://");
         if (href === null) {
           return;
         }
@@ -495,12 +568,12 @@ class ClassicEditor {
         open = `<a href="${href.replace(/"/g, "&quot;")}">`;
       }
     } else if (b.value === "img") {
-      const src = window.prompt("输入图片的网址", "https://");
+      const src = window.prompt(__("Main.EnterTheImageURL"), "https://");
       if (src === null) {
         return;
       }
 
-      const alt = window.prompt("输入图片的描述", "") ?? "";
+      const alt = window.prompt(__("Main.EnterADescriptionOfTheImage"), "") ?? "";
       const tag = `<img src="${src.replace(/"/g, "&quot;")}" alt="${alt.replace(/"/g, "&quot;")}" />`;
       this.insertText(tag, tag.length);
       return;
@@ -554,7 +627,7 @@ class ClassicEditor {
     const cmd = target.closest<HTMLElement>("[data-cmd]");
     if (cmd !== null && this.wrap.contains(cmd)) {
       event.preventDefault();
-      this.onCommand(cmd.dataset["cmd"] ?? "");
+      this.onCommand(cmd.dataset["cmd"] ?? "", cmd);
     }
   }
 
@@ -567,8 +640,8 @@ class ClassicEditor {
     const parent = Number(this.wrap.dataset["npContentId"] ?? "");
     const chosen = await pick({
       multiple: true,
-      title: "添加媒体",
-      button: "插入至文章",
+      title: __("Main.AddMedia"),
+      button: __("Main.InsertIntoPost"),
       ...(Number.isFinite(parent) && parent > 0 ? { attachedTo: parent } : {}),
     });
     if (chosen === null || chosen.length === 0) {
@@ -585,13 +658,18 @@ class ClassicEditor {
     }
 
     const view = this.view;
-    const doc = parseHtml(html);
+    const doc = this.preserve ? parsePreservedHtml(html) : parseHtml(html);
     const tr = view.state.tr.replaceSelection(doc.slice(0, doc.content.size));
     view.dispatch(tr.scrollIntoView());
     view.focus();
   }
 
-  private on(target: EventTarget, type: string, listener: (event: Event) => void, capture = false): void {
+  private on(
+    target: EventTarget,
+    type: string,
+    listener: (event: Event) => void,
+    capture = false,
+  ): void {
     target.addEventListener(type, listener, capture);
     this.cleanup.push(() => target.removeEventListener(type, listener, capture));
   }
@@ -605,22 +683,18 @@ function el(tag: string, className: string): HTMLElement {
   return node;
 }
 
-function wrapIn(className: string, child: HTMLElement): HTMLElement {
-  const box = el("span", className);
-  box.append(child);
-  return box;
-}
-
 function svg(name: string): string {
   const dashicon = DASHICON_PATHS[name];
-  const path = dashicon !== undefined ? `<path d="${dashicon}"></path>` : `<path fill-rule="evenodd" d="${FILLED_ICON_PATHS[name] ?? ""}"></path>`;
+  const path =
+    dashicon !== undefined
+      ? `<path d="${dashicon}"></path>`
+      : `<path fill-rule="evenodd" d="${FILLED_ICON_PATHS[name] ?? ""}"></path>`;
   return `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">${path}</svg>`;
 }
 
 function icon(name: string): string {
   return svg(name);
 }
-
 
 function button(cmd: string, label: string, content: string, extra = ""): HTMLButtonElement {
   const b = document.createElement("button");
@@ -655,7 +729,11 @@ export function sendToEditor(media: MediaChoice): string {
   const align = media.align ?? "none";
   const caption = media.caption ?? "";
   // 有说明时对齐挪到 figure 上
-  const classes = [...(caption ? [] : [`align${align}`]), `size-${size}`, `wp-image-${String(media.id)}`];
+  const classes = [
+    ...(caption ? [] : [`align${align}`]),
+    `size-${size}`,
+    `wp-image-${String(media.id)}`,
+  ];
   let html =
     `<img src="${attr(src)}" alt="${attr(media.alt ?? "")}"` +
     (width ? ` width="${String(width)}"` : "") +
@@ -696,8 +774,9 @@ function escapeText(value: string): string {
 }
 
 function stripTags(html: string): string {
-  const doc = new window.DOMParser().parseFromString(html, "text/html");
-  return (doc.body.textContent ?? "").split(String.fromCharCode(160)).join(" ");
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return (template.content.textContent ?? "").split(String.fromCharCode(160)).join(" ");
 }
 
 function readSetting(key: string): string | null {

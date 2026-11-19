@@ -121,7 +121,8 @@ internal static partial class SeoHead
             var contentAuthor = content.AuthorId is { } authorId ? await services.GetRequiredService<IUserDirectory>().GetAsync(authorId, cancellationToken) : null;
             // 文章类：进首页列表或有摘要的类型（文章、活动……）；页面这类结构性内容是 WebPage
             var isArticle = services.GetRequiredService<IContentTypeRegistry>().Find(content.Type) is { } definition && (definition.ShowOnFrontPage || definition.Has(ContentFeature.Excerpt));
-            var description = Plain(content.Excerpt);
+            var isLocked = content.IsProtected && (services.GetService<IContentPasswordGate>()?.IsLocked(content) ?? true);
+            var description = isLocked ? null : Plain(content.Excerpt);
             return new PageFacts(content.Title, description, url, isArticle ? "article" : "website", featured, content.PublishedAt, content.UpdatedAt,
                 JsonLd(writer =>
                 {

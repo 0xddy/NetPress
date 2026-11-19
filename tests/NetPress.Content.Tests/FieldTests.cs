@@ -196,6 +196,17 @@ public sealed class SanitizerTests
     private readonly RichTextSanitizer _sanitizer = new();
 
     [Fact]
+    public void 行内字号仅保留在富文本片段上()
+    {
+        const string html = "<span style=\"font-size:2.63rem;color:red\" onclick=\"x()\">30€</span>";
+        const string safe = "<span style=\"font-size: 2.63rem;\">30€</span>";
+        Assert.Equal(safe, _sanitizer.SanitizeInline(html));
+        Assert.Equal(safe, _sanitizer.SanitizeBlockInline(safe));
+        Assert.Equal("<span>30€</span>", _sanitizer.SanitizeBlockInline("<span style=\"font-size:var(--unknown)\">30€</span>"));
+        Assert.Equal("<p>30€</p>", _sanitizer.SanitizeBlock("<p style=\"font-size:2.63rem\">30€</p>"));
+    }
+
+    [Fact]
     public void 行内块级与区块树按白名单清洗()
     {
         // —— 步骤：行内白名单去掉脚本、事件与危险协议，保留文本与安全链接 ——
@@ -205,6 +216,15 @@ public sealed class SanitizerTests
         Assert.Equal("<b>粗</b><em>强调</em><a>坏</a> <a href=\"https://a.b/c?d=1&amp;e=2\" target=\"_blank\" rel=\"noopener noreferrer\">好</a>段 &amp; &lt;b&gt;", _sanitizer.SanitizeInline(inline));
         Assert.Equal("", _sanitizer.SanitizeInline(""));
         Assert.Equal("纯文本", _sanitizer.SanitizeInline("纯文本"));
+        const string generatedClass = "np-custom-css-fe972b41df22c8e7";
+        Assert.Equal("<span class=\"editorial\">粗体</span>", _sanitizer.SanitizeInline($"<span class=\"editorial {generatedClass}\">粗体</span>"));
+        Assert.Equal("<div>正文</div>", _sanitizer.SanitizeBlock($"<div class=\"{generatedClass}\">正文</div>"));
+        Assert.Equal("<a href=\"/page\" data-type=\"page\" data-id=\"42\">页面</a>",
+            _sanitizer.SanitizeBlockInline("<a href='/page' data-type='page' data-id='0042'>页面</a>"));
+        Assert.Equal("<a>坏链接</a><a href=\"/page\">坏编号</a><span>坏标记</span><mark class=\"wp-note\" data-id=\"42\">批注</mark>",
+            _sanitizer.SanitizeBlockInline("<a href='javascript:x()' data-type='page' data-id='42'>坏链接</a>"
+                + "<a href='/page' data-type='page' data-id='9007199254740992'>坏编号</a><span data-type='page' data-id='42'>坏标记</span>"
+                + "<mark class='wp-note' data-type='page' data-id='42'>批注</mark>"));
 
         // —— 步骤：块级白名单保留段落、图片、表格，去掉框架与表单 ——
         var block = "<h2>标题</h2><p class=\"lead\">段</p><img src=\"/a.webp\" alt=\"图\" onerror=\"x()\"><iframe src=\"https://evil\"></iframe>"
@@ -359,7 +379,14 @@ public sealed class FieldStoreTests
         var large = await Create("大", "2026-12-01T09:00:00Z", "大礼堂", 300, "10", "talk", "[]", false, 1);
         var query = new ContentQuery { Types = ["event"] };
 
-        async Task<List<long>> Ids(ContentQuery q) => [.. (await store.QueryAsync(q, Ct)).Items.Select(static c => c.Id)];
+        async Task<List<long>> Ids(ContentQuery q)
+        {
+            var full = await store.QueryAsync(q, Ct);
+            var outline = await Assert.IsAssignableFrom<IContentOutlineStore>(store).QueryOutlineAsync(q, Ct);
+            Assert.Equal(full.Total, outline.Total);
+            Assert.Equal(full.Items.Select(static c => c.Id), outline.Items.Select(static c => c.Id));
+            return [.. full.Items.Select(static c => c.Id)];
+        }
 
         Assert.Equal([large, medium], await Ids(query.WhereField("capacity", FieldOp.Greater, 100).OrderByFieldValue("capacity", descending: true)));
         Assert.Equal([small, medium], await Ids(query.WhereField("capacity", FieldOp.LessOrEqual, 150).OrderByFieldValue("capacity")));
@@ -378,6 +405,14 @@ public sealed class FieldStoreTests
         Assert.Equal([medium, large, small], await Ids(query.OrderByFieldValue("price", descending: true)));
         Assert.Equal([small, large, medium], await Ids(query.OrderByFieldValue("price")));
         Assert.Equal(2, (await store.QueryAsync(query.WhereField("kind", FieldOp.Equal, "talk").Paged(1, 1), Ct)).Total);
+
+        // 字段文本中的分隔符不能伪装成第二个过滤器，完整内容与轮廓缓存均需隔离。
+        var literalQuery = query.WhereField("venue", FieldOp.Equal, "一楼小会议室;kind:Equal:talk");
+        var compoundQuery = query.WhereField("venue", FieldOp.Equal, "一楼小会议室").WhereField("kind", FieldOp.Equal, "talk");
+        Assert.Empty(await Ids(literalQuery));
+        Assert.Equal([small], await Ids(compoundQuery));
+        Assert.Equal(await Ids(compoundQuery with { NoCache = true }), await Ids(compoundQuery));
+        Assert.Empty(await Ids(literalQuery));
 
         // 没指定类型、字段不可索引、字段不属于该类型：都拒绝
         var noType = await Assert.ThrowsAsync<ContentException>(() => store.QueryAsync(new ContentQuery().WhereField("capacity", FieldOp.Equal, 1), Ct));
@@ -428,5 +463,79 @@ public sealed class FieldStoreTests
         var trusted = (await store.SaveAsync(new ContentDraft("post") { Title = "b", Body = body, AllowUnfilteredHtml = true }, Ct)).Content!;
         Assert.Equal("好<b>粗</b>", trusted.Body.Blocks[0].GetString("text"));
         Assert.Equal("<div>x</div><script>z()</script>", trusted.Body.Blocks[1].GetString("html"));
+
+        // 任意文本元数据与声明字段、内部配置分开，值按顺序原样保存，不做 HTML 清洗。
+        const string literal = "<script>不执行()</script>😀\n第二行";
+        var custom = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["  来源  "] = ["", literal, "重复", "重复"],
+        };
+        var metadata = (await store.SaveAsync(new ContentDraft("post") { Title = "元数据快照", CustomFields = custom }, Ct)).Content!;
+        Assert.Equal(["", literal, "重复", "重复"], metadata.CustomFields["来源"]);
+        Assert.Empty(metadata.Fields);
+        Assert.Equal(metadata, await store.GetAsync(metadata.Id, Ct));
+        Assert.Empty(await db.ContentFieldIndex.Where(row => row.ContentId == metadata.Id).ToListAsync(Ct));
+        var originalRevision = Assert.Single(await store.RevisionsAsync(metadata.Id, cancellationToken: Ct));
+        Assert.Equal(metadata.CustomFields["来源"], originalRevision.CustomFields["来源"]);
+
+        var changed = (await store.SaveAsync(metadata.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["更新"] },
+        }, Ct)).Content!;
+        Assert.Equal(metadata.Version + 1, changed.Version);
+        Assert.Equal(metadata.Title, changed.Title);
+        Assert.Equal(2, (await store.RevisionsAsync(metadata.Id, cancellationToken: Ct)).Count);
+        var autosave = await store.AutosaveAsync(changed.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["来源"] = ["自动草稿", ""] },
+        }, Ct);
+        Assert.Equal(["自动草稿", ""], (await store.GetRevisionAsync(autosave.Id, Ct))!.CustomFields["来源"]);
+        Assert.Equal(["更新"], (await store.GetAsync(metadata.Id, Ct))!.CustomFields["来源"]);
+        var restoredCustom = (await store.RestoreAsync(metadata.Id, originalRevision.Id, changed.Version, Ct)).Content!;
+        Assert.Equal(metadata.CustomFields["来源"], restoredCustom.CustomFields["来源"]);
+        var clearedCustom = (await store.SaveAsync(restoredCustom.ToDraft() with { CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) }, Ct)).Content!;
+        Assert.Empty(clearedCustom.CustomFields);
+        Assert.Equal(restoredCustom.Version + 1, clearedCustom.Version);
+
+        // 键名、归一化冲突与总量预算的坏输入均不得改写已保存版本。
+        var badCustom = new List<IReadOnlyDictionary<string, IReadOnlyList<string>>>
+        {
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [" "] = ["x"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["_private"] = ["x"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["key"] = ["x"], [" key "] = ["y"] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["long"] = [new string('x', 65537)] },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["rows"] = Enumerable.Repeat("", 1025).ToArray() },
+            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["budget"] = Enumerable.Repeat(new string('x', 65536), 16).ToArray() },
+            Enumerable.Range(0, 257).ToDictionary(index => $"key{index}", static _ => (IReadOnlyList<string>)["x"], StringComparer.Ordinal),
+        };
+        foreach (var invalid in badCustom)
+        {
+            var failure = await store.SaveAsync(clearedCustom.ToDraft() with { CustomFields = invalid }, Ct);
+            Assert.True(failure.Vetoed);
+            Assert.Null(failure.Content);
+            Assert.NotEmpty(failure.Messages);
+            Assert.Equal(clearedCustom, await store.GetAsync(metadata.Id, Ct));
+        }
+        await Assert.ThrowsAsync<ContentException>(() => store.AutosaveAsync(clearedCustom.ToDraft() with { CustomFields = badCustom[1] }, Ct));
+        var atLimits = Enumerable.Range(0, 256).ToDictionary(index => $"key{index}", static _ => (IReadOnlyList<string>)["", "", "", ""], StringComparer.Ordinal);
+        atLimits["key0"] = [new string('x', 65536), "", "", ""];
+        var limitsResult = await store.SaveAsync(clearedCustom.ToDraft() with { CustomFields = atLimits }, Ct);
+        Assert.False(limitsResult.Vetoed, string.Join("；", limitsResult.Messages));
+        Assert.Equal(256, limitsResult.Content!.CustomFields.Count);
+        Assert.Equal(1024, limitsResult.Content.CustomFields.Values.Sum(static values => values.Count));
+        var budgetValues = Enumerable.Repeat(new string('x', 65536), 15).Append(new string('x', 65530)).ToArray();
+        var budgetResult = await store.SaveAsync(limitsResult.Content.ToDraft() with
+        {
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["budget"] = budgetValues },
+        }, Ct);
+        Assert.False(budgetResult.Vetoed, string.Join("；", budgetResult.Messages));
+        Assert.Equal(budgetValues, budgetResult.Content!.CustomFields["budget"]);
+        var declaredCollision = await store.SaveAsync(new ContentDraft("event")
+        {
+            Fields = FieldTypeTests.Fields(("starts_at", "\"2026-11-01T19:00:00Z\"")),
+            CustomFields = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { ["venue"] = ["不能冒充声明字段"] },
+        }, Ct);
+        Assert.True(declaredCollision.Vetoed);
+        Assert.Contains(declaredCollision.Messages, message => message.Contains("venue", StringComparison.Ordinal));
     }
 }

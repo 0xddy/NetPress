@@ -47,8 +47,8 @@
   <tr><td>P21</td><td>插件详情</td><td><code>/admin/plugins/{id}</code></td><td><code>site:plugins</code></td></tr>
   <tr><td>P22</td><td>站点设置</td><td><code>/admin/settings</code></td><td><code>site:settings</code></td></tr>
   <tr><td>P23</td><td>声明式设置页（模块 / 插件设置的通用模板）</td><td><code>/admin/settings/{key}</code></td><td><code>site:settings</code> <span class="tag change">缺</span> API</td></tr>
-  <tr><td>P24</td><td>任务队列</td><td><code>/admin/jobs</code></td><td><code>site:diagnostics</code></td></tr>
-  <tr><td>P25</td><td>诊断</td><td><code>/admin/diagnostics</code></td><td><code>site:diagnostics</code></td></tr>
+  <tr><td>P24</td><td>任务队列页面（已移除）</td><td>—</td><td>—</td></tr>
+  <tr><td>P25</td><td>站点健康</td><td><code>/admin/diagnostics</code></td><td><code>site:diagnostics</code></td></tr>
   <tr><td>P26</td><td>审计日志</td><td><code>/admin/audit</code></td><td><code>site:diagnostics</code> <span class="tag change">缺</span> API</td></tr>
   <tr><td>P27</td><td>安装向导</td><td><code>/setup</code></td><td>未安装时 <span class="tag change">缺</span> API（现在是命令行 <code>netpress install</code>）</td></tr>
   <tr><td>P28</td><td>反馈与状态样式板（toast、横幅、对话框、空态、骨架、错误页）</td><td>—</td><td>—</td></tr>
@@ -61,7 +61,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>区域</th><th>内容</th><th>数据 / 行为</th></tr>
   <tr><td>顶栏</td><td>站点名（回仪表盘）、「查看前台」、全局搜索 / 命令面板入口、「新建」菜单、通知、用户菜单</td><td>站点名 <code>GET /settings/site</code>；「新建」只列有 <code>content:{type}:create</code> 的类型 + 上传媒体（<code>media:upload</code>）+ 用户（<code>users:create</code>）；用户菜单：我的账户、退出 <code>POST /account/logout</code></td></tr>
-  <tr><td>侧栏</td><td>一级分组：仪表盘 / 内容（每个内容类型一项、媒体库、评论）/ 外观（主题、菜单）/ 插件（已安装、添加）/ 用户（用户、角色）/ 设置（站点、各模块设置页）/ 工具（任务队列、诊断、审计日志）；插件可加项</td><td>由菜单注册表生成（<span class="tag change">缺</span>，阶段 6 做），按能力过滤，整组为空则隐藏组；角标：待审文章数（<code>status=pending</code> 的总数头）、待审评论数、可更新 + 被熔断的插件数；当前项高亮；可折叠成图标栏；窄屏变抽屉</td></tr>
+  <tr><td>侧栏</td><td>一级分组：仪表盘 / 内容（每个内容类型一项、媒体库、评论）/ 外观（主题、菜单）/ 插件（已安装、添加）/ 用户（用户、角色）/ 设置（站点、各模块设置页）/ 工具（导入、导出、站点健康、审计日志）；插件可加项</td><td>由菜单注册表生成（<span class="tag change">缺</span>，阶段 6 做），按能力过滤，整组为空则隐藏组；角标：待审文章数（<code>status=pending</code> 的总数头）、待审评论数、可更新 + 被熔断的插件数；当前项高亮；可折叠成图标栏；窄屏变抽屉</td></tr>
   <tr><td>通知区</td><td>页面标题之上的横幅堆叠</td><td>持久（不可关）：安全模式（原因 + 「去诊断」）、被熔断的插件（原因 + 恢复）、不可变部署模式说明；可关闭：可用更新、建议重启（未回收上下文）、目录里的坏插件、待执行迁移。数据：<code>GET /admin/diagnostics</code>（只有 <code>site:diagnostics</code> 才拉）</td></tr>
   <tr><td>页面标题区</td><td>面包屑、标题、主操作按钮（右）、页面级说明</td><td>主操作按能力显隐</td></tr>
   <tr><td>连接状态</td><td>交互式组件断线时的提示条「连接已断开，正在重连…」；Shell 重建后自动刷新外壳</td><td>Blazor 服务端连接</td></tr>
@@ -76,7 +76,7 @@
   <tr><td>空状态</td><td>没有数据：插画位 + 一句话 + 主操作；筛选后为空：「没有匹配的 …」+ 清除筛选</td></tr>
   <tr><td>加载</td><td>骨架行（首屏）/ 顶部细进度条（翻页筛选）；失败：行内错误 + 重试</td></tr>
   <tr><td>批量操作</td><td>后端没有批量端点：前端逐条调用，显示进度「已处理 3 / 10」，结束给出成功 / 失败条数，失败项保留选中</td></tr>
-  <tr><td>保存的视图</td><td><span class="tag change">缺</span> 后端；先存浏览器本地，界面照常设计</td></tr>
+  <tr><td>保存的视图</td><td>浏览器本地已实施。从命令面板打开「已保存的视图」，按站点、账号及资源分别保存筛选、排序和适用的布局。文章与媒体的验收见<a href="32-progress.html#saved-list-views">命名视图记录</a>。</td></tr>
 </table></div>
 
 <h3>G3 表单</h3>
@@ -262,7 +262,7 @@
   <tr><td>筛选</td><td>搜索、类型（全部 / 图片 / 视频 / 音频 / 文档 → <code>mime=image/</code> 等前缀）、上传者、视图网格 / 列表</td><td><code>GET /media?search&amp;mime&amp;author&amp;page</code></td></tr>
   <tr><td>网格项</td><td>缩略（<strong>目前是原图</strong>，用 <code>object-fit</code> 裁切；非图片用类型图标）、标题、类型 · 大小；多选模式</td><td>—</td></tr>
   <tr><td>详情抽屉</td><td>预览；字段：标题、替代文本、说明（可编辑）；只读：文件名、MIME、大小、尺寸（宽 × 高，图片）、上传者、时间、URL（复制）；删除</td><td><code>GET /media/{id}</code>、<code>PATCH /media/{id}</code>（title / alt / caption）、<code>DELETE /media/{id}</code></td></tr>
-  <tr><td>删除</td><td>确认；「可能有内容引用它」（引用查询 <span class="tag change">缺</span>，只做文字提示）</td><td>—</td></tr>
+  <tr><td>删除</td><td>永久删除确认提示内容可能引用文件。可编辑附件的用户可在详情中选择「查看引用位置」。结果按篇列出可编辑内容的特色图、字段名与区块位置；可继续翻页。</td><td>—</td></tr>
 </table></div>
 
 <h2>P11 媒体选择器（弹窗）</h2>
@@ -279,7 +279,7 @@
   <tr><td>筛选</td><td>搜索（登录名 / 显示名 / 邮箱）、角色</td><td><code>GET /users?search=&amp;role=&amp;page</code>（<code>users:list</code>）</td></tr>
   <tr><td>列</td><td>头像 + 显示名 + 登录名、邮箱、角色（标签）、状态（锁定）、注册时间；行内：编辑、删除</td><td>响应：<code>id、userName、email、displayName、slug、roles、isLockedOut、createdAt</code></td></tr>
   <tr><td>新建</td><td>进 P13</td><td><code>users:create</code></td></tr>
-  <tr><td>删除</td><td>对话框：「把 TA 的内容转移给」用户选择（必选）+ 危险确认</td><td><code>DELETE /users/{id}?reassignTo={userId}</code>（<code>users:delete</code>）</td></tr>
+  <tr><td>删除</td><td>确认页必须选择内容接收者。待删账户先排除；候选超过 100 人时，可搜索登录名、显示名或邮箱并翻页。</td><td><code>DELETE /users/{id}?reassignTo={userId}</code>（<code>users:delete</code>）</td></tr>
 </table></div>
 
 <h2>P13 用户编辑 / 新建</h2>
@@ -403,7 +403,8 @@
 <h2>P23 声明式设置页（通用模板）<span class="tag change">缺 API</span></h2>
 <p>内置模块（SEO、Feeds）和插件的设置是存储层的 JSON 行，还没有 API 与声明。设计一个通用模板：标题 + 说明；按声明分组为标签页 / 面板；字段控件按类型（附录 A，与主题选项同一套）；保存条。阶段 6 补 <code>GET /settings/{key}</code>（声明 + 值）与 <code>PUT</code>。示例用 SEO 模块：站点标题分隔符（text）、默认分享图（media）、是否输出 JSON-LD（boolean）、robots 附加规则（html）。</p>
 
-<h2>P24 任务队列</h2>
+<h2>P24 任务队列页面（历史设计）</h2>
+<p>后台页面及其专用表单入口已移除。任务调度继续运行，管理入口为 <code>netpress job</code> 与 <code>/api/v1/admin/jobs</code>。</p>
 <div class="tbl-wrap"><table>
   <tr><th>部件</th><th>规格</th><th>接口</th></tr>
   <tr><td>顶部</td><td>「手动跑一轮」（结果 toast：入队 n、执行 m、各状态计数）、「入队」对话框（类型下拉 / 文本、负载 JSON、计划时间、去重键）</td><td><code>POST /admin/jobs/run</code>；<code>POST /admin/jobs</code>（type、payload、runAt、uniqueKey）</td></tr>
@@ -411,7 +412,7 @@
   <tr><td>列</td><td>ID、类型、插件、状态、计划时间、尝试 / 最大、租约到期、最后错误（截断）、完成时间；行内：详情（抽屉：负载 JSON 高亮、完整错误）、重试（失败的）、删除</td><td><code>GET /{id}</code>、<code>POST /{id}/retry</code>、<code>DELETE /{id}</code></td></tr>
 </table></div>
 
-<h2>P25 诊断</h2>
+<h2>P25 站点健康</h2>
 <div class="tbl-wrap"><table>
   <tr><th>分组</th><th>内容</th><th>接口</th></tr>
   <tr><td>Shell</td><td>安全模式横幅（步骤、插件、原因）；描述版本、构建时间、总耗时；各步耗时的横向条（Resolve → Load → ConfigureServices → Configure → Theme → Freeze → Migrate → Ready）；插件顺序（<code>id@version</code> 链）；服务替换表（类型、替换者、是否声明）；告警列表；这次执行的迁移（插件、耗时）；未回收的旧 Shell 数</td><td><code>GET /admin/diagnostics/shell</code></td></tr>
@@ -512,8 +513,8 @@
   <li>后台菜单注册表、命令面板注册表（G1、P03）。</li>
   <li>声明式设置页与 <code>/settings/{key}</code>（P23）。</li>
   <li>自动保存 API、草稿预览（P05）；评论编辑（P08）；用户重置密码 / 解锁（P13）；邮箱登录与锁定提示（P01）。</li>
-  <li>各状态计数、批量端点、保存的视图（G2）。</li>
-  <li>主题截图 URL、主题模板文件列表（P16、P18）；媒体引用查询与派生尺寸（P10）。</li>
+  <li>各状态计数、批量端点；G2 的命名视图已按浏览器本地方案交付。</li>
+  <li>主题截图 URL、主题模板文件列表（P16、P18）；媒体引用可按位置查询，附件派生尺寸已接入（P10）。</li>
   <li>插件详情端点（清单全文）（P21）。</li>
   <li>审计日志、安装向导 API（P26、P27）。</li>
   <li>通知端点（P03，先由诊断与待审计数拼）；媒体批量删除（P10，先逐条）。</li>

@@ -73,7 +73,8 @@ public sealed partial class MenuFlowTests(HostFixture host) : E2EFlow(host)
 
         // —— 步骤：保存菜单：刷新后结构还在 ——
         await page.ClickAsync(".pg-menus__foot button.np-btn--primary");
-        await Assertions.Expect(page.Locator(".np-banner, .np-toast").First).ToContainTextAsync(name + " 已更新。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        // 按文字找提示：诊断的「旧的站点运行时还没回收」也是 .np-banner，前面的用例装卸过插件时它会排在最前
+        await Assertions.Expect(page.Locator(".np-banner, .np-toast", new PageLocatorOptions { HasText = name + " 已更新。" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await page.ReloadAsync();
         Assert.Equal("甲 / -丙", await OutlineAsync(page));
         await Assertions.Expect(Item(page, "丙")).ToHaveClassAsync(DepthOne(), new LocatorAssertionsToHaveClassOptions { Timeout = Timeout });
@@ -101,7 +102,7 @@ public sealed partial class MenuFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(item.Locator(".pg-menus__field--css-classes")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await item.Locator(".pg-menus__field--css-classes input").FillAsync("e2e-cta");
         await page.ClickAsync(".pg-menus__foot button.np-btn--primary");
-        await Assertions.Expect(page.Locator(".np-banner, .np-toast").First).ToContainTextAsync(advanced + " 已更新。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".np-banner, .np-toast", new PageLocatorOptions { HasText = advanced + " 已更新。" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         await Assertions.Expect(Item(page, "甲").Locator(".pg-menus__field--css-classes input")).ToHaveValueAsync("e2e-cta", new LocatorAssertionsToHaveValueOptions { Timeout = Timeout });
 
         // —— 步骤：管理位置：挂到主导航（下拉改了「编辑」链接跟着藏）；原来挂着谁先记下，最后还原 ——
@@ -111,17 +112,19 @@ public sealed partial class MenuFlowTests(HostFixture host) : E2EFlow(host)
         await select.SelectOptionAsync(new SelectOptionValue { Label = advanced });
         await Assertions.Expect(page.Locator("[data-np-menu-assign-edit='locations-primary']")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = Timeout });
         await page.ClickAsync("button:has-text('保存更改')");
-        await Assertions.Expect(page.Locator(".np-banner, .np-toast").First).ToContainTextAsync("菜单位置已更新。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".np-banner, .np-toast", new PageLocatorOptions { HasText = "菜单位置已更新。" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
 
-        // —— 步骤：前台 li 带上用户类与 WordPress 的类名 ——
+        // —— 步骤：主题原生主导航的 li 保留用户类与自定义链接 ——
         await page.GotoAsync("/");
-        await Assertions.Expect(page.Locator($"nav.np-menu-primary li.e2e-cta.menu-item.menu-item-type-custom.menu-item-object-custom > a[href='{path}']")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        var frontLink = page.Locator($".site-header nav.np-navigation li.np-navigation-item.e2e-cta > a[href='{path}']");
+        await Assertions.Expect(frontLink).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        await Assertions.Expect(frontLink).ToHaveTextAsync("甲");
 
         // —— 步骤：还原原来的指派 ——
         await page.GotoAsync("/admin/menus?action=locations");
         await page.Locator("#locations-primary").SelectOptionAsync(original);
         await page.ClickAsync("button:has-text('保存更改')");
-        await Assertions.Expect(page.Locator(".np-banner, .np-toast").First).ToContainTextAsync("菜单位置已更新。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
+        await Assertions.Expect(page.Locator(".np-banner, .np-toast", new PageLocatorOptions { HasText = "菜单位置已更新。" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
     }
 
     private static ILocator Item(IPage page, string label) =>

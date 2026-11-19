@@ -1,0 +1,37 @@
+.npe-post-time-variations {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px 16px;
+}
+.npe-post-time-variations button[aria-pressed="true"] {
+  outline: 1px solid var(--npa-wp-text);
+}
+.npe-post-time-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+.npe-post-time-tabs button {
+  flex: 1;
+  height: 48px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.npe-post-time-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--npa-wp-text);
+}
+.npe-post-time-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+.npe-post-time-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.npe-post-time-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+}

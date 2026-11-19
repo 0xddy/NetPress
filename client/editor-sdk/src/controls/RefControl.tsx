@@ -4,9 +4,10 @@
  * 没有 apiBase（编辑器单独跑）时退化成一个 ID 输入框。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Icon } from "../ui/icon";
-import { describedBy, FieldFrame } from "./FieldFrame";
-import type { RefControlProps } from "./types";
+import { __, sprintf } from "../i18n.js";
+import { Icon } from "../ui/icon.js";
+import { describedBy, FieldFrame } from "./FieldFrame.js";
+import type { RefControlProps } from "./types.js";
 
 /** 防抖。 */
 const DELAY = 250;
@@ -115,7 +116,7 @@ export function RefControl(props: RefControlProps) {
           min={1}
           value={props.value === null ? "" : String(props.value)}
           disabled={off}
-          aria-label={`${props.label}（ID）`}
+          aria-label={sprintf(__("RefControl.ID"), props.label)}
           aria-describedby={describedBy(props.id, props.help)}
           onInput={(event) => {
             const text = event.currentTarget.value.trim();
@@ -139,7 +140,7 @@ export function RefControl(props: RefControlProps) {
 
   const label =
     props.value === null
-      ? "没有选"
+      ? __("MediaControl.NoneSelected")
       : props.title !== undefined && props.title.length > 0
         ? props.title
         : `#${props.value}`;
@@ -160,7 +161,7 @@ export function RefControl(props: RefControlProps) {
           aria-expanded={open ? "true" : "false"}
           onClick={() => setOpen(!open)}
         >
-          {props.value === null ? "选择" : "更换"}
+          {props.value === null ? __("MediaControl.Select") : __("MediaControl.Replace")}
         </button>
         {props.value !== null && (
           <button
@@ -169,7 +170,7 @@ export function RefControl(props: RefControlProps) {
             disabled={off}
             onClick={() => props.onChange(null)}
           >
-            清除
+            {__("RefControl.Clear")}
           </button>
         )}
       </div>
@@ -180,8 +181,8 @@ export function RefControl(props: RefControlProps) {
             class="np-input np-input--sm"
             type="search"
             value={query}
-            placeholder="搜索"
-            aria-label={`搜索${props.label}`}
+            placeholder={__("Common.Search")}
+            aria-label={sprintf(__("RefControl.Search"), props.label)}
             onInput={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") {
@@ -200,11 +201,21 @@ export function RefControl(props: RefControlProps) {
               }
             }}
           />
-          {state === "loading" && <span class="np-help">正在找…</span>}
-          {state === "failed" && <span class="np-field-error">没取到，换个词再试</span>}
-          {state === "idle" && items.length === 0 && <span class="np-help">没有结果</span>}
+          {state === "loading" && <span class="np-help">{__("RefControl.Searching")}</span>}
+          {state === "failed" && (
+            <span class="np-field-error">
+              {__("RefControl.CouldNotLoadResultsTryAnotherSearch")}
+            </span>
+          )}
+          {state === "idle" && items.length === 0 && (
+            <span class="np-help">{__("RefControl.NoResults")}</span>
+          )}
           {items.length > 0 && (
-            <ul class="npe-ref__list" role="listbox" aria-label={`${props.label}的结果`}>
+            <ul
+              class="npe-ref__list"
+              role="listbox"
+              aria-label={sprintf(__("RefControl.ResultsFor"), props.label)}
+            >
               {items.map((item, index) => (
                 <li
                   key={item.id}

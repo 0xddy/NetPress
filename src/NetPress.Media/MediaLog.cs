@@ -43,4 +43,10 @@ internal static partial class MediaLog
 
     [LoggerMessage(EventId = 512, Level = LogLevel.Warning, Message = "编辑 {MimeType} 失败：{Reason}")]
     public static partial void TransformFailed(ILogger logger, string mimeType, string reason);
+
+    [LoggerMessage(EventId = 513, Level = LogLevel.Warning, Message = "提取音频 {Name} 的封面失败，保留音频原件")]
+    public static partial void ArtworkFailed(ILogger logger, Exception exception, string name);
+
+    [LoggerMessage(EventId = 514, Level = LogLevel.Warning, Message = "生成 {Path} 的动画伴生文件失败，保留原 GIF")]
+    public static partial void AnimationFailed(ILogger logger, Exception exception, string path);
 }

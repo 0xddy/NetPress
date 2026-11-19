@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Admin.Services;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
-using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -62,7 +62,7 @@ public static class ThemeActionEndpoints
         IThemePreview preview,
         ShellChanges changes,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -81,13 +81,13 @@ public static class ThemeActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await FailAsync(http, ajax, returnUrl, translator["表单已过期，请重试。"], StatusCodes.Status400BadRequest, cancellationToken);
+            await FailAsync(http, ajax, returnUrl, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value, StatusCodes.Status400BadRequest, cancellationToken);
             return;
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteThemes, cancellationToken))
         {
-            await FailAsync(http, ajax, returnUrl, translator["没有权限管理主题。"], StatusCodes.Status403Forbidden, cancellationToken);
+            await FailAsync(http, ajax, returnUrl, translator["ThemeAction.YouDoNotHavePermissionToManageThemes"].Value, StatusCodes.Status403Forbidden, cancellationToken);
             return;
         }
 
@@ -101,7 +101,7 @@ public static class ThemeActionEndpoints
             case "stop-preview":
                 preview.Stop(http);
                 ClearHint(http);
-                AdminFlash.Success(http.Response, translator["已结束预览。"]);
+                AdminFlash.Success(http.Response, translator["ThemeAction.PreviewEnded"].Value);
                 break;
 
             case "preview":
@@ -155,7 +155,7 @@ public static class ThemeActionEndpoints
                 var discarded = await install.DiscardAsync(id);
                 if (ajax)
                 {
-                    await ReplyAsync(http, new ThemeActionResponse(discarded, discarded ? translator["已取消。"] : null, discarded ? null : translator["原上传文件已过期。请返回并重新上传该文件。"]), cancellationToken);
+                    await ReplyAsync(http, new ThemeActionResponse(discarded, discarded ? translator["ThemeAction.Cancelled"].Value : null, discarded ? null : translator["ThemeInstallPage.TheOriginalUploadedFileHasExpiredPleaseGoBackAnd"].Value), cancellationToken);
                     return;
                 }
 
@@ -165,18 +165,18 @@ public static class ThemeActionEndpoints
             }
 
             default:
-                await FailAsync(http, ajax, returnUrl, translator["不认识的操作。"], StatusCodes.Status400BadRequest, cancellationToken);
+                await FailAsync(http, ajax, returnUrl, translator["AccountAction.UnrecognizedAction"].Value, StatusCodes.Status400BadRequest, cancellationToken);
                 return;
         }
 
         http.Response.Redirect(returnUrl);
     }
 
-    private static async Task StartPreviewAsync(HttpContext http, string id, IThemeCatalog themes, IThemePreview preview, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task StartPreviewAsync(HttpContext http, string id, IThemeCatalog themes, IThemePreview preview, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         if (themes.Find(id) is null)
         {
-            AdminFlash.Error(http.Response, translator["主题 {0} 不存在。", id]);
+            AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
             return;
         }
 
@@ -192,15 +192,15 @@ public static class ThemeActionEndpoints
                 Expires = expiresAt,
                 IsEssential = true,
             });
-            AdminFlash.Success(http.Response, translator["已开始预览；点「在新标签打开前台」看效果。"]);
+            AdminFlash.Success(http.Response, translator["ThemeAction.PreviewStartedClickOpenTheSiteInANewTab"].Value);
         }
         catch (KeyNotFoundException)
         {
-            AdminFlash.Error(http.Response, translator["主题 {0} 不存在。", id]);
+            AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
         }
         catch (InvalidOperationException ex)
         {
-            AdminFlash.Error(http.Response, translator["无法预览：{0}。", ex.Message]);
+            AdminFlash.Error(http.Response, translator["ThemeAction.CannotPreview", ex.Message].Value);
         }
     }
 
@@ -208,12 +208,12 @@ public static class ThemeActionEndpoints
     /// 启用；返回做完回哪（主题要求没满足时回主题列表带 <c>?unmet={id}</c>，由页面列出缺的父主题、NetPress 版本与必需插件）。
     /// 没有 <c>site:plugins</c>（<paramref name="enablePlugins"/> 为假）时主题要的插件没启用也算没满足，不替他启用。
     /// </summary>
-    private static async Task<string> ActivateAsync(HttpContext http, string id, IThemeCatalog themes, ShellChanges changes, string returnUrl, bool enablePlugins, ITranslator translator)
+    private static async Task<string> ActivateAsync(HttpContext http, string id, IThemeCatalog themes, ShellChanges changes, string returnUrl, bool enablePlugins, IStringLocalizer translator)
     {
         var manifest = themes.Find(id);
         if (manifest is null)
         {
-            AdminFlash.Error(http.Response, translator["主题 {0} 不存在。", id]);
+            AdminFlash.Error(http.Response, translator["ThemeAction.TheThemeDoesNotExist", id].Value);
             return returnUrl;
         }
 
@@ -226,7 +226,7 @@ public static class ThemeActionEndpoints
                 return back.With("unmet", id, resetPage: false);
             }
 
-            AdminFlash.Error(http.Response, result.Message ?? translator["没有改成。"]);
+            AdminFlash.Error(http.Response, result.Message ?? translator["ThemeAction.TheChangeWasNotApplied"].Value);
             return returnUrl;
         }
 
@@ -234,7 +234,7 @@ public static class ThemeActionEndpoints
         if (result.Kind == ShellChangeKind.Applied)
         {
             // 主题要的插件装着而没启用的随主题一并启用：成功提示里点出来
-            text = translator["已切换到「{0}」，{1}", manifest.Name, text] + (result.AutoEnabled.Count > 0 ? result.Message : "");
+            text = translator["ThemeAction.SwitchedTo", manifest.Name, text].Value + (result.AutoEnabled.Count > 0 ? result.Message : "");
         }
 
         AdminFlash.Set(http.Response, ShellChangeFlash.Tone(result), text);
@@ -242,7 +242,7 @@ public static class ThemeActionEndpoints
     }
 
     /// <summary>删除；返回是否已经回了 JSON、是否删掉了。</summary>
-    private static async Task<(bool Replied, bool Deleted)> DeleteAsync(HttpContext http, bool ajax, string id, bool deleteData, IThemeCatalog themes, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<(bool Replied, bool Deleted)> DeleteAsync(HttpContext http, bool ajax, string id, bool deleteData, IThemeCatalog themes, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var name = NameOf(themes, id);
@@ -251,25 +251,25 @@ public static class ThemeActionEndpoints
         if (ajax)
         {
             await ReplyAsync(http, failure is null
-                ? new ThemeActionResponse(true, translator["主题已删除。"]) { Theme = id, ThemeName = name }
+                ? new ThemeActionResponse(true, translator["Themes.TheThemeHasBeenDeleted"].Value) { Theme = id, ThemeName = name }
                 : new ThemeActionResponse(false, Error: failure) { Theme = id, ThemeName = name, Code = result.Code }, cancellationToken);
             return (true, result.Succeeded);
         }
 
         if (failure is null)
         {
-            AdminFlash.Success(http.Response, translator["主题已删除。"]);
+            AdminFlash.Success(http.Response, translator["Themes.TheThemeHasBeenDeleted"].Value);
         }
         else
         {
-            AdminFlash.Error(http.Response, translator["删除失败：{0}", failure]);
+            AdminFlash.Error(http.Response, translator["Themes.DeleteFailed", failure].Value);
         }
 
         return (false, result.Succeeded);
     }
 
     /// <summary>从源更新；回了 JSON 返回 <see langword="true"/>。</summary>
-    private static async Task<bool> UpdateAsync(HttpContext http, bool ajax, string id, IThemeCatalog themes, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<bool> UpdateAsync(HttpContext http, bool ajax, string id, IThemeCatalog themes, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var before = themes.Find(id)?.Version;
@@ -279,7 +279,7 @@ public static class ThemeActionEndpoints
         if (ajax)
         {
             await ReplyAsync(http, failure is null
-                ? new ThemeActionResponse(true, result.Outcome == ThemeInstallOutcome.Downgraded ? translator["主题降级成功。"] : translator["主题升级成功。"])
+                ? new ThemeActionResponse(true, result.Outcome == ThemeInstallOutcome.Downgraded ? translator["ThemeInstallPage.TheThemeWasDowngradedSuccessfully"].Value : translator["ThemeInstallPage.TheThemeWasUpgradedSuccessfully"].Value)
                 {
                     Theme = id,
                     ThemeName = name,
@@ -293,11 +293,11 @@ public static class ThemeActionEndpoints
 
         if (failure is null)
         {
-            AdminFlash.Success(http.Response, result.Outcome == ThemeInstallOutcome.Downgraded ? translator["主题降级成功。"] : translator["主题升级成功。"]);
+            AdminFlash.Success(http.Response, result.Outcome == ThemeInstallOutcome.Downgraded ? translator["ThemeInstallPage.TheThemeWasDowngradedSuccessfully"].Value : translator["ThemeInstallPage.TheThemeWasUpgradedSuccessfully"].Value);
         }
         else
         {
-            AdminFlash.Error(http.Response, translator["更新失败：{0}", failure]);
+            AdminFlash.Error(http.Response, translator["Errors.UpdateFailedWithReason", failure].Value);
         }
 
         return false;
@@ -307,7 +307,7 @@ public static class ThemeActionEndpoints
     /// 上传安装（<c>install</c> + <c>themezip</c>）、从源装（<c>install:{packageId}</c>）、替换暂存（<c>replace:{pendingId}</c>）；已经回了响应（JSON 或跳回列表）返回 <see langword="true"/>。
     /// 安装页自己的表单直接渲染结果（update.php 那样）；走到这里的非 Ajax 提交只写闪存：装上了回列表，否则调用方回安装页。
     /// </summary>
-    private static async Task<bool> InstallAsync(HttpContext http, bool ajax, string action, string id, IFormCollection form, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<bool> InstallAsync(HttpContext http, bool ajax, string action, string id, IFormCollection form, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var install = http.RequestServices.GetRequiredService<ThemeInstallService>();
         var input = ThemeInstallInput.Read(form);
@@ -368,11 +368,11 @@ public static class ThemeActionEndpoints
     }
 
     /// <summary>结果页的结论那一行（「主题安装成功。」「主题升级成功。」……；失败给第一条原因）。</summary>
-    private static (bool Succeeded, string? Message, string? Error) Describe(ThemeInstallView view, ITranslator translator)
+    private static (bool Succeeded, string? Message, string? Error) Describe(ThemeInstallView view, IStringLocalizer translator)
     {
         if (view.Blocked)
         {
-            return (false, null, translator["抱歉，您不能在此站点上安装主题。"]);
+            return (false, null, translator["ThemeAction.SorryYouAreNotAllowedToInstallThemesOnThis"].Value);
         }
 
         if (view.Error is { } error)
@@ -385,18 +385,18 @@ public static class ThemeActionEndpoints
         {
             return (true, result.Outcome switch
             {
-                ThemeInstallOutcome.Updated => translator["主题升级成功。"],
-                ThemeInstallOutcome.Downgraded => translator["主题降级成功。"],
-                _ => translator["主题安装成功。"],
+                ThemeInstallOutcome.Updated => translator["ThemeInstallPage.TheThemeWasUpgradedSuccessfully"].Value,
+                ThemeInstallOutcome.Downgraded => translator["ThemeInstallPage.TheThemeWasDowngradedSuccessfully"].Value,
+                _ => translator["ThemeInstallPage.TheThemeWasInstalledSuccessfully"].Value,
             }, null);
         }
 
         if (view.Exists)
         {
-            return (false, null, translator["该主题已安装。"]);
+            return (false, null, translator["ThemeInstallPage.ThisThemeIsAlreadyInstalled"].Value);
         }
 
-        return (false, null, view.Errors is [.., var finding] ? ThemeInstallService.Sentence(translator, finding.Message) : translator["主题安装失败。"]);
+        return (false, null, view.Errors is [.., var finding] ? ThemeInstallService.Sentence(translator, finding.Message) : translator["ThemeInstallPage.TheThemeCouldNotBeInstalled"].Value);
     }
 
     private static string? Outcome(ThemeInstallOutcome outcome) => outcome.ToString().ToLowerInvariant();

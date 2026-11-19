@@ -26,6 +26,9 @@ public sealed record AdminModulePage
     /// <summary>打开所需的能力：拥有其中任一即可；空表示登录即可。</summary>
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
+    /// <summary>作为插件列表的「设置」快捷入口；优先使用首个有访问权限的标记页，未指定时沿用声明式设置表单。仅在插件启用时显示。</summary>
+    public bool IsPluginSettings { get; init; }
+
     /// <summary>登记它的插件；核心为 <c>netpress</c>。</summary>
     public string PluginId { get; init; } = "";
 }

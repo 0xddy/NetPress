@@ -62,32 +62,44 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
         front.SetDefaultTimeout(Timeout);
         var response = await front.GotoAsync($"/imported-{tag}");
         Assert.Equal(200, response!.Status);
-        await Assertions.Expect(front.Locator("article.entry h1")).ToHaveTextAsync($"导入的文章 {tag}");
-        await Assertions.Expect(front.Locator("article.entry")).ToContainTextAsync("从旧站搬过来的正文。");
-        var image = front.Locator("article.entry img").First;
+        await Assertions.Expect(front.Locator("main h1.np-post-title")).ToHaveTextAsync($"导入的文章 {tag}");
+        await Assertions.Expect(front.Locator(".np-post-content")).ToContainTextAsync("从旧站搬过来的正文。");
+        await Assertions.Expect(front.Locator(".np-post-content hr.has-custom-css")).ToHaveCSSAsync("opacity", "0.63");
+        var image = front.Locator(".np-post-content img").First;
         var src = await image.GetAttributeAsync("src");
         Assert.False(string.IsNullOrEmpty(src), "文章里没有图。");
         Assert.NotEqual(originUrl, src);   // 附件重新下载存了一份，正文里的地址换成了新的
         Assert.Equal(200, (await front.Context.APIRequest.GetAsync(src!)).Status);
-        await Assertions.Expect(front.Locator(".comment-list")).ToContainTextAsync("搬家顺利");
+        await Assertions.Expect(front.Locator(".np-comment-template")).ToContainTextAsync("搬家顺利");
 
         // —— 步骤：分类归档与日期归档 ——
         await front.GotoAsync($"/category/move-{tag}");
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync($"导入的文章 {tag}");
         var archive = await front.GotoAsync("/2024/01");
         Assert.Equal(200, archive!.Status);
-        await Assertions.Expect(front.Locator("h1.page-title")).ToHaveTextAsync("2024年1月");
+        await Assertions.Expect(front.Locator("h1.np-block-query-title")).ToContainTextAsync("2024年1月");
         await Assertions.Expect(front.Locator("main")).ToContainTextAsync($"导入的文章 {tag}");
         Assert.Contains("date", await front.Locator("body").GetAttributeAsync("class") ?? "", StringComparison.Ordinal);
 
         // —— 步骤：图片的附件页 ——
         var media = await page.Context.APIRequest.GetAsync($"/api/v1/media?search=photo-{tag}");
         using var json = JsonDocument.Parse(await media.TextAsync());
-        var link = json.RootElement.GetProperty("items")[0].GetProperty("link").GetString();
+        var item = json.RootElement.GetProperty("items")[0];
+        var link = item.GetProperty("link").GetString();
         Assert.Equal($"/attachment/photo-{tag}", link);
-        await front.GotoAsync(link!);
-        await Assertions.Expect(front.Locator("article.entry-attachment h1")).ToHaveTextAsync($"photo-{tag}");
-        await Assertions.Expect(front.Locator(".attachment-parent a")).ToHaveTextAsync($"返回：导入的文章 {tag}");
+        var settings = await page.Context.APIRequest.GetAsync("/api/v1/settings/media");
+        using var options = JsonDocument.Parse(await settings.TextAsync());
+        var attachment = await front.GotoAsync(link!);
+        Assert.Equal(200, attachment!.Status);
+        if (options.RootElement.GetProperty("attachmentPagesEnabled").GetBoolean())
+        {
+            await Assertions.Expect(front.Locator("main h1.np-post-title")).ToHaveTextAsync($"photo-{tag}");
+            await Assertions.Expect(front.Locator("main a[rel=prev]")).ToHaveTextAsync($"导入的文章 {tag}");
+        }
+        else
+        {
+            Assert.Equal(Host.Url(item.GetProperty("url").GetString()!), front.Url);
+        }
     }
 
     /// <summary>一份最小的 WordPress 导出：一位作者、一个分类、一篇带图（注释块）和评论的文章、那张图的附件。</summary>
@@ -105,6 +117,10 @@ public sealed class ImportFlowTests(HostFixture host) : E2EFlow(host)
             <content:encoded><![CDATA[<!-- wp:paragraph -->
         <p>从旧站搬过来的正文。</p>
         <!-- /wp:paragraph -->
+
+        <!-- wp:separator {"style":{"css":"opacity: 0.63;"} } -->
+        <hr class="wp-block-separator has-alpha-channel-opacity has-custom-css"/>
+        <!-- /wp:separator -->
 
         <!-- wp:image {"id":901} -->
         <figure class="wp-block-image"><img src="{{imageUrl}}" alt="旧图" class="wp-image-901"/></figure>

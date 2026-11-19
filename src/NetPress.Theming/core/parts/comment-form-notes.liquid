@@ -1,0 +1,9 @@
+{% if comment_form.authenticated %}
+<div class="logged-in-as">
+  {{ comment_form.logged_in_text }} <a href="{{ comment_form.profile_url }}">{{ "PostCommentsForm.EditProfile" | t }}</a>
+  {% if comment_form.logout_action %}<form class="np-comment-logout-form" method="{{ comment_form.logout_method }}" action="{{ comment_form.logout_action }}" data-form="logout">{{ csrf_field }}<input type="hidden" name="returnUrl" value="{{ comment_form.return_url }}"><button class="np-comment-logout" type="submit">{{ "PostCommentsForm.LogOut" | t }}</button></form>{% endif %}
+  {{ comment_form.required_message }}
+</div>
+{% else %}
+<p class="comment-notes"><span id="{{ comment_form.field_prefix }}-email-notes">{{ "PostCommentsForm.EmailNotPublished" | t }}</span> {{ comment_form.required_message }}</p>
+{% endif %}

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
@@ -41,6 +42,9 @@ public sealed record ContentEditInput
     /// <summary>摘要。</summary>
     public string? Excerpt { get; init; }
 
+    /// <summary>经典编辑器显式选择的文章形式。</summary>
+    public string? Format { get; init; }
+
     /// <summary>状态下拉的值。</summary>
     public string Status { get; init; } = ContentStatus.Draft;
 
@@ -58,7 +62,7 @@ public sealed record ContentEditInput
 
     /// <summary>
     /// 允许评论（表单字段 <c>commentsOpen=open</c>，同 WordPress「讨论」框的 <c>comment_status</c>）；
-    /// <see langword="null"/> 表示这张表单没有这个控件（<c>commentsPresent</c> 不在）——新内容按「讨论」设置的缺省、已有内容不动。
+    /// <see langword="null"/> 表示这张表单没有这个控件（<c>commentsPresent</c> 不在），保存时由内容存储应用新建默认值或保留原值。
     /// </summary>
     public bool? CommentsOpen { get; init; }
 
@@ -276,7 +280,7 @@ public sealed class ContentEditService(
     ISiteInfo site,
     AdminClock clock,
     IServiceProvider services,
-    ITranslator translator)
+    IStringLocalizer translator, IStringLocalizerFactory localizers, WritingSettingsService? postFormats = null)
 {
     /// <summary>正文的编辑方式（表单字段 <c>mode</c>，地址参数 <c>editor</c> 用 classic / block 切换）。</summary>
     public static class Modes
@@ -326,10 +330,17 @@ public sealed class ContentEditService(
     /// <param name="id">内容 ID；新建为 <see langword="null"/>。</param>
     /// <param name="user">当前用户。</param>
     /// <param name="allRevisions">侧栏列出全部修订（否则最近 5 条）。</param>
-    /// <param name="editor">地址参数要的编辑器：<c>classic</c> / <c>block</c>；<see langword="null"/> 按内容自己定（同 WordPress 经典编辑器插件：新建与经典内容用经典编辑器，用区块写的内容用区块编辑器）。</param>
+    /// <param name="editor">经典编辑器插件允许切换时，由地址指定的编辑器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>页面数据；内容不存在或类型不符为 <see langword="null"/>。</returns>
-    public async Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default)
+    public Task<ContentEditModel?> LoadAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions = false, string? editor = null, CancellationToken cancellationToken = default) =>
+        LoadCoreAsync(type, id, user, allRevisions, editor, editorPage: false, cancellationToken);
+
+    // 区块编辑页只显示当前用户的自动保存提示；经典编辑页仍显示全部修订。
+    internal Task<ContentEditModel?> LoadEditorPageAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, string? editor, CancellationToken cancellationToken) =>
+        LoadCoreAsync(type, id, user, allRevisions: true, editor, editorPage: true, cancellationToken);
+
+    private async Task<ContentEditModel?> LoadCoreAsync(ContentTypeDefinition type, long? id, ClaimsPrincipal user, bool allRevisions, string? editor, bool editorPage, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(user);
@@ -345,11 +356,15 @@ public sealed class ContentEditService(
 
         var denied = await DeniedAsync(type, existing, ContentOperation.Edit, user, cancellationToken);
         var input = existing is null
-            ? NewInput(user) with { CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(cancellationToken) : null }
+            ? NewInput(user) with
+            {
+                CommentsOpen = type.Has(ContentFeature.Comments) ? await DefaultCommentsOpenAsync(type.Name, cancellationToken) : null,
+                Format = postFormats?.Supported(type.Name).Count > 0 ? await postFormats.DefaultAsync(cancellationToken) : null,
+            }
             : await FromContentAsync(existing, cancellationToken);
-        // 只用区块编辑器的类型（样板）：不管地址参数，总是区块编辑器
-        input = await ChooseEditorAsync(input, existing, type.BlockEditorOnly ? "block" : editor, cancellationToken);
-        return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions);
+        var selected = await services.GetRequiredService<ClassicEditorSelection>().ResolveAsync(type, existing, user, editor, cancellationToken);
+        input = await ChooseEditorAsync(input, existing, selected, cancellationToken);
+        return await BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied, cancellationToken, allRevisions, onlyAutosave: editorPage && input.Mode == Modes.Blocks);
     }
 
     /// <summary>保存失败后：用用户填的值重新组装页面。</summary>
@@ -363,13 +378,33 @@ public sealed class ContentEditService(
     public Task<ContentEditModel> RebuildAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, ContentEditOutcome outcome, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+        var rebuilt = ForRebuild(input);
         return outcome switch
         {
-            ContentEditOutcome.Invalid invalid => BuildAsync(type, existing, input, user, invalid.Errors, invalid.FieldErrors, null, null, cancellationToken),
-            ContentEditOutcome.Conflicted conflicted => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), conflicted.Conflict, null, cancellationToken),
-            ContentEditOutcome.Denied denied => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied.Required, cancellationToken),
-            _ => BuildAsync(type, existing, input, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, null, cancellationToken),
+            ContentEditOutcome.Invalid invalid => BuildAsync(type, existing, rebuilt, user, invalid.Errors, invalid.FieldErrors, null, null, cancellationToken),
+            ContentEditOutcome.Conflicted conflicted => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), conflicted.Conflict, null, cancellationToken),
+            ContentEditOutcome.Denied denied => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, denied.Required, cancellationToken),
+            _ => BuildAsync(type, existing, rebuilt, user, [], new Dictionary<string, string>(StringComparer.Ordinal), null, null, cancellationToken),
         };
+    }
+
+    /// <summary>
+    /// 保存没通过要重组页面时：纯文本模式（表单直接提交的 <c>mode=text</c>，区块编辑页改成前端应用后没有自己的表单了）
+    /// 按「每行一段」转成 HTML 回到经典编辑器，用户填的字不丢；区块模式仍回区块编辑页（文章走 REST，表单只是兜底）。
+    /// </summary>
+    private static ContentEditInput ForRebuild(ContentEditInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.Mode != Modes.Text)
+        {
+            return input;
+        }
+
+        var paragraphs = input.Text.Split('\n')
+            .Select(static line => line.Trim())
+            .Where(static line => line.Length > 0)
+            .Select(static line => "<p>" + System.Net.WebUtility.HtmlEncode(line) + "</p>");
+        return input with { Mode = Modes.Classic, Content = string.Join("\n", paragraphs) };
     }
 
     /// <summary>解析表单。</summary>
@@ -398,7 +433,7 @@ public sealed class ContentEditService(
             }
         }
 
-        var fields = AdminFieldForm.Read(type.Fields, form, services, editors, existing?.Fields);
+        var fields = AdminFieldForm.Read(type.Fields, form, services, editors, existing?.Fields, type.PluginId);
 
         // 可见性照 WordPress _wp_translate_postdata：公开 → 清掉密码；密码保护 → 去掉置顶；私密 → 状态私密、清掉密码、去掉置顶
         var visibility = Text(form, "visibility") switch { "private" => "private", "password" => "password", "public" => "public", _ => null };
@@ -411,6 +446,7 @@ public sealed class ContentEditService(
             BodyJson = form["body"].ToString(),
             Text = form["text"].ToString(),
             Excerpt = Text(form, "excerpt"),
+            Format = Text(form, "post_format") is { } format ? format == "0" ? PostFormats.Standard : format : null,
             Status = visibility switch
             {
                 "private" => ContentStatus.Private,
@@ -468,23 +504,23 @@ public sealed class ContentEditService(
         };
         if (action == Actions.Trash && existing is null)
         {
-            errors.Add(translator["还没保存，没有可以移到回收站的内容。"]);
+            errors.Add(translator["ContentEdit.NothingHasBeenSavedYetSoThereIsNothingTo"].Value);
         }
 
         if (!statuses.All.Any(s => s.Name == status))
         {
-            errors.Add(translator["状态不对。"]);
+            errors.Add(translator["ContentEdit.InvalidStatus"].Value);
             status = ContentStatus.Draft;
         }
 
         if (NeedsPublish(status) && !canPublish)
         {
-            errors.Add(translator["你没有发布的权限，只能保存草稿或提交审核。"]);
+            errors.Add(translator["ContentEdit.YouDoNotHavePermissionToPublishSoYouCan"].Value);
         }
 
         if (input.Password is { } typed && typed.Trim().Length > ContentPassword.MaxLength)
         {
-            errors.Add(translator["密码最多 {0} 个字符。", ContentPassword.MaxLength]);
+            errors.Add(translator["ContentEdit.PasswordsMayBeAtMostCharacters", ContentPassword.MaxLength].Value);
         }
 
         // 2. 发布时间：定时 = 将来的时间，状态变成 scheduled
@@ -501,7 +537,7 @@ public sealed class ContentEditService(
             }
             else
             {
-                errors.Add(translator["定时发布要填发布时间。"]);
+                errors.Add(translator["ContentEdit.APublishTimeIsRequiredInOrderToScheduleIt"].Value);
             }
         }
 
@@ -531,12 +567,13 @@ public sealed class ContentEditService(
             // 可见性：表单没有这组控件（自动保存、没有发布能力）就保留现在的密码与置顶
             Password = input.Visibility is not null && type.IsPublic ? input.Password : existing?.Password,
             Sticky = input.Visibility is not null && type.Has(ContentFeature.Sticky) ? input.Sticky : existing?.Sticky ?? false,
-            // 允许评论：类型支持且表单里有这个控件才写，否则交给内容库（新内容按「讨论」设置的缺省、已有内容不动）
+            // 允许评论：类型支持且表单里有这个控件才写，否则交给内容库决定新内容的默认值或保留已有值。
             CommentsOpen = type.Has(ContentFeature.Comments) ? input.CommentsOpen : null,
             Excerpt = input.Excerpt,
             Body = body,
             Fields = input.Fields,
             Terms = termsResult,
+            Format = input.Format,
             FeaturedMediaId = type.Supports.HasFlag(ContentFeature.FeaturedImage) ? input.FeaturedMediaId : existing?.FeaturedMediaId,
             AuthorId = canChangeAuthor && input.AuthorId is { } author ? author : existing?.AuthorId ?? user.GetUserId(),
             ParentId = type.Supports.HasFlag(ContentFeature.Hierarchy) ? input.ParentId : existing?.ParentId,
@@ -553,7 +590,7 @@ public sealed class ContentEditService(
             var result = await contents.SaveAsync(draft, cancellationToken);
             if (result.Vetoed || result.Content is null)
             {
-                return new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有保存。"]], allFieldErrors);
+                return new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["Comments.NothingWasSaved"].Value], allFieldErrors);
             }
 
             return new ContentEditOutcome.Saved(result.Content, Message(action, result.Content, existing, translator));
@@ -562,7 +599,7 @@ public sealed class ContentEditService(
         {
             var current = existing is null ? null : await contents.GetAsync(existing.Id, cancellationToken);
             var who = current?.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
-            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["别人"], current?.UpdatedAt ?? clock.Now, current?.Version ?? input.Version));
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["ContentEdit.SomeoneElse"].Value, current?.UpdatedAt ?? clock.Now, current?.Version ?? input.Version));
         }
         catch (ContentException exception)
         {
@@ -620,13 +657,13 @@ public sealed class ContentEditService(
         {
             var result = await contents.RestoreAsync(existing.Id, revisionId, version, cancellationToken);
             return result.Vetoed || result.Content is null
-                ? new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有恢复。"]], new Dictionary<string, string>(StringComparer.Ordinal))
-                : new ContentEditOutcome.Saved(result.Content, translator["已恢复到那个版本。"]);
+                ? new ContentEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["ContentEdit.ItWasNotRestored"].Value], new Dictionary<string, string>(StringComparer.Ordinal))
+                : new ContentEditOutcome.Saved(result.Content, translator["RevisionsApp.RestoredToThatVersion"].Value);
         }
         catch (ContentConflictException)
         {
             var who = existing.AuthorId is { } authorId ? (await users.GetAsync(authorId, cancellationToken))?.DisplayName : null;
-            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["别人"], existing.UpdatedAt, existing.Version));
+            return new ContentEditOutcome.Conflicted(new ContentEditConflict(who ?? translator["ContentEdit.SomeoneElse"].Value, existing.UpdatedAt, existing.Version));
         }
         catch (ContentException exception)
         {
@@ -845,7 +882,7 @@ public sealed class ContentEditService(
                 else if (!taxonomy.Hierarchical && Text(form, "terms." + taxonomy.Name + ".names") is { } added)
                 {
                     var before = termNames.TryGetValue(taxonomy.Name, out var names) ? names : "";
-                    termNames[taxonomy.Name] = string.Join(translator.TranslateContext("标签分隔符", "，"), SplitNames(before).Concat(SplitNames(added)).Distinct(StringComparer.Ordinal));
+                    termNames[taxonomy.Name] = string.Join(translator.TranslateContext("标签分隔符", "ContentEdit.Label"), SplitNames(before).Concat(SplitNames(added)).Distinct(StringComparer.Ordinal));
                 }
             }
 
@@ -941,7 +978,7 @@ public sealed class ContentEditService(
 
         if (!(await TemplatesAsync(type, cancellationToken)).Any(t => string.Equals(t.Name, wanted, StringComparison.Ordinal)))
         {
-            errors.Add(translator["无效的页面模板。"]);
+            errors.Add(translator["ContentEdit.InvalidPageTemplate"].Value);
         }
 
         return wanted;
@@ -953,7 +990,7 @@ public sealed class ContentEditService(
     public IReadOnlyList<TaxonomyDefinition> TaxonomiesOf(ContentTypeDefinition type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return [.. taxonomies.All.Where(t => t.AppliesTo(type))];
+        return [.. taxonomies.All.Where(t => t.ShowInAdmin && t.AppliesTo(type))];
     }
 
     private static bool NeedsPublish(string status) => status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private;
@@ -978,18 +1015,18 @@ public sealed class ContentEditService(
 
     private static long? Long(IFormCollection form, string key) => long.TryParse(Text(form, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : null;
 
-    private static string Message(string action, Content saved, Content? before, ITranslator translator) => action switch
+    private static string Message(string action, Content saved, Content? before, IStringLocalizer translator) => action switch
     {
-        Actions.Trash => translator["已移到回收站。"],
-        Actions.Publish when saved.Status == ContentStatus.Scheduled => translator["已定时发布。"],
-        Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? translator["已更新。"] : translator["已发布。"],
-        Actions.Publish when saved.Status == ContentStatus.Private => before?.Status == ContentStatus.Private ? translator["已更新。"] : translator["已私密发布。"],
-        Actions.Publish when saved.Status is ContentStatus.Draft or ContentStatus.Pending && before?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private => translator["已更新。"],
-        Actions.Publish or Actions.Submit => translator["已提交审核。"],
-        _ => translator["已保存。"],
+        Actions.Trash => translator["ContentEdit.MovedToTheTrash"].Value,
+        Actions.Publish when saved.Status == ContentStatus.Scheduled => translator["ContentEdit.Scheduled"].Value,
+        Actions.Publish when saved.Status == ContentStatus.Published => before?.Status == ContentStatus.Published ? translator["ContentEdit.Updated"].Value : translator["ContentEdit.Published"].Value,
+        Actions.Publish when saved.Status == ContentStatus.Private => before?.Status == ContentStatus.Private ? translator["ContentEdit.Updated"].Value : translator["ContentEdit.PrivatelyPublished"].Value,
+        Actions.Publish when saved.Status is ContentStatus.Draft or ContentStatus.Pending && before?.Status is ContentStatus.Published or ContentStatus.Scheduled or ContentStatus.Private => translator["ContentEdit.Updated"].Value,
+        Actions.Publish or Actions.Submit => translator["ContentEdit.SubmittedForReview"].Value,
+        _ => translator["Mediapicker.Saved"].Value,
     };
 
-    private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors, ITranslator translator)
+    private static BlockTree ParseBody(ContentEditInput input, Content? existing, List<string> errors, IStringLocalizer translator)
     {
         if (input.Mode == Modes.Classic)
         {
@@ -1012,7 +1049,7 @@ public sealed class ContentEditService(
         }
         catch (JsonException)
         {
-            errors.Add(translator["正文的区块数据不对，没有保存。"]);
+            errors.Add(translator["ContentEdit.TheBlockDataForTheContentIsInvalidNothingWas"].Value);
             return existing?.Body ?? BlockTree.Empty;
         }
     }
@@ -1077,9 +1114,9 @@ public sealed class ContentEditService(
 
     private static ContentEditInput NewInput(ClaimsPrincipal user) => new() { AuthorId = user.GetUserId(), Status = ContentStatus.Draft };
 
-    /// <summary>新内容「允许评论」的缺省：「讨论」设置里的那一项（同 WordPress 的 <c>default_comment_status</c>）。</summary>
-    private async Task<bool> DefaultCommentsOpenAsync(CancellationToken cancellationToken) =>
-        services.GetService<ISiteOptions>() is not { } options || (await options.DiscussionAsync(cancellationToken)).AllowComments;
+    /// <summary>同 WordPress，新页面默认关闭评论，其他支持评论的新内容沿用「讨论」设置中的 <c>default_comment_status</c>。</summary>
+    private async Task<bool> DefaultCommentsOpenAsync(string contentType, CancellationToken cancellationToken) =>
+        contentType != "page" && (services.GetService<ISiteOptions>() is not { } options || (await options.DiscussionAsync(cancellationToken)).AllowComments);
 
     private async Task<ContentEditInput> FromContentAsync(Content content, CancellationToken cancellationToken)
     {
@@ -1094,7 +1131,7 @@ public sealed class ContentEditService(
             }
             else
             {
-                termNames[taxonomyName] = string.Join(translator.TranslateContext("标签分隔符", "，"), list.Select(static t => t.Name));
+                termNames[taxonomyName] = string.Join(translator.TranslateContext("标签分隔符", "ContentEdit.Label"), list.Select(static t => t.Name));
             }
         }
 
@@ -1121,6 +1158,8 @@ public sealed class ContentEditService(
             TermIds = termIds,
             TermNames = termNames,
             FeaturedMediaId = content.FeaturedMediaId,
+            Format = content.Type == "post" && current.TryGetValue(PostFormats.Taxonomy, out var formats) && formats.Count > 0
+                ? PostFormats.FromSlug(formats[0].Slug) : null,
             Fields = content.Fields,
             Version = content.Version,
         };
@@ -1165,7 +1204,9 @@ public sealed class ContentEditService(
 
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>> ResolveTermsAsync(ContentTypeDefinition type, Content? existing, ContentEditInput input, ClaimsPrincipal user, List<string> errors, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        // 通用术语表单只更新显示的分类法，保留专用控件或插件管理的既有关系。
+        var result = existing is null ? new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal)
+            : new Dictionary<string, IReadOnlyList<long>>(existing.Terms, StringComparer.Ordinal);
         var current = existing is null ? null : await terms.ForContentAsync(existing.Id, cancellationToken);
         foreach (var taxonomy in TaxonomiesOf(type))
         {
@@ -1200,14 +1241,14 @@ public sealed class ContentEditService(
                 {
                     if (!canManage)
                     {
-                        errors.Add(translator["没有「{0}」这个{1}，你没有权限新建。", name, TermListService.Item(taxonomy)]);
+                        errors.Add(translator["ContentEdit.ThereIsNoNamedAndYouDoNotHavePermission", name, localizers.Create(taxonomy.PluginId, string.Empty)[TermListService.Item(taxonomy)].Value].Value);
                         continue;
                     }
 
                     var created = await terms.SaveAsync(new TermDraft(taxonomy.Name) { Name = name }, cancellationToken);
                     if (created.Vetoed || created.Term is null)
                     {
-                        errors.Add(created.Messages.Count > 0 ? created.Messages[0] : translator["没有建成「{0}」。", name]);
+                        errors.Add(created.Messages.Count > 0 ? created.Messages[0] : translator["ContentEdit.WasNotCreated", name].Value);
                         continue;
                     }
 
@@ -1236,7 +1277,8 @@ public sealed class ContentEditService(
         ContentEditConflict? conflict,
         IReadOnlyList<string>? denied,
         CancellationToken cancellationToken,
-        bool allRevisions = false)
+        bool allRevisions = false,
+        bool onlyAutosave = false)
     {
         var capabilityType = type.CapabilityType ?? type.Name;
         var canPublish = await capabilities.HasAsync(user, Capabilities.Content(capabilityType, Capabilities.Publish), cancellationToken);
@@ -1251,7 +1293,7 @@ public sealed class ContentEditService(
                 continue;
             }
 
-            statusOptions.Add(new NpOption(name, statuses.Find(name)?.Label is { } statusLabel ? translator[statusLabel] : name));
+            statusOptions.Add(new NpOption(name, statuses.Find(name) is { } statusDefinition ? localizers.Create(statusDefinition.PluginId, string.Empty)[statusDefinition.Label].Value : name));
         }
 
         var authors = new List<NpOption>();
@@ -1265,7 +1307,7 @@ public sealed class ContentEditService(
         if (type.Supports.HasFlag(ContentFeature.Hierarchy))
         {
             // 照 WordPress 页面属性框的 wp_dropdown_pages：按树排、每层缩进三个空格；自己和自己的子孙不能当父级（exclude_tree）
-            parents.Add(new NpOption("", translator["（无父级）"]));
+            parents.Add(new NpOption("", translator["Rows.NoParent"].Value));
             var page = await contents.QueryAsync(new ContentQuery { Types = [type.Name], Statuses = [.. ContentStatus.All.Where(static s => s != ContentStatus.Trashed)], PageSize = 200, Order = ContentOrder.TitleAscending }, cancellationToken);
             var byParent = page.Items.GroupBy(static c => c.ParentId ?? 0).ToDictionary(static g => g.Key, static g => g.ToList());
             var seen = new HashSet<long>();
@@ -1283,7 +1325,7 @@ public sealed class ContentEditService(
                         continue;
                     }
 
-                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? translator["（无标题）"] : child.Title)));
+                    parents.Add(new NpOption(child.Id.ToString(CultureInfo.InvariantCulture), new string(' ', depth * 3) + (string.IsNullOrEmpty(child.Title) ? translator["PublishPanel.NoTitle"].Value : child.Title)));
                     Walk(child.Id, depth + 1);
                 }
             }
@@ -1312,7 +1354,7 @@ public sealed class ContentEditService(
                 Mark(existing.Id);
             }
 
-            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? translator["（无标题）"] : c.Title)));
+            parents.AddRange(page.Items.Where(c => !seen.Contains(c.Id) && !descendants.Contains(c.Id)).Select(c => new NpOption(c.Id.ToString(CultureInfo.InvariantCulture), string.IsNullOrEmpty(c.Title) ? translator["PublishPanel.NoTitle"].Value : c.Title)));
         }
 
         // 模板（照 WordPress 的 page_template_meta_box）：「默认模板」打头，再是主题给这个类型声明的；一个都没有就不出这一项。
@@ -1322,13 +1364,13 @@ public sealed class ContentEditService(
         var currentTemplate = type.IsPublic && input.Template is { Length: > 0 } named && named != DefaultTemplate ? named : null;
         if (templates.Count > 0 || currentTemplate is not null)
         {
-            templateOptions.Add(new NpOption(DefaultTemplate, translator["默认模板"]));
+            templateOptions.Add(new NpOption(DefaultTemplate, translator["ContentList.DefaultTemplate"].Value));
             if (currentTemplate is not null && !templates.Any(t => string.Equals(t.Name, currentTemplate, StringComparison.Ordinal)))
             {
                 templateOptions.Add(new NpOption(currentTemplate, currentTemplate));
             }
 
-            templateOptions.AddRange(templates.Select(t => new NpOption(t.Name, translator[t.Title])));
+            templateOptions.AddRange(templates.Select(t => new NpOption(t.Name, translator[t.Title].Value)));
         }
 
         var taxonomyPanels = new List<ContentEditTaxonomy>();
@@ -1378,24 +1420,25 @@ public sealed class ContentEditService(
 
         var revisions = new List<ContentEditRevision>();
         var revisionCount = 0;
-        if (existing is not null && type.Supports.HasFlag(ContentFeature.Revisions))
+        if (existing is not null && denied is null && type.Supports.HasFlag(ContentFeature.Revisions))
         {
-            var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
-            revisionCount = all.Count;
-            var names = new Dictionary<long, string>();
-            foreach (var revision in all.Take(allRevisions ? all.Count : RecentRevisions))
+            IReadOnlyList<Revision> visible;
+            if (onlyAutosave)
             {
-                var revisionAuthor = "—";
-                if (revision.AuthorId is { } authorId)
-                {
-                    if (!names.TryGetValue(authorId, out revisionAuthor))
-                    {
-                        revisionAuthor = (await users.GetAsync(authorId, cancellationToken))?.DisplayName ?? "—";
-                        names[authorId] = revisionAuthor;
-                    }
-                }
-
-                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => translator["自动保存"], RevisionKind.Publish => translator["发布"], _ => translator["修订"] }, revisionAuthor!));
+                visible = user.GetUserId() is long viewer && await contents.GetAutosaveAsync(existing.Id, viewer, cancellationToken) is { } own ? [own] : [];
+            }
+            else
+            {
+                var all = (await contents.RevisionsAsync(existing.Id, includeAutosaves: true, cancellationToken)).OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToList();
+                revisionCount = all.Count;
+                visible = allRevisions ? all : [.. all.Take(RecentRevisions)];
+            }
+            var authorIds = visible.Where(static r => r.AuthorId.HasValue).Select(static r => r.AuthorId.GetValueOrDefault()).Distinct().ToArray();
+            var authorsById = await users.ForIdsAsync(authorIds, cancellationToken);
+            foreach (var revision in visible)
+            {
+                var revisionAuthor = revision.AuthorId is { } authorId && authorsById.TryGetValue(authorId, out var revisionUser) ? revisionUser.DisplayName : "—";
+                revisions.Add(new ContentEditRevision(revision, revision.Kind switch { RevisionKind.Autosave => translator["Content.Autosave"].Value, RevisionKind.Publish => translator["Content.Publish"].Value, _ => translator["PostSummary.Revisions"].Value }, revisionAuthor));
             }
         }
 
@@ -1436,7 +1479,7 @@ public sealed class ContentEditService(
             AuthorName = authorName,
             Locale = string.IsNullOrEmpty(existing?.Locale) ? site.Current.Locale : existing!.Locale,
             SavedAt = existing?.UpdatedAt,
-            StatusBadge = existing is null ? null : ContentListService.DescribeStatus(existing.Status, translator) is { } described ? (described.Label, described.Tone) : (statuses.Find(existing.Status)?.Label is { } badgeLabel ? translator[badgeLabel] : existing.Status, NpTone.Success),
+            StatusBadge = existing is null ? null : ContentListService.DescribeStatus(existing.Status, translator) is { } described ? (described.Label, described.Tone) : (statuses.Find(existing.Status) is { } badgeDefinition ? localizers.Create(badgeDefinition.PluginId, string.Empty)[badgeDefinition.Label].Value : existing.Status, NpTone.Success),
             InTrash = existing?.Status == ContentStatus.Trashed,
             Denied = denied,
         };

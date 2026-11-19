@@ -12,10 +12,11 @@
 @page "/admin/themes"
 @inherits AdminPage
 @inject ThemeListService ThemeList
-<PageTitle>@T["主题"] · @Admin.Site.Name</PageTitle>
+@inject RegionAdminService Regions
+<PageTitle>@T["Catalog.Themes"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["主题"]" />
+  <NpPageHeader Title="@T["Catalog.Themes"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -23,12 +24,16 @@
 {
   return;
 }
-<NpPageHeader Title="@T["主题"]">
+<NpPageHeader Title="@T["Catalog.Themes"].Value">
   <Actions>
-    <span class="pg-themes__count" aria-label="@(T["共 {0} 个主题", _shown.Count])" data-np-theme-count>@_shown.Count</span>
+    <span class="pg-themes__count" aria-label="@(T["Themes.ThemesInTotal", _shown.Count].Value)" data-np-theme-count>@_shown.Count</span>
     @if (_model.CanInstall)
     {
-      <NpButton Href="@Endpoints.ThemeActionEndpoints.AddPath" Size="NpSize.Sm">@T["安装主题"]</NpButton>
+      <NpButton Href="@Endpoints.ThemeActionEndpoints.AddPath" Size="NpSize.Sm">@T["ThemeInstallPage.InstallThemes"].Value</NpButton>
+      @if (_model.HasSources)
+      {
+        <NpButton Href="@AdminPaths.ThemeUpdates" Size="NpSize.Sm">@T["ThemeBatch.UpdateThemes"].Value</NpButton>
+      }
     }
   </Actions>
 </NpPageHeader>
@@ -36,7 +41,7 @@
 @if (_model.Unmet is { } unmet)
 {
   @* 启用被主题的 requires.* 挡住（ShellChangeKind.Unmet）：缺什么逐条列出来 *@
-  <NpBanner Tone="NpTone.Danger" Alert Title="@(T["无法启用主题「{0}」：", unmet.Name])" class="pg-themes__unmet">
+  <NpBanner Tone="NpTone.Danger" Alert Title="@(T["ThemesPage.CannotActivateTheTheme", unmet.Name].Value)" class="pg-themes__unmet">
     @foreach (var problem in unmet.Problems)
     {
       <span class="pg-themes__problem">@problem</span>
@@ -54,17 +59,17 @@
 {
   @* 只有一个主题时不出搜索框（同 WordPress） *@
   <form method="get" action="@ListPath" class="pg-themes__search" role="search">
-    <NpSearchBox Id="np-theme-search" Value="@Query" Button="@T["搜索已安装主题"]" Filter data-np-theme-search />
+    <NpSearchBox Id="np-theme-search" Value="@Query" Button="@T["ThemesPage.SearchInstalledThemes"].Value" Filter data-np-theme-search />
   </form>
 }
 
-<p class="pg-themes__none" data-np-theme-none hidden="@(_shown.Count > 0)">@T["未找到主题，请重新搜索。"]</p>
+<p class="pg-themes__none" data-np-theme-none hidden="@(_shown.Count > 0)">@T["Themes.NoThemesFoundTryADifferentSearch"].Value</p>
 <div class="pg-themes" data-np-themes>
   @foreach (var theme in _model.Themes)
   {
     <div class="@NpClasses.Join("pg-theme", theme.IsActive ? "is-active" : null)" aria-labelledby="@TitleId(theme.Id)" hidden="@(!_shown.Contains(theme))"
          data-np-theme="@theme.Id" data-name="@theme.Name" data-search="@SearchText(theme)" data-np-theme-has-update="@(theme.LatestVersion is null ? null : "1")">
-      <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@(T["主题详情：{0}", theme.Name])" data-np-theme-more>
+      <a class="pg-theme__shot" href="@DetailUrl(theme.Id)" aria-label="@(T["Themes.ThemeDetails", theme.Name].Value)" data-np-theme-more>
         @if (theme.Screenshot is { } shot)
         {
           <img src="@shot" alt="" loading="lazy" />
@@ -73,7 +78,7 @@
         {
           <span class="pg-theme__blank" aria-hidden="true"></span>
         }
-        <span class="pg-theme__more" aria-hidden="true">@T["主题详情"]</span>
+        <span class="pg-theme__more" aria-hidden="true">@T["ThemeInstallPage.ThemeDetails"].Value</span>
       </a>
       @if (theme.LatestVersion is not null)
       {
@@ -81,11 +86,11 @@
         <div class="pg-plugins__notice pg-plugins__notice--warning pg-theme__notice" data-np-theme-update-message="@theme.Id">
           <p>@UpdateIcons<span data-np-notice-text>@if (theme.CanUpdate)
             {
-              <text>@T["有新版本可用。"]</text><button type="submit" form="np-theme-actions" name="action" value="@("update:" + theme.Id)" class="pg-plugins__inline-btn" aria-label="@(T["立即更新「{0}」", theme.Name])" data-np-theme-update="@theme.Id">@T["立即更新"]</button>
+              <text>@T["ThemesPage.ANewVersionIsAvailable"].Value</text><button type="submit" form="np-theme-actions" name="action" value="@("update:" + theme.Id)" class="pg-plugins__inline-btn" aria-label="@(T["PluginsPage.UpdateNow", theme.Name].Value)" data-np-theme-update="@theme.Id">@T["PluginDetailPage.UpdateNow"].Value</button>
             }
             else
             {
-              <text>@T["新版本现在可用。"]</text>
+              <text>@T["ThemesPage.ANewVersionIsAvailableNow"].Value</text>
             }</span></p>
         </div>
       }
@@ -98,18 +103,25 @@
         <h2 class="pg-theme__name" id="@TitleId(theme.Id)">
           @if (theme.IsActive)
           {
-            <span>@T["已启用："]</span>
+            <span>@T["ThemesPage.Active"].Value</span>
           }
           @theme.Name
         </h2>
         <div class="pg-theme__actions">
           @if (theme.IsActive)
           {
-            <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.ThemeSettings(theme.Id)" aria-label="@(T["自定义{0}", theme.Name])">@T["自定义"]</a>
+            if (Regions.Declared(theme.Id).Count > 0)
+            {
+              <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.Regions(theme.Id)" aria-label="@T["Dashboard.Edit", theme.Name].Value">@T["Common.Edit"].Value</a>
+            }
+            else
+            {
+              <a class="np-btn np-btn--sm np-btn--primary" href="@AdminPaths.ThemeSettings(theme.Id)" aria-label="@(T["ThemesPage.Customize", theme.Name].Value)">@T["ColorRow.Custom"].Value</a>
+            }
           }
           else if (theme.ParentMissing)
           {
-            <span class="pg-theme__broken">@T["缺少父主题 {0}", theme.Parent]</span>
+            <span class="pg-theme__broken">@T["ThemesPage.MissingParentTheme", (theme.Parent) ?? string.Empty].Value</span>
           }
           else if (theme.Incompatible is not null)
           {
@@ -130,7 +142,7 @@
     <div class="pg-theme pg-theme--add">
       <a class="pg-theme__add" href="@Endpoints.ThemeActionEndpoints.AddPath">
         <span class="pg-theme__shot"><span class="pg-theme__plus" aria-hidden="true"><NpIcon Name="plus" Filled Size="74" /></span></span>
-        <h2 class="pg-theme__name">@T["安装主题"]</h2>
+        <h2 class="pg-theme__name">@T["ThemeInstallPage.InstallThemes"].Value</h2>
       </a>
     </div>
   }
@@ -140,12 +152,12 @@
 {
   @* 同 WordPress .broken-themes：名称、问题；装进安装根的给「删除」（先 confirm），缺父主题且配了主题源的给「安装父主题」 *@
   <div class="pg-themes__broken">
-    <h3>@T["损坏的主题"]</h3>
-    <p>@T["下列主题已安装但不完整。"]</p>
+    <h3>@T["ThemesPage.BrokenThemes"].Value</h3>
+    <p>@T["ThemesPage.TheFollowingThemesAreInstalledButIncomplete"].Value</p>
     <table>
       <tr>
-        <th>@T["名称"]</th>
-        <th>@T["描述"]</th>
+        <th>@T["AuditWriter.Name"].Value</th>
+        <th>@T["MenuEditor.Description"].Value</th>
         @if (_model.CanInstall)
         {
           <td></td>
@@ -165,7 +177,7 @@
             <td>
               @if (broken.Deletable)
               {
-                <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + broken.Id)" class="np-btn np-btn--sm pg-themes__delete" aria-label="@(T["删除 {0}", broken.Name])" data-np-confirm="@ConfirmDelete">@T["删除"]</button>
+                <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + broken.Id)" class="np-btn np-btn--sm pg-themes__delete" aria-label="@(T["ThemesPage.Delete", broken.Name].Value)" data-np-confirm="@ConfirmDelete">@T["Common.Delete"].Value</button>
               }
             </td>
             @if (_model.HasSources)
@@ -173,7 +185,7 @@
               <td>
                 @if (broken.MissingParent is { } parent)
                 {
-                  <button type="submit" form="np-theme-actions" name="action" value="@("install:" + parent)" class="np-btn np-btn--sm" data-np-long="@T["正在安装父主题…"]">@T["安装父主题"]</button>
+                  <button type="submit" form="np-theme-actions" name="action" value="@("install:" + parent)" class="np-btn np-btn--sm" data-np-long="@T["ThemesPage.InstallingTheParentTheme"].Value">@T["ThemesPage.InstallParentTheme"].Value</button>
                 }
               </td>
             }
@@ -195,16 +207,16 @@
     <a class="pg-overlay__backdrop" href="@ListUrl" tabindex="-1" aria-hidden="true" data-np-theme-close></a>
     <div class="pg-overlay__wrap" role="dialog" aria-modal="true" aria-labelledby="@nameId" tabindex="0">
       <div class="pg-overlay__header">
-        @Nav(detail, previous, "prev", "chevron-left", T["显示上一个主题"])
-        @Nav(detail, next, "next", "chevron-right", T["显示下一个主题"])
-        <a class="pg-overlay__close" href="@ListUrl" data-np-theme-close><NpIcon Name="close" Size="22" /><span class="np-sr">@T["关闭详情对话框"]</span></a>
+        @Nav(detail, previous, "prev", "chevron-left", T["ThemesPage.ShowPreviousTheme"].Value)
+        @Nav(detail, next, "next", "chevron-right", T["ThemesPage.ShowNextTheme"].Value)
+        <a class="pg-overlay__close" href="@ListUrl" data-np-theme-close><NpIcon Name="close" Size="22" /><span class="np-sr">@T["ThemesPage.CloseTheDetailsDialog"].Value</span></a>
       </div>
       <div class="pg-overlay__about">
         <div class="pg-overlay__shots">
           <div class="pg-overlay__shot">
             @if (detail.Screenshot is { } shot)
             {
-              <img src="@shot" alt="@(T["{0} 截图", detail.Name])" loading="lazy" />
+              <img src="@shot" alt="@(T["ThemesPage.Screenshot", detail.Name].Value)" loading="lazy" />
             }
             else
             {
@@ -215,16 +227,16 @@
         <div class="pg-overlay__info">
           @if (detail.IsActive)
           {
-            <span class="pg-overlay__current">@T["已启用的主题"]</span>
+            <span class="pg-overlay__current">@T["ThemesPage.ActiveTheme"].Value</span>
           }
           @if (detail.IsPreviewing)
           {
-            <span class="pg-overlay__current">@T["正在预览"]</span>
+            <span class="pg-overlay__current">@T["ThemesPage.Previewing"].Value</span>
           }
-          <h2 class="pg-overlay__name" id="@nameId">@detail.Name<span class="pg-overlay__version" data-np-theme-version>@T["版本：{0}", detail.Version]</span></h2>
+          <h2 class="pg-overlay__name" id="@nameId">@detail.Name<span class="pg-overlay__version" data-np-theme-version>@T["Themes.Version", detail.Version].Value</span></h2>
           @if (detail.Author is { } author)
           {
-            <p class="pg-overlay__author">@T["作者："]@if (detail.AuthorUri is { } authorUri)
+            <p class="pg-overlay__author">@T["ExportPage.Author"].Value@if (detail.AuthorUri is { } authorUri)
               {
                 <a href="@authorUri" rel="noopener noreferrer">@author</a>
               }
@@ -235,7 +247,7 @@
           }
           else
           {
-            <p class="pg-overlay__author">@T["主题 ID："]<code>@detail.Id</code></p>
+            <p class="pg-overlay__author">@T["ThemesPage.ThemeID"].Value<code>@detail.Id</code></p>
           }
           @if (detail.Incompatible is { } incompatibleDetail)
           {
@@ -247,14 +259,14 @@
             @* WordPress 的「更新可用」框（get_theme_update_available）：原文是「X 有新版本可用。查看版本 v 详情或立即更新。」；
                NetPress 没有主题详情页（主题源里只有包的元数据），所以没有「查看版本详情」链接，只剩「立即更新」 *@
             <div class="pg-plugins__notice pg-plugins__notice--warning pg-overlay__update" data-np-theme-update-message="@detail.Id">
-              <h3 class="pg-overlay__update-title">@T["更新可用"]</h3>
+              <h3 class="pg-overlay__update-title">@T["ThemesPage.UpdateAvailable"].Value</h3>
               <p>@UpdateIcons<strong data-np-notice-text>@if (detail.CanUpdate)
                 {
-                  @T["{0} 有新版本可用。", detail.Name]<button type="submit" form="np-theme-actions" name="action" value="@("update:" + detail.Id)" class="pg-plugins__inline-btn" aria-label="@(T["立即更新「{0}」", detail.Name])" data-np-theme-update="@detail.Id">@T["立即更新"]</button><text>@T["。"]</text>
+                  @T["PluginsPage.ANewVersionOfIsAvailable", detail.Name].Value<button type="submit" form="np-theme-actions" name="action" value="@("update:" + detail.Id)" class="pg-plugins__inline-btn" aria-label="@(T["PluginsPage.UpdateNow", detail.Name].Value)" data-np-theme-update="@detail.Id">@T["PluginDetailPage.UpdateNow"].Value</button><text>@T["PluginsPage.Label"].Value</text>
                 }
                 else
                 {
-                  @T["{0} 有新版本可用。", detail.Name]
+                  @T["PluginsPage.ANewVersionOfIsAvailable", detail.Name].Value
                 }</strong></p>
             </div>
           }
@@ -268,25 +280,25 @@
               @* 整句交给翻译器，<strong> 包着的父主题名当参数传进去（同 WordPress 的 printf） *@
               @if (detail.ParentMissing)
               {
-                @((MarkupString)T["这是 {0} 的子主题，但找不到父主题，不能预览或启用。", Strong(parent)])
+                @((MarkupString)T["ThemesPage.ThisIsAChildThemeOfButTheParentTheme", Strong(parent)].Value)
               }
               else
               {
-                @((MarkupString)T["这是 {0} 的子主题。", Strong(parent)])
+                @((MarkupString)T["ThemesPage.ThisIsAChildThemeOf", Strong(parent)].Value)
               }
             </p>
           }
           @if (detail.HasAssembly)
           {
-            <p class="pg-overlay__tags"><span>@T["特性："]</span>@T["带程序集（启用会重建站点运行时）"]</p>
+            <p class="pg-overlay__tags"><span>@T["ThemesPage.Features"].Value</span>@T["ThemesPage.WithAssembliesActivatingRebuildsTheSiteRuntime"].Value</p>
           }
         </div>
       </div>
       <div class="pg-overlay__actions">
         @if (detail.IsActive)
         {
-          <a class="np-btn np-btn--primary" href="@AdminPaths.ThemeSettings(detail.Id)">@T["自定义"]</a>
-          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">@T["模板"]</a>
+          <a class="np-btn np-btn--primary" href="@AdminPaths.ThemeSettings(detail.Id)">@T["ColorRow.Custom"].Value</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplateWorkspace(detail.Id)">@T["Rows.Templates"].Value</a>
         }
         else
         {
@@ -299,14 +311,14 @@
             @Preview(detail, primary: true, returnUrl: DetailUrl(detail.Id), large: true)
             @Activate(detail, primary: false, large: true)
           }
-          <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">@T["设置"]</a>
-          <a class="np-btn" href="@AdminPaths.ThemeTemplates(detail.Id)">@T["模板"]</a>
+          <a class="np-btn" href="@AdminPaths.ThemeSettings(detail.Id)">@T["CommandPalette.Settings"].Value</a>
+          <a class="np-btn" href="@AdminPaths.ThemeTemplateWorkspace(detail.Id)">@T["Rows.Templates"].Value</a>
         }
         @if (detail.Deletable)
         {
           @* WordPress：! data.active && data.actions.delete；有脚本时 confirm 后 Ajax 删，没有脚本时是普通提交 *@
-          <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + detail.Id)" class="np-btn pg-overlay__delete" aria-label="@(T["删除 {0}", detail.Name])"
-                  data-np-theme-delete="@detail.Id" data-name="@detail.Name" data-np-theme-confirm="@ConfirmDelete">@T["删除"]</button>
+          <button type="submit" form="np-theme-actions" name="action" value="@("delete:" + detail.Id)" class="np-btn pg-overlay__delete" aria-label="@(T["ThemesPage.Delete", detail.Name].Value)"
+                  data-np-theme-delete="@detail.Id" data-name="@detail.Name" data-np-theme-confirm="@ConfirmDelete">@T["Common.Delete"].Value</button>
         }
       </div>
     </div>
@@ -317,7 +329,7 @@
     private const string ListPath = "/admin/themes";
 
     /// <summary>删除前的确认（WordPress themes.php 的 settings.confirmDelete）。</summary>
-    private string ConfirmDelete => T["您确认删除此主题吗？\n\n点击「取消」放弃，点击「确定」删除。"];
+    private string ConfirmDelete => T["Themes.AreYouSureYouWantToDeleteThisThemeCancel"].Value;
 
     private ThemesPageModel? _model;
     private List<ThemeRow> _shown = [];
@@ -386,9 +398,9 @@
           <button
             type="submit" name="action" value="@("activate:" + theme.Id)"
             class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm", primary ? "np-btn--primary" : null)"
-            aria-label="@(T["启用{0}", theme.Name])"
-            data-np-long="@T["正在重建站点运行时…"]"
-            data-np-confirm="@(theme.HasAssembly ? T["这个主题带程序集，启用会重建站点运行时。"] : null)">@T["启用"]</button>
+            aria-label="@(T["PluginsPage.Activate", theme.Name].Value)"
+            data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value"
+            data-np-confirm="@(theme.HasAssembly ? T["ThemeInstallPage.ThisThemeShipsAssembliesActivatingItRebuildsTheSiteRuntime"].Value : null)">@T["DiscussionSettingsPage.Activate"].Value</button>
         </form>
     };
 
@@ -400,13 +412,13 @@
     {
       if (large)
       {
-        <button type="button" class="np-btn np-btn--primary" disabled aria-label="@(T["实时预览{0}", theme.Name])">@T["实时预览"]</button>
-        <button type="button" class="np-btn" disabled aria-label="@(T["无法启用「{0}」", theme.Name])">@T["无法启用"]</button>
+        <button type="button" class="np-btn np-btn--primary" disabled aria-label="@(T["ThemesPage.LivePreview", theme.Name].Value)">@T["ThemeInstallPage.LivePreview"].Value</button>
+        <button type="button" class="np-btn" disabled aria-label="@(T["ThemesPage.CannotActivate", theme.Name].Value)">@T["ThemesPage.CannotBeActivated"].Value</button>
       }
       else
       {
-        <button type="button" class="np-btn np-btn--sm" disabled aria-label="@(T["无法启用「{0}」", theme.Name])">@T["无法启用"]</button>
-        <button type="button" class="np-btn np-btn--sm np-btn--primary" disabled aria-label="@(T["实时预览{0}", theme.Name])">@T["实时预览"]</button>
+        <button type="button" class="np-btn np-btn--sm" disabled aria-label="@(T["ThemesPage.CannotActivate", theme.Name].Value)">@T["ThemesPage.CannotBeActivated"].Value</button>
+        <button type="button" class="np-btn np-btn--sm np-btn--primary" disabled aria-label="@(T["ThemesPage.LivePreview", theme.Name].Value)">@T["ThemeInstallPage.LivePreview"].Value</button>
       }
     };
 
@@ -418,11 +430,11 @@
           <input type="hidden" name="returnUrl" value="@returnUrl" />
           @if (theme.IsPreviewing)
           {
-            <button type="submit" name="action" value="stop-preview" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm")">@T["结束预览"]</button>
+            <button type="submit" name="action" value="stop-preview" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm")">@T["ThemesPage.EndPreview"].Value</button>
           }
           else
           {
-            <button type="submit" name="action" value="@("preview:" + theme.Id)" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm", primary ? "np-btn--primary" : null)" aria-label="@(T["实时预览{0}", theme.Name])">@T["实时预览"]</button>
+            <button type="submit" name="action" value="@("preview:" + theme.Id)" class="@NpClasses.Join("np-btn", large ? null : "np-btn--sm", primary ? "np-btn--primary" : null)" aria-label="@(T["ThemesPage.LivePreview", theme.Name].Value)">@T["ThemeInstallPage.LivePreview"].Value</button>
           }
         </form>
     };

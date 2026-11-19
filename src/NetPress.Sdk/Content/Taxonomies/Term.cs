@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NetPress.Contents.Fields;
 using NetPress.Hooks;
 
 namespace NetPress.Contents.Taxonomies;
@@ -142,6 +143,15 @@ public enum TermOrder
 
     /// <summary>描述倒序，再按名称。</summary>
     DescriptionDescending,
+
+    /// <summary>术语 ID 正序。</summary>
+    Id,
+
+    /// <summary>术语 ID 倒序。</summary>
+    IdDescending,
+
+    /// <summary>按 <see cref="TermQuery.Ids"/> 的首次出现顺序，先筛选有效项再分页。</summary>
+    Include,
 }
 
 /// <summary>术语查询。不可变。</summary>
@@ -159,6 +169,9 @@ public sealed record TermQuery
     /// <summary>父术语；<see langword="null"/> 不限（要只取顶层用 <see cref="TopLevel"/>）。</summary>
     public long? ParentId { get; init; }
 
+    /// <summary>只取这个术语的全部后代，不包含它自身。</summary>
+    public long? AncestorId { get; init; }
+
     /// <summary>只取顶层术语。</summary>
     public bool TopLevel { get; init; }
 
@@ -173,6 +186,12 @@ public sealed record TermQuery
 
     /// <summary>不要没有内容的术语。</summary>
     public bool HideEmpty { get; init; }
+
+    /// <summary>隐藏空项时保留有非空后代的祖先，数量仍为该术语自己的内容数。</summary>
+    public bool IncludeEmptyAncestors { get; init; }
+
+    /// <summary>明确读取完整结果，忽略页码与每页上限；结果页码为 1。</summary>
+    public bool Unpaged { get; init; }
 
     /// <summary>页码，从 1 起。</summary>
     public int Page { get; init; } = 1;
@@ -267,6 +286,9 @@ public sealed record TermSaved(Term Term, Term? Before, bool IsNew);
 /// <summary>术语钩子。带键的钩子以分类法为键：<c>TermHooks.Saved.For("category")</c>。</summary>
 public static class TermHooks
 {
+    /// <summary>筛选当前用户可在后台术语表单查看和提交的已声明字段。</summary>
+    public static readonly AsyncFilterHook<IReadOnlyList<FieldDefinition>, TaxonomyDefinition> AdminFields = new("term.admin-fields");
+
     /// <summary>保存前，可否决。相当于 WordPress 的 <c>pre_insert_term</c>。</summary>
     public static readonly KeyedActionHook<TermSaving> Saving = new("term.saving");
 
@@ -306,6 +328,13 @@ public interface ITermStore
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>结果页。</returns>
     Task<TermPage> QueryAsync(TermQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>批量取得分类法各术语的已发布内容数；含后代时同一内容只计一次，不逐术语查询。</summary>
+    /// <param name="taxonomy">分类法。</param>
+    /// <param name="includeDescendants">是否计入同一分类法的后代。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>术语 ID 到数量的映射。</returns>
+    Task<IReadOnlyDictionary<long, int>> PublishedCountsAsync(string taxonomy, bool includeDescendants = false, CancellationToken cancellationToken = default);
 
     /// <summary>某个术语的全部后代（分层分类法），按层级深度与名称。</summary>
     /// <param name="id">术语 ID。</param>

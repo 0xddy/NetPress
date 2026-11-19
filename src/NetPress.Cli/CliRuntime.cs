@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
 using NetPress.Api;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Data.MySql;
 using NetPress.Data.PostgreSql;
 using NetPress.Data.Sqlite;
 using NetPress.Identity;
@@ -16,8 +19,10 @@ using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Modules.Audit;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Comments;
 using NetPress.Modules.Feeds;
+using NetPress.Modules.Mcp;
 using NetPress.Modules.Menus;
 using NetPress.Modules.Notifications;
 using NetPress.Modules.Posts;
@@ -42,10 +47,13 @@ internal sealed record CliSettings(string? DataDirectory, string? Database, stri
 internal sealed class CliRuntime : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
+    private readonly ApplicationLifetime _lifetime;
 
     private CliRuntime(ServiceProvider services, string dataDirectory, string database, TextWriter output, TextWriter error)
     {
         _services = services;
+        _lifetime = (ApplicationLifetime)services.GetRequiredService<IHostApplicationLifetime>();
+        _lifetime.NotifyStarted();
         DataDirectory = dataDirectory;
         Database = database;
         Output = output;
@@ -108,11 +116,15 @@ internal sealed class CliRuntime : IAsyncDisposable
         IDatabaseProvider provider = database switch
         {
             "POSTGRESQL" or "POSTGRES" or "NPGSQL" => new PostgreSqlDatabaseProvider(),
-            _ => new SqliteDatabaseProvider(),
+            "MYSQL" => new MySqlDatabaseProvider(),
+            "" or "SQLITE" => new SqliteDatabaseProvider(),
+            _ => throw new InvalidOperationException("数据库提供者必须是 sqlite、postgresql 或 mysql。"),
         };
         var connectionString = settings.ConnectionString ?? configuration.GetConnectionString("netpress") ?? $"Data Source={Path.Combine(dataDirectory, "netpress.db")}";
 
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(_ => configuration);
+        services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         services.AddLogging(logging =>
         {
             logging.SetMinimumLevel(settings.Verbose ? LogLevel.Information : LogLevel.Warning);
@@ -130,8 +142,10 @@ internal sealed class CliRuntime : IAsyncDisposable
                     typeof(SitemapsPlugin).Assembly,
                     typeof(SearchPlugin).Assembly,
                     typeof(WebhooksPlugin).Assembly,
+                    typeof(McpPlugin).Assembly,
                     typeof(AuditPlugin).Assembly,
                     typeof(NotificationsPlugin).Assembly)
+                .AddBuiltInPlugins(enabledByDefault: false, typeof(ClassicEditorPlugin).Assembly)
                 .ConfigurePlugins(plugins =>
                 {
                     plugins.WatchDevPaths = false;
@@ -140,13 +154,17 @@ internal sealed class CliRuntime : IAsyncDisposable
                 }))
             .AddNetPressContent()
             .AddNetPressRouting()
-            .AddNetPressTheming(configuration)
+            .AddNetPressTheming(configuration, dataDirectory)
             .AddNetPressBlocks()
-            .AddNetPressIdentity(identity => identity.KeysDirectory = Path.Combine(dataDirectory, "keys"))
+            .AddNetPressIdentity(identity =>
+            {
+                identity.KeysDirectory = Path.Combine(dataDirectory, "keys");
+                identity.AllowInsecureOAuth = configuration.GetValue<bool>("Identity:AllowInsecureOAuth");
+            })
             // 命令行进程不跑工作者：job run 手动跑一轮
             .AddNetPressJobs(jobs => jobs.Worker = false)
             // 媒体要在任务之后：派生尺寸的任务 media.regenerate 登记进任务注册表
-            .AddNetPressMedia(media => media.UploadsDirectory = Path.Combine(dataDirectory, "uploads"))
+            .AddNetPressMedia(configuration, dataDirectory)
             .AddNetPressTransfer(transfer => configuration.GetSection(TransferOptions.SectionName).Bind(transfer))
             .AddNetPressLocalization(localization =>
             {
@@ -183,29 +201,18 @@ internal sealed class CliRuntime : IAsyncDisposable
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
-        if (pending.Length > 0)
-        {
-            await db.Database.MigrateAsync(cancellationToken);
-        }
+        await scope.ServiceProvider.GetRequiredService<IDatabaseProvider>().MigrateAsync(db, cancellationToken);
 
         return pending;
     }
 
-    /// <summary>当前站点描述：库里的，或者「全部内置模块 + 默认主题」的默认描述（版本 0）。</summary>
+    /// <summary>当前站点描述：库里的，或者含默认启用模块与默认主题的描述（版本 0）。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>描述与是否来自库。</returns>
     public async Task<(ShellDescriptor Descriptor, bool Stored)> CurrentDescriptorAsync(CancellationToken cancellationToken)
     {
-        ShellDescriptor? stored = null;
-        try
-        {
-            stored = await Descriptors.LoadAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Data.Common.DbException)
-        {
-            // 没有表：按未安装处理
-        }
-
+        // 描述存储已将尚未迁移表达为 null；连接、权限与查询故障必须向命令边界传播。
+        var stored = await Descriptors.LoadAsync(cancellationToken);
         return stored is null ? (await ShellHost.CreateDefaultDescriptorAsync(0, cancellationToken), false) : (stored, true);
     }
 
@@ -240,8 +247,29 @@ internal sealed class CliRuntime : IAsyncDisposable
         return false;
     }
 
+    /// <summary>构建并保存新的站点描述，成功后才发布 Shell。</summary>
+    public async Task<bool> ApplyAsync(ShellDescriptor descriptor, CancellationToken cancellationToken)
+    {
+        var result = await ShellSwitch.ApplyAsync(ShellHost, Descriptors, descriptor, cancellationToken);
+        if (result.Succeeded)
+            return true;
+        await Error.WriteLineAsync($"Shell 变更失败（步骤 {result.Step ?? result.Kind.ToString()}，插件 {result.PluginId ?? "-"}）：{result.Message}");
+        return false;
+    }
+
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _services.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _lifetime.StopApplication();
+        try
+        {
+            await _services.DisposeAsync();
+        }
+        finally
+        {
+            _lifetime.NotifyStopped();
+        }
+    }
 
     /// <summary>随部署的主题根：内容根往上找几级的 <c>themes/</c>，里面要有 <c>theme.json</c>；主题安装根不算（在数据目录里运行时它也叫 themes）。</summary>
     private static string? FindThemes(string contentRoot, string? installDirectory)

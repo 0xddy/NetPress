@@ -1,10 +1,13 @@
 /**
  * 行内标记的命令与查询（行内工具栏与链接浮层用的那一层，纯状态计算，不碰 DOM）。
  * 标记本身在 schema 里：link / strong / em / underline / strike / code / mark / sub / sup；
- * 代码区块的 spec.marks 是 ""，这种块里不许任何标记，所以按钮要整条灰掉（canFormat）。
+ * 代码区块允许显式格式，其他声明 spec.marks="" 的纯文本块仍不允许格式（canFormat）。
  */
 import type { Mark, MarkType, ResolvedPos } from "prosemirror-model";
-import type { Command, EditorState } from "prosemirror-state";
+import { TextSelection, type Command, type EditorState } from "prosemirror-state";
+import { linkRel } from "../schema/link-rel";
+import { inlineLinkEntity, type InlineLinkEntity } from "../schema/link-entity";
+import { safeAddress } from "./figure-html";
 
 /** 光标 / 选区上这个标记生效没有。 */
 export function markActive(state: EditorState, type: MarkType): boolean {
@@ -32,6 +35,10 @@ export const clearFormats: Command = (state, dispatch) => {
 export interface LinkInfo {
   readonly href: string;
   readonly title: string | null;
+  readonly newTab: boolean;
+  readonly rel: string | null;
+  readonly className: string | null;
+  readonly entity?: InlineLinkEntity | undefined;
   readonly from: number;
   readonly to: number;
 }
@@ -89,6 +96,10 @@ export function linkAt(state: EditorState): LinkInfo | null {
   return {
     href: typeof href === "string" ? href : "",
     title: typeof title === "string" ? title : null,
+    newTab: found.mark.attrs.target === "_blank",
+    rel: typeof found.mark.attrs.rel === "string" ? found.mark.attrs.rel : null,
+    className: typeof found.mark.attrs.class === "string" ? found.mark.attrs.class : null,
+    entity: inlineLinkEntity(found.mark.attrs.entityId, found.mark.attrs.entityType),
     from: found.from,
     to: found.to,
   };
@@ -103,17 +114,70 @@ function linkTarget(state: EditorState): { from: number; to: number } | null {
 
 /**
  * 设链接：先去掉范围里的旧链接再加新的。
- * 第二个参数是「新窗口打开」：schema 的 link 标记还没有 target 属性，这一期不存，界面只管收集。
+ * 允许空光标插入时，使用站内建议标题或地址本身作为文字。
  */
-export function setLink(href: string, _newTab: boolean): Command {
+export function setLink(
+  href: string,
+  newTab: boolean,
+  insertAtCaret = false,
+  options: {
+    readonly text?: string | undefined;
+    readonly nofollow?: boolean | undefined;
+    readonly className?: string | undefined;
+    readonly entity?: InlineLinkEntity | undefined;
+  } = {},
+): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
     const target = type ? linkTarget(state) : null;
-    if (!type || !target || target.from === target.to) return false;
+    if (
+      !type ||
+      !safeAddress(href, true) ||
+      !state.selection.$from.parent.type.allowsMarkType(type)
+    )
+      return false;
+    if (
+      !target &&
+      !(
+        insertAtCaret &&
+        state.selection instanceof TextSelection &&
+        state.selection.empty &&
+        state.selection.$from.parent.inlineContent
+      )
+    )
+      return false;
     if (dispatch) {
-      const tr = state.tr
-        .removeMark(target.from, target.to, type)
-        .addMark(target.from, target.to, type.create({ href, title: null }));
+      const previous = linkAt(state);
+      const existing =
+        target && previous?.from === target.from && previous.to === target.to ? previous : null;
+      const rel = new Set(existing?.rel?.split(/\s+/));
+      if (!newTab) rel.delete("noopener");
+      if (options.nofollow === true) rel.add("nofollow");
+      if (options.nofollow === false) rel.delete("nofollow");
+      const entity = options.entity ?? (existing?.href === href ? existing.entity : undefined);
+      const mark = type.create({
+        href,
+        title: existing?.title ?? null,
+        target: newTab ? "_blank" : null,
+        rel: linkRel([...rel].join(" "), newTab),
+        class: options.className === undefined ? existing?.className ?? null : options.className || null,
+        entityId: entity?.id ?? null,
+        entityType: entity?.type ?? null,
+      });
+      const tr = state.tr;
+      if (target) {
+        if (existing && options.text !== undefined && options.text !== state.doc.textBetween(target.from, target.to))
+          tr.replaceWith(target.from, target.to, state.schema.text(options.text || href, [mark]));
+        else tr.removeMark(target.from, target.to, type).addMark(target.from, target.to, mark);
+      }
+      else
+        tr.replaceSelectionWith(
+          state.schema.text(
+            options.text || href,
+            mark.addToSet(state.storedMarks ?? state.selection.$from.marks()),
+          ),
+          false,
+        );
       dispatch(tr.scrollIntoView());
     }
     return true;
@@ -138,13 +202,26 @@ export function canFormat(state: EditorState): boolean {
   return $from.parent.type.spec.marks !== "";
 }
 
+/** 普通文字光标也能创建链接；节点选区和禁止链接标记的纯文本块不提供入口。 */
+export function canLink(state: EditorState): boolean {
+  const { selection } = state;
+  const type = state.schema.marks.link;
+  return Boolean(
+    type &&
+    selection instanceof TextSelection &&
+    selection.$from.sameParent(selection.$to) &&
+    selection.$from.parent.inlineContent &&
+    selection.$from.parent.type.allowsMarkType(type),
+  );
+}
+
 const SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/;
 const ALLOWED = new Set(["http", "https", "mailto", "tel"]);
 
 /** 整一下用户填的地址：去空格、没写协议的补 https://；只放过 http / https / mailto / tel 与站内路径。 */
 export function normalizeHref(input: string): string | null {
   const value = input.trim();
-  if (value === "" || /\s/.test(value)) return null;
+  if (value === "" || /[\s\\\p{Cc}]/u.test(value)) return null;
   if (value.startsWith("/") || value.startsWith("#") || value.startsWith(".")) return value;
   const scheme = SCHEME.exec(value);
   if (!scheme) return `https://${value}`;

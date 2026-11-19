@@ -1,0 +1,39 @@
+/* —— 提示 —— */
+.npe-c-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: var(--npa-wp-z-tooltip);
+  padding: 4px 8px;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-text);
+  color: var(--npa-wp-on-dark);
+  font-size: var(--npa-wp-fs-sm);
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: npe-fade-in 100ms linear;
+}
+
+.npe-c-tooltip__shortcut {
+  margin-left: 8px;
+  color: var(--npa-wp-border-strong);
+}
+
+@keyframes npe-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npe-c-tooltip {
+    animation: none;
+  }
+}

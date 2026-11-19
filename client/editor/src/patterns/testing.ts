@@ -65,7 +65,7 @@ export interface FakePatternService extends PatternService {
 export function fakePatternService(options: FakePatternOptions = {}): FakePatternService {
   const calls: string[] = [];
   const created: NewPattern[] = [];
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(changedId?: number) => void>();
   let current: PatternList | null = null;
   let nextId = options.nextId ?? 100;
   const notify = () => {
@@ -75,6 +75,7 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
     calls,
     created,
     available: true,
+    canCreate: true,
     list() {
       calls.push("list");
       current ??= {
@@ -89,6 +90,9 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    refresh(id) {
+      for (const listener of listeners) listener(id);
+    },
     preview(tree) {
       calls.push("preview");
       return options.preview
@@ -99,6 +103,13 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
       calls.push(`read:${id}`);
       const body = options.bodies?.[id];
       return body ? Promise.resolve(body) : Promise.reject(new Error("找不到这个样板"));
+    },
+    reference(id) {
+      const pattern = current?.items.find(item => item.id === id);
+      return pattern ? Promise.resolve(pattern) : Promise.reject(new Error("找不到这个样板"));
+    },
+    readForDetach(id) {
+      return this.read(id);
     },
     create(pattern) {
       calls.push(`create:${pattern.title}`);
@@ -112,6 +123,7 @@ export function fakePatternService(options: FakePatternOptions = {}): FakePatter
         categories: pattern.categories,
         keywords: [],
         source: "user",
+        canEdit: true,
         synced: pattern.synced,
         id,
         content: { v: 1, blocks: pattern.blocks },

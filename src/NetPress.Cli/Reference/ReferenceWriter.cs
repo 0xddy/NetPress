@@ -282,14 +282,14 @@ internal static partial class ReferenceWriter
         html.Append("<div class=\"tbl-wrap\"><table>\n  <tr><th>区块</th><th>属性</th><th>内容</th><th>supports</th></tr>\n");
         foreach (var block in blocks)
         {
-            html.Append("  <tr id=\"").Append(Esc(block.Name)).Append("\"><td><code>").Append(Esc(block.Name)).Append("</code><br>").Append(Esc(block.Title)).Append('（').Append(Esc(block.Category)).Append('）');
+            html.Append("  <tr id=\"").Append(Esc(block.Name)).Append("\"><td><code>").Append(Esc(block.Name)).Append("</code><br>").Append(Esc(NetPress.Localization.I18n.Source[block.Title].Value)).Append('（').Append(Esc(block.Category)).Append('）');
             if (block.Parent.Count > 0)
             {
                 html.Append("<br>只在 ").Append(string.Join("、", block.Parent.Select(static p => "<code>" + Esc(p) + "</code>"))).Append(" 里");
             }
 
             html.Append("</td><td>");
-            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(t) + "）" : ""))));
+            html.Append(string.Join("<br>", block.Attributes.Select(static a => "<code>" + Esc(a.Name) + "</code> " + Esc(AttributeType(a)) + (a.Default is { } d ? " = <code>" + Esc(d.GetRawText()) + "</code>" : "") + (a.Title is { } t ? "（" + Esc(NetPress.Localization.I18n.Source[t].Value) + "）" : "") + (a.Bindable ? " · 可绑定" : ""))));
             html.Append("</td><td>").Append(Esc(ContentModel(block.Content))).Append("</td><td>").Append(Esc(Supports(block.Supports))).Append("</td></tr>\n");
         }
 
@@ -342,6 +342,24 @@ internal static partial class ReferenceWriter
             parts.Add("文字色");
         }
 
+        foreach (var (enabled, label) in new[]
+        {
+            (supports.FontSize, "字号"),
+            (supports.FontFamily, "字体"),
+            (supports.FontWeight, "字重"),
+            (supports.FontStyle, "字体样式"),
+            (supports.LineHeight, "行高"),
+            (supports.LetterSpacing, "字间距"),
+            (supports.TextDecoration, "文字装饰"),
+            (supports.TextTransform, "字母大小写"),
+        })
+        {
+            if (enabled)
+            {
+                parts.Add(label);
+            }
+        }
+
         if (supports.Padding)
         {
             parts.Add("内边距");
@@ -352,6 +370,26 @@ internal static partial class ReferenceWriter
             parts.Add("外边距: " + string.Join(" ", supports.Margin));
         }
 
+        if (supports.MinHeight)
+        {
+            parts.Add("最小高度");
+        }
+
+        if (supports.MinWidth)
+        {
+            parts.Add("最小宽度");
+        }
+
+        if (supports.Layout)
+        {
+            parts.Add("布局");
+        }
+
+        if (supports.Layout && supports.BlockGap)
+        {
+            parts.Add("区块间距");
+        }
+
         if (supports.Anchor)
         {
             parts.Add("锚点");
@@ -360,6 +398,16 @@ internal static partial class ReferenceWriter
         if (!supports.ClassName)
         {
             parts.Add("不许自定义类");
+        }
+
+        if (!supports.Lock)
+        {
+            parts.Add("不显示锁定控件");
+        }
+
+        if (supports.TemplateLock)
+        {
+            parts.Add("内部区块锁定");
         }
 
         return parts.Count == 0 ? "—" : string.Join("；", parts);

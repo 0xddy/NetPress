@@ -4,6 +4,8 @@
 // 初始化时读 cookie np_flash（URL 编码的 JSON {tone,text}）：静态页表单提交的结果在下一页出来，读完就删 cookie。
 // 照 WordPress：经典后台页面上它是标题下一条可关闭的提示条（#np-flash，notice.ts）；区块编辑器（Gutenberg 用 snackbar）与没有页头的页面才弹轻提示。
 
+import { __ } from "@netpress/i18n";
+
 import { addNotice, pageHead } from "./notice";
 import { deleteCookie, icon, make, readCookie } from "./util";
 
@@ -153,7 +155,7 @@ function show(options: ToastOptions): void {
   if (duration === 0) {
     const close = make("button", "np-icon-btn np-icon-btn--sm");
     close.type = "button";
-    close.setAttribute("aria-label", "关闭");
+    close.setAttribute("aria-label", __("Common.Close"));
     close.append(icon("close", 16));
     close.addEventListener("click", () => {
       dismiss(element);

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,8 @@ namespace NetPress.Identity;
 public sealed class UserDirectory : IUserDirectory
 {
     private const string FallbackSlug = "user";
+    private const string RecoveryProvider = "NetPress.Recovery";
+    private const string RecoveryTokenName = "PasswordReset";
 
     private readonly NetPressDbContext _db;
     private readonly UserManager<UserRecord> _users;
@@ -289,11 +293,40 @@ public sealed class UserDirectory : IUserDirectory
             var ids = query.Ids;
             source = source.Where(x => ids.Contains(x.Account.Id));
         }
+        if (query.ExcludeIds.Count > 0)
+        {
+            var excluded = query.ExcludeIds;
+            source = source.Where(x => !excluded.Contains(x.Account.Id));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, "\\") || EF.Functions.Like(x.Profile.DisplayName, pattern, "\\") || EF.Functions.Like(x.Account.Email!, pattern, "\\"));
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            source = source.Where(x => EF.Functions.Like(x.Account.UserName!, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Profile.DisplayName, pattern, DatabaseDialect.LikeEscape) || EF.Functions.Like(x.Account.Email!, pattern, DatabaseDialect.LikeEscape));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.DisplayNameSearch))
+        {
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.DisplayNameSearch.Trim().ToLowerInvariant()) + "%";
+#pragma warning disable CA1304, CA1311 // 此表达式翻译为数据库 LOWER，带区域性参数或 Invariant 重载不能翻译成 SQL。
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape));
+#pragma warning restore CA1304, CA1311
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.PublicNameSearch))
+        {
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.PublicNameSearch.Trim().ToLowerInvariant()) + "%";
+#pragma warning disable CA1304, CA1311 // 翻译为数据库 LOWER，不能使用带区域性参数的重载。
+            source = source.Where(x => EF.Functions.Like(x.Profile.DisplayName.ToLower(), pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(x.Profile.Slug.ToLower(), pattern, DatabaseDialect.LikeEscape));
+#pragma warning restore CA1304, CA1311
+        }
+
+        if (query.Roles.Count > 0)
+        {
+            var names = query.Roles;
+            var roleIds = _db.Roles.Where(r => names.Contains(r.Name!)).Select(static r => r.Id);
+            source = source.Where(x => _db.UserRoles.Any(ur => ur.UserId == x.Account.Id && roleIds.Contains(ur.RoleId)));
         }
 
         if (query.Role is { } role)
@@ -387,8 +420,27 @@ public sealed class UserDirectory : IUserDirectory
     /// <inheritdoc />
     public async Task<string?> CreatePasswordResetTokenAsync(long id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
-        return account is null ? null : await _users.GeneratePasswordResetTokenAsync(account);
+        if (account is null)
+            return null;
+
+        var token = await _users.GeneratePasswordResetTokenAsync(account);
+        // 新的找回请求替代旧链接，不改变已登录会话的安全戳。
+        var saved = await _users.SetAuthenticationTokenAsync(account, RecoveryProvider, RecoveryTokenName, ResetDigest(token));
+        return saved.Succeeded ? token : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> VerifyPasswordResetTokenAsync(long id, string token, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (id <= 0 || string.IsNullOrWhiteSpace(token))
+            return false;
+
+        var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
+        return account is not null && await MatchesCurrentResetAsync(account, token)
+            && await _users.VerifyUserTokenAsync(account, _users.Options.Tokens.PasswordResetTokenProvider, UserManager<UserRecord>.ResetPasswordTokenPurpose, token);
     }
 
     /// <inheritdoc />
@@ -397,7 +449,7 @@ public sealed class UserDirectory : IUserDirectory
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         ArgumentNullException.ThrowIfNull(password);
         var account = await _users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
-        if (account is null)
+        if (account is null || !await MatchesCurrentResetAsync(account, token))
         {
             return UserSaveResult.Rejected(["这个链接已失效。"]);
         }
@@ -414,6 +466,15 @@ public sealed class UserDirectory : IUserDirectory
         await _hooks.DoAsync(UserHooks.PasswordChanged, new UserPasswordChanged(user, ByReset: true), cancellationToken);
         return UserSaveResult.Saved(user);
     }
+
+    private async Task<bool> MatchesCurrentResetAsync(UserRecord account, string token)
+    {
+        // 升级前签发的链接仍由 Identity 验证，直到过期或同一账户申请新链接。
+        var digest = await _users.GetAuthenticationTokenAsync(account, RecoveryProvider, RecoveryTokenName);
+        return digest is null || string.Equals(digest, ResetDigest(token), StringComparison.Ordinal);
+    }
+
+    private static string ResetDigest(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     /// <inheritdoc />
     public async Task<User?> CheckPasswordAsync(string userNameOrEmail, string password, CancellationToken cancellationToken = default)
@@ -520,9 +581,6 @@ public sealed class UserDirectory : IUserDirectory
         string.IsNullOrWhiteSpace(json) || json == "{}"
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     private async Task<User> MapAsync(UserRecord account, UserProfileRecord profile, CancellationToken cancellationToken)
     {

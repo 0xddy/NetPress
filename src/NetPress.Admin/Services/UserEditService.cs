@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
-using NetPress.Localization;
+using Microsoft.Extensions.Localization;
 using NetPress.Mail;
 using NetPress.Media;
 using NetPress.Routing;
@@ -135,7 +135,7 @@ public sealed class UserEditService(
     ISiteInfo site,
     IMailer mailer,
     IGeneralSettings general,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     private GeneralSettings? _general;
 
@@ -238,12 +238,12 @@ public sealed class UserEditService(
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
         if (existing is null && input.UserName.Length == 0)
         {
-            fieldErrors["userName"] = translator["填登录名。"];
+            fieldErrors["userName"] = translator["UserEdit.EnterAUsername"].Value;
         }
 
         if (input.Email.Length == 0)
         {
-            fieldErrors["email"] = translator["填邮箱。"];
+            fieldErrors["email"] = translator["CommentEdit.EnterAnEmailAddress"].Value;
         }
 
         string? password = null;
@@ -253,11 +253,11 @@ public sealed class UserEditService(
             var confirm = Text(form, "passwordConfirm");
             if (password is null)
             {
-                fieldErrors["password"] = translator["设一个密码。"];
+                fieldErrors["password"] = translator["UserEdit.SetAPassword"].Value;
             }
             else if (password != confirm)
             {
-                fieldErrors["passwordConfirm"] = translator["两次输入不一致。"];
+                fieldErrors["passwordConfirm"] = translator["Setup.TheTwoEntriesDoNotMatch"].Value;
             }
         }
 
@@ -288,7 +288,7 @@ public sealed class UserEditService(
             var result = await users.SaveAsync(draft, password, cancellationToken);
             if (result.Vetoed || result.User is null)
             {
-                return new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有保存。"]], fieldErrors);
+                return new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["Comments.NothingWasSaved"].Value], fieldErrors);
             }
 
             var saved = result.User;
@@ -297,7 +297,7 @@ public sealed class UserEditService(
                 var changed = await users.SetRolesAsync(saved.Id, wanted, cancellationToken);
                 if (changed.Vetoed || changed.User is null)
                 {
-                    return new UserEditOutcome.Invalid(changed.Messages.Count > 0 ? changed.Messages : [translator["没有改成这些角色。"]], fieldErrors);
+                    return new UserEditOutcome.Invalid(changed.Messages.Count > 0 ? changed.Messages : [translator["UserAction.TheseRolesWereNotApplied"].Value], fieldErrors);
                 }
 
                 saved = changed.User;
@@ -308,15 +308,15 @@ public sealed class UserEditService(
                 await NotifyNewUserAsync(saved, cancellationToken);
             }
 
-            return new UserEditOutcome.Saved(saved, existing is null ? translator["已添加。"] : translator["已保存。"]);
+            return new UserEditOutcome.Saved(saved, existing is null ? translator["UserEdit.Added"].Value : translator["Mediapicker.Saved"].Value);
         }
         catch (UserConflictException)
         {
-            return new UserEditOutcome.Invalid([translator["这个用户刚被人改过，重新打开再试。"]], fieldErrors);
+            return new UserEditOutcome.Invalid([translator["UserEdit.ThisUserWasJustChangedBySomeoneElseReopenIt"].Value], fieldErrors);
         }
         catch (UserNotFoundException)
         {
-            return new UserEditOutcome.Invalid([translator["这个用户已不存在。"]], fieldErrors);
+            return new UserEditOutcome.Invalid([translator["AccountAction.ThisUserNoLongerExists"].Value], fieldErrors);
         }
         catch (UserException exception)
         {
@@ -342,18 +342,18 @@ public sealed class UserEditService(
 
         if (principal.GetUserId() == existing.Id)
         {
-            return new UserEditOutcome.Invalid([translator["改自己的密码在「我的账户」里。"]], Empty);
+            return new UserEditOutcome.Invalid([translator["UserEdit.ToChangeYourOwnPasswordGoToMyAccount"].Value], Empty);
         }
 
         var fieldErrors = new Dictionary<string, string>(StringComparer.Ordinal);
         var password = Text(form, "newPassword");
         if (password is null)
         {
-            fieldErrors["newPassword"] = translator["填新密码。"];
+            fieldErrors["newPassword"] = translator["UserEdit.EnterANewPassword"].Value;
         }
         else if (password != Text(form, "newPasswordConfirm"))
         {
-            fieldErrors["newPasswordConfirm"] = translator["两次输入不一致。"];
+            fieldErrors["newPasswordConfirm"] = translator["Setup.TheTwoEntriesDoNotMatch"].Value;
         }
 
         if (fieldErrors.Count > 0)
@@ -363,8 +363,8 @@ public sealed class UserEditService(
 
         var result = await users.SetPasswordAsync(existing.Id, password!, cancellationToken);
         return result.Vetoed || result.User is null
-            ? new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["没有改密码。"]], fieldErrors)
-            : new UserEditOutcome.Saved(result.User, translator["已重置密码。"]);
+            ? new UserEditOutcome.Invalid(result.Messages.Count > 0 ? result.Messages : [translator["UserEdit.ThePasswordWasNotChanged"].Value], fieldErrors)
+            : new UserEditOutcome.Saved(result.User, translator["UserEdit.PasswordReset"].Value);
     }
 
     /// <summary>解锁：要 <c>users:edit</c>。</summary>
@@ -383,10 +383,10 @@ public sealed class UserEditService(
 
         if (!await users.UnlockAsync(existing.Id, cancellationToken))
         {
-            return new UserEditOutcome.Invalid([translator["这个用户已不存在。"]], Empty);
+            return new UserEditOutcome.Invalid([translator["AccountAction.ThisUserNoLongerExists"].Value], Empty);
         }
 
-        return new UserEditOutcome.Saved(await users.GetAsync(existing.Id, cancellationToken) ?? existing, translator["已解锁。"]);
+        return new UserEditOutcome.Saved(await users.GetAsync(existing.Id, cancellationToken) ?? existing, translator["UserEdit.Unlocked"].Value);
     }
 
     /// <summary>

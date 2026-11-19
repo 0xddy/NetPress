@@ -1,0 +1,99 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "e2b21ac570beb682dda031adddf7f848",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "70",
+        "paddingRight": "40",
+        "paddingBottom": "70",
+        "paddingLeft": "40",
+        "minHeight": "0vh",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "fdb12495112b9b305fba23a7ae6cb59a",
+          "type": "core/group",
+          "attrs": {
+            "blockGap": "40",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "fe79af1e132fc683cfbc91023ba6f0e7",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Tell your story",
+                "level": 2,
+                "align": "center",
+                "fontSize": "xx-large",
+                "customMarginRight": "0",
+                "customMarginLeft": "0",
+                "customPaddingRight": "0",
+                "customPaddingLeft": "0"
+              },
+              "children": []
+            },
+            {
+              "id": "4bdad34e22385f2ea89b5aba62514026",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Like flowers that bloom in unexpected places, every story unfolds with beauty and resilience, revealing hidden wonders.",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "5f8c38c7e37b83dd24c71a9f7ffe9993",
+              "type": "core/buttons",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "7766a1d65418f6f49d2fb936101f91ca",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Learn more"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-centered-heading",
+  "title": "Centered heading",
+  "description": "A hero with a centered heading, paragraph and button.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-centered-heading.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

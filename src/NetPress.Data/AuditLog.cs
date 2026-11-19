@@ -103,24 +103,21 @@ public sealed class AuditLog(IServiceScopeFactory scopes, TimeProvider time) : I
         {
             // 写前缀（content）时包含它的全部子类型（content:post…）；写全名（content:post）时精确匹配
             var objectType = query.ObjectType.Trim();
-            var prefix = EscapeLike(objectType) + ":%";
-            rows = rows.Where(a => a.ObjectType == objectType || EF.Functions.Like(a.ObjectType, prefix, "\\"));
+            var prefix = DatabaseDialect.EscapeLike(objectType) + ":%";
+            rows = rows.Where(a => a.ObjectType == objectType || EF.Functions.Like(a.ObjectType, prefix, DatabaseDialect.LikeEscape));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
             rows = rows.Where(a =>
-                EF.Functions.Like(a.Summary, pattern, "\\")
-                || EF.Functions.Like(a.UserName, pattern, "\\")
-                || (a.ObjectTitle != null && EF.Functions.Like(a.ObjectTitle, pattern, "\\")));
+                EF.Functions.Like(a.Summary, pattern, DatabaseDialect.LikeEscape)
+                || EF.Functions.Like(a.UserName, pattern, DatabaseDialect.LikeEscape)
+                || (a.ObjectTitle != null && EF.Functions.Like(a.ObjectTitle, pattern, DatabaseDialect.LikeEscape)));
         }
 
         return rows;
     }
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
     private static string? Trim(string? value, int max) =>
         string.IsNullOrEmpty(value) ? null : value.Length <= max ? value : value[..max];

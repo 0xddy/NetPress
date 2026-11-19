@@ -1,12 +1,14 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
+using NetPress.Blocks;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Users;
 
@@ -18,7 +20,7 @@ namespace NetPress.Admin.Endpoints;
 /// <c>returnUrl</c>、防伪令牌；
 /// <c>delete</c> 是批量永久删除（网格的「批量选择」与列表的批量操作），带若干 <c>ids</c>；
 /// <c>upload</c> 是 <c>multipart/form-data</c>（<c>file</c> 可多选，逐个处理，另带 <c>title</c> / <c>alt</c> / <c>caption</c>），
-/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>；
+/// <c>update</c> 带 <c>id</c> 与 <c>title</c> / <c>alt</c> / <c>caption</c>；详情表单带 <c>commentsPresent</c> 时，未勾选 <c>commentsOpen</c> 表示关闭评论；
 /// <c>attach</c> 带 <c>ids</c>（可逗号分隔）与查找浮层选中的 <c>found_post_id</c>，没给 <c>found_post_id</c> 就 302 回列表把浮层打开（<c>attach=</c>），
 /// <c>detach</c> 解开（批量带 <c>ids</c>，行内用 <c>detach:{id}</c>）。
 /// 另有 <c>GET /admin/_actions/media/find-posts?ps=</c>：查找浮层的候选内容（公开类型、不含媒体），回 JSON。
@@ -51,7 +53,7 @@ public static class MediaActionEndpoints
         IContentStore contents,
         IContentAuthorizer authorizer,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -74,7 +76,7 @@ public static class MediaActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -117,7 +119,7 @@ public static class MediaActionEndpoints
             {
                 if (ids.Count == 0)
                 {
-                    AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+                    AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
                     http.Response.Redirect(Closed(returnUrl));
                     return;
                 }
@@ -146,7 +148,7 @@ public static class MediaActionEndpoints
             return;
         }
 
-        AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+        AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
         http.Response.Redirect(returnUrl);
     }
 
@@ -155,19 +157,19 @@ public static class MediaActionEndpoints
         IFormCollection form,
         IMediaLibrary media,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (!await checker.HasAsync(http.User, Capabilities.MediaUpload, cancellationToken))
         {
-            AdminFlash.Error(http.Response, translator["没有权限上传文件。"]);
+            AdminFlash.Error(http.Response, translator["MediaAction.YouDoNotHavePermissionToUploadFiles"].Value);
             return;
         }
 
         var files = form.Files.GetFiles("file");
         if (files.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["先选要上传的文件。"]);
+            AdminFlash.Error(http.Response, translator["MediaAction.ChooseTheFileToUploadFirst"].Value);
             return;
         }
 
@@ -182,7 +184,7 @@ public static class MediaActionEndpoints
             var name = System.IO.Path.GetFileName(file.FileName.Replace('\\', '/'));
             if (file.Length == 0)
             {
-                failures.Add(translator["{0}：文件是空的", name]);
+                failures.Add(translator["MediaAction.TheFileIsEmpty", name].Value);
                 continue;
             }
 
@@ -198,12 +200,13 @@ public static class MediaActionEndpoints
                     Title = saved == 0 && failures.Count == 0 ? title : null,
                     Alt = alt,
                     Caption = caption,
+                    Description = form["description"].ToString(),
                     AuthorId = authorId,
                 },
                 cancellationToken);
             if (result.Vetoed)
             {
-                failures.Add(translator["{0}：{1}", name, result.Messages.Count > 0 ? string.Join(translator["；"], result.Messages) : translator["没有上传成功"]]);
+                failures.Add(translator["Announce.Label", name, result.Messages.Count > 0 ? string.Join(translator["Punctuation.Semicolon"].Value, result.Messages) : translator["MediaAction.NothingWasUploaded"].Value].Value);
                 continue;
             }
 
@@ -212,17 +215,17 @@ public static class MediaActionEndpoints
 
         if (failures.Count == 0)
         {
-            AdminFlash.Success(http.Response, translator["已上传 {0} 个文件。", Count(saved)]);
+            AdminFlash.Success(http.Response, translator["MediaAction.UploadedFiles", Count(saved)].Value);
             return;
         }
 
         if (saved == 0)
         {
-            AdminFlash.Error(http.Response, failures.Count == 1 ? translator["{0}。", failures[0]] : translator["{0} 个文件没有上传：{1}。", Count(failures.Count), string.Join(translator["；"], failures)]);
+            AdminFlash.Error(http.Response, failures.Count == 1 ? translator["MediaAction.Label", failures[0]].Value : translator["MediaAction.FilesWereNotUploaded", Count(failures.Count), string.Join(translator["Punctuation.Semicolon"].Value, failures)].Value);
             return;
         }
 
-        AdminFlash.Error(http.Response, translator["已上传 {0} 个，{1} 个失败：{2}。", Count(saved), Count(failures.Count), string.Join(translator["；"], failures)]);
+        AdminFlash.Error(http.Response, translator["MediaAction.UploadedFailed", Count(saved), Count(failures.Count), string.Join(translator["Punctuation.Semicolon"].Value, failures)].Value);
     }
 
     private static async Task UpdateAsync(
@@ -231,16 +234,17 @@ public static class MediaActionEndpoints
         IMediaLibrary media,
         IContentStore contents,
         IContentAuthorizer authorizer,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (!TryId(form["id"].ToString(), out var id))
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
-        if (!await AllowedAsync(http, id, ContentOperation.Edit, contents, authorizer, translator, cancellationToken))
+        var current = await contents.GetAsync(id, cancellationToken);
+        if (!await AllowedContentAsync(http, id, current, ContentOperation.Edit, authorizer, translator, cancellationToken))
         {
             return;
         }
@@ -248,15 +252,89 @@ public static class MediaActionEndpoints
         var title = Text(form["title"].ToString());
         if (title is null)
         {
-            AdminFlash.Error(http.Response, translator["标题不能为空。"]);
+            AdminFlash.Error(http.Response, translator["MediaAction.TheTitleCannotBeEmpty"].Value);
             return;
         }
 
         try
         {
-            // UpdateAsync 把 null 当「不改」，所以清空替代文本 / 说明要传空串
-            await media.UpdateAsync(id, title, Text(form["alt"].ToString()) ?? "", Text(form["caption"].ToString()) ?? "", cancellationToken);
-            AdminFlash.Success(http.Response, translator["已保存。"]);
+            var hasAudioTags = form.ContainsKey("artist") || form.ContainsKey("album");
+            if (hasAudioTags)
+            {
+                var audioItem = await media.GetAsync(id, cancellationToken);
+                if (audioItem is null || !audioItem.MimeType.StartsWith("audio/", StringComparison.Ordinal))
+                {
+                    AdminFlash.Error(http.Response, translator["Media.OnlyAudioTags"].Value);
+                    return;
+                }
+            }
+
+            var alt = Text(form["alt"].ToString()) ?? "";
+            var caption = Text(form["caption"].ToString()) ?? "";
+            // 浏览器以 CRLF 提交 textarea。只改其他字段时保留原描述的换行表示。
+            var previous = current!.Fields.GetText(MediaContentType.DescriptionField) ?? "";
+            var submitted = form["description"].ToString();
+            var description = form.ContainsKey("description") && previous.ReplaceLineEndings("\n") != submitted.ReplaceLineEndings("\n")
+                ? submitted : null;
+            if (form.ContainsKey("commentsPresent"))
+            {
+                if (media is not IMediaImageCopies editor)
+                {
+                    AdminFlash.Error(http.Response, translator["Media.CannotUpdateImageDetails"].Value);
+                    return;
+                }
+
+                await editor.UpdateDetailsAsync(id, new ImageCopyMetadata(title, alt, caption, description)
+                {
+                    Artist = form.TryGetValue("artist", out var artist) ? artist.ToString() : null,
+                    Album = form.TryGetValue("album", out var album) ? album.ToString() : null,
+                    CommentsOpen = form["commentsOpen"] == "open",
+                }, cancellationToken);
+                AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
+                return;
+            }
+
+            // 旧表单可能提交描述或音频标签，继续沿用原有更新路径。
+            string? remainingTitle = title;
+            if (form.ContainsKey("description") || hasAudioTags)
+            {
+                var original = current.ToDraft();
+                var draft = description is null ? original : MediaContentType.WithDescription(original, description);
+                if (title != draft.Title)
+                {
+                    draft = draft with { Title = title };
+                }
+                if (hasAudioTags)
+                {
+                    var fields = draft.Fields.ToDictionary(StringComparer.Ordinal);
+                    foreach (var (input, name) in new[] { ("artist", MediaContentType.ArtistField), ("album", MediaContentType.AlbumField) })
+                    {
+                        if (!form.TryGetValue(input, out var value))
+                            continue;
+                        var text = value.ToString().Trim();
+                        if (text.Length == 0)
+                            fields.Remove(name);
+                        else
+                            fields[name] = JsonSerializer.SerializeToElement(text, BlockTreeJsonContext.Default.String);
+                    }
+                    draft = draft with { Fields = fields };
+                }
+
+                if (!ReferenceEquals(original, draft))
+                {
+                    var saved = await contents.SaveAsync(draft, cancellationToken);
+                    if (saved.Vetoed)
+                    {
+                        AdminFlash.Error(http.Response, string.Join(Environment.NewLine, saved.Messages));
+                        return;
+                    }
+                }
+
+                remainingTitle = null;
+            }
+
+            await media.UpdateAsync(id, remainingTitle, alt, caption, cancellationToken);
+            AdminFlash.Success(http.Response, translator["Mediapicker.Saved"].Value);
         }
         catch (ContentException exception)
         {
@@ -270,12 +348,12 @@ public static class MediaActionEndpoints
         IMediaLibrary media,
         IContentStore contents,
         IContentAuthorizer authorizer,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (!TryId(raw, out var id))
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -288,11 +366,11 @@ public static class MediaActionEndpoints
         {
             if (await media.DeleteAsync(id, cancellationToken))
             {
-                AdminFlash.Success(http.Response, translator["已删除。"]);
+                AdminFlash.Success(http.Response, translator["Roles.Deleted"].Value);
             }
             else
             {
-                AdminFlash.Error(http.Response, translator["这个文件已不存在。"]);
+                AdminFlash.Error(http.Response, translator["MediaAction.ThisFileNoLongerExists"].Value);
             }
         }
         catch (ContentException exception)
@@ -307,13 +385,13 @@ public static class MediaActionEndpoints
         IMediaLibrary media,
         IContentStore contents,
         IContentAuthorizer authorizer,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         var ids = raw.Select(static value => TryId(value, out var id) ? id : 0).Where(static id => id > 0).Distinct().ToList();
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             return;
         }
 
@@ -348,11 +426,11 @@ public static class MediaActionEndpoints
 
         if (skipped == 0)
         {
-            AdminFlash.Success(http.Response, translator["已永久删除 {0} 个媒体文件。", Count(deleted)]);
+            AdminFlash.Success(http.Response, translator["MediaAction.PermanentlyDeletedMediaFiles", Count(deleted)].Value);
             return;
         }
 
-        AdminFlash.Error(http.Response, deleted == 0 ? translator["选中的文件都没能删除。"] : translator["已永久删除 {0} 个媒体文件，{1} 个没能删除。", Count(deleted), Count(skipped)]);
+        AdminFlash.Error(http.Response, deleted == 0 ? translator["MediaAction.NoneOfTheSelectedFilesCouldBeDeleted"].Value : translator["MediaAction.PermanentlyDeletedMediaFilesCouldNotBeDeleted", Count(deleted), Count(skipped)].Value);
     }
 
     /// <summary>
@@ -366,12 +444,19 @@ public static class MediaActionEndpoints
         IMediaLibrary media,
         IContentStore contents,
         IContentAuthorizer authorizer,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (ids.Count == 0)
         {
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
+            return;
+        }
+
+        if (target is { } targetId && await contents.GetAsync(targetId, cancellationToken) is { } parent
+            && !await authorizer.CanAsync(http.User, ContentOperation.Edit, parent, cancellationToken))
+        {
+            AdminFlash.Error(http.Response, translator["MediaAction.YouDoNotHavePermissionToAttachTheseFiles"].Value);
             return;
         }
 
@@ -390,6 +475,14 @@ public static class MediaActionEndpoints
 
             try
             {
+                if (target is null && (await media.GetAsync(id, cancellationToken))?.AttachedTo is { } currentId
+                    && await contents.GetAsync(currentId, cancellationToken) is { } current
+                    && !await authorizer.CanAsync(http.User, ContentOperation.Edit, current, cancellationToken))
+                {
+                    skipped++;
+                    continue;
+                }
+
                 await media.AttachAsync(id, target, cancellationToken);
                 done++;
             }
@@ -407,22 +500,22 @@ public static class MediaActionEndpoints
             AdminFlash.Success(
                 http.Response,
                 done == 1
-                    ? (attaching ? translator["已附加媒体文件。"] : translator["已分离媒体文件。"])
-                    : (attaching ? translator["已附加 {0} 个媒体文件。", Count(done)] : translator["已分离 {0} 个媒体文件。", Count(done)]));
+                    ? (attaching ? translator["MediaAction.MediaFileAttached"].Value : translator["MediaAction.MediaFileDetached"].Value)
+                    : (attaching ? translator["MediaAction.AttachedMediaFiles", Count(done)].Value : translator["MediaAction.DetachedMediaFiles", Count(done)].Value));
             return;
         }
 
         if (done == 0)
         {
-            AdminFlash.Error(http.Response, problem ?? (attaching ? translator["没有权限附加这些文件。"] : translator["没有权限分离这些文件。"]));
+            AdminFlash.Error(http.Response, problem ?? (attaching ? translator["MediaAction.YouDoNotHavePermissionToAttachTheseFiles"].Value : translator["MediaAction.YouDoNotHavePermissionToDetachTheseFiles"].Value));
             return;
         }
 
         AdminFlash.Error(
             http.Response,
             attaching
-                ? translator["已附加 {0} 个媒体文件，{1} 个没能处理。", Count(done), Count(skipped)]
-                : translator["已分离 {0} 个媒体文件，{1} 个没能处理。", Count(done), Count(skipped)]);
+                ? translator["MediaAction.AttachedMediaFilesCouldNotBeProcessed", Count(done), Count(skipped)].Value
+                : translator["MediaAction.DetachedMediaFilesCouldNotBeProcessed", Count(done), Count(skipped)].Value);
     }
 
     /// <summary>
@@ -460,19 +553,26 @@ public static class MediaActionEndpoints
         ContentOperation operation,
         IContentStore contents,
         IContentAuthorizer authorizer,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         var content = await contents.GetAsync(id, cancellationToken);
+        return await AllowedContentAsync(http, id, content, operation, authorizer, translator, cancellationToken);
+    }
+
+    private static async Task<bool> AllowedContentAsync(
+        HttpContext http, long id, Content? content, ContentOperation operation,
+        IContentAuthorizer authorizer, IStringLocalizer translator, CancellationToken cancellationToken)
+    {
         if (content is null || content.Type != MediaContentType.Name)
         {
-            AdminFlash.Error(http.Response, translator["这个文件已不存在。"]);
+            AdminFlash.Error(http.Response, translator["MediaAction.ThisFileNoLongerExists"].Value);
             return false;
         }
 
         if (!await authorizer.CanAsync(http.User, operation, content, cancellationToken))
         {
-            AdminFlash.Error(http.Response, operation == ContentOperation.Delete ? translator["没有权限删除这个文件。"] : translator["没有权限修改这个文件。"]);
+            AdminFlash.Error(http.Response, operation == ContentOperation.Delete ? translator["MediaAction.YouDoNotHavePermissionToDeleteThisFile"].Value : translator["MediaAction.YouDoNotHavePermissionToModifyThisFile"].Value);
             return false;
         }
 

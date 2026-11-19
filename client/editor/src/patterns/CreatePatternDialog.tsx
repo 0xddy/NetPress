@@ -1,62 +1,78 @@
 /**
- * 「创建样板」对话框（WordPress 区块工具栏「选项 → 创建样板」）：名称（必填）、「同步」开关（缺省开）、分类勾选。
- * 保存时 POST /content/pattern（见 service.ts）；同步样板建好后把选中的区块换成一个指向它的引用块（一个事务），
- * 不同步的样板只是存一份，选中的区块不动。失败时错误写在对话框里，不关。
- * NP/UI 的 np-dialog（原生 <dialog>，showModal 打开、焦点关在里面）；没有 showModal 的环境（jsdom）就地打开。
+ * 「添加样板」对话框：显示名称、分类标记与同步开关沿用 WordPress 的顺序和文案。
+ * 同步样板保存后仅在文档未变时替换所选区块，失败保留输入供重试。
  */
+import { __, sprintf } from "@netpress/editor-sdk";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Icon } from "../ui/icon";
+import { Button } from "../app/components/Button";
+import { Modal } from "../app/components/Modal";
+import { TextControl, ToggleControl } from "../app/sidebar/controls/controls";
 import type { EditorStore } from "../ui/store";
-import { replaceWithPatternRef, spanBlocks } from "./commands";
+import { markUnsyncedPattern, patternCreationMode, replaceWithPatternRef, spanBlocks } from "./commands";
 import type { PatternCategory } from "./service";
+import "../tokens/wp.css";
+import "../tokens/wp-sidebar.css";
+import "../app/components/components.css";
 import "./patterns.css";
 
-export interface CreatePatternDialogProps {
-  readonly store: EditorStore;
+export interface CreatePatternRequest {
   /** 要做成样板的那一段（打开时的多选范围或当前区块）。 */
   readonly from: number;
   readonly to: number;
+  readonly opener?: HTMLElement | undefined;
+  readonly closeMenu?: (() => void) | undefined;
+}
+
+export interface CreatePatternDialogProps extends CreatePatternRequest {
+  readonly store: EditorStore;
   readonly onClose: () => void;
+  /** 从窄屏概览返回时先收起遮挡画布的面板。 */
+  readonly onFocusCanvas?: (() => void) | undefined;
   readonly announce: (text: string) => void;
 }
 
 function errorText(error: unknown): string {
-  return error instanceof Error && error.message !== "" ? error.message : "创建失败，稍后再试";
+  return error instanceof Error && error.message !== ""
+    ? error.message
+    : __("CreatePatternDialog.CouldNotCreatePleaseTryAgainLater");
 }
 
-/** 「创建样板」对话框。 */
+/** 「添加样板」对话框。 */
 export function CreatePatternDialog({
   store,
   from,
   to,
+  opener,
+  closeMenu,
   onClose,
+  onFocusCanvas,
   announce,
 }: CreatePatternDialogProps) {
   const { view, codec, patterns } = store.canvas;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  // 打开时的文档：存回来时文档没变才把选中的区块换成引用块
+  const form = useRef<HTMLFormElement>(null);
+  const categoryInput = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
+  const pending = useRef(false);
+  // 保存成功后，仅在文档未变时更新选区中的来源。
   const opened = useRef(view.state.doc);
+  const mode = useRef(patternCreationMode(codec, view.state, from, to)).current;
   const [name, setName] = useState("");
-  const [synced, setSynced] = useState(true);
-  const [checked, setChecked] = useState<readonly string[]>([]);
+  const [synced, setSynced] = useState(mode === "synced");
+  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(-1);
   const [categories, setCategories] = useState<readonly PatternCategory[]>(
     () => patterns.loaded()?.categories ?? [],
   );
-  const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
   useLayoutEffect(() => {
-    const element = dialog.current;
-    if (element) {
-      if (typeof element.showModal === "function") element.showModal();
-      else element.setAttribute("open", "");
-    }
-    input.current?.focus();
+    // 等 Modal 和父布局完成焦点初始化，避免名称框的焦点被抢走。
+    queueMicrotask(() => form.current?.querySelector<HTMLInputElement>("input")?.focus());
     let alive = true;
-    // 分类来自样板列表；还没取过就取一次（取不到就不给分类）
+    // 分类建议只来自样板列表；取不到时仍可输入新名称。
     if (!patterns.loaded())
       patterns.list().then(
         (list) => {
@@ -66,22 +82,78 @@ export function CreatePatternDialog({
       );
     return () => {
       alive = false;
-      if (element && typeof element.close === "function" && element.open) element.close();
     };
   }, [patterns]);
 
-  const close = () => {
-    onClose();
-    view.focus();
+  const focusCanvas = () => {
+    if (onFocusCanvas) onFocusCanvas();
+    else if (!view.isDestroyed) view.focus();
   };
+
+  const cancel = () => {
+    if (pending.current) return;
+    onClose();
+    queueMicrotask(() => {
+      if (opener?.isConnected && !opener.closest("[inert], [hidden]")) {
+        opener.focus({ preventScroll: true });
+        if (opener.ownerDocument.activeElement === opener) return;
+      }
+      focusCanvas();
+    });
+  };
+
+  const categoryValues = (value: string) =>
+    value
+      .split(/[,，]/) // i18n: ignore — 分类输入兼容半角与全角逗号，属于解析规则。
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const found = categories.find(
+          (category) =>
+            category.name.toLowerCase() === part.toLowerCase() ||
+            category.label.toLowerCase() === part.toLowerCase(),
+        );
+        return found?.name ?? part;
+      });
+
+  const addCategories = (value: string) => {
+    setSelected((current) => [...new Set([...current, ...categoryValues(value)])]);
+    setQuery("");
+    setActive(-1);
+  };
+
+  const changeQuery = (value: string) => {
+    setActive(-1);
+    if (
+      !composing.current &&
+      /[,，]/.test(value) // i18n: ignore — 检测分类分隔符，属于输入解析。
+    ) {
+      const parts = value.split(/[,，]/); // i18n: ignore — 按半角与全角逗号拆分分类输入。
+      const pending = parts.pop()!;
+      addCategories(parts.join(","));
+      setQuery(pending);
+    } else setQuery(value);
+  };
+
+  const suggestions = query.trim()
+    ? categories.filter(
+        (category) =>
+          !selected.includes(category.name) &&
+          (category.label.toLowerCase().includes(query.trim().toLowerCase()) ||
+            category.name.toLowerCase().includes(query.trim().toLowerCase())),
+      )
+    : [];
 
   const save = async () => {
     const title = name.trim();
-    if (title === "") {
-      setMissing(true);
-      input.current?.focus();
+    if (title === "" || pending.current || composing.current) return;
+    const currentMode = !view.isDestroyed && view.editable && view.state.doc.eq(opened.current)
+      ? patternCreationMode(codec, view.state, from, to) : null;
+    if (!patterns.canCreate || currentMode === null || (synced && currentMode !== "synced")) {
+      setError(__("Service.PatternsCannotBeCreatedHere"));
       return;
     }
+    pending.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -89,135 +161,180 @@ export function CreatePatternDialog({
         title,
         synced,
         blocks: spanBlocks(codec, opened.current, from, to),
-        categories: checked,
+        categories: [...new Set([...selected, ...categoryValues(query)])],
       });
-      if (!synced || created.id === null) announce(`已创建样板「${title}」`);
-      else if (
-        view.state.doc.eq(opened.current) &&
+      const canUpdate = !view.isDestroyed && view.editable && view.state.doc.eq(opened.current);
+      if (!synced || created.id === null) {
+        if (canUpdate && !synced) {
+          const change = markUnsyncedPattern(view.state, from, to, created);
+          if (change) view.dispatch(change);
+        }
+        announce(sprintf(__("CreatePatternDialog.PatternCreated"), title));
+      } else if (
+        canUpdate && patternCreationMode(codec, view.state, from, to) === "synced" &&
         replaceWithPatternRef(codec, from, to, created.id)(view.state, view.dispatch)
       )
-        announce(`已创建同步样板「${title}」`);
-      else announce(`已创建同步样板「${title}」，原来的区块没有换掉`);
-      close();
+        announce(sprintf(__("CreatePatternDialog.SyncedPatternCreated"), title));
+      else
+        announce(
+          sprintf(__("CreatePatternDialog.SyncedPatternCreatedTheOriginalBlocksWereKept"), title),
+        );
+      closeMenu?.();
+      onClose();
+      queueMicrotask(focusCanvas);
     } catch (failure) {
+      pending.current = false;
       setSaving(false);
       setError(errorText(failure));
     }
   };
 
-  const toggle = (category: string, on: boolean) =>
-    setChecked((current) =>
-      on
-        ? [...current.filter((c) => c !== category), category]
-        : current.filter((c) => c !== category),
-    );
-
   return (
-    <dialog
-      ref={dialog}
-      class="np-dialog np-dialog--sm npe-pdlg"
-      aria-labelledby={`${id}-title`}
-      onCancel={(event) => {
-        // Esc：自己关（Preact 的状态跟着走）
-        event.preventDefault();
-        close();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-      }}
+    <Modal
+      title={__("CreatePatternDialog.AddPattern")}
+      size="small"
+      class="npe-pdlg"
+      onClose={cancel}
+      busy={saving}
     >
       <form
-        noValidate
+        ref={form}
+        class="npe-pdlg__form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!saving) void save();
+          void save();
         }}
       >
-        <div class="np-dialog__head">
-          <div class="np-dialog__titles">
-            <h2 class="np-dialog__title" id={`${id}-title`}>
-              创建样板
-            </h2>
-          </div>
-          <button type="button" class="np-icon-btn" aria-label="关闭" onClick={close}>
-            <Icon name="close" />
-          </button>
-        </div>
-        <div class="np-dialog__body">
-          <div class="np-field">
-            <label class="np-label" for={`${id}-name`}>
-              名称<span class="np-label__req">*</span>
-            </label>
+        <TextControl
+          label={__("CreatePatternDialog.DisplayName")}
+          placeholder={__("PatternsPanel.MyPatterns")}
+          value={name}
+          onChange={setName}
+          readOnly={saving}
+        />
+        <div class="npe-pdlg__categories">
+          <label class="npe-sb-label" for={`${id}-category`}>
+            {__("CreatePatternDialog.Category")}
+          </label>
+          <div class="npe-pdlg__tokens" onClick={() => categoryInput.current?.focus()}>
+            {selected.map((value) => {
+              const label = categories.find((category) => category.name === value)?.label ?? value;
+              return (
+                <span class="npe-pdlg__token" key={value}>
+                  <span>{label}</span>
+                  <Button
+                    class="npe-pdlg__remove"
+                    size="small"
+                    icon="close-small"
+                    iconSize={20}
+                    label={sprintf(__("Taxonomies.Remove"), label)}
+                    showTooltip={false}
+                    disabled={saving}
+                    onClick={() => setSelected(selected.filter((item) => item !== value))}
+                  />
+                </span>
+              );
+            })}
             <input
-              ref={input}
-              id={`${id}-name`}
-              class="np-input"
+              ref={categoryInput}
+              id={`${id}-category`}
+              class="npe-pdlg__input"
               type="text"
-              value={name}
-              aria-required="true"
-              aria-invalid={missing ? "true" : undefined}
-              aria-describedby={missing ? `${id}-name-error` : undefined}
-              onInput={(event) => {
-                setName(event.currentTarget.value);
-                setMissing(false);
+              role="combobox"
+              autoComplete="off"
+              aria-autocomplete="list"
+              aria-expanded={suggestions.length > 0}
+              aria-controls={suggestions.length > 0 ? `${id}-suggestions` : undefined}
+              aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
+              aria-describedby={`${id}-category-help`}
+              value={query}
+              disabled={saving}
+              onInput={(event) => changeQuery(event.currentTarget.value)}
+              onCompositionStart={() => {
+                composing.current = true;
+              }}
+              onCompositionEnd={(event) => {
+                composing.current = false;
+                changeQuery(event.currentTarget.value);
+              }}
+              onKeyDown={(event) => {
+                if (composing.current || event.isComposing || event.keyCode === 229) return;
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setActive(
+                    event.key === "ArrowDown"
+                      ? Math.min(active + 1, suggestions.length - 1)
+                      : Math.max(active - 1, -1),
+                  );
+                } else if (
+                  event.key === "Enter" ||
+                  event.key === "," ||
+                  event.key === "，" // i18n: ignore — 键盘分隔符匹配，属于输入解析。
+                ) {
+                  event.preventDefault();
+                  addCategories(suggestions[active]?.name ?? query);
+                } else if (event.key === "Backspace" && query === "") {
+                  setSelected(selected.slice(0, -1));
+                }
               }}
             />
-            {missing && (
-              <div class="np-field-error" id={`${id}-name-error`}>
-                请填写名称
-              </div>
-            )}
           </div>
-          <div class="np-field">
-            <label class="np-switch">
-              <input
-                type="checkbox"
-                checked={synced}
-                aria-describedby={`${id}-sync-help`}
-                onChange={(event) => setSynced(event.currentTarget.checked)}
-              />
-              <span class="np-switch__track"></span>
-              <span class="np-switch__text">同步</span>
-            </label>
-            <span class="np-help" id={`${id}-sync-help`}>
-              同步样板改一处、所有用到它的地方一起变。
-            </span>
-          </div>
-          {categories.length > 0 && (
-            <fieldset class="np-fieldset">
-              <legend>分类</legend>
-              <div class="npe-pdlg__cats">
-                {categories.map((category) => (
-                  <label class="np-check" key={category.name}>
-                    <input
-                      type="checkbox"
-                      checked={checked.includes(category.name)}
-                      onChange={(event) => toggle(category.name, event.currentTarget.checked)}
-                    />
+          {suggestions.length > 0 && (
+            <ul
+              class="npe-pdlg__suggestions"
+              id={`${id}-suggestions`}
+              role="listbox"
+              aria-label={__("CreatePatternDialog.Category")}
+            >
+              {suggestions.map((category, index) => (
+                <li key={category.name} role="presentation">
+                  <Button
+                    id={`${id}-option-${index}`}
+                    class="npe-pdlg__suggestion"
+                    role="option"
+                    aria-selected={active === index}
+                    disabled={saving}
+                    onClick={() => {
+                      addCategories(category.name);
+                      categoryInput.current?.focus();
+                    }}
+                  >
                     {category.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
-          {error !== null && (
-            <div class="np-banner np-banner--danger np-banner--compact" role="alert">
-              <div class="np-banner__body">创建失败：{error}</div>
-            </div>
-          )}
+          <p class="npe-sb-help" id={`${id}-category-help`}>
+            {__("Taxonomies.SeparateWithCommasOrTheEnterKey")}
+          </p>
         </div>
-        <div class="np-dialog__foot">
-          <button type="button" class="np-btn" onClick={close}>
-            取消
-          </button>
-          <button type="submit" class="np-btn np-btn--primary" disabled={saving}>
-            {saving ? "正在创建…" : "创建"}
-          </button>
+        <ToggleControl
+          label={__("PatternsPanel.Synced")}
+          help={mode === "unsynced" ? __("Row.ThisBlockIsLocked") : __("CreatePatternDialog.SyncThisPatternAcrossMultipleLocations")}
+          checked={synced}
+          onChange={setSynced}
+          disabled={saving || mode !== "synced"}
+        />
+        {error !== null && (
+          <p class="npe-pdlg__error" role="alert">
+            {sprintf(__("CreatePatternDialog.CreationFailed"), error)}
+          </p>
+        )}
+        <div class="npe-pdlg__actions">
+          <Button variant="tertiary" onClick={cancel} disabled={saving}>
+            {__("Common.Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={saving || name.trim() === ""}
+            busy={saving}
+          >
+            {__("Common.Add")}
+          </Button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

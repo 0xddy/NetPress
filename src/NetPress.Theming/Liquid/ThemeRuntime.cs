@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -7,6 +8,8 @@ using Fluid;
 using Fluid.Ast;
 using Fluid.Values;
 using Fluid.ViewEngine;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using NetPress.Data;
@@ -21,7 +24,7 @@ namespace NetPress.Theming.Liquid;
 /// 视图渲染器、模板解析器、令牌 CSS、主题样式表。每个请求一份的东西（<see cref="TemplateContext"/>、视图模型、<see cref="PageContext"/>）
 /// 由 <see cref="FluidPageRenderer"/> 创建。没有主题时只有核心兜底模板。
 /// </summary>
-public sealed partial class ThemeRuntime : IDisposable
+public sealed partial class ThemeRuntime : IDisposable, IBlockStyleScopes, IThemeTranslations
 {
     /// <summary>Fluid 默认的 <see cref="HtmlEncoder.Default"/> 会把所有非 ASCII 字符（含中文）编成 <c>&amp;#x…;</c> 实体，必须放行全部区域。</summary>
     public static readonly HtmlEncoder Encoder = HtmlEncoder.Create(UnicodeRanges.All);
@@ -34,18 +37,22 @@ public sealed partial class ThemeRuntime : IDisposable
     ];
 
     private readonly ILogger _logger;
+    private readonly IHttpContextAccessor? _http;
     private readonly List<IDisposable> _disposables = [];
     private readonly IReadOnlyList<IFileProvider> _layers;
     private ThemeStyleSet _styles;
+    private readonly SemaphoreSlim _refreshSettings = new(1, 1);
+    internal SemaphoreSlim TemplateRefresh { get; } = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Blocks.BlockTree?> _patterns = new(StringComparer.Ordinal);
     private readonly IReadOnlyList<string> _patternDirectories;
-    private readonly NetPress.Localization.ITranslator? _translator;
+    private readonly Microsoft.Extensions.Localization.IStringLocalizer? _translator;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _translationTables = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Blocks.BlockPattern>? _inserterPatterns;
 
-    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, NetPress.Localization.ITranslator? translator = null)
+    internal ThemeRuntime(IReadOnlyList<ThemeInfo> chain, IReadOnlyList<string> pluginTemplateDirectories, SiteSnapshot site, ThemingOptions options, ILogger logger, NetPress.Liquid.ILiquidRegistry? liquid = null, IReadOnlyList<string>? patternDirectories = null, Microsoft.Extensions.Localization.IStringLocalizer? translator = null, IHttpContextAccessor? http = null)
     {
         _logger = logger;
+        _http = http;
         _translator = translator;
         _patternDirectories = patternDirectories ?? [];
         Chain = chain;
@@ -109,8 +116,8 @@ public sealed partial class ThemeRuntime : IDisposable
         templateOptions.ValueConverters.Add(static o => o is Html html ? StringValue.Create(html.Value, encode: false) : null);
         templateOptions.ValueConverters.Add(o => o switch
         {
-            DateTimeOffset offset => TimeZoneInfo.ConvertTime(offset, timeZone),
-            DateTime { Kind: DateTimeKind.Utc } utc => TimeZoneInfo.ConvertTime(new DateTimeOffset(utc), timeZone),
+            DateTimeOffset offset => SiteTime.DisplayTime(offset, site.TimeZone),
+            DateTime { Kind: DateTimeKind.Utc } utc => SiteTime.DisplayTime(new DateTimeOffset(utc), site.TimeZone),
             _ => null,
         });
         templateOptions.ValueConverters.Add(static o => o is JsonElement element ? JsonValues.ToObject(element) ?? NilValue.Instance : null);
@@ -122,7 +129,13 @@ public sealed partial class ThemeRuntime : IDisposable
 
         templateOptions.TemplateCache = new ThemeTemplateCache();
         Renderer = new FluidViewRenderer(Options);
-        Resolver = new TemplateResolver(Files);
+        Resolver = new TemplateResolver(Files)
+        {
+            UseTwentyTwentyFiveHierarchy = chain.Any(static item => item.Manifest.Id == VisualTemplateFormat.TwentyTwentyFiveFrame),
+            AssignedPageTemplates = chain.SelectMany(static item => item.Manifest.Templates.Custom)
+                .Select(static template => template.Name).Where(static name => name.StartsWith("page-", StringComparison.Ordinal))
+                .ToHashSet(StringComparer.Ordinal),
+        };
         Translations = TranslationsFor(templateOptions.CultureInfo);
         Variations = LoadVariations(chain);
         Declarations = MergeDeclarations(chain);
@@ -136,22 +149,61 @@ public sealed partial class ThemeRuntime : IDisposable
     public IReadOnlyList<ThemeOptionDeclaration> Declarations { get; }
 
     /// <summary>合并后的 <c>settings</c>（核心默认 → 父 → 子 → 变体 → 用户）。</summary>
-    public JsonElement? Settings => Volatile.Read(ref _styles).Settings;
+    public JsonElement? Settings => CurrentStyles.Settings;
 
     /// <summary>合并后的 <c>styles</c>。</summary>
-    public JsonElement? Styles => Volatile.Read(ref _styles).Styles;
+    public JsonElement? Styles => CurrentStyles.Styles;
+
+    internal (JsonElement? Styles, JsonElement? Settings) GlobalStyleValues()
+    {
+        var snapshot = CurrentStyles;
+        return (snapshot.Styles, snapshot.Settings);
+    }
+
+    internal IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones => CurrentStyles.BlockDuotones;
+
+    internal IReadOnlyList<ThemePreset> EditorFontSizes => CurrentStyles.EditorFontSizes;
+
+    IReadOnlyDictionary<string, string> IBlockStyleScopes.Classes => CurrentStyles.ScopeClasses;
 
     /// <summary>全局样式表（核心区块基础样式 + 三级样式编译结果 + 预设与对齐类）；基础样式总在，所以实际不会为 <see langword="null"/>。</summary>
     public string? StylesCss => Volatile.Read(ref _styles).StylesCss;
+
+    /// <summary>从同一快照分别读取画布的预设与主题规则，作者关闭主题样式时仍保留区块基础能力。</summary>
+    internal (string? Tokens, string? Theme, string? Presets) EditorStyleParts()
+    {
+        var snapshot = CurrentStyles;
+        return (snapshot.TokensCss, snapshot.EditorStylesCss, StyleCss.Presets(snapshot.Settings));
+    }
 
     /// <summary>全局样式表的内容哈希（地址 <c>/_themes/_styles/{hash}.css</c>）。</summary>
     public string? StylesHash => Volatile.Read(ref _styles).StylesHash;
 
     /// <summary>生效的选项值（清单默认叠上用户存的）。</summary>
-    public IReadOnlyDictionary<string, object?> OptionValues => Volatile.Read(ref _styles).Options;
+    public IReadOnlyDictionary<string, object?> OptionValues => CurrentStyles.Options;
 
     /// <summary>选中的风格变体 ID。</summary>
-    public string? ActiveVariation => Volatile.Read(ref _styles).Variation;
+    public string? ActiveVariation => CurrentStyles.Preset?.Id is { Length: > 0 } id ? id : null;
+
+    private ThemeStyleSet? PreviewStyles =>
+        _http?.HttpContext?.Features.Get<RequestStylePreview>() is { } preview && ReferenceEquals(preview.Runtime, this)
+            ? preview.Styles
+            : null;
+
+    private ThemeStyleSet CurrentStyles => PreviewStyles ?? Volatile.Read(ref _styles);
+
+    internal (JsonElement? Theme, JsonElement? User, JsonElement? Effective) PaletteLayers()
+    {
+        var current = CurrentStyles;
+        return (MergeSettings(current.Preset, null, includeCore: false), current.UserSettings, current.Settings);
+    }
+
+    internal string? PreviewStylesCss => PreviewStyles?.StylesCss;
+
+    internal void ApplyPreview(HttpContext http, ThemeSettings settings) =>
+        http.Features.Set(new RequestStylePreview(this, Compute(settings)));
+
+    private sealed record RequestStylePreview(ThemeRuntime Runtime, ThemeStyleSet Styles);
 
     /// <summary>用户存的设置变了：重算合并、令牌、样式表与选项。</summary>
     /// <param name="settings">设置。</param>
@@ -159,6 +211,23 @@ public sealed partial class ThemeRuntime : IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         Volatile.Write(ref _styles, Compute(settings));
+    }
+
+    // 并发写请求可能按相反顺序完成通知，串行重读已提交值才不会让前台回到较早版本。
+    internal async Task RefreshStoredSettingsAsync(NetPress.Settings.ISettingStore settings)
+    {
+        if (Theme is not { } theme)
+            return;
+        await _refreshSettings.WaitAsync();
+        try
+        {
+            var latest = await settings.GetAsync(ThemeSettingsStore.KeyOf(theme.Id), ThemeSettingsJsonContext.Default.ThemeSettings);
+            ApplySettings(latest ?? ThemeSettings.Empty);
+        }
+        finally
+        {
+            _refreshSettings.Release();
+        }
     }
 
     /// <summary>读主题链上的风格变体文件 <c>styles/*.json</c>；父主题先、子主题后，同名覆盖。</summary>
@@ -243,30 +312,69 @@ public sealed partial class ThemeRuntime : IDisposable
         return result;
     }
 
+    internal JsonElement? EffectiveStyles(ThemeSettings stored, bool includeUser = true)
+    {
+        var variation = SelectedVariation(stored);
+        return MergeStyles(variation, includeUser ? StyleMerge.Get(stored.Styles, "styles") : null);
+    }
+
+    internal JsonElement? EffectiveSettings(ThemeSettings stored, bool includeUser = true)
+    {
+        var variation = SelectedVariation(stored);
+        return MergeSettings(variation, includeUser ? StyleMerge.Get(stored.Styles, "settings") : null);
+    }
+
+    private JsonElement? MergeSettings(StyleVariation? variation, JsonElement? userSettings, bool includeCore = true) =>
+        StyleMerge.Merge([includeCore ? ParseConstant(CoreTheme.SettingsJson) : null, .. Chain.Reverse().Select(static theme => theme.Manifest.Settings), variation?.Settings, userSettings]);
+
+    private JsonElement? MergeStyles(StyleVariation? variation, JsonElement? userStyles) =>
+        StyleMerge.Merge([ParseConstant(CoreTheme.StylesJson), .. Chain.Reverse().Select(static theme => theme.Manifest.Styles), variation?.Styles, userStyles]);
+
+    private StyleVariation? SelectedVariation(ThemeSettings stored)
+    {
+        var full = Variations.FirstOrDefault(variation => variation.Id == stored.Variation);
+        if (StyleMerge.Get(stored.Styles, "presetVariations") is not { ValueKind: JsonValueKind.Object } choices)
+            return full;
+
+        var settings = full?.Settings;
+        var styles = full?.Styles;
+        foreach (var (group, prefix) in new[] { ("color", "colors-"), ("typography", "typography-") })
+        {
+            if (StyleMerge.Get(choices, group) is not { ValueKind: JsonValueKind.String } selection)
+                continue;
+            var id = selection.GetString()!;
+            var preset = id.StartsWith(prefix, StringComparison.Ordinal) ? Variations.FirstOrDefault(variation => variation.Id == id) : null;
+            if (id.Length > 0 && preset is null)
+                continue;
+            settings = ThemePresetLayers.Replace(settings, preset?.Settings, group, settings: true);
+            styles = ThemePresetLayers.Replace(styles, preset?.Styles, group, settings: false);
+        }
+        return new StyleVariation(full?.Id ?? "", full?.Title ?? "", settings, styles);
+    }
+
     private ThemeStyleSet Compute(ThemeSettings stored)
     {
-        var variation = Variations.FirstOrDefault(v => v.Id == stored.Variation);
+        var variation = SelectedVariation(stored);
         var userSettings = StyleMerge.Get(stored.Styles, "settings");
         var userStyles = StyleMerge.Get(stored.Styles, "styles");
-        var settingsLayers = new List<JsonElement?> { ParseConstant(CoreTheme.SettingsJson) };
-        var stylesLayers = new List<JsonElement?> { ParseConstant(CoreTheme.StylesJson) };
-        foreach (var theme in Chain.Reverse())
-        {
-            settingsLayers.Add(theme.Manifest.Settings);
-            stylesLayers.Add(theme.Manifest.Styles);
-        }
-
-        settingsLayers.Add(variation?.Settings);
-        stylesLayers.Add(variation?.Styles);
-        settingsLayers.Add(userSettings);
-        stylesLayers.Add(userStyles);
-        var settings = StyleMerge.Merge(settingsLayers);
-        var styles = StyleMerge.Merge(stylesLayers);
+        var settings = FluidFontSizes.Resolve(MergeSettings(variation, userSettings));
+        var styles = MergeStyles(variation, userStyles);
+        // 仅从编辑器候选项排除默认字号，保留已保存区块引用的字号令牌和 CSS。
+        var editorFontSettings = StyleMerge.Get(settings, "typography.defaultFontSizes")?.ValueKind == JsonValueKind.False
+            ? FluidFontSizes.Resolve(MergeSettings(variation, userSettings, includeCore: false))
+            : settings;
+        var editorFontSizes = ThemePalette.Read(editorFontSettings, ThemePalette.FontSizesPath, "size");
 
         // 核心区块的基础布局在最前、三级规则居中、预设与对齐的类规则在后：主题的 theme.json 压得住基础布局
         //（见 BlockBaseCss），编辑器里选的颜色与间距又压得住主题默认（见 StyleCss.Presets）。
         // 基础样式总是有内容，所以 StylesCss / StylesHash 从此一定非空。
-        var css = Join(Join(BlockBaseCss.Css, StyleCss.Compile(styles, settings)), StyleCss.Presets(settings));
+        var hasUserCss = StyleMerge.Get(userStyles, "css") is not null;
+        var inheritedCss = hasUserCss
+            ? StyleMerge.Get(variation?.Styles, "css") ?? Chain.Select(static theme => StyleMerge.Get(theme.Manifest.Styles, "css")).FirstOrDefault(static css => css is not null)
+            : null;
+        var editorStyles = StyleCss.Compile(styles, settings, customCssLast: hasUserCss, userStyles,
+            inheritedCss is { ValueKind: JsonValueKind.String } themeCss ? themeCss.GetString() : null);
+        var css = Join(Join(BlockBaseCss.Css, editorStyles), StyleCss.Presets(settings));
 
         var options = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var declaration in Declarations)
@@ -285,7 +393,13 @@ public sealed partial class ThemeRuntime : IDisposable
             }
         }
 
-        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, css is null ? null : StyleCss.Hash(css), options, variation?.Id);
+        var scopes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var type in BlockGlobalStyles.ScopedBlocks)
+        {
+            if (StyleMerge.Get(styles, "blocks." + type) is { ValueKind: JsonValueKind.Object } block && block.EnumerateObject().Any())
+                scopes[type] = "np-block-" + type["core/".Length..];
+        }
+        return new ThemeStyleSet(settings, styles, TokenCss.Compile(settings), css, editorStyles, css is null ? null : StyleCss.Hash(css), options, variation, scopes.ToFrozenDictionary(StringComparer.Ordinal), ThemePalette.ReadBlockDuotones(styles, settings).ToFrozenDictionary(StringComparer.Ordinal), editorFontSizes, userSettings);
     }
 
     /// <summary>两段样式表拼起来；都没有为 <see langword="null"/>。</summary>
@@ -304,7 +418,7 @@ public sealed partial class ThemeRuntime : IDisposable
     }
 
     /// <summary>一次合并的结果（不可变，整体替换）。</summary>
-    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, string? Variation);
+    private sealed record ThemeStyleSet(JsonElement? Settings, JsonElement? Styles, string? TokensCss, string? StylesCss, string? EditorStylesCss, string? StylesHash, IReadOnlyDictionary<string, object?> Options, StyleVariation? Preset, IReadOnlyDictionary<string, string> ScopeClasses, IReadOnlyDictionary<string, ThemeDuotonePreset?> BlockDuotones, IReadOnlyList<ThemePreset> EditorFontSizes, JsonElement? UserSettings);
 
     /// <summary>主题链，子主题在前；无主题为空。</summary>
     public IReadOnlyList<ThemeInfo> Chain { get; }
@@ -341,7 +455,7 @@ public sealed partial class ThemeRuntime : IDisposable
     public TimeZoneInfo TimeZone { get; }
 
     /// <summary>令牌 CSS。</summary>
-    public string? TokensCss => Volatile.Read(ref _styles).TokensCss;
+    public string? TokensCss => CurrentStyles.TokensCss;
 
     /// <summary>主题资源的 URL：<c>/_themes/{id}/{assetVersion}/{path}</c>（版本段见 <see cref="ThemeInfo.AssetVersion"/>：装进安装根的带包哈希，同版本重装也换地址）。</summary>
     /// <param name="theme">主题。</param>
@@ -387,10 +501,22 @@ public sealed partial class ThemeRuntime : IDisposable
         Files.Invalidate();
         Resolver.Invalidate();
         _patterns.Clear();
+        Volatile.Write(ref _blockTemplates, new(StringComparer.Ordinal));
         _translationTables.Clear();
         _inserterPatterns = null;
         Options.TemplateOptions.TemplateCache = new ThemeTemplateCache();   // 片段缓存整体换掉（见 ThemeTemplateCache）
         Renderer = new FluidViewRenderer(Options);
+    }
+
+    string? IThemeTranslations.Find(string themeId, string key)
+    {
+        ArgumentNullException.ThrowIfNull(themeId);
+        ArgumentNullException.ThrowIfNull(key);
+        if (!Chain.Any(theme => theme.Id == themeId))
+            return null;
+        var culture = _http?.HttpContext?.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture;
+        var table = culture is null ? Translations : TranslationsFor(culture);
+        return table.GetValueOrDefault(key);
     }
 
     /// <summary>
@@ -400,13 +526,14 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <returns>译文或原文。</returns>
     public string Translate(string key)
     {
-        var table = _translator is null ? Translations : TranslationsFor(ResolveCulture(_translator.Locale));
+        var culture = _http?.HttpContext?.Features.Get<IRequestCultureFeature>()?.RequestCulture.UICulture;
+        var table = culture is null ? Translations : TranslationsFor(culture);
         if (table.TryGetValue(key, out var translated))
         {
             return translated;
         }
 
-        return _translator?.Translate(key) ?? key;
+        return _translator?[key].Value ?? NetPress.Localization.I18n.Source[key].Value;
     }
 
     /// <summary>
@@ -476,6 +603,43 @@ public sealed partial class ThemeRuntime : IDisposable
         using var stream = file.CreateReadStream();
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    /// 区域的内容：沿主题链找后台存过的；都没存过就用主题清单 <c>regionDefaults</c> 声明的样板（子主题优先）。都没有为 <see langword="null"/>。
+    /// </summary>
+    /// <param name="regions">区域存储。</param>
+    /// <param name="region">区域名。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>区块树。</returns>
+    public async ValueTask<Blocks.BlockTree?> RegionContentAsync(RegionStore regions, string region, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(regions);
+        foreach (var theme in Chain)
+        {
+            if (await regions.GetCachedAsync(theme.Id, region, cancellationToken).ConfigureAwait(false) is { } content)
+            {
+                return content.Body;
+            }
+        }
+
+        return RegionDefault(region);
+    }
+
+    /// <summary>主题清单给区域声明的缺省内容（<c>regionDefaults</c> 指的样板，子主题优先）；没有为 <see langword="null"/>。</summary>
+    /// <param name="region">区域名。</param>
+    /// <returns>区块树。</returns>
+    public Blocks.BlockTree? RegionDefault(string region)
+    {
+        foreach (var theme in Chain)
+        {
+            if (theme.Manifest.RegionDefaults.TryGetValue(region, out var pattern) && FindPattern(pattern) is { } tree)
+            {
+                return tree;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>读样板（<c>patterns/{name}.json</c>），按名字缓存，<see cref="Invalidate"/> 时清。</summary>
@@ -636,6 +800,8 @@ public sealed partial class ThemeRuntime : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _refreshSettings.Dispose();
+        TemplateRefresh.Dispose();
         foreach (var disposable in _disposables)
         {
             disposable.Dispose();
@@ -945,6 +1111,11 @@ public sealed partial class ThemeRuntime : IDisposable
         {
             var name = (await expression.EvaluateAsync(context)).ToStringValue();
             var encodedName = encoder.Encode(name);
+            if (context.AmbientValues.ContainsKey(VisualTemplateSource.CaptureKey))
+            {
+                await writer.WriteAsync($"<!--np-region:{encodedName}-->");
+                return Completion.Normal;
+            }
             var html = Html.Empty;
             var page = Page(context);
             if (page?.Services is { } services && page.Request is { } request)
@@ -952,13 +1123,10 @@ public sealed partial class ThemeRuntime : IDisposable
                 var declared = runtime.CreateThemeView().Regions.ContainsKey(name);
                 if (declared && services.GetService(typeof(RegionStore)) is RegionStore regions && services.GetService(typeof(Blocks.IBlockRenderer)) is Blocks.IBlockRenderer blocks)
                 {
-                    foreach (var theme in runtime.Chain)
+                    var tree = await runtime.RegionContentAsync(regions, name, page.CancellationToken).ConfigureAwait(false);
+                    if (tree is not null)
                     {
-                        if (await regions.GetCachedAsync(theme.Id, name, page.CancellationToken) is { } content)
-                        {
-                            html = await blocks.RenderAsync(content.Body, BlockContexts.For(null, page), page.CancellationToken).ConfigureAwait(false);
-                            break;
-                        }
+                        html = await blocks.RenderAsync(tree, BlockContexts.For(null, page), page.CancellationToken).ConfigureAwait(false);
                     }
                 }
 
@@ -1005,6 +1173,12 @@ public sealed partial class ThemeRuntime : IDisposable
                 return Completion.Normal;
             }
 
+            if (context.AmbientValues.TryGetValue(VisualTemplateSource.CaptureKey, out var captureValue) && captureValue is VisualTemplateSource.Capture capture)
+            {
+                await writer.WriteAsync(capture.Add(tree));
+                return Completion.Normal;
+            }
+
             if (page?.Services is not { } services || services.GetService(typeof(Blocks.IBlockRenderer)) is not Blocks.IBlockRenderer blocks)
             {
                 return Completion.Normal;
@@ -1015,7 +1189,7 @@ public sealed partial class ThemeRuntime : IDisposable
                 tree = sanitizer.Sanitize(tree, new Blocks.SanitizeContext(false));
             }
 
-            var options = BlockContexts.For(page.Request?.Content?.Ref, page);
+            var options = BlockContexts.For(page.Request?.Content?.Ref, page, model: page.Request?.Content);
             var html = await blocks.RenderAsync(tree, options, page.CancellationToken).ConfigureAwait(false);
             await writer.WriteAsync(html.Value);
             return Completion.Normal;
@@ -1274,6 +1448,7 @@ public sealed partial class ThemeRuntime : IDisposable
                 "published_asc" or "oldest" => query.OrderBy(Contents.ContentOrder.PublishedAscending),
                 "updated" or "updated_desc" => query.OrderBy(Contents.ContentOrder.UpdatedDescending),
                 "title" => query.OrderBy(Contents.ContentOrder.TitleAscending),
+                "title_desc" => query.OrderBy(Contents.ContentOrder.TitleDescending),
                 "sort" or "sort_order" => query.OrderBy(Contents.ContentOrder.SortOrder),
                 var field => query.OrderByFieldValue(field, descending),
             };
@@ -1297,9 +1472,14 @@ public sealed partial class ThemeRuntime : IDisposable
                 writer.Write("\">\n");
             }
 
-            writer.Write("<link rel=\"canonical\" href=\"");
-            writer.Write(encoder.Encode(page.Canonical));
-            writer.Write("\">\n<meta name=\"generator\" content=\"NetPress\">\n");
+            if (!string.IsNullOrEmpty(page.Canonical))
+            {
+                writer.Write("<link rel=\"canonical\" href=\"");
+                writer.Write(encoder.Encode(page.Canonical));
+                writer.Write("\">\n");
+            }
+
+            writer.Write("<meta name=\"generator\" content=\"NetPress\">\n");
             if (!string.IsNullOrEmpty(page.TokensCss))
             {
                 writer.Write("<style id=\"np-tokens\" nonce=\"");
@@ -1309,7 +1489,15 @@ public sealed partial class ThemeRuntime : IDisposable
                 writer.Write("</style>\n");
             }
 
-            if (page.StylesHref is { } styles)
+            if (page.PreviewStylesCss is { } preview)
+            {
+                writer.Write("<style id=\"np-styles\" nonce=\"");
+                writer.Write(page.Assets.Nonce);
+                writer.Write("\">");
+                writer.Write(preview.Replace("</style", "<\\/style", StringComparison.OrdinalIgnoreCase));
+                writer.Write("</style>\n");
+            }
+            else if (page.StylesHref is { } styles)
             {
                 writer.Write("<link rel=\"stylesheet\" id=\"np-styles\" href=\"");
                 writer.Write(encoder.Encode(styles));

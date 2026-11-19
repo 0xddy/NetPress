@@ -1,0 +1,175 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "cec2341da118f9013c5c57a73ba313b3",
+      "type": "core/cover",
+      "attrs": {
+        "textColor": "contrast",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingRight": "50",
+        "paddingBottom": "60",
+        "paddingLeft": "50",
+        "align": "full",
+        "elements": {
+          "link": {
+            "color": {
+              "text": "var:preset|color|contrast"
+            }
+          }
+        },
+        "layout": {
+          "type": "constrained"
+        },
+        "isDark": false,
+        "overlayColor": "base"
+      },
+      "children": [
+        {
+          "id": "8038313736578cc58ddb3462a2f2a437",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|60",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|60",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "9ee13a58b46766b61cda2aafd10dc816",
+              "type": "core/column",
+              "attrs": {
+                "width": "65%"
+              },
+              "children": [
+                {
+                  "id": "ea46a95a0ce189a86a70211b86307c9a",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "justifyContent": "stretch"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "f639efc05bc402e2f1b5654fdcd7ccb9",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Hey,",
+                        "level": 2,
+                        "align": "left",
+                        "fontStyle": "normal",
+                        "fontWeight": "300",
+                        "letterSpacing": "-0.03em",
+                        "lineHeight": "1.4",
+                        "className": "is-tt5-fluid-bio-title"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "bc01f869d0297acbe9c7e18b5a85ecfe",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "My name is Nora Winslow Keene, and I’m a committed public interest attorney. Living in Denver, Colorado, I’ve spent years championing the rights of underrepresented workers. A graduate of Stanford University, I played a key role in securing critical protections for agricultural laborers, ensuring better wages and access to healthcare. My work has focused on advocating for environmental justice and improving the quality of life for rural communities. Every case I take on is driven by the belief that everyone deserves dignity and fair treatment in the workplace.",
+                        "style": "text-subtitle"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "02fa1580b0d51150478e32da00cbf0e9",
+              "type": "core/column",
+              "attrs": {
+                "width": "35%"
+              },
+              "children": [
+                {
+                  "id": "1b1c04aaa303012466065002187a3684",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "nowrap",
+                      "justifyContent": "stretch"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "c4cfe4fd6db09f313ccfc3c646e31654",
+                      "type": "core/image",
+                      "attrs": {
+                        "src": "/_themes/twentytwentyfive/current/images/woman-splashing-water.webp",
+                        "alt": "Woman on beach, splashing water.",
+                        "size": "full",
+                        "linkDestination": "none",
+                        "aspectRatio": "3/4",
+                        "scale": "cover"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "c8625dc3d1c41120fc390803567a283a",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "<a href=\"#\">Instagram</a><br><a href=\"#\">LinkedIn</a><br><a href=\"#\">Now</a>",
+                        "align": "right",
+                        "fontSize": "x-large",
+                        "lineHeight": "1.2"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-cv-bio",
+  "title": "CV/bio",
+  "description": "A pattern for a CV/Bio landing page.",
+  "categories": [
+    "twentytwentyfive_page",
+    "about",
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-cv-bio.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "about",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

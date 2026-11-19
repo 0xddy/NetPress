@@ -86,9 +86,16 @@ public sealed class HostFixture : IAsyncLifetime
     }
 
     /// <summary>新开一个干净的浏览器上下文（独立 cookie；前台访客用它）。</summary>
+    /// <param name="options">可选设备配置；未指定的站点地址、视口与语言沿用默认值。</param>
     /// <returns>上下文。</returns>
-    public Task<IBrowserContext> NewContextAsync() =>
-        Browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl, ViewportSize = new ViewportSize { Width = 1440, Height = 900 }, Locale = "zh-CN" });
+    public Task<IBrowserContext> NewContextAsync(BrowserNewContextOptions? options = null)
+    {
+        options ??= new BrowserNewContextOptions();
+        options.BaseURL ??= BaseUrl;
+        options.ViewportSize ??= new ViewportSize { Width = 1440, Height = 900 };
+        options.Locale ??= "zh-CN";
+        return Browser.NewContextAsync(options);
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
@@ -183,8 +190,12 @@ public sealed class HostFixture : IAsyncLifetime
         start.Environment["DataDirectory"] = _dataDirectory!;
         // 静态资源（NP/UI 的 npui.css / npui.js）走静态 Web 资源清单，只在开发环境装上
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+        // 临时 E2E 宿主使用回环 HTTP，显式允许 OAuth 的测试传输。
+        start.Environment["Identity__AllowInsecureOAuth"] = "true";
         // WXR 导入下载附件缺省拒绝本机地址（防 SSRF）；E2E 里附件就在这个宿主上
         start.Environment["Transfer__AllowPrivateAddresses"] = "true";
+        // 仅隔离测试站开启 SVG，覆盖真实上传后的清洗；默认拒绝由内容测试的默认站点验证。
+        start.Environment["Media__AllowSvg"] = "true";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.AspNetCore"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.EntityFrameworkCore"] = "Warning";

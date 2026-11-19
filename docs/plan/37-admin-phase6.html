@@ -58,6 +58,10 @@
 </table></div>
 <p>验收（30）：Playwright 覆盖主流程；一个示例插件不写任何 Razor 组件就获得菜单、设置页和列表列（Events 示例：第 1 周菜单与命令，第 2 周列表列，第 4 周设置页）；axe 无严重问题；1 万条内容下列表 p95 &lt; 200 ms（20）。</p>
 
+<p>2026-11-03 在真实浏览器发布文章后，确认其标题链接出现在仪表盘动态中，再运行完整 axe 规则。该页的 <code>link-in-text-block</code> 通过；全部 18 个后台与编辑器状态均无 critical 或 serious 违例。持续回归已移除这条规则的全页豁免。逐页结果见 <code>artifacts/dashboard-axe-strict/</code>，复跑记录见 <code>artifacts/wp-block-controls/dashboard-axe-confirm.log</code>。</p>
+
+<p>共享站点的整站回归又发现两种新站单跑时没有的状态。访客留言后，评论行里的文章链接与旁边文字的对比度为 1.01:1；出现无标题文章后，日期旁的标题链接也被同一条规则标出。现为评论、文章动态和草稿标题的行内链接加下划线。评论场景提交真实留言后检查链接和 axe 结果，无障碍场景在扫描前创建无标题草稿。两项单独复跑均通过，见 <code>artifacts/wp-block-controls/dashboard-comment-link-chrome.log</code> 和 <code>dashboard-drafts-strict.log</code>。</p>
+
 <h2>五、分工</h2>
 <p>按 <a href="33-collaboration.html">33</a>：SDK 契约、内核与 Shell 接线、后台子系统的服务与外壳、测试基类由主管做；组件实现（按规范板一批一批）、行为脚本、样式搬运与 lint、独立端点由执行者按任务卡做，每个都配快照或集成测试；文案与页面验收用高级模型。</p>
 

@@ -30,10 +30,13 @@ namespace NetPress.Contents;
 /// 查询：意图过滤 → <c>Query.Expression</c> 钩子（<see cref="IQueryable{T}"/> 的 <see cref="IContentRow"/>）→ 计数、排序、分页；
 /// 结果按「查询规格 + 当前用户」缓存在 <see cref="IObjectCache"/>，标签为 <c>contents</c>、涉及的类型与术语，保存 / 删除内容时按标签失效。
 /// </summary>
-public sealed class ContentStore : IContentStore
+public sealed partial class ContentStore : IContentOutlineStore, IContentDateStore, IContentAncestryStore, IVersionedContentDeletion, IContentImportLookup
 {
+    private List<(string Type, Func<CancellationToken, Task> Notify)>? _groupNotifications;
+
     private const string FallbackSlug = "untitled";
     private const string DefaultLocale = "zh-CN";
+    private const string ChangedRevision = "要恢复的修订已变更，请重新读取后再恢复。";
     private static readonly TimeSpan QueryCacheTtl = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TermResolveTtl = TimeSpan.FromMinutes(10);
 
@@ -49,9 +52,13 @@ public sealed class ContentStore : IContentStore
     private readonly IHooks _hooks;
     private readonly TimeProvider _time;
     private readonly ISiteOptions? _siteOptions;
+    private readonly IGeneralSettings? _general;
     private readonly ISiteInfo? _site;
+    private readonly SiteSnapshotProvider? _siteSnapshots;
     private readonly IObjectCache _cache;
     private readonly ICurrentUser? _currentUser;
+    private readonly ICapabilityChecker? _capabilities;
+    private readonly IContentPasswordGate? _passwords;
     private readonly ITermStore? _terms;
     private readonly ILogger<ContentStore> _logger;
     private readonly IContentCommitParticipant[] _commitParticipants;
@@ -73,6 +80,10 @@ public sealed class ContentStore : IContentStore
     /// <param name="terms">术语存储（保存时一个术语都没选的分类法挂上它的默认术语）；没有时不补。</param>
     /// <param name="siteOptions">站点选项（新内容「允许评论」的缺省来自「讨论」设置）；没有就当允许。</param>
     /// <param name="site">站点信息（按年月日查询时把站点时区的日子换成 UTC 区间）；没有按 UTC。</param>
+    /// <param name="siteSnapshots">删除媒体后刷新站点标识。</param>
+    /// <param name="general">常规设置，周查询读取一周起始日；缺省按周一。</param>
+    /// <param name="capabilities">前台列表使用当前登录者的读取能力。</param>
+    /// <param name="passwords">前台搜索使用当前请求的内容密码授权。</param>
     /// <param name="commitParticipants">与内容共用事务的写入参与者。</param>
     public ContentStore(
         NetPressDbContext db,
@@ -90,6 +101,10 @@ public sealed class ContentStore : IContentStore
         ITermStore? terms = null,
         ISiteOptions? siteOptions = null,
         ISiteInfo? site = null,
+        SiteSnapshotProvider? siteSnapshots = null,
+        IGeneralSettings? general = null,
+        ICapabilityChecker? capabilities = null,
+        IContentPasswordGate? passwords = null,
         IEnumerable<IContentCommitParticipant>? commitParticipants = null)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -113,18 +128,29 @@ public sealed class ContentStore : IContentStore
         _hooks = hooks;
         _time = timeProvider;
         _siteOptions = siteOptions;
+        _general = general;
         _site = site;
+        _siteSnapshots = siteSnapshots;
         _cache = cache;
         _currentUser = currentUser;
+        _capabilities = capabilities;
+        _passwords = passwords;
+        _commitParticipants = commitParticipants?.ToArray() ?? [];
         _terms = terms;
         _logger = logger;
-        _commitParticipants = commitParticipants?.ToArray() ?? [];
     }
 
     /// <inheritdoc />
-    public async Task<ContentSaveResult> SaveAsync(ContentDraft draft, CancellationToken cancellationToken = default)
+    public Task<ContentSaveResult> SaveAsync(ContentDraft draft, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(draft, null, cancellationToken);
+
+    private async Task<ContentSaveResult> SaveCoreAsync(ContentDraft draft, long? reservedId, CancellationToken cancellationToken,
+        (long Id, DateTime CreatedAt)? restoreSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        var importKey = draft.Id is null ? draft.ImportKey : null;
+        if (importKey is { } key && (key.Length > 64 || string.IsNullOrWhiteSpace(key)))
+            throw new ContentException("新内容的导入来源键必须为 1 至 64 个字符。");
         var type = _types.Find(draft.Type) ?? throw new ContentException($"内容类型 {draft.Type} 没有注册");
         if (_statuses.Find(draft.Status) is null)
         {
@@ -175,8 +201,9 @@ public sealed class ContentStore : IContentStore
             throw new ContentException($"slug「{draft.Slug}」不合法：不能为空，不能含空白、斜杠、?、#、%");
         }
 
-        var validation = _fields.Validate(type, draft.Fields);
-        var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, cancellationToken);
+        var validation = _fields.Validate(type, draft.Fields, before?.Fields);
+        var (customFields, customFieldErrors) = NormalizeCustomFields(type, draft.CustomFields);
+        var (terms, termErrors) = await NormalizeTermsAsync(type, draft.Terms, draft.Format, cancellationToken);
         var featuredErrors = new List<string>();
         if (draft.FeaturedMediaId is { } mediaId)
         {
@@ -190,18 +217,19 @@ public sealed class ContentStore : IContentStore
             }
         }
 
-        if (validation.Errors.Count > 0 || termErrors.Count > 0 || featuredErrors.Count > 0)
+        if (validation.Errors.Count > 0 || customFieldErrors.Count > 0 || termErrors.Count > 0 || featuredErrors.Count > 0)
         {
-            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + termErrors.Count + featuredErrors.Count);
-            return ContentSaveResult.Rejected([.. validation.Errors, .. termErrors, .. featuredErrors]);
+            ContentLog.FieldsRejected(_logger, type.Name, validation.Errors.Count + customFieldErrors.Count + termErrors.Count + featuredErrors.Count);
+            return ContentSaveResult.Rejected([.. validation.Errors, .. customFieldErrors, .. termErrors, .. featuredErrors]);
         }
 
         terms = await WithDefaultTermsAsync(type, terms, cancellationToken);
         draft = draft with
         {
             Fields = validation.Fields,
+            CustomFields = customFields,
             Terms = terms,
-            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml)),
+            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
             Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
         };
 
@@ -220,6 +248,8 @@ public sealed class ContentStore : IContentStore
         {
             row = new ContentRecord
             {
+                Id = reservedId ?? 0,
+                ImportKey = importKey,
                 Uid = Guid.CreateVersion7(),
                 Type = type.Name,
                 Status = draft.Status,
@@ -241,6 +271,7 @@ public sealed class ContentStore : IContentStore
             row.Locale = draft.Locale!;
         }
 
+        row.CustomFields = SerializeCustomFields(draft.CustomFields);
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
         row.FeaturedMediaId = draft.FeaturedMediaId;
         row.AuthorId = draft.AuthorId;
@@ -250,8 +281,9 @@ public sealed class ContentStore : IContentStore
         row.PublishedAt = publishedAt?.UtcDateTime;
         row.Password = string.IsNullOrWhiteSpace(draft.Password) ? null : draft.Password.Trim();
         row.Sticky = draft.Sticky && type.Has(ContentFeature.Sticky);
-        // 允许评论：新内容按「讨论」设置的缺省，已有内容没给就不动（同 WordPress 的 default_comment_status）
-        row.CommentsOpen = draft.CommentsOpen ?? (before is null ? (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments) : row.CommentsOpen);
+        // 页面默认关闭讨论。其他新内容沿用站点讨论设置，已有内容只接受显式更新。
+        row.CommentsOpen = draft.CommentsOpen ?? before?.CommentsOpen ??
+            (type.Name != "page" && (_siteOptions is null || (await _siteOptions.DiscussionAsync(cancellationToken)).AllowComments));
 
         var indexRows = _fields.IndexValues(type, draft.Fields).ToList();
         var affectedTerms = new HashSet<long>(draft.Terms.Values.SelectMany(static ids => ids));
@@ -266,6 +298,14 @@ public sealed class ContentStore : IContentStore
         {
             // 内容行、索引行、术语关联、旧 slug、修订同一事务：先存内容拿到 ID，再整体替换从属行
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+            if (restoreSnapshot is { } snapshot &&
+                (!await _db.LockContentForAutosaveAsync(row.Id, type.Name, cancellationToken) ||
+                 !await _db.ContentRevisions.AsNoTracking().AnyAsync(revision => revision.ContentId == row.Id &&
+                     revision.Id == snapshot.Id && revision.CreatedAt == snapshot.CreatedAt, cancellationToken)))
+            {
+                _db.Entry(row).State = EntityState.Detached;
+                throw new ContentConflictException(ChangedRevision);
+            }
             await _db.SaveChangesAsync(cancellationToken);
             var contentId = row.Id;
             if (before is not null)
@@ -309,27 +349,29 @@ public sealed class ContentStore : IContentStore
             // 修订：支持修订的类型，内容有变化或这次是发布时记一条；同一作者的自动保存作废；超出保留数的最旧的删掉
             if (type.Supports.HasFlag(ContentFeature.Revisions))
             {
+                // 作者属文章；修订和自动保存属实际执笔人。无请求身份的导入与后台任务沿用草稿作者。
+                var revisionAuthorId = _currentUser?.Id ?? draft.AuthorId;
                 var publishing = row.Status == ContentStatus.Published && (before is null || !before.IsPublished);
-                var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields);
+                var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields) || SerializeCustomFields(before.CustomFields) != row.CustomFields;
                 if (changed || publishing)
                 {
                     revisionRow = new ContentRevisionRecord
                     {
                         ContentId = contentId,
                         Kind = RevisionKindName(publishing ? RevisionKind.Publish : RevisionKind.Manual),
-                        AuthorId = draft.AuthorId,
+                        AuthorId = revisionAuthorId,
                         Title = row.Title,
                         Excerpt = row.Excerpt,
                         Body = row.Body,
                         Fields = row.Fields,
+                        CustomFields = row.CustomFields,
                         CreatedAt = now.UtcDateTime,
                     };
                     _db.ContentRevisions.Add(revisionRow);
                 }
 
-                var authorId = draft.AuthorId;
                 var autosave = RevisionKindName(RevisionKind.Autosave);
-                await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == authorId).ExecuteDeleteAsync(cancellationToken);
+                await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind == autosave && r.AuthorId == revisionAuthorId).ExecuteDeleteAsync(cancellationToken);
             }
 
             await _db.SaveChangesAsync(cancellationToken);
@@ -350,10 +392,7 @@ public sealed class ContentStore : IContentStore
             await RecountTermsAsync(affectedTerms, cancellationToken);
             change = new ContentSaved(Map(row, draft.Terms), before, before is null);
             foreach (var participant in _commitParticipants)
-            {
                 await participant.PrepareSaveAsync(change, cancellationToken);
-            }
-
             if (transaction is not null)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -371,31 +410,75 @@ public sealed class ContentStore : IContentStore
         }
         catch
         {
-            // 回滚后丢弃已接受的 EF 快照，同一作用域可以重新读取并写入。
+            // SaveChanges 已接受过的实体快照不能留给同一导入作用域的下一次写入。
             _db.ChangeTracker.Clear();
             throw;
         }
 
         var content = change.Content;
-        InvalidateQueries(content.Type);
-        ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
-
-        await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), change, cancellationToken);
-        if (before is null || before.Status != content.Status)
+        async Task NotifyAsync(CancellationToken token)
         {
-            await _hooks.DoAsync(ContentHooks.StatusChanged.For(type.Name), new ContentStatusChanged(content, before?.Status, content.Status), cancellationToken);
-            if (content.IsPublished)
+            ContentLog.Saved(_logger, content.Id, content.Type, content.Slug, content.Status);
+            await _hooks.DoAsync(ContentHooks.Saved.For(type.Name), change, token);
+            if (before is null || before.Status != content.Status)
             {
-                await _hooks.DoAsync(ContentHooks.Published.For(type.Name), new ContentPublished(content), cancellationToken);
+                await _hooks.DoAsync(ContentHooks.StatusChanged.For(type.Name), new ContentStatusChanged(content, before?.Status, content.Status), token);
+                if (content.IsPublished)
+                    await _hooks.DoAsync(ContentHooks.Published.For(type.Name), new ContentPublished(content), token);
+            }
+            if (revisionRow is not null)
+                await _hooks.DoAsync(ContentHooks.RevisionCreated.For(type.Name), new ContentRevisionCreated(MapRevision(revisionRow), content.Ref), token);
+        }
+
+        if (_groupNotifications is { } deferred)
+        {
+            deferred.Add((content.Type, NotifyAsync));
+        }
+        else
+        {
+            await _db.AfterSaveAsync(token =>
+            {
+                InvalidateQueries(content.Type);
+                return NotifyAsync(token);
+            }, cancellationToken);
+        }
+        return ContentSaveResult.Saved(content);
+    }
+
+    /// <summary>在独立作用域内准备真实目标 ID，整组提交后才对外发布保存通知。</summary>
+    internal async Task<IReadOnlyList<Content>> CreateGroupAsync(IContentIdReservation allocator, int count,
+        Func<IReadOnlyList<long>, IReadOnlyList<ContentDraft>> prepareDrafts, CancellationToken cancellationToken)
+    {
+        var created = new List<Content>(count);
+        var notifications = new List<(string Type, Func<CancellationToken, Task> Notify)>();
+        await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var ids = await allocator.ReserveContentIdsAsync(_db, count, cancellationToken);
+            var drafts = prepareDrafts(Array.AsReadOnly(ids));
+            if (drafts is null || drafts.Count != count || drafts.Any(static draft => draft is null || draft.Id.HasValue))
+                throw new ContentException("成组创建必须为每个保留的 ID 提供一条新草稿。");
+            _groupNotifications = notifications;
+            try
+            {
+                for (var index = 0; index < count; index++)
+                {
+                    var result = await SaveCoreAsync(drafts[index], ids[index], cancellationToken);
+                    if (result.Content is not { } content)
+                        throw new ContentException(string.Join("；", result.Messages));
+                    created.Add(content);
+                }
+                await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                _groupNotifications = null;
             }
         }
-
-        if (revisionRow is not null)
-        {
-            await _hooks.DoAsync(ContentHooks.RevisionCreated.For(type.Name), new ContentRevisionCreated(MapRevision(revisionRow), content.Ref), cancellationToken);
-        }
-
-        return ContentSaveResult.Saved(content);
+        foreach (var type in notifications.Select(static n => n.Type).Distinct(StringComparer.Ordinal))
+            InvalidateQueries(type);
+        foreach (var notice in notifications)
+            await notice.Notify(CancellationToken.None);
+        return created;
     }
 
     /// <inheritdoc />
@@ -403,6 +486,16 @@ public sealed class ContentStore : IContentStore
     {
         var row = await _db.Contents.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         return row is null ? null : await MapWithTermsAsync(row, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<Content?> FindImportedAsync(string key, string type, string? slug, string? title, CancellationToken cancellationToken = default)
+    {
+        var rows = _db.Contents.AsNoTracking().Where(row => row.Type == type);
+        var row = await rows.SingleOrDefaultAsync(row => row.ImportKey == key, cancellationToken);
+        if (row is null && slug is not null)
+            row = await rows.SingleOrDefaultAsync(row => row.ImportKey == null && row.Slug == slug && (title == null || row.Title == title), cancellationToken);
+        return row is null ? null : Map(row, (await LoadTermsAsync([row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? EmptyTerms);
     }
 
     /// <inheritdoc />
@@ -415,19 +508,29 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
-    public async Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default)
+    public Task<ContentPage> QueryAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
+        CachedQueryAsync(query, "", ExecuteQueryAsync, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ContentOutlinePage> QueryOutlineAsync(ContentQuery query, CancellationToken cancellationToken = default) =>
+        CachedQueryAsync(query, "outline:", ExecuteOutlineAsync, cancellationToken);
+
+    private async Task<T> CachedQueryAsync<T>(ContentQuery query, string keyPrefix,
+        Func<ContentQuery, ClaimsPrincipal, VisitorScope?, IReadOnlyList<IReadOnlyList<long>>, CancellationToken, Task<T>> execute, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
+        var visitor = await ReadVisitorScopeAsync(query, user, cancellationToken);
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
         {
             termIds.Add(await ResolveTermIdsAsync(filter, cancellationToken));
         }
 
-        if (query.NoCache)
+        if (query.NoCache || query.DocumentFilters.Count > 0 || visitor is not null)
         {
-            return await ExecuteQueryAsync(query, user, termIds, cancellationToken);
+            return await execute(query, user, visitor, termIds, cancellationToken);
         }
 
         var tags = new List<string>(4 + termIds.Count) { CacheTags.Contents };
@@ -445,12 +548,43 @@ public sealed class ContentStore : IContentStore
             tags.Add(CacheTags.Author(authorId));
         }
 
+        tags.AddRange(query.AuthorIds.Distinct().Select(CacheTags.Author));
+
         tags.AddRange(termIds.SelectMany(static ids => ids).Distinct().Select(CacheTags.Term));
-        return await _cache.GetOrCreateAsync(QueryCacheKey(query, user), ct => new ValueTask<ContentPage>(ExecuteQueryAsync(query, user, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+        var dateScope = query.Year is not null ? $"zone:{SiteTimeZone()}:{SiteTime.Version}:" : "";
+        return await _cache.GetOrCreateAsync(keyPrefix + dateScope + QueryCacheKey(query, user), ct => new ValueTask<T>(execute(query, user, null, termIds, ct)), tags, QueryCacheTtl, cancellationToken);
+    }
+
+    // 密码凭据只留在本次数据库查询中；带角色的结果不进入共享对象缓存。
+    private sealed class VisitorScope(long userId, string[] publicTypes, string[] privateTypes, string? password)
+    {
+        internal long UserId { get; } = userId;
+        internal string[] PublicTypes { get; } = publicTypes;
+        internal string[] PrivateTypes { get; } = privateTypes;
+        internal string? Password { get; } = password;
+    }
+
+    private async ValueTask<VisitorScope?> ReadVisitorScopeAsync(ContentQuery query, ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (!query.VisitorVisibility || query.Statuses is not [ContentStatus.Published] || user.GetUserId() is not { } userId || userId <= 0 ||
+            !user.Identities.Any(static identity => identity.IsAuthenticated))
+        {
+            return null;
+        }
+
+        var types = _types.All.Where(type => type.IsPublic && (query.Types.Count == 0 || query.Types.Contains(type.Name, StringComparer.Ordinal))).ToArray();
+        var owned = _capabilities is null ? null : await _capabilities.CapabilitiesAsync(user, cancellationToken);
+        var privateTypes = types.Where(type => owned?.Contains(Capabilities.Content(type.EffectiveCapabilityType, Capabilities.ReadPrivate)) == true)
+            .Select(static type => type.Name).ToArray();
+        return new VisitorScope(userId, [.. types.Select(static type => type.Name)], privateTypes,
+            query.SearchBody && !string.IsNullOrWhiteSpace(query.Search) ? _passwords?.RememberedPassword() : null);
     }
 
     /// <summary>按意图组合过滤条件（类型、状态、slug、ID、父级、作者、搜索、时间、字段、术语）→ 表达式钩子 → 占位翻译；分页与排序由调用方加。</summary>
-    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses)
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, VisitorScope? visitor = null) =>
+        BuildRows(query, user, termIds, applyStatuses, ParseBodySearch(query), visitor);
+
+    private IQueryable<IContentRow> BuildRows(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, bool applyStatuses, SearchTerms? search, VisitorScope? visitor)
     {
         // 单个类型 / 状态用等号而不是 IN：SQLite 上 EF 把集合参数翻译成 json_each 子查询，等号才能让 (type, status, published_at) 索引既过滤又排序
         IQueryable<IContentRow> rows = _db.Contents.AsNoTracking();
@@ -468,6 +602,14 @@ public sealed class ContentStore : IContentStore
         if (!applyStatuses)
         {
         }
+        else if (visitor is not null)
+        {
+            var publicTypes = visitor.PublicTypes;
+            var privateTypes = visitor.PrivateTypes;
+            var viewerId = visitor.UserId;
+            rows = rows.Where(c => c.Status == ContentStatus.Published || c.Status == ContentStatus.Private &&
+                (privateTypes.Contains(c.Type) || (c.AuthorId == viewerId && publicTypes.Contains(c.Type))));
+        }
         else if (query.Statuses.Count == 1)
         {
             var status = query.Statuses[0];
@@ -479,9 +621,18 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => statuses.Contains(c.Status));
         }
 
+        if (query.PrivateAuthorId is { } privateAuthor)
+        {
+            rows = rows.Where(c => c.Status != ContentStatus.Private || c.AuthorId == privateAuthor);
+        }
+
         if (query.Slug is { } slug)
         {
             rows = rows.Where(c => c.Slug == slug);
+        }
+        if (query.Template is { } template)
+        {
+            rows = rows.Where(c => EF.Property<string?>(c, nameof(ContentRecord.Template)) == template);
         }
 
         if (query.Ids.Count > 0)
@@ -490,9 +641,22 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => ids.Contains(c.Id));
         }
 
+        if (query.ExcludeIds.Count > 0)
+        {
+            var excluded = query.ExcludeIds;
+            rows = rows.Where(c => !excluded.Contains(c.Id));
+        }
+
         if (query.ParentId is { } parentId)
         {
             rows = rows.Where(c => c.ParentId == parentId);
+        }
+
+        if (query.ParentIds.Count > 0)
+        {
+            var parents = query.ParentIds;
+            var unparented = parents.Contains(0);
+            rows = rows.Where(c => c.ParentId.HasValue ? parents.Contains(c.ParentId.Value) : unparented);
         }
 
         if (query.AuthorId is { } authorId)
@@ -500,21 +664,68 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(c => c.AuthorId == authorId);
         }
 
+        if (query.AuthorIds.Count > 0)
+        {
+            var authors = query.AuthorIds;
+            rows = rows.Where(c => c.AuthorId.HasValue && authors.Contains(c.AuthorId.Value));
+        }
+
+        if (query.ExcludeAuthorIds.Count > 0)
+        {
+            var excluded = query.ExcludeAuthorIds;
+            rows = rows.Where(c => !c.AuthorId.HasValue || !excluded.Contains(c.AuthorId.Value));
+        }
+
         if (query.Sticky is { } sticky)
         {
             rows = rows.Where(c => c.Sticky == sticky);
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Search))
+        if (search is not null)
         {
-            var pattern = "%" + EscapeLike(query.Search.Trim()) + "%";
-            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, "\\") || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, "\\")));
+            rows = ApplyBodySearch(rows, search, visitor);
+        }
+        else if (!query.SearchBody && !string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = "%" + DatabaseDialect.EscapeLike(query.Search.Trim()) + "%";
+            rows = rows.Where(c => EF.Functions.Like(c.Title, pattern, DatabaseDialect.LikeEscape) || (c.Excerpt != null && EF.Functions.Like(c.Excerpt, pattern, DatabaseDialect.LikeEscape)));
         }
 
         if (query.PublishedBefore is { } publishedBefore)
         {
             var cutoff = publishedBefore.UtcDateTime;
             rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt <= cutoff);
+        }
+
+        if (query.PublicationFrom is { } fromDate)
+        {
+            var from = fromDate.UtcDateTime;
+            rows = rows.Where(c => (c.PublishedAt ?? c.CreatedAt) >= from);
+        }
+
+        if (query.PublicationUntil is { } untilDate)
+        {
+            var until = untilDate.UtcDateTime;
+            rows = rows.Where(c => (c.PublishedAt ?? c.CreatedAt) < until);
+        }
+
+        // 已发布/定时内容直接比较非空发布时间，保留既有索引路径；其他状态按排序规则回退创建时间。
+        var publishedOnly = visitor is null && applyStatuses && query.Statuses.Count > 0 && query.Statuses.All(static status => status is ContentStatus.Published or ContentStatus.Scheduled);
+        if (query.PublishedBeforeCursor is { } before)
+        {
+            var date = before.PublishedAt.UtcDateTime;
+            var id = before.Id;
+            rows = publishedOnly
+                ? rows.Where(c => c.PublishedAt < date || (c.PublishedAt == date && c.Id < id))
+                : rows.Where(c => (c.PublishedAt ?? c.CreatedAt) < date || ((c.PublishedAt ?? c.CreatedAt) == date && c.Id < id));
+        }
+        if (query.PublishedAfterCursor is { } after)
+        {
+            var date = after.PublishedAt.UtcDateTime;
+            var id = after.Id;
+            rows = publishedOnly
+                ? rows.Where(c => c.PublishedAt > date || (c.PublishedAt == date && c.Id > id))
+                : rows.Where(c => (c.PublishedAt ?? c.CreatedAt) > date || ((c.PublishedAt ?? c.CreatedAt) == date && c.Id > id));
         }
 
         if (query.UpdatedBefore is { } updatedBefore)
@@ -534,10 +745,27 @@ public sealed class ContentStore : IContentStore
             {
                 var range = new DateArchive(year, query.Month, query.Day);
                 var zone = SiteTimeZone();
-                var from = ToUtc(range.Start, zone);
-                var until = ToUtc(range.End, zone);
-                rows = rows.Where(c => c.PublishedAt != null && c.PublishedAt >= from && c.PublishedAt < until);
+                var from = range.Start == DateOnly.MinValue ? DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc) : ToUtc(range.Start, zone);
+                var lastDate = year == 9999 && (query.Month is null || query.Month == 12 && (query.Day is null || query.Day == 31));
+                if (lastDate)
+                {
+                    rows = rows.Where(c => c.PublishedAt >= from || c.PublishedAt == null && c.CreatedAt >= from);
+                }
+                else
+                {
+                    var until = ToUtc(range.End, zone);
+                    rows = rows.Where(c => c.PublishedAt >= from && c.PublishedAt < until ||
+                        c.PublishedAt == null && c.CreatedAt >= from && c.CreatedAt < until);
+                }
             }
+        }
+
+        if (query.Week is { } week)
+        {
+            if (query.Year is not { } weekYear || weekYear is < 1 or > 9999 || week is < 0 or > 53 || query.WeekStart is { } weekStart && (uint)weekStart > 6U)
+                rows = rows.Where(static c => false);
+            else
+                rows = rows.Where(WeekPredicate(weekYear, week, query.WeekStart ?? DayOfWeek.Monday, SiteTimeZone()));
         }
 
         foreach (var filter in query.FieldFilters)
@@ -545,20 +773,38 @@ public sealed class ContentStore : IContentStore
             rows = rows.Where(FieldPredicate(query.Types, filter));
         }
 
-        foreach (var ids in termIds)
+        for (var i = 0; i < termIds.Count; i++)
         {
-            rows = ApplyTermFilter(rows, ids);
+            rows = ApplyTermFilter(rows, termIds[i], query.TermFilters[i]);
         }
 
         rows = _hooks.Apply(ContentQueryHooks.Expression, rows, new QueryExpressionArgs(query, user)) ?? throw new ContentException("Query.Expression 钩子返回了 null");
         rows = RewriteFieldMatches(rows, query.Types);
+        foreach (var filter in query.DocumentFilters)
+            rows = FilterDocument(rows, filter);
         return rows;
+    }
+
+    private IQueryable<IContentRow> FilterDocument(IQueryable<IContentRow> rows, ContentDocumentFilter filter)
+    {
+        if (filter.Slot is < 1 or > 3 || string.IsNullOrWhiteSpace(filter.Token) || filter.Token.Contains(':'))
+            throw new ArgumentException("必须指定有效的文档索引槽位与标记。", nameof(filter));
+
+        var slot = filter.Slot;
+        var marker = ":" + filter.Token + ":";
+        var documents = _db.Documents.Where(d => d.PluginId == filter.PluginId && d.Collection == filter.Collection)
+            .Select(d => new { d.Key, Value = slot == 1 ? d.Index1 : slot == 2 ? d.Index2 : d.Index3 });
+#pragma warning disable CA1305 // 数字由数据库转换为固定的十进制文本；带区域参数的重载不能翻译为 SQL。
+        return rows.Where(row => documents.Any(d => d.Key == row.Id.ToString() && d.Value != null
+            && d.Value.StartsWith(EF.Property<int>(row, nameof(ContentRecord.Version)).ToString() + ":") && d.Value.Contains(marker)) != filter.Exclude);
+#pragma warning restore CA1305
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(ContentQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+        query = await ResolveWeekAsync(query, cancellationToken);
         var user = _currentUser?.Principal ?? NetPressClaims.SystemPrincipal;
         var termIds = new List<IReadOnlyList<long>>(query.TermFilters.Count);
         foreach (var filter in query.TermFilters)
@@ -572,13 +818,42 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <summary>真正执行查询：意图过滤 → 表达式钩子 → 占位翻译 → 计数、排序、分页。查询在 <see cref="IContentRow"/> 上组合，EF 仍按 <see cref="ContentRecord"/> 翻译与物化。</summary>
-    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    private async Task<ContentPage> ExecuteQueryAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
+        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
+        if (window.Rows is null)
+            return new ContentPage([], window.Page, window.Size, window.Total);
+        var records = (await window.Rows.ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
+        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
+        return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], window.Page, window.Size, window.Total);
+    }
+
+    private async Task<ContentOutlinePage> ExecuteOutlineAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor, IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
+    {
+        var window = await ReadQueryWindowAsync(query, user, visitor, termIds, cancellationToken);
+        if (window.Rows is null)
+            return new ContentOutlinePage([], window.Page, window.Size, window.Total);
+        var items = await window.Rows.Select(row => new ContentOutline(row.Id, row.ParentId, row.Type, row.Slug, row.Title)).ToListAsync(cancellationToken);
+        return new ContentOutlinePage(items, window.Page, window.Size, window.Total);
+    }
+
+    private async Task<(IQueryable<IContentRow>? Rows, int Page, int Size, int Total)> ReadQueryWindowAsync(ContentQuery query, ClaimsPrincipal user, VisitorScope? visitor,
+        IReadOnlyList<IReadOnlyList<long>> termIds, CancellationToken cancellationToken)
     {
         var page = Math.Max(query.Page, 1);
         var size = Math.Clamp(query.PageSize, 1, ContentQuery.MaxPageSize);
-        var rows = BuildRows(query, user, termIds, applyStatuses: true);
+        var search = ParseBodySearch(query);
+        var rows = BuildRows(query, user, termIds, applyStatuses: true, search, visitor);
 
-        var total = await rows.CountAsync(cancellationToken);
+        var rawTotal = await rows.CountAsync(cancellationToken);
+        var offset = Math.Max(query.Offset, 0);
+        var total = Math.Max(rawTotal - offset, 0);
+        var skip = (long)(page - 1) * size + offset;
+        if (skip >= rawTotal)
+        {
+            return (null, page, size, total);
+        }
+
         IOrderedQueryable<IContentRow> ordered;
         if (query.OrderByField is { } fieldOrder)
         {
@@ -587,21 +862,40 @@ public sealed class ContentStore : IContentStore
         else
         {
             // 只查已发布 / 定时的内容时发布时间一定有值，直接按它排，索引能用上；否则没发布的按创建时间
-            var publishedOnly = query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
+            var publishedOnly = visitor is null && query.Statuses.Count > 0 && query.Statuses.All(static s => s is ContentStatus.Published or ContentStatus.Scheduled);
             // 置顶排最前（首页）：先按 Sticky 排，再接原来的次序
-            ordered = query.StickyFirst
-                ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
-                : Order(rows, query.Order, publishedOnly);
+            if (query.Order == ContentOrder.SearchRelevance && search is not null)
+            {
+                var rank = SearchRank(search, visitor);
+                var ranked = query.StickyFirst
+                    ? rows.OrderByDescending(c => c.Sticky).ThenBy(rank)
+                    : rows.OrderBy(rank);
+                ordered = Then(ranked, ContentOrder.PublishedDescending, publishedOnly);
+            }
+            else
+            {
+                ordered = query.StickyFirst
+                    ? Then(rows.OrderByDescending(c => c.Sticky), query.Order, publishedOnly)
+                    : Order(rows, query.Order, publishedOnly);
+            }
         }
-
-        var records = (await ordered.Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken)).Cast<ContentRecord>().ToList();
 
         static IOrderedQueryable<IContentRow> Order(IQueryable<IContentRow> rows, ContentOrder order, bool publishedOnly) => order switch
         {
             ContentOrder.PublishedAscending when publishedOnly => rows.OrderBy(c => c.PublishedAt).ThenBy(c => c.Id),
             ContentOrder.PublishedAscending => rows.OrderBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
             ContentOrder.UpdatedDescending => rows.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.UpdatedAscending => rows.OrderBy(c => c.UpdatedAt).ThenBy(c => c.Id),
+            ContentOrder.SlugAscending => rows.OrderBy(c => c.Slug).ThenBy(c => c.Id),
+            ContentOrder.SlugDescending => rows.OrderByDescending(c => c.Slug).ThenByDescending(c => c.Id),
+            ContentOrder.AuthorAscending => rows.OrderBy(c => c.AuthorId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.AuthorDescending => rows.OrderByDescending(c => c.AuthorId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.ParentAscending => rows.OrderBy(c => c.ParentId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.ParentDescending => rows.OrderByDescending(c => c.ParentId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.DiscussionAscending => rows.OrderBy(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenBy(c => c.Id),
+            ContentOrder.DiscussionDescending => rows.OrderByDescending(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenByDescending(c => c.Id),
             ContentOrder.TitleAscending => rows.OrderBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.TitleDescending => rows.OrderByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.OrderBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.PublishedDescending when publishedOnly => rows.OrderByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
             _ => rows.OrderByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
@@ -612,19 +906,30 @@ public sealed class ContentStore : IContentStore
             ContentOrder.PublishedAscending when publishedOnly => rows.ThenBy(c => c.PublishedAt).ThenBy(c => c.Id),
             ContentOrder.PublishedAscending => rows.ThenBy(c => c.PublishedAt ?? c.CreatedAt).ThenBy(c => c.Id),
             ContentOrder.UpdatedDescending => rows.ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+            ContentOrder.UpdatedAscending => rows.ThenBy(c => c.UpdatedAt).ThenBy(c => c.Id),
+            ContentOrder.SlugAscending => rows.ThenBy(c => c.Slug).ThenBy(c => c.Id),
+            ContentOrder.SlugDescending => rows.ThenByDescending(c => c.Slug).ThenByDescending(c => c.Id),
+            ContentOrder.AuthorAscending => rows.ThenBy(c => c.AuthorId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.AuthorDescending => rows.ThenByDescending(c => c.AuthorId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.ParentAscending => rows.ThenBy(c => c.ParentId ?? 0).ThenBy(c => c.Id),
+            ContentOrder.ParentDescending => rows.ThenByDescending(c => c.ParentId ?? 0).ThenByDescending(c => c.Id),
+            ContentOrder.DiscussionAscending => rows.ThenBy(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenBy(c => c.Id),
+            ContentOrder.DiscussionDescending => rows.ThenByDescending(c => EF.Property<bool>(c, nameof(ContentRecord.CommentsOpen))).ThenByDescending(c => c.Id),
             ContentOrder.TitleAscending => rows.ThenBy(c => c.Title).ThenBy(c => c.Id),
+            ContentOrder.TitleDescending => rows.ThenByDescending(c => c.Title).ThenByDescending(c => c.Id),
             ContentOrder.SortOrder => rows.ThenBy(c => c.SortOrder).ThenBy(c => c.Title).ThenBy(c => c.Id),
             ContentOrder.PublishedDescending when publishedOnly => rows.ThenByDescending(c => c.PublishedAt).ThenByDescending(c => c.Id),
             _ => rows.ThenByDescending(c => c.PublishedAt ?? c.CreatedAt).ThenByDescending(c => c.Id),
         };
-        var terms = await LoadTermsAsync([.. records.Select(static r => r.Id)], cancellationToken);
-        return new ContentPage([.. records.Select(r => Map(r, terms.GetValueOrDefault(r.Id) ?? EmptyTerms))], page, size, total);
+        return (ordered.Skip((int)skip).Take(size), page, size, total);
     }
 
     /// <summary>缓存键：查询规格加完整身份（认证方式、角色、令牌范围和插件声明）。声明变化后的请求不复用旧权限下的结果。</summary>
     private static string QueryCacheKey(ContentQuery query, ClaimsPrincipal user)
     {
         var text = new StringBuilder(256);
+        // 所有可变文本带长度前缀，值中的逗号、分号和竖线不能改变查询结构。
+        StringBuilder AppendValue(string? value) => text.Append((value?.Length ?? -1).ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
         using var identity = new MemoryStream();
         using (var writer = new BinaryWriter(identity, Encoding.UTF8, leaveOpen: true))
         {
@@ -632,65 +937,67 @@ public sealed class ContentStore : IContentStore
         }
 
         text.Append(Convert.ToHexStringLower(SHA256.HashData(identity.GetBuffer().AsSpan(0, (int)identity.Length)))).Append('|');
-        text.AppendJoin(',', query.Types).Append('|');
-        text.AppendJoin(',', query.Statuses).Append('|');
-        text.Append(query.Slug).Append('|');
+        foreach (var type in query.Types)
+            AppendValue(type);
+        text.Append('|');
+        foreach (var status in query.Statuses)
+            AppendValue(status);
+        text.Append('|');
+        AppendValue(query.Slug).Append('|');
+        AppendValue(query.Template).Append('|');
         text.AppendJoin(',', query.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.ExcludeIds.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
         text.Append(query.ParentId?.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.AuthorId?.ToString(CultureInfo.InvariantCulture)).Append('|');
-        text.Append(query.Search).Append('|');
+        text.AppendJoin(',', query.ParentIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.AuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        text.AppendJoin(',', query.ExcludeAuthorIds.Distinct().Order().Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append('|');
+        AppendValue(query.Search).Append('|');
+        text.Append(query.SearchBody ? 'b' : '-').Append(query.VisitorVisibility ? 'v' : '-').Append('|');
         text.Append(query.Page.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.PageSize.ToString(CultureInfo.InvariantCulture)).Append('|');
+        text.Append(query.Offset.ToString(CultureInfo.InvariantCulture)).Append('|');
         text.Append(query.Order.ToString()).Append('|');
         text.Append(query.Sticky switch { true => "s1", false => "s0", null => "" }).Append('|');
         text.Append(query.StickyFirst ? "f" : "").Append('|');
         foreach (var filter in query.FieldFilters)
         {
-            text.Append(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':').Append(filter.Value).Append(';');
+            AppendValue(filter.Field).Append(':').Append(filter.Op.ToString()).Append(':');
+            AppendValue(filter.Value).Append(';');
         }
 
         text.Append('|');
         if (query.OrderByField is { } order)
         {
-            text.Append(order.Field).Append(order.Descending ? " desc" : " asc");
+            AppendValue(order.Field).Append(order.Descending ? " desc" : " asc");
         }
 
         text.Append('|');
         foreach (var filter in query.TermFilters)
         {
-            text.Append(filter.Taxonomy).Append(':').AppendJoin(',', filter.Slugs).Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(';');
+            AppendValue(filter.Taxonomy).Append(':');
+            foreach (var slug in filter.Slugs)
+                AppendValue(slug);
+            text.Append(':').AppendJoin(',', filter.Ids.Select(static id => id.ToString(CultureInfo.InvariantCulture))).Append(':').Append(filter.IncludeChildren ? '1' : '0').Append(':').Append(filter.Exclude ? '1' : '0').Append(':').Append(filter.MatchUnassigned ? '1' : '0').Append(';');
         }
 
         text.Append('|').Append(query.PublishedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublicationFrom?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublicationUntil?.UtcTicks.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublishedBeforeCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedBeforeCursor?.Id.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PublishedAfterCursor?.PublishedAt.UtcTicks.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.PublishedAfterCursor?.Id.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.PrivateAuthorId?.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.UpdatedBefore?.UtcTicks.ToString(CultureInfo.InvariantCulture));
         text.Append('|').Append(query.Year?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Month?.ToString(CultureInfo.InvariantCulture)).Append('-').Append(query.Day?.ToString(CultureInfo.InvariantCulture));
+        text.Append('|').Append(query.Week?.ToString(CultureInfo.InvariantCulture)).Append(':').Append(query.WeekStart is { } weekStart ? ((int)weekStart).ToString(CultureInfo.InvariantCulture) : "");
         return "contents:query:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
     /// <summary>站点时区；没有站点信息或认不出的时区按 UTC。</summary>
-    private TimeZoneInfo SiteTimeZone()
-    {
-        if (_site?.Current.TimeZone is { Length: > 0 } zone)
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById(zone);
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // 认不出的时区按 UTC
-            }
-        }
+    private string SiteTimeZone() => SiteTime.ZoneId(_site?.Current.TimeZone);
 
-        return TimeZoneInfo.Utc;
-    }
-
-    /// <summary>站点时区里某天零点对应的 UTC 时刻。</summary>
-    private static DateTime ToUtc(DateOnly day, TimeZoneInfo zone)
-    {
-        var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
-    }
+    /// <summary>站点本地日期的首个有效 UTC 时刻，由跨平台 IANA 规则统一计算。</summary>
+    private static DateTime ToUtc(DateOnly day, string zone) => SiteTime.StartUtc(day, zone);
 
     /// <summary>保存 / 删除某类型的内容后：该类型的查询、不限类型的查询全部失效。</summary>
     private void InvalidateQueries(string type)
@@ -700,7 +1007,14 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default) =>
+        DeleteAsync(id, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> DeleteVersionAsync(long id, int expectedVersion, CancellationToken cancellationToken = default) =>
+        DeleteAsync(id, expectedVersion, cancellationToken);
+
+    private async Task<bool> DeleteAsync(long id, int? expectedVersion, CancellationToken cancellationToken)
     {
         var row = await _db.Contents.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (row is null)
@@ -708,8 +1022,9 @@ public sealed class ContentStore : IContentStore
             return false;
         }
 
+        if (expectedVersion is { } version && row.Version != version)
+            throw new ContentConflictException(id, version);
         var termIds = await _db.ContentTerms.AsNoTracking().Where(l => l.ContentId == id).Select(static l => l.TermId).ToListAsync(cancellationToken);
-        var reference = new ContentRef(row.Id, row.Type);
         try
         {
             await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
@@ -717,28 +1032,53 @@ public sealed class ContentStore : IContentStore
             await _db.SaveChangesAsync(cancellationToken);
             await RecountTermsAsync(termIds, cancellationToken);
             foreach (var participant in _commitParticipants)
-            {
-                await participant.PrepareDeleteAsync(reference, cancellationToken);
-            }
-
+                await participant.PrepareDeleteAsync(new ContentRef(row.Id, row.Type), cancellationToken);
             if (transaction is not null)
-            {
                 await transaction.CommitAsync(cancellationToken);
-            }
+        }
+        catch (DbUpdateConcurrencyException) when (expectedVersion.HasValue)
+        {
+            _db.ChangeTracker.Clear();
+            throw new ContentConflictException(id, expectedVersion.Value);
         }
         catch
         {
             _db.ChangeTracker.Clear();
             throw;
         }
-
-        InvalidateQueries(row.Type);
-        await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), reference, cancellationToken);
+        await _db.AfterSaveAsync(async token =>
+        {
+            if (row.Type == "media")
+                _siteSnapshots?.Refresh();
+            InvalidateQueries(row.Type);
+            await _hooks.DoAsync(ContentHooks.Deleted.For(row.Type), new ContentRef(row.Id, row.Type), token);
+        }, cancellationToken);
         return true;
     }
 
     /// <inheritdoc />
+    public Task<int> CountRevisionsAsync(long contentId, CancellationToken cancellationToken = default)
+    {
+        var autosave = RevisionKindName(RevisionKind.Autosave);
+        return _db.ContentRevisions.CountAsync(row => row.ContentId == contentId && row.Kind != autosave, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RevisionHeader>> RevisionHeadersAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default)
+    {
+        var rows = await OrderedRevisions(contentId, includeAutosaves)
+            .Select(static r => new { r.Id, r.Kind, r.AuthorId, r.Title, r.CreatedAt }).ToListAsync(cancellationToken);
+        return [.. rows.Select(static r => new RevisionHeader(r.Id, ParseRevisionKind(r.Kind), r.AuthorId, r.Title, new DateTimeOffset(DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc))))];
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Revision>> RevisionsAsync(long contentId, bool includeAutosaves = false, CancellationToken cancellationToken = default)
+    {
+        var rows = await OrderedRevisions(contentId, includeAutosaves).ToListAsync(cancellationToken);
+        return [.. rows.Select(MapRevision)];
+    }
+
+    private IQueryable<ContentRevisionRecord> OrderedRevisions(long contentId, bool includeAutosaves)
     {
         var source = _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId);
         if (!includeAutosaves)
@@ -747,8 +1087,16 @@ public sealed class ContentStore : IContentStore
             source = source.Where(r => r.Kind != autosave);
         }
 
-        var rows = await source.OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).ToListAsync(cancellationToken);
-        return [.. rows.Select(MapRevision)];
+        return source.OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<Revision?> GetAutosaveAsync(long contentId, long authorId, CancellationToken cancellationToken = default)
+    {
+        var autosave = RevisionKindName(RevisionKind.Autosave);
+        var row = await _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId && r.AuthorId == authorId && r.Kind == autosave)
+            .OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).FirstOrDefaultAsync(cancellationToken);
+        return row is null ? null : MapRevision(row);
     }
 
     /// <inheritdoc />
@@ -759,13 +1107,24 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <inheritdoc />
-    public async Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default)
+    public Task<ContentSaveResult> RestoreAsync(long contentId, long revisionId, int version, CancellationToken cancellationToken = default) =>
+        RestoreCoreAsync(contentId, revisionId, version, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ContentSaveResult> RestoreSnapshotAsync(long contentId, long revisionId, int version, DateTimeOffset revisionAt, CancellationToken cancellationToken = default) =>
+        RestoreCoreAsync(contentId, revisionId, version, revisionAt, cancellationToken);
+
+    private async Task<ContentSaveResult> RestoreCoreAsync(long contentId, long revisionId, int version, DateTimeOffset? revisionAt, CancellationToken cancellationToken)
     {
         var content = await GetAsync(contentId, cancellationToken) ?? throw new ContentNotFoundException(contentId);
         var revision = await GetRevisionAsync(revisionId, cancellationToken);
         if (revision is null || revision.ContentId != contentId)
         {
             throw new ContentNotFoundException($"修订 {revisionId} 不存在或不属于内容 {contentId}");
+        }
+        if (revisionAt is { } expected && revision.CreatedAt != expected)
+        {
+            throw new ContentConflictException(ChangedRevision);
         }
 
         var draft = content.ToDraft() with
@@ -775,9 +1134,9 @@ public sealed class ContentStore : IContentStore
             Excerpt = revision.Excerpt,
             Body = revision.Body,
             Fields = revision.Fields,
-            AuthorId = revision.AuthorId ?? content.AuthorId,
+            CustomFields = revision.CustomFields,
         };
-        var result = await SaveAsync(draft, cancellationToken);
+        var result = await SaveCoreAsync(draft, null, cancellationToken, revisionAt is { } seen ? (revisionId, seen.UtcDateTime) : null);
         if (result.Content is { } restored)
         {
             await _hooks.DoAsync(ContentHooks.Restored.For(restored.Type), new ContentRestored(restored, revision), cancellationToken);
@@ -797,14 +1156,21 @@ public sealed class ContentStore : IContentStore
             throw new ContentException($"内容类型 {type.Name} 不支持修订，不能自动保存");
         }
 
-        if (!await _db.Contents.AsNoTracking().AnyAsync(c => c.Id == id && c.Type == type.Name, cancellationToken))
+        var (customFields, errors) = NormalizeCustomFields(type, draft.CustomFields);
+        if (errors.Count > 0)
+            throw new ContentException(string.Join("；", errors));
+
+        await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        if (!await _db.LockContentForAutosaveAsync(id, type.Name, cancellationToken))
         {
             throw new ContentNotFoundException(id);
         }
 
         var autosave = RevisionKindName(RevisionKind.Autosave);
-        var authorId = draft.AuthorId;
-        var row = await _db.ContentRevisions.SingleOrDefaultAsync(r => r.ContentId == id && r.Kind == autosave && r.AuthorId == authorId, cancellationToken);
+        var authorId = _currentUser?.Id ?? draft.AuthorId;
+        // 历史版本可能已产生多条。更新最近的一条，让旧快照的链接仍可读取。
+        var row = await _db.ContentRevisions.Where(r => r.ContentId == id && r.Kind == autosave && r.AuthorId == authorId)
+            .OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
             row = new ContentRevisionRecord { ContentId = id, Kind = autosave, AuthorId = authorId, Title = "", Body = "{}", Fields = "{}" };
@@ -815,8 +1181,16 @@ public sealed class ContentStore : IContentStore
         row.Excerpt = string.IsNullOrWhiteSpace(draft.Excerpt) ? null : draft.Excerpt.Trim();
         row.Body = draft.Body.ToJson();
         row.Fields = SerializeFields(draft.Fields);
-        row.CreatedAt = _time.GetUtcNow().UtcDateTime;
+        row.CustomFields = SerializeCustomFields(customFields);
+        var now = _time.GetUtcNow().UtcDateTime;
+        // 同一条自动保存会被覆盖，数据库截断时间精度后仍需有可区分的快照。
+        var next = row.CreatedAt.AddMilliseconds(1);
+        row.CreatedAt = now >= next ? now : next;
         await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
         DetachSideRows();
         return MapRevision(row);
     }
@@ -856,6 +1230,7 @@ public sealed class ContentStore : IContentStore
             Excerpt = row.Excerpt,
             Body = BlockTree.Parse(row.Body),
             Fields = DeserializeFields(row.Fields),
+            CustomFields = DeserializeCustomFields(row.CustomFields),
             FeaturedMediaId = row.FeaturedMediaId,
             AuthorId = row.AuthorId,
             ParentId = row.ParentId,
@@ -892,20 +1267,23 @@ public sealed class ContentStore : IContentStore
         {
             Id = row.Id,
             ContentId = row.ContentId,
-            Kind = row.Kind switch
-            {
-                "publish" => RevisionKind.Publish,
-                "autosave" => RevisionKind.Autosave,
-                _ => RevisionKind.Manual,
-            },
+            Kind = ParseRevisionKind(row.Kind),
             AuthorId = row.AuthorId,
             Title = row.Title,
             Excerpt = row.Excerpt,
             Body = BlockTree.Parse(row.Body),
             Fields = DeserializeFields(row.Fields),
+            CustomFields = DeserializeCustomFields(row.CustomFields),
             CreatedAt = new DateTimeOffset(DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc)),
         };
     }
+
+    private static RevisionKind ParseRevisionKind(string kind) => kind switch
+    {
+        "publish" => RevisionKind.Publish,
+        "autosave" => RevisionKind.Autosave,
+        _ => RevisionKind.Manual,
+    };
 
     private static string RevisionKindName(RevisionKind kind) => kind switch
     {
@@ -949,10 +1327,38 @@ public sealed class ContentStore : IContentStore
     }
 
     /// <summary>校验术语关联：分类法要挂在该类型上，术语要存在且属于该分类法；去重；空列表当没有。</summary>
-    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<long>> Terms, IReadOnlyList<string> Errors)> NormalizeTermsAsync(ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<long>> submitted, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<long>> Terms, IReadOnlyList<string> Errors)> NormalizeTermsAsync(ContentTypeDefinition type, IReadOnlyDictionary<string, IReadOnlyList<long>> submitted, string? format, CancellationToken cancellationToken)
     {
         var errors = new List<string>();
         var normalized = new Dictionary<string, IReadOnlyList<long>>(StringComparer.Ordinal);
+        if (format is not null)
+        {
+            if (type.Name != "post" || _taxonomies.Find(PostFormats.Taxonomy) is null || _terms is null
+                || (format != PostFormats.Standard && !PostFormats.All.Contains(format, StringComparer.Ordinal)))
+            {
+                return (normalized, ["此内容不支持所选的文章形式。"]);
+            }
+
+            var assigned = new Dictionary<string, IReadOnlyList<long>>(submitted, StringComparer.Ordinal);
+            if (format == PostFormats.Standard)
+            {
+                assigned.Remove(PostFormats.Taxonomy);
+            }
+            else
+            {
+                var slug = "post-format-" + format;
+                var term = await _terms.FindAsync(PostFormats.Taxonomy, slug, cancellationToken);
+                if (term is null)
+                {
+                    var saved = await _terms.SaveAsync(new TermDraft(PostFormats.Taxonomy) { Name = slug, Slug = slug }, cancellationToken);
+                    if (saved.Term is null)
+                        return (normalized, saved.Messages);
+                    term = saved.Term;
+                }
+                assigned[PostFormats.Taxonomy] = [term.Id];
+            }
+            submitted = assigned;
+        }
         if (submitted.Count == 0)
         {
             return (normalized, errors);
@@ -1001,6 +1407,8 @@ public sealed class ContentStore : IContentStore
 
             if (distinct.Count > 0)
             {
+                if (taxonomyName == PostFormats.Taxonomy && distinct.Count > 1)
+                    errors.Add("文章只能选择一种形式。");
                 normalized[taxonomyName] = distinct;
             }
         }
@@ -1058,7 +1466,7 @@ public sealed class ContentStore : IContentStore
         }
     }
 
-    /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。一个术语都解析不到就什么都不匹配。</summary>
+    /// <summary>术语过滤先把 slug 解析成 ID（分层分类法连后代一起），结果按分类法与术语缓存（任何术语变动都失效）。包含与排除共用解析结果。</summary>
     private async Task<IReadOnlyList<long>> ResolveTermIdsAsync(TermFilter filter, CancellationToken cancellationToken)
     {
         var taxonomy = _taxonomies.Find(filter.Taxonomy) ?? throw new ContentException($"分类法 {filter.Taxonomy} 没有注册");
@@ -1094,16 +1502,26 @@ public sealed class ContentStore : IContentStore
         }, [CacheTags.Terms], TermResolveTtl, cancellationToken);
     }
 
-    /// <summary>术语过滤翻译成关联表的 EXISTS 子查询。</summary>
-    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids)
+    /// <summary>术语过滤翻译成关联表的 EXISTS / NOT EXISTS 子查询。</summary>
+    private IQueryable<IContentRow> ApplyTermFilter(IQueryable<IContentRow> rows, IReadOnlyList<long> ids, TermFilter filter)
     {
+        var exclude = filter.Exclude;
+        if (filter.MatchUnassigned)
+        {
+            var taxonomy = filter.Taxonomy;
+            var assigned = _db.ContentTerms.Join(_db.Terms.Where(term => term.Taxonomy == taxonomy), static link => link.TermId, static term => term.Id, static (link, term) => link.ContentId);
+            var matching = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(static link => link.ContentId);
+            return exclude
+                ? rows.Where(row => assigned.Contains(row.Id) && !matching.Contains(row.Id))
+                : rows.Where(row => !assigned.Contains(row.Id) || matching.Contains(row.Id));
+        }
         if (ids.Count == 0)
         {
-            return rows.Where(static c => false);
+            return exclude ? rows : rows.Where(static c => false);
         }
 
-        var links = _db.ContentTerms;
-        return rows.Where(c => links.Any(l => l.ContentId == c.Id && ids.Contains(l.TermId)));
+        var matches = _db.ContentTerms.Where(link => ids.Contains(link.TermId)).Select(link => link.ContentId);
+        return exclude ? rows.Where(row => !matches.Contains(row.Id)) : rows.Where(row => matches.Contains(row.Id));
     }
 
     /// <summary>从属行（索引、术语关联、修订）只写不读：写完就不再跟踪，免得下次整体替换或删内容时跟踪器按旧行级联、与库里对不上。</summary>
@@ -1123,16 +1541,24 @@ public sealed class ContentStore : IContentStore
             ? new Dictionary<string, JsonElement>(StringComparer.Ordinal)
             : JsonSerializer.Deserialize(json, BlockTreeJsonContext.Default.DictionaryStringJsonElement) ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
-
     /// <summary>字段过滤翻译成索引表的子查询：存在一行（字段名相同、值满足比较）；「不等于」是不存在相等的行。</summary>
     [SuppressMessage("Globalization", "CA1309:使用序数字符串比较", Justification = "string.Compare 由 EF 翻译成 SQL 的比较，排序规则由数据库列决定")]
     private Expression<Func<IContentRow, bool>> FieldPredicate(IReadOnlyList<string> types, FieldFilter filter)
     {
         var kind = ResolveIndexKind(types, filter.Field);
         var field = filter.Field;
-        var index = _db.ContentFieldIndex;
+        // 先按 (内容类型、字段、索引值) 找出匹配 ID；重复字段值和缺失字段都遵循原有集合语义。
+        var index = _db.ContentFieldIndex.Where(i => i.Field == field);
+        if (types.Count == 1)
+        {
+            var type = types[0];
+            index = index.Where(i => i.Type == type);
+        }
+        else if (types.Count > 1)
+        {
+            index = index.Where(i => types.Contains(i.Type));
+        }
+        Expression<Func<ContentFieldIndexRecord, bool>> matches;
         switch (kind)
         {
             case FieldIndexKind.Text:
@@ -1140,21 +1566,21 @@ public sealed class ContentStore : IContentStore
                 var value = filter.Value;
                 var pattern = filter.Op switch
                 {
-                    FieldOp.Contains => "%" + EscapeLike(value) + "%",
-                    FieldOp.StartsWith => EscapeLike(value) + "%",
+                    FieldOp.Contains => "%" + DatabaseDialect.EscapeLike(value) + "%",
+                    FieldOp.StartsWith => DatabaseDialect.EscapeLike(value) + "%",
                     _ => "",
                 };
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText == value),
-                    FieldOp.Contains or FieldOp.StartsWith => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, "\\")),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) > 0),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) >= 0),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) < 0),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && string.Compare(i.ValueText, value) <= 0),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueText == value,
+                    FieldOp.Contains or FieldOp.StartsWith => i => i.ValueText != null && EF.Functions.Like(i.ValueText, pattern, DatabaseDialect.LikeEscape),
+                    FieldOp.Greater => i => string.Compare(i.ValueText, value) > 0,
+                    FieldOp.GreaterOrEqual => i => string.Compare(i.ValueText, value) >= 0,
+                    FieldOp.Less => i => string.Compare(i.ValueText, value) < 0,
+                    FieldOp.LessOrEqual => i => string.Compare(i.ValueText, value) <= 0,
                     _ => throw new ContentException($"字段「{field}」不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Number:
@@ -1164,16 +1590,16 @@ public sealed class ContentStore : IContentStore
                     throw new ContentException($"字段「{field}」按数字索引，「{filter.Value}」不是数字");
                 }
 
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber == value),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber > value),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber >= value),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber < value),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueNumber <= value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueNumber == value,
+                    FieldOp.Greater => i => i.ValueNumber > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueNumber >= value,
+                    FieldOp.Less => i => i.ValueNumber < value,
+                    FieldOp.LessOrEqual => i => i.ValueNumber <= value,
                     _ => throw new ContentException($"字段「{field}」按数字索引，不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Time:
@@ -1184,16 +1610,16 @@ public sealed class ContentStore : IContentStore
                 }
 
                 var value = parsed.UtcDateTime;
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime == value),
-                    FieldOp.Greater => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime > value),
-                    FieldOp.GreaterOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime >= value),
-                    FieldOp.Less => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime < value),
-                    FieldOp.LessOrEqual => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueTime <= value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueTime == value,
+                    FieldOp.Greater => i => i.ValueTime > value,
+                    FieldOp.GreaterOrEqual => i => i.ValueTime >= value,
+                    FieldOp.Less => i => i.ValueTime < value,
+                    FieldOp.LessOrEqual => i => i.ValueTime <= value,
                     _ => throw new ContentException($"字段「{field}」按时间索引，不支持比较符 {filter.Op}"),
                 };
+                break;
             }
 
             case FieldIndexKind.Reference:
@@ -1203,17 +1629,19 @@ public sealed class ContentStore : IContentStore
                     throw new ContentException($"字段「{field}」按引用索引，「{filter.Value}」不是 ID");
                 }
 
-                return filter.Op switch
+                matches = filter.Op switch
                 {
-                    FieldOp.Equal => c => index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
-                    FieldOp.NotEqual => c => !index.Any(i => i.ContentId == c.Id && i.Field == field && i.ValueRef == value),
+                    FieldOp.Equal or FieldOp.NotEqual => i => i.ValueRef == value,
                     _ => throw new ContentException($"字段「{field}」按引用索引，只支持等于与不等于"),
                 };
+                break;
             }
 
             default:
                 throw new ContentException($"字段「{field}」不可查询：没有在内容类型上声明为可索引，或字段类型不可索引");
         }
+        var ids = index.Where(matches).Select(i => i.ContentId);
+        return filter.Op == FieldOp.NotEqual ? row => !ids.Contains(row.Id) : row => ids.Contains(row.Id);
     }
 
     /// <summary>把表达式钩子留下的 <see cref="ContentFieldMatch.Matches"/> 占位换成索引表的子查询。</summary>

@@ -23,11 +23,20 @@ public sealed record SiteSnapshot
     /// <summary>是否已安装（有站点行）。</summary>
     public required bool IsInstalled { get; init; }
 
+    /// <summary>站点持久身份，供共享存储区分不同站点；安装前为空。</summary>
+    public Guid Uid { get; init; }
+
     /// <summary>站点名。</summary>
     public required string Name { get; init; }
 
     /// <summary>描述（副标题）。</summary>
     public required string? Description { get; init; }
+
+    /// <summary>站点 Logo 的图片附件 ID。</summary>
+    public long? LogoId { get; init; }
+
+    /// <summary>站点图标的图片附件 ID。</summary>
+    public long? IconId { get; init; }
 
     /// <summary>主域名的完整基址，不带尾斜杠。</summary>
     public required string PrimaryUrl { get; init; }
@@ -47,7 +56,10 @@ public sealed record SiteSnapshot
         return new SiteSnapshot
         {
             IsInstalled = true,
+            Uid = site.Uid,
             Name = site.Name,
+            LogoId = site.LogoId,
+            IconId = site.IconId,
             Description = site.Description,
             PrimaryUrl = site.PrimaryUrl.TrimEnd('/'),
             Locale = site.Locale,
@@ -64,8 +76,15 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     /// <summary>当前快照。</summary>
     public SiteSnapshot Current => _snapshot.Value;
 
+    /// <summary>快照失效后通知依赖站点地址的运行时配置。</summary>
+    public event Action? Refreshed;
+
     /// <summary>设置改过之后重新读。</summary>
-    public void Refresh() => _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+    public void Refresh()
+    {
+        _snapshot = new Lazy<SiteSnapshot>(() => Load(scopes), LazyThreadSafetyMode.ExecutionAndPublication);
+        Refreshed?.Invoke();
+    }
 
     /// <summary>站点标识保存后刷新快照并通知区块绑定的数据消费者。</summary>
     public async Task RefreshAfterSaveAsync()
@@ -93,6 +112,17 @@ public sealed class SiteSnapshotProvider(IServiceScopeFactory scopes)
     }
 }
 
+/// <summary>按原值提交站点标识后的结果。</summary>
+public enum SiteIdentityWrite
+{
+    /// <summary>所有选中的字段已保存。</summary>
+    Saved,
+    /// <summary>所选字段的原值已变化。</summary>
+    Conflict,
+    /// <summary>指定的附件不存在或不是图片。</summary>
+    InvalidImage,
+}
+
 /// <summary>站点设置的读写，安装命令与安装向导用。</summary>
 public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProvider)
 {
@@ -117,7 +147,7 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
     /// <returns>保存后的快照。</returns>
     public async Task<SiteSnapshot> SaveAsync(string name, string primaryUrl, string locale, string timeZone, string? description = null, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(primaryUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(locale);
         ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
@@ -141,5 +171,47 @@ public sealed class SiteStore(IServiceScopeFactory scopes, TimeProvider timeProv
 
         await db.SaveChangesAsync(cancellationToken);
         return SiteSnapshot.From(site);
+    }
+
+    /// <summary>按字段原值一次性更新站点文字、Logo 和图标，保留其它客户端同时修改的独立设置。</summary>
+    public Task<SiteIdentityWrite> UpdateIdentityAsync(string? name, string? previousName, string? description, string? previousDescription,
+        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, CancellationToken cancellationToken) =>
+        UpdateSiteAsync(name, previousName, description, previousDescription, logoId, previousLogoId, iconId, previousIconId, null, null, null, cancellationToken);
+
+    /// <summary>在一次更新中保存常规页的站点字段和图标。只在当前图标仍为表单打开时的值时更新。</summary>
+    public Task<SiteIdentityWrite> UpdateGeneralWithIconAsync(string name, string? description, string url, string locale, string timeZone,
+        long iconId, long previousIconId, CancellationToken cancellationToken) =>
+        UpdateSiteAsync(name, null, description, null, null, null, iconId, previousIconId, url.TrimEnd('/'), locale, timeZone, cancellationToken);
+
+    private async Task<SiteIdentityWrite> UpdateSiteAsync(string? name, string? previousName, string? description, string? previousDescription,
+        long? logoId, long? previousLogoId, long? iconId, long? previousIconId, string? url, string? locale, string? timeZone, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var imageIds = new[] { logoId, iconId }.OfType<long>().Where(id => id > 0).Distinct().ToArray();
+        var images = db.MediaFiles.Where(f => imageIds.Contains(f.ContentId) && f.MimeType.StartsWith("image/"));
+        var general = url is not null;
+        if (general)
+            images = images.Where(f => f.Width > 0 && f.Width == f.Height);
+        var sites = db.Sites.AsQueryable();
+        if (imageIds.Length > 0)
+            sites = sites.Where(s => images.Count() == imageIds.Length);
+        var updated = await sites
+            .Where(s => s.Id == db.Sites.Min(row => row.Id) && (general || name == null || s.Name == previousName) &&
+                (general || description == null || (s.Description ?? "") == previousDescription) &&
+                (logoId == null || (s.LogoId ?? 0) == previousLogoId) && (iconId == null || (s.IconId ?? 0) == previousIconId))
+            .ExecuteUpdateAsync(update => update.SetProperty(s => s.Name, s => name ?? s.Name)
+                .SetProperty(s => s.Description, s => general ? description : description ?? s.Description)
+                .SetProperty(s => s.PrimaryUrl, s => url ?? s.PrimaryUrl)
+                .SetProperty(s => s.Locale, s => locale ?? s.Locale)
+                .SetProperty(s => s.TimeZone, s => timeZone ?? s.TimeZone)
+                .SetProperty(s => s.LogoId, s => logoId == 0 ? null : logoId ?? s.LogoId)
+                .SetProperty(s => s.IconId, s => iconId == 0 ? null : iconId ?? s.IconId)
+                .SetProperty(s => s.Version, s => s.Version + 1).SetProperty(s => s.UpdatedAt, now), cancellationToken);
+        if (updated == 1)
+            return SiteIdentityWrite.Saved;
+        return imageIds.Length > 0 && await images.CountAsync(cancellationToken) != imageIds.Length
+            ? SiteIdentityWrite.InvalidImage : SiteIdentityWrite.Conflict;
     }
 }

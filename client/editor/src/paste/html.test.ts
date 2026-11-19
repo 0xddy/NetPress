@@ -61,7 +61,7 @@ describe("清洗粘贴来的 HTML", () => {
     expect(cleanPastedHtml(`<p><img src="/a.png" alt="图" width="20" class="c"></p>`)).toBe(
       `<p><img src="/a.png" alt="图"></p>`,
     );
-    expect(cleanPastedHtml(`<p><img src="vbscript:x" alt=""></p>`)).toBe(`<p><img alt=""></p>`);
+    expect(cleanPastedHtml(`<p><img src="vbscript:x" alt=""></p>`)).toBe("");
     expect(cleanPastedHtml(`<p><a href="https://x.test/a?b=1&amp;c=2">x</a></p>`)).toBe(
       `<p><a href="https://x.test/a?b=1&amp;c=2">x</a></p>`,
     );

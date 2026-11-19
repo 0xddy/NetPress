@@ -1,18 +1,24 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NetPress.Contents;
+using NetPress.Contents.Fields;
 using NetPress.Contents.Taxonomies;
+using NetPress.Modules.ClassicEditor;
 using NetPress.Modules.Posts;
 using NetPress.Samples.Events;
+using NetPress.Settings;
 using NetPress.Users;
 
 namespace NetPress.Admin.Tests;
 
 /// <summary>内容编辑页（35 P05 / P06 / P06b），静态表单由 Blazor 表单处理接 POST。五条场景：新建页 / 编辑页 → 投稿者只能提交审核 → 保存草稿 / 发布 / 定时 → 能力 → 回收站；
-/// 可见性（置顶 / 密码 / 私密）→ 讨论框 → 不支持评论与置顶的类型；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
+/// 可见性（置顶 / 密码 / 私密）→ 讨论框与页面默认关闭评论 → 置顶受类型限制；版本冲突 → 自动保存与恢复修订；插件声明的字段；主题声明的模板下拉。</summary>
 public sealed partial class ContentEditTests
 {
     private const string NewPath = "/admin/content/post/new";
@@ -20,9 +26,67 @@ public sealed partial class ContentEditTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task 经典插件的默认编辑器切换权限和个人偏好()
+    {
+        const string writing = "/admin/settings/writing";
+        const string account = "/admin/account";
+        const string pageNew = "/admin/content/page/new";
+        const string classicMount = "data-np-module=\"@netpress/editor/classic\"";
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(ClassicEditorPlugin)], Ct);
+
+        var activated = await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct);
+        Assert.Contains(classicMount, activated.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"{NewPath}?editor=block\"", activated.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"editor-preference\"", (await site.GetAsync(account, site.Author, Ct)).Body, StringComparison.Ordinal);
+
+        async Task SaveSettingsAsync(string allowSwitching)
+        {
+            var (fields, headers) = await FormAsync(site, writing, site.Admin,
+                ("editor-default", "block"), ("editor-switch", allowSwitching));
+            Redirected(await site.FormAsync(writing, fields, site.Admin, headers, Ct));
+            var reopened = await site.GetAsync(writing, site.Admin, Ct);
+            Assert.Matches("name=\"editor-default\" value=\"block\"[^>]*checked", reopened.Body);
+            Assert.Matches($"name=\"editor-switch\" value=\"{allowSwitching}\"[^>]*checked", reopened.Body);
+        }
+
+        await SaveSettingsAsync("false");
+        var locked = await site.GetAsync(pageNew + "?editor=classic", site.Admin, Ct);
+        Assert.Equal(JsonValueKind.Null, EditorData(locked.Body).GetProperty("urls").GetProperty("classic").ValueKind);
+        var (forged, forgedHeaders) = await FormAsync(site, pageNew + "?editor=classic", site.Admin,
+            ("action", "save"), ("title", "禁用切换时的经典表单"), ("mode", "classic"), ("content", "<p>不应写入</p>"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(pageNew + "?editor=classic", forged, site.Admin, forgedHeaders, Ct)).StatusCode);
+
+        await SaveSettingsAsync("true");
+        Assert.Equal(pageNew + "?editor=classic", EditorData((await site.GetAsync(pageNew, site.Admin, Ct)).Body)
+            .GetProperty("urls").GetProperty("classic").GetString());
+        Assert.Contains(classicMount, (await site.GetAsync(pageNew + "?editor=classic", site.Admin, Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct)).Body)
+            .GetProperty("urls").GetProperty("classic").ValueKind);
+
+        var author = await site.Site.Users.FindByNameAsync("author", Ct);
+        Assert.NotNull(author);
+        var (preference, preferenceHeaders) = await FormAsync(site, account, site.Author,
+            ("editor-preference", "classic"), ("displayName", author.DisplayName), ("email", author.Email), ("slug", author.Slug));
+        Redirected(await site.FormAsync(account, preference, site.Author, preferenceHeaders, Ct));
+        Assert.Matches("name=\"editor-preference\" value=\"classic\"[^>]*checked", (await site.GetAsync(account, site.Author, Ct)).Body);
+        Assert.Contains(classicMount, (await site.GetAsync(NewPath, site.Author, Ct)).Body, StringComparison.Ordinal);
+        Assert.Equal("post", EditorData((await site.GetAsync(NewPath, site.Admin, Ct)).Body).GetProperty("type").GetProperty("name").GetString());
+
+        const string plugins = "/admin/plugins";
+        var (disable, disableHeaders) = await FormAsync(site, plugins, site.Admin,
+            ("action", "disable:netpress.classic-editor"), ("returnUrl", plugins));
+        var disabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, disable, site.Admin, disableHeaders, Ct);
+        Redirected(disabled);
+        Assert.Equal("success", Flash(disabled).Tone);
+        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync(NewPath + "?editor=classic", site.Author, Ct)).Body)
+            .GetProperty("urls").GetProperty("classic").ValueKind);
+        Assert.DoesNotContain("name=\"editor-default\"", (await site.GetAsync(writing, site.Admin, Ct)).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 新建编辑保存发布定时与回收站()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
 
         // —— 步骤：管理员打开新建页与编辑页 ——
         var seeded = await SeedPostAsync(site, "秋日登山装备清单", ContentStatus.Published, site.Author);
@@ -45,13 +109,19 @@ public sealed partial class ContentEditTests
         Assert.Contains("切换到区块编辑器", fresh.Body, StringComparison.Ordinal);
         Assert.Contains(">发布<", fresh.Body, StringComparison.Ordinal);
 
-        // ?editor=block：区块编辑器以 JS 应用页模块挂进来，挂载点指向隐藏字段，上下文 JSON 带 nonce
+        // ?editor=block：区块编辑页是 WordPress 式外壳（@netpress/editor 前端应用，文章走 REST）：页面只给挂载点、带 nonce 的上下文与页面数据
         var blocks = await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct);
         Assert.Contains("data-np-mount=\"module\" data-np-module=\"@netpress/editor\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains("data-np-body=\"#np-edit-body\"", blocks.Body, StringComparison.Ordinal);
         Assert.Contains("data-np-ctx nonce=\"", blocks.Body, StringComparison.Ordinal);
         Assert.Contains("\"apiBase\":\"/api/v1\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains("切换到经典编辑器", blocks.Body, StringComparison.Ordinal);
+        var data = EditorData(blocks.Body);
+        Assert.Equal("post", data.GetProperty("type").GetProperty("name").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, data.GetProperty("contentId").ValueKind);
+        Assert.Equal("/admin/content/post/new?editor=classic", data.GetProperty("urls").GetProperty("classic").GetString());
+        Assert.Equal("/admin/content/post/{id}", data.GetProperty("urls").GetProperty("edit").GetString());
+        Assert.True(data.GetProperty("can").GetProperty("publish").GetBoolean());
+        Assert.Contains(data.GetProperty("taxonomies").EnumerateArray(), static t => t.GetProperty("name").GetString() == "category" && t.GetProperty("hierarchical").GetBoolean());
+        Assert.Contains("name=\"_handler\" value=\"edit\"", blocks.Body, StringComparison.Ordinal);   // 没有脚本时仍能整表单提交
         Assert.DoesNotContain("name=\"id\"", fresh.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("data-np-autosave=", fresh.Body, StringComparison.Ordinal);
 
@@ -98,8 +168,10 @@ public sealed partial class ContentEditTests
         Assert.Equal(2, draft.Terms[PostsPlugin.TagTaxonomy].Count);
 
         var path = $"/admin/content/post/{id}";
+        // 用区块写的内容缺省打开区块编辑页（文章本身走 REST，页面数据只带 ID）；?editor=classic 把正文渲染成 HTML 交给经典编辑器，标签还在
         var editPage = await site.GetAsync(path, site.Admin, Ct);
-        Assert.Contains("摄影，秦岭", editPage.Body, StringComparison.Ordinal);
+        Assert.Equal(id, EditorData(editPage.Body).GetProperty("contentId").GetInt64());
+        Assert.Contains("摄影，秦岭", (await site.GetAsync(path + "?editor=classic", site.Admin, Ct)).Body, StringComparison.Ordinal);
 
         var (publish, headers2) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "川西小环线"), ("mode", "blocks"), ("body", draft.Body.ToJson()), ("when", "now"));
         var published = await site.FormAsync(path, publish, site.Admin, headers2, Ct);
@@ -117,9 +189,9 @@ public sealed partial class ContentEditTests
         var later = await GetAsync(site, id);
         Assert.Equal(ContentStatus.Scheduled, later.Status);
         Assert.Equal(2030, later.PublishedAt!.Value.Year);
-        var again = await site.GetAsync(path, site.Admin, Ct);
+        var again = await site.GetAsync(path + "?editor=classic", site.Admin, Ct);   // 用区块写的内容缺省开区块编辑页；定时的时间在经典编辑器的「发布」框里看
         Assert.Contains("value=\"2030-01-01T08:00\"", again.Body, StringComparison.Ordinal);
-        Assert.Matches("name=\"when\" value=\"later\"[^>]*checked", again.Body);
+        Assert.Contains("name=\"when\" value=\"later\"", again.Body, StringComparison.Ordinal);   // 经典编辑器的「发布」框用隐藏域记「定时」
         Assert.Contains("<meta name=\"np-utc-offset\" content=\"480\"", again.Body, StringComparison.Ordinal);
 
         // npui 日期选择器交上来的是空格写法（2031-02-03 09:15），服务端同样认
@@ -154,7 +226,7 @@ public sealed partial class ContentEditTests
     [Fact]
     public async Task 可见性讨论框与类型声明的特性()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
 
         // —— 步骤：可见性公开、置顶、密码保护与私密 ——
         var id = await SeedPostAsync(site, "可见性试稿", ContentStatus.Published, site.Admin);
@@ -170,13 +242,9 @@ public sealed partial class ContentEditTests
         Assert.Contains("id=\"np-edit-password\" name=\"password\"", page.Body, StringComparison.Ordinal);
         Assert.Contains($"maxlength=\"{ContentPassword.MaxLength}\"", page.Body, StringComparison.Ordinal);
 
-        // 区块版式的侧栏「发布」面板同一组字段；私密不在状态下拉里（由可见性定）
-        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
-        Assert.Contains("name=\"visibility\" value=\"public\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"visibility\" value=\"private\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"password\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains("将此文章置于首页顶端", blocks.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("<option value=\"private\"", blocks.Body, StringComparison.Ordinal);
+        // 区块编辑页：可见性与置顶在前端的「状态」弹出层里，页面数据告诉它这个类型支持置顶
+        var blocks = EditorData((await site.GetAsync(path + "?editor=block", site.Admin, Ct)).Body);
+        Assert.Contains(blocks.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "sticky");
 
         // 公开 + 置顶
         var (sticky, h1) = await FormAsync(site, path, site.Admin, ("action", "publish"), ("title", "可见性试稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("sticky", "sticky"));
@@ -242,27 +310,36 @@ public sealed partial class ContentEditTests
         var (open, c2) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"), ("commentsPresent", "1"), ("commentsOpen", "open"));
         Redirected(await site.FormAsync(commentablePath, open, site.Admin, c2, Ct));
         Assert.True((await GetAsync(site, commentable)).CommentsOpen);
-        var blockDiscussion = await site.GetAsync(commentablePath + "?editor=block", site.Admin, Ct);
-        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", blockDiscussion.Body);
+        var blockDiscussion = EditorData((await site.GetAsync(commentablePath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.Contains(blockDiscussion.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "comments");
+        Assert.Equal(JsonValueKind.Null, blockDiscussion.GetProperty("type").GetProperty("defaultCommentsOpen").ValueKind);
+        var blockPostNew = EditorData((await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.True(blockPostNew.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
         // 表单里没有这一组（比如自动保存）：不动它
         var (silent, c3) = await FormAsync(site, commentablePath, site.Admin, ("action", "publish"), ("title", "可以评论的稿"), ("mode", "classic"), ("content", "<p>正文</p>"), ("status", "published"), ("visibility", "public"));
         Redirected(await site.FormAsync(commentablePath, silent, site.Admin, c3, Ct));
         Assert.True((await GetAsync(site, commentable)).CommentsOpen);
 
-        // —— 步骤：不支持评论的类型没有讨论框 ——
+        // —— 步骤：页面有讨论框，默认关闭，勾选后可以开启 ——
         const string pagePath = "/admin/content/page/new";
         var pageNew = await site.GetAsync(pagePath, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, pageNew.StatusCode);
-        Assert.DoesNotContain("commentstatusdiv", pageNew.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("允许评论", pageNew.Body, StringComparison.Ordinal);
+        Assert.Contains("id=\"commentstatusdiv\"", pageNew.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"commentsOpen\" value=\"open\"", pageNew.Body, StringComparison.Ordinal);
+        Assert.DoesNotMatch("name=\"commentsOpen\" value=\"open\"[^>]*checked", pageNew.Body);
+        var blockPage = EditorData((await site.GetAsync(pagePath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.Contains(blockPage.GetProperty("type").GetProperty("supports").EnumerateArray(), static s => s.GetString() == "comments");
+        Assert.False(blockPage.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
-        // 硬塞 commentsOpen 也不写（类型没声明 ContentFeature.Comments）
-        var (contact, contactHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"));
+        var (contact, contactHeaders) = await FormAsync(site, pagePath, site.Admin, ("action", "publish"), ("title", "联系我们"), ("mode", "text"), ("text", "正文"), ("commentsPresent", "1"), ("commentsOpen", "open"));
         var contactCreated = await site.FormAsync(pagePath, contact, site.Admin, contactHeaders, Ct);
         Redirected(contactCreated);
-        var contactPage = await GetAsync(site, long.Parse(PathOf(contactCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
+        var contactPath = PathOf(contactCreated.Headers.Location);
+        var contactPage = await GetAsync(site, long.Parse(contactPath.Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.True(contactPage.CommentsOpen);
+        var reopenedContact = await site.GetAsync(contactPath + "?editor=classic", site.Admin, Ct);
+        Assert.Matches("name=\"commentsOpen\" value=\"open\"[^>]*checked", reopenedContact.Body);
 
         // —— 步骤：置顶只对声明了置顶的类型生效 ——
         // 页面没有置顶（类型没声明 ContentFeature.Sticky），但有密码保护
@@ -274,12 +351,25 @@ public sealed partial class ContentEditTests
         Redirected(aboutCreated);
         var aboutPage = await GetAsync(site, long.Parse(PathOf(aboutCreated.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.False(aboutPage.Sticky);
+        Assert.False(aboutPage.CommentsOpen);
+
+        // 站点关闭评论后，新文章的默认值随设置切换。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var options = scope.ServiceProvider.GetRequiredService<ISiteOptions>();
+            var discussionSettings = await options.DiscussionAsync(Ct);
+            await options.SaveDiscussionAsync(discussionSettings with { AllowComments = false }, Ct);
+        }
+
+        var blockPostClosed = EditorData((await site.GetAsync(NewPath + "?editor=block", site.Admin, Ct)).Body);
+        Assert.False(blockPostClosed.GetProperty("type").GetProperty("defaultCommentsOpen").GetBoolean());
 
         // —— 步骤：只用区块编辑器的类型（样板）：?editor=classic 也是区块编辑器、没有切换；选项字段按显示名出；列表多一列同步状态 ——
         var patternNew = await site.GetAsync("/admin/content/pattern/new?editor=classic", site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, patternNew.StatusCode);
         Assert.Contains("data-np-module=\"@netpress/editor\"", patternNew.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("切换到经典编辑器", patternNew.Body, StringComparison.Ordinal);
+        Assert.Equal(JsonValueKind.Null, EditorData(patternNew.Body).GetProperty("type").GetProperty("defaultCommentsOpen").ValueKind);
         Assert.Contains("<option value=\"unsynced\">不同步</option>", patternNew.Body, StringComparison.Ordinal);
         var patterns = await site.GetAsync("/admin/content/pattern", site.Admin, Ct);
         Assert.Contains("同步状态", patterns.Body, StringComparison.Ordinal);
@@ -289,11 +379,11 @@ public sealed partial class ContentEditTests
     [Fact]
     public async Task 版本冲突自动保存与恢复修订()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct);
 
         // —— 步骤：版本冲突弹对话框，覆盖后保存 ——
         var id = await SeedPostAsync(site, "原标题", ContentStatus.Draft, site.Admin);
-        var path = $"/admin/content/post/{id}";
+        var path = $"/admin/content/post/{id}?editor=classic";
         var (mine, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "我的标题"), ("mode", "text"), ("text", "我的正文"));
 
         // 别人先改了一版
@@ -324,10 +414,12 @@ public sealed partial class ContentEditTests
         var (autosave, autosaveHeaders) = await FormAsync(site, revisedPath, site.Admin, ("type", "post"), ("id", revised.ToString(CultureInfo.InvariantCulture)), ("title", "自动保存的标题"), ("mode", "text"), ("text", "自动保存的正文"));
         var response = await site.FormAsync(Endpoints.ContentEditEndpoints.AutosavePath, autosave, site.Admin, autosaveHeaders, Ct);
         Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+        long autosaveId;
         using (var json = JsonDocument.Parse(response.Body))
         {
             Assert.Matches("^[0-9]{2}:[0-9]{2}$", json.RootElement.GetProperty("savedAt").GetString());
-            Assert.True(json.RootElement.GetProperty("revisionId").GetInt64() > 0);
+            autosaveId = json.RootElement.GetProperty("revisionId").GetInt64();
+            Assert.True(autosaveId > 0);
             // 状态栏那句照 WordPress：「草稿保存于 下午5:30:12。」
             Assert.Matches("^草稿保存于 (上午|下午)[0-9]{1,2}:[0-9]{2}:[0-9]{2}。$", json.RootElement.GetProperty("message").GetString());
         }
@@ -338,6 +430,10 @@ public sealed partial class ContentEditTests
         Assert.Contains(" [自动保存]", page.Body, StringComparison.Ordinal);
         Assert.Contains($"href=\"/admin/content/post/{revised}/revisions?revision=", page.Body, StringComparison.Ordinal);
         Assert.Contains("此文章存在比以下修订版本更新的自动保存。", page.Body, StringComparison.Ordinal);
+        var blockPath = revisedPath + "?editor=block";
+        var ownAutosave = EditorData((await site.GetAsync(blockPath, site.Admin, Ct)).Body).GetProperty("newerAutosave");
+        Assert.Equal(autosaveId, ownAutosave.GetProperty("revisionId").GetInt64());
+        Assert.Equal(JsonValueKind.Null, EditorData((await site.GetAsync(blockPath, site.Editor, Ct)).Body).GetProperty("newerAutosave").ValueKind);
 
         // 正式保存第二版，第一版成为修订；恢复回第一版
         var (second, secondHeaders) = await FormAsync(site, revisedPath, site.Admin, ("action", "save"), ("title", "第二版"), ("mode", "text"), ("text", "第二版正文"));
@@ -351,8 +447,9 @@ public sealed partial class ContentEditTests
             revisionId = revisions.First(r => r.Title == "第一版").Id;
         }
 
-        var (restore, restoreHeaders) = await FormAsync(site, revisedPath, site.Admin, ("action", $"restore:{revisionId}"));
-        var restored = await site.FormAsync(revisedPath, restore, site.Admin, restoreHeaders, Ct);
+        var restorePath = revisedPath + "?editor=classic";
+        var (restore, restoreHeaders) = await FormAsync(site, restorePath, site.Admin, ("action", $"restore:{revisionId}"));
+        var restored = await site.FormAsync(restorePath, restore, site.Admin, restoreHeaders, Ct);
         Redirected(restored);
         Assert.Equal("已恢复到那个版本。", Flash(restored).Text);
         Assert.Equal("第一版", (await GetAsync(site, revised)).Title);
@@ -365,13 +462,14 @@ public sealed partial class ContentEditTests
     [Fact]
     public async Task 字段经编辑器注册表读写并逐字段报错()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin), typeof(EventsPlugin)], Ct);
         const string path = "/admin/content/event/new";
         var page = await site.GetAsync(path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         Assert.Contains("name=\"field.starts_at\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("type=\"datetime-local\"", page.Body, StringComparison.Ordinal);
         Assert.Contains("name=\"field.capacity\"", page.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-np-binding-empty", page.Body, StringComparison.Ordinal);
 
         var (bad, headers) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "abc"));
         var rejected = await site.FormAsync(path, bad, site.Admin, headers, Ct);
@@ -380,22 +478,151 @@ public sealed partial class ContentEditTests
         Assert.Contains("value=\"秋季徒步\"", rejected.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"2027-05-01T09:30\"", rejected.Body, StringComparison.Ordinal);
 
-        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "30"));
+        var (good, headers2) = await FormAsync(site, path, site.Admin, ("action", "save"), ("title", "秋季徒步"), ("mode", "text"), ("text", "集合地点见群公告"), ("field.starts_at", "2027-05-01T09:30"), ("field.capacity", "30"), ("field.venue", "山脚集合"), ("field.binding_text", "原绑定文本"));
         var saved = await site.FormAsync(path, good, site.Admin, headers2, Ct);
         Redirected(saved);
         var content = await GetAsync(site, long.Parse(PathOf(saved.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture));
         Assert.Equal(30, content.Fields["capacity"].GetInt64());
         Assert.StartsWith("2027-05-01T09:30", content.Fields["starts_at"].GetString(), StringComparison.Ordinal);
 
-        var reopened = await site.GetAsync($"/admin/content/event/{content.Id}", site.Admin, Ct);
+        var editPath = $"/admin/content/event/{content.Id}?editor=classic";
+        var reopened = await site.GetAsync(editPath, site.Admin, Ct);
         Assert.Contains("value=\"2027-05-01T09:30\"", reopened.Body, StringComparison.Ordinal);
         Assert.Contains("value=\"30\"", reopened.Body, StringComparison.Ordinal);
+
+        // —— 步骤：区块编辑页：字段是画布下面的元框（Blazor 渲染的表单），保存前交给后台解析成字段 JSON，同一套校验 ——
+        var blockPath = $"/admin/content/event/{content.Id}?editor=block";
+        var blockPage = await site.GetAsync(blockPath, site.Admin, Ct);
+        Assert.Contains("<form id=\"np-meta-boxes\"", blockPage.Body, StringComparison.Ordinal);
+        Assert.Contains("name=\"field.capacity\"", blockPage.Body, StringComparison.Ordinal);
+        Assert.Equal(Endpoints.ContentEditEndpoints.FieldsPath, EditorData(blockPage.Body).GetProperty("metaBoxes").GetProperty("parseUrl").GetString());
+        var id = content.Id.ToString(CultureInfo.InvariantCulture);
+        var (wrong, wrongHeaders) = await FormAsync(site, blockPath, site.Admin, ("type", "event"), ("id", id), ("field.starts_at", "2027-06-01T08:00"), ("field.capacity", "abc"));
+        var parsedWrong = System.Text.Json.JsonDocument.Parse((await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, wrong, site.Admin, wrongHeaders, Ct)).Body).RootElement;
+        Assert.Equal("「名额」要填整数。", parsedWrong.GetProperty("errors").GetProperty("capacity").GetString());
+        var (right, rightHeaders) = await FormAsync(site, blockPath, site.Admin, ("type", "event"), ("id", id), ("field.starts_at", "2027-06-01T08:00"), ("field.capacity", "40"));
+        var parsedRight = System.Text.Json.JsonDocument.Parse((await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, right, site.Admin, rightHeaders, Ct)).Body).RootElement;
+        Assert.Equal(40, parsedRight.GetProperty("fields").GetProperty("capacity").GetInt64());
+        Assert.Empty(parsedRight.GetProperty("errors").EnumerateObject());
+
+        // —— 步骤：绑定 setter('') 明确保留空串；普通空表单、空白与省略字段仍沿用原语义 ——
+        async Task<JsonElement> ParseFieldsAsync(params (string Name, string Value)[] fields)
+        {
+            var values = new[] { ("type", "event"), ("id", id) }.Concat(fields).ToArray();
+            var (form, formHeaders) = await FormAsync(site, blockPath, site.Admin, values);
+            var response = await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, form, site.Admin, formHeaders, Ct);
+            Assert.Equal(StatusCodes.Status200OK, response.StatusCode);
+            using var json = JsonDocument.Parse(response.Body);
+            Assert.Empty(json.RootElement.GetProperty("errors").EnumerateObject());
+            return json.RootElement.GetProperty("fields").Clone();
+        }
+
+        var explicitEmpty = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal(JsonValueKind.String, explicitEmpty.GetProperty("binding_text").ValueKind);
+        Assert.Equal("", explicitEmpty.GetProperty("binding_text").GetString());
+        Assert.Equal("山脚集合", explicitEmpty.GetProperty("venue").GetString());
+        foreach (var value in new[] { "", " \t " })
+        {
+            var ordinaryEmpty = await ParseFieldsAsync(("field.binding_text", value));
+            Assert.False(ordinaryEmpty.TryGetProperty("binding_text", out _));
+        }
+
+        var whitespace = await ParseFieldsAsync(("field.binding_text", " \t "), ("field.binding_text.binding-empty", "1"));
+        Assert.False(whitespace.TryGetProperty("binding_text", out _));
+        var unmarked = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text.binding-empty", "0"));
+        Assert.False(unmarked.TryGetProperty("binding_text", out _));
+        var missing = await ParseFieldsAsync(("field.binding_text.binding-empty", "1"));
+        Assert.Equal("原绑定文本", missing.GetProperty("binding_text").GetString());
+        var lastEmpty = await ParseFieldsAsync(("field.binding_text", "旧值"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal("", lastEmpty.GetProperty("binding_text").GetString());
+        var lastText = await ParseFieldsAsync(("field.binding_text", ""), ("field.binding_text", " 新值 "), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal("新值", lastText.GetProperty("binding_text").GetString());
+
+        var (emptySave, emptyHeaders) = await FormAsync(site, editPath, site.Admin, ("action", "save"), ("title", content.Title), ("mode", "text"), ("text", "集合地点见群公告"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Redirected(await site.FormAsync(editPath, emptySave, site.Admin, emptyHeaders, Ct));
+        var emptyContent = await GetAsync(site, content.Id);
+        Assert.Equal(JsonValueKind.String, emptyContent.Fields["binding_text"].ValueKind);
+        Assert.Equal("", emptyContent.Fields["binding_text"].GetString());
+        Assert.Equal("山脚集合", emptyContent.Fields["venue"].GetString());
+        var emptyPage = await site.GetAsync(blockPath, site.Admin, Ct);
+        var emptyInput = Regex.Match(emptyPage.Body, "<input[^>]*name=\"field.binding_text\"[^>]*>").Value;
+        Assert.Contains("data-np-binding-empty=\"true\"", emptyInput, StringComparison.Ordinal);
+        var absentInput = Regex.Match(emptyPage.Body, "<input[^>]*name=\"field.binding_alt\"[^>]*>").Value;
+        Assert.NotEmpty(absentInput);
+        Assert.DoesNotContain("data-np-binding-empty", absentInput, StringComparison.Ordinal);
+
+        // setter(undefined) 省略真实控件；即使留下孤立标记也不能清掉服务器已有值。
+        var (omitSave, omitHeaders) = await FormAsync(site, editPath, site.Admin, ("action", "save"), ("title", content.Title), ("mode", "text"), ("text", "集合地点见群公告"), ("field.venue.binding-empty", "1"));
+        Redirected(await site.FormAsync(editPath, omitSave, site.Admin, omitHeaders, Ct));
+        var keptContent = await GetAsync(site, content.Id);
+        Assert.Equal("", keptContent.Fields["binding_text"].GetString());
+        Assert.Equal("山脚集合", keptContent.Fields["venue"].GetString());
+
+        // 同站点注册表：可绑定的文本字段共用空串约定，必填和其它类型没有被标记绕过。
+        await using (var scope = site.Site.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var editors = services.GetRequiredService<IAdminFieldEditorRegistry>();
+            var emptyForm = new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>(StringComparer.Ordinal)
+            {
+                ["field.value"] = "",
+                ["field.value.binding-empty"] = "1",
+            });
+            foreach (var type in new[] { FieldTypes.Text, FieldTypes.Textarea, FieldTypes.RichText })
+            {
+                var field = new FieldDefinition { Name = "value", Label = "文本", Type = type };
+                var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);
+                Assert.True(parsed.IsValid);
+                Assert.Equal(JsonValueKind.String, parsed.Values["value"].ValueKind);
+                Assert.Equal("", parsed.Values["value"].GetString());
+                var required = Services.AdminFieldForm.Read([field with { Required = true }], emptyForm, services, editors);
+                Assert.False(required.IsValid);
+                Assert.Contains("value", required.Errors.Keys);
+                Assert.False(required.Values.ContainsKey("value"));
+            }
+
+            foreach (var type in new[] { FieldTypes.Email, FieldTypes.Url, FieldTypes.Color, FieldTypes.Integer })
+            {
+                var field = new FieldDefinition { Name = "value", Label = "其它字段", Type = type };
+                var parsed = Services.AdminFieldForm.Read([field], emptyForm, services, editors);
+                Assert.True(parsed.IsValid);
+                Assert.False(parsed.Values.ContainsKey("value"));
+            }
+
+            var overridden = new NetPress.Kernel.Admin.AdminFieldEditorRegistry();
+            var textEditor = editors.Find(FieldTypes.Text)!;
+            overridden.Add(textEditor with { Read = static _ => AdminFieldValue.Of("插件读值") });
+            var overrideResult = Services.AdminFieldForm.Read([new FieldDefinition { Name = "value", Label = "文本", Type = FieldTypes.Text }], emptyForm, services, overridden);
+            Assert.Equal("插件读值", overrideResult.Values["value"].GetString());
+
+            // 示例内容类型没有多行字段，直接用同一请求服务渲染既有组件，区分未设置与已存空串。
+            await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+            foreach (var value in new JsonElement?[] { null, emptyContent.Fields["binding_text"] })
+            {
+                var html = await renderer.Dispatcher.InvokeAsync(async () =>
+                {
+                    var field = new FieldDefinition { Name = "value", Label = "多行文本", Type = FieldTypes.Textarea };
+                    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+                    {
+                        ["Field"] = new AdminFieldContext(field, "field.value", "np-field-value", value, null, false),
+                    });
+                    var rendered = await renderer.RenderComponentAsync<Components.Fields.TextareaFieldEditor>(parameters);
+                    return rendered.ToHtmlString();
+                });
+                Assert.Contains("data-np-binding-text=\"true\"", html, StringComparison.Ordinal);
+                Assert.Equal(value is not null, html.Contains("data-np-binding-empty=\"true\"", StringComparison.Ordinal));
+            }
+        }
+
+        // 投稿者不能借它碰别人的内容
+        var (stranger, strangerHeaders) = await FormAsync(site, "/admin/content/event/new", site.Contributor, ("type", "event"), ("id", id), ("field.capacity", "1"), ("field.binding_text", ""), ("field.binding_text.binding-empty", "1"));
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.FormAsync(Endpoints.ContentEditEndpoints.FieldsPath, stranger, site.Contributor, strangerHeaders, Ct)).StatusCode);
     }
 
     [Fact]
     public async Task 模板是主题声明的那几项的下拉()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin)], AdminSite.ThemesPath, "aurora", Ct);
+        await using var site = await AdminSite.CreateWithClassicEditorAsync([typeof(PostsPlugin)], Ct, AdminSite.ThemesPath, "aurora");
         const string path = "/admin/content/page/new";
 
         // —— 步骤：页面的「页面属性」框是下拉，文章没有这一项 ——
@@ -407,11 +634,9 @@ public sealed partial class ContentEditTests
         Assert.Contains("<option value=\"page-no-title\">无标题页面</option>", page.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("name=\"template\" value=", page.Body, StringComparison.Ordinal);
 
-        // 区块版式侧栏「模板与作者」里也是下拉
-        var blocks = await site.GetAsync(path + "?editor=block", site.Admin, Ct);
-        Assert.Contains("id=\"np-edit-template\"", blocks.Body, StringComparison.Ordinal);
-        Assert.Contains(">无标题页面</option>", blocks.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("留空用默认模板", blocks.Body, StringComparison.Ordinal);
+        // 区块编辑页：「模板」行的候选在页面数据里
+        var blocks = EditorData((await site.GetAsync(path + "?editor=block", site.Admin, Ct)).Body);
+        Assert.Contains(blocks.GetProperty("templates").EnumerateArray(), static t => t.GetProperty("value").GetString() == "page-no-title" && t.GetProperty("label").GetString() == "无标题页面");
 
         // 文章：主题没给它声明模板，整项不出（同 WordPress get_page_templates() 为空）
         var post = await site.GetAsync(NewPath, site.Admin, Ct);
@@ -430,11 +655,12 @@ public sealed partial class ContentEditTests
         Redirected(created);
         var id = long.Parse(PathOf(created.Headers.Location).Split('/')[^1], CultureInfo.InvariantCulture);
         Assert.Equal("page-no-title", (await GetAsync(site, id)).Template);
-        var reopened = await site.GetAsync($"/admin/content/page/{id}", site.Admin, Ct);
+        var editPath = $"/admin/content/page/{id}?editor=classic";
+        var reopened = await site.GetAsync(editPath, site.Admin, Ct);
         Assert.Contains("<option value=\"page-no-title\" selected>无标题页面</option>", reopened.Body, StringComparison.Ordinal);
 
-        var (cleared, h3) = await FormAsync(site, $"/admin/content/page/{id}", site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", Services.ContentEditService.DefaultTemplate));
-        Redirected(await site.FormAsync($"/admin/content/page/{id}", cleared, site.Admin, h3, Ct));
+        var (cleared, h3) = await FormAsync(site, editPath, site.Admin, ("action", "publish"), ("id", Id(id)), ("title", "关于"), ("mode", "text"), ("text", "正文"), ("template", Services.ContentEditService.DefaultTemplate));
+        Redirected(await site.FormAsync(editPath, cleared, site.Admin, h3, Ct));
         Assert.Null((await GetAsync(site, id)).Template);
 
         // —— 步骤：原来的模板不在清单里也能原样保存 ——
@@ -509,9 +735,17 @@ public sealed partial class ContentEditTests
         return (list, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie });
     }
 
+    /// <summary>区块编辑页的页面数据（script#np-editor-data 里的 JSON）。</summary>
+    private static System.Text.Json.JsonElement EditorData(string html)
+    {
+        var match = EditorDataPattern().Match(html);
+        Assert.True(match.Success, "页面上没有 np-editor-data");
+        return System.Text.Json.JsonDocument.Parse(match.Groups[1].Value).RootElement.Clone();
+    }
+
     /// <summary>Location 头的路径部分（Blazor 的跳转给绝对地址）。</summary>
     private static string PathOf(Microsoft.Extensions.Primitives.StringValues location) =>
-        Uri.TryCreate(location.ToString(), UriKind.Absolute, out var uri) ? uri.PathAndQuery : location.ToString();
+        Uri.TryCreate(location.ToString(), UriKind.Absolute, out var uri) ? uri.AbsolutePath : location.ToString().Split('?')[0];
 
     /// <summary>断言是 302；不是就把页面上的错误汇总 / 冲突文字带进失败信息。</summary>
     private static void Redirected(Testing.TestResponse response)
@@ -543,4 +777,7 @@ public sealed partial class ContentEditTests
 
     [GeneratedRegex("name=\"version\" value=\"([0-9]+)\"")]
     private static partial Regex VersionPattern();
+
+    [GeneratedRegex("<script type=\"application/json\" id=\"np-editor-data\"[^>]*>(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex EditorDataPattern();
 }

@@ -24,6 +24,9 @@ public interface IShellContextBuilder
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>构建好但还没有激活的 Shell。</returns>
     Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default);
+
+    /// <summary>构建启动回退的 Shell。自定义构建器默认沿用原有的描述构建入口。</summary>
+    Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) => BuildAsync(descriptor, cancellationToken);
 }
 
 /// <summary>
@@ -42,6 +45,8 @@ public sealed class ShellBuilder : IShellContextBuilder
         typeof(IHostEnvironment),
         typeof(IWebHostEnvironment),
         typeof(IHostApplicationLifetime),
+        // 插件的事务外协调也使用宿主同一把跨实例锁，不在每个 Shell 重建锁服务。
+        typeof(NetPress.Plugins.IDistributedLock),
         typeof(Plugins.IPluginFaultReporter),
     ];
 
@@ -104,7 +109,14 @@ public sealed class ShellBuilder : IShellContextBuilder
     }
 
     /// <inheritdoc />
-    public async Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default)
+    public Task<ShellContext> BuildAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ShellContext> BuildSafeModeAsync(ShellDescriptor descriptor, CancellationToken cancellationToken = default) =>
+        BuildCoreAsync(descriptor, true, cancellationToken);
+
+    private async Task<ShellContext> BuildCoreAsync(ShellDescriptor descriptor, bool isSafeMode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         var options = _options.Value;
@@ -150,7 +162,11 @@ public sealed class ShellBuilder : IShellContextBuilder
         timings.Add(new ShellBuildStepTiming(ShellBuildStep.Load, Stopwatch.GetElapsedTime(step)));
 
         var final = descriptor with { Plugins = [.. plugins.Select(static p => new PluginRef(p.Context.Id, p.Context.Version))] };
-        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host) { PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)] };
+        var context = new ShellBuildContext(final, [.. plugins.Select(static p => p.Context)], _host)
+        {
+            IsSafeMode = isSafeMode,
+            PluginAssemblies = [.. plugins.Select(static p => p.Loaded.Assembly)],
+        };
         var hookOptions = options.Hooks;
 
         try
@@ -280,14 +296,21 @@ public sealed class ShellBuilder : IShellContextBuilder
                 }
             }
 
-            ServiceProvider provider;
+            ServiceProvider? provider = null;
             try
             {
                 provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+                provider.GetService<IStartupValidator>()?.Validate();
             }
-            catch (AggregateException ex)
+            catch (Exception ex)
             {
-                var messages = string.Join(" ", ex.InnerExceptions.Select(static e => e.Message));
+                if (provider is not null)
+                    await provider.DisposeAsync();
+                if (ex is OperationCanceledException)
+                    throw;
+                var messages = ex is AggregateException aggregate
+                    ? string.Join(" ", aggregate.InnerExceptions.Select(static e => e.Message))
+                    : ex.Message;
                 throw new ShellBuildException(ShellBuildStep.Freeze, GuessPlugin(messages, plugins), $"Shell 容器校验失败：{messages}", ex);
             }
 

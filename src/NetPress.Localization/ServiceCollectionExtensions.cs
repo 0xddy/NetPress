@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Shells;
@@ -11,7 +13,7 @@ namespace NetPress.Localization;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// 接入翻译子系统：PO 翻译表（程序集自带 + 插件目录 + 数据目录 <c>languages/</c>）、按请求解析语言的 <see cref="ITranslator"/>（Shell 单例）、
+    /// 接入翻译子系统：PO 翻译表（程序集自带 + 插件目录 + 数据目录 <c>languages/</c>）、按请求解析语言的 <see cref="IStringLocalizer"/>（Shell 单例）、
     /// 请求管线里的语言中间件（设环境语言与区域性）、给客户端的翻译 JSON（<see cref="IClientTranslations"/>）。
     /// </summary>
     /// <param name="services">宿主服务。</param>
@@ -20,6 +22,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddNetPressLocalization(this IServiceCollection services, Action<LocalizationOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.AddHttpContextAccessor();
         services.AddOptions<LocalizationOptions>();
         if (configure is not null)
         {
@@ -37,13 +40,21 @@ public static class ServiceCollectionExtensions
                 plugins[plugin.Id] = plugin.Directory;
             }
 
+            var resourceDomains = context.Plugins.Zip(context.PluginAssemblies, static (plugin, assembly) => (Plugin: plugin, Assembly: assembly))
+                .GroupBy(static pair => pair.Assembly)
+                .Where(static group => group.Count() == 1 || group.All(static pair => pair.Plugin.IsBuiltIn))
+                .ToDictionary(static group => group.Key, static group => group.First().Plugin.IsBuiltIn ? TextDomains.Core : group.First().Plugin.Id);
             shell.AddSingleton(options);
             shell.AddSingleton(provider => new TranslationCatalogs(
                 options,
                 plugins,
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger("NetPress.Localization"),
                 provider.GetService<TimeProvider>() ?? TimeProvider.System));
-            shell.AddSingleton<ITranslator>(provider => new Translator(provider.GetRequiredService<TranslationCatalogs>(), provider.GetService<ISiteInfo>(), options));
+            shell.AddSingleton<IStringLocalizerFactory>(provider => new PoLocalizerFactory(
+                provider.GetRequiredService<TranslationCatalogs>(), provider.GetService<ISiteInfo>(), options,
+                context.Plugins.Where(static plugin => plugin.IsBuiltIn).Select(static plugin => plugin.Id).ToHashSet(StringComparer.Ordinal), host.GetRequiredService<IHttpContextAccessor>(), resourceDomains));
+            shell.AddTransient(typeof(IStringLocalizer<>), typeof(StringLocalizer<>));
+            shell.AddSingleton<IStringLocalizer>(provider => provider.GetRequiredService<IStringLocalizerFactory>().Create(TextDomains.Core, string.Empty));
             shell.AddSingleton<IClientTranslations, ClientTranslations>();
         }));
         return services;

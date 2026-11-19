@@ -47,7 +47,7 @@ public sealed class AdminSettingsService(ISettingStore store, IAdminFieldEditorR
     public AdminFieldFormResult Parse(AdminSettingsPage page, IFormCollection form, IReadOnlyDictionary<string, JsonElement>? existing)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return AdminFieldForm.Read(page.Fields, form, services, editors, existing);
+        return AdminFieldForm.Read(page.Fields, form, services, editors, existing, page.PluginId);
     }
 
     /// <summary>保存：声明的字段按新值写（没有值的去掉），没声明的属性原样保留。</summary>

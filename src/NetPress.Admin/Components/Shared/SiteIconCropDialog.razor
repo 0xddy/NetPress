@@ -1,0 +1,24 @@
+@inject IStringLocalizer T
+
+<NpDialog Id="np-site-icon-crop" Title="@T["SiteIcon.Crop"].Value" data-np-site-icon-crop>
+  <ChildContent>
+    <div class="pg-site-icon__crop-stage" data-np-site-icon-stage>
+      <img alt="" draggable="false" />
+      <div class="pg-site-icon__crop-frame" data-np-site-icon-frame></div>
+    </div>
+    <label data-np-site-icon-x hidden>@T["SiteIcon.CropHorizontal"].Value
+      <input type="range" min="0" max="100" value="50" />
+    </label>
+    <label data-np-site-icon-y hidden>@T["SiteIcon.CropVertical"].Value
+      <input type="range" min="0" max="100" value="50" />
+    </label>
+    <label data-np-site-icon-size hidden>@T["SiteIcon.CropSize"].Value
+      <input type="range" step="1" />
+    </label>
+    <p class="np-field-error" role="alert" data-np-site-icon-error hidden></p>
+  </ChildContent>
+  <Footer>
+    <button type="button" class="np-btn" data-np-dialog-close>@T["Common.Cancel"].Value</button>
+    <NpButton Type="button" Variant="NpVariant.Primary" data-np-site-icon-apply>@T["SiteIcon.Crop"].Value</NpButton>
+  </Footer>
+</NpDialog>

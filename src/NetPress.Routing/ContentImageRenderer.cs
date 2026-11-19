@@ -4,6 +4,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Blocks;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Media;
@@ -41,6 +42,7 @@ internal sealed class ContentImageRenderer(IServiceScopeFactory scopes) : IConte
         var staticFront = staticPage && reading.FrontPageId == content.Id;
         var permalink = staticFront ? "/" : router.PermalinkFor(content) ?? "/";
         var url = new Uri(site.Absolute(permalink));
+        var pages = BlockContentPagination.CountPages(content.Body);
         var culture = CultureInfo.GetCultureInfo(site.Locale);
         CultureInfo.CurrentCulture = culture;
         CultureInfo.CurrentUICulture = culture;
@@ -49,56 +51,67 @@ internal sealed class ContentImageRenderer(IServiceScopeFactory scopes) : IConte
         if (content.Id > 0)
             dependencies.AddTag(CacheTags.Content(content.Id));
         var parser = new HtmlParser();
-        var services = setup.ServiceProvider;
-        var http = new DefaultHttpContext { RequestServices = services, RequestAborted = cancellationToken };
-        http.Request.Method = HttpMethods.Get;
-        http.Request.Scheme = url.Scheme;
-        http.Request.Host = HostString.FromUriComponent(url);
-        http.Request.Path = PathString.FromUriComponent(url);
-        http.Request.QueryString = QueryString.FromUriComponent(url.Query);
-        http.Features.Set<IPageCacheFeature>(dependencies);
-        using var stream = new MemoryStream();
-        http.Response.Body = stream;
-        var route = new RouteValues
+        for (var page = 1; page <= pages; page++)
         {
-            Kind = RouteKind.Singular, Path = http.Request.Path.Value ?? "/", Types = [content.Type],
-            Slug = content.Slug, ContentId = content.Id > 0 ? content.Id : null, StaticFrontPage = staticFront,
-        };
-        var request = services.GetRequiredService<RequestContext>();
-        request.SetMain(route, new ContentPage([content], 1, 1, 1));
-        var accessor = services.GetRequiredService<IHttpContextAccessor>();
-        accessor.HttpContext = http;
-        try
-        {
-            await services.GetRequiredService<IPageRenderer>().RenderAsync(http, request, cancellationToken);
-        }
-        finally
-        {
-            accessor.HttpContext = null;
-        }
-
-        if (http.Response.StatusCode != StatusCodes.Status200OK)
-            throw new InvalidOperationException("内容图片检查未能渲染当前页面模板。"); // i18n: ignore
-
-        stream.Position = 0;
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        using var document = await parser.ParseDocumentAsync(await reader.ReadToEndAsync(cancellationToken), cancellationToken);
-        var region = document.QuerySelector("main, [role=main]") ?? document.QuerySelector("article") ?? document.Body;
-        if (region is null)
-            return new ContentImageOutput([], [.. dependencies.Tags]);
-        var mediaIds = await MediaByUrlAsync(services.GetRequiredService<IMediaLibrary>(), url, dependencies.Tags, content.FeaturedMediaId, cancellationToken);
-        foreach (var element in region.QuerySelectorAll("img"))
-        {
-            if (element.GetAttribute("src")?.Trim() is not { Length: > 0 } source || IsExcluded(element) ||
-                element.GetAttribute("role") is "presentation" or "none")
+            await using var scope = scopes.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            var http = new DefaultHttpContext { RequestServices = services, RequestAborted = cancellationToken };
+            http.Request.Method = HttpMethods.Get;
+            http.Request.Scheme = url.Scheme;
+            http.Request.Host = HostString.FromUriComponent(url);
+            http.Request.Path = PathString.FromUriComponent(url);
+            http.Request.QueryString = QueryString.FromUriComponent(url.Query);
+            if (page > 1)
+                http.Request.QueryString = http.Request.QueryString.Add("page", page.ToString(CultureInfo.InvariantCulture));
+            http.Features.Set<IPageCacheFeature>(dependencies);
+            using var stream = new MemoryStream();
+            http.Response.Body = stream;
+            var route = new RouteValues
             {
-                continue;
+                Kind = RouteKind.Singular,
+                Path = http.Request.Path.Value ?? "/",
+                Types = [content.Type],
+                Slug = content.Slug,
+                ContentId = content.Id > 0 ? content.Id : null,
+                StaticFrontPage = staticFront,
+                Page = page,
+            };
+            var request = services.GetRequiredService<RequestContext>();
+            request.SetMain(route, new ContentPage([content], 1, 1, 1));
+            var accessor = services.GetRequiredService<IHttpContextAccessor>();
+            accessor.HttpContext = http;
+            try
+            {
+                await services.GetRequiredService<IPageRenderer>().RenderAsync(http, request, cancellationToken);
             }
-            var resolved = ComparableUrl(url, source);
-            var mediaId = mediaIds.TryGetValue(resolved, out var id) ? (long?)id : null;
-            if (mediaId is { } media)
-                dependencies.AddTag(FormattableString.Invariant($"media:{media}"));
-            images.Add(new ContentImage(resolved, element.GetAttribute("alt"), mediaId));
+            finally
+            {
+                accessor.HttpContext = null;
+            }
+
+            if (http.Response.StatusCode != StatusCodes.Status200OK)
+                throw new InvalidOperationException("内容图片检查未能渲染当前页面模板。"); // i18n: ignore
+
+            stream.Position = 0;
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            using var document = await parser.ParseDocumentAsync(await reader.ReadToEndAsync(cancellationToken), cancellationToken);
+            var region = document.QuerySelector("main, [role=main]") ?? document.QuerySelector("article") ?? document.Body;
+            if (region is null)
+                continue;
+            var mediaIds = await MediaByUrlAsync(services.GetRequiredService<IMediaLibrary>(), url, dependencies.Tags, content.FeaturedMediaId, cancellationToken);
+            foreach (var element in region.QuerySelectorAll("img"))
+            {
+                if (element.GetAttribute("src")?.Trim() is not { Length: > 0 } source || IsExcluded(element) ||
+                    element.GetAttribute("role") is "presentation" or "none")
+                {
+                    continue;
+                }
+                var resolved = ComparableUrl(url, source);
+                var mediaId = mediaIds.TryGetValue(resolved, out var id) ? (long?)id : null;
+                if (mediaId is { } media)
+                    dependencies.AddTag(FormattableString.Invariant($"media:{media}"));
+                images.Add(new ContentImage(resolved, element.GetAttribute("alt"), mediaId));
+            }
         }
         return new ContentImageOutput(images, [.. dependencies.Tags.Order(StringComparer.Ordinal)]);
     }

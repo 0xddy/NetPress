@@ -31,7 +31,7 @@ public sealed record WxrExportOptions
 /// <summary>
 /// 把站点导成 WordPress eXtended RSS（WXR 1.2）：频道里是站点信息、作者、分类目录、标签与其他分类法的术语，
 /// 每条内容一个 <c>item</c>（标题、固定链接、作者、正文 HTML、摘要、日期、状态、slug、密码、置顶、术语、评论、附件地址），
-/// 正文的区块树原样放在 <c>_netpress_blocks</c> 这条自定义字段里，导回 NetPress 时一字不差。请求作用域服务。
+/// 正文的区块树原样放在 <c>_netpress_blocks</c> 自定义字段里，<c>_netpress_body_projection</c> 记录它对应的公开正文。请求作用域服务。
 /// </summary>
 public interface IWxrExporter
 {
@@ -104,6 +104,12 @@ public sealed record WxrImportOptions
 
     /// <summary>「下载并导入文件附件」：按 <c>wp:attachment_url</c> 取回文件存进媒体库，正文里的旧地址换成新地址。</summary>
     public bool FetchAttachments { get; init; }
+
+    /// <summary>导入操作者可编辑 CSS 时保留分隔符外观声明，原始 HTML 仍照常清洗。</summary>
+    public bool AllowCustomCss { get; init; }
+
+    /// <summary>导入操作者具有 html:unfiltered 能力时，允许下载原生清单中的 HTML/JavaScript 附件；默认为否。</summary>
+    public bool AllowUnfilteredHtml { get; init; }
 }
 
 /// <summary>导入的结果：各类条数、跳过的、没成的。</summary>
@@ -136,8 +142,8 @@ public sealed record WxrImportReport
 
 /// <summary>
 /// 读 WordPress eXtended RSS（WXR 1.0–1.2）并导进站点（照 WordPress 导入器）：作者按去向映射或创建，分类目录 / 标签 / 其他分类法的术语按 slug 对上或新建，
-/// 文章 / 页面 / 附件 / 插件类型按文件里的类型建（类型没登记的跳过并记一条），正文有 <c>_netpress_blocks</c> 字段就原样恢复区块树，
-/// 否则经典 HTML 与 Gutenberg 注释块都转成区块树；评论连同状态、时间、层级一起进来；父子关系、特色图在全部建完之后回填。
+/// 文章 / 页面 / 附件 / 插件类型按文件里的类型建（类型没登记的跳过并记一条）。正文支持旧版私有区块树与经典 HTML、Gutenberg 注释块。
+/// 带有导出比对信息的正文会接收在 WordPress 中的修改，并恢复可识别的原样区块。评论连同状态、时间、层级一起进来；父子关系、特色图在全部建完之后回填。
 /// 附件要勾了「下载」才取回。请求作用域服务。
 /// </summary>
 public interface IWxrImporter

@@ -1,0 +1,38 @@
+.npe-template-content,
+.npe-template-designs {
+  display: grid;
+  gap: 12px;
+}
+
+.npe-template-content .npe-c-button {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.npe-template-design {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.npe-template-design > span {
+  padding: 8px;
+}
+
+/* 区域缩略图只测量设计自身，画布的输入留白由正文使用。 */
+.npe-app .npe-template-design.is-region-design .npe-ins-frame__content {
+  min-height: 0;
+  padding-block-end: 0;
+}
+
+.npe-template-design:focus-visible,
+.npe-template-design:hover {
+  outline: 2px solid var(--npa-wp-accent);
+}

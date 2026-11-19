@@ -1,0 +1,120 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "938d120fcb8597ebc2a4bd1da87afb28",
+      "type": "core/group",
+      "attrs": {
+        "customPaddingRight": "0",
+        "customPaddingLeft": "0",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "d91c14b35e31168b76b57d5c1c819a38",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|50"
+            }
+          },
+          "children": [
+            {
+              "id": "2bab0aeeea6b2162f3bc8d55976b70fd",
+              "type": "core/column",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "1e39ac546d9736834f0a55af920fac24",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/404-image.webp",
+                    "alt": "Small totara tree on ridge above Long Point",
+                    "size": "full",
+                    "linkDestination": "none",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "ad92c5f6d405052f42724e3215ce83d4",
+              "type": "core/column",
+              "attrs": {
+                "verticalAlign": "bottom"
+              },
+              "children": [
+                {
+                  "id": "d98e88ca2888e062fe98e8ead7671fbd",
+                  "type": "core/group",
+                  "attrs": {
+                    "layout": {
+                      "type": "default"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "ef0cf810511ae34c92251265bd972cce",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "Page not found",
+                        "level": 1
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d4018571383cf8354c788cfe5b532d4f",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "The page you are looking for doesn't exist, or it has been moved. Please try searching using the form below."
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d7e932a23118ef4c38de759254f4cdc8",
+                      "type": "core/search",
+                      "attrs": {
+                        "label": "Search",
+                        "showLabel": false,
+                        "placeholder": "Type here...",
+                        "buttonText": "Search"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/hidden-404",
+  "title": "404",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/hidden-404.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

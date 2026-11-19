@@ -1,0 +1,109 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "c3e43547a5be684df3ba71a600009433",
+      "type": "core/group",
+      "attrs": {
+        "paddingTop": "40",
+        "paddingBottom": "40",
+        "align": "wide",
+        "position": "sticky",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "fb7e4ba431c7d9a588a0198b3b1aabf9",
+          "type": "core/group",
+          "attrs": {
+            "minHeight": "100vh",
+            "align": "wide",
+            "layout": {
+              "type": "constrained",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "ca48b1901a67c396b0ed848a42ccb180",
+              "type": "core/group",
+              "attrs": {
+                "align": "full",
+                "layout": {
+                  "type": "flex",
+                  "orientation": "vertical",
+                  "justifyContent": "center",
+                  "verticalAlignment": "center"
+                }
+              },
+              "children": [
+                {
+                  "id": "3a04fc632b82acfaf282a17e9f1bf1b8",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "customMarginTop": "0",
+                    "blockGap": "20",
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "overlayMenu": "always",
+                    "layout": {
+                      "type": "flex",
+                      "justifyContent": "right",
+                      "orientation": "horizontal",
+                      "flexWrap": "wrap"
+                    },
+                    "style": {
+                      "layout": {
+                        "selfStretch": "fit",
+                        "flexSize": null
+                      }
+                    },
+                    "flexItem": {
+                      "selfStretch": "fit",
+                      "flexSize": null
+                    }
+                  },
+                  "children": []
+                },
+                {
+                  "id": "569ea255ff505b2626c51183e3856fcc",
+                  "type": "core/site-title",
+                  "attrs": {
+                    "fontSize": "large",
+                    "writingMode": "vertical-rl",
+                    "level": 0
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/vertical-header",
+  "title": "Vertical site header",
+  "description": "Vertical site header with site title and navigation.",
+  "categories": [
+    "header"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/vertical-header"
+  ],
+  "viewportWidth": 300,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/vertical-header.php",
+    "categories": [
+      "header"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "300",
+    "inserter": true
+  }
+}

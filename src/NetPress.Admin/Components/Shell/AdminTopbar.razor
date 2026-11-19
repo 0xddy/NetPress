@@ -4,10 +4,10 @@
 @inject AdminContext Admin
 @inject IContentTypeRegistry Types
 @inject NetPress.Kernel.Plugins.IPluginUpdater Updater
-<div class="np-adminbar" id="np-adminbar" role="navigation" aria-label="@T["工具栏"]">
+<div class="np-adminbar" id="np-adminbar" role="navigation" aria-label="@T["AdminTopbar.Toolbar"].Value">
   <ul class="np-ab np-ab--start">
     <li class="np-ab__item np-ab__item--toggle">
-      <button type="button" class="np-ab__link" data-np-sidebar-open aria-expanded="false" aria-controls="np-menu"><span class="np-ab__icon"><NpIcon Name="list" Size="20" Filled /></span><span class="np-sr">@T["菜单"]</span></button>
+      <button type="button" class="np-ab__link" data-np-sidebar-open aria-expanded="false" aria-controls="np-menu"><span class="np-ab__icon"><NpIcon Name="list" Size="20" Filled /></span><span class="np-sr">@T["MenusPlugin.Menus"].Value</span></button>
     </li>
     <li class="np-ab__item np-ab__item--logo">
       <a class="np-ab__link" href="@AdminPaths.Root" aria-haspopup="true">
@@ -18,7 +18,7 @@
           <li><a href="@AdminPaths.Root">@Version</a></li>
           @if (_canDiagnose)
           {
-            <li><a href="/admin/diagnostics">@T["站点诊断"]</a></li>
+            <li><a href="/admin/diagnostics">@T["AdminTopbar.SiteHealth"].Value</a></li>
           }
         </ul>
       </div>
@@ -27,42 +27,42 @@
       <a class="np-ab__link" href="/" target="_blank" rel="noopener" data-enhance-nav="false" aria-haspopup="true"><span class="np-ab__icon"><NpIcon Name="home" Size="20" Filled /></span><span class="np-ab__label np-ab__site">@Admin.Site.Name</span></a>
       <div class="np-ab__sub">
         <ul class="np-ab__menu">
-          <li><a href="/" target="_blank" rel="noopener" data-enhance-nav="false">@T["查看站点"]</a></li>
+          <li><a href="/" target="_blank" rel="noopener" data-enhance-nav="false">@T["ThemeSettingsPage.VisitSite"].Value</a></li>
         </ul>
       </div>
     </li>
     @if (_updates > 0)
     {
       <li class="np-ab__item np-ab__item--updates">
-        <a class="np-ab__link" href="/admin/plugins?filter=updates" title="@T["{0} 个插件更新", _updates]"><span class="np-ab__icon"><NpIcon Name="refresh" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@_updates</span><span class="np-sr">@T["{0} 个插件更新", _updates]</span></a>
+        <a class="np-ab__link" href="/admin/plugins?filter=updates" title="@T["Plugins.PluginUpdates", _updates].Value"><span class="np-ab__icon"><NpIcon Name="refresh" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@_updates</span><span class="np-sr">@T["Plugins.PluginUpdates", _updates].Value</span></a>
       </li>
     }
     <li class="np-ab__item np-ab__item--cmdk">
-      <button type="button" class="np-ab__link" data-np-cmdk-open aria-haspopup="dialog" aria-controls="np-cmdk"><span class="np-ab__icon"><NpIcon Name="search" Size="20" Filled /></span><span class="np-ab__label">Ctrl+K</span><span class="np-sr">@T["命令面板"]</span></button>
+      <button type="button" class="np-ab__link" data-np-cmdk-open aria-haspopup="dialog" aria-controls="np-cmdk"><span class="np-ab__icon"><NpIcon Name="search" Size="20" Filled /></span><span class="np-ab__label">Ctrl+K</span><span class="np-sr">@T["AdminCommandPalette.CommandPalette"].Value</span></button>
     </li>
     @if (_canModerate)
     {
       <li class="np-ab__item">
-        <a class="np-ab__link" href="/admin/comments?status=pending"><span class="np-ab__icon"><NpIcon Name="comments" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@PendingComments</span><span class="np-sr">@T["{0} 条评论待审", PendingComments]</span></a>
+        <a class="np-ab__link" href="/admin/comments?status=pending"><span class="np-ab__icon"><NpIcon Name="comments" Size="20" Filled /></span><span class="np-ab__label" aria-hidden="true">@PendingComments</span><span class="np-sr">@T["Comments.CommentsPendingReview", PendingComments].Value</span></a>
       </li>
     }
     @if (_create.Count > 0 || _canUpload || _canCreateUser)
     {
       <li class="np-ab__item">
-        <a class="np-ab__link" href="@NewUrl" aria-haspopup="true"><span class="np-ab__icon"><NpIcon Name="plus" Size="20" Filled /></span><span class="np-ab__label">@T["新建"]</span></a>
+        <a class="np-ab__link" href="@NewUrl" aria-haspopup="true"><span class="np-ab__icon"><NpIcon Name="plus" Size="20" Filled /></span><span class="np-ab__label">@T["AdminTopbar.AddNew"].Value</span></a>
         <div class="np-ab__sub">
           <ul class="np-ab__menu">
             @foreach (var type in _create)
             {
-              <li><a href="@AdminPaths.ContentNew(type.Name)">@T[type.Label]</a></li>
+              <li><a href="@AdminPaths.ContentNew(type.Name)">@Admin.Localize(type.PluginId, type.Label)</a></li>
             }
             @if (_canUpload)
             {
-              <li><a href="/admin/media?upload=1">@T["媒体"]</a></li>
+              <li><a href="/admin/media?upload=1">@T["InserterLibrary.Media"].Value</a></li>
             }
             @if (_canCreateUser)
             {
-              <li><a href="/admin/users/new">@T["用户"]</a></li>
+              <li><a href="/admin/users/new">@T["PatternsPanel.User"].Value</a></li>
             }
           </ul>
         </div>
@@ -83,18 +83,18 @@
   </ul>
   <ul class="np-ab np-ab--end">
     <li class="np-ab__item np-ab__item--account">
-      <a class="np-ab__link" href="/admin/account" aria-haspopup="true"><span class="np-ab__hello">@T["您好，"]</span><span class="np-ab__name">@_displayName</span><span class="np-ab__avatar"><NpAvatar Size="NpSize.Xs" /></span></a>
+      <a class="np-ab__link" href="/admin/account" aria-haspopup="true"><span class="np-ab__hello">@T["AdminTopbar.Howdy"].Value</span><span class="np-ab__name">@_displayName</span><span class="np-ab__avatar"><NpAvatar Size="NpSize.Xs" /></span></a>
       <div class="np-ab__sub">
         <ul class="np-ab__menu np-ab__menu--account">
           <li class="np-ab__user">
             <a href="/admin/account"><NpAvatar Size="NpSize.Lg" /><span class="np-ab__display">@_displayName</span><span class="np-ab__username">@_userName</span></a>
           </li>
-          <li><a href="/admin/account">@T["编辑个人资料"]</a></li>
+          <li><a href="/admin/account">@T["AdminTopbar.EditProfile"].Value</a></li>
           <li>
             <form method="post" action="/account/logout">
               <AntiforgeryToken />
               <input type="hidden" name="returnUrl" value="@AdminPaths.Login" />
-              <button type="submit">@T["注销"]</button>
+              <button type="submit">@T["AdminTopbar.LogOut"].Value</button>
             </form>
           </li>
         </ul>
@@ -121,7 +121,7 @@
     [Parameter]
     public int PendingComments { get; set; }
 
-    private string Version => T["NetPress {0}", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()];
+    private string Version => T["AdminTopbar.NetPress", NetPress.Kernel.NetPressVersion.Release.ToNormalizedString()].Value;
 
     private string NewUrl => _create.Count > 0 ? AdminPaths.ContentNew(_create[0].Name) : _canUpload ? "/admin/media?upload=1" : "/admin/users/new";
 

@@ -1,0 +1,416 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "8cfea91d6f216324cc93771f5be6ec2b",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "50",
+        "paddingBottom": "50",
+        "blockGap": "40",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "68e7339a8461a4353fbb3630f1a42561",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "977cc1fc3ec19ef37a172803af60e825",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Our online store.",
+                "level": 2,
+                "letterSpacing": "-0.02em",
+                "className": "is-tt5-fluid-product-title"
+              },
+              "children": []
+            },
+            {
+              "id": "9b3788f908b052b261ca889fa38934c3",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "grid",
+                  "minimumColumnWidth": "10rem"
+                }
+              },
+              "children": [
+                {
+                  "id": "f2f70c079ad54119ac434ca0592270e5",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/grid-flower-2.webp",
+                    "alt": "Black and white flower",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "0a5be28d826cd29d41e7630d72f7571c",
+                  "type": "core/cover",
+                  "attrs": {
+                    "textColor": "contrast",
+                    "fontSize": "medium",
+                    "aspectRatio": "1",
+                    "elements": {
+                      "link": {
+                        "color": {
+                          "text": "var:preset|color|contrast"
+                        }
+                      }
+                    },
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "11b0397c1f234abea37094642bc790c7",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Delivered every week",
+                        "align": "center"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "355a70d7dff4a1943a3ad82eec33c2f0",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/malibu-plantlife.webp",
+                    "alt": "Closeup of plantlife in the Malibu Canyon area",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "6621b181e15b94a8426c1c64e929a401",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "overlayColor": "contrast"
+                  },
+                  "children": [
+                    {
+                      "id": "c78e5223e145a028a9f5ee8b96caee7f",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "e6cf25bc782b1ed75400d9758368027c",
+                  "type": "core/cover",
+                  "attrs": {
+                    "textColor": "contrast",
+                    "customMarginTop": "0",
+                    "customMarginBottom": "0",
+                    "customPaddingTop": "0",
+                    "customPaddingRight": "0",
+                    "customPaddingBottom": "0",
+                    "customPaddingLeft": "0",
+                    "aspectRatio": "1",
+                    "elements": {
+                      "link": {
+                        "color": {
+                          "text": "var:preset|color|contrast"
+                        }
+                      }
+                    },
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "1c0cfb057554e9c5b08a5dcaf096a880",
+                      "type": "core/group",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "paddingTop": "40",
+                        "paddingRight": "40",
+                        "paddingBottom": "40",
+                        "paddingLeft": "40",
+                        "customBlockGap": "0",
+                        "layout": {
+                          "type": "flex",
+                          "orientation": "vertical",
+                          "justifyContent": "center",
+                          "verticalAlignment": "center"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "c4508e8d768bcfc63f7fb538f8187edc",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Starting at<br><span style=\"font-size:2.63rem;\">30€</span><br>/month",
+                            "align": "center"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "8de68b0dc1feaa1b16aa76ae3979559a",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/akaka-falls-state-park-flora.webp",
+                    "alt": "Flora of Akaka Falls State Park",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1735c662dea278baf6d88e986b7a35db",
+                  "type": "core/cover",
+                  "attrs": {
+                    "textColor": "contrast",
+                    "fontSize": "medium",
+                    "aspectRatio": "1",
+                    "elements": {
+                      "link": {
+                        "color": {
+                          "text": "var:preset|color|contrast"
+                        }
+                      }
+                    },
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "f876747f7429d27e94d79f1b59a0f2e2",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Tailored to your needs",
+                        "align": "center"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "287806226921555c001a63d0e9e1baf6",
+                  "type": "core/cover",
+                  "attrs": {
+                    "textColor": "contrast",
+                    "fontSize": "medium",
+                    "aspectRatio": "1",
+                    "elements": {
+                      "link": {
+                        "color": {
+                          "text": "var:preset|color|contrast"
+                        }
+                      }
+                    },
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "d67290888948d231502b4b0b040b92ac",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Free shipping",
+                        "align": "center"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "ce9d0a7aed0665b70baf2be9828bca6a",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "isDark": false,
+                    "overlayColor": "accent-2"
+                  },
+                  "children": [
+                    {
+                      "id": "3d4daf333cd96a4cbadc2548e52b1f24",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "b4a89073a50f682560555b43f2381e8c",
+                  "type": "core/cover",
+                  "attrs": {
+                    "textColor": "contrast",
+                    "fontSize": "medium",
+                    "aspectRatio": "1",
+                    "elements": {
+                      "link": {
+                        "color": {
+                          "text": "var:preset|color|contrast"
+                        }
+                      }
+                    },
+                    "isDark": false,
+                    "dimRatio": 0
+                  },
+                  "children": [
+                    {
+                      "id": "7d5d27cff849042a6456a0ccfbba2800",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "Cancel anytime",
+                        "align": "center"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "099d78644463f48e634ff7a20af83869",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "overlayColor": "accent-3"
+                  },
+                  "children": [
+                    {
+                      "id": "7528388a3687f73549e58d93f0938e8f",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "da1130c33ac21cf4963aacaa06d10592",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/botany-flowers.webp",
+                    "alt": "Botany flowers",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "0d6aa994e96ea98b0c69b44da79ae84a",
+                  "type": "core/cover",
+                  "attrs": {
+                    "aspectRatio": "1",
+                    "layout": {
+                      "type": "constrained"
+                    },
+                    "isDark": false,
+                    "overlayColor": "accent-1"
+                  },
+                  "children": [
+                    {
+                      "id": "0be541c4c2aaf0c623a100a27611b395",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "846e10b681ab69ee21d9dd453b35a139",
+                  "type": "core/image",
+                  "attrs": {
+                    "src": "/_themes/twentytwentyfive/current/images/star-thristle-flower.webp",
+                    "alt": "Black and white flower",
+                    "size": "large",
+                    "linkDestination": "none",
+                    "aspectRatio": "1",
+                    "scale": "cover"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "f176d55c112bb74399b81eb59bd26438",
+              "type": "core/buttons",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "ae5c4db149d2760010645e548a013832",
+                  "type": "core/button",
+                  "attrs": {
+                    "text": "Shop now",
+                    "buttonWidth": "100%"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-grid-products-link",
+  "title": "Call to action with grid layout with products and link",
+  "description": "A call to action featuring product images.",
+  "categories": [
+    "call-to-action",
+    "featured"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-grid-products-link.php",
+    "categories": [
+      "call-to-action",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

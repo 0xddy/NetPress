@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Blocks;
+using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Settings;
 using NetPress.Themes;
 using NetPress.Theming.Liquid;
@@ -13,7 +15,7 @@ using NetPress.Users;
 namespace NetPress.Theming;
 
 /// <summary><see cref="IThemeSettingsStore"/>：设置存 <c>settings</c> 表（键 <c>netpress.theme.{id}</c>），保存前按清单声明校验选项、按能力清洗 HTML；主题在当前链上时让运行时重算样式与选项。</summary>
-public sealed partial class ThemeSettingsStore : IThemeSettingsStore
+public sealed partial class ThemeSettingsStore : IThemeSettingsStore, IThemeSettingsPreview, IThemeStyleHistory
 {
     private readonly ISettingStore _settings;
     private readonly ThemeRuntime _runtime;
@@ -21,6 +23,9 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
     private readonly ICapabilityChecker _capabilities;
     private readonly ICurrentUser _currentUser;
     private readonly IRichTextSanitizer _sanitizer;
+    private readonly NetPressDbContext _db;
+    private readonly IHooks _hooks;
+    private readonly TimeProvider _clock;
 
     /// <summary>创建存储。</summary>
     /// <param name="settings">设置存储。</param>
@@ -29,7 +34,10 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
     /// <param name="capabilities">能力判定。</param>
     /// <param name="currentUser">当前用户。</param>
     /// <param name="sanitizer">富文本清洗。</param>
-    public ThemeSettingsStore(ISettingStore settings, ThemeRuntime runtime, ThemeDirectory themes, ICapabilityChecker capabilities, ICurrentUser currentUser, IRichTextSanitizer sanitizer)
+    /// <param name="db">主题设置的并发存储。</param>
+    /// <param name="hooks">设置变更钩子。</param>
+    /// <param name="clock">时间源。</param>
+    public ThemeSettingsStore(ISettingStore settings, ThemeRuntime runtime, ThemeDirectory themes, ICapabilityChecker capabilities, ICurrentUser currentUser, IRichTextSanitizer sanitizer, NetPressDbContext db, IHooks hooks, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(runtime);
@@ -37,12 +45,18 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
         ArgumentNullException.ThrowIfNull(capabilities);
         ArgumentNullException.ThrowIfNull(currentUser);
         ArgumentNullException.ThrowIfNull(sanitizer);
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(hooks);
+        ArgumentNullException.ThrowIfNull(clock);
         _settings = settings;
         _runtime = runtime;
         _themes = themes;
         _capabilities = capabilities;
         _currentUser = currentUser;
         _sanitizer = sanitizer;
+        _db = db;
+        _hooks = hooks;
+        _clock = clock;
     }
 
     /// <summary>设置键。</summary>
@@ -59,6 +73,37 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
 
     /// <inheritdoc />
     public async Task<ThemeSettingsSaveResult> SaveAsync(string themeId, ThemeSettings settings, CancellationToken cancellationToken = default)
+    {
+        var result = await ValidateAsync(themeId, settings, cancellationToken);
+        if (result.Settings is not { } normalized)
+        {
+            return result;
+        }
+
+        var row = await FindForWriteAsync(themeId, cancellationToken);
+        return await WriteAsync(themeId, row, normalized, cancellationToken) is not null
+            ? result
+            : ThemeSettingsSaveResult.Rejected(["主题设置已经变更，请重新打开后再保存"]); // i18n: ignore
+    }
+
+    /// <inheritdoc />
+    async Task<ThemeSettingsSaveResult> IThemeSettingsPreview.ApplyAsync(Microsoft.AspNetCore.Http.HttpContext http, string themeId, ThemeSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (_runtime.Theme?.Id != themeId)
+        {
+            return ThemeSettingsSaveResult.Rejected(["预览主题已经更换"]); // i18n: ignore
+        }
+
+        var result = await ValidateAsync(themeId, settings, cancellationToken);
+        if (result.Settings is { } normalized)
+        {
+            _runtime.ApplyPreview(http, normalized);
+        }
+        return result;
+    }
+
+    private async Task<ThemeSettingsSaveResult> ValidateAsync(string themeId, ThemeSettings settings, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(themeId);
         ArgumentNullException.ThrowIfNull(settings);
@@ -93,12 +138,6 @@ public sealed partial class ThemeSettingsStore : IThemeSettingsStore
             Options = options,
             Styles = settings.Styles is { ValueKind: JsonValueKind.Object } s ? s.Clone() : null,
         };
-        await _settings.SaveAsync(KeyOf(themeId), JsonSerializer.SerializeToElement(normalized, ThemeSettingsJsonContext.Default.ThemeSettings), null, cancellationToken);
-        if (_runtime.Theme?.Id == themeId)
-        {
-            _runtime.ApplySettings(normalized);
-        }
-
         return ThemeSettingsSaveResult.Saved(normalized);
     }
 

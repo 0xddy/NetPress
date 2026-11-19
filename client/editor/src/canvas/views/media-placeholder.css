@@ -1,0 +1,130 @@
+/* 画布里的空态仍使用后台组件排版，避免套用前台主题的按钮样式。 */
+.npe-ph.npe-ph--media {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 160px;
+  gap: 16px;
+  padding: 24px;
+  border: 0;
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  box-shadow: var(--npa-wp-placeholder-shadow);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
+  font-size: var(--npa-wp-fs-md);
+  line-height: 16px;
+  white-space: normal;
+}
+
+.npe-ph--media .npe-ph__head {
+  gap: 4px;
+  font-weight: 600;
+}
+
+.npe-ph--media .npe-ph__icon {
+  flex: none;
+  color: inherit;
+}
+
+.npe-ph--media .npe-ph__hint {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+.npe-ph--media .npe-ph__actions {
+  gap: 16px;
+}
+
+.npe-ph--media .npe-ph__actions > span {
+  min-width: 0;
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions :is(.np-btn, .npe-c-button) {
+  box-sizing: border-box;
+  justify-content: center;
+  min-height: 40px;
+  height: auto;
+  max-width: 100%;
+  padding: 4px 12px;
+  border: 1px solid var(--npa-wp-accent);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-accent);
+  box-shadow: none;
+  font: 600 var(--npa-wp-fs-md)/1.25 var(--npa-wp-font-components);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions :is(.np-btn, .npe-c-button):hover:not(:disabled) {
+  border-color: var(--npa-wp-accent-hover);
+  background: var(--npa-wp-accent-tint);
+  color: var(--npa-wp-accent-hover);
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions .np-btn--primary {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions .np-btn--primary:hover:not(:disabled) {
+  background: var(--npa-wp-accent-hover);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions .np-btn--primary:active:not(:disabled) {
+  border-color: var(--npa-wp-accent-active);
+  background: var(--npa-wp-accent-active);
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions :is(.np-btn, .npe-c-button):focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions :is(.np-btn, .npe-c-button):disabled {
+  border-color: var(--npa-wp-border-disabled);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text-disabled);
+}
+
+.npe-doc .npe-ph--media .npe-ph__actions .np-btn--primary:disabled {
+  border-color: var(--npa-wp-accent);
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-accent-disabled);
+}
+
+:is(.npe-audio, .npe-video, .npe-gallery, .npe-file) .npe-ph--media {
+  container: npe-media-placeholder / inline-size;
+}
+
+/* 用扣除空态内边距后的可用宽度判断；桌面画布的窄列也会堆叠。 */
+@container npe-media-placeholder (max-width: 300px) {
+  .npe-ph__hint:has(+ .npe-ph__actions) {
+    display: none;
+  }
+
+  .npe-ph--media .npe-ph__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 音频和视频的 URL 按钮由独立组件挂载。 */
+  .npe-ph--media .npe-ph__actions > span,
+  .npe-ph--media .npe-ph__actions > span > span {
+    display: grid;
+    min-width: 0;
+  }
+}
+
+.npe-gallery[data-state="empty"] .npe-gallery__media {
+  margin-top: 0;
+}
+
+.npe-gallery[data-state="empty"] .npe-gallery__caption:is(:empty, :has(> .ProseMirror-trailingBreak:only-child)) {
+  display: none;
+}

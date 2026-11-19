@@ -1,6 +1,6 @@
 using System.Globalization;
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
-using NetPress.Localization;
 using NetPress.Media;
 using NetPress.Users;
 
@@ -96,6 +96,9 @@ public sealed record MediaDetail
 
     /// <summary>能否删除。</summary>
     public bool CanDelete { get; init; }
+
+    /// <summary>作者明确打开引用查询后的结果；普通详情与媒体列表不扫描引用。</summary>
+    public MediaUsagePage? Usage { get; init; }
 }
 
 /// <summary>媒体库页（35 P10）的数据。</summary>
@@ -170,22 +173,23 @@ public sealed record MediaListModel
 public sealed class MediaListService(
     AdminContext admin,
     IMediaLibrary media,
+    IMediaUsageQuery usage,
     IContentStore contents,
     IContentAuthorizer authorizer,
     IContentTypeRegistry types,
     IContentStatusRegistry statuses,
     IUserDirectory users,
     AdminClock clock,
-    ITranslator translator)
+    IStringLocalizer translator)
 {
     /// <summary>附件详情、上传页、批量选择与查找浮层的开关：只在地址里，不跟着筛选、翻页与回跳走。</summary>
-    public static readonly string[] PanelKeys = ["media", "upload", "select", "attach", "ps"];
+    public static readonly string[] PanelKeys = ["media", "upload", "select", "attach", "ps", "usage", "usageAfter"];
 
     /// <summary>筛选参数（「清除全部」要去掉的）。</summary>
     private static readonly string[] FilterKeys = ["q", "mime", "author", "m"];
 
     /// <summary>空标题的写法（WordPress 的 <c>_draft_or_post_title</c>）。</summary>
-    private string Untitled => translator["（无标题）"];
+    private string Untitled => translator["PublishPanel.NoTitle"].Value;
 
     /// <summary>查找浮层一次列几条（同 wp_ajax_find_posts 的 <c>posts_per_page</c>）。</summary>
     public const int FindPageSize = 50;
@@ -203,13 +207,13 @@ public sealed class MediaListService(
     /// 所以「文档」映射成 <c>application/</c>（核心允许的非图片 / 视频 / 音频类型都在这个前缀下）。</summary>
     private MediaTypeFilter[] TypeFilters =>
     [
-        new("", translator["所有多媒体项目"], null),
-        new("image", translator["图片"], "image/"),
-        new("audio", translator["音频"], "audio/"),
-        new("video", translator["视频"], "video/"),
-        new("doc", translator["文档"], "application/"),
-        new(DetachedKey, translator["孤立"], null),
-        new(MineKey, translator["我的"], null),
+        new("", translator["Mediapicker.AllMediaItems"].Value, null),
+        new("image", translator["Image.Image"].Value, "image/"),
+        new("audio", translator["Media.Audio"].Value, "audio/"),
+        new("video", translator["Video.Video"].Value, "video/"),
+        new("doc", translator["Inspector.Documents"].Value, "application/"),
+        new(DetachedKey, translator["MediaList.Orphaned"].Value, null),
+        new(MineKey, translator["MediaList.Mine"].Value, null),
     ];
 
     /// <summary>组装。</summary>
@@ -278,12 +282,12 @@ public sealed class MediaListService(
         var chips = new List<ContentListChip>();
         if (listQuery.Search is { } search)
         {
-            chips.Add(new ContentListChip(translator["搜索"], search, listQuery.With("q", null)));
+            chips.Add(new ContentListChip(translator["Common.Search"].Value, search, listQuery.With("q", null)));
         }
 
         if (type.Length > 0)
         {
-            chips.Add(new ContentListChip(translator["类型"], selected.Label, listQuery.With("mime", null)));
+            chips.Add(new ContentListChip(translator["PatternsPanel.Type"].Value, selected.Label, listQuery.With("mime", null)));
         }
 
         if (editOthers && listQuery.Author is { } picked)
@@ -291,13 +295,13 @@ public sealed class MediaListService(
             var name = authorsById.TryGetValue(picked, out var user)
                 ? user.DisplayName
                 : authorOptions.FirstOrDefault(u => u.Id == picked)?.DisplayName ?? picked.ToString(CultureInfo.InvariantCulture);
-            chips.Add(new ContentListChip(translator["上传者"], name, listQuery.With("author", null)));
+            chips.Add(new ContentListChip(translator["MediaList.UploadedBy"].Value, name, listQuery.With("author", null)));
         }
 
         var months = (await media.MonthsAsync(cancellationToken)).Select(m => new MediaMonthFilter(MonthKey(m.Year, m.Month), MonthLabel(translator, m.Year, m.Month), m.Count)).ToList();
         if (month is { } pickedMonth)
         {
-            chips.Add(new ContentListChip(translator["日期"], MonthLabel(translator, pickedMonth.Year, pickedMonth.Month), listQuery.With("m", null)));
+            chips.Add(new ContentListChip(translator["DateTimePicker.Date"].Value, MonthLabel(translator, pickedMonth.Year, pickedMonth.Month), listQuery.With("m", null)));
         }
 
         // 查找浮层：地址里带 attach={逗号分隔的媒体 ID} 时开着（行里的「现在附加到文章或页面」、批量「附加」都跳到这个地址，没有脚本也能用）
@@ -356,9 +360,9 @@ public sealed class MediaListService(
         return [.. page.Items.Select(content => new MediaFindRow(
             content.Id,
             content.Title.Length > 0 ? content.Title : Untitled,
-            types.Find(content.Type)?.Label ?? content.Type,
+            types.Find(content.Type) is { } type ? admin.Localize(type.PluginId, type.Label) : content.Type,
             clock.Date(content.PublishedAt ?? content.CreatedAt),
-            statuses.Find(content.Status)?.Label is { } statusLabel ? translator[statusLabel] : content.Status))];
+            statuses.Find(content.Status) is { } status ? admin.Localize(status.PluginId, status.Label) : content.Status))];
     }
 
     /// <summary>「全部日期」下拉的值与查询串 <c>m</c> 用的键：<c>yyyymm</c>。</summary>
@@ -372,10 +376,10 @@ public sealed class MediaListService(
     /// <param name="year">年。</param>
     /// <param name="month">月。</param>
     /// <returns>显示名。</returns>
-    public static string MonthLabel(ITranslator translator, int year, int month)
+    public static string MonthLabel(IStringLocalizer translator, int year, int month)
     {
         ArgumentNullException.ThrowIfNull(translator);
-        return translator["{0} 年 {1} 月", year, month];
+        return translator["Datepicker.Label", year, month].Value;
     }
 
     /// <summary>查询串 <c>attach</c>：逗号分隔的媒体 ID（批量附加时好几个）。</summary>
@@ -583,6 +587,11 @@ public sealed class MediaListService(
             Parent = item.AttachedTo is { } parentId ? await ParentAsync(parentId, await contents.GetAsync(parentId, cancellationToken), cancellationToken) : null,
             CanEdit = canEdit,
             CanDelete = await authorizer.CanAsync(admin.Principal, ContentOperation.Delete, content, cancellationToken),
+            Usage = canEdit && query.Text("usage") == "1"
+                ? await usage.FindAsync(id, admin.Principal,
+                    long.TryParse(query.Text("usageAfter"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var after) ? Math.Max(0, after) : 0,
+                    cancellationToken: cancellationToken)
+                : null,
         };
     }
 }

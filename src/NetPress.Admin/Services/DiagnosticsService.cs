@@ -1,8 +1,8 @@
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Hooks;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
-using NetPress.Localization;
 
 namespace NetPress.Admin.Services;
 
@@ -207,7 +207,7 @@ public sealed class DiagnosticsService(
     NetPress.Blocks.IBlockRegistry blocks,
     IOptions<PluginOptions> options,
     TimeProvider time,
-    ITranslator translator)
+    IStringLocalizerFactory localizers)
 {
     /// <summary>排序键。</summary>
     public static class HookSort
@@ -376,7 +376,7 @@ public sealed class DiagnosticsService(
                     .OrderBy(static r => r.Type, StringComparer.Ordinal)]))];
 
     private IReadOnlyList<DiagnosticsBlockRow> DescribeBlocks() =>
-        [.. blocks.All.Select(b => new DiagnosticsBlockRow(b.Name, translator[b.Title], b.PluginId))];
+        [.. blocks.All.Select(b => new DiagnosticsBlockRow(b.Name, localizers.Create(b.PluginId, string.Empty)[b.Title].Value, b.PluginId))];
 
     private DiagnosticsLoaderModel DescribeLoader()
     {

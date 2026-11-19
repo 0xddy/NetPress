@@ -1,0 +1,48 @@
+.npe-media-text > .np-media-text__media {
+  position: relative;
+}
+.npe-media-text .npe-ph__actions {
+  display: grid;
+  gap: 16px;
+}
+.npe-media-text__resize {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: var(--npa-wp-z-resize);
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.npe-media-text__resize[data-side="right"] {
+  right: -10px;
+}
+.npe-media-text__resize[data-side="left"] {
+  left: -10px;
+}
+.npe-media-text__resize::after {
+  display: block;
+  width: 12px;
+  height: 40px;
+  margin: auto;
+  border: 2px solid var(--npa-wp-accent);
+  border-radius: var(--npa-wp-r-full);
+  background: var(--npa-wp-surface);
+  content: "";
+}
+.npe-media-text:is(.npe-selected, .ProseMirror-selectednode) .npe-media-text__resize:not([hidden]) {
+  display: block;
+}
+@media (max-width: 599px) {
+  .npe-media-text.is-stacked-on-mobile .npe-media-text__resize:not([hidden]) {
+    display: none;
+  }
+}
+.ProseMirror[contenteditable="false"] .npe-media-text__resize,
+.ProseMirror[contenteditable="false"] .npe-media-text > .np-media-text__media .npe-ph__actions {
+  display: none;
+}

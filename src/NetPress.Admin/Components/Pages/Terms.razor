@@ -6,10 +6,12 @@
 @page "/admin/terms/{Taxonomy}"
 @inherits AdminPage
 @using NetPress.Contents.Taxonomies
+@using NetPress.Contents.Fields
 @inject ITaxonomyRegistry Taxonomies
+@inject NetPress.Hooks.IHooks Hooks
 @inject TermListService Lists
 @inject NavigationManager Navigation
-@if (_definition is null)
+@if (_definition is not { ShowInAdmin: true })
 {
   return;
 }
@@ -41,7 +43,7 @@
 {
   var editingDefault = editing.Id == _model.Default?.Id;
   @* 编辑态（照 term.php）：标题「编辑分类」，form-table，「更新」主按钮 + 右边红色「删除」链接（默认分类没有） *@
-  <NpPageHeader Title="@(T["编辑{0}", _item])" />
+  <NpPageHeader Title="@(T["ContentEdit.Edit", _item].Value)" />
   <form method="post" action="@Endpoints.TermActionEndpoints.TermPath" class="pg-term-edit">
     <AntiforgeryToken />
     <input type="hidden" name="taxonomy" value="@_definition.Name" />
@@ -53,33 +55,33 @@
       <NpErrorSummary Errors="_model.Errors" class="pg-terms__errors" />
     }
     <NpSettings>
-      <NpSettingsRow For="np-term-name" Label="@T["名称"]">
-        <NpInput Id="np-term-name" Name="name" Value="@editing.Name" MaxLength="200" aria-required="true" AutoFocus Help="@T["名称是它在您网站上的显示方式。"]" />
+      <NpSettingsRow For="np-term-name" Label="@T["AuditWriter.Name"].Value">
+        <NpInput Id="np-term-name" Name="name" Value="@editing.Name" MaxLength="200" aria-required="true" AutoFocus Help="@T["Terms.TheNameIsHowItAppearsOnYourSite"].Value" />
       </NpSettingsRow>
-      <NpSettingsRow For="np-term-slug" Label="@T["别名"]">
+      <NpSettingsRow For="np-term-slug" Label="@T["Rows.Slug"].Value">
         <NpInput Id="np-term-slug" Name="slug" Value="@editing.Slug" MaxLength="200" Help="@SlugHelp" />
       </NpSettingsRow>
       @if (_definition.Hierarchical)
       {
-        <NpSettingsRow For="np-term-parent" Label="@(T["父级{0}", _item])">
+        <NpSettingsRow For="np-term-parent" Label="@(T["Taxonomies.ParentLabel", _item].Value)">
           <NpSelect Id="np-term-parent" Name="parentId" Value="@editing.ParentId?.ToString(System.Globalization.CultureInfo.InvariantCulture)" Options="_model.Parents" Help="@ParentHelp" />
         </NpSettingsRow>
       }
-      <NpSettingsRow For="np-term-description" Label="@T["描述"]">
-        <NpTextarea Id="np-term-description" Name="description" Value="@editing.Description" Rows="5" MaxLength="1000" Help="@T["描述默认不显示，但某些主题可能会显示。"]" />
+      <NpSettingsRow For="np-term-description" Label="@T["MenuEditor.Description"].Value">
+        <NpTextarea Id="np-term-description" Name="description" Value="@editing.Description" Rows="5" MaxLength="1000" Help="@T["Terms.TheDescriptionIsNotShownByDefaultHoweverSomeThemes"].Value" />
       </NpSettingsRow>
     </NpSettings>
-    @if (_definition.Fields.Count > 0)
+    @if (_fields.Count > 0)
     {
       <div class="pg-terms__fields">
-        <FieldPanel Fields="_definition.Fields" Values="editing.Fields" Errors="_model.FieldErrors" />
+        <FieldPanel PluginId="@_definition.PluginId" Fields="_fields" Values="editing.Fields" Errors="_model.FieldErrors" />
       </div>
     }
     <div class="pg-term-edit__actions">
-      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@T["更新"]</NpButton>
+      <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@T["Linkoptions.Update"].Value</NpButton>
       @if (!editingDefault)
       {
-        <button type="submit" form="np-term-actions" name="action" value="@("delete:" + editing.Id)" class="np-btn np-btn--link np-btn--link-danger" data-np-confirm="@DeleteWarning">@T["删除"]</button>
+        <button type="submit" form="np-term-actions" name="action" value="@("delete:" + editing.Id)" class="np-btn np-btn--link np-btn--link-danger" data-np-confirm="@DeleteWarning">@T["Common.Delete"].Value</button>
       }
     </div>
   </form>
@@ -105,13 +107,13 @@
       <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
     }
   }
-  <NpSearchBox Id="np-term-q" Button="@(T["搜索{0}", _item])" Value="@_model.Query.Search" />
+  <NpSearchBox Id="np-term-q" Button="@(T["RefControl.Search", _item].Value)" Value="@_model.Query.Search" />
 </form>
 }
 
 <div class="np-md pg-terms">
   <div class="pg-terms__left">
-    <h2 class="pg-terms__title">@(T["添加{0}", _item])</h2>
+    <h2 class="pg-terms__title">@(T["Taxonomies.Add", _item].Value)</h2>
     <form method="post" action="@Endpoints.TermActionEndpoints.TermPath" class="pg-terms__form">
       <AntiforgeryToken />
       <input type="hidden" name="taxonomy" value="@_definition.Name" />
@@ -120,35 +122,35 @@
       {
         <NpErrorSummary Errors="_model.Errors" class="pg-terms__errors" />
       }
-      <NpInput Id="np-term-name" Name="name" Label="@T["名称"]" MaxLength="200" aria-required="true" AutoFocus Help="@T["名称是它在您网站上的显示方式。"]" />
-      <NpInput Id="np-term-slug" Name="slug" Label="@T["别名"]" MaxLength="200" Help="@SlugHelp" />
+      <NpInput Id="np-term-name" Name="name" Label="@T["AuditWriter.Name"].Value" MaxLength="200" aria-required="true" AutoFocus Help="@T["Terms.TheNameIsHowItAppearsOnYourSite"].Value" />
+      <NpInput Id="np-term-slug" Name="slug" Label="@T["Rows.Slug"].Value" MaxLength="200" Help="@SlugHelp" />
       @if (_definition.Hierarchical)
       {
-        <NpSelect Id="np-term-parent" Name="parentId" Label="@(T["父级{0}", _item])" Options="_model.Parents" Help="@ParentHelp" />
+        <NpSelect Id="np-term-parent" Name="parentId" Label="@(T["Taxonomies.ParentLabel", _item].Value)" Options="_model.Parents" Help="@ParentHelp" />
       }
-      <NpTextarea Id="np-term-description" Name="description" Label="@T["描述"]" Rows="5" MaxLength="1000" Help="@T["描述默认不显示，但某些主题可能会显示。"]" />
-      @if (_definition.Fields.Count > 0)
+      <NpTextarea Id="np-term-description" Name="description" Label="@T["MenuEditor.Description"].Value" Rows="5" MaxLength="1000" Help="@T["Terms.TheDescriptionIsNotShownByDefaultHoweverSomeThemes"].Value" />
+      @if (_fields.Count > 0)
       {
-        <FieldPanel Fields="_definition.Fields" Values="null" Errors="_model.FieldErrors" />
+        <FieldPanel PluginId="@_definition.PluginId" Fields="_fields" Values="null" Errors="_model.FieldErrors" />
       }
       <p class="pg-terms__submit">
-        <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@(T["添加{0}", _item])</NpButton>
+        <NpButton Type="submit" Variant="NpVariant.Primary" name="action" value="save">@(T["Taxonomies.Add", _item].Value)</NpButton>
       </p>
     </form>
   </div>
 
   <div class="pg-terms__right">
-    <section class="np-dataview" aria-label="@(T["{0}列表", _item])">
+    <section class="np-dataview" aria-label="@(T["ContentList.List", _item].Value)">
       <NpToolbar>
         <Bulk>
           @if (_model.Rows.Count > 0)
           {
-            <label class="np-sr" for="np-bulk-action">@T["选择批量操作"]</label>
+            <label class="np-sr" for="np-bulk-action">@T["CommentList.SelectBulkAction"].Value</label>
             <select class="np-select" id="np-bulk-action" name="action" form="np-term-actions">
-              <option value="">@T["批量操作"]</option>
-              <option value="delete" data-np-danger="@DeleteWarning">@T["删除"]</option>
+              <option value="">@T["CommentList.BulkActions"].Value</option>
+              <option value="delete" data-np-danger="@DeleteWarning">@T["Common.Delete"].Value</option>
             </select>
-            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>@T["应用"]</button>
+            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>@T["Linktoolbar.Apply"].Value</button>
           }
         </Bulk>
         <End>
@@ -159,12 +161,12 @@
         </End>
       </NpToolbar>
 
-      <NpTable Caption="@(T["{0}列表", _item])" class="np-table--fixed pg-terms__table">
+      <NpTable Caption="@(T["ContentList.List", _item].Value)" class="np-table--fixed pg-terms__table">
         <Header>@HeaderRow("np-check-all-top")</Header>
         <ChildContent>
           @if (_model.Rows.Count == 0)
           {
-            <NpTableEmpty Columns="@(_columns.Count + 2)" Title="@(T["未找到{0}。", _item])" />
+            <NpTableEmpty Columns="@(_columns.Count + 2)" Title="@(T["ContentEdit.NoFound", _item].Value)" />
           }
           @foreach (var row in _model.Rows)
           {
@@ -177,20 +179,20 @@
               }
               else
               {
-                <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@term.Id" form="np-term-actions" aria-label="@(T["选择{0}", term.Name])" /></th>
+                <th scope="row" class="np-col-check"><input type="checkbox" name="ids" value="@term.Id" form="np-term-actions" aria-label="@(T["BlockTools.Select", term.Name].Value)" /></th>
               }
               <td class="pg-terms__col-name">
-                <strong><a class="np-cell-title" href="@row.EditUrl" aria-label="@(T["编辑「{0}」", term.Name])">@if (row.Depth > 0)
+                <strong><a class="np-cell-title" href="@row.EditUrl" aria-label="@(T["Dashboard.Edit", term.Name].Value)">@if (row.Depth > 0)
                   {<span class="pg-terms__indent" aria-hidden="true">@IndentFor(row.Depth)</span>}@term.Name</a></strong>
                 <div class="np-row-actions">
-                  <span><a href="@row.EditUrl" aria-label="@(T["编辑「{0}」", term.Name])">@T["编辑"]</a></span>
+                  <span><a href="@row.EditUrl" aria-label="@(T["Dashboard.Edit", term.Name].Value)">@T["Common.Edit"].Value</a></span>
                   @if (!row.IsDefault)
                   {
-                    <span><button type="submit" form="np-term-actions" name="action" value="@("delete:" + term.Id)" class="is-danger" aria-label="@(T["删除「{0}」", term.Name])" data-np-confirm="@DeleteWarning">@T["删除"]</button></span>
+                    <span><button type="submit" form="np-term-actions" name="action" value="@("delete:" + term.Id)" class="is-danger" aria-label="@(T["Terms.Delete", term.Name].Value)" data-np-confirm="@DeleteWarning">@T["Common.Delete"].Value</button></span>
                   }
                   @if (row.ViewUrl is not null)
                   {
-                    <span><a href="@row.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="@(T["查看「{0}」归档", term.Name])">@T["查看"]</a></span>
+                    <span><a href="@row.ViewUrl" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="@(T["Terms.ViewTheArchive", term.Name].Value)">@T["PreviewDropdown.View"].Value</a></span>
                   }
                 </div>
               </td>
@@ -202,7 +204,7 @@
                     <td class="pg-terms__col-description">
                       @if (string.IsNullOrEmpty(term.Description))
                       {
-                        <span aria-hidden="true">—</span><span class="np-sr">@T["无描述"]</span>
+                        <span aria-hidden="true">—</span><span class="np-sr">@T["Terms.NoDescription"].Value</span>
                       }
                       else
                       {
@@ -239,12 +241,12 @@
         <Bulk>
           @if (_model.Rows.Count > 0)
           {
-            <label class="np-sr" for="np-bulk-action-bottom">@T["选择批量操作"]</label>
+            <label class="np-sr" for="np-bulk-action-bottom">@T["CommentList.SelectBulkAction"].Value</label>
             <select class="np-select" id="np-bulk-action-bottom" data-np-bulk-mirror="np-bulk-action">
-              <option value="">@T["批量操作"]</option>
-              <option value="delete">@T["删除"]</option>
+              <option value="">@T["CommentList.BulkActions"].Value</option>
+              <option value="delete">@T["Common.Delete"].Value</option>
             </select>
-            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>@T["应用"]</button>
+            <button type="submit" class="np-btn" form="np-term-actions" data-np-bulk-apply>@T["Linktoolbar.Apply"].Value</button>
           }
         </Bulk>
         <End>
@@ -257,10 +259,10 @@
     @if (_model.Default is { } fallback)
     {
       @* 同 WordPress 分类目录页表格下面的说明（分类与标签转换器那句不要：NetPress 没有转换器） *@
-      var noun = _model.CountType is { } countType ? T[countType.Label] : T["内容"];
+      var noun = _model.CountType is { } countType ? Admin.Localize(countType.PluginId, countType.Label) : T["CommandPalette.Content"].Value;
       <div class="pg-terms__notes">
         @* 整句交给翻译器，<strong> 包着的默认项名字当参数传进去（同 WordPress 的 printf） *@
-        <p>@((MarkupString)T["删除{0}不会删除{0}中的{1}。然而，仅隶属于已删除{0}的{1}将会分入默认{0} {2} 中。默认{0}不能被删除。", WebUtility.HtmlEncode(_item), WebUtility.HtmlEncode(noun), "<strong>" + WebUtility.HtmlEncode(fallback.Name) + "</strong>"])</p>
+        <p>@((MarkupString)T["Terms.DeletingADoesNotDeleteTheInItHoweverThat", WebUtility.HtmlEncode(_item), WebUtility.HtmlEncode(noun), "<strong>" + WebUtility.HtmlEncode(fallback.Name) + "</strong>"].Value)</p>
       </div>
     }
   </div>
@@ -268,7 +270,7 @@
 
 @code {
     /// <summary>WordPress 删除术语前的确认（showNotice.warn）。</summary>
-    private string DeleteWarning => T["您即将从您的站点永久删除这些项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。"];
+    private string DeleteWarning => T["MediaLibrary.YouAreAboutToPermanentlyDeleteTheseItemsFromYour"].Value;
 
     private TaxonomyDefinition? _definition;
     private TermListModel? _model;
@@ -276,6 +278,7 @@
     private string _item = "";
     private AdminScreenPreferences _screen = AdminScreenPreferences.None;
     private IReadOnlyList<TermListColumn> _columns = [];
+    private IReadOnlyList<FieldDefinition> _fields = [];
 
     /// <summary>分类法名。</summary>
     [Parameter]
@@ -290,12 +293,14 @@
             return;
         }
 
-        _label = T[TermListService.Label(_definition)];
-        _item = T[TermListService.Item(_definition)];
+        _label = Admin.Localize(_definition.PluginId, TermListService.Label(_definition));
+        _item = Admin.Localize(_definition.PluginId, TermListService.Item(_definition));
         if (!await RequireAsync(global::NetPress.Users.Capabilities.Terms(_definition.Name, global::NetPress.Users.Capabilities.Manage)))
         {
             return;
         }
+
+        _fields = await Hooks.ApplyAsync(TermHooks.AdminFields, _definition.Fields, _definition, CancellationToken.None);
 
         _screen = AdminScreenOptions.Read(HttpContext, ScreenKey);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri)).WithDefaultPageSize(_screen.PerPage);
@@ -305,15 +310,15 @@
 
     private string ScreenKey => "terms." + Taxonomy;
 
-    private IReadOnlyList<(string Id, string Label)> ToggleColumns => _model is null ? [] : [.. _model.Columns.Select(c => (c.Id, T[c.Label]))];
+    private IReadOnlyList<(string Id, string Label)> ToggleColumns => _model is null ? [] : [.. _model.Columns.Select(c => (c.Id, c.Label))];
 
     /// <summary>别名的说明（WordPress 原话）。</summary>
-    private string SlugHelp => T["「别名」是名称的 URL 友好版本。它通常都是小写的，并且只包含字母、数字和连字符。"];
+    private string SlugHelp => T["Terms.TheSlugIsTheURLFriendlyVersionOfTheName"].Value;
 
     /// <summary>父级的说明（WordPress 原话：分类目录一句，别的分层分类法一句）。</summary>
     private string ParentHelp => _item == "分类" // i18n: ignore（拿名词做判断，不是界面文案）
-        ? T["分类和标签不同，它可以有层级关系。您可以有一个名为「音乐」的分类，在该分类下可以有名为「流行」和「古典」的子分类（完全可选）。"]
-        : T["分配父术语以创建层次结构。例如，爵士乐一词将是 Bebop 和 Big Band 的父级。"];
+        ? T["Terms.CategoriesUnlikeTagsCanHaveAHierarchyYouMightHave"].Value
+        : T["Terms.AssignAParentTermToCreateAHierarchyTheTerm"].Value;
 
     private string PageUrl(int page) => _model!.Query.With("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture), resetPage: false);
 
@@ -321,11 +326,11 @@
     private RenderFragment HeaderRow(string checkId) => __builder =>
     {
         <tr>
-          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["全选"]</label><input type="checkbox" id="@checkId" data-np-check-all="np-term-actions" /></td>
-          <NpSortHeader Label="@T["名称"]" Url="@_model!.NameSortUrl" Sorted="@_model.NameSorted" class="pg-terms__col-name" />
+          <td class="np-col-check"><label class="np-sr" for="@checkId">@T["CommentList.SelectAll"].Value</label><input type="checkbox" id="@checkId" data-np-check-all="np-term-actions" /></td>
+          <NpSortHeader Label="@T["AuditWriter.Name"].Value" Url="@_model!.NameSortUrl" Sorted="@_model.NameSorted" class="pg-terms__col-name" />
           @foreach (var column in _columns)
           {
-            <NpSortHeader Label="@T[column.Label]" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ColumnClass(column.Id)" />
+            <NpSortHeader Label="@column.Label" Url="@column.SortUrl" Sorted="@column.Sorted" class="@ColumnClass(column.Id)" />
           }
         </tr>
     };

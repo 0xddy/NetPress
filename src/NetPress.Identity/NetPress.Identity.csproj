@@ -11,6 +11,19 @@
     <ProjectReference Include="../NetPress.Sdk/NetPress.Sdk.csproj" />
     <ProjectReference Include="../NetPress.Kernel/NetPress.Kernel.csproj" />
     <ProjectReference Include="../NetPress.Data/NetPress.Data.csproj" />
+    <PackageReference Include="OpenIddict.Server.AspNetCore" />
+    <PackageReference Include="OpenIddict.Server.DataProtection" />
+    <PackageReference Include="OpenIddict.Validation.AspNetCore" />
+    <PackageReference Include="OpenIddict.Validation.DataProtection" />
+    <PackageReference Include="OpenIddict.Validation.ServerIntegration" />
+    <PackageReference Include="System.Security.Cryptography.Xml" />
   </ItemGroup>
+
+  <!-- 纯 SDK 的插件测试项目通过 Testing 消费此包，NuGet 无法按本站的 FrameworkReference 裁剪 OpenIddict 的旧依赖。 -->
+  <Target Name="KeepXmlDependencyForPackageConsumers" AfterTargets="AddPrunePackageReferences">
+    <ItemGroup>
+      <PrunePackageReference Remove="System.Security.Cryptography.Xml" />
+    </ItemGroup>
+  </Target>
 
 </Project>

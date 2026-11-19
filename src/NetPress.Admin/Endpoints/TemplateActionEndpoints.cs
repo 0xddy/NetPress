@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin.Services;
-using NetPress.Localization;
 using NetPress.Themes;
 using NetPress.Users;
 
@@ -35,7 +35,7 @@ public static class TemplateActionEndpoints
         IThemeCatalog themes,
         TemplateEditorService editor,
         AdminClock clock,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -51,27 +51,27 @@ public static class TemplateActionEndpoints
         }
         catch (AntiforgeryValidationException)
         {
-            await WriteAsync(http, StatusCodes.Status400BadRequest, new TemplateSaveResponse(false) { Error = translator["表单已过期，请刷新页面。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status400BadRequest, new TemplateSaveResponse(false) { Error = translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value }, cancellationToken);
             return;
         }
 
         if (!await checker.HasAsync(http.User, Capabilities.SiteThemes, cancellationToken))
         {
-            await WriteAsync(http, StatusCodes.Status403Forbidden, new TemplateSaveResponse(false) { Error = translator["没有权限编辑模板。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status403Forbidden, new TemplateSaveResponse(false) { Error = translator["TemplateAction.YouDoNotHavePermissionToEditTemplates"].Value }, cancellationToken);
             return;
         }
 
         var themeId = form["theme"].ToString();
         if (themeId.Length == 0 || themes.Find(themeId) is null)
         {
-            await WriteAsync(http, StatusCodes.Status404NotFound, new TemplateSaveResponse(false) { Error = translator["主题不存在。"] }, cancellationToken);
+            await WriteAsync(http, StatusCodes.Status404NotFound, new TemplateSaveResponse(false) { Error = translator["TemplateAction.TheThemeDoesNotExist"].Value }, cancellationToken);
             return;
         }
 
         var result = await editor.SaveAsync(themeId, form["path"].ToString(), form["content"].ToString(), cancellationToken);
         var body = new TemplateSaveResponse(!result.Vetoed)
         {
-            Message = result.Vetoed ? null : translator["文件修改成功。"],
+            Message = result.Vetoed ? null : translator["Fileeditor.FileEditedSuccessfully"].Value,
             Errors = [.. TemplateEditorService.Issues(result.Messages).Select(static i => new TemplateSaveIssue(i.Line, i.Message))],
             Warnings = [.. TemplateEditorService.Issues(result.Warnings).Select(static i => new TemplateSaveIssue(i.Line, i.Message))],
             Version = result.Override?.Version,

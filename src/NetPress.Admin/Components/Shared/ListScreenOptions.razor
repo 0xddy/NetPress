@@ -11,7 +11,7 @@
       @if (Columns.Count > 0)
       {
         <fieldset class="np-fieldset">
-          <legend class="np-screen-meta__legend">@T["栏目"]</legend>
+          <legend class="np-screen-meta__legend">@T["Blocks.Columns"].Value</legend>
           <div class="np-screen-meta__row">
             @foreach (var (id, label) in Columns)
             {
@@ -22,16 +22,27 @@
         </fieldset>
       }
       <fieldset class="np-fieldset">
-        <legend class="np-screen-meta__legend">@T["分页"]</legend>
+        <legend class="np-screen-meta__legend">@T["Querypagination.Pagination"].Value</legend>
         <div class="np-screen-meta__row">
-          <label for="np-screen-per-page">@T["每页的项目数："]</label>
+          <label for="np-screen-per-page">@T["ListScreenOptions.NumberOfItemsPerPage"].Value</label>
           <input class="np-input np-input--sm np-screen-meta__number" type="number" id="np-screen-per-page" name="perPage" min="1" max="@AdminScreenOptions.MaxPerPage" step="1" value="@PerPage" />
         </div>
       </fieldset>
-      <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">@T["应用"]</NpButton></p>
+      @if (Expanded is { } expanded)
+      {
+        <fieldset class="np-fieldset">
+          <legend class="np-screen-meta__legend">@T["ListScreenOptions.ViewMode"].Value</legend>
+          <div class="np-screen-meta__row">
+            <label class="np-check"><input type="radio" name="mode" value="list" checked="@(!expanded)" />@T["ListScreenOptions.CompactView"].Value</label>
+            <label class="np-check"><input type="radio" name="mode" value="excerpt" checked="@expanded" />@T["ListScreenOptions.ExtendedView"].Value</label>
+          </div>
+        </fieldset>
+      }
+      <p class="np-screen-meta__submit"><NpButton Type="submit" Variant="NpVariant.Primary" Size="NpSize.Sm">@T["Linktoolbar.Apply"].Value</NpButton></p>
     </form>
   </NpScreenMeta>
 </SectionContent>
+<SavedListViews List="@List" />
 
 @code {
     /// <summary>列表键（cookie 名的一部分）。</summary>
@@ -49,6 +60,10 @@
     /// <summary>当前每页条数。</summary>
     [Parameter]
     public int PerPage { get; set; } = 20;
+
+    /// <summary>内容列表是否使用扩展视图；为空时不显示查看模式选项。</summary>
+    [Parameter]
+    public bool? Expanded { get; set; }
 
     /// <summary>保存后回到的地址。</summary>
     [Parameter, EditorRequired]

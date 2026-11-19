@@ -2,7 +2,7 @@ using NetPress.Shells;
 
 namespace NetPress.Kernel.Shells;
 
-/// <summary>站点描述的持久化。数据层实现；命令行与后台改描述时先写库再重建，其他实例靠版本号轮询跟上。</summary>
+/// <summary>站点描述的持久化。数据层实现；候选构建成功后先写库再切换，其他实例靠版本号轮询跟上。</summary>
 public interface IShellDescriptorStore
 {
     /// <summary>读取站点描述；还没有（尚未安装）时为 <see langword="null"/>。</summary>

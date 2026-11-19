@@ -23,7 +23,10 @@ public static class NetPressClaims
     /// <summary>个人访问令牌的 ID。</summary>
     public const string TokenId = "np:token-id";
 
-    /// <summary>个人访问令牌限定的能力范围（空格分隔）；没有这个声明表示不限。</summary>
+    /// <summary>OAuth 委托身份的客户端标识。</summary>
+    public const string OAuthClientId = "np:oauth-client-id";
+
+    /// <summary>访问令牌限定的能力范围（空格分隔）；没有这个声明表示不限。</summary>
     public const string TokenScopes = "np:token-scopes";
 
     /// <summary>系统身份：拥有全部已注册的能力。</summary>

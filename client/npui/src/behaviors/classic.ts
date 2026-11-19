@@ -11,6 +11,8 @@
 //    [data-np-tag-cloud]「从常用标签中选择」：第一次点时 GET 它的 data-np-tag-cloud-url 取用得最多的标签，按次数排成 8–22pt 的标签云
 //    （wp_generate_tag_cloud），点一个就加进去；之后再点只是开合（aria-expanded）。
 
+import { __, sprintf, currentLocale } from "@netpress/i18n";
+
 import { closeDetails } from "./slide";
 import { speak } from "./speak";
 import { closestFrom, icon, make } from "./util";
@@ -28,7 +30,9 @@ export function init(): void {
     document.addEventListener("submit", onSubmit, true);
   }
 
-  for (const box of document.querySelectorAll<HTMLElement>("[data-np-tags]:not([data-np-tags-ready])")) {
+  for (const box of document.querySelectorAll<HTMLElement>(
+    "[data-np-tags]:not([data-np-tags-ready])",
+  )) {
     upgradeTags(box);
   }
 }
@@ -36,12 +40,18 @@ export function init(): void {
 // ───────── 状态 / 发布时间的「编辑」 ─────────
 
 function controls(details: Element): Array<HTMLInputElement | HTMLSelectElement> {
-  return Array.from(details.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select"));
+  return Array.from(
+    details.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select"),
+  );
 }
 
 function onToggle(event: Event): void {
   const details = event.target;
-  if (!(details instanceof HTMLDetailsElement) || !details.hasAttribute("data-np-misc") || !details.open) {
+  if (
+    !(details instanceof HTMLDetailsElement) ||
+    !details.hasAttribute("data-np-misc") ||
+    !details.open
+  ) {
     return;
   }
 
@@ -83,7 +93,8 @@ function onClick(event: MouseEvent): void {
 
   // 提交前再核一遍日期（WordPress：#post 的 submit 里 updateText() 为假就拦下并展开日期框）
   const submit = closestFrom(event.target, "button[type=submit]");
-  const box = submit?.closest<HTMLElement>("form")?.querySelector<HTMLElement>("[data-np-publish]") ?? null;
+  const box =
+    submit?.closest<HTMLElement>("form")?.querySelector<HTMLElement>("[data-np-publish]") ?? null;
   if (box !== null && !updatePublish(box)) {
     event.preventDefault();
     const date = box.querySelector<HTMLDetailsElement>("details[data-np-misc-date]");
@@ -111,8 +122,11 @@ function onClick(event: MouseEvent): void {
     const box = remove.closest<HTMLElement>("[data-np-tags]");
     const name = remove.dataset["npTagRemove"] ?? "";
     if (box !== null) {
-      setTags(box, tags(box).filter((t) => t !== name));
-      speak("已移除标签项目。", "assertive");
+      setTags(
+        box,
+        tags(box).filter((t) => t !== name),
+      );
+      speak(__("Classic.TagRemoved"), "assertive");
       box.querySelector<HTMLInputElement>("[data-np-tags-input]")?.focus();
     }
 
@@ -129,14 +143,17 @@ function onClick(event: MouseEvent): void {
   const cloudTag = closestFrom<HTMLAnchorElement>(event.target, "[data-np-cloud-tag]");
   if (cloudTag !== null) {
     event.preventDefault();
-    const box = cloudTag.closest(".np-postbox__inside, .np-postbox")?.querySelector<HTMLElement>("[data-np-tags]") ?? null;
+    const box =
+      cloudTag
+        .closest(".np-postbox__inside, .np-postbox")
+        ?.querySelector<HTMLElement>("[data-np-tags]") ?? null;
     const name = cloudTag.textContent?.trim() ?? "";
     if (box !== null && name.length > 0) {
       if (!tags(box).includes(name)) {
         setTags(box, [...tags(box), name]);
       }
 
-      speak("已新增标签项目。", "assertive");
+      speak(__("Classic.TagAdded"), "assertive");
     }
   }
 }
@@ -191,8 +208,13 @@ async function toggleCloud(link: HTMLButtonElement): Promise<void> {
   cloud.dataset["npTagsCloudFor"] = taxonomy;
   cloud.id = `tagcloud-${taxonomy}`;
   try {
-    const response = await fetch(`${link.dataset["npTagCloudUrl"] ?? ""}?taxonomy=${encodeURIComponent(taxonomy)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
-    const items = response.ok ? ((await response.json()) as Array<{ name: string; count: number }>) : [];
+    const response = await fetch(
+      `${link.dataset["npTagCloudUrl"] ?? ""}?taxonomy=${encodeURIComponent(taxonomy)}`,
+      { credentials: "same-origin", headers: { Accept: "application/json" } },
+    );
+    const items = response.ok
+      ? ((await response.json()) as Array<{ name: string; count: number }>)
+      : [];
     if (items.length === 0) {
       cloud.textContent = link.dataset["npTagCloudEmpty"] ?? "";
     } else {
@@ -208,7 +230,7 @@ async function toggleCloud(link: HTMLButtonElement): Promise<void> {
         a.setAttribute("role", "button");
         a.dataset["npCloudTag"] = "";
         a.style.fontSize = `${Math.round(cloudSize(item.count, min, max) * 1000) / 1000}pt`;
-        a.setAttribute("aria-label", `${item.name} (${item.count} 项)`);
+        a.setAttribute("aria-label", sprintf(__("Classic.Items"), item.name, item.count));
         li.append(a);
         list.append(li);
       }
@@ -272,7 +294,9 @@ function restore(details: HTMLDetailsElement): void {
 
 /** 可见性面板里选中的那一项（public / password / private）。 */
 function visibility(details: Element): string {
-  return details.querySelector<HTMLInputElement>("input[name=visibility]:checked")?.value ?? "public";
+  return (
+    details.querySelector<HTMLInputElement>("input[name=visibility]:checked")?.value ?? "public"
+  );
 }
 
 /**
@@ -307,7 +331,10 @@ function apply(details: HTMLDetailsElement): boolean {
     const label = details.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
     if (label !== null) {
       const sticky = details.querySelector<HTMLInputElement>("[data-np-sticky]")?.checked === true;
-      label.textContent = { private: "私密", password: "密码保护" }[visibility(details)] ?? (sticky ? "公开，置顶" : "公开");
+      label.textContent =
+        { private: __("Format.Private"), password: __("Format.PasswordProtected") }[
+          visibility(details)
+        ] ?? (sticky ? __("Classic.PublicSticky") : __("Format.Public"));
     }
   }
 
@@ -321,13 +348,32 @@ function apply(details: HTMLDetailsElement): boolean {
 /** "yyyy-MM-ddTHH:mm"（站点时区）→ 本地 Date；不合法为 null。 */
 function localDate(value: string | undefined): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value ?? "");
-  return m === null ? null : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return m === null
+    ? null
+    : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
 }
 
 /** WordPress 简体中文「发布」框的日期写法（%3$s 年 %1$s %2$s 日 %4$s:%5$s，月份取「10 月」）。 */
 function stampDate(at: Date): string {
+  if (currentLocale() !== "zh-CN") {
+    return at.toLocaleString(currentLocale(), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()} 年 ${at.getMonth() + 1} 月 ${at.getDate()} 日 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return sprintf(
+    __("Classic.Label"),
+    at.getFullYear(),
+    at.getMonth() + 1,
+    at.getDate(),
+    pad(at.getHours()),
+    pad(at.getMinutes()),
+  );
 }
 
 /** 照 WordPress post.js 的 updateText 重算「发布」框；年月日不合法返回 false。 */
@@ -335,14 +381,26 @@ function updatePublish(box: HTMLElement): boolean {
   const original = box.dataset["npPublishOriginal"] ?? "";
   const primary = box.querySelector<HTMLButtonElement>("[data-np-publish-primary]");
   const status = box.querySelector<HTMLSelectElement>("select[name=status]");
-  const isPrivate = box.querySelector<HTMLInputElement>("input[name=visibility][value=private]")?.checked === true;
+  const isPrivate =
+    box.querySelector<HTMLInputElement>("input[name=visibility][value=private]")?.checked === true;
 
   const date = box.querySelector<HTMLDetailsElement>("details[data-np-misc-date]");
   if (date !== null) {
-    const fields = Array.from(date.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name=aa], [name=mm], [name=jj], [name=hh], [name=mn]"));
-    const [aa, mm, jj, hh, mn] = ["aa", "mm", "jj", "hh", "mn"].map((name) => Number(fields.find((f) => f.name === name)?.value.trim() || Number.NaN)) as [number, number, number, number, number];
+    const fields = Array.from(
+      date.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        "[name=aa], [name=mm], [name=jj], [name=hh], [name=mn]",
+      ),
+    );
+    const [aa, mm, jj, hh, mn] = ["aa", "mm", "jj", "hh", "mn"].map((name) =>
+      Number(fields.find((f) => f.name === name)?.value.trim() || Number.NaN),
+    ) as [number, number, number, number, number];
     const attempted = new Date(aa, mm - 1, jj, hh, mn);
-    const invalid = Number.isNaN(attempted.getTime()) || attempted.getFullYear() !== aa || attempted.getMonth() + 1 !== mm || attempted.getDate() !== jj || attempted.getMinutes() !== mn;
+    const invalid =
+      Number.isNaN(attempted.getTime()) ||
+      attempted.getFullYear() !== aa ||
+      attempted.getMonth() + 1 !== mm ||
+      attempted.getDate() !== jj ||
+      attempted.getMinutes() !== mn;
     for (const field of fields) {
       if (invalid) {
         field.setAttribute("aria-invalid", "true");
@@ -356,13 +414,13 @@ function updatePublish(box: HTMLElement): boolean {
     }
 
     const now = localDate(box.dataset["npPublishNow"]) ?? new Date();
-    let publishOn = "发布于：";
-    let action = "发布";
+    let publishOn = __("Classic.PublishOn");
+    let action = __("Content.Publish");
     if (attempted > now) {
-      publishOn = "预定发布于：";
-      action = "定时发布";
+      publishOn = __("Classic.ScheduleFor");
+      action = __("Classic.Schedule");
     } else if (original === "published") {
-      action = "更新";
+      action = __("Linkoptions.Update");
     }
 
     if (primary !== null) {
@@ -395,16 +453,16 @@ function updatePublish(box: HTMLElement): boolean {
     const statusEdit = box.querySelector<HTMLElement>("details[data-np-misc-status]");
     if (isPrivate) {
       if (primary !== null) {
-        primary.textContent = "更新";
+        primary.textContent = __("Linkoptions.Update");
       }
 
       if (publish === null) {
-        publish = new Option("已私密发布", "published");
+        publish = new Option(__("Classic.PrivatelyPublished"), "published");
         publish.dataset["npAdded"] = "";
         status.prepend(publish);
       } else {
         publish.dataset["npText"] ??= publish.textContent ?? "";
-        publish.textContent = "已私密发布";
+        publish.textContent = __("Classic.PrivatelyPublished");
       }
 
       publish.selected = true;
@@ -414,7 +472,10 @@ function updatePublish(box: HTMLElement): boolean {
         publish.remove();
         status.value = status.dataset["npOriginal"] ?? "draft";
       } else if (publish !== null) {
-        publish.textContent = original === "private" ? "已发布" : (publish.dataset["npText"] ?? publish.textContent);
+        publish.textContent =
+          original === "private"
+            ? __("PublishPanel.Published")
+            : (publish.dataset["npText"] ?? publish.textContent);
         if (original === "private" && status.value === "published") {
           publish.selected = true;
         }
@@ -423,7 +484,8 @@ function updatePublish(box: HTMLElement): boolean {
       statusEdit?.removeAttribute("hidden");
     }
 
-    const statusLabel = statusEdit?.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
+    const statusLabel =
+      statusEdit?.parentElement?.querySelector<HTMLElement>("[data-np-misc-label]") ?? null;
     if (statusLabel !== null) {
       statusLabel.textContent = status.selectedOptions[0]?.textContent ?? status.value;
     }
@@ -432,7 +494,8 @@ function updatePublish(box: HTMLElement): boolean {
     const save = box.querySelector<HTMLButtonElement>("[data-np-publish-save]");
     if (save !== null) {
       save.hidden = status.value === "published" || status.value === "private";
-      save.textContent = status.value === "pending" ? "保存为待审" : "保存草稿";
+      save.textContent =
+        status.value === "pending" ? __("Classic.SaveAsPending") : __("SavedState.SaveDraft");
     }
   }
 
@@ -461,7 +524,7 @@ function upgradeTags(box: HTMLElement): void {
 
 function split(value: string): string[] {
   return value
-    .split(/[,，、\n]/)
+    .split(/[,，、\n]/) // i18n: ignore 兼容中英文标签分隔符与换行的解析规则
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
 }
@@ -492,7 +555,7 @@ function addTyped(box: HTMLElement): void {
 
   input.value = "";
   setTags(box, next);
-  speak("已新增标签项目。", "assertive");
+  speak(__("Classic.TagAdded"), "assertive");
   input.focus();
 }
 
@@ -511,7 +574,7 @@ function setTags(box: HTMLElement, list: string[], notify = true): void {
       remove.type = "button";
       remove.className = "pg-tags__remove";
       remove.dataset["npTagRemove"] = name;
-      remove.setAttribute("aria-label", `移除标签项目： ${name}`);
+      remove.setAttribute("aria-label", sprintf(__("Classic.RemoveTag"), name));
       remove.append(icon("close", 20));
       li.append(remove, document.createTextNode(" " + name));
       return li;

@@ -1,0 +1,115 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "a5dbab337e835a7583a6ea0ee2c5a1dd",
+      "type": "core/group",
+      "attrs": {
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "ad871c31c28292eea7f8b62a4e7c8361",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "40",
+            "paddingBottom": "60",
+            "align": "wide",
+            "layout": {
+              "type": "flex",
+              "flexWrap": "nowrap",
+              "justifyContent": "space-between",
+              "verticalAlignment": "top"
+            }
+          },
+          "children": [
+            {
+              "id": "4fb49f97b0346ba8945ab3f23233d092",
+              "type": "core/group",
+              "attrs": {
+                "customPaddingTop": "0",
+                "customPaddingRight": "0",
+                "customPaddingBottom": "0",
+                "customPaddingLeft": "0",
+                "blockGap": "20",
+                "layout": {
+                  "type": "constrained"
+                }
+              },
+              "children": [
+                {
+                  "id": "d02af1d2be1a067a14024e2e10b3ca7a",
+                  "type": "core/site-title",
+                  "attrs": {
+                    "level": 0
+                  },
+                  "children": []
+                },
+                {
+                  "id": "d60c675143fc7b6ba21cf1de2a8654df",
+                  "type": "core/site-tagline",
+                  "attrs": {},
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "f57eeef2a0e11a2bcc8b682d23f17b8f",
+              "type": "core/group",
+              "attrs": {
+                "layout": {
+                  "type": "constrained",
+                  "justifyContent": "left"
+                }
+              },
+              "children": [
+                {
+                  "id": "dfa421904fdd364eded98c8b413b7c00",
+                  "type": "core/navigation",
+                  "attrs": {
+                    "overlayBackgroundColor": "base",
+                    "overlayTextColor": "contrast",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical"
+                    }
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "92093f5af57b967971dc4f8aafb8963b",
+              "type": "core/site-logo",
+              "attrs": {},
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/header-columns",
+  "title": "Header with columns",
+  "description": "Site header with site title and navigation in columns.",
+  "categories": [
+    "header"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [
+    "core/template-part/header"
+  ],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/header-columns.php",
+    "categories": [
+      "header"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

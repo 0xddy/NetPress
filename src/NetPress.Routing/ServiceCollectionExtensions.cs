@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Kernel.Shells;
+using NetPress.Media;
 using NetPress.Rendering;
 
 namespace NetPress.Routing;
@@ -23,8 +24,12 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<IRequestContext>(static sp => sp.GetRequiredService<RequestContext>());
             shell.AddScoped<IContentImageRenderer, ContentImageRenderer>();
             shell.AddScoped<FrontController>();
+            shell.AddScoped<IPublicRequestDispatcher>(static sp => sp.GetRequiredService<FrontController>());
+            shell.AddScoped<IAttachmentPageAccess, AttachmentPageAccess>();
             shell.AddScoped<ContentPreviewHandler>();
             shell.AddScoped<IContentPasswordGate, ContentPasswordGate>();
+            shell.AddScoped<Comments.ICommenterCookies, CommenterCookies>();
+            shell.AddScoped<Comments.ICommentPendingAccess, CommentPendingAccess>();
         }));
         services.AddSingleton<IShellPipelineContributor, ContentPreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, FrontControllerPipeline>();

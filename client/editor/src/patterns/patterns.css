@@ -1,6 +1,120 @@
-/* 「创建样板」对话框（np-dialog 之外只补分类勾选的排法） */
-.npe-pdlg__cats {
+/* 「添加样板」复用 Modal、表单件和按钮，只补实测间距与分类标记。 */
+.npe-pdlg {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+}
+
+.npe-pdlg .npe-c-modal__header .npe-c-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.npe-pdlg__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.npe-pdlg__tokens {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--npa-sp-2) var(--npa-sp-4);
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 7px 8px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
+  cursor: text;
+}
+
+.npe-pdlg__tokens:focus-within {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-sb-ring-input-focus);
+}
+
+.npe-pdlg__token {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 24px;
+  padding-left: 8px;
+  border-radius: var(--npa-wp-sb-r-token);
+  background: var(--npa-wp-sb-token-bg);
+  overflow-wrap: anywhere;
+}
+
+.npe-pdlg__remove {
+  flex-shrink: 0;
+}
+
+.npe-pdlg__input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 80px;
+  width: 100%;
+  height: 24px;
+  margin: 0 1px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--npa-wp-text);
+  font-family: inherit;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1;
+}
+
+.npe-pdlg__input:focus {
+  outline: none;
+}
+
+.npe-pdlg__suggestions {
+  max-height: 128px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  box-shadow: var(--npa-wp-sb-shadow-suggestions);
+  list-style: none;
+}
+
+.npe-pdlg__suggestion {
+  width: 100%;
+  padding: 8px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.npe-pdlg__suggestion:hover,
+.npe-pdlg__suggestion:focus,
+.npe-pdlg__suggestion[aria-selected="true"] {
+  background: var(--npa-wp-accent);
+  color: var(--npa-wp-on-dark);
+}
+
+.npe-pdlg .npe-sb-toggle__field {
+  gap: 8px;
+}
+
+.npe-pdlg .npe-sb-toggle__help {
+  margin-left: 40px;
+}
+
+.npe-pdlg__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.npe-pdlg__actions .npe-c-button {
+  height: 40px;
+  border: 1px solid transparent;
+}
+
+.npe-pdlg__error {
+  margin: 0;
+  color: var(--npa-wp-danger);
 }

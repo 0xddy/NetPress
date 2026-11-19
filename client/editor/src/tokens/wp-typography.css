@@ -1,0 +1,13 @@
+/* WordPress 排版专用令牌，其余颜色、字体与焦点复用既有侧栏令牌。 */
+:root {
+  --npa-wp-typography-options-offset: -4px;
+  --npa-wp-typography-panel-offset: -1px;
+  --npa-wp-typography-font-admin:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    "Helvetica Neue", sans-serif;
+  --npa-wp-typography-track: #ccc;
+  --npa-wp-typography-thumb: #1e1e1e;
+  --npa-wp-typography-choice-muted: #707070;
+  --npa-wp-typography-choice-selected: #fcfcfc;
+  --npa-wp-typography-choice-ring: 0 0 0 1px #707070;
+}

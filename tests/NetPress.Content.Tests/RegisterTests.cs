@@ -82,7 +82,7 @@ public sealed partial class RegisterTests
         factory.Fixture.Clock.Advance(TimeSpan.FromMinutes(10));
         var done = await PostAsync(site, RegisterPath, token, cookie, ("userName", "lin"), ("email", "lin@example.com"));
         Assert.Equal(StatusCodes.Status200OK, done.StatusCode);
-        Assert.Contains(AccountPages.Registered, done.Body, StringComparison.Ordinal);
+        Assert.Contains(NetPress.Localization.I18n.Source[AccountPages.Registered].Value, done.Body, StringComparison.Ordinal);
 
         // 账号建好了：显示名取用户名，角色取「新用户默认角色」，还没有能用的密码
         var created = await site.Users.FindByNameAsync("lin", Ct);
@@ -102,7 +102,15 @@ public sealed partial class RegisterTests
 
         // 照链接设密码之后就能登录
         const string Password = "Lin-Pass-2026";
-        var saved = await PostAsync(site, ResetPath, token, cookie, ("uid", uid), ("token", resetToken), ("password", Password), ("password2", Password));
+        var exchange = await ApiClient.GetAsync(site, $"{ResetPath}?uid={uid}&token={Uri.EscapeDataString(resetToken)}", cancellationToken: Ct);
+        Assert.Equal(ResetPath, exchange.Headers.Location.ToString());
+        var grant = ApiClient.Cookie(exchange, "np_password_reset");
+        var resetForm = await ApiClient.GetAsync(site, ResetPath, headers: ApiClient.Headers(("Cookie", grant)), cancellationToken: Ct);
+        var resetId = ResetIdPattern().Match(resetForm.Body).Groups[1].Value;
+        Assert.NotEmpty(resetId);
+        var resetCsrf = TokenPattern().Match(resetForm.Body).Groups[1].Value;
+        var resetCookie = ApiClient.Cookie(resetForm, "np_csrf") + "; " + grant;
+        var saved = await PostAsync(site, ResetPath, resetCsrf, resetCookie, ("resetId", resetId), ("password", Password), ("password2", Password));
         Assert.Equal(StatusCodes.Status302Found, saved.StatusCode);
         var login = await PostAsync(site, "/account/login", token, cookie, ("userName", "lin"), ("password", Password));
         Assert.Equal(StatusCodes.Status302Found, login.StatusCode);
@@ -156,6 +164,9 @@ public sealed partial class RegisterTests
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("name=\"resetId\" value=\"([^\"]+)\"")]
+    private static partial Regex ResetIdPattern();
 
     [GeneratedRegex(@"https?://\S*reset-password\?\S+")]
     private static partial Regex LinkPattern();

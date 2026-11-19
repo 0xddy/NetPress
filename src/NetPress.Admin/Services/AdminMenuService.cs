@@ -1,7 +1,7 @@
+using Microsoft.Extensions.Localization;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Services;
@@ -17,23 +17,25 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
 /// 「外观 → 主题」带主题更新计数（<paramref name="themeInstaller"/>，没有主题子系统时为 <see langword="null"/>）。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, ITranslator translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
+    private int _themeUpdateCount;
 
-    /// <summary>当前用户的菜单（请求内只组装一次）。</summary>
+    /// <summary>当前用户的菜单。请求内复用，主题更新数变动时重新应用菜单钩子。</summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>各段。</returns>
     public async ValueTask<IReadOnlyList<AdminMenuSection>> GetAsync(CancellationToken cancellationToken = default)
     {
-        if (_sections is not null)
+        var themeUpdateCount = themeInstaller is { CanInstall: true } installer ? installer.Available.Count : 0;
+        if (_sections is not null && _themeUpdateCount == themeUpdateCount)
         {
             return _sections;
         }
 
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
         var entries = Compose();
-        ThemeUpdates(entries);
+        ThemeUpdates(entries, themeUpdateCount);
         IList<AdminMenuEntry> tree = entries;
         if (hooks.HasHandlers(AdminHooks.Menu))
         {
@@ -50,6 +52,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             }
         }
 
+        _themeUpdateCount = themeUpdateCount;
         _sections = Arrange(visible);
         return _sections;
     }
@@ -62,7 +65,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
         foreach (var item in registry.Items)
         {
-            var entry = ToEntry(item, translator);
+            var entry = ToEntry(item);
             entries.Add(entry);
             byId[entry.Id] = entry;
         }
@@ -86,7 +89,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var entry = new AdminMenuEntry
             {
                 Id = id,
-                Label = translator[type.Label],
+                Label = admin.Localize(type.PluginId, type.Label),
                 Icon = type.Icon,
                 Url = AdminPaths.ContentList(type.Name),
                 Group = AdminMenuGroups.Content,
@@ -97,7 +100,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             entry.Children.Add(new AdminMenuEntry
             {
                 Id = id + ":all",
-                Label = translator["所有{0}", translator[type.Label]],
+                Label = translator["ContentEdit.All", admin.Localize(type.PluginId, type.Label)].Value,
                 Url = AdminPaths.ContentList(type.Name),
                 Order = 10,
                 Capabilities = entry.Capabilities,
@@ -106,7 +109,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             entry.Children.Add(new AdminMenuEntry
             {
                 Id = id + ":new",
-                Label = type.NewLabel is { } newLabel ? translator[newLabel] : translator["新建{0}", translator[type.Label]],
+                Label = type.NewLabel is { } newLabel ? admin.Localize(type.PluginId, newLabel) : translator["ContentEdit.AddNew", admin.Localize(type.PluginId, type.Label)].Value,
                 Url = AdminPaths.ContentNew(type.Name),
                 Order = 20,
                 Capabilities = [Capabilities.Content(capabilityType, Capabilities.Create)],
@@ -115,7 +118,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var order = 30;
             foreach (var taxonomy in taxonomies.All)
             {
-                if (!taxonomy.AppliesTo(type))
+                if (!taxonomy.ShowInAdmin || !taxonomy.AppliesTo(type))
                 {
                     continue;
                 }
@@ -123,7 +126,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                 entry.Children.Add(new AdminMenuEntry
                 {
                     Id = AdminMenuIds.Terms(taxonomy.Name) + ":" + type.Name,
-                    Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : translator[taxonomy.Label],
+                    Label = string.IsNullOrEmpty(taxonomy.Label) ? taxonomy.Name : admin.Localize(taxonomy.PluginId, taxonomy.Label),
                     Url = AdminPaths.Terms(taxonomy.Name) + "?type=" + Uri.EscapeDataString(type.Name),
                     Order = order,
                     Capabilities = [Capabilities.Terms(taxonomy.Name, Capabilities.Manage)],
@@ -143,8 +146,8 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             var child = new AdminMenuEntry
             {
                 Id = AdminMenuIds.ContentType(type.Name),
-                Label = translator[type.Label],
-                Url = AdminPaths.ContentList(type.Name),
+                Label = admin.Localize(type.PluginId, type.Label),
+                Url = type.Name == NetPress.Blocks.PatternContent.Type ? AdminPaths.PatternWorkspace : AdminPaths.ContentList(type.Name),
                 Order = type.MenuOrder,
                 Capabilities = capabilities,
                 PluginId = type.PluginId,
@@ -166,13 +169,13 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
         // 声明式设置页（shell.Admin.Settings）：挂在「设置」下，一页一个子项
         if (byId.TryGetValue(AdminMenuIds.Settings, out var settingsEntry))
         {
-            // 「撰写」（同 WordPress 设置 → 撰写，排在「常规」后面）：有分类法声明了默认术语（文章模块的「默认文章分类」）才有
-            if (taxonomies.All.Any(t => t.DefaultTerm is not null && contentTypes.All.Any(type => type.ShowInAdmin && t.AppliesTo(type))))
+            // 「撰写」排在「常规」后面：默认分类或文章形式提供设置入口，不依赖主题支持。
+            if (taxonomies.Find(PostFormats.Taxonomy) is not null || taxonomies.All.Any(t => t.DefaultTerm is not null && contentTypes.All.Any(type => type.ShowInAdmin && t.AppliesTo(type))))
             {
                 settingsEntry.Children.Add(new AdminMenuEntry
                 {
                     Id = "settings:writing",
-                    Label = translator["撰写"],
+                    Label = translator["AdminMenu.Writing"].Value,
                     Url = AdminPaths.WritingSettings,
                     Order = 20,
                     Capabilities = [Capabilities.SiteSettings],
@@ -184,7 +187,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
                 settingsEntry.Children.Add(new AdminMenuEntry
                 {
                     Id = AdminMenuIds.SettingsPage(page.Key),
-                    Label = translator[page.Title],
+                    Label = admin.Localize(page.PluginId, page.Title),
                     Url = AdminPaths.SettingsPage(page.Key),
                     Order = 100 + page.Order,
                     Capabilities = [page.Capability],
@@ -203,7 +206,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
             foreach (var child in children)
             {
-                parent.Children.Add(ToEntry(child, translator));
+                parent.Children.Add(ToEntry(child));
             }
         }
 
@@ -214,21 +217,21 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
     /// 「主题」后面的更新计数（WordPress 的「主题 %s」带 <c>span.update-plugins</c>）：上次检查到的可用主题更新数；
     /// 不能在运行时更新（不可变部署、没有安装根）时不出，同 WordPress 没有 <c>update_themes</c> 能力时不出。
     /// </summary>
-    private void ThemeUpdates(List<AdminMenuEntry> entries)
+    private static void ThemeUpdates(List<AdminMenuEntry> entries, int count)
     {
-        if (themeInstaller is not { CanInstall: true } installer || installer.Available.Count == 0)
+        if (count == 0)
         {
             return;
         }
 
         var themes = entries.FirstOrDefault(static e => e.Id == AdminMenuIds.Appearance)?.Children.FirstOrDefault(static c => c.Id == "themes");
-        themes?.Badge = installer.Available.Count;
+        themes?.Badge = count;
     }
 
-    private static AdminMenuEntry ToEntry(AdminMenuItem item, ITranslator translator) => new()
+    private AdminMenuEntry ToEntry(AdminMenuItem item) => new()
     {
         Id = item.Id,
-        Label = translator[item.Label],
+        Label = admin.Localize(item.PluginId, item.Label),
         Url = item.Url,
         Icon = item.Icon,
         Group = item.Group,

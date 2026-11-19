@@ -9,22 +9,22 @@
 @inject AdminContext Admin
 @inject NavigationManager Navigation
 @inject NetPress.Settings.IGeneralSettings Settings
-<PageTitle>@T["登录"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["Login.LogIn"].Value · @Admin.Site.Name</PageTitle>
 <div class="pg-auth__login">
   <h1 class="pg-auth__logo" id="login-title">
     <a href="/" data-enhance-nav="false">
       <svg class="pg-auth__mark" width="84" height="84" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect class="pg-auth__mark-box" width="28" height="28" rx="14"></rect><path class="pg-auth__mark-n" d="M9.5 19V9l9 10V9"></path></svg>
-      <span class="np-sr">@T["登录"]</span>
+      <span class="np-sr">@T["Login.LogIn"].Value</span>
     </a>
   </h1>
 
   @if (Error is not null)
   {
-    <NpBanner Tone="NpTone.Danger" Alert Title="@T["错误："]" class="pg-auth__notice">@T["登录名或密码不对。"]</NpBanner>
+    <NpBanner Tone="NpTone.Danger" Alert Title="@T["Login.Error"].Value" class="pg-auth__notice">@T["Login.TheLoginNameOrPasswordIsIncorrect"].Value</NpBanner>
   }
   else if (Reset is not null)
   {
-    <NpBanner Tone="NpTone.Success" class="pg-auth__notice">@T["密码已重置，请登录。"]</NpBanner>
+    <NpBanner Tone="NpTone.Success" class="pg-auth__notice">@T["Login.PasswordResetPleaseLogIn"].Value</NpBanner>
   }
 
   <form method="post" action="/account/login" class="@NpClasses.Join("pg-auth__form", Error is not null ? "is-shake" : null)">
@@ -32,42 +32,42 @@
     <input type="hidden" name="returnUrl" value="@(AdminPaths.Local(ReturnUrl) ?? AdminPaths.Root)" />
     <input type="hidden" name="failureUrl" value="@AdminPaths.Login" />
     <p class="pg-auth__field">
-      <label for="login-user">@T["用户名或邮箱地址"]</label>
+      <label for="login-user">@T["Login.UsernameOrEmailAddress"].Value</label>
       <input class="np-input pg-auth__input" id="login-user" name="userName" value="@UserName" autocomplete="username" autocapitalize="off" spellcheck="false" required data-np-focus-delay="@(FocusPassword ? null : "")" />
     </p>
     <div class="pg-auth__field" data-np-caps-host>
-      <label for="login-pass">@T["密码"]</label>
+      <label for="login-pass">@T["Rows.Password"].Value</label>
       <div class="np-input-wrap np-input-wrap--end pg-auth__pwd">
         <input class="np-input pg-auth__input" id="login-pass" name="password" type="password" autocomplete="current-password" spellcheck="false" required data-np-caps data-np-focus-delay="@(FocusPassword ? "" : null)" />
         <span class="np-input-wrap__end np-hide-if-no-js">
-          <button type="button" class="np-icon-btn pg-auth__reveal" aria-label="@T["显示密码"]" aria-pressed="false" aria-controls="login-pass" data-np-reveal="login-pass"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /></button>
+          <button type="button" class="np-icon-btn pg-auth__reveal" aria-label="@T["Passwordfield.ShowPassword"].Value" aria-pressed="false" aria-controls="login-pass" data-np-reveal="login-pass"><NpIcon Name="visibility" Size="20" Filled class="np-reveal__on" /><NpIcon Name="hidden" Size="20" Filled class="np-reveal__off" /></button>
         </span>
       </div>
     </div>
     <div class="pg-auth__submit">
       <p class="pg-auth__forgetmenot">
-        <label class="np-check pg-auth__remember"><input type="checkbox" name="remember" value="1" /><span class="np-check__text">@T["记住我"]</span></label>
+        <label class="np-check pg-auth__remember"><input type="checkbox" name="remember" value="1" /><span class="np-check__text">@T["Login.RememberMe"].Value</span></label>
         <span class="pg-auth__tip">
-          <button type="button" class="pg-auth__tip-toggle" popovertarget="np-remember-help" aria-haspopup="dialog" aria-label="@T["帮助"]"><NpIcon Name="editor-help" Size="20" Filled /></button>
-          <span popover="auto" id="np-remember-help" class="pg-auth__tip-bubble" role="dialog" aria-label="@T["帮助"]" tabindex="-1" autofocus>
-            <span class="pg-auth__tip-text">@T["选择「记住我」会延长此设备再次要求您登录前的时间。为确保账户安全，请仅在个人设备上使用此选项。"]</span>
-            <button type="button" class="pg-auth__tip-close" popovertarget="np-remember-help" popovertargetaction="hide" aria-label="@T["关闭"]"><NpIcon Name="no-alt" Size="18" Filled /></button>
+          <button type="button" class="pg-auth__tip-toggle" popovertarget="np-remember-help" aria-haspopup="dialog" aria-label="@T["Login.Help"].Value"><NpIcon Name="editor-help" Size="20" Filled /></button>
+          <span popover="auto" id="np-remember-help" class="pg-auth__tip-bubble" role="dialog" aria-label="@T["Login.Help"].Value" tabindex="-1" autofocus>
+            <span class="pg-auth__tip-text">@T["Login.ChoosingRememberMeExtendsTheTimeBeforeThisDeviceAsks"].Value</span>
+            <button type="button" class="pg-auth__tip-close" popovertarget="np-remember-help" popovertargetaction="hide" aria-label="@T["Common.Close"].Value"><NpIcon Name="no-alt" Size="18" Filled /></button>
           </span>
         </span>
       </p>
-      <button type="submit" class="np-btn np-btn--primary">@T["登录"]</button>
+      <button type="submit" class="np-btn np-btn--primary">@T["Login.LogIn"].Value</button>
     </div>
   </form>
 
   <p class="pg-auth__nav">
     @if (_register)
     {
-      <a href="/admin/register">@T["注册"]</a>
+      <a href="/admin/register">@T["Login.Register"].Value</a>
       <span class="pg-auth__nav-sep" aria-hidden="true">|</span>
     }
-    <a href="/admin/lost-password">@T["忘记密码？"]</a>
+    <a href="/admin/lost-password">@T["Login.LostYourPassword"].Value</a>
   </p>
-  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; @T["返回到 {0}", Admin.Site.Name]</a></p>
+  <p class="pg-auth__back"><a href="/" data-enhance-nav="false">&larr; @T["Login.BackTo", Admin.Site.Name].Value</a></p>
 </div>
 
 @code {

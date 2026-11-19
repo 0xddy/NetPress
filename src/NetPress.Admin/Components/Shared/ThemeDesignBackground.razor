@@ -1,0 +1,186 @@
+@using NetPress.Blocks
+@using NetPress.Themes
+@inject IThemePalette Palette
+
+<div class="pg-design__field" data-np-style-background data-np-bg-site-editor="@(InSiteEditor ? "" : null)" data-np-theme-target-hint="home">
+  <input type="hidden" name="styleBackgroundPatch" value="" />
+  @if (InSiteEditor)
+  {
+    <div class="pg-background__heading">
+      <span>@T["ThemeDesign.Background"].Value</span>
+      <button type="button" class="pg-element-colors__icon" id="np-style-bg-tools"
+              data-np-bg-tools aria-haspopup="menu" aria-expanded="false" aria-controls="np-style-bg-tools-menu"
+              aria-label="@T["TypographyPanel.BackgroundOptions"].Value"><NpIcon Name="more" Size="18" /></button>
+      <div class="pg-background__tools" id="np-style-bg-tools-menu" data-np-bg-tools-menu
+           popover="manual" data-np-anchor="np-style-bg-tools" data-np-align="end" role="menu" aria-labelledby="np-style-bg-tools">
+        @foreach (var (key, caption) in Layers())
+        {
+          <button type="button" role="menuitemcheckbox" aria-checked="true" aria-disabled="true" data-np-bg-reset-tool="@key"
+                  data-reset-label="@T["ThemeDesign.ResetToken", caption].Value"><span>@caption</span></button>
+        }
+        <button type="button" role="menuitem" aria-disabled="true" data-np-bg-reset-tool="all">@T["ThemeDesignElements.ResetAll"].Value</button>
+      </div>
+    </div>
+  }
+  else
+  {
+  <div class="pg-design__field">
+    <label for="np-style-bg-color">@T["Diff.BackgroundColor"].Value</label>
+    <div class="pg-design__color">
+      <input id="np-style-bg-color" type="color" class="np-input pg-ts__color" value="#ffffff" data-np-bg-field="color" />
+      <button type="button" class="np-btn np-btn--sm" data-np-bg-clear="color">@T["Common.Reset"].Value</button>
+    </div>
+    <div class="pg-design__color" role="group" aria-label="@T["Colorcontrol.Palette"].Value">
+      @foreach (var preset in Palette.Colors)
+      {
+        var color = BlockBorder.Color($"var(--np-color-{preset.Slug})");
+        @if (color is not null)
+        {
+          <button type="button" class="np-btn np-btn--sm" aria-label="@T[preset.Name].Value" title="@T[preset.Name].Value" aria-pressed="false" data-np-bg-color="@color">
+            <span class="np-color__swatch" aria-hidden="true" data-np-bg-swatch="@preset.Value"></span>
+          </button>
+        }
+      }
+    </div>
+  </div>
+  <div class="pg-design__field">
+    <label for="np-style-bg-gradient">@T["GradientRow.Gradient"].Value</label>
+    <select id="np-style-bg-gradient" class="np-select" data-np-bg-field="gradient">
+      <option value="">@T["Common.Default"].Value</option>
+      @foreach (var preset in Palette.Gradients.Count > 0 ? Palette.Gradients : FallbackGradients)
+      {
+        <option value="@preset.Value" data-gradient-slug="@preset.Slug">@T[preset.Name].Value</option>
+      }
+      <option value="custom">@T["ColorRow.Custom"].Value</option>
+    </select>
+    <span class="np-input" data-np-bg-gradient-sample aria-hidden="true" hidden></span>
+    <div class="pg-design__field" data-np-bg-gradient-editor hidden>
+      <div class="np-gradient-track" id="np-background-gradient-track" data-np-gradient-track hidden
+           data-gradient-label="@T["GradientRow.Gradient"].Value" data-gradient-instructions="@T["GradientRow.Instructions"].Value"
+           data-gradient-stop-label="@T["GradientRow.Stop"].Value" data-gradient-add-label="@T["GradientRow.AddStop"].Value"
+           data-gradient-remove-label="@T["GradientRow.RemoveStop"].Value" data-gradient-color-label="@T["ColorRow.Color"].Value"
+           data-gradient-opacity-label="@T["Cover.Opacity"].Value"></div>
+      <label for="np-style-bg-gradient-type">@T["GradientRow.Type"].Value</label>
+      <select id="np-style-bg-gradient-type" class="np-select" data-np-bg-field="gradientType">
+        <option value="linear">@T["GradientRow.Linear"].Value</option>
+        <option value="radial">@T["GradientRow.Radial"].Value</option>
+      </select>
+      <div class="np-gradient-angle" data-np-bg-gradient-angle>
+        <label for="np-style-bg-gradient-angle">
+          @T["GradientRow.Angle"].Value
+          <input id="np-style-bg-gradient-angle" type="number" class="np-input" min="0" max="360" step="any" data-np-bg-field="gradientAngle" />
+        </label>
+        <button type="button" class="np-gradient-angle__dial" role="slider" aria-label="@T["GradientRow.Angle"].Value" data-gradient-angle-dial></button>
+      </div>
+    </div>
+  </div>
+  }
+  <section class="pg-design__field" aria-labelledby="np-style-bg-image-label">
+    <span id="np-style-bg-image-label" class="@(InSiteEditor ? "np-sr" : null)">@T["Background.Image"].Value</span>
+    <div class="pg-background__image-row">
+      <button type="button" class="@(InSiteEditor ? "np-btn pg-background__layer-button" : "np-btn np-btn--sm")"
+              data-np-bg-pick data-title="@T["Background.Image"].Value" aria-haspopup="dialog">
+        @if (InSiteEditor)
+        {
+          <span class="pg-background__layer-sample" data-empty aria-hidden="true"></span>
+        }
+        <span>@T[InSiteEditor ? "BackgroundImage.Image" : "MediaControl.Select"].Value</span>
+      </button>
+      <button type="button" class="np-btn pg-background__image-toggle" id="np-style-bg-image-toggle"
+              data-np-bg-options-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="np-style-bg-image-options" hidden>
+        <span class="np-media-field__thumb" data-np-bg-image-thumb></span>
+        <span class="np-media-field__name" data-np-bg-image-name></span>
+        <NpIcon Name="chevron-down" Size="16" />
+      </button>
+      <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-bg-clear="media"
+              aria-label="@T["MediaControl.Remove"].Value" title="@T["MediaControl.Remove"].Value" hidden><span aria-hidden="true">×</span></button>
+    </div>
+    <div class="pg-background__image-options pg-design__field" id="np-style-bg-image-options" data-np-bg-image-options
+         popover="manual" data-np-anchor="np-style-bg-image-toggle" role="dialog" aria-label="@T["BackgroundImage.Options"].Value">
+      <button type="button" class="np-btn np-btn--sm" data-np-bg-replace aria-haspopup="dialog">@T["MediaControl.Replace"].Value</button>
+      <div class="pg-design__field" role="group" aria-labelledby="np-style-bg-focal-label">
+        <span id="np-style-bg-focal-label">@T["BackgroundImage.FocalPoint"].Value</span>
+        <button type="button" class="pg-background__focal" data-np-bg-focal aria-labelledby="np-style-bg-focal-label"
+                aria-describedby="np-style-bg-focal-description" hidden>
+          <img data-np-bg-focal-image alt="" draggable="false" />
+          <span class="pg-background__marker" aria-hidden="true"></span>
+        </button>
+        <span id="np-style-bg-focal-description" class="np-sr" data-np-bg-focal-description
+              data-left="@T["BackgroundImage.FocalLeft"].Value" data-top="@T["BackgroundImage.FocalTop"].Value"></span>
+        <div class="pg-background__coordinates">
+          <label for="np-style-bg-left">@T["BackgroundImage.FocalLeft"].Value (%)
+            <input id="np-style-bg-left" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionLeft" />
+          </label>
+          <label for="np-style-bg-top">@T["BackgroundImage.FocalTop"].Value (%)
+            <input id="np-style-bg-top" type="number" class="np-input" min="0" max="100" step="any" data-np-bg-field="positionTop" />
+          </label>
+        </div>
+        <button type="button" class="np-btn np-btn--sm pg-background__reset-focal" data-np-bg-clear="backgroundPosition">@T["Common.Reset"].Value</button>
+      </div>
+      <label class="pg-background__check">
+        <input type="checkbox" data-np-bg-fixed-toggle /> @T["BackgroundImage.Fixed"].Value
+      </label>
+      <div class="pg-design__field" role="group" aria-labelledby="np-style-bg-size-label">
+        <span id="np-style-bg-size-label">@T["Background.Size"].Value</span>
+        <div class="pg-background__sizes">
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="cover">@T["BackgroundImage.Cover"].Value</button>
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="contain">@T["BackgroundImage.Contain"].Value</button>
+          <button type="button" class="np-btn np-btn--sm" aria-pressed="false" data-np-bg-size-mode="tile">@T["BackgroundImage.Tile"].Value</button>
+        </div>
+      </div>
+      <div class="pg-background__tile">
+        <label for="np-style-bg-width">@T["BackgroundImage.Width"].Value
+          <input id="np-style-bg-width" type="number" class="np-input" min="0" step="any"
+                 placeholder="@T["ImageDimensions.Auto"].Value" data-np-bg-field="backgroundWidth" />
+        </label>
+        <select class="np-select" aria-label="@T["BackgroundImage.WidthUnit"].Value" data-np-bg-field="backgroundWidthUnit">
+          @foreach (var unit in new[] { "px", "%", "em", "rem", "vw", "vh" })
+          {
+            <option value="@unit">@unit</option>
+          }
+        </select>
+        <label class="pg-background__check">
+          <input type="checkbox" data-np-bg-repeat-toggle /> @T["BackgroundImage.Repeat"].Value
+        </label>
+      </div>
+    </div>
+  </section>
+  @if (InSiteEditor)
+  {
+    @foreach (var (key, caption) in Layers().Skip(1))
+    {
+      var channel = key == "color" ? "background" : "gradient";
+      <div class="pg-background__layer">
+        <button type="button" class="np-btn pg-background__layer-button" id="@($"np-style-bg-{key}-toggle")"
+                data-np-bg-open="@channel" aria-haspopup="dialog" aria-expanded="false" aria-controls="np-element-colors-picker">
+          <span class="pg-background__layer-sample" data-np-bg-sample="@key" data-empty aria-hidden="true"></span><span>@caption</span>
+        </button>
+        <button type="button" class="np-btn np-btn--sm np-btn--ghost" data-np-bg-row-reset data-np-bg-clear="@key"
+                aria-label="@T["ThemeDesign.ResetToken", caption].Value" title="@T["ThemeDesign.ResetToken", caption].Value" hidden>
+          <span aria-hidden="true">↺</span>
+        </button>
+      </div>
+    }
+  }
+</div>
+
+@code {
+    /// <summary>站点编辑器使用分行背景工具和共享拾色器。</summary>
+    [Parameter]
+    public bool InSiteEditor { get; set; }
+
+    private (string Key, string Caption)[] Layers() =>
+    [
+        ("media", T["BackgroundImage.Image"].Value),
+        ("color", T["ColorRow.Color"].Value),
+        ("gradient", T["GradientRow.Gradient"].Value),
+    ];
+
+    /// <summary>主题未提供渐变时，提供可直接保存的渐变起点。</summary>
+    private static readonly ThemePreset[] FallbackGradients =
+    [
+        new("blush-light-purple", I18n.Mark("GradientPreset.BlushLightPurple"), "linear-gradient(135deg,#ffceec 0%,#9896f0 100%)"),
+        new("pale-ocean", I18n.Mark("GradientPreset.PaleOcean"), "linear-gradient(135deg,#fff5cb 0%,#b6e3d4 50%,#33a7b5 100%)"),
+        new("luminous-dusk", I18n.Mark("GradientPreset.LuminousDusk"), "linear-gradient(135deg,#ffcb70 0%,#c751c0 50%,#4158d0 100%)"),
+    ];
+}

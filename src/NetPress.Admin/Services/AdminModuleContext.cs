@@ -21,6 +21,9 @@ public sealed class AdminModuleContext
     /// <summary>界面语言。</summary>
     public string Locale { get; set; } = "zh-CN";
 
+    /// <summary>编辑器的外部图片来源；没有正数上限时不显示。</summary>
+    public long OpenverseMaxBytes { get; set; }
+
     /// <summary>这一页。</summary>
     public AdminModulePageInfo Page { get; set; } = new();
 }
@@ -46,6 +49,9 @@ public sealed class AdminModuleUser
 
     /// <summary>拥有的能力（已排序）。</summary>
     public IReadOnlyList<string> Capabilities { get; set; } = [];
+
+    /// <summary>当前用户是否能新建用户样板，含站点内容授权规则。</summary>
+    public bool CanCreatePatterns { get; set; }
 }
 
 /// <summary>这一页的地址、标题与登记它的插件。</summary>

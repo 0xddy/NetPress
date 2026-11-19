@@ -1,0 +1,77 @@
+.npe-custom-fields {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--npa-wp-separator);
+  background: var(--npa-wp-surface);
+  color: var(--npa-wp-text);
+}
+.npe-custom-fields h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+}
+.npe-custom-fields__toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.npe-custom-fields__body {
+  padding: 16px;
+}
+.npe-custom-fields table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.npe-custom-fields th {
+  text-align: left;
+}
+.npe-custom-fields td {
+  width: 50%;
+  vertical-align: top;
+  padding: 8px;
+  border: 1px solid var(--npa-wp-separator);
+}
+.npe-custom-fields input,
+.npe-custom-fields select,
+.npe-custom-fields textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  font: inherit;
+}
+.npe-custom-fields textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.npe-custom-fields__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.npe-custom-fields__new {
+  display: flex;
+  gap: 16px;
+  margin: 0 0 12px;
+}
+.npe-custom-fields__new > label,
+.npe-custom-fields__new-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.npe-custom-fields__name-toggle {
+  align-self: flex-start;
+}
+@media (max-width: 782px) {
+  .npe-custom-fields__new {
+    flex-direction: column;
+  }
+}

@@ -1,4 +1,5 @@
 packages:
+  - i18n
   - editor
   - editor-sdk
   - npui

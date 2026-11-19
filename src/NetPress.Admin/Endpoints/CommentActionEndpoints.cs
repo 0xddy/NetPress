@@ -7,13 +7,13 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using NetPress.Admin.Components.Shared;
 using NetPress.Admin.Services;
 using NetPress.Comments;
 using NetPress.Contents;
 using NetPress.Kernel.Http;
-using NetPress.Localization;
 using NetPress.Users;
 
 namespace NetPress.Admin.Endpoints;
@@ -51,7 +51,7 @@ public static class CommentActionEndpoints
         IContentStore contents,
         CommentListService lists,
         ICapabilityChecker checker,
-        ITranslator translator,
+        IStringLocalizer translator,
         CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true)
@@ -71,11 +71,11 @@ public static class CommentActionEndpoints
         {
             if (ajax)
             {
-                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["表单已过期，请刷新页面。"]), cancellationToken);
+                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["AccountAction.TheFormHasExpiredPleaseRefreshThePage"].Value), cancellationToken);
                 return;
             }
 
-            AdminFlash.Error(http.Response, translator["表单已过期，请重试。"]);
+            AdminFlash.Error(http.Response, translator["AdminAction.TheFormHasExpiredPleaseTryAgain"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -110,15 +110,21 @@ public static class CommentActionEndpoints
             }
         }
 
+        if (action == CommentListService.Actions.Delete)
+        {
+            // 同一请求只执行一次删除，避免重复 ID 将刚移入回收站的评论永久删除。
+            ids = ids.Distinct().ToList();
+        }
+
         if (ids.Count == 0)
         {
             if (ajax)
             {
-                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["没有选中任何项。"]), cancellationToken);
+                await JsonAsync(http, StatusCodes.Status400BadRequest, Fail(translator["AccountAction.NoItemsSelected"].Value), cancellationToken);
                 return;
             }
 
-            AdminFlash.Error(http.Response, translator["没有选中任何项。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.NoItemsSelected"].Value);
             http.Response.Redirect(returnUrl);
             return;
         }
@@ -143,11 +149,11 @@ public static class CommentActionEndpoints
                 var replied = await ReplyAsync(http, comments, contents, lists, query, ids[0], form, translator, cancellationToken);
                 if (replied.Ok)
                 {
-                    AdminFlash.Success(http.Response, translator["已回复。"]);
+                    AdminFlash.Success(http.Response, translator["CommentAction.ReplyPosted"].Value);
                 }
                 else
                 {
-                    AdminFlash.Error(http.Response, replied.Error ?? translator["没有回复成。"]);
+                    AdminFlash.Error(http.Response, replied.Error ?? translator["CommentAction.TheReplyWasNotPosted"].Value);
                 }
 
                 http.Response.Redirect(returnUrl);
@@ -156,11 +162,11 @@ public static class CommentActionEndpoints
                 var edited = await EditAsync(http, comments, lists, query, ids[0], form, translator, cancellationToken);
                 if (edited.Ok)
                 {
-                    AdminFlash.Success(http.Response, translator["已更新评论。"]);
+                    AdminFlash.Success(http.Response, translator["CommentAction.CommentUpdated"].Value);
                 }
                 else
                 {
-                    AdminFlash.Error(http.Response, edited.Error ?? translator["没有更新。"]);
+                    AdminFlash.Error(http.Response, edited.Error ?? translator["CommentAction.NothingWasUpdated"].Value);
                 }
 
                 http.Response.Redirect(returnUrl);
@@ -172,7 +178,7 @@ public static class CommentActionEndpoints
     }
 
     /// <summary>没有脚本时改状态（单条或批量）：做完回到发起页，地址带 WordPress 那样的结果参数。</summary>
-    private static async Task<string> RunAsync(HttpContext http, ICommentStore comments, string action, List<long> ids, IFormCollection form, string returnUrl, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<string> RunAsync(HttpContext http, ICommentStore comments, string action, List<long> ids, IFormCollection form, string returnUrl, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         string? target;
         try
@@ -181,39 +187,36 @@ public static class CommentActionEndpoints
         }
         catch (ArgumentOutOfRangeException)
         {
-            AdminFlash.Error(http.Response, translator["不认识的操作。"]);
+            AdminFlash.Error(http.Response, translator["AccountAction.UnrecognizedAction"].Value);
             return returnUrl;
         }
 
         var done = new List<(long Id, string From)>();
         var failed = 0;
+        var conflicted = false;
         foreach (var id in ids)
         {
             try
             {
-                var before = await comments.GetAsync(id, cancellationToken);
+                var before = target is null
+                    ? await comments.TrashOrDeleteAsync(id, cancellationToken)
+                    : await comments.GetAsync(id, cancellationToken);
                 if (before is null)
                 {
                     failed++;
                     continue;
                 }
 
-                if (target is null)
+                if (target is not null)
                 {
-                    if (await comments.DeleteAsync(id, cancellationToken))
-                    {
-                        done.Add((id, before.Status));
-                    }
-                    else
-                    {
-                        failed++;
-                    }
-
-                    continue;
+                    await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
                 }
 
-                await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken);
                 done.Add((id, before.Status));
+            }
+            catch (ContentConflictException) when (action == CommentListService.Actions.Delete)
+            {
+                conflicted = true;
             }
             catch (ContentException)
             {
@@ -223,13 +226,21 @@ public static class CommentActionEndpoints
 
         if (done.Count == 0)
         {
-            AdminFlash.Error(http.Response, failed == 1 ? translator["这条评论已不存在。"] : translator["{0} 条评论都已不存在。", failed]);
+            AdminFlash.Error(http.Response, conflicted
+                ? translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value
+                : failed == 1 ? translator["CommentAction.ThisCommentNoLongerExists"].Value : translator["CommentAction.NoneOfTheCommentsExistAnyMore", failed].Value);
             return returnUrl;
         }
 
-        if (failed > 0)
+        if (failed > 0 || conflicted)
         {
-            AdminFlash.Set(http.Response, "warning", translator["{0} 条评论已不存在。", failed]);
+            var warning = failed > 0 ? translator["CommentAction.CommentsNoLongerExist", failed].Value : "";
+            if (conflicted)
+            {
+                warning = (warning + " " + translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value).Trim();
+            }
+
+            AdminFlash.Set(http.Response, "warning", warning);
         }
 
         // 照 WordPress：approved=1、unapproved=…、spammed=2&ids=…（「撤销」要知道每条原来是什么状态：id:状态）
@@ -237,6 +248,15 @@ public static class CommentActionEndpoints
         foreach (var key in CommentListService.NoticeKeys)
         {
             query = ListQuery.Parse(query.With(key, null, resetPage: false));
+        }
+
+        if (action == CommentListService.Actions.Delete)
+        {
+            var trashed = done.Where(static d => !CommentStatus.CanPermanentlyDelete(d.From)).ToList();
+            var deleted = done.Count - trashed.Count;
+            var result = query.With("trashed", trashed.Count.ToString(CultureInfo.InvariantCulture), resetPage: false);
+            result = ListQuery.Parse(result).With("deleted", deleted.ToString(CultureInfo.InvariantCulture), resetPage: false);
+            return trashed.Count == 0 ? result : ListQuery.Parse(result).With("ids", string.Join(',', trashed.Select(static d => d.Id.ToString(CultureInfo.InvariantCulture) + ":" + d.From)), resetPage: false);
         }
 
         var param = action switch
@@ -263,7 +283,7 @@ public static class CommentActionEndpoints
         CommentListService.RestoreStatus(action, comment, form["from." + comment.Id.ToString(CultureInfo.InvariantCulture)].ToString());
 
     /// <summary>就地改状态（行操作与撤销）。</summary>
-    private static async Task<CommentActionResponse> StatusAsync(ICommentStore comments, CommentListService lists, ListQuery query, string action, long id, IFormCollection form, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<CommentActionResponse> StatusAsync(ICommentStore comments, CommentListService lists, ListQuery query, string action, long id, IFormCollection form, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         string? target;
         try
@@ -272,22 +292,24 @@ public static class CommentActionEndpoints
         }
         catch (ArgumentOutOfRangeException)
         {
-            return Fail(translator["不认识的操作。"]);
+            return Fail(translator["AccountAction.UnrecognizedAction"].Value);
         }
 
-        var before = await comments.GetAsync(id, cancellationToken);
-        if (before is null)
-        {
-            return Fail(translator["这条评论已不存在。"]);
-        }
-
+        Comment? before;
         string? status;
         try
         {
+            before = target is null
+                ? await comments.TrashOrDeleteAsync(id, cancellationToken)
+                : await comments.GetAsync(id, cancellationToken);
+            if (before is null)
+            {
+                return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
+            }
+
             if (target is null)
             {
-                await comments.DeleteAsync(id, cancellationToken);
-                status = null;
+                status = CommentStatus.CanPermanentlyDelete(before.Status) ? null : CommentStatus.Trashed;
             }
             else
             {
@@ -295,32 +317,36 @@ public static class CommentActionEndpoints
                 status = (await comments.SetStatusAsync(id, Restore(action, before, form) ?? target, cancellationToken)).Status;
             }
         }
+        catch (ContentConflictException) when (action == CommentListService.Actions.Delete)
+        {
+            return Fail(translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value);
+        }
         catch (ContentException)
         {
-            return Fail(translator["这条评论已不存在。"]);
+            return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
         }
 
         return await DoneAsync(lists, query, id, before.ContentId, status, cancellationToken);
     }
 
     /// <summary>回复：照 wp_ajax_replyto_comment——内容没发布不能回复；回复待审的那条时先批准它（「批准并回复」）。</summary>
-    private static async Task<CommentActionResponse> ReplyAsync(HttpContext http, ICommentStore comments, IContentStore contents, CommentListService lists, ListQuery query, long parentId, IFormCollection form, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<CommentActionResponse> ReplyAsync(HttpContext http, ICommentStore comments, IContentStore contents, CommentListService lists, ListQuery query, long parentId, IFormCollection form, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var body = form["body"].ToString();
         if (string.IsNullOrWhiteSpace(body))
         {
-            return Fail(translator["请输入您的评论文字。"]);
+            return Fail(translator["CommentAction.PleaseEnterYourCommentText"].Value);
         }
 
         var parent = await comments.GetAsync(parentId, cancellationToken);
         if (parent is null)
         {
-            return Fail(translator["这条评论已不存在。"]);
+            return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
         }
 
         if (await contents.GetAsync(parent.ContentId, cancellationToken) is not { IsPublished: true })
         {
-            return Fail(translator["您不能回复草稿文章上的评论。"]);
+            return Fail(translator["CommentAction.YouCannotReplyToACommentOnADraftPost"].Value);
         }
 
         long? approvedParent = null;
@@ -345,7 +371,7 @@ public static class CommentActionEndpoints
                 cancellationToken);
             if (result.Vetoed || result.Comment is null)
             {
-                return Fail(result.Messages.Count > 0 ? result.Messages[0] : translator["没有回复成。"]);
+                return Fail(result.Messages.Count > 0 ? result.Messages[0] : translator["CommentAction.TheReplyWasNotPosted"].Value);
             }
 
             var done = await DoneAsync(lists, query, result.Comment.Id, parent.ContentId, result.Comment.Status, cancellationToken);
@@ -353,23 +379,23 @@ public static class CommentActionEndpoints
         }
         catch (ContentException)
         {
-            return Fail(translator["没有回复成。"]);
+            return Fail(translator["CommentAction.TheReplyWasNotPosted"].Value);
         }
     }
 
     /// <summary>快速编辑：改正文；访客评论连名字与邮箱一起改（登录用户的跟着账户走）。</summary>
-    private static async Task<CommentActionResponse> EditAsync(HttpContext http, ICommentStore comments, CommentListService lists, ListQuery query, long id, IFormCollection form, ITranslator translator, CancellationToken cancellationToken)
+    private static async Task<CommentActionResponse> EditAsync(HttpContext http, ICommentStore comments, CommentListService lists, ListQuery query, long id, IFormCollection form, IStringLocalizer translator, CancellationToken cancellationToken)
     {
         var body = form["body"].ToString();
         if (string.IsNullOrWhiteSpace(body))
         {
-            return Fail(translator["请输入您的评论文字。"]);
+            return Fail(translator["CommentAction.PleaseEnterYourCommentText"].Value);
         }
 
         var comment = await comments.GetAsync(id, cancellationToken);
         if (comment is null)
         {
-            return Fail(translator["这条评论已不存在。"]);
+            return Fail(translator["CommentAction.ThisCommentNoLongerExists"].Value);
         }
 
         var draft = comment.ToDraft() with { Body = body };
@@ -388,7 +414,7 @@ public static class CommentActionEndpoints
             var result = await comments.SaveAsync(draft, cancellationToken);
             if (result.Vetoed || result.Comment is null)
             {
-                return Fail(result.Messages.Count > 0 ? result.Messages[0] : translator["没有更新。"]);
+                return Fail(result.Messages.Count > 0 ? result.Messages[0] : translator["CommentAction.NothingWasUpdated"].Value);
             }
 
             var done = await DoneAsync(lists, query, id, comment.ContentId, result.Comment.Status, cancellationToken);
@@ -396,11 +422,11 @@ public static class CommentActionEndpoints
         }
         catch (ContentConflictException)
         {
-            return Fail(translator["这条评论刚被人改过，刷新页面再试。"]);
+            return Fail(translator["CommentAction.ThisCommentWasJustChangedBySomeoneElseRefreshThe"].Value);
         }
         catch (ContentException)
         {
-            return Fail(translator["没有更新。"]);
+            return Fail(translator["CommentAction.NothingWasUpdated"].Value);
         }
     }
 

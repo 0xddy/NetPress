@@ -1,4 +1,5 @@
 {
+  "ignoreFiles": ["src/media/native-mediaelement/player.css"],
   "rules": {
     "color-no-hex": true,
     "function-disallowed-list": ["rgb", "rgba"],

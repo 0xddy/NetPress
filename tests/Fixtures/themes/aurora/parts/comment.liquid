@@ -1,0 +1,15 @@
+<li class="comment{% if comment.is_by_user %} by-user{% endif %}" id="comment-{{ comment.id }}">
+  {% if show_avatars %}
+    {% if comment.avatar_url %}<img class="comment-avatar" src="{{ comment.avatar_url }}" width="48" height="48" alt="" loading="lazy">
+    {% else %}<img class="comment-avatar" src="{{ 'avatar.svg' | asset_url }}" width="48" height="48" alt="" loading="lazy">{% endif %}
+  {% endif %}
+  <p class="comment-meta"><strong>{% if comment.author_url %}<a href="{{ comment.author_url }}" rel="nofollow ugc">{{ comment.author_name }}</a>{% else %}{{ comment.author_name }}{% endif %}</strong> <time datetime="{{ comment.created_at | date: '%Y-%m-%dT%H:%M:%S%z' }}">{{ comment.created_at | date: '%Y年%-m月%-d日' }}</time></p>
+  {% if comment.is_pending %}<p><em class="comment-awaiting-moderation">{{ '你的评论正在等待审核。' | t }}</em></p>{% endif %}
+  <div class="comment-body">{{ comment.body }}</div>
+  {% if comment.can_reply and comment_form.open %}<p class="comment-reply"><a class="comment-reply-link" href="{{ comment.reply_url }}">{{ '回复' | t }}</a></p>{% endif %}
+  {% if comment.replies.size > 0 %}
+  <ol class="children">
+    {% for reply in comment.replies %}{% render 'parts/comment', comment: reply %}{% endfor %}
+  </ol>
+  {% endif %}
+</li>

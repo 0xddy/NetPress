@@ -1,0 +1,9 @@
+{
+  "id": "twentytwentyfive-child",
+  "name": "Twenty Twenty-Five Child",
+  "version": "1.0.0",
+  "author": "NetPress",
+  "description": "继承 2025 默认主题，仅覆盖 Liquid 页脚片段的案例。",
+  "parent": "twentytwentyfive",
+  "requires": { "netpress": ">=0.1.0" }
+}

@@ -6,13 +6,20 @@
  * 外层 `.npe-plugin[data-block][data-state]`，左上角一个「名字 · 插件」的小标（核心区块没有）。
  * 同步样板的引用块（core/pattern-ref）也用这个视图：小标换成「同步样板 · 名字」（见 pattern.ts）。
  */
+import { sprintf, __ } from "@netpress/editor-sdk";
 import type { BlockEditorDefinition } from "@netpress/editor-sdk";
 import { h, render } from "preact";
-import type { Node } from "prosemirror-model";
+import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { isPluginBlock } from "../../inserter/catalog";
 import { blockEditProps } from "../../plugins/props";
+import { ModuleSlot } from "../../plugins/ModuleSlot";
+import { forgetModuleFailure, moduleFailed } from "../../plugins/module-errors";
 import { CORE_BLOCKS, type BlockDefinition } from "../../schema/definitions";
+import { flexItemStyle, readGridSpan } from "../../schema/layout";
+import { LAYOUT_PREVIEW_CLASS, isPreviewLayoutProperty } from "../../schema/layout-preview";
+import { spacingAttrs } from "../../schema/spacing";
+import { viewportStyleClass } from "../../schema/viewport-css";
 import type { Codec } from "../../serialize/json";
 import { el, inChrome } from "./chrome";
 import type { ViewContext } from "./types";
@@ -22,28 +29,33 @@ type PluginState = "module" | "loading" | "preview" | "static";
 
 /** 视图的可选项（同步样板的引用块用）。 */
 export interface PluginViewOptions {
+  /** 初次预览的原生只读占位；返回值只用于显示。 */
+  readonly initialHtml?: ((node: ProseMirrorNode) => string) | undefined;
   /** 左上角小标的文字；不给就按插件区块的「名字 · 插件」（核心区块不画）。 */
-  readonly tag?: ((node: Node) => string) | undefined;
+  readonly tag?: ((node: ProseMirrorNode) => string) | undefined;
   /** 小标的文字会变（样板列表取回来了）：订阅，变了重画；返回退订函数。 */
   readonly subscribe?: ((listener: () => void) => () => void) | undefined;
   /** 预览是空的时候的提示。 */
   readonly emptyText?: string | undefined;
+  readonly inlinePart?: boolean | undefined;
 }
 
 /** 插件区块视图。 */
 export class PluginBlockView implements NodeView {
   readonly dom: HTMLElement;
   private readonly body: HTMLElement;
+  private readonly inline: HTMLElement | null;
   private readonly tag: HTMLElement | null = null;
-  private node: Node;
+  private node: ProseMirrorNode;
   private selected = false;
   private module: BlockEditorDefinition | null | undefined;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeTag: () => void;
   private destroyed = false;
+  private previewSuspended = false;
 
   constructor(
-    node: Node,
+    node: ProseMirrorNode,
     private readonly view: EditorView,
     private readonly getPos: () => number | undefined,
     private readonly context: ViewContext,
@@ -63,9 +75,15 @@ export class PluginBlockView implements NodeView {
     this.body = el("div", "npe-plugin__body");
     this.body.setAttribute("contenteditable", "false");
     this.dom.appendChild(this.body);
-    // 没有编辑模块时点一下就是选中整块；有模块时交给模块的界面
+    this.inline = options.inlinePart ? el("div", "npe-plugin__inline") : null;
+    if (this.inline) {
+      this.dom.tabIndex = -1;
+      this.inline.contentEditable = "false";
+      this.dom.appendChild(this.inline);
+    }
+    // 预览和崩溃提示可以选中整块；正常模块的界面自己处理输入。
     this.body.addEventListener("mousedown", (event) => {
-      if (this.module || event.button !== 0) return;
+      if (event.button !== 0 || this.moduleOwnsInput()) return;
       const target = event.target;
       if (target instanceof Element && target.closest("button, input, a, textarea, select")) return;
       const pos = this.getPos();
@@ -90,8 +108,10 @@ export class PluginBlockView implements NodeView {
     this.render();
   }
 
-  update(node: Node): boolean {
+  update(node: ProseMirrorNode): boolean {
     if (node.type !== this.node.type) return false;
+    if (node.attrs.id !== this.node.attrs.id && this.context.plugins)
+      forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
     this.node = node;
     this.renderTag();
     this.render();
@@ -111,8 +131,9 @@ export class PluginBlockView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (event.target instanceof Node && this.inline?.contains(event.target)) return true;
     // 模块的界面自己处理一切（除了拖动把手）；预览里只有「重试」这类按钮是自己的
-    if (this.module) return !event.type.startsWith("drag") && inChrome(event, this.body);
+    if (this.moduleOwnsInput()) return !event.type.startsWith("drag") && inChrome(event, this.body);
     return (
       event.target instanceof Element &&
       event.target.closest("button, input, a, textarea, select") !== null
@@ -123,15 +144,31 @@ export class PluginBlockView implements NodeView {
     return true;
   }
 
+  private moduleOwnsInput(): boolean {
+    const { plugins } = this.context;
+    return !!(plugins && this.module && !moduleFailed(plugins, String(this.node.attrs.id), this.module));
+  }
+
   destroy(): void {
     this.destroyed = true;
     this.unsubscribe();
     this.unsubscribeTag();
     render(null, this.body);
+    if (this.context.plugins) forgetModuleFailure(this.context.plugins, String(this.node.attrs.id));
+  }
+
+  /** 由已挂载的内联编辑视图接管时，暂停隐藏的服务端预览。 */
+  protected suspendPreview(suspended: boolean): void {
+    if (this.previewSuspended === suspended) return;
+    this.previewSuspended = suspended;
+    if (suspended) render(null, this.body);
+    else this.render();
   }
 
   private tagText(): string {
-    return this.options.tag ? this.options.tag(this.node) : `${this.definition.title} · 插件`;
+    return this.options.tag
+      ? this.options.tag(this.node)
+      : sprintf(__("Plugin.Plugin"), this.definition.title);
   }
 
   private renderTag(): void {
@@ -160,11 +197,50 @@ export class PluginBlockView implements NodeView {
   }
 
   private render(): void {
+    if (this.previewSuspended) return;
     const state = this.state();
     this.dom.dataset.state = state;
+    const layoutClass = LAYOUT_PREVIEW_CLASS[this.definition.name];
+    if (layoutClass) {
+      const attrs = this.node.attrs;
+      const customCss = this.definition.attributes.customCss && attrs.customCss;
+      // 自定义选择器的间距仍由原渲染元素承载。
+      const customMargin = typeof customCss === "string" && /(?:^|[;{])\s*margin(?:-[a-z-]+)?\s*:/i.test(customCss);
+      const plainPreview = !customMargin && (state === "preview" || state === "static");
+      this.dom.classList.toggle(layoutClass, plainPreview);
+      if (this.definition.name === "core/avatar") {
+        const classes = typeof attrs.className === "string" ? attrs.className.split(/\s+/) : [];
+        for (const align of ["left", "center", "right"])
+          this.dom.classList.toggle(`align${align}`, plainPreview &&
+            (attrs.align === align || classes.includes(`align${align}`)));
+      }
+      this.dom.style.cssText = plainPreview
+        ? [spacingAttrs(this.definition, attrs, true).style?.split(";")
+            .filter(entry => isPreviewLayoutProperty(entry.split(":")[0]!)).join(";"),
+          flexItemStyle(attrs.flexItem)].filter(Boolean).join(";")
+        : "";
+      const previousGrid = this.dom.dataset.npePreviewGrid;
+      if (previousGrid) this.dom.classList.remove(previousGrid);
+      const grid = plainPreview && readGridSpan(attrs.gridSpan, attrs.gridPosition);
+      if (grid) {
+        this.dom.classList.add(grid.className);
+        this.dom.dataset.npePreviewGrid = grid.className;
+      } else delete this.dom.dataset.npePreviewGrid;
+      if (plainPreview) this.dom.dataset.npeLayoutPreview = viewportStyleClass(this.definition, attrs) ?? "";
+      else delete this.dom.dataset.npeLayoutPreview;
+    }
     const plugins = this.context.plugins;
     if (state === "static" || !plugins) {
-      render(h("div", { class: "npe-plugin__static" }, this.definition.title), this.body);
+      const initialHtml = this.options.initialHtml?.(this.node);
+      render(
+        initialHtml
+          ? h("div", {
+              class: "npe-plugin__static",
+              dangerouslySetInnerHTML: { __html: initialHtml },
+            })
+          : h("div", { class: "npe-plugin__static" }, this.definition.title),
+        this.body,
+      );
       return;
     }
     if (state === "loading") {
@@ -172,7 +248,7 @@ export class PluginBlockView implements NodeView {
         h(
           "div",
           { class: "npe-preview npe-preview--loading", role: "status" },
-          "正在加载编辑模块…",
+          __("Plugin.LoadingTheEditorModule"),
         ),
         this.body,
       );
@@ -187,18 +263,20 @@ export class PluginBlockView implements NodeView {
       pos: this.getPos,
       selected: this.selected,
       emptyText: this.options.emptyText,
+      initialHtml: this.options.initialHtml?.(this.node),
     });
     const module = this.module;
-    render(module ? h(ModuleEdit, { module, props }) : props.preview(), this.body);
+    render(
+      module
+        ? h(
+            "div",
+            { class: "npe-plugin__edit" },
+            h(ModuleSlot, { support: plugins, module, slot: "edit", editProps: props }),
+          )
+        : props.preview(),
+      this.body,
+    );
   }
-}
-
-/** 模块的 edit() 包一层组件，让 hooks 有归属。 */
-function ModuleEdit(props: {
-  readonly module: BlockEditorDefinition;
-  readonly props: ReturnType<typeof blockEditProps>;
-}) {
-  return h("div", { class: "npe-plugin__edit" }, props.module.edit(props.props));
 }
 
 /** 要不要用插件视图：插件的原子区块，或任何带编辑模块的原子区块。 */
@@ -218,6 +296,6 @@ export function pluginView(
   definition: BlockDefinition,
   options?: PluginViewOptions,
 ) {
-  return (node: Node, view: EditorView, getPos: () => number | undefined) =>
+  return (node: ProseMirrorNode, view: EditorView, getPos: () => number | undefined) =>
     new PluginBlockView(node, view, getPos, context, codec, definition, options);
 }

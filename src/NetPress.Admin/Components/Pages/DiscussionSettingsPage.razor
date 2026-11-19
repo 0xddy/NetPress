@@ -1,20 +1,17 @@
-@* 讨论设置（照 WordPress options-discussion.php 的分组与行序）：默认文章设置、其他评论设置、发送电子邮件通知我、
-   在评论显示之前、评论审核、禁止使用的评论关键字、头像。每组是左标签一行，一行里竖排若干复选框；数字与下拉按 WordPress 嵌在句子里。
+@* 讨论设置（照 WordPress options-discussion.php 的分组与行序）：默认文章设置、其他评论设置、评论分页、发送电子邮件通知我、
+   在评论显示之前、评论审核、禁止使用的评论关键字、头像。每组是左标签一行，一行里竖排若干复选框与独立关联标签的控件。
    整页一张静态表单，Blazor 的表单处理接 POST；校验没过就用用户填的值回到页面；成功回 ?settings-updated=true。
    校验与 PUT /api/v1/settings/discussion 一致。
-   WordPress 的 pingback / trackback 两行（尝试通知被链接的博客、允许链接通知）NetPress 没有这个功能，不画；
-   「分页显示评论」里 WordPress 还有「默认显示最后 / 第一页」，NetPress 只有一个「新的在前 / 旧的在前」，
-   照 WordPress「在每个页面顶部显示 较新 / 较旧 的评论」那一行写；头像那组 WordPress 还有「默认头像」与「最高分级」，
-   NetPress 的头像是用户自己上传的媒体（没有 Gravatar 分级），只留「显示头像」。 *@
+   分页默认显示最后 / 第一页与每页的评论顺序分别设置。头像独立分组，关闭显示时保留分级和默认头像的选择。 *@
 @page "/admin/settings/discussion"
 @inherits AdminPage
 @using NetPress.Settings
 @inject SiteOptionsService Options
 @inject NavigationManager Navigation
-<PageTitle>@T["讨论设置"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["DiscussionSettingsPage.DiscussionSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["讨论设置"]" />
+  <NpPageHeader Title="@T["DiscussionSettingsPage.DiscussionSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -25,13 +22,13 @@
 @{
   var d = _input;
 }
-<NpPageHeader Title="@T["讨论设置"]" />
+<NpPageHeader Title="@T["DiscussionSettingsPage.DiscussionSettings"].Value" />
 @if (Updated && _errors.Count == 0)
 {
-  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["设置已保存。"]" data-np-canonical="@AdminPaths.DiscussionSettings" />
+  <NpBanner Tone="NpTone.Success" Dismissible Id="" Title="@T["DiscussionSettingsPage.SettingsSaved"].Value" data-np-canonical="@AdminPaths.DiscussionSettings" />
 }
 
-<form method="post" @formname="discussion" @onsubmit="SubmitAsync" class="pg-options">
+<form method="post" @formname="discussion" @onsubmit="SubmitAsync" class="pg-options pg-discussion">
   <AntiforgeryToken />
   @if (_errors.Count > 0)
   {
@@ -39,80 +36,151 @@
   }
 
   <NpSettings>
-    <NpSettingsRow Label="@T["默认文章设置"]">
-      <NpCheckbox Name="allowComments" Value="@d.AllowComments" Text="@T["允许他人在新文章上发表评论"]" />
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.DefaultPostSettings"].Value">
+      <NpCheckbox Name="allowComments" Value="@d.AllowComments" Text="@T["DiscussionSettingsPage.AllowPeopleToSubmitCommentsOnNewPosts"].Value" />
     </NpSettingsRow>
-    <NpSettingsRow Label="@T["其他评论设置"]">
-      <NpCheckbox Name="requireNameEmail" Value="@d.RequireNameEmail" Text="@T["评论者必须填入姓名和电子邮件"]" />
-      <NpCheckbox Name="requireLogin" Value="@d.RequireLogin" Text="@T["用户必须注册并登录才可以发表评论"]" />
-      <label class="np-check">
-        <input type="checkbox" name="autoClose" checked="@(d.AutoCloseDays > 0)" />
-        <span class="np-check__text">
-          @T["自动关闭发布"]
-          <input class="np-input np-input--sm pg-options__num" type="number" name="autoCloseDays" value="@SiteOptionsService.Str(d.AutoCloseDays > 0 ? d.AutoCloseDays : 14)" min="0" max="3650" step="1" aria-label="@T["天数"]" />
-          @T["天后的文章上的评论"]
-        </span>
-      </label>
-      @Issue("autoCloseDays")
-      <label class="np-check">
-        <input type="checkbox" name="threaded" checked="@(d.ThreadDepth > 1)" />
-        <span class="np-check__text">
-          @T["启用"]
-          <input class="np-input np-input--sm pg-options__num" type="number" name="threadDepth" value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" min="1" max="10" step="1" aria-label="@T["嵌套层数"]" />
-          @T["层嵌套评论"]
-        </span>
-      </label>
-      @Issue("threadDepth")
-      <label class="np-check">
-        <input type="checkbox" name="paginate" checked="@d.Paginate" />
-        <span class="np-check__text">
-          @T["分页显示评论，每页"]
-          <input class="np-input np-input--sm pg-options__num" type="number" name="commentsPerPage" value="@SiteOptionsService.Str(d.CommentsPerPage)" min="1" max="500" step="1" aria-label="@T["每页条数"]" />
-          @T["条顶级评论"]
-        </span>
-      </label>
-      @Issue("commentsPerPage")
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.OtherCommentSettings"].Value">
+      <NpCheckbox Name="requireNameEmail" Value="@d.RequireNameEmail" Text="@T["DiscussionSettingsPage.CommentAuthorMustFillOutNameAndEmail"].Value" />
+      <NpCheckbox Name="requireLogin" Value="@d.RequireLogin" Text="@T["DiscussionSettingsPage.UsersMustBeRegisteredAndLoggedInToComment"].Value" />
+      <NpCheckbox Name="autoClose" Value="@(d.AutoCloseDays > 0)" Text="@T["Discussion.CloseOldComments"].Value" />
+      <div class="pg-options__sub pg-discussion__close">
+        <div class="pg-options__line">
+          <label for="np-auto-close-days">@T["Discussion.CloseAfterDays"].Value</label>
+          <input class="np-input pg-discussion__number" type="number" id="np-auto-close-days" name="autoCloseDays" value="@SiteOptionsService.Str(d.AutoCloseDays > 0 ? d.AutoCloseDays : 14)" min="0" max="3650" step="1" />
+        </div>
+        @Issue("autoCloseDays")
+      </div>
+      <NpCheckbox Name="showCommentsCookiesOptIn" Value="@d.ShowCommentCookiesOptIn" Text="@T["DiscussionSettingsPage.ShowCommentsCookiesOptIn"].Value" />
+      <NpCheckbox Name="threaded" Value="@(d.Threaded && d.ThreadDepth > 1)" Text="@T["Discussion.Threaded"].Value" />
+      <div class="pg-options__sub">
+        <div class="pg-options__line">
+          <label for="np-thread-depth">@T["Discussion.ThreadDepth"].Value</label>
+          <NpSelect Id="np-thread-depth" Name="threadDepth" Value="@SiteOptionsService.Str(d.ThreadDepth > 1 ? d.ThreadDepth : 5)" Options="ThreadDepths" Auto />
+        </div>
+        @Issue("threadDepth")
+      </div>
+    </NpSettingsRow>
+    <NpSettingsRow Label="@T["Discussion.CommentPagination"].Value">
+      <NpCheckbox Name="paginate" Value="@d.Paginate" Text="@T["Discussion.BreakPages"].Value" />
+      <div class="pg-options__sub pg-discussion__pagination">
+        <div class="pg-options__line">
+          <label for="np-comments-per-page">@T["Discussion.PerPage"].Value</label>
+          <NpInput Id="np-comments-per-page" Name="commentsPerPage" Type="number" Value="@SiteOptionsService.Str(d.CommentsPerPage)" class="pg-discussion__number" min="1" max="500" step="1" />
+        </div>
+        @Issue("commentsPerPage")
+        <div class="pg-options__line">
+          <label for="np-default-comment-page">@T["Discussion.DefaultPage"].Value</label>
+          <NpSelect Id="np-default-comment-page" Name="defaultPage" Value="@(d.DefaultLastPage ? "newest" : "oldest")" Options="DefaultPages" Auto />
+        </div>
+        <div class="pg-options__line">
+          <label for="np-comment-order">@T["DiscussionSettingsPage.ShowAtTheTopOfEveryPage"].Value</label>
+          <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" Auto />
+        </div>
+      </div>
+    </NpSettingsRow>
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.EmailMeWhenever"].Value">
+      <NpCheckbox Name="notifyAuthor" Value="@d.NotifyAuthor" Text="@T["DiscussionSettingsPage.AnyonePostsAComment"].Value" />
+      <NpCheckbox Name="notifyModeration" Value="@d.NotifyModeration" Text="@T["DiscussionSettingsPage.ACommentIsHeldForModeration"].Value" />
+    </NpSettingsRow>
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.BeforeACommentAppears"].Value">
+      <NpCheckbox Name="moderateAll" Value="@d.ModerateAll" Text="@T["DiscussionSettingsPage.CommentMustBeManuallyApproved"].Value" />
+      <NpCheckbox Name="approveKnown" Value="@d.ApproveKnown" Text="@T["DiscussionSettingsPage.CommentAuthorMustHaveAPreviouslyApprovedComment"].Value" />
+    </NpSettingsRow>
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.CommentModeration"].Value" class="pg-discussion__keywords">
       <p class="pg-options__line">
-        <label for="np-comment-order">@T["在每个页面顶部显示"]</label>
-        <NpSelect Id="np-comment-order" Name="order" Value="@(d.NewestFirst ? "newest" : "oldest")" Options="Orders" />
-        <span>@T["的评论"]</span>
-      </p>
-    </NpSettingsRow>
-    <NpSettingsRow Label="@T["发送电子邮件通知我"]">
-      <NpCheckbox Name="notifyAuthor" Value="@d.NotifyAuthor" Text="@T["有人发表评论"]" />
-      <NpCheckbox Name="notifyModeration" Value="@d.NotifyModeration" Text="@T["有评论等待审核"]" />
-    </NpSettingsRow>
-    <NpSettingsRow Label="@T["在评论显示之前"]">
-      <NpCheckbox Name="moderateAll" Value="@d.ModerateAll" Text="@T["评论必须经人工批准"]" />
-      <NpCheckbox Name="approveKnown" Value="@d.ApproveKnown" Text="@T["评论者先前须有评论通过"]" />
-    </NpSettingsRow>
-    <NpSettingsRow For="np-max-links" Label="@T["评论审核"]">
-      <p class="pg-options__line">
-        <span>@T["当一条评论包含"]</span>
-        <input class="np-input np-input--sm pg-options__num" type="number" id="np-max-links" name="maxLinks" value="@SiteOptionsService.Str(d.MaxLinks)" min="0" max="100" step="1" aria-label="@T["链接数"]" />
-        <span>@T["个或更多链接时，它将被放入审核队列。"]</span>
+        <label for="np-max-links">@T["Discussion.MaxLinksLabel"].Value</label>
+        <input class="np-input pg-discussion__number" type="number" id="np-max-links" name="maxLinks" value="@SiteOptionsService.Str(d.MaxLinks)" min="0" max="100" step="1" aria-describedby="np-max-links-help" />
+        <span id="np-max-links-help">@T["Discussion.MaxLinksHelp"].Value</span>
       </p>
       @Issue("maxLinks")
-      @* 两段说明是 WordPress 简体中文的原话（「待审」在 WordPress 里链到待审列表；原译文把产品名错拼成 WordPrss，这里写成 NetPress） *@
-      <NpTextarea Id="np-moderation-keys" Name="moderationKeys" Value="@SiteOptionsService.Text(d.ModerationKeys)" Rows="6" Mono
-                  Help="@T["当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被设为待审。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"]" aria-label="@T["审核关键词"]" />
+      <p class="pg-discussion__help">
+        <label for="np-moderation-keys">@T["Discussion.ModerationKeysHelp"].Value</label> <a href="/admin/comments?status=pending">@T["Discussion.ModerationQueue"].Value</a>
+      </p>
+      <NpTextarea Id="np-moderation-keys" Name="moderationKeys" Value="@SiteOptionsService.Text(d.ModerationKeys)" Rows="10" Mono />
     </NpSettingsRow>
-    <NpSettingsRow For="np-blocklist" Label="@T["禁止使用的评论关键字"]">
-      <NpTextarea Id="np-blocklist" Name="blocklist" Value="@SiteOptionsService.Text(d.Blocklist)" Rows="6" Mono
-                  Help="@T["当评论者的内容、名称、网址、电邮、 IP 或浏览器用户代理字串中包含以下关键词，这则评论将被移入回收站。每行输入一个词或 IP 地址。 NetPress 也将在单词的内部进行匹配，所以「WordPress」将与关键词「press」相匹配。"]" />
-    </NpSettingsRow>
-    <NpSettingsRow Label="@T["头像"]">
-      <NpCheckbox Name="showAvatars" Value="@d.ShowAvatars" Text="@T["显示头像"]" />
+    <NpSettingsRow Label="@T["DiscussionSettingsPage.DisallowedCommentKeys"].Value" class="pg-discussion__keywords">
+      <label for="np-blocklist" class="pg-discussion__help">@T["Discussion.DisallowedKeysHelp"].Value</label>
+      <NpTextarea Id="np-blocklist" Name="blocklist" Value="@SiteOptionsService.Text(d.Blocklist)" Rows="10" Mono />
     </NpSettingsRow>
   </NpSettings>
 
-  <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+  <section class="pg-discussion__avatars" aria-labelledby="np-discussion-avatars">
+    <h2 id="np-discussion-avatars" class="np-settings__title">@T["AuditWriter.Avatar"].Value</h2>
+    <p class="pg-options__note">@T["Discussion.AvatarsIntro"].Value</p>
+    <NpSettings>
+      <NpSettingsRow Label="@T["Discussion.AvatarDisplay"].Value">
+        <NpCheckbox Name="showAvatars" Value="@d.ShowAvatars" Text="@T["DiscussionSettingsPage.ShowAvatars"].Value" />
+      </NpSettingsRow>
+      <NpSettingsRow Label="@T["Discussion.AvatarRating"].Value" class="pg-discussion__avatar-options">
+        <fieldset class="np-fieldset">
+          <legend class="np-sr">@T["Discussion.AvatarRating"].Value</legend>
+          <div class="np-choice-list pg-discussion__ratings">
+            @foreach (var option in AvatarRatings)
+            {
+              <label class="np-check">
+                <input type="radio" name="avatarRating" value="@option.Value" checked="@(d.AvatarRating == option.Value)" />
+                <span class="np-check__text">@option.Label</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        @Issue("avatarRating")
+      </NpSettingsRow>
+      <NpSettingsRow Label="@T["Discussion.AvatarDefault"].Value" class="pg-discussion__avatar-options">
+        <fieldset class="np-fieldset" aria-describedby="np-avatar-default-help">
+          <legend class="np-sr">@T["Discussion.AvatarDefault"].Value</legend>
+          <p id="np-avatar-default-help" class="pg-discussion__help">@T["Discussion.AvatarDefaultHelp"].Value</p>
+          <div class="np-choice-list pg-discussion__defaults">
+            @foreach (var option in AvatarDefaults)
+            {
+              <label class="np-check pg-discussion__avatar-choice">
+                <input type="radio" name="avatarDefault" value="@option.Value" checked="@(d.AvatarDefault == option.Value)" />
+                <img src="@(GravatarUrl.Create(AvatarPreviewHash, "NetPress Preview", 32, d with { AvatarDefault = option.Value }, true))" width="32" height="32" alt="" referrerpolicy="no-referrer" />
+                <span class="np-check__text">@option.Label</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        @Issue("avatarDefault")
+      </NpSettingsRow>
+    </NpSettings>
+  </section>
+
+  <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
 </form>
 
 @code {
     private static readonly IReadOnlyDictionary<string, string> NoErrors = new Dictionary<string, string>(StringComparer.Ordinal);
 
-    private IReadOnlyList<NpOption> Orders => [new("newest", T["较新"]), new("oldest", T["较旧"])];
+    private static readonly string AvatarPreviewHash = GravatarUrl.EmailHash("avatar-preview@example.invalid");
+
+    private IReadOnlyList<NpOption> Orders => [new("oldest", T["DiscussionSettingsPage.Older"].Value), new("newest", T["DiscussionSettingsPage.Newer"].Value)];
+
+    private static readonly IReadOnlyList<NpOption> ThreadDepths = [.. Enumerable.Range(2, 9).Select(depth => new NpOption(SiteOptionsService.Str(depth), SiteOptionsService.Str(depth)))];
+
+    private IReadOnlyList<NpOption> DefaultPages => [new("newest", T["Discussion.LastPage"].Value), new("oldest", T["Discussion.FirstPage"].Value)];
+
+    private IReadOnlyList<NpOption> AvatarRatings =>
+    [
+        new("G", T["Discussion.RatingG"].Value),
+        new("PG", T["Discussion.RatingPG"].Value),
+        new("R", T["Discussion.RatingR"].Value),
+        new("X", T["Discussion.RatingX"].Value),
+    ];
+
+    private IReadOnlyList<NpOption> AvatarDefaults =>
+    [
+        new("mystery", T["Discussion.AvatarMystery"].Value),
+        new("blank", T["Discussion.AvatarBlank"].Value),
+        new("gravatar_default", T["Discussion.AvatarGravatar"].Value),
+        new("identicon", T["Discussion.AvatarIdenticon"].Value),
+        new("wavatar", T["Discussion.AvatarWavatar"].Value),
+        new("monsterid", T["Discussion.AvatarMonster"].Value),
+        new("retro", T["Discussion.AvatarRetro"].Value),
+        new("robohash", T["Discussion.AvatarRoboHash"].Value),
+        new("initials", T["Discussion.AvatarInitials"].Value),
+        new("color", T["Discussion.AvatarColor"].Value),
+    ];
 
     private DiscussionSettings? _input;
     private IReadOnlyDictionary<string, string> _errors = NoErrors;
@@ -155,7 +223,7 @@
 
     private string? Error(string field) => _errors.TryGetValue(field, out var message) ? message : null;
 
-    /// <summary>句子里嵌着数字的那几行：错误单独写一条在行下面。</summary>
+    /// <summary>将字段错误显示在控件下方。</summary>
     private RenderFragment? Issue(string field) => Error(field) is not { } message ? null : __builder =>
     {
         <span class="np-field-error"><span class="np-ico"><NpIcon Name="error" Size="16" /></span>@message</span>

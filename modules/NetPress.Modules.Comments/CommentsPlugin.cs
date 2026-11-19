@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using NetPress.Admin;
 using NetPress.Comments;
 using NetPress.Localization;
@@ -55,16 +56,16 @@ public sealed class CommentsPlugin : Plugin
             }
 
             var moderation = context.Services.GetRequiredService<CommentModeration>();
-            var depth = Math.Max((await moderation.SettingsAsync(context.CancellationToken)).ThreadDepth, 1);
+            var depth = CommentRules.ThreadDepth(await moderation.SettingsAsync(context.CancellationToken));
             if (await moderation.DepthOfAsync(saving.Draft.ParentId, context.CancellationToken) > depth)
             {
-                var translator = context.Services.GetRequiredService<ITranslator>();
-                saving.Veto(translator["回复太深"]);
+                var translator = context.Services.GetRequiredService<IStringLocalizer>();
+                saving.Veto(translator["CommentsPlugin.ReplyNestedTooDeep"].Value);
             }
         }, id: "thread-depth");
 
         // 侧栏「内容」组的「评论」：只给能审核的人；角标是待审数（Admin.Menu 钩子在组装后挂上）
-        shell.Admin.Menu.Add(AdminMenuIds.Comments, I18n.Mark("评论"), AdminPath, icon: "comments", group: AdminMenuGroups.Content, order: 600, capability: Capabilities.CommentsModerate);
+        shell.Admin.Menu.Add(AdminMenuIds.Comments, I18n.Mark("Rows.Comment"), AdminPath, icon: "comments", group: AdminMenuGroups.Content, order: 600, capability: Capabilities.CommentsModerate);
         shell.Hooks.FilterAsync(AdminHooks.Menu, static async (menu, args, context) =>
         {
             if (!args.Capabilities.Contains(Capabilities.CommentsModerate) || AdminMenuEntry.Find(menu, AdminMenuIds.Comments) is not { } entry)

@@ -3,9 +3,9 @@
 // 挂载：表单里的提交按钮 [data-np-save-state]（值为 "dirty" 表示页面带着没存上的值回来，一开始就可点）；
 // 「已保存」的说法可用 data-np-saved-text 换。
 
-import { closestFrom } from "./util";
+import { __ } from "@netpress/i18n";
 
-const SAVED = "已保存";
+import { closestFrom } from "./util";
 
 let installed = false;
 
@@ -33,7 +33,7 @@ export function init(): void {
 
 function setClean(button: HTMLButtonElement): void {
   button.disabled = true;
-  button.textContent = button.dataset["npSavedText"] ?? SAVED;
+  button.textContent = button.dataset["npSavedText"] ?? __("SavedState.Saved");
 }
 
 function setDirty(button: HTMLButtonElement): void {

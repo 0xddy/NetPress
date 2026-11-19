@@ -1,0 +1,411 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "57366c4a799987faee5963af6c59faef",
+      "type": "core/group",
+      "attrs": {
+        "style": "default",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "paddingTop": "60",
+        "paddingBottom": "60",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "5b823d1f10cb17e8ae623030d481b090",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|80"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "top": "var:preset|spacing|50",
+              "left": "var:preset|spacing|80"
+            }
+          },
+          "children": [
+            {
+              "id": "d0aac34ea0e029f921d1ccd39059ace3",
+              "type": "core/column",
+              "attrs": {
+                "width": "60%"
+              },
+              "children": [
+                {
+                  "id": "97cda8fba83123dc24d14acb3f517549",
+                  "type": "core/group",
+                  "attrs": {
+                    "paddingBottom": "30",
+                    "layout": {
+                      "type": "flex",
+                      "orientation": "vertical",
+                      "flexWrap": "wrap"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "b2b56316fe22969e2a294270f2ea0fb8",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "International editions",
+                        "level": 2
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "707de0ab3116296b7d50a09e370ac33c",
+                      "type": "core/paragraph",
+                      "attrs": {
+                        "text": "The Stories Book will be available from these international retailers.",
+                        "fontSize": "medium"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "e1d6f76d3950d94a3a501fc4c1a11818",
+              "type": "core/column",
+              "attrs": {
+                "width": "40%"
+              },
+              "children": [
+                {
+                  "id": "bb444cfca74d73c7f6e0e0325e34dce7",
+                  "type": "core/columns",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "892da230ebcda3db823621f75ca7c429",
+                      "type": "core/column",
+                      "attrs": {
+                        "blockGap": "50",
+                        "width": ""
+                      },
+                      "children": [
+                        {
+                          "id": "85c6cebc5ef150f30526f48c7a591501",
+                          "type": "core/group",
+                          "attrs": {
+                            "customBlockGap": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "41d67d7191ac56ef77dc692122962ce8",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Australia",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "71816c4e22b3a913639e7efcdee2057d",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "a821ce498a10521b43574f1151c276b3",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "f212c40e673fc6081e3e436766876d73",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Brazil",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "ae91f335054151bca4d4de0ac3431a85",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "4005739078e093592d46f8a563007d80",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "86706984372bc6aac0ca0fd3fb694d6a",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Canada",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "e6fa6dadca97db0fd6d5189751897e0e",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "43ebeea1073a94de21f80cd9e10bcea4",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "a967996e4064a938fac448d7fe05e8c7",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Japan",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "dde8bcac020bdc5aaf51ae0627dea6a4",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "9dab6f1828e5adf77c2bc9200ee7e268",
+                      "type": "core/column",
+                      "attrs": {
+                        "blockGap": "50",
+                        "width": ""
+                      },
+                      "children": [
+                        {
+                          "id": "59aacbed2a7df6a77a3e06873fac675d",
+                          "type": "core/group",
+                          "attrs": {
+                            "customBlockGap": "0",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "939b0ad1bb049931a21198aa08b8ec1d",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "New Zealand",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "6432c78080dc6a6c2a259afc257236bc",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "b7ba5457735bf1885b0bdf74f3303ce9",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "174bc4623614a5bb434fbaeae2474b22",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "Switzerland",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "761890fdcd904dd8a9b7ccc0f84dda61",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "f6893a9975bb74fece51d263d97b4437",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "2898c658f0e3c1dfc20eab7c6c5fa5e6",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "United States",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "8c6bcd01ae22af8189558dc7c2988e57",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "8455a6f8e6a996e7adf7c66920bc989c",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "constrained",
+                              "justifyContent": "left"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "d7ed5cd97eac476a58c9de06d0a50549",
+                              "type": "core/heading",
+                              "attrs": {
+                                "text": "United Kingdom",
+                                "level": 3,
+                                "fontSize": "large",
+                                "fontStyle": "normal",
+                                "fontWeight": "500"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "76f41430f60b5fe6a0251da8fcf9906f",
+                              "type": "core/paragraph",
+                              "attrs": {
+                                "text": "<a href=\"#\">Book Store</a>",
+                                "fontSize": "medium"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/cta-book-locations",
+  "title": "Call to action with locations",
+  "description": "A call to action section with links to get the book in the most popular locations.",
+  "categories": [
+    "call-to-action"
+  ],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/cta-book-locations.php",
+    "categories": [
+      "call-to-action"
+    ],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": true
+  }
+}

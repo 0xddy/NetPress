@@ -1,0 +1,124 @@
+.npe-image-duotone > .npe-c-popover__content {
+  box-sizing: border-box;
+  padding: 16px;
+  font-size: var(--npa-wp-fs-md);
+  line-height: 1.5;
+}
+
+.npe-image-duotone h3 {
+  margin: 4px 0 12px;
+  color: var(--npa-wp-text-muted);
+  font-size: var(--npa-wp-fs-xs);
+}
+
+.npe-image-duotone p {
+  margin: 0 0 12px;
+}
+
+.npe-image-duotone__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.npe-image-duotone__presets button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-full);
+  cursor: pointer;
+}
+
+.npe-image-duotone__unset {
+  background: white var(--npa-wp-sb-swatch-slash);
+}
+
+.npe-image-duotone__presets [aria-selected="true"] {
+  outline: 2px solid var(--npa-wp-text-muted);
+  outline-offset: 2px;
+}
+
+.npe-image-duotone__gradient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  margin-bottom: 8px;
+}
+
+.npe-image-duotone__gradient.is-unset {
+  opacity: 0.4;
+}
+
+.npe-image-duotone__gradient button {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: var(--npa-wp-r-full);
+  background: transparent;
+  box-shadow: var(--npa-wp-sb-ring-swatch);
+  cursor: pointer;
+}
+
+.npe-image-duotone__endpoint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.npe-image-duotone__endpoint[aria-expanded="true"] {
+  color: var(--npa-wp-accent);
+}
+
+.npe-image-duotone__endpoint span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--npa-wp-separator);
+  border-radius: var(--npa-wp-r-full);
+}
+
+.npe-image-duotone__endpoint span.is-unset {
+  width: 14px;
+  height: 14px;
+  border: 2px dotted currentcolor;
+}
+
+.npe-image-duotone .npe-color-palette__heading {
+  display: none;
+}
+
+.npe-image-duotone .npe-color-palette--inline {
+  margin: 8px 0;
+}
+
+.npe-image-duotone__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.npe-image-duotone__indicator {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--npa-wp-r-full);
+  transform: rotate(-45deg);
+}
+
+.npe-image-duotone button:focus-visible {
+  outline: 2px solid var(--npa-wp-accent);
+  outline-offset: 2px;
+}

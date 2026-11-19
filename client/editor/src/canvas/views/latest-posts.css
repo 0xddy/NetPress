@@ -1,0 +1,75 @@
+/** 预览使用本站渲染器的类名；特色图片对齐不影响区块本身的对齐。 */
+.npe-latest-posts {
+  min-height: 32px;
+  --npa-latest-posts-meta-font-size: 0.8125em;
+}
+.npe-latest-posts .np-block-latest-posts {
+  box-sizing: border-box;
+}
+.npe-latest-posts .np-block-latest-posts.alignleft {
+  margin-right: 2em;
+}
+.npe-latest-posts .np-block-latest-posts.alignright {
+  margin-left: 2em;
+}
+.npe-latest-posts .np-block-latest-posts__list {
+  padding-left: 0;
+  list-style: none;
+}
+.npe-latest-posts .np-block-latest-posts__list li {
+  clear: both;
+  overflow-wrap: break-word;
+}
+.npe-latest-posts .np-block-latest-posts.is-grid {
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .npe-latest-posts .np-block-latest-posts.is-layout-grid:not(.has-native-responsive-grid) {
+    grid-template-columns: 1fr;
+  }
+}
+.npe-latest-posts .np-block-latest-posts__post-date,
+.npe-latest-posts .np-block-latest-posts__post-author {
+  display: block;
+  font-size: var(--npa-latest-posts-meta-font-size);
+}
+.npe-latest-posts .np-block-latest-posts__post-excerpt,
+.npe-latest-posts .np-block-latest-posts__post-full-content {
+  margin-top: 0.5em;
+  margin-bottom: 1em;
+}
+.npe-latest-posts .np-block-latest-posts__featured-image a {
+  display: inline-block;
+}
+.npe-latest-posts .np-block-latest-posts__featured-image img {
+  height: auto;
+  width: auto;
+  max-width: 100%;
+}
+.npe-latest-posts .np-block-latest-posts__featured-image.alignleft {
+  margin-right: 1em;
+  float: left;
+}
+.npe-latest-posts .np-block-latest-posts__featured-image.alignright {
+  margin-left: 1em;
+  float: right;
+}
+.npe-latest-posts .np-block-latest-posts__featured-image.aligncenter {
+  margin-bottom: 1em;
+  text-align: center;
+}
+.npe-latest-posts__empty {
+  padding: 16px;
+}
+
+.npe-latest-posts .screen-reader-text {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

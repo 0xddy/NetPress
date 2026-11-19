@@ -1,0 +1,196 @@
+{
+  "objective": "全仓逐文件逐行审计，审查正确性、安全、架构、性能与可替代方案；不能以抽查代替完成。",
+  "status": "discovery-in-progress",
+  "baseCommit": "1d65c853",
+  "inventory": {
+    "files": 3064,
+    "textLines": 727975,
+    "projects": 59,
+    "projectReferenceEdges": 231,
+    "path": "artifacts/full-source-audit/inventory.json",
+    "note": "包含测试、文档、生成代码、第三方资源及二进制；清点不等于审读。文件哈希改变时原覆盖失效。"
+  },
+  "coverage": {
+    "filesWithFullSourceReadRecords": 28,
+    "fullRepositoryAuditComplete": false,
+    "note": "全文读取记录仍需调用链和复现核实，不能当作已验收无问题。记录分root/jobs/cache/frontend四份JSON。"
+  },
+  "findings": [
+    {
+      "id": "A-001",
+      "priority": "P2",
+      "state": "fixed-verified",
+      "path": "src/NetPress.Jobs/JobRunner.cs:77",
+      "issue": "周期任务查重与插入非原子；JobQueue.InsertAsync同样先查后插入。NetPressDbContext:479和两库ModelSnapshot均仅普通UniqueKey索引，多实例可插入同一期任务两行，领取租约无法合并不同任务行。",
+      "direction": "把周期实例身份及活动任务去重约束交给数据库；明确周期历史去重与普通任务完成后可重新入队的不同语义，不能简单全表UniqueKey唯一。",
+      "validation": "双独立DbContext在查重后设屏障并发提交，检查最终只有一个周期实例和一个有效去重任务。",
+      "triage": {
+        "decision": "fix-in-normal-batch",
+        "reason": "真实任务正确性缺陷。隔离SQLite、实际JobRunner及两个独立作用域，用保存屏障控制查后插入：两次均返回1，生成2行同一UniqueKey。默认单宿主只有一个串行worker，Shell切换本身不额外启动第二个；但CLI job run可与宿主并行，多节点也可触发。",
+        "minimalAction": "局部修正任务身份与原子去重；兼顾普通任务完成后键复用。无需分布式调度框架。"
+      }
+    },
+    {
+      "id": "A-002",
+      "priority": "P2",
+      "state": "fixed-verified",
+      "path": "src/NetPress.Jobs/CoreJobs.cs:33",
+      "issue": "定时发布每轮固定取首100条。前100条持续被钩子否决时状态不变且数量仍100，反复查询同批直至取消，后续可发布内容饥饿。",
+      "direction": "一次执行使用稳定游标或已处理ID推进；保留下一轮重试否决内容的语义。",
+      "validation": "101条到期内容，前100条否决，最后一条应发布且任务有界结束。",
+      "triage": {
+        "decision": "fix-in-normal-batch",
+        "reason": "实际PublishScheduledJob配可重复否决的受控存储：99条查询1次即退出；101条时前100条尝试300次后由探针看门狗终止，未走到101。实际runner默认5分钟租约取消会限制持续时间，故不是无限占用；默认普通文章未见此否决，插件策略或策略变化才构成条件。",
+        "minimalAction": "每轮稳定推进，跳过本次已处理项；单纯无进展break虽止住忙循环，却仍可能使后面的可发布内容饥饿。不建通用工作流引擎。"
+      }
+    },
+    {
+      "id": "A-003",
+      "priority": "P2",
+      "state": "fixed-verified",
+      "path": "src/NetPress.Kernel/Shells/ShellHost.cs:296",
+      "issue": "DropPreviews的ToArray与Clear之间可GetOrAdd新预览，新增项被清除却未进入回收快照；移除Lazy后IsValueCreated为false亦可能随后被调用方开始构建。",
+      "direction": "将预览缓存注册、世代切换和回收所有权放在同一协调边界；为进行中的构建明确最终释放责任。",
+      "validation": "控制构建屏障并发重载/停止/获取预览，验证每个构建实例恰好释放且旧代不能遗留。",
+      "triage": {
+        "decision": "small-local-fix",
+        "reason": "实际ShellHost+ShellBuilder，屏障停在Lazy工厂返回前；DropPreviews移除1项后缓存为0，放行构建再Shutdown，遗留Shell仍未下线。仅在预览构建与清理重叠时触发，不是每次访问都泄漏。",
+        "minimalAction": "协调预览登记/移除/回收的所有权；修局部竞态，不扩大到整个运行时重写。"
+      }
+    },
+    {
+      "id": "A-004",
+      "priority": "P3",
+      "state": "reproduced",
+      "path": "src/NetPress.Kernel/Shells/ShellBuilder.cs:312",
+      "issue": "容器构建后解析IPluginMigrator集合位于provider.DisposeAsync异常保护范围之外；解析构造函数抛错时外层只释放插件程序集引用，不释放容器已构造服务。",
+      "direction": "容器创建后的所有准备步骤统一使用所有权转移和失败清理，避免分段try遗漏。",
+      "validation": "首个迁移服务成功构造持有可释放资源，第二个构造抛错，断言前者释放且候选Shell未发布。",
+      "triage": {
+        "decision": "small-local-fix-low-urgency",
+        "reason": "实际Shell构建中，第一个迁移服务为容器工厂创建的IDisposable，第二个工厂抛异常，记录created=1/disposed=0。属于插件迁移服务构造失败的少见路径；不是正常运行性能瓶颈。",
+        "minimalAction": "把服务解析纳入已有容器失败清理与构建异常边界，适合顺手修；不需要生命周期框架。"
+      }
+    },
+    {
+      "id": "A-005",
+      "priority": "P3",
+      "state": "measured-local",
+      "path": "tests/NetPress.Content.Tests/BenchmarkTests.cs:144",
+      "issue": "SQLite十万条、20样本串行正式基准，capacity>=500两轮p95为105.1ms和102.7ms，均超过仓库100ms门槛。首轮SQL重放COUNT p95为43.56ms、取页57.35ms。",
+      "direction": "先比较筛选与排序执行计划、计数策略和索引；评估可选不计总数/游标接口，不先改变全局SDK契约。",
+      "validation": "同硬件数据量冷热条件下比较SQL、p50/p95、分配与结果一致性；补PostgreSQL及并发场景后才做跨库结论。",
+      "triage": {
+        "decision": "profile-before-optimization",
+        "reason": "本机两次十万条串行基准p95=105.1/102.7ms，比100ms门槛超出5.1%/2.7%；用户宿主运行中、每轮20样本。性能门禁失败真实，但不能据此断言生产容量不足或整个查询架构有问题。",
+        "minimalAction": "保留门禁和SQL证据，先比较查询计划/索引及计数成本；有稳定可观收益才改。暂不改SDK分页契约，不取消现有总数语义。"
+      }
+    },
+    {
+      "id": "A-006",
+      "priority": "observe",
+      "state": "capacity-risk-unmeasured",
+      "path": "src/NetPress.Content/Caching/MemoryObjectCache.cs:54",
+      "issue": "对象缓存无容量预算，清扫只删除过期项，同键并发未命中各自建值；公共搜索经FrontController到默认查询缓存，搜索文本进入键。",
+      "direction": "评估按容量淘汰与同键建值合并，确保作用域、取消、身份隔离及失效代数语义保留。",
+      "validation": "大量不同查询键和同键并发下记录峰值内存、factory次数、数据库请求量和p95；当前没有内存压力实测。",
+      "triage": {
+        "decision": "defer-complexity",
+        "reason": "查询TTL2分钟、术语10分钟，达到2048条后最多每分钟清扫过期项。无硬上限是真，但不能表述为所有条目永久无限累积。尚无生产OOM、持续增长或同键洪峰数据库过载证据。",
+        "minimalAction": "先测真实键基数、峰值内存和重复建值次数；需要时加简单可配置容量限制。暂不引入Redis/L2或全局建值合并，后者还涉及请求作用域与取消语义。"
+      }
+    },
+    {
+      "id": "A-007",
+      "priority": "conditional",
+      "state": "contract-review",
+      "path": "src/NetPress.Content/ContentStore.cs:371",
+      "issue": "内容提交后才触发Published钩子，Webhook再单独入队；进程在二者之间终止会出现内容成功但无投递任务。现有任务重试只能覆盖已成功入队的事件。",
+      "direction": "若业务要求可靠事件投递，应将持久化事件和内容写入同事务，由后台派送，并设计消费者幂等；先明确哪些钩子仍为同步扩展点。",
+      "validation": "提交后入队前故障注入及重启恢复；避免宣称当前钩子具备端到端至少一次投递。",
+      "triage": {
+        "decision": "do-not-build-now",
+        "reason": "提交成功到Webhook入队之间的崩溃窗口真实，但Webhook订阅默认关闭且必须部署配置目标；当前用途为发布/删除/评论通知，已入队任务具备持久重试及稳定DeliveryId。未见业务要求每条事件绝不能丢。",
+        "minimalAction": "明确当前可靠性边界即可。只有确有必须送达的业务集成需求时再评估事务内事件记录与幂等派送，不把全部同步插件钩子改异步，不现在建设Outbox。"
+      }
+    }
+  ],
+  "architectureAssessment": {
+    "state": "provisional",
+    "retain": "当前SDK契约、模块化单体和Shell生命周期有明确插件扩展用途；已有程序集及类型依赖门禁。",
+    "candidateImprovements": [
+      "运行时资源由统一生命周期所有者管理",
+      "后台任务身份由数据库约束保证",
+      "可靠业务事件与同步扩展钩子分开",
+      "查询管线的计数/投影/分页职责分离",
+      "缓存明确容量和并发建值策略",
+      "前端异步操作绑定编辑会话生命周期"
+    ],
+    "decisionRule": "逐项给收益、复杂度、兼容成本、迁移路径和验证指标；文件长或采用某模式本身不构成重写理由。",
+    "candidateImprovementsNote": "以上是待论证方向，不是建设清单；当前实际行动以各项triage.minimalAction为准。"
+  },
+  "next": [
+    "先完成全部文件审读与调用链核销，不提前进入产品修改",
+    "扩展数据层、权限/API、媒体/导入、主题/区块、前端各模块、样例、工具和测试覆盖",
+    "验证生成代码来源、第三方资源与构建交付链",
+    "集中形成完整架构方案比较和修复批次"
+  ],
+  "evidence": [
+    "artifacts/full-source-audit/project-graph.json",
+    "artifacts/full-source-audit/query-benchmark.log",
+    "artifacts/full-source-audit/query-benchmark-repeat.log",
+    "artifacts/full-source-audit/triage-probe/Program.cs",
+    "artifacts/full-source-audit/triage-probe.log"
+  ],
+  "limitations": [
+    "全仓审计远未完成，当前不能作全仓无问题结论。",
+    "A-001～A-003已修复验收；其余项和全仓审计仍按原状态保留。",
+    "本机用户宿主仍在运行，基准仅代表该环境的两次观测。"
+  ],
+  "triageSummary": {
+    "scope": "仅核销已有A001-A007的价值与优先级，保留全仓审计进行中状态。",
+    "fix": [
+      "A-001",
+      "A-002",
+      "A-003"
+    ],
+    "lowUrgencySmallFix": [
+      "A-004"
+    ],
+    "measureBeforeOptimizing": [
+      "A-005",
+      "A-006"
+    ],
+    "doNotBuildWithoutRequirement": [
+      "A-007"
+    ],
+    "architecture": "保留模块化单体与现有SDK；没有证据支持整体重写、微服务拆分、全局事件总线或完整缓存平台。",
+    "productChanges": false,
+    "probe": "artifacts/full-source-audit/triage-probe/Program.cs",
+    "probeResult": "artifacts/full-source-audit/triage-probe.log"
+  },
+  "repairBatch": {
+    "scope": [
+      "A-001",
+      "A-002",
+      "A-003"
+    ],
+    "authorization": "用户明确要求前3项先修复，优先完成此冻结批次；其余审计和建议不混入本批。",
+    "phase": "verified",
+    "implementation": {
+      "A-001": "保留公开UniqueKey；数据库唯一ActiveKey约束活动任务，Succeeded/Dead时原子清除；唯一ScheduleKey保留周期实例身份。并发入队返回胜者；重试同键活动任务复用现有实例。双库迁移回填代表行，不删除历史重复任务。 提供者按SQLite扩展错误码/PostgreSQL SQLSTATE识别唯一冲突；恢复按公开键查胜者，即使其已完成，也不误抛冲突。",
+      "A-002": "复用已有PublishedAfterCursor按发布时间和ID推进，取保存前的末条位置；被否决内容下次执行再试。",
+      "A-003": "同一锁协调当前Shell切换、预览登记和摘除；先登记完成信号，再锁外构建；清理方接管完成后的回收。"
+    },
+    "validation": {
+      "build": "Release及Debug全解决方案0警告0错误；Debug使用ArtifactsPivots=debug-review。",
+      "targeted": "新增8项场景通过：SQLite与PostgreSQL各1（Docker实际执行）、定时发布1、预览生命周期5。包含先失败后修复的胜者提前完成时序和非唯一约束错误不吞。",
+      "fullTests": "Debug/Release各823项：766通过、0失败、57门控跳过；含CLI安装/任务入队执行重试与双库迁移。",
+      "host": "NETPRESS_E2E=1 ThemeFlowTests 1项通过，真实临时宿主与Chromium验证主题切换、重载和前台。",
+      "format": "本批16个手写C#文件format检查仅ShellHost行尾失败；统一LF后该文件复查退出0，其余未重复。git diff --check通过。",
+      "evidence": "artifacts/full-source-audit/fix-*.log 与 test-results-debug/release/*.trx"
+    },
+    "sdk": "公开接口签名不变；补充RetryAsync返回同键活动任务的文档。",
+    "remaining": []
+  }
+}

@@ -29,6 +29,11 @@ describe("检查器的显示名", () => {
       supports: { align: ["wide", "full"] },
     };
     expect(alignOptions(group)!.map((o) => o.label)).toEqual(["无", "宽", "通栏"]);
-    expect(alignOptions(CORE_BLOCKS.find((d) => d.name === "core/separator")!)).toBeNull();
+    expect(
+      alignOptions(CORE_BLOCKS.find((d) => d.name === "core/separator")!)?.map(
+        (option) => option.value,
+      ),
+    ).toEqual(["none", "left", "center", "right", "wide", "full"]);
+    expect(alignOptions(CORE_BLOCKS.find((d) => d.name === "core/freeform")!)).toBeNull();
   });
 });

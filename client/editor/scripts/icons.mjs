@@ -14,6 +14,8 @@ const paths = set.stroke;
 const filled = set.filled;
 const dashiconsFile = path.join(here, "..", "..", "npui", "icons", "dashicons", "dashicons.json");
 const dashicons = fs.existsSync(dashiconsFile) ? JSON.parse(fs.readFileSync(dashiconsFile, "utf8")) : {};
+const wpIconsFile = path.join(here, "..", "..", "npui", "icons", "wp-icons", "wp-icons.json");
+const wpIcons = fs.existsSync(wpIconsFile) ? JSON.parse(fs.readFileSync(wpIconsFile, "utf8")) : {};
 const names = Object.keys(paths).sort();
 
 const lines = [
@@ -37,7 +39,18 @@ const lines = [
     ...Object.keys(dashicons).sort().map((n) => `  "${n}": ${JSON.stringify(dashicons[n])},`),
     "};",
     "",
+    "/** @wordpress/icons 的一个元素（path / circle / rect 与它的属性）。 */",
+    "export interface WpIconPart {",
+    "  readonly tag: string;",
+    "  readonly attrs: Readonly<Record<string, string>>;",
+    "}",
+    "",
+    "/** @wordpress/icons（GPL-2.0-or-later，见 client/npui/icons/wp-icons/README.md）：区块编辑器用，24 网格、currentColor 填充。 */",
+    "export const WP_ICONS: Readonly<Record<string, { readonly viewBox: string; readonly children: readonly WpIconPart[] }>> = {",
+    ...Object.keys(wpIcons).sort().map((n) => `  "${n}": ${JSON.stringify(wpIcons[n])},`),
+    "};",
+    "",
 ];
 fs.mkdirSync(path.dirname(target), { recursive: true });
 fs.writeFileSync(target, lines.join("\n"), "utf8");
-console.log(`icons.g.ts：${names.length} 个图标`);
+console.log(`icons.g.ts：${names.length} 个图标，WordPress 图标 ${Object.keys(wpIcons).length} 个`);

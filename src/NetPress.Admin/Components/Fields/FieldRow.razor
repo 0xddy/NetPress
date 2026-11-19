@@ -3,7 +3,7 @@
    别处（内容编辑页、术语页）原样输出编辑器（上标签）。ChildContent 的参数是「编辑器要不要自己画标签」。 *@
 @if (Table)
 {
-  <NpSettingsRow For="@For" Label="@Label" Required="@Required">@ChildContent(false)</NpSettingsRow>
+  <NpSettingsRow For="@For" Label="@Label" Required="@Required" class="@Class">@ChildContent(false)</NpSettingsRow>
 }
 else
 {
@@ -29,6 +29,10 @@ else
     /// <summary>必填（标签后加星号）。</summary>
     [Parameter]
     public bool Required { get; set; }
+
+    /// <summary>设置表格中的行样式。</summary>
+    [Parameter]
+    public string? Class { get; set; }
 
     /// <summary>编辑器；参数为 <see langword="true"/> 时编辑器自己画标签（上标签版式）。</summary>
     [Parameter, EditorRequired]

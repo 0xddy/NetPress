@@ -25,18 +25,18 @@
 <h2>表结构总览</h2>
 <div class="tbl-wrap"><table>
   <tr><th>表</th><th>作用</th><th>关键列</th></tr>
-  <tr><td><code>contents</code></td><td>所有内容（文章、页面、媒体、插件类型）</td><td><code>id, uid, type, status, slug, title, excerpt, author_id, parent_id, sort_order, template, locale, body(jsonb), fields(jsonb), published_at, created_at, updated_at, version</code></td></tr>
+  <tr><td><code>contents</code></td><td>所有内容（文章、页面、媒体、插件类型）</td><td><code>id, uid, type, status, slug, title, excerpt, author_id, parent_id, sort_order, template, locale, body(JSON), fields(JSON), published_at, created_at, updated_at, version</code></td></tr>
   <tr><td><code>content_field_index</code></td><td>可查询字段的索引行</td><td><code>content_id, type, field, value_text, value_number, value_time, value_ref</code></td></tr>
   <tr><td><code>content_revisions</code></td><td>修订与自动保存</td><td><code>id, content_id, kind(manual/publish/autosave), author_id, created_at, title, body, fields</code></td></tr>
   <tr><td><code>content_slug_history</code></td><td>旧 slug，用于自动跳转</td><td><code>content_id, slug, changed_at</code></td></tr>
-  <tr><td><code>content_type_definitions</code></td><td>后台定义的内容类型与字段</td><td><code>type, definition(jsonb), version, updated_at</code></td></tr>
+  <tr><td><code>content_type_definitions</code></td><td>后台定义的内容类型与字段</td><td><code>type, definition(JSON), version, updated_at</code></td></tr>
   <tr><td><code>terms</code> / <code>content_terms</code></td><td>术语与关联</td><td><code>id, taxonomy, name, slug, parent_id, fields, count</code> / <code>content_id, term_id, sort_order</code></td></tr>
-  <tr><td><code>media_files</code></td><td>媒体内容的文件信息（与 <code>contents</code> 一对一）</td><td><code>content_id, storage, path, mime, size, width, height, sha256, focal_point, variants(jsonb)</code></td></tr>
+  <tr><td><code>media_files</code></td><td>媒体内容的文件信息（与 <code>contents</code> 一对一）</td><td><code>content_id, storage, path, mime, size, width, height, sha256, focal_point, variants(JSON)</code></td></tr>
   <tr><td><code>comments</code></td><td>评论</td><td><code>id, content_id, parent_id, user_id, author_name, author_email, author_url, body, status, status_before, author_ip, ip_hash, author_user_agent, created_at, fields</code></td></tr>
   <tr><td><code>menus</code> / <code>menu_items</code></td><td>菜单（独立表，不复用内容）</td><td><code>menu_id, parent_id, sort_order, kind(content/term/url/custom), target_id, url, label, attr_title, open_in_new_tab, css_classes, xfn, description, fields</code></td></tr>
   <tr><td><code>users</code> 等</td><td>ASP.NET Core Identity 默认表 + <code>user_profiles</code> + <code>access_tokens</code></td><td>见 <a href="19-admin-api.html">19</a>「用户数据」</td></tr>
-  <tr><td><code>settings</code></td><td>设置（每组一行）</td><td><code>key, value(jsonb), owner</code></td></tr>
-  <tr><td><code>plugin_documents</code></td><td>插件文档存储</td><td><code>plugin_id, collection, key, data(jsonb), idx1, idx2</code></td></tr>
+  <tr><td><code>settings</code></td><td>设置（每组一行）</td><td><code>key, value(JSON), owner</code></td></tr>
+  <tr><td><code>plugin_documents</code></td><td>插件文档存储</td><td><code>plugin_id, collection, key, data(JSON), idx1, idx2</code></td></tr>
   <tr><td><code>jobs</code></td><td>任务队列</td><td>见 <a href="20-crosscutting.html">20</a></td></tr>
   <tr><td><code>shell_descriptors</code> / <code>plugin_packages</code></td><td>站点描述、插件包</td><td>启用的插件与版本、主题、描述版本号（单行）</td></tr>
   <tr><td><code>audit_log</code></td><td>谁在什么时候改了什么</td><td><code>at, user_id, action, subject, data</code></td></tr>
@@ -44,13 +44,17 @@
 <ul>
   <li><strong>单站点，没有站点维度</strong>：不预留 <code>site_id</code>，也没有全局查询过滤器。多站点、站群、多租户都不在范围内（<a href="../plan/31-decisions.html">31</a> D5），需要多个站就部署多个实例。</li>
   <li><strong>主键</strong>：内部用 <code>bigint</code> 自增（紧凑、URL 友好）；另有 <code>uid</code>（UUID v7，<code>Guid.CreateVersion7()</code>）用于导出导入、实例之间同步和对外引用。</li>
-  <li><strong>时间</strong>：只存 UTC（<code>timestamptz</code>），展示时按站点时区转换；不再有 WordPress 的本地 + GMT 两套列。</li>
+  <li><strong>时间</strong>统一存 UTC，展示时按站点时区转换。各提供者的列类型见本页的数据库差异表。</li>
   <li><strong>并发</strong>：<code>version</code> 列做乐观并发；两个人同时编辑时后保存者得到冲突提示，而不是静默覆盖。</li>
   <li>没有 WordPress 的 <code>guid</code>、<code>to_ping</code>、<code>pinged</code>、<code>post_content_filtered</code> 等无用列。</li>
   <li><strong>表名前缀</strong>：核心和内置模块（评论、菜单、SEO……）的表由核心迁移统一管理、不加前缀；第三方插件自建表自动加插件前缀（见 <a href="15-plugins.html">15</a>）。</li>
 </ul>
 
 <p>阶段 2 第 3 周已建 <code>contents</code> 表（列同上表，<code>translation_group</code> 等多语言列随对应模块加入），<code>IContentStore</code> 的保存路径（slug、<code>Normalize</code>、<code>Saving</code> 否决、并发检查、<code>Saved / StatusChanged / Published</code>）已实现；阶段 3 第 1 周加上 <code>content_field_index</code> 表、字段校验与归一化、区块树与富文本清洗、按字段过滤 / 排序、状态注册表，第 2 周加上 <code>terms / content_terms</code>、<code>content_revisions</code>、<code>content_slug_history</code> 与对应的存储，第 3 周加上 Identity 的用户与角色表、<code>user_profiles</code>，第 4 周加上 <code>comments</code>、<code>menus / menu_items</code>、<code>media_files</code> 与 <code>contents.featured_media_id</code>（见 <a href="../plan/32-progress.html">32</a>）；后台定义的类型、<code>plugin_documents</code>、<code>jobs</code>、<code>audit_log</code> 随后加入。</p>
+
+<h3>写入事务与通知</h3>
+<p>内容保存的内容行、索引、术语关联、修订及计数共同提交；彻底删除与术语计数更新也使用同一事务。缓存失效及 <code>Saved / StatusChanged / Published / Deleted</code> 等同步钩子在提交后执行，批量保存则等待整组提交。普通同步钩子保留原有的取消与异常策略。</p>
+<p>必须和内容一起落库的待投递任务，通过作用域服务 <code>IContentCommitParticipant</code> 的 <code>PrepareSaveAsync</code> / <code>PrepareDeleteAsync</code> 写入。参与者在内容写入后、提交前执行，异常回滚整个事务；使用同一作用域的 <code>IJobQueue</code> 即可让已有 <code>jobs</code> 表承担 outbox，不新增事件表或通用消息总线。内容 Webhook 使用此路径，网络投递仍由队列重试并沿用原事件 ID。参与者只做事务内数据库操作，不能在提交前发送网络请求。普通钩子和尽力而为的审计仍保留各自语义。</p>
 
 <h2>定义内容类型</h2>
 <h3>代码定义</h3>
@@ -132,7 +136,7 @@ CREATE INDEX ix_cfi_text   ON content_field_index (type, field, value_text);
 CREATE INDEX ix_cfi_ref    ON content_field_index (type, field, value_ref);</code></pre>
 <ul>
   <li>看起来像 EAV，但区别在于：<strong>只有声明了要查询的字段</strong>才进这张表；值有类型、有对应的复合索引；读取内容时不需要碰它。</li>
-  <li>跨数据库可移植（PostgreSQL、SQLite 一样的结构），不需要运行期 DDL。</li>
+  <li>PostgreSQL、SQLite 和 MySQL 使用相同的逻辑索引表结构，字段定义可在运行期变更。</li>
   <li>PostgreSQL 上另可对 <code>fields</code> 建 GIN 索引，支持任意 JSON 包含查询；也可以对热点字段建表达式部分索引，作为优化而不是必需。</li>
   <li>字段从“不可查询”改成“可查询”时，后台任务回填索引行。</li>
 </ul>
@@ -165,7 +169,15 @@ var page = await contents.QueryAsync(ContentQuery.For("post").InTerm("category",
     .OrderByFieldValue("starts_at")
     .Paged(1, size: 10);
 
-var page = await contents.QueryAsync(query, ct);   // 列表投影：不加载 body，按需懒加载（投影随查询缓存一起做）</code></pre>
+var page = await contents.QueryAsync(query, ct);   // 完整内容，包含正文、扩展字段与术语
+
+if (contents is IContentOutlineStore outlines)
+{
+    var directory = await outlines.QueryOutlineAsync(query, ct);
+    // Items 只有 Id、ParentId、Type、Slug、Title；不读取正文、扩展字段与术语。
+}</code></pre>
+<p><code>IContentOutlineStore</code> 是内容存储的可选能力，使用同一套过滤、表达式钩子、排序与分页。它返回独立的 <code>ContentOutlinePage</code>，不会把缺少正文的对象伪装成完整 <code>Content</code>，也不会在访问属性时自动读取正文。需要完整内容的调用者继续使用 <code>QueryAsync</code>。</p>
+<p>编辑器页面列表 API 与访客页面列表共用 <code>ReadPublishedPageLinksAsync</code>。只有存储支持目录投影、路由器同时实现 <code>ISlugPermalinkRouter</code> 并确认对应类型的链接只依赖类型和 slug 时，才走精简查询。内置页面链接符合这一条件；依赖日期、作者或分类的文章链接不符合。自定义路由器没有声明能力或返回 false 时仍收到完整内容，保留读取正文与插件字段的行为。</p>
 <p>字段过滤与排序只对指定了类型的查询有意义：在这些类型里找到声明了该字段且可索引的定义，按它的索引类型翻译成索引表的 <code>EXISTS</code> 子查询；找不到就抛 <code>ContentException</code>，不会悄悄返回空结果。多值字段（多选、多关联）的「等于」是「有一个值等于」，「不等于」是「没有值等于」；按字段排序取该字段索引值里最小的一个做键。</p>
 <p>插件改查询有两层，对应 WordPress 的 <code>pre_get_posts</code> 和 <code>posts_where</code>，但都是类型安全的：</p>
 <pre data-title="两层查询钩子"><code class="cs">// 改意图：主查询是搜索时排除活动类型（QueryBuildArgs 带路由、IsMain、IsSearch、当前用户）
@@ -177,6 +189,7 @@ hooks.Filter(ContentQueryHooks.Expression, (rows, e) =&gt;
     id: "members-only");</code></pre>
 <p>第二层传递的是 <code>IQueryable&lt;IContentRow&gt;</code>（<code>Id / Type / Status / Slug / Title / Excerpt / AuthorId / ParentId / Locale / SortOrder / PublishedAt / CreatedAt / UpdatedAt</code>），插件不能拼 SQL 字符串，因而不会破坏别的插件生成的语句，也不依赖具体数据库。钩子在意图过滤之后、计数与分页之前；<code>WhereField</code> 只是在表达式树里留一个占位，内容存储按查询的内容类型把它翻译成索引表的 EXISTS 子查询，字段不可查询照常抛 <code>ContentException</code>。</p>
 <h3>查询缓存</h3>
+<p>完整内容与目录投影使用不同缓存键，共享完整身份（含认证方式、角色、令牌范围与插件声明）的隔离规则、失效标签与 <code>NoCache</code> 行为。目录查询仍按查询中的字段与术语条件过滤，只省略结果不需要的列和术语加载。</p>
 <p>查询结果按“查询规格 + 当前用户”的哈希缓存在 <code>IObjectCache</code>（每个 Shell 一份，见 <a href="20-crosscutting.html">20</a>），标签为 <code>contents</code>、涉及的类型（没指定类型就是 <code>type:*</code>）、术语和作者（<code>type:event</code>、<code>term:12</code>），TTL 2 分钟。保存 / 删除内容时按类型失效，术语变动时解析缓存（与成员关系变了时的全部内容查询）失效。与 WordPress 6.1 的查询缓存同一思路，但失效更精确。<code>ContentQuery.NoCache</code> 绕过缓存：后台任务、依赖请求状态的表达式钩子（在 <code>Query.Building</code> 里设）用它。</p>
 
 <h2>状态与工作流</h2>
@@ -212,16 +225,21 @@ hooks.Filter(ContentQueryHooks.Expression, (rows, e) =&gt;
 <h2>数据访问规则</h2>
 <p>插件不直接操作核心的 <code>DbContext</code>，而是通过 SDK 服务：<code>IContentStore</code>、<code>ITermStore</code>、<code>ICommentStore</code>、<code>IMenuStore</code>、<code>IMediaLibrary</code>、<code>IUserDirectory</code>、<code>ISettingsStore</code>。这保证每次写入都经过校验、清洗、钩子、修订、缓存失效和审计。WordPress 里绕过 <code>wp_insert_post</code> 直接写库会导致钩子不触发、缓存不一致，NetPress 从 API 层面就不提供这条路（插件自建表除外）。</p>
 
-<h2>两种数据库的差异处理</h2>
+<h2>数据库的差异处理</h2>
 <div class="tbl-wrap"><table>
-  <tr><th>能力</th><th>PostgreSQL</th><th>SQLite</th></tr>
-  <tr><td>JSON 列</td><td><code>jsonb</code> + GIN</td><td>TEXT + JSON 函数</td></tr>
-  <tr><td>全文检索</td><td><code>tsvector</code> + GIN；中文在应用侧分词</td><td>FTS5 虚表；同样应用侧分词</td></tr>
-  <tr><td>任务租约</td><td><code>FOR UPDATE SKIP LOCKED</code></td><td>单写者，进程内锁</td></tr>
-  <tr><td>并发令牌</td><td><code>version</code> 列（统一做法）</td><td>同左</td></tr>
-  <tr><td>迁移</td><td><code>NetPress.Data.PostgreSql</code></td><td><code>NetPress.Data.Sqlite</code></td></tr>
+  <tr><th>能力</th><th>PostgreSQL</th><th>SQLite</th><th>MySQL 8.4+</th></tr>
+  <tr><td>JSON 列</td><td><code>jsonb</code></td><td><code>TEXT</code> + JSON 函数</td><td>原生 <code>JSON</code></td></tr>
+  <tr><td>区块正文搜索</td><td><code>jsonb_path_query</code> 展开区块属性后匹配</td><td><code>json_tree</code> 展开后匹配</td><td><code>JSON_TABLE</code> 展开后匹配</td></tr>
+  <tr><td>UTC 时间</td><td><code>timestamptz</code></td><td><code>TEXT</code></td><td><code>datetime(6)</code></td></tr>
+  <tr><td>任务租约</td><td colspan="3">条件更新抢占待执行任务，以租约 ID 确认执行结果归属</td></tr>
+  <tr><td>并发令牌</td><td colspan="3"><code>version</code> 列</td></tr>
+  <tr><td>迁移</td><td><code>NetPress.Data.PostgreSql</code></td><td><code>NetPress.Data.Sqlite</code></td><td><code>NetPress.Data.MySql</code></td></tr>
 </table></div>
-<p>差异都封装在提供者程序集里，对外是 <code>IDatabaseFeatures</code> 能力接口（比如“是否支持 JSON 包含查询”），上层按能力选择实现。集成测试的同一组用例在两种数据库上各跑一遍。</p>
+<p>各提供者维护独立的核心迁移。运行时通过 <code>IDatabaseFeatures</code> 和提供者适配选择查询及写入路径。集成测试在三个数据库上运行共用场景。</p>
+<p>MySQL 提供者使用官方 <code>MySql.EntityFrameworkCore</code> 10.0.12 和传递依赖 <code>MySql.Data</code>。InnoDB 表采用 <code>utf8mb4_0900_bin</code>。日期归档与月份过滤根据应用 TZDB 的时区区间进行 SQL 聚合，首次使用时区时将区间写入 <code>__netpress_time_zone_intervals</code>，部署无需导入 MySQL 的时区表。</p>
+<p>数据库兼容层分为连接与迁移、查询方言、并发及一致性能力。<code>IDatabaseProvider.Configure</code> 将 <code>DatabaseDialect</code> 绑定到上下文选项，SQLite、PostgreSQL、MySQL 各自实现正文搜索、日期投影、递归 SQL 和行锁；业务服务通过统一入口调用。搜索字面量统一使用 <code>!</code> 转义。钩子仍由内容服务调度，兼容层不发业务通知；三库共用场景验证提交可见性、钩子顺序、否决回滚、并发冲突和删除。</p>
+<p>MySQL 的 EF 连接在会话级设置 <code>READ COMMITTED</code>，使自动保存流程获得主内容行锁后能读取刚提交的修订。会话也将 <code>cte_max_recursion_depth</code> 设为 <code>1000000</code>，让已有的深层祖先查询可以完成。</p>
+<p>MySQL 在核心和插件表安装行级触发器，在写入事务内递增 <code>__netpress_cache_revision</code> 的单例版本。同一事务提交后，其他连接才能读到新版本。安装与迁移账号需要创建表、索引和触发器及执行其他迁移 DDL 的权限。站点运行所需的 DML 权限也涵盖时区区间表的惰性读写。</p>
 
 </article></main>
 </body>

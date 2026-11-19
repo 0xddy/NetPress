@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Localization;
 using NetPress.Localization;
 
 namespace NetPress.Blocks;
@@ -68,7 +69,7 @@ public static partial class BlockSchema
     /// <param name="attrs">属性（非对象视为「什么都没给」）。</param>
     /// <param name="translator">翻译器；不给时出源语言的原文。</param>
     /// <returns>错误列表；没有错误时为空。</returns>
-    public static IReadOnlyList<BlockAttributeError> Validate(BlockDefinition definition, JsonElement attrs, ITranslator? translator = null)
+    public static IReadOnlyList<BlockAttributeError> Validate(BlockDefinition definition, JsonElement attrs, IStringLocalizer? translator = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         translator ??= I18n.Source;
@@ -83,16 +84,83 @@ public static partial class BlockSchema
             {
                 if (attribute.Required)
                 {
-                    errors.Add(new BlockAttributeError(attribute.Name, translator["{0}不能为空", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.CannotBeEmpty", Label(attribute)].Value));
                 }
 
                 continue;
             }
 
+            if (definition.Name is "core/navigation-link" or "core/navigation-submenu" or "core/button" && attribute.Name == "url" &&
+                actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString(), allowRelativePath: definition.Name == "core/button") is not null)
+            {
+                continue;
+            }
+            if (definition.Name == "core/media-text" && attribute.Name == "href" && actual.ValueKind == JsonValueKind.String && NavigationUrl(actual.GetString()) is not null)
+            {
+                continue;
+            }
+            if (definition.Name == "core/image" && attribute.Name is "width" or "height")
+            {
+                if (ImageDimensions.Length(actual) is null)
+                    errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
+                continue;
+            }
+            if (definition.Name == "core/image" && attribute.Name == "aspectRatio" && ImageDimensions.Ratio(actual.ValueKind == JsonValueKind.String ? actual.GetString() : null) is null)
+            {
+                errors.Add(new BlockAttributeError(attribute.Name, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
+                continue;
+            }
+            // WordPress 的原样板可能以字符串存储查询整数，渲染器也接受这一表示。
+            if (definition.Name == "core/query" && attribute is { Type: BlockAttributeType.WholeNumber, Name: "perPage" or "offset" or "pages" } &&
+                actual.ValueKind == JsonValueKind.String && int.TryParse(actual.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var queryInteger))
+            {
+                CheckRange(errors, attribute, attribute.Name, queryInteger, translator);
+                continue;
+            }
             Check(errors, attribute, attribute.Name, attribute.Type, actual, translator);
         }
 
         return errors;
+    }
+
+    /// <summary>按渲染时的版本和缺省值检查存储属性。诊断只标记区块，不改写持久化的值，也不在保存时读取绑定数据源。</summary>
+    internal static bool NeedsReview(BlockDefinition? definition, Block block, JsonElement? storedAttrs)
+    {
+        if (definition is null || block.Version > definition.Version)
+        {
+            return block.NeedsReview;
+        }
+
+        if (storedAttrs is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null) })
+        {
+            return true;
+        }
+
+        try
+        {
+            if ((block.Version ?? 1) < definition.Version && definition.Migrate is not null)
+            {
+                storedAttrs = Migrate(definition, new Block { Type = block.Type, Version = block.Version, Attrs = storedAttrs }).Attrs;
+            }
+
+            var effective = ApplyDefaults(definition, storedAttrs);
+            foreach (var error in Validate(definition, effective))
+            {
+                // 缺失的绑定属性要到前台才有值；显式填写的回退值仍按定义检查。
+                if (block.Bindings?.ContainsKey(error.Attribute) != true ||
+                    (effective.TryGetProperty(error.Attribute, out var fallback) && fallback.ValueKind != JsonValueKind.Null))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException or FormatException or OverflowException or RegexMatchTimeoutException)
+        {
+            // 历史属性无法按新版定义迁移，或校验模式未能处理提交值，仍可保存并打开修正。
+            return true;
+        }
     }
 
     /// <summary>
@@ -126,21 +194,25 @@ public static partial class BlockSchema
         return new Block
         {
             Id = block.Id,
+            Name = block.Name,
+            Visibility = block.Visibility,
+            NeedsReview = block.NeedsReview,
             Type = block.Type,
             Attrs = attrs,
             Version = definition.Version,
             Children = block.Children,
             Bindings = block.Bindings,
+            IgnoredHookedBlocks = block.IgnoredHookedBlocks,
         };
     }
 
-    private static void Check(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, BlockAttributeType type, JsonElement value, ITranslator translator)
+    private static void Check(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, BlockAttributeType type, JsonElement value, IStringLocalizer translator)
     {
         switch (type)
         {
             case BlockAttributeType.Text:
             case BlockAttributeType.RichText:
-                if (!Expect(errors, path, value, JsonValueKind.String, translator["{0}要是文字", Label(attribute)]))
+                if (!Expect(errors, path, value, JsonValueKind.String, translator["BlockSchema.MustBeText", Label(attribute)].Value))
                 {
                     return;
                 }
@@ -150,7 +222,7 @@ public static partial class BlockSchema
             case BlockAttributeType.WholeNumber:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var whole))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是整数", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAnInteger", Label(attribute)].Value));
                     return;
                 }
 
@@ -159,7 +231,7 @@ public static partial class BlockSchema
             case BlockAttributeType.Number:
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是数值", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeANumber", Label(attribute)].Value));
                     return;
                 }
 
@@ -168,19 +240,19 @@ public static partial class BlockSchema
             case BlockAttributeType.Boolean:
                 if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是「是」或「否」", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeYesOrNo", Label(attribute)].Value));
                 }
 
                 return;
             case BlockAttributeType.Enum:
                 if (value.ValueKind != JsonValueKind.String || !attribute.Values.Contains(value.GetString()!, StringComparer.Ordinal))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}只能是 {1}", Label(attribute), string.Join(" / ", attribute.Values)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBe", Label(attribute), string.Join(" / ", attribute.Values)].Value));
                 }
 
                 return;
             case BlockAttributeType.List:
-                if (!Expect(errors, path, value, JsonValueKind.Array, translator["{0}要是一组值", Label(attribute)]))
+                if (!Expect(errors, path, value, JsonValueKind.Array, translator["BlockSchema.MustBeAnArrayOfValues", Label(attribute)].Value))
                 {
                     return;
                 }
@@ -201,39 +273,39 @@ public static partial class BlockSchema
 
                 return;
             case BlockAttributeType.Record:
-                Expect(errors, path, value, JsonValueKind.Object, translator["{0}要是一个对象", Label(attribute)]);
+                Expect(errors, path, value, JsonValueKind.Object, translator["BlockSchema.MustBeAnObject", Label(attribute)].Value);
                 return;
             case BlockAttributeType.Media:
                 if (!IsPositiveId(value))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是媒体 ID", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAMediaID", Label(attribute)].Value));
                 }
 
                 return;
             case BlockAttributeType.Ref:
                 if (!IsPositiveId(value))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是内容 ID", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAContentID", Label(attribute)].Value));
                 }
 
                 return;
             case BlockAttributeType.Color:
                 if (value.ValueKind != JsonValueKind.String || !ColorPattern().IsMatch(value.GetString()!))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是调色板里的颜色名", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAColorNameFromThePalette", Label(attribute)].Value));
                 }
 
                 return;
             case BlockAttributeType.Url:
                 if (value.ValueKind != JsonValueKind.String)
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是地址", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAnAddress", Label(attribute)].Value));
                     return;
                 }
 
                 if (!IsAllowedUrl(value.GetString()!))
                 {
-                    errors.Add(new BlockAttributeError(path, translator["{0}要是 http(s) 地址，或以 / 开头的站内地址", Label(attribute)]));
+                    errors.Add(new BlockAttributeError(path, translator["BlockSchema.MustBeAnHttpSAddressOrASiteAddress", Label(attribute)].Value));
                 }
 
                 return;
@@ -242,20 +314,20 @@ public static partial class BlockSchema
         }
     }
 
-    private static void CheckString(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, string text, ITranslator translator)
+    private static void CheckString(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, string text, IStringLocalizer translator)
     {
         if (attribute.MaxLength is { } maxLength && text.Length > maxLength)
         {
-            errors.Add(new BlockAttributeError(path, translator["{0}最多 {1} 个字", Label(attribute), maxLength.ToString(CultureInfo.InvariantCulture)]));
+            errors.Add(new BlockAttributeError(path, translator["BlockSchema.MayBeAtMostCharacters", Label(attribute), maxLength.ToString(CultureInfo.InvariantCulture)].Value));
         }
 
         if (attribute.Pattern is { Length: > 0 } pattern && !Regex.IsMatch(text, pattern, RegexOptions.None, PatternTimeout))
         {
-            errors.Add(new BlockAttributeError(path, translator["{0}的格式不对", Label(attribute)]));
+            errors.Add(new BlockAttributeError(path, translator["BlockSchema.HasTheWrongFormat", Label(attribute)].Value));
         }
     }
 
-    private static void CheckRange(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, double value, ITranslator translator)
+    private static void CheckRange(List<BlockAttributeError> errors, BlockAttributeDefinition attribute, string path, double value, IStringLocalizer translator)
     {
         var tooSmall = attribute.Min is { } min && value < min;
         var tooLarge = attribute.Max is { } max && value > max;
@@ -266,10 +338,10 @@ public static partial class BlockSchema
 
         var message = (attribute.Min, attribute.Max) switch
         {
-            ({ } low, { } high) => translator["{0}要在 {1} 到 {2} 之间", Label(attribute), Number(low), Number(high)],
-            ({ } low, null) => translator["{0}不能小于 {1}", Label(attribute), Number(low)],
-            (null, { } high) => translator["{0}不能大于 {1}", Label(attribute), Number(high)],
-            _ => translator["{0}超出范围", Label(attribute)],
+            ({ } low, { } high) => translator["BlockSchema.MustBeBetweenAnd", Label(attribute), Number(low), Number(high)].Value,
+            ({ } low, null) => translator["BlockSchema.CannotBeLessThan", Label(attribute), Number(low)].Value,
+            (null, { } high) => translator["BlockSchema.CannotBeGreaterThan", Label(attribute), Number(high)].Value,
+            _ => translator["BlockSchema.IsOutOfRange", Label(attribute)].Value,
         };
         errors.Add(new BlockAttributeError(path, message));
     }
@@ -286,6 +358,31 @@ public static partial class BlockSchema
     }
 
     private static bool IsPositiveId(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var id) && id > 0;
+
+    private static readonly Uri SiteBase = new("https://netpress.invalid/");
+
+    /// <summary>渲染作者提供的链接时限制协议，防止旧正文或导入数据绕过保存时的校验。</summary>
+    internal static string? NavigationUrl(string? value, bool allowRelativePath = true)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl) || value.Contains('\\', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var url = value.Trim();
+        if (!Uri.TryCreate(SiteBase, url, out var resolved) || resolved.Scheme is not ("http" or "https" or "mailto" or "tel"))
+        {
+            return null;
+        }
+
+        return allowRelativePath || url[0] is '/' or '#' or '?' || Uri.TryCreate(url, UriKind.Absolute, out _) ? url : null;
+    }
+
+    /// <summary>在新窗口打开时去掉 opener，保留作者关系并补齐防护标记。</summary>
+    internal static string BlankTargetRel(string? rel) => string.Join(' ', (rel ?? "")
+        .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        .Where(static token => !token.Equals("opener", StringComparison.OrdinalIgnoreCase))
+        .Append("noopener").Append("noreferrer").Distinct(StringComparer.OrdinalIgnoreCase));
 
     private static bool IsAllowedUrl(string url)
     {

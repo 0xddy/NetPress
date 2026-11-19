@@ -96,8 +96,12 @@ internal static partial class SitemapHandler
     private static IEnumerable<ContentTypeDefinition> PublicTypes(IServiceProvider services)
         => services.GetRequiredService<IContentTypeRegistry>().All.Where(static t => t.IsPublic && t.Permalink is not null);
 
-    private static IEnumerable<TaxonomyDefinition> PublicTaxonomies(IServiceProvider services)
-        => services.GetRequiredService<ITaxonomyRegistry>().All.Where(static t => t.IsPublic && t.Archive is not null);
+    private static async ValueTask<IEnumerable<TaxonomyDefinition>> PublicTaxonomiesAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var site = services.GetRequiredService<ISiteInfo>().Current;
+        var include = await services.GetRequiredService<IHooks>().ApplyAsync(SitemapHooks.IncludeTaxonomies, true, site, cancellationToken);
+        return include ? services.GetRequiredService<ITaxonomyRegistry>().All.Where(static t => t.IsPublic && t.Archive is not null) : [];
+    }
 
     private static async Task<string> IndexAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
@@ -114,7 +118,7 @@ internal static partial class SitemapHandler
             }
         }
 
-        foreach (var taxonomy in PublicTaxonomies(services))
+        foreach (var taxonomy in await PublicTaxonomiesAsync(services, cancellationToken))
         {
             xml.Append("  <sitemap><loc>").Append(Escape(site.Absolute($"/sitemap-tax-{taxonomy.Name}.xml"))).Append("</loc></sitemap>\n");
         }
@@ -159,7 +163,7 @@ internal static partial class SitemapHandler
 
     private static async Task<string?> TaxonomyAsync(string taxonomyName, IServiceProvider services, CancellationToken cancellationToken)
     {
-        var taxonomy = PublicTaxonomies(services).FirstOrDefault(t => t.Name == taxonomyName);
+        var taxonomy = (await PublicTaxonomiesAsync(services, cancellationToken)).FirstOrDefault(t => t.Name == taxonomyName);
         if (taxonomy is null)
         {
             return null;

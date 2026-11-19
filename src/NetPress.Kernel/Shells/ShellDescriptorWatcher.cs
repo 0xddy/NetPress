@@ -60,8 +60,8 @@ public sealed class ShellDescriptorWatcher(ShellHost shellHost, IOptions<ShellOp
             // 多实例：别的节点可能装了新包，先把缺的同步下来再重建
             await PackageSync.RunAsync(installer, synchronizers, logger, cancellationToken);
 
-            await shellHost.ReloadAsync(descriptor, cancellationToken);
-            return true;
+            var result = await shellHost.RefreshAsync(descriptor, cancellationToken);
+            return result.Succeeded;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetPress.Admin.Components;
+using NetPress.Admin.Endpoints;
 using NetPress.Admin.Services;
 using NetPress.Contents.Fields;
 using NetPress.Data;
@@ -48,6 +49,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton(host.GetRequiredService<ShellHost>());
             shell.AddSingleton(host.GetRequiredService<IPluginStateStore>());
             shell.AddSingleton(host.GetRequiredService<IPluginUpdater>());
+            shell.AddSingleton(host.GetRequiredService<NetPress.Plugins.IDistributedLock>());
             shell.AddSingleton(host.GetRequiredService<IOptions<PluginOptions>>());
             if (host.GetService<IDatabaseProvider>() is { } database)
             {
@@ -65,8 +67,9 @@ public static class ServiceCollectionExtensions
             shell.AddRazorComponents().AddInteractiveServerComponents();
             shell.AddCascadingAuthenticationState();
             shell.AddSingleton(new AdminPageCatalog(context.PluginAssemblies));
-            // 没接翻译子系统的宿主：页面注入的 ITranslator 用源语言翻译器兜底
+            // 没接翻译子系统的宿主：页面注入的 IStringLocalizer 用源语言翻译器兜底
             shell.TryAddSingleton(I18n.Source);
+            shell.TryAddSingleton(I18n.SourceFactory);
             shell.AddSingleton<NpText>();
             shell.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<NpText>, NpTextLocalizer>();
             shell.AddScoped(static sp => new AdminNonce(sp.GetService<IHttpContextAccessor>()));
@@ -79,7 +82,11 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<AdminCommandService>();
             shell.AddScoped<DashboardService>();
             shell.AddScoped<ContentListService>();
+            shell.AddScoped<PostListMode>();
+            shell.AddScoped<DirectoryViewPreferences>();
+            shell.AddScoped<ContentTemplatePreferences>();
             shell.AddScoped<ContentEditService>();
+            shell.AddScoped<ClassicEditorSelection>();
             shell.AddScoped<AdminSettingsService>();
             shell.AddScoped<PluginListService>();
             shell.AddScoped<PluginInstallService>();
@@ -90,29 +97,41 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<MediaImageEditService>();
             shell.AddScoped<MenuEditorService>();
             shell.AddScoped<TemplateEditorService>();
+            shell.AddScoped<TemplateWorkspaceService>();
+            shell.AddScoped<TemplateDraftService>();
+            shell.AddScoped<TemplateDesignService>();
+            shell.AddScoped<PatternWorkspaceService>();
             shell.AddScoped<ThemeSettingsService>();
+            shell.AddScoped<ThemeFontLibrary>();
+            shell.AddScoped<RegionAdminService>();
+            shell.AddScoped<SiteTemplatePartsService>();
             shell.AddScoped<ThemeListService>();
             shell.AddScoped<ThemeInstallService>();
             shell.AddScoped<TransferService>();
             shell.AddScoped<AdminAuditTrail>();
             shell.AddScoped<RoleListService>();
+            shell.AddScoped<ApplicationAdminService>();
             shell.AddScoped<UserEditService>();
             shell.AddScoped<AccountService>();
             shell.TryAddSingleton<SiteStore>();
             shell.AddScoped<SiteSettingsService>();
             shell.AddScoped<SiteOptionsService>();
+            shell.AddScoped<WritingSettingsService>();
             shell.AddScoped<PermalinkSettingsService>();
             shell.AddScoped<SetupService>();
             shell.AddScoped<PluginDetailService>();
-            shell.AddScoped<JobListService>();
             shell.AddScoped<DiagnosticsService>();
             shell.AddScoped<SiteHealthService>();
             shell.AddScoped<AuditListService>();
         }));
         services.AddSingleton<IShellEndpointContributor, AdminEndpoints>();
+        services.AddSingleton<IShellEndpointContributor, ApplicationAdminEndpoints>();
         services.AddSingleton<IShellPipelineContributor, StaticAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, AdminSecurityHeaders>();
         services.AddSingleton<IShellPipelineContributor, SetupGate>();
+        services.AddSingleton<IShellPipelineContributor, ThemeSettingsPreviewPipeline>();
+        services.AddSingleton<IShellPipelineContributor, SiteIdentityPreviewPipeline>();
+        services.AddSingleton<IShellPipelineContributor, TemplateWorkspacePreviewPipeline>();
         return services;
     }
 
@@ -123,12 +142,12 @@ public static class ServiceCollectionExtensions
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
             var editors = registries.Get<IAdminFieldEditorRegistry>();
-            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Text, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Text, AdminFieldReaders.BindingText);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Email, AdminFieldValue.Text);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Url, AdminFieldValue.Text);
             editors.Add<Components.Fields.TextFieldEditor>(FieldTypes.Color, AdminFieldValue.Text);
-            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.Textarea, AdminFieldValue.Text);
-            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.RichText, AdminFieldValue.Text);
+            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.Textarea, AdminFieldReaders.BindingText);
+            editors.Add<Components.Fields.TextareaFieldEditor>(FieldTypes.RichText, AdminFieldReaders.BindingText);
             editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Integer, AdminFieldValue.WholeNumber);
             editors.Add<Components.Fields.NumberFieldEditor>(FieldTypes.Decimal, AdminFieldValue.Number);
             editors.Add<Components.Fields.FlagFieldEditor>(FieldTypes.Boolean, AdminFieldReaders.Flag);
@@ -145,52 +164,54 @@ public static class ServiceCollectionExtensions
         public void AddRegistries(RegistrySet registries, ShellBuildContext context)
         {
             var menu = registries.Get<IAdminMenuRegistry>();
-            menu.AddGroup(AdminMenuGroups.Content, I18n.Mark("内容"), 10);
-            menu.AddGroup(AdminMenuGroups.Appearance, I18n.Mark("外观与扩展"), 20);
-            menu.AddGroup(AdminMenuGroups.Manage, I18n.Mark("管理"), 30);
+            menu.AddGroup(AdminMenuGroups.Content, I18n.Mark("CommandPalette.Content"), 10);
+            menu.AddGroup(AdminMenuGroups.Appearance, I18n.Mark("ServiceCollectionExtensions.AppearanceAndExtensions"), 20);
+            menu.AddGroup(AdminMenuGroups.Manage, I18n.Mark("ServiceCollectionExtensions.Manage"), 30);
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Dashboard, Label = I18n.Mark("仪表盘"), Icon = "dashboard", Url = AdminPaths.Root, Group = null, Order = 0 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Dashboard, Label = I18n.Mark("Dashboard.Dashboard"), Icon = "dashboard", Url = AdminPaths.Root, Group = null, Order = 0 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Media, Label = I18n.Mark("媒体"), Icon = "media", Group = AdminMenuGroups.Content, Order = 15, Capabilities = [Capabilities.MediaUpload, Capabilities.Content("media", Capabilities.Edit), Capabilities.Content("media", Capabilities.EditOthers)] });
-            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:library", Label = I18n.Mark("媒体库"), Url = "/admin/media", Order = 10 });
-            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:upload", Label = I18n.Mark("添加媒体文件"), Url = "/admin/media?upload=1", Order = 20, Capabilities = [Capabilities.MediaUpload] });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Media, Label = I18n.Mark("InserterLibrary.Media"), Icon = "media", Group = AdminMenuGroups.Content, Order = 15, Capabilities = [Capabilities.MediaUpload, Capabilities.Content("media", Capabilities.Edit), Capabilities.Content("media", Capabilities.EditOthers)] });
+            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:library", Label = I18n.Mark("Mediapicker.MediaLibrary"), Url = "/admin/media", Order = 10 });
+            menu.AddChild(AdminMenuIds.Media, new AdminMenuItem { Id = "media:upload", Label = I18n.Mark("MediaLibrary.AddMediaFiles"), Url = "/admin/media?upload=1", Order = 20, Capabilities = [Capabilities.MediaUpload] });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Appearance, Label = I18n.Mark("外观"), Icon = "appearance", Group = AdminMenuGroups.Appearance, Order = 10, Capabilities = [Capabilities.SiteThemes] });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = I18n.Mark("主题"), Url = "/admin/themes", Order = 10 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = I18n.Mark("主题设置"), Url = "/admin/themes/current/settings", Order = 20 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = I18n.Mark("模板"), Url = "/admin/themes/current/templates", Order = 40 });
-            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = I18n.Mark("区域"), Url = "/admin/themes/current/settings?tab=" + ThemeSettingsTabs.Regions, Order = 50 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Appearance, Label = I18n.Mark("TypographyPanel.Appearance"), Icon = "appearance", Group = AdminMenuGroups.Appearance, Order = 10, Capabilities = [Capabilities.SiteThemes] });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes", Label = I18n.Mark("Catalog.Themes"), Url = "/admin/themes", Order = 10 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "site-editor", Label = I18n.Mark("SiteEditor.Editor"), Url = AdminPaths.SiteEditor, Order = 15 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:settings", Label = I18n.Mark("ThemeSettingsPage.ThemeSettings"), Url = "/admin/themes/current/settings", Order = 20 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "site-editor:navigation", Label = I18n.Mark("CommandPalette.Navigation"), Url = "/admin/site-editor/navigation", Order = 30, Capabilities = [Capabilities.SiteThemes] });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:templates", Label = I18n.Mark("Rows.Templates"), Url = AdminPaths.ThemeTemplateWorkspace("current"), Order = 40 });
+            menu.AddChild(AdminMenuIds.Appearance, new AdminMenuItem { Id = "themes:regions", Label = I18n.Mark("RegionEditorPage.Area"), Url = AdminPaths.Regions("current"), Order = 50 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = I18n.Mark("插件"), Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
-            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = I18n.Mark("已安装插件"), Url = "/admin/plugins", Order = 10 });
-            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:add", Label = I18n.Mark("安装插件"), Url = "/admin/plugins/add", Order = 20 });
-            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = I18n.Mark("更新"), Url = AdminPaths.PluginUpdates, Order = 30 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Plugins, Label = I18n.Mark("PluginsPanel.Plugins"), Icon = "plugins", Group = AdminMenuGroups.Appearance, Order = 20, Capabilities = [Capabilities.SitePlugins] });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:installed", Label = I18n.Mark("PluginDetailPage.InstalledPlugins"), Url = "/admin/plugins", Order = 10 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:add", Label = I18n.Mark("PluginInstallPage.InstallPlugins"), Url = "/admin/plugins/add", Order = 20 });
+            menu.AddChild(AdminMenuIds.Plugins, new AdminMenuItem { Id = "plugins:updates", Label = I18n.Mark("Linkoptions.Update"), Url = AdminPaths.PluginUpdates, Order = 30 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Users, Label = I18n.Mark("用户"), Icon = "users", Group = AdminMenuGroups.Manage, Order = 10 });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = I18n.Mark("所有用户"), Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:new", Label = I18n.Mark("添加用户"), Url = "/admin/users/new", Order = 20, Capabilities = [Capabilities.UsersCreate] });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "roles", Label = I18n.Mark("角色"), Url = "/admin/roles", Order = 30, Capabilities = [Capabilities.UsersPromote] });
-            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = I18n.Mark("个人资料"), Icon = "account", Url = "/admin/account", Order = 40 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Users, Label = I18n.Mark("PatternsPanel.User"), Icon = "users", Group = AdminMenuGroups.Manage, Order = 10 });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:all", Label = I18n.Mark("ServiceCollectionExtensions.AllUsers"), Url = "/admin/users", Order = 10, Capabilities = [Capabilities.UsersList] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:new", Label = I18n.Mark("UserEdit.AddUser"), Url = "/admin/users/new", Order = 20, Capabilities = [Capabilities.UsersCreate] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "roles", Label = I18n.Mark("AccountPage.Role"), Url = "/admin/roles", Order = 30, Capabilities = [Capabilities.UsersPromote] });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "account", Label = I18n.Mark("AccountPage.Profile"), Icon = "account", Url = "/admin/account", Order = 40 });
+            menu.AddChild(AdminMenuIds.Users, new AdminMenuItem { Id = "users:applications", Label = I18n.Mark("Linktoolbar.Apply"), Url = "/admin/applications", Order = 50 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = I18n.Mark("设置"), Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = I18n.Mark("常规"), Url = "/admin/settings", Order = 10 });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Settings, Label = I18n.Mark("CommandPalette.Settings"), Icon = "settings", Group = AdminMenuGroups.Manage, Order = 30, Capabilities = [Capabilities.SiteSettings] });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:site", Label = I18n.Mark("ServiceCollectionExtensions.General"), Url = "/admin/settings", Order = 10 });
             // 设置下的顺序照 WordPress：常规 10、撰写 20（AdminMenuService 按分类法有没有默认术语决定出不出）、阅读 30、讨论 40、媒体 50、固定链接 60、隐私 70；声明式设置页 100 起
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:reading", Label = I18n.Mark("阅读"), Url = AdminPaths.ReadingSettings, Order = 30 });
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:discussion", Label = I18n.Mark("讨论"), Url = AdminPaths.DiscussionSettings, Order = 40 });
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:media", Label = I18n.Mark("媒体"), Url = AdminPaths.MediaSettings, Order = 50 });
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:permalinks", Label = I18n.Mark("固定链接"), Url = AdminPaths.PermalinkSettings, Order = 60 });
-            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:privacy", Label = I18n.Mark("隐私"), Url = AdminPaths.PrivacySettings, Order = 70 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:reading", Label = I18n.Mark("ServiceCollectionExtensions.Reading"), Url = AdminPaths.ReadingSettings, Order = 30 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:discussion", Label = I18n.Mark("Rows.Discussion"), Url = AdminPaths.DiscussionSettings, Order = 40 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:media", Label = I18n.Mark("InserterLibrary.Media"), Url = AdminPaths.MediaSettings, Order = 50 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:permalinks", Label = I18n.Mark("AuditWriter.Permalinks"), Url = AdminPaths.PermalinkSettings, Order = 60 });
+            menu.AddChild(AdminMenuIds.Settings, new AdminMenuItem { Id = "settings:privacy", Label = I18n.Mark("ServiceCollectionExtensions.Privacy"), Url = AdminPaths.PrivacySettings, Order = 70 });
 
-            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = I18n.Mark("工具"), Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics, Capabilities.SiteImport, Capabilities.SiteExport] });
-            // 工具下的顺序照 WordPress：导入、导出在前（可用工具 NetPress 没有），再是 NetPress 自己的任务队列、诊断、审计日志
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "import", Label = I18n.Mark("导入"), Url = AdminPaths.Import, Order = 2, Capabilities = [Capabilities.SiteImport] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "export", Label = I18n.Mark("导出"), Url = AdminPaths.Export, Order = 4, Capabilities = [Capabilities.SiteExport] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "jobs", Label = I18n.Mark("任务队列"), Url = "/admin/jobs", Order = 10, Capabilities = [Capabilities.SiteDiagnostics] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = I18n.Mark("诊断"), Url = "/admin/diagnostics", Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
-            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = I18n.Mark("审计日志"), Url = "/admin/audit", Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.Add(new AdminMenuItem { Id = AdminMenuIds.Tools, Label = I18n.Mark("MoreMenu.Tools"), Icon = "tools", Group = AdminMenuGroups.Manage, Order = 20, Capabilities = [Capabilities.SiteDiagnostics, Capabilities.SiteImport, Capabilities.SiteExport] });
+            // 工具下按导入、导出、站点健康、审计日志排序。
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "import", Label = I18n.Mark("ImportPage.Import"), Url = AdminPaths.Import, Order = 2, Capabilities = [Capabilities.SiteImport] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "export", Label = I18n.Mark("ExportPage.Export"), Url = AdminPaths.Export, Order = 4, Capabilities = [Capabilities.SiteExport] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "diagnostics", Label = I18n.Mark("ServiceCollectionExtensions.SiteHealth"), Url = "/admin/diagnostics", Order = 20, Capabilities = [Capabilities.SiteDiagnostics] });
+            menu.AddChild(AdminMenuIds.Tools, new AdminMenuItem { Id = "audit", Label = I18n.Mark("AuditLogPage.AuditLog"), Url = "/admin/audit", Order = 30, Capabilities = [Capabilities.SiteDiagnostics] });
 
             var commands = registries.Get<IAdminCommandRegistry>();
-            commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = I18n.Mark("检查插件更新"), Url = AdminPaths.PluginUpdates, Icon = "refresh", Group = I18n.Mark("命令"), Capabilities = [Capabilities.SitePlugins] });
+            commands.Add(new AdminCommand { Id = "plugins:check-updates", Label = I18n.Mark("ServiceCollectionExtensions.CheckForPluginUpdates"), Url = AdminPaths.PluginUpdates, Icon = "refresh", Group = I18n.Mark("CommandPalette.Command"), Capabilities = [Capabilities.SitePlugins] });
         }
     }
 
@@ -209,6 +230,7 @@ public static class ServiceCollectionExtensions
 
             Endpoints.AdminActionEndpoints.Map(endpoints);
             Endpoints.ScreenOptionsEndpoints.Map(endpoints);
+            Endpoints.DirectoryViewEndpoints.Map(endpoints);
             Endpoints.ContentEditEndpoints.Map(endpoints);
             Endpoints.PluginActionEndpoints.Map(endpoints);
             Endpoints.CommentActionEndpoints.Map(endpoints);
@@ -217,10 +239,14 @@ public static class ServiceCollectionExtensions
             Endpoints.TermActionEndpoints.Map(endpoints);
             Endpoints.MediaActionEndpoints.Map(endpoints);
             Endpoints.MenuActionEndpoints.Map(endpoints);
+            Endpoints.NavigationManagerEndpoints.Map(endpoints);
             Endpoints.AccountActionEndpoints.Map(endpoints);
             Endpoints.ThemeActionEndpoints.Map(endpoints);
+            Endpoints.ThemeFontEndpoints.Map(endpoints);
             Endpoints.TemplateActionEndpoints.Map(endpoints);
-            Endpoints.JobActionEndpoints.Map(endpoints);
+            Endpoints.TemplateWorkbenchEndpoints.Map(endpoints);
+            Endpoints.NavigationDestinationEndpoints.Map(endpoints);
+            Endpoints.PatternWorkspaceEndpoints.Map(endpoints);
             Endpoints.DashboardEndpoints.Map(endpoints);
             // 自己发 CSP 时关掉 Blazor 那条 frame-ancestors（它在端点里直接赋值，会盖掉管线里设好的头）；frame-ancestors 由管线补进策略里
             var components = AdminSecurityHeaders.Template(options) is null

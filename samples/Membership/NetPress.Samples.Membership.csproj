@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Samples.Membership</RootNamespace>
+    <Description>NetPress 会员示例：只读会员角色与私有内容。</Description>
+  </PropertyGroup>
+</Project>

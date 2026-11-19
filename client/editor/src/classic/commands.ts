@@ -1,24 +1,66 @@
 // 经典编辑器工具条的命令（照 WordPress TinyMCE 的那一套）：段落格式、粗斜删、列表、引用、对齐、链接、更多、水平线、缩进、清除格式。
 
+import { __ } from "@netpress/editor-sdk";
 import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import type { MarkType, NodeType } from "prosemirror-model";
+import type { Mark, MarkType, NodeType } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
-import type { Command, EditorState } from "prosemirror-state";
-import { isAlignable, schema } from "./schema";
+import type { Command, EditorState, Transaction } from "prosemirror-state";
+import { linkAt } from "../canvas/marks";
+import { classicIndentMax, isAlignable, schema } from "./schema";
 
 const nodes = schema.nodes as Record<string, NodeType>;
 const marks = schema.marks as Record<string, MarkType>;
 
-/** 段落格式下拉的选项（WordPress：段落、标题 1–6、预格式化）。 */
+/** 段落格式下拉的选项（WordPress：段落、一级至六级标题、预格式化）。 */
 export const FORMATS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "p", label: "段落" },
-  { value: "h1", label: "标题 1" },
-  { value: "h2", label: "标题 2" },
-  { value: "h3", label: "标题 3" },
-  { value: "h4", label: "标题 4" },
-  { value: "h5", label: "标题 5" },
-  { value: "h6", label: "标题 6" },
-  { value: "pre", label: "预格式化" },
+  {
+    value: "p",
+    get label() {
+      return __("Commands.Paragraph");
+    },
+  },
+  {
+    value: "h1",
+    get label() {
+      return __("Editor.HeadingLevel1");
+    },
+  },
+  {
+    value: "h2",
+    get label() {
+      return __("Editor.HeadingLevel2");
+    },
+  },
+  {
+    value: "h3",
+    get label() {
+      return __("Editor.HeadingLevel3");
+    },
+  },
+  {
+    value: "h4",
+    get label() {
+      return __("Editor.HeadingLevel4");
+    },
+  },
+  {
+    value: "h5",
+    get label() {
+      return __("Editor.HeadingLevel5");
+    },
+  },
+  {
+    value: "h6",
+    get label() {
+      return __("Editor.HeadingLevel6");
+    },
+  },
+  {
+    value: "pre",
+    get label() {
+      return __("Commands.Preformatted");
+    },
+  },
 ];
 
 /** 选区所在文本块的格式值。 */
@@ -47,6 +89,59 @@ export function setFormat(value: string): Command {
 /** 行内格式开关。 */
 export function mark(name: "strong" | "em" | "del"): Command {
   return toggleMark(marks[name]!);
+}
+
+/** 指定主题颜色或清除颜色；光标处的操作作用于随后输入的文字。 */
+export function setTextColor(color: string | null): Command {
+  return (state, dispatch) => {
+    const type = marks["textColor"]!;
+    const { empty, $from } = state.selection;
+    if (
+      (color !== null && !/^[a-z0-9-]+$/.test(color)) ||
+      (empty && !$from.parent.type.allowsMarkType(type))
+    ) {
+      return false;
+    }
+    if (dispatch) {
+      const tr = state.tr;
+      updateColor(state, tr, color);
+      dispatch(tr);
+    }
+    return true;
+  };
+}
+
+function updateColor(state: EditorState, tr: Transaction, color: string | null): void {
+  const { from, to, empty, $from } = state.selection;
+  const type = marks["textColor"]!;
+  if (empty) {
+    const current = type.isInSet(state.storedMarks ?? $from.marks());
+    const next = recolor(type, current, color);
+    if (next) tr.addStoredMark(next);
+    else tr.removeStoredMark(type);
+    return;
+  }
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isInline) return;
+    const start = Math.max(pos, from);
+    const end = Math.min(pos + node.nodeSize, to);
+    const next = recolor(type, type.isInSet(node.marks), color);
+    if (next) tr.addMark(start, end, next);
+    else tr.removeMark(start, end, type);
+  });
+}
+
+/** 换色只替换主题色的类，原有说明属性和其它类随文字保留。 */
+function recolor(type: MarkType, current: Mark | undefined, color: string | null): Mark | null {
+  const attributes = { ...(current?.attrs["attributes"] as Record<string, string> | null) };
+  const old = current?.attrs["color"];
+  const classes = (attributes["class"] ?? "")
+    .split(/\s+/)
+    .filter((name) => name && name !== "has-text-color" && name !== `has-${old}-color`);
+  if (color !== null) classes.push(`has-${color}-color`);
+  if (classes.length) attributes["class"] = classes.join(" ");
+  else delete attributes["class"];
+  return Object.keys(attributes).length ? type.create({ color, attributes }) : null;
 }
 
 /** 这个行内格式在选区里是不是开着。 */
@@ -112,7 +207,10 @@ export function inQuote(state: EditorState): boolean {
 }
 
 /** 引用开关。 */
-export const toggleQuote: Command = (state, dispatch, view) => (inQuote(state) ? lift(state, dispatch, view) : wrapIn(nodes["blockquote"]!)(state, dispatch, view));
+export const toggleQuote: Command = (state, dispatch, view) =>
+  inQuote(state)
+    ? lift(state, dispatch, view)
+    : wrapIn(nodes["blockquote"]!)(state, dispatch, view);
 
 /** 选区里文本块的对齐（第一个块为准）：没设是空串，不在文本块里是 null。 */
 export function currentAlign(state: EditorState): string | null {
@@ -153,74 +251,90 @@ export function setAlign(value: "left" | "center" | "right"): Command {
 
 /** 选区里的链接地址（光标在链接上也算）。 */
 export function currentLink(state: EditorState): string | null {
-  const type = marks["link"]!;
-  const { $from, from, to } = state.selection;
-  const found = type.isInSet($from.marks()) ?? (from !== to ? findMark(state, from, to, type) : undefined);
-  return found ? String(found.attrs["href"]) : null;
+  return selectedLink(state)?.href ?? null;
 }
 
-function findMark(state: EditorState, from: number, to: number, type: MarkType) {
-  let found: ReturnType<MarkType["isInSet"]>;
-  state.doc.nodesBetween(from, to, (node) => {
-    found ??= type.isInSet(node.marks);
-  });
-  return found;
+/** 共用区块编辑器的链接范围计算；有选字时排除刚好挨在选区外的链接。 */
+function selectedLink(state: EditorState) {
+  const found = linkAt(state);
+  const { from, to, empty } = state.selection;
+  return found && (empty || (from < found.to && to > found.from)) ? found : null;
 }
 
-/** 设链接（空地址就去掉）；光标没选字时把地址本身插进去当链接文字。 */
-export function setLink(href: string, newTab: boolean): Command {
+function linkFields(state: EditorState) {
+  const selected = selectedLink(state);
+  const selection = state.selection;
+  const range = selection.empty && selected ? selected : selection;
+  const mark = selected
+    ? marks["link"]!.isInSet(state.doc.resolve(selected.from).nodeAfter?.marks ?? [])
+    : undefined;
+  return {
+    from: range.from,
+    to: range.to,
+    mark,
+    text: state.doc.textBetween(range.from, range.to, "\n"),
+  };
+}
+
+/** 打开经典链接框时读取地址、可见文字与新窗口状态。 */
+export function classicLinkValue(state: EditorState): {
+  href: string;
+  text: string;
+  newTab: boolean;
+} {
+  const { mark, text } = linkFields(state);
+  return {
+    href: String(mark?.attrs["href"] ?? ""),
+    text,
+    newTab: mark?.attrs["target"] === "_blank",
+  };
+}
+
+/** 修改链接时只动选区；光标在已有链接内时，编辑整个连续的链接。 */
+export function applyClassicLink(href: string, newTab: boolean, text?: string): Command {
   return (state, dispatch) => {
     const type = marks["link"]!;
-    const { from, to, empty, $from } = state.selection;
-    let tr = state.tr;
-    if (href.trim().length === 0) {
-      if (empty) {
-        const range = markRange($from.pos, state, type);
-        if (range === null) {
-          return false;
-        }
+    const { from, to, mark, text: original } = linkFields(state);
+    const address = href.trim();
+    if (!address && !state.doc.rangeHasMark(from, to, type)) return false;
+    const $from = state.doc.resolve(from);
+    if (from === to && !$from.parent.type.allowsMarkType(type)) return false;
+    if (!dispatch) return true;
 
-        tr = tr.removeMark(range.from, range.to, type);
-      } else {
-        tr = tr.removeMark(from, to, type);
-      }
+    const tr = state.tr;
+    if (!address) {
+      tr.removeMark(from, to, type);
     } else {
-      const linkMark = type.create({ href: href.trim(), target: newTab ? "_blank" : null });
-      if (empty) {
-        const range = markRange($from.pos, state, type);
-        if (range !== null) {
-          tr = tr.removeMark(range.from, range.to, type).addMark(range.from, range.to, linkMark);
-        } else {
-          tr = tr.insert(from, schema.text(href.trim(), [linkMark]));
-        }
+      const link = type.create({
+        href: address,
+        target: newTab ? "_blank" : null,
+        title: mark?.attrs["title"] ?? null,
+      });
+      // 多段选区或包含图片等原子节点时，链接只包住现有内容，不拿输入框的纯文本替换。
+      const singleBlock = $from.sameParent(state.doc.resolve(to));
+      const onlyText =
+        singleBlock &&
+        $from.parent.content
+          .cut($from.parentOffset, $from.parentOffset + to - from)
+          .content.every((node) => node.isText);
+      const replace =
+        from === to || (onlyText && text !== undefined && text !== "" && text !== original);
+      if (replace) {
+        const originalMarks =
+          from === to ? (state.storedMarks ?? $from.marks()) : ($from.nodeAfter?.marks ?? []);
+        tr.replaceWith(from, to, schema.text(text || address, link.addToSet(originalMarks)));
       } else {
-        tr = tr.removeMark(from, to, type).addMark(from, to, linkMark);
+        tr.addMark(from, to, link);
       }
     }
-
-    if (dispatch) {
-      dispatch(tr.scrollIntoView());
-    }
-
+    dispatch(tr.scrollIntoView());
     return true;
   };
 }
 
-/** 光标所在的那一段同一个链接的范围。 */
-function markRange(pos: number, state: EditorState, type: MarkType): { from: number; to: number } | null {
-  const $pos = state.doc.resolve(pos);
-  const parent = $pos.parent;
-  const start = $pos.parentOffset;
-  let found: { from: number; to: number } | null = null;
-  let offset = 0;
-  parent.forEach((child) => {
-    const childStart = offset;
-    offset += child.nodeSize;
-    if (found === null && childStart <= start && start <= offset && type.isInSet(child.marks)) {
-      found = { from: $pos.start() + childStart, to: $pos.start() + offset };
-    }
-  });
-  return found;
+/** 兼容只提交地址和打开方式的经典工具条调用。 */
+export function setLink(href: string, newTab: boolean): Command {
+  return applyClassicLink(href, newTab);
 }
 
 /** 在光标处插入一个块（更多、水平线）。 */
@@ -234,26 +348,43 @@ export function insertBlock(name: "more" | "horizontal_rule"): Command {
   };
 }
 
-/** 增加缩进：只对列表项（下沉一级）。 */
-export const indent: Command = sinkListItem(nodes["list_item"]!);
+/** Tab / Shift-Tab 仅在列表项内下沉或上提，普通段落保持原生焦点导航。 */
+export const indentList: Command = sinkListItem(nodes["list_item"]!);
+export const outdentList: Command = liftListItem(nodes["list_item"]!);
 
-/** 减少缩进：列表项上提一级。 */
-export const outdent: Command = liftListItem(nodes["list_item"]!);
-
-/** 清除格式：去掉全部行内格式，文本块回到段落。 */
-export const clearFormatting: Command = (state, dispatch) => {
-  const { from, to } = state.selection;
-  let tr = state.tr;
-  for (const type of Object.values(marks)) {
-    if (type.name !== "link") {
-      tr = tr.removeMark(from, to, type);
+function changeIndent(delta: 1 | -1): Command {
+  return (state, dispatch, view) => {
+    if (listType(state)) {
+      return (delta === 1 ? indentList : outdentList)(state, dispatch, view);
     }
-  }
+    const tr = state.tr;
+    const { from, to } = state.selection;
+    state.doc.nodesBetween(from, to, (node, pos) => {
+      if (node.type === nodes["list_item"]) return false;
+      if (!isAlignable(node)) return;
+      const current = Number(node.attrs["indent"]);
+      const indent = Math.max(0, Math.min(classicIndentMax, current + delta));
+      if (indent !== current) tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent });
+      return false;
+    });
+    if (tr.docChanged) dispatch?.(tr);
+    return tr.docChanged;
+  };
+}
 
-  tr = tr.setBlockType(from, to, nodes["paragraph"]!);
-  if (dispatch) {
-    dispatch(tr);
-  }
+export const indent = changeIndent(1);
+export const outdent = changeIndent(-1);
 
+/** 清除选区内的文字装饰；光标处只改变随后输入的文字，保留标题、代码及链接等语义。 */
+export const clearFormatting: Command = (state, dispatch) => {
+  const { from, to, empty } = state.selection;
+  const tr = state.tr;
+  updateColor(state, tr, null);
+  for (const name of ["strong", "em", "del", "u", "sub", "sup"]) {
+    const type = marks[name]!;
+    if (empty) tr.removeStoredMark(type);
+    else tr.removeMark(from, to, type);
+  }
+  dispatch?.(tr);
   return true;
 };

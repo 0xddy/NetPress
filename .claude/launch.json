@@ -49,22 +49,6 @@
         "artifacts/editor-spike"
       ],
       "port": 8767
-    },
-    {
-      "name": "host-wk6",
-      "runtimeExecutable": "dotnet",
-      "runtimeArgs": [
-        "G:/Development/Project/NetPress/.claude/worktrees/wk6-i18n/artifacts/bin/NetPress.Host/release/NetPress.Host.dll",
-        "--contentRoot",
-        "G:/Development/Project/NetPress/.claude/worktrees/wk6-i18n/src/NetPress.Host",
-        "--environment",
-        "Development",
-        "--urls",
-        "http://localhost:5086",
-        "--DataDirectory",
-        "C:/Users/DING/AppData/Local/Temp/claude/G--Development-Project-NetPress/2952763d-92aa-44bc-9aa5-6a35c800cf85/scratchpad/host-data"
-      ],
-      "port": 5086
     }
   ]
 }

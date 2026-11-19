@@ -1,0 +1,210 @@
+@using NetPress.Themes
+@inject IThemeSettingsStore SettingsStore
+
+<div class="pg-element-colors" data-site-style-panel="colors" hidden="@Hidden"
+     data-np-elements data-theme-settings="@Model.Theme.Settings?.GetRawText()" data-theme-styles="@Model.Theme.Styles?.GetRawText()"
+     data-parent-settings="@Model.Parent?.Settings?.GetRawText()" data-parent-styles="@Model.Parent?.Styles?.GetRawText()"
+     data-empty="@T["ThemeDesignElements.NoColor"].Value" data-empty-gradient="@T["ThemeDesignElements.NoGradient"].Value"
+     data-color-name="@T["ColorRow.Color"].Value" data-edit-color="@T[I18n.Mark("ThemeDesignElements.EditColor"), "{0}"].Value" data-gradient-name="@T["GradientRow.Gradient"].Value"
+     data-remove-preset="@T["MediaControl.Remove"].Value" data-preset-name="@T["ThemeDesignElements.PresetName"].Value"
+     data-invalid-gradient="@T["ThemeDesignElements.InvalidGradient"].Value">
+  <input type="hidden" name="styleElementColorPatch" value="" />
+  <input type="hidden" name="stylePalettePatch" value="" />
+  <div data-np-theme-ui-only data-elements-directory>
+    <p class="pg-element-colors__description">@T["ThemeDesignElements.Description"].Value</p>
+    <h4 class="pg-element-colors__eyebrow">@T["Colorcontrol.Palette"].Value</h4>
+    <button type="button" class="pg-element-colors__row pg-element-colors__palette-link" data-elements-open-palette>
+      <span class="pg-element-colors__samples" data-elements-summary aria-hidden="true"></span>
+      <span>@T["ThemeDesignElements.EditPalette"].Value</span><span aria-hidden="true">›</span>
+    </button>
+    <div class="pg-element-colors__section-head">
+      <h4 id="np-element-colors-list-label">@T["ThemeDesign.BlockElements"].Value</h4>
+      <button type="button" class="pg-element-colors__icon" data-elements-options aria-expanded="false"
+              aria-controls="np-element-colors-options" aria-label="@T["ThemeDesignElements.ElementsOptions"].Value">
+        <NpIcon Name="more" Size="18" />
+      </button>
+      <div class="pg-element-colors__options" id="np-element-colors-options" data-elements-options-menu hidden>
+        @foreach (var (id, label) in ElementNames())
+        {
+          <label><input type="checkbox" data-elements-level="@id" checked="@(!IsHeadingLevel(id))" disabled="@(!IsHeadingLevel(id))" /> @label</label>
+        }
+        <button type="button" class="np-btn np-btn--sm" data-elements-reset-all>@T["ThemeDesignElements.ResetAll"].Value</button>
+      </div>
+    </div>
+    <div class="pg-element-colors__rows" aria-labelledby="np-element-colors-list-label">
+      @foreach (var (id, label) in ElementNames())
+      {
+        <div class="pg-element-colors__element" data-elements-row="@id" hidden="@IsHeadingLevel(id)">
+          <button type="button" class="pg-element-colors__row" id="@($"np-element-color-{id}")" data-elements-open="@id"
+                  aria-expanded="false" aria-controls="np-element-colors-picker" aria-haspopup="dialog">
+            <span class="pg-element-colors__samples" data-elements-row-samples aria-hidden="true"></span><span>@label</span>
+          </button>
+          <button type="button" class="pg-element-colors__icon" data-elements-reset="@id" title="@T["ThemeDesign.ResetToken", label].Value"
+                  aria-label="@T["ThemeDesign.ResetToken", label].Value" hidden><span aria-hidden="true">↺</span></button>
+        </div>
+      }
+    </div>
+    <div class="pg-element-colors__picker" id="np-element-colors-picker" data-elements-picker popover="manual" role="dialog">
+      <div class="pg-element-colors__tabs" role="tablist" data-elements-channel-tabs>
+        @foreach (var (id, label) in ChannelNames())
+        {
+          <button type="button" role="tab" id="@($"np-element-color-channel-{id}")" aria-controls="np-element-colors-channel"
+                  data-elements-channel="@id" aria-selected="false" tabindex="-1">@label</button>
+        }
+      </div>
+      <div class="pg-element-colors__picker-body" id="np-element-colors-channel" data-elements-channel-panel>
+        <button type="button" class="pg-element-colors__selected" id="np-element-color-swatch" data-elements-edit-value aria-haspopup="dialog" aria-expanded="false" aria-controls="np-element-colors-editor">
+          <span data-elements-selected-sample aria-hidden="true"></span>
+          <span><strong data-elements-selected-label></strong><small data-elements-selected-value></small></span>
+        </button>
+        <div data-elements-picker-editor></div>
+        <ThemeDesignColorPicker Id="np-element-custom-color" />
+        <div class="pg-element-colors__picker-options" data-elements-picker-options></div>
+        <button type="button" class="np-btn np-btn--sm" data-elements-clear hidden>@T["RefControl.Clear"].Value</button>
+      </div>
+    </div>
+  </div>
+  <div class="pg-element-colors__palette" data-elements-palette hidden>
+    <div data-np-theme-ui-only>
+      <header class="pg-element-colors__palette-head">
+        <button type="button" class="pg-element-colors__icon" data-elements-back aria-label="@T["Navigation.Back"].Value">‹</button>
+        <h3 tabindex="-1" data-elements-palette-title>@T["ThemeDesignElements.EditPalette"].Value</h3>
+      </header>
+      <p class="pg-element-colors__description">@T["ThemeDesignElements.PaletteDescription"].Value</p>
+      <div class="pg-element-colors__tabs" role="tablist">
+        <button type="button" role="tab" id="np-style-palette-color" aria-controls="np-style-palette-panel" aria-selected="true" data-elements-palette-kind="colors">@T["ColorRow.Color"].Value</button>
+        <button type="button" role="tab" id="np-style-palette-gradient" aria-controls="np-style-palette-panel" aria-selected="false" tabindex="-1" data-elements-palette-kind="gradients">@T["GradientRow.Gradient"].Value</button>
+      </div>
+    </div>
+    <div id="np-style-palette-panel" role="tabpanel" aria-labelledby="np-style-palette-color">
+      <div data-elements-palette-theme data-np-theme-ui-only>
+        <div class="pg-element-colors__section-head">
+          <h4 class="pg-element-colors__eyebrow" data-elements-theme-label>@T["PatternWorkspace.Theme"].Value</h4>
+          @if (ThemePalette is not null)
+          {
+            <button type="button" class="pg-element-colors__icon" data-elements-theme-options aria-expanded="false" aria-controls="np-style-palette-theme-fields"
+                    aria-label="@T["ThemeDesignElements.ColorOptions"].Value"><NpIcon Name="more" Size="18" /></button>
+          }
+        </div>
+        <div class="pg-element-colors__swatches" data-elements-theme-swatches></div>
+      </div>
+      @if (ThemePalette is not null)
+      {
+        <div id="np-style-palette-theme-fields" data-elements-theme-fields hidden>@ThemePalette</div>
+      }
+      <div data-np-theme-ui-only>
+        <div class="pg-element-colors__section-head">
+          <h4 class="pg-element-colors__eyebrow" data-elements-custom-label>@T["ColorRow.Custom"].Value</h4>
+          <div class="pg-element-colors__custom-actions">
+            <button type="button" class="np-btn np-btn--sm" data-elements-details-done hidden>@T["SiteEditor.Done"].Value</button>
+            <button type="button" class="pg-element-colors__icon" data-elements-add aria-haspopup="dialog" aria-expanded="false"
+                    aria-controls="np-element-colors-editor" data-add-color="@T["ThemeDesignElements.AddColor"].Value"
+                    data-add-gradient="@T["ThemeDesignElements.AddGradient"].Value"
+                    aria-label="@T["ThemeDesignElements.AddColor"].Value"><span aria-hidden="true">+</span></button>
+            <button type="button" class="pg-element-colors__icon" data-elements-custom-options aria-expanded="false"
+                    aria-controls="np-custom-palette-options" data-color-options="@T["ThemeDesignElements.ColorOptions"].Value"
+                    data-gradient-options="@T["ThemeDesignElements.GradientOptions"].Value"
+                    aria-label="@T["ThemeDesignElements.ColorOptions"].Value" hidden><NpIcon Name="more" Size="18" /></button>
+          </div>
+          <div class="pg-element-colors__options" id="np-custom-palette-options" data-elements-custom-menu hidden>
+            <button type="button" class="np-btn np-btn--sm" data-elements-custom-details>@T["ThemeDesignElements.ShowDetails"].Value</button>
+            <button type="button" class="np-btn np-btn--sm" data-elements-custom-remove-all
+                    data-colors="@T["ThemeDesignElements.RemoveAllColors"].Value"
+                    data-gradients="@T["ThemeDesignElements.RemoveAllGradients"].Value">@T["ThemeDesignElements.RemoveAllColors"].Value</button>
+          </div>
+        </div>
+        <div class="pg-element-colors__swatches" data-elements-custom-swatches id="np-palette-custom-swatches"></div>
+        <div data-elements-palette-editor></div>
+        <ThemeDesignColorPicker Id="np-palette-custom-color" Side="left" />
+        <div data-elements-variations>
+          <h4 class="pg-element-colors__eyebrow">@T["ThemeDesignElements.Palettes"].Value</h4>
+          <div class="pg-element-colors__variation-grid">
+            @foreach (var choice in Model.Variations.Where(static choice => choice.Id.Length == 0 || choice.Id.StartsWith("colors-", StringComparison.Ordinal)))
+            {
+              <button type="button" class="pg-element-colors__variation" data-elements-variation-choice="@choice.Id"
+                      aria-pressed="false" aria-label="@ChoiceLabel(choice)" title="@ChoiceLabel(choice)"></button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-element-colors__editor" id="np-element-colors-editor" data-elements-editor data-np-theme-ui-only hidden>
+    <div class="pg-element-colors__gradient-editor" data-elements-gradient-fields>
+      <div class="np-gradient-track" id="np-elements-gradient-track" data-np-gradient-track hidden
+           data-gradient-label="@T["GradientRow.Gradient"].Value" data-gradient-instructions="@T["GradientRow.Instructions"].Value"
+           data-gradient-stop-label="@T["GradientRow.Stop"].Value" data-gradient-add-label="@T["GradientRow.AddStop"].Value"
+           data-gradient-remove-label="@T["GradientRow.RemoveStop"].Value" data-gradient-color-label="@T["ColorRow.Color"].Value"
+           data-gradient-opacity-label="@T["Cover.Opacity"].Value"></div>
+      <label>@T["GradientRow.Type"].Value <select class="np-select" data-elements-gradient-type>
+        <option value="linear">@T["GradientRow.Linear"].Value</option>
+        <option value="radial">@T["GradientRow.Radial"].Value</option>
+      </select></label>
+      <div class="np-gradient-angle" data-elements-angle-field>
+        <label>@T["GradientRow.Angle"].Value <input type="number" class="np-input" min="-360" max="360" step="any" data-elements-gradient-angle /></label>
+        <button type="button" class="np-gradient-angle__dial" role="slider" data-gradient-angle-dial aria-label="@T["GradientRow.Angle"].Value"></button>
+      </div>
+    </div>
+    <details class="pg-element-colors__advanced" data-elements-advanced>
+      <summary>@T["Preferences.Advanced"].Value</summary>
+      <label data-elements-name-field>@T["ThemeDesignElements.PresetName"].Value
+        <input class="np-input" type="text" maxlength="100" data-elements-name />
+      </label>
+      <div data-elements-gradient-value>
+        <label>@T["GradientRow.Gradient"].Value <input class="np-input np-mono" type="text" maxlength="4096" spellcheck="false" data-elements-value /></label>
+      </div>
+      <span class="pg-element-colors__editor-sample" data-elements-editor-sample aria-hidden="true"></span>
+    </details>
+    <p class="pg-element-colors__error" role="alert" data-elements-error hidden></p>
+    <div class="pg-element-colors__editor-actions">
+      <button type="button" class="np-btn np-btn--sm" data-elements-remove>@T["MediaControl.Remove"].Value</button>
+      <button type="button" class="np-btn np-btn--sm" data-elements-cancel>@T["Common.Cancel"].Value</button>
+      <button type="button" class="np-btn np-btn--sm" data-elements-apply>@T["SiteEditor.Done"].Value</button>
+    </div>
+  </div>
+  <div hidden>
+    @foreach (var variation in SettingsStore.Variations(Model.Theme.Id))
+    {
+      <span data-elements-variation="@variation.Id" data-settings="@variation.Settings?.GetRawText()" data-styles="@variation.Styles?.GetRawText()"></span>
+    }
+  </div>
+</div>
+
+@code {
+    /// <summary>站点样式工作区中的主题、父主题与当前变体。</summary>
+    [Parameter, EditorRequired]
+    public ThemeSettingsModel Model { get; set; } = null!;
+
+    /// <summary>当前导航未选择颜色分面时隐藏面板。</summary>
+    [Parameter]
+    public bool Hidden { get; set; }
+
+    /// <summary>复用现有主题颜色令牌编辑器。</summary>
+    [Parameter]
+    public RenderFragment? ThemePalette { get; set; }
+
+    private (string Id, string Label)[] ElementNames() =>
+    [
+        ("text", T["Elements.Text"].Value), ("background", T["ThemeDesign.Background"].Value),
+        ("link", T["Elements.Link"].Value), ("caption", T["VideoTracks.Captions"].Value),
+        ("button", T["Elements.Button"].Value), ("heading", T["Elements.Heading"].Value),
+        ("h1", "H1"), ("h2", "H2"), ("h3", "H3"), ("h4", "H4"), ("h5", "H5"), ("h6", "H6"),
+    ];
+
+    private (string Id, string Label)[] ChannelNames() =>
+    [
+        ("default", T["Common.Default"].Value), ("hoverText", T["Elements.Hover"].Value),
+        ("text", T["Elements.Text"].Value), ("background", T["ThemeDesign.Background"].Value),
+        ("gradient", T["GradientRow.Gradient"].Value),
+    ];
+
+    private static bool IsHeadingLevel(string id) => id.Length == 2 && id[0] == 'h';
+
+    private string ChoiceLabel(ThemeVariationChoice choice)
+    {
+        if (choice.Id.Length == 0)
+            return T["ThemeDesignVariations.Default"].Value;
+        var separator = choice.Title.IndexOf(" · ", StringComparison.Ordinal);
+        return separator >= 0 ? choice.Title[(separator + 3)..] : choice.Title;
+    }
+}

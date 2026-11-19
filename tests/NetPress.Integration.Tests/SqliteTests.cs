@@ -1,9 +1,20 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
+using NetPress.Data;
 using NetPress.Data.Sqlite;
+using NetPress.Modules.Posts;
+using NetPress.Testing;
+using NetPress.Users;
 
 namespace NetPress.Integration.Tests;
 
-/// <summary>SQLite：能力描述；同一个库上依次跑迁移与设置 / 站点描述读写、站点描述存储往返、内容保存查询与前台请求、插件自建表；任务租约。</summary>
+/// <summary>SQLite：能力描述；同库迁移与存储往返、内容与前台、插件自建表；独立站点验收文章形式接口与并发；任务租约与去重。</summary>
 public sealed class SqliteTests : IAsyncDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"netpress-test-{Guid.NewGuid():N}.db");
@@ -11,6 +22,52 @@ public sealed class SqliteTests : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private string ConnectionString => $"Data Source={_path}";
+
+    [Fact]
+    public async Task 并发缓存检查合并排队查询但仍观察入场前的提交()
+    {
+        var cancellation = Ct;
+        await using var writer = new SqliteConnection(ConnectionString);
+        await writer.OpenAsync(cancellation);
+        await using var write = writer.CreateCommand();
+        write.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE revision_probe (value INTEGER);";
+        await write.ExecuteNonQueryAsync(cancellation);
+
+        var reader = new SqliteConnection(ConnectionString);
+        using var observation = new DatabaseCacheRevision(reader, "SELECT capture(data_version) FROM pragma_data_version");
+        using var release = new ManualResetEventSlim();
+        var captured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        reader.CreateFunction("capture", (long version) =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                captured.SetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(10), cancellation))
+                    throw new TimeoutException();
+            }
+            return version;
+        });
+        var first = Task.Run(async () => await observation.ReadAsync(cancellation), cancellation);
+        Task<long>[] queued;
+        long oldGeneration;
+        try
+        {
+            await captured.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            write.CommandText = "INSERT INTO revision_probe VALUES (1)";
+            await write.ExecuteNonQueryAsync(cancellation);
+            queued = Enumerable.Range(0, 16).Select(_ => observation.ReadAsync(cancellation).AsTask()).ToArray();
+        }
+        finally
+        {
+            release.Set();
+            oldGeneration = await first;
+        }
+        Assert.All(await Task.WhenAll(queued), current => Assert.Equal(oldGeneration + 1, current));
+        Assert.Equal(2, reads);
+        Assert.Equal(oldGeneration + 1, await observation.ReadAsync(cancellation));
+        Assert.Equal(3, reads);
+    }
 
     [Fact]
     public async Task 能力描述_迁移与设置站点描述_存储往返_内容与前台_插件自建表()
@@ -34,6 +91,202 @@ public sealed class SqliteTests : IAsyncDisposable
 
         // —— 步骤：插件自建表的迁移与读写 ——
         await DatabaseAssertions.插件自建表的迁移与读写(provider, ConnectionString, Ct);
+
+        await 文章形式的真实接口与并发首次分配();
+    }
+
+    private static async Task 文章形式的真实接口与并发首次分配()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(new TestSiteOptions(), plugins: [typeof(PostsPlugin)], cancellationToken: Ct);
+        async Task<ClaimsPrincipal> User(string name, string role)
+        {
+            var saved = await site.Users.SaveAsync(new UserDraft { UserName = name, Email = $"{name}@example.test", Roles = [role] }, "secret-pass-1", Ct);
+            Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+            return NetPressClaims.ForUser(saved.User!.Id, name);
+        }
+        var author = await User("format-author", CoreRoles.Author);
+        var subscriber = await User("format-subscriber", CoreRoles.Subscriber);
+        var editor = await User("format-editor", CoreRoles.Editor);
+        async Task<JsonElement> Request(string method, string path, object? body, ClaimsPrincipal? user, int expected)
+        {
+            var response = await site.SendAsync(new TestRequest(path)
+            {
+                Method = method,
+                User = user,
+                Body = body is null ? null : JsonSerializer.Serialize(body, JsonSerializerOptions.Web),
+                ContentType = "application/json",
+            }, Ct);
+            Assert.True(response.StatusCode == expected, $"{method} {path}: {response.StatusCode}, {response.Body}");
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+        Task<JsonElement> Create(string title) => Request("POST", "/api/v1/content/post", new { title }, author, 201);
+        Task<JsonElement> Update(long id, object body) => Request("PUT", $"/api/v1/content/post/{id}", body, author, 200);
+        Task<JsonElement> Read(long id) => Request("GET", $"/api/v1/content/post/{id}?include=false", null, author, 200);
+        async Task<int> FormatTerms()
+        {
+            await using var scope = site.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<NetPressDbContext>().Terms.CountAsync(t => t.Taxonomy == PostFormats.Taxonomy, Ct);
+        }
+
+        // 无写权限的请求不得顺便创建形式术语。
+        var beforeDenied = await FormatTerms();
+        await Request("POST", "/api/v1/content/post", new { title = "拒绝", format = "audio" }, subscriber, 403);
+        await Request("POST", "/api/v1/content/post", new { title = "匿名", format = "audio" }, null, 401);
+        Assert.Equal(beforeDenied, await FormatTerms());
+
+        var first = await Create("形式并发甲");
+        var second = await Create("形式并发乙");
+        var id = first.GetProperty("id").GetInt64();
+        var secondId = second.GetProperty("id").GetInt64();
+        Assert.Equal("standard", first.GetProperty("format").GetString());
+        // 不同请求作用域首次分配同一形式，落库只能有一个 canonical 术语。
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<JsonElement> ConcurrentUpdate(long contentId)
+        {
+            await gate.Task.WaitAsync(Ct);
+            return await Update(contentId, new { format = "quote" });
+        }
+        var one = ConcurrentUpdate(id);
+        var two = ConcurrentUpdate(secondId);
+        gate.SetResult();
+        var assigned = await Task.WhenAll(one, two);
+        Assert.All(assigned, item => Assert.Equal("quote", item.GetProperty("format").GetString()));
+        await using (var scope = site.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NetPressDbContext>();
+            var term = Assert.Single(await db.Terms.Where(t => t.Taxonomy == PostFormats.Taxonomy).ToListAsync(Ct));
+            Assert.Equal("post-format-quote", term.Slug);
+            Assert.Equal(2, await db.ContentTerms.CountAsync(t => t.TermId == term.Id && (t.ContentId == id || t.ContentId == secondId), Ct));
+        }
+
+        var category = (await site.Terms.SaveAsync(new TermDraft("category") { Name = "形式验收分类", Slug = "format-category" }, Ct)).Term!;
+        var tag = (await site.Terms.SaveAsync(new TermDraft("tag") { Name = "形式验收标签", Slug = "format-tag" }, Ct)).Term!;
+        var visibleTerms = new Dictionary<string, long[]> { ["category"] = [category.Id], ["tag"] = [tag.Id] };
+        var legacy = await Update(id, new { title = "旧客户端", terms = visibleTerms });
+        Assert.Equal("quote", legacy.GetProperty("format").GetString());
+        Assert.False(legacy.TryGetProperty("termDetails", out _));
+        var version = legacy.GetProperty("version").GetInt32();
+        var beforeAutosave = await FormatTerms();
+        await Request("POST", $"/api/v1/content/post/{id}/autosave", new { title = "自动保存", format = "video", terms = new Dictionary<string, long[]>() }, author, 200);
+        var afterAutosave = await Read(id);
+        Assert.Equal("quote", afterAutosave.GetProperty("format").GetString());
+        Assert.Equal(version, afterAutosave.GetProperty("version").GetInt32());
+        Assert.Equal("旧客户端", afterAutosave.GetProperty("title").GetString());
+        Assert.Equal(beforeAutosave, await FormatTerms());
+
+        // 全部九种形式往返，省略 include 时也要有 format，但不得泄漏 termDetails。
+        foreach (var format in PostFormats.All)
+        {
+            var updated = await Update(id, new { format });
+            Assert.Equal(format, updated.GetProperty("format").GetString());
+            var read = await Read(id);
+            Assert.Equal(format, read.GetProperty("format").GetString());
+            Assert.False(read.TryGetProperty("termDetails", out _));
+            Assert.Equal(category.Id, read.GetProperty("terms").GetProperty("category")[0].GetInt64());
+            Assert.Equal(tag.Id, read.GetProperty("terms").GetProperty("tag")[0].GetInt64());
+        }
+        var count = await FormatTerms();
+        await Request("PUT", $"/api/v1/content/post/{id}", new { format = "unsupported" }, author, 422);
+        await Request("POST", "/api/v1/content/page", new { title = "页面形式拒绝", format = "quote" }, editor, 422);
+        await Request("PUT", $"/api/v1/content/post/{id}", new { format = "chat" }, subscriber, 403);
+        Assert.Equal(count, await FormatTerms());
+        Assert.Equal("audio", (await Read(id)).GetProperty("format").GetString());
+        var cleared = await Update(id, new { format = "standard" });
+        Assert.Equal("standard", cleared.GetProperty("format").GetString());
+        var clearedTerms = cleared.GetProperty("terms");
+        Assert.True(!clearedTerms.TryGetProperty(PostFormats.Taxonomy, out var formats) || formats.GetArrayLength() == 0);
+        Assert.Equal(category.Id, clearedTerms.GetProperty("category")[0].GetInt64());
+        Assert.Equal(tag.Id, clearedTerms.GetProperty("tag")[0].GetInt64());
+
+        var list = await Request("GET", "/api/v1/content/post?status=draft&include=false", null, author, 200);
+        var items = list.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal("standard", items.Single(i => i.GetProperty("id").GetInt64() == id).GetProperty("format").GetString());
+        Assert.Equal("quote", items.Single(i => i.GetProperty("id").GetInt64() == secondId).GetProperty("format").GetString());
+        Assert.All(items, item => Assert.False(item.TryGetProperty("termDetails", out _)));
+
+        var created = await Request("POST", "/api/v1/content/post", new { title = "直接新建引语", format = "quote", terms = visibleTerms }, author, 201);
+        Assert.Equal("quote", created.GetProperty("format").GetString());
+        Assert.Equal(category.Id, created.GetProperty("terms").GetProperty("category")[0].GetInt64());
+        Assert.Equal(tag.Id, created.GetProperty("terms").GetProperty("tag")[0].GetInt64());
+    }
+
+    [Fact]
+    public async Task 自动保存覆盖后恢复接口拒绝旧快照并恢复当前快照()
+    {
+        await using var fixture = new ShellFixture();
+        await using var site = await fixture.CreateSiteAsync(new TestSiteOptions(), plugins: [typeof(PostsPlugin)], cancellationToken: Ct);
+        const string userName = "snapshot-author";
+        var saved = await site.Users.SaveAsync(new UserDraft { UserName = userName, Email = $"{userName}@example.test", Roles = [CoreRoles.Author] }, "secret-pass-1", Ct);
+        Assert.False(saved.Vetoed, string.Join("；", saved.Messages));
+        var author = NetPressClaims.ForUser(saved.User!.Id, userName);
+
+        async Task<TestResponse> Request(string method, string path, int expected, string? title = null, string? etag = null)
+        {
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (etag is not null)
+            {
+                headers["If-Match"] = etag;
+            }
+            var response = await site.SendAsync(new TestRequest(path)
+            {
+                Method = method,
+                User = author,
+                Body = title is null ? null : JsonSerializer.Serialize(new { title }, JsonSerializerOptions.Web),
+                Headers = headers,
+            }, Ct);
+            Assert.True(response.StatusCode == expected, $"{method} {path}: {response.StatusCode}, {response.Body}");
+            return response;
+        }
+
+        static JsonElement ReadBody(TestResponse response)
+        {
+            using var json = JsonDocument.Parse(response.Body);
+            return json.RootElement.Clone();
+        }
+
+        const string originalTitle = "文章原题";
+        const string newTitle = "自动保存乙";
+        var creation = await Request("POST", "/api/v1/content/post", StatusCodes.Status201Created, originalTitle);
+        var original = ReadBody(creation);
+        var originalVersion = original.GetProperty("version").GetInt32();
+        var originalEtag = creation.Headers.ETag.ToString();
+        Assert.NotEmpty(originalEtag);
+        var contentPath = $"/api/v1/content/post/{original.GetProperty("id").GetInt64()}";
+        var autosavePath = $"{contentPath}/autosave";
+        var first = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, "自动保存甲"));
+        var revisionId = first.GetProperty("id").GetInt64();
+        var revisionPath = $"{contentPath}/revisions/{revisionId}";
+        var oldSnapshot = ReadBody(await Request("GET", revisionPath, StatusCodes.Status200OK));
+        Assert.Equal("自动保存甲", oldSnapshot.GetProperty("title").GetString());
+        var oldTimestamp = oldSnapshot.GetProperty("createdAt");
+
+        // 冻结的夹具时钟下，覆盖仍应更新同一条修订的时间戳。
+        var second = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, newTitle));
+        Assert.Equal(revisionId, second.GetProperty("id").GetInt64());
+        Assert.True(second.GetProperty("createdAt").GetDateTimeOffset() > oldTimestamp.GetDateTimeOffset());
+
+        var restorePath = $"{revisionPath}/restore";
+        await Request("POST", $"{restorePath}?revisionAt={Uri.EscapeDataString(oldTimestamp.GetString()!)}", StatusCodes.Status409Conflict, etag: originalEtag);
+        var unchanged = ReadBody(await Request("GET", contentPath, StatusCodes.Status200OK));
+        Assert.Equal(originalTitle, unchanged.GetProperty("title").GetString());
+        Assert.Equal(originalVersion, unchanged.GetProperty("version").GetInt32());
+
+        var current = ReadBody(await Request("GET", revisionPath, StatusCodes.Status200OK));
+        Assert.Equal(newTitle, current.GetProperty("title").GetString());
+        var currentTimestamp = Uri.EscapeDataString(current.GetProperty("createdAt").GetString()!);
+        var restored = await Request("POST", $"{restorePath}?revisionAt={currentTimestamp}", StatusCodes.Status200OK, etag: originalEtag);
+        var reloaded = ReadBody(await Request("GET", contentPath, StatusCodes.Status200OK));
+        Assert.Equal(newTitle, reloaded.GetProperty("title").GetString());
+        Assert.True(reloaded.GetProperty("version").GetInt32() > originalVersion);
+
+        // 旧客户端省略快照时间时，仍按修订 ID 恢复最新内容。
+        const string legacyTitle = "自动保存丙";
+        var legacyAutosave = ReadBody(await Request("POST", autosavePath, StatusCodes.Status200OK, legacyTitle));
+        var legacyPath = $"{contentPath}/revisions/{legacyAutosave.GetProperty("id").GetInt64()}/restore";
+        var legacy = ReadBody(await Request("POST", legacyPath, StatusCodes.Status200OK, etag: restored.Headers.ETag.ToString()));
+        Assert.Equal(legacyTitle, legacy.GetProperty("title").GetString());
     }
 
     [Theory]
@@ -43,6 +296,10 @@ public sealed class SqliteTests : IAsyncDisposable
     [InlineData("cancel", 3)]
     public Task 旧租约结束不能覆盖已被其他执行者领取的任务(string outcome, int maxAttempts) =>
         JobLeaseAssertions.旧租约结束不能覆盖已被其他执行者领取的任务(new SqliteDatabaseProvider(), ConnectionString, outcome, maxAttempts);
+
+    [Fact]
+    public Task 并发入队保留唯一任务并释放终态占位() =>
+        JobDeduplicationAssertions.并发入队保留唯一任务并释放终态占位(new SqliteDatabaseProvider(), ConnectionString, Ct);
 
     public ValueTask DisposeAsync()
     {

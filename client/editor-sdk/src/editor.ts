@@ -16,7 +16,7 @@
  * ```
  */
 import type { ComponentChildren } from "preact";
-import type { Block, BlockAttributes } from "./blocks";
+import type { Block, BlockAttributes } from "./blocks.js";
 
 /** 编辑模块拿到的宿主信息：后台挂载上下文里的那几样 + 正在编辑的内容。 */
 export interface BlockEditContext {
@@ -37,6 +37,8 @@ export interface BlockEditContext {
 
 /** 一个属性的 schema（GET /api/v1/blocks 里的形状；编辑模块按它取缺省值、范围）。 */
 export interface AttributeSchemaInfo {
+  /** content 为作者内容，local 为编辑器局部值；未声明时为空。 */
+  readonly role?: "content" | "local" | null | undefined;
   /** string / integer / number / boolean / enum / array / object / richtext / media / ref / color / url。 */
   readonly type: string;
   readonly title?: string | undefined;
@@ -88,8 +90,9 @@ export interface BlockEditorDefinition<TAttrs extends BlockAttributes = BlockAtt
   readonly inspector?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
   /** 区块工具栏中间那一段追加的按钮。 */
   readonly toolbar?: ((props: BlockEditProps<TAttrs>) => ComponentChildren) | undefined;
-  /** 检查器里要不要按属性 schema 自动生成的那组控件；缺省要。自己全画了就关掉。 */
-  readonly autoInspector?: boolean | undefined;
+  /** 缺省生成属性控件。false 关闭整组；属性映射中值为 false 的键由插件自行呈现。 */
+  readonly autoInspector?:
+    boolean | Readonly<Partial<Record<keyof TAttrs & string, boolean>>> | undefined;
 }
 
 /** 声明一个区块编辑模块（给类型推断用，原样返回）。 */

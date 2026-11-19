@@ -17,18 +17,23 @@ internal static class BlockContexts
     /// <param name="content">当前内容；没有（区域、样板）为 <see langword="null"/>。</param>
     /// <param name="page">本次请求的页面上下文；没有为 <see langword="null"/>。</param>
     /// <param name="preview">是否编辑器预览（不走缓存、不排队资源）。</param>
+    /// <param name="model">已经读取的当前内容，避免正文边界投影重复查询。</param>
     /// <returns>选项。</returns>
-    public static BlockRenderOptions For(ContentRef? content, PageContext? page, bool preview = false)
+    public static BlockRenderOptions For(ContentRef? content, PageContext? page, bool preview = false, Content? model = null)
     {
         var context = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (page?.Request is { IsFrontPage: true, Page: 1 })
+            context["siteFrontPage"] = true;
         if (content is { } reference)
         {
             context["contentId"] = reference.Id;
             context["contentType"] = reference.Type;
             context["contentRef"] = reference;
+            if (model?.Id == reference.Id)
+                context[BlockContextKeys.Content] = model;
         }
 
         // 页面上下文走选项的正式槽位，不混进模板能看到的 context
-        return new BlockRenderOptions { Context = context, Preview = preview, Page = page };
+        return new BlockRenderOptions { Context = context, Preview = preview, Page = page, UseTemplateExamples = page?.UseTemplateExamples == true };
     }
 }

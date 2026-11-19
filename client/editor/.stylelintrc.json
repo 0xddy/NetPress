@@ -47,6 +47,15 @@
         "function-disallowed-list": null,
         "declaration-property-value-disallowed-list": null
       }
+    },
+    {
+      "files": ["src/media/native-waveform/player.css"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "declaration-no-important": null,
+        "declaration-property-value-allowed-list": null
+      }
     }
   ]
 }

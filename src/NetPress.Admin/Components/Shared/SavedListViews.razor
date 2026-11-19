@@ -1,0 +1,43 @@
+@* 本机命名视图使用当前账号、站点与列表作为作用域。命令面板打开对话框，经典列表的屏幕选项沿用 WordPress 的控件。 *@
+@inject AdminContext Admin
+@if (Admin.UserId is long userId && Keys is { } keys)
+{
+  <NpDialog Id="np-saved-list-views" Title="@T["SavedViews.Title"].Value" Closable="true" data-np-saved-list-views
+            data-list="@List" data-user="@userId" data-site="@Admin.Site.Url" data-keys="@keys">
+    <ChildContent>
+      <div class="np-field">
+        <label class="np-label" for="np-saved-view-choice">@T["MoreMenu.View"].Value</label>
+        <div class="np-row">
+          <select id="np-saved-view-choice" class="np-select" data-view-choice></select>
+          <button type="button" class="np-btn np-btn--primary" data-view-apply>@T["Linktoolbar.Apply"].Value</button>
+          <button type="button" class="np-btn np-btn--danger-quiet" data-view-delete>@T["Common.Delete"].Value</button>
+        </div>
+      </div>
+      <form class="np-field" method="dialog" action="#np-saved-list-views">
+        <label class="np-label" for="np-saved-view-name">@T["SavedViews.Name"].Value</label>
+        <div class="np-row">
+          <input id="np-saved-view-name" class="np-input" maxlength="80" data-view-name />
+          <button type="submit" class="np-btn" data-view-save>@T["SavedViews.SaveCurrent"].Value</button>
+        </div>
+      </form>
+      <p role="status" aria-live="polite" data-view-status></p>
+    </ChildContent>
+  </NpDialog>
+}
+
+@code {
+    [Parameter, EditorRequired] public string List { get; set; } = "";
+
+    private string? Keys => List switch
+    {
+        "audit" => "q from to user objectType action",
+        "jobs" => "status type",
+        "media" => "mode view mime m q author pageSize",
+        "users" => "q role pageSize",
+        "comments" => "q status content order pageSize",
+        "plugins" => "q filter pageSize",
+        _ when List.StartsWith("content.", StringComparison.Ordinal) => "q status author order filter term.*",
+        _ when List.StartsWith("terms.", StringComparison.Ordinal) => "q order",
+        _ => null,
+    };
+}

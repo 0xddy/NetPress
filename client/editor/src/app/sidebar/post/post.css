@@ -1,0 +1,42 @@
+/* 按 wp-parity2 实拍校正文章设置行；较高的选择器优先级使样式不依赖共享样式表的加载顺序。 */
+.npe-post-summary .npe-post-featured__toggle.npe-c-button {
+  border: 1px solid var(--npa-wp-sb-featured-border);
+  box-shadow: none;
+  color: var(--npa-wp-text);
+}
+
+.npe-post-summary .npe-post-info__line {
+  line-height: 1.6;
+}
+
+.npe-post-summary .npe-post-rows {
+  gap: 4px;
+}
+
+.npe-post-rows .npe-post-row__control .npe-c-button {
+  padding: 4px 12px;
+}
+
+.npe-post-rows .npe-post-row__control .npe-c-button.has-icon {
+  min-height: 34px;
+  padding-left: 8px;
+}
+
+/* 参考站的格式选项每行 28px，单选与文字间隔 8px。 */
+.npe-post-format__options .npe-sb-radio__options {
+  gap: 10px;
+}
+
+.npe-post-format__options .npe-sb-radio__option {
+  column-gap: 8px;
+}
+.npe-post-template-create {
+  display: grid;
+  gap: 16px;
+}
+
+.npe-post-template-create__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

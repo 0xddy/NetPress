@@ -13,10 +13,14 @@
 @using NetPress.Menus
 @inject MenuEditorService Editor
 @inject NavigationManager Navigation
-<PageTitle>@T["菜单"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["MenusPlugin.Menus"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["菜单"]" />
+  <NpPageHeader Title="@T["MenusPlugin.Menus"].Value" />
+@if (_canManageNavigation)
+{
+  <p><a href="/admin/site-editor/navigation" data-enhance-nav="false">@T["CommandPalette.Navigation"].Value</a></p>
+}
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
@@ -33,14 +37,14 @@
   var newUrl = query.With("new", "1", resetPage: false);
   var hasItems = _model.Items.Count > 0;
 }
-<NpPageHeader Title="@T["菜单"]" />
+<NpPageHeader Title="@T["MenusPlugin.Menus"].Value" />
 
 @* 页签（nav-tab-wrapper）：「管理位置」只在主题链声明了位置且至少有一个菜单时出现（同 WordPress） *@
-<nav class="np-navtabs pg-menus__tabs" aria-label="@T["次要菜单"]">
-  <a class="np-navtabs__item" href="@AdminPaths.Menus" aria-current="@(_model.LocationsTab ? null : "page")">@T["编辑菜单"]</a>
+<nav class="np-navtabs pg-menus__tabs" aria-label="@T["MenuEditor.SecondaryMenu"].Value">
+  <a class="np-navtabs__item" href="@AdminPaths.Menus" aria-current="@(_model.LocationsTab ? null : "page")">@T["MenuEditor.EditMenus"].Value</a>
   @if (_model.ShowLocationsTab)
   {
-    <a class="np-navtabs__item" href="@LocationsUrl" aria-current="@(_model.LocationsTab ? "page" : null)">@T["管理位置"]</a>
+    <a class="np-navtabs__item" href="@LocationsUrl" aria-current="@(_model.LocationsTab ? "page" : null)">@T["MenuEditor.ManageLocations"].Value</a>
   }
 </nav>
 
@@ -53,7 +57,7 @@
 {
   @* 「管理位置」（nav-menus.php?action=locations）：每个位置一个下拉，「保存更改」合并进已有的指派（没出现的位置不动，「— 选择菜单 —」摘下）。
      这一页没有「显示选项」。有脚本时下拉改了，「编辑」链接只在选回原来的菜单时显示（nav-menu.js） *@
-  <p class="pg-menus__locations-intro">@string.Format(System.Globalization.CultureInfo.CurrentCulture, T.TranslatePlural("您的主题支持一个菜单，请选择您希望使用的菜单。", "您的主题支持 {0} 个菜单，请分别选择您希望在每一处出现的菜单。", _model.Assignments.Count), _model.Assignments.Count)</p>
+  <p class="pg-menus__locations-intro">@string.Format(System.Globalization.CultureInfo.CurrentCulture, T.TranslatePlural("MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", "MenuEditor.YourThemeSupportsOneMenuSelectWhichMenuYouWould", _model.Assignments.Count), _model.Assignments.Count)</p>
   <div class="pg-menus__locations" id="np-menu-locations-wrap">
     <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" data-np-menu-locations>
       <AntiforgeryToken />
@@ -63,8 +67,8 @@
       <table class="np-table np-table--fixed pg-menus__locations-table" id="np-menu-locations-table">
         <thead>
           <tr>
-            <th scope="col" class="pg-menus__locations-col">@T["菜单位置"]</th>
-            <th scope="col">@T["已指派的菜单"]</th>
+            <th scope="col" class="pg-menus__locations-col">@T["MenuEditor.MenuLocations"].Value</th>
+            <th scope="col">@T["MenuEditor.AssignedMenus"].Value</th>
           </tr>
         </thead>
         <tbody>
@@ -72,10 +76,10 @@
           {
             var selectId = "locations-" + row.Key;
             <tr>
-              <td class="pg-menus__location-title"><label for="@selectId">@T[row.Label]</label></td>
+              <td class="pg-menus__location-title"><label for="@selectId">@T[row.Label].Value</label></td>
               <td class="pg-menus__location-menus">
                 <select class="np-select" name="@("assign." + row.Key)" id="@selectId" data-np-menu-assign>
-                  <option value="0">@T["— 选择菜单 —"]</option>
+                  <option value="0">@T["MenuEditor.SelectAMenu"].Value</option>
                   @foreach (var option in _model.MenuOptions)
                   {
                     var current = row.MenuId is { } assigned && option.Value == Str(assigned);
@@ -86,11 +90,11 @@
                   @if (row.MenuId is { } menuId)
                   {
                     <span class="pg-menus__location-edit" data-np-menu-assign-edit="@selectId">
-                      <a href="@(AdminPaths.Menus + "?menu=" + Str(menuId))"><span aria-hidden="true">@T["编辑"]</span><span class="np-sr">@T["编辑选中的菜单"]</span></a>
+                      <a href="@(AdminPaths.Menus + "?menu=" + Str(menuId))"><span aria-hidden="true">@T["Common.Edit"].Value</span><span class="np-sr">@T["MenuEditor.EditTheSelectedMenu"].Value</span></a>
                     </span>
                   }
                   <span class="pg-menus__location-add">
-                    <a href="@(AdminPaths.Menus + "?new=1&use-location=" + Uri.EscapeDataString(row.Key))">@T["使用新菜单"]</a>
+                    <a href="@(AdminPaths.Menus + "?new=1&use-location=" + Uri.EscapeDataString(row.Key))">@T["MenuEditor.UseNewMenu"].Value</a>
                   </span>
                 </div>
               </td>
@@ -99,7 +103,7 @@
         </tbody>
       </table>
       <p class="pg-menus__locations-controls">
-        <button type="submit" class="np-btn np-btn--primary">@T["保存更改"]</button>
+        <button type="submit" class="np-btn np-btn--primary">@T["DiscussionSettingsPage.SaveChanges"].Value</button>
       </p>
     </form>
   </div>
@@ -110,11 +114,11 @@
 <SectionContent SectionName="@AdminSections.ScreenMeta">
   <NpScreenMeta>
     <fieldset class="np-fieldset" data-np-menu-screen="@ScreenKey" data-np-screen-save="@Endpoints.ScreenOptionsEndpoints.Path">
-      <legend class="np-screen-meta__legend">@T["显示高级菜单属性"]</legend>
+      <legend class="np-screen-meta__legend">@T["MenuEditor.ShowAdvancedMenuProperties"].Value</legend>
       <div class="np-screen-meta__row">
         @foreach (var (column, columnLabel) in AdvancedColumns)
         {
-          <label class="np-check" for="@(column + "-hide")"><input type="checkbox" id="@(column + "-hide")" name="@(column + "-hide")" value="@column" checked="@(!_hidden.Contains(column))" data-np-menu-column />@T[columnLabel]</label>
+          <label class="np-check" for="@(column + "-hide")"><input type="checkbox" id="@(column + "-hide")" name="@(column + "-hide")" value="@column" checked="@(!_hidden.Contains(column))" data-np-menu-column />@T[columnLabel].Value</label>
         }
       </div>
     </fieldset>
@@ -126,24 +130,24 @@
   @if (_model.Choices.Count > 1)
   {
     <form method="get" action="@query.Path" class="pg-menus__pick">
-      <label for="np-menu-pick">@T["选择要编辑的菜单："]</label>
+      <label for="np-menu-pick">@T["MenuEditor.SelectTheMenuToEdit"].Value</label>
       <select class="np-select" id="np-menu-pick" name="menu">
         @foreach (var choice in _model.Choices)
         {
           <option value="@choice.Value" selected="@(menu is not null && !_model.Creating && choice.Value == Str(menu.Id))">@choice.Label</option>
         }
       </select>
-      <button type="submit" class="np-btn np-btn--sm">@T["选择"]</button>
-      <span>@((MarkupString)T["或<a href=\"{0}\">创建一个新菜单</a>。不要忘记保存您的更改！", WebUtility.HtmlEncode(newUrl)])</span>
+      <button type="submit" class="np-btn np-btn--sm">@T["MediaControl.Select"].Value</button>
+      <span>@((MarkupString)T["MenuEditor.OrAHrefCreateANewMenuADoNot", WebUtility.HtmlEncode(newUrl)].Value)</span>
     </form>
   }
   else if (_model.Choices.Count == 1 && !creating)
   {
-    <span>@((MarkupString)T["在下面编辑您的菜单，或<a href=\"{0}\">创建一个新菜单</a>。不要忘记保存您的更改！", WebUtility.HtmlEncode(newUrl)])</span>
+    <span>@((MarkupString)T["MenuEditor.EditYourMenuBelowOrAHrefCreateANew", WebUtility.HtmlEncode(newUrl)].Value)</span>
   }
   else
   {
-    <span>@T["在此创建您的第一个菜单。"]</span>
+    <span>@T["MenuEditor.CreateYourFirstMenuHere"].Value</span>
   }
 </div>
 
@@ -172,10 +176,10 @@
 <div class="pg-menus" data-np-menu-page="@Endpoints.MenuActionEndpoints.ItemsPath">
   @* 左栏：添加菜单项（新建时整栏变灰，同 WordPress 的 .metabox-holder-disabled） *@
   <div class="@NpClasses.Join("pg-menus__side", creating ? "is-disabled" : null)" inert="@creating">
-    <h2 class="pg-menus__h2">@T["添加菜单项"]</h2>
+    <h2 class="pg-menus__h2">@T["MenuEditor.AddMenuItem"].Value</h2>
     <div class="pg-menus__accordion">
       <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel is null or "content")">
-        <summary class="pg-menus__section-title">@T["内容"]</summary>
+        <summary class="pg-menus__section-title">@T["CommandPalette.Content"].Value</summary>
         @if (!creating)
         {
           <div class="pg-menus__section-body">
@@ -185,24 +189,24 @@
                 <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
               }
               <input type="hidden" name="add" value="content" />
-              <label class="np-sr" for="np-menu-type">@T["类型"]</label>
+              <label class="np-sr" for="np-menu-type">@T["PatternsPanel.Type"].Value</label>
               <select class="np-select" id="np-menu-type" name="type">
                 @foreach (var option in _model.Types)
                 {
-                  <option value="@option.Value" selected="@(option.Value == _model.Type)">@T[option.Label]</option>
+                  <option value="@option.Value" selected="@(option.Value == _model.Type)">@option.Label</option>
                 }
               </select>
               <span class="pg-menus__search">
-                <label class="np-sr" for="np-menu-qc">@T["搜索"]</label>
-                <input class="np-input" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="@T["搜索"]" autocomplete="off" />
+                <label class="np-sr" for="np-menu-qc">@T["Common.Search"].Value</label>
+                <input class="np-input" id="np-menu-qc" type="search" name="qc" value="@query.Text("qc")" placeholder="@T["Common.Search"].Value" autocomplete="off" />
                 <span class="np-spinner" hidden data-np-menu-spinner></span>
               </span>
-              <button class="np-sr" type="submit">@T["搜索"]</button>
+              <button class="np-sr" type="submit">@T["Common.Search"].Value</button>
             </form>
-            <div class="pg-menus__list" id="np-menu-list-content" role="group" aria-label="@T["内容"]">
+            <div class="pg-menus__list" id="np-menu-list-content" role="group" aria-label="@T["CommandPalette.Content"].Value">
               @if (_model.Contents.Count == 0)
               {
-                <p class="pg-menus__nothing">@T["未找到结果。"]</p>
+                <p class="pg-menus__nothing">@T["CommandPalette.NoResultsFound"].Value</p>
               }
               @foreach (var candidate in _model.Contents)
               {
@@ -214,7 +218,7 @@
         }
       </details>
       <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel == "term")">
-        <summary class="pg-menus__section-title">@T["分类法"]</summary>
+        <summary class="pg-menus__section-title">@T["QueryPanel.Taxonomy"].Value</summary>
         @if (!creating)
         {
           <div class="pg-menus__section-body">
@@ -224,24 +228,24 @@
                 <input type="hidden" name="@hidden.Key" value="@hidden.Value" />
               }
               <input type="hidden" name="add" value="term" />
-              <label class="np-sr" for="np-menu-taxonomy">@T["分类法"]</label>
+              <label class="np-sr" for="np-menu-taxonomy">@T["QueryPanel.Taxonomy"].Value</label>
               <select class="np-select" id="np-menu-taxonomy" name="taxonomy">
                 @foreach (var option in _model.Taxonomies)
                 {
-                  <option value="@option.Value" selected="@(option.Value == _model.Taxonomy)">@T[option.Label]</option>
+                  <option value="@option.Value" selected="@(option.Value == _model.Taxonomy)">@option.Label</option>
                 }
               </select>
               <span class="pg-menus__search">
-                <label class="np-sr" for="np-menu-qt">@T["搜索"]</label>
-                <input class="np-input" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="@T["搜索"]" autocomplete="off" />
+                <label class="np-sr" for="np-menu-qt">@T["Common.Search"].Value</label>
+                <input class="np-input" id="np-menu-qt" type="search" name="qt" value="@query.Text("qt")" placeholder="@T["Common.Search"].Value" autocomplete="off" />
                 <span class="np-spinner" hidden data-np-menu-spinner></span>
               </span>
-              <button class="np-sr" type="submit">@T["搜索"]</button>
+              <button class="np-sr" type="submit">@T["Common.Search"].Value</button>
             </form>
-            <div class="pg-menus__list" id="np-menu-list-term" role="group" aria-label="@T["分类法"]">
+            <div class="pg-menus__list" id="np-menu-list-term" role="group" aria-label="@T["QueryPanel.Taxonomy"].Value">
               @if (_model.Terms.Count == 0)
               {
-                <p class="pg-menus__nothing">@T["未找到结果。"]</p>
+                <p class="pg-menus__nothing">@T["CommandPalette.NoResultsFound"].Value</p>
               }
               @foreach (var candidate in _model.Terms)
               {
@@ -253,22 +257,22 @@
         }
       </details>
       <details class="pg-menus__section" name="np-menu-add" data-np-slide="150" open="@(!creating && _model.AddPanel == "url")">
-        <summary class="pg-menus__section-title">@T["自定义链接"]</summary>
+        <summary class="pg-menus__section-title">@T["MenuEditor.CustomLinks"].Value</summary>
         @if (!creating)
         {
           <div class="pg-menus__section-body" data-np-menu-custom>
             <p class="pg-menus__inline">
-              <label for="np-menu-url">@T["网址"]</label>
+              <label for="np-menu-url">@T["Linkoptions.URL"].Value</label>
               <input class="np-input np-mono" id="np-menu-url" name="url" placeholder="https://" form="np-menu-add-url" aria-describedby="np-menu-url-error" />
             </p>
-            <p class="pg-menus__url-error" id="np-menu-url-error" hidden>@T["请提供有效链接。"]</p>
+            <p class="pg-menus__url-error" id="np-menu-url-error" hidden>@T["Menus.PleaseProvideAValidLink"].Value</p>
             <p class="pg-menus__inline">
-              <label for="np-menu-label">@T["链接文字"]</label>
+              <label for="np-menu-label">@T["Linkoptions.LinkText"].Value</label>
               <input class="np-input" id="np-menu-label" name="label" required maxlength="200" form="np-menu-add-url" />
             </p>
             <p class="pg-menus__controls-row">
               <span class="np-spinner" hidden data-np-menu-spinner></span>
-              <button type="submit" class="np-btn" form="np-menu-add-url">@T["添加至菜单"]</button>
+              <button type="submit" class="np-btn" form="np-menu-add-url">@T["MenuEditor.AddToMenu"].Value</button>
             </p>
           </div>
         }
@@ -278,7 +282,7 @@
 
   @* 右栏：菜单结构（.menu-edit） *@
   <div class="pg-menus__main">
-    <h2 class="pg-menus__h2">@T["菜单结构"]</h2>
+    <h2 class="pg-menus__h2">@T["MenuEditor.MenuStructure"].Value</h2>
     @if (creating)
     {
       <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" class="pg-menus__edit">
@@ -291,17 +295,17 @@
           <input type="hidden" name="use-location" value="@useLocation" />
         }
         <div class="pg-menus__head">
-          <label for="np-menu-new-name">@T["菜单名称"]</label>
+          <label for="np-menu-new-name">@T["MenuEditor.MenuName"].Value</label>
           <input class="np-input" id="np-menu-new-name" name="name" required maxlength="200" autofocus aria-describedby="np-menu-name-desc" />
         </div>
         <div class="pg-menus__body">
-          <p class="pg-menus__hint" id="np-menu-name-desc">@T["给菜单命名，然后点击「创建菜单」。"]</p>
+          <p class="pg-menus__hint" id="np-menu-name-desc">@T["MenuEditor.GiveTheMenuANameThenClickCreateMenu"].Value</p>
         </div>
         <div class="pg-menus__foot">
-          <button type="submit" class="np-btn np-btn--primary">@T["创建菜单"]</button>
+          <button type="submit" class="np-btn np-btn--primary">@T["MenuEditor.CreateMenu"].Value</button>
           @if (menu is not null)
           {
-            <a class="pg-menus__link" href="@_model.CloseUrl">@T["取消"]</a>
+            <a class="pg-menus__link" href="@_model.CloseUrl">@T["Common.Cancel"].Value</a>
           }
         </div>
       </form>
@@ -309,7 +313,7 @@
     else
     {
       @* data-np-menu-hidden：「显示选项」里没勾的高级属性，只在有脚本时藏（:root.np-js，见 media-settings.css），没有脚本时全都显示（同 WordPress） *@
-      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-save" class="pg-menus__edit" data-np-menu-editor data-np-menu-hidden="@string.Join(' ', AdvancedColumns.Select(static c => c.Id).Where(_hidden.Contains))" data-np-confirm-leave="@T["离开这个页面，您所做的更改将丢失。"]">
+      <form method="post" action="@Endpoints.MenuActionEndpoints.MenuPath" id="np-menu-save" class="pg-menus__edit" data-np-menu-editor data-np-menu-hidden="@string.Join(' ', AdvancedColumns.Select(static c => c.Id).Where(_hidden.Contains))" data-np-confirm-leave="@T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value">
         <AntiforgeryToken />
         <input type="hidden" name="action" value="save" />
         <input type="hidden" name="menu" value="@Str(menu!.Id)" />
@@ -317,44 +321,44 @@
         <input type="hidden" name="returnUrl" value="@selfUrl" />
         <input type="hidden" name="structure" value="1" />
         @* 表单的缺省按钮（在输入框里回车 = 保存菜单），排在各项「移动至」按钮前面；同 WordPress 头部那个吸底时藏起来的 #save_menu_header *@
-        <button type="submit" class="np-sr" tabindex="-1" aria-hidden="true">@T["保存菜单"]</button>
+        <button type="submit" class="np-sr" tabindex="-1" aria-hidden="true">@T["MenuEditor.SaveMenu"].Value</button>
         <div class="pg-menus__head">
-          <label for="np-menu-name">@T["菜单名称"]</label>
+          <label for="np-menu-name">@T["MenuEditor.MenuName"].Value</label>
           <input class="np-input" id="np-menu-name" name="name" value="@menu.Name" required maxlength="200" />
         </div>
         <div class="pg-menus__body">
-          <p class="pg-menus__hint" hidden="@hasItems" data-np-menu-empty>@T["从左边栏中添加菜单项目。"]</p>
-          <p class="pg-menus__hint" hidden="@(!hasItems)" data-np-menu-instructions>@T["将各个项目拖到您喜欢的顺序。点击项目右边的箭头可显示其他配置选项。"]</p>
+          <p class="pg-menus__hint" hidden="@hasItems" data-np-menu-empty>@T["MenuEditor.AddMenuItemsFromTheColumnOnTheLeft"].Value</p>
+          <p class="pg-menus__hint" hidden="@(!hasItems)" data-np-menu-instructions>@T["MenuEditor.DragEachItemIntoTheOrderYouPreferClickThe"].Value</p>
           @Bulk("top")
-          <ul class="pg-menus__items" id="np-menu-to-edit" aria-label="@T["菜单项"]" data-np-menu-list>
+          <ul class="pg-menus__items" id="np-menu-to-edit" aria-label="@T["MenuEditor.MenuItems"].Value" data-np-menu-list>
             <MenuItemRows Rows="_model.Items" />
           </ul>
           @Bulk("bottom")
 
           <div class="pg-menus__menu-settings">
-            <h3 class="pg-menus__h3">@T["菜单设置"]</h3>
+            <h3 class="pg-menus__h3">@T["MenuEditor.MenuSettings"].Value</h3>
             <div class="pg-menus__dl">
-              <label class="pg-menus__dt" for="np-menu-slug">@T["别名"]</label>
+              <label class="pg-menus__dt" for="np-menu-slug">@T["Rows.Slug"].Value</label>
               <div class="pg-menus__dd">
                 <input class="np-input np-mono" id="np-menu-slug" name="slug" value="@menu.Slug" maxlength="200" />
               </div>
             </div>
             <div class="pg-menus__dl" role="group" aria-labelledby="np-menu-loc-label">
-              <span class="pg-menus__dt" id="np-menu-loc-label">@T["菜单位置"]</span>
+              <span class="pg-menus__dt" id="np-menu-loc-label">@T["MenuEditor.MenuLocations"].Value</span>
               <div class="pg-menus__dd">
                 @if (_model.Locations.Count == 0)
                 {
-                  <span>@T["当前主题没有声明菜单位置。"]</span>
+                  <span>@T["MenuEditor.TheCurrentThemeDoesNotDeclareAnyMenuLocations"].Value</span>
                 }
                 @foreach (var location in _model.Locations)
                 {
                   <label class="np-check">
                     <input type="checkbox" name="location" value="@location.Key" id="@("np-menu-loc-" + location.Key)" checked="@location.Checked" aria-describedby="@(location.TakenBy is null ? null : "np-menu-loc-set-" + location.Key)" />
-                    <span>@T[location.Label]</span>
+                    <span>@T[location.Label].Value</span>
                   </label>
                   @if (location.TakenBy is { } owner)
                   {
-                    <span class="pg-menus__taken" id="@("np-menu-loc-set-" + location.Key)">@T["（当前设置为：{0}）", owner]</span>
+                    <span class="pg-menus__taken" id="@("np-menu-loc-set-" + location.Key)">@T["Menus.CurrentSettingAnnotation", owner].Value</span>
                   }
                 }
               </div>
@@ -362,8 +366,8 @@
           </div>
         </div>
         <div class="pg-menus__foot">
-          <button type="submit" class="np-btn np-btn--primary">@T["保存菜单"]</button>
-          <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="delete" formnovalidate data-np-confirm="@DeleteWarning" data-np-menu-delete>@T["删除菜单"]</button>
+          <button type="submit" class="np-btn np-btn--primary">@T["MenuEditor.SaveMenu"].Value</button>
+          <button type="submit" class="pg-menus__link pg-menus__delete" form="np-menu-actions" name="action" value="delete" formnovalidate data-np-confirm="@DeleteWarning" data-np-menu-delete>@T["MenuEditor.DeleteMenu"].Value</button>
         </div>
       </form>
     }
@@ -374,7 +378,7 @@
     private static readonly string[] _panels = ["content", "term", "url"];
 
     /// <summary>WordPress 删除菜单前的确认（nav-menu.js）。</summary>
-    private string DeleteWarning => T["您将永久删除这一菜单。\n点击「取消」停止，点击「确定」删除。"];
+    private string DeleteWarning => T["MenuEditor.YouAreAboutToPermanentlyDeleteThisMenuCancelTo"].Value;
 
     /// <summary>显示选项存在哪个 cookie 键下（<c>np_screen_menus</c>）。</summary>
     private const string ScreenKey = "menus";
@@ -385,14 +389,15 @@
     /// <summary>「显示高级菜单属性」的五个开关（WordPress 的列 ID 与 zh_CN 名字，顺序同 wp_nav_menu_manage_columns）。</summary>
     private static readonly (string Id, string Label)[] AdvancedColumns =
     [
-        ("link-target", I18n.Mark("链接目标")),
-        ("title-attribute", I18n.Mark("title 属性")),
-        ("css-classes", I18n.Mark("CSS 类")),
-        ("xfn", I18n.Mark("链接关系（XFN）")),
-        ("description", I18n.Mark("描述")),
+        ("link-target", I18n.Mark("MenuEditor.LinkTarget")),
+        ("title-attribute", I18n.Mark("MenuEditor.TitleAttribute")),
+        ("css-classes", I18n.Mark("MenuEditor.CSSClasses")),
+        ("xfn", I18n.Mark("MenuEditor.LinkRelationshipXFN")),
+        ("description", I18n.Mark("MenuEditor.Description")),
     ];
 
     private MenuEditorModel? _model;
+    private bool _canManageNavigation;
 
     /// <summary>藏起来的高级属性（没存过显示选项时五个全藏，同 WordPress 第一次进菜单页）。</summary>
     private IReadOnlySet<string> _hidden = new HashSet<string>(StringComparer.Ordinal);
@@ -404,6 +409,7 @@
             return;
         }
 
+        _canManageNavigation = await Admin.HasAsync(NetPress.Users.Capabilities.SiteThemes);
         var query = ListQuery.Parse("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
         var model = await Editor.LoadAsync(query, HttpContext?.RequestAborted ?? CancellationToken.None);
         if (model.LocationsTab && model.Assignments.Count == 0)
@@ -427,7 +433,7 @@
         _ => MenuItemKinds.Url,
     };
 
-    private string Caption(MenuCandidate candidate) => candidate.Note is { } note ? T["{0}（{1}）", candidate.Label, note] : candidate.Label;
+    private string Caption(MenuCandidate candidate) => candidate.Note is { } note ? T["Supports.Label", candidate.Label, note].Value : candidate.Label;
 
     /// <summary>GET 表单要原样带上的其它查询串参数（去掉这个表单自己管的，以及新建、上次的错误、「使用新菜单」的位置与页签）。</summary>
     private IEnumerable<KeyValuePair<string, string>> Keep(params string[] owned) =>
@@ -438,10 +444,10 @@
     {
         <p class="pg-menus__controls-row">
           <label class="np-check pg-menus__select-all" hidden data-np-menu-select-all="@list">
-            <input type="checkbox" id="@("np-menu-all-" + panel)" /><span>@T["全选"]</span>
+            <input type="checkbox" id="@("np-menu-all-" + panel)" /><span>@T["CommentList.SelectAll"].Value</span>
           </label>
           <span class="np-spinner" hidden data-np-menu-spinner></span>
-          <button type="submit" class="np-btn" form="@("np-menu-add-" + panel)">@T["添加至菜单"]</button>
+          <button type="submit" class="np-btn" form="@("np-menu-add-" + panel)">@T["MenuEditor.AddToMenu"].Value</button>
         </p>
     };
 
@@ -451,13 +457,13 @@
         <div class="pg-menus__bulk" hidden data-np-menu-bulk="@where">
           <label class="pg-menus__bulk-button" for="@("np-menu-bulk-" + where)">
             <input type="checkbox" id="@("np-menu-bulk-" + where)" data-np-menu-bulk-switch />
-            <span>@T["批量选择"]</span>
+            <span>@T["Medialibrary.BulkSelect"].Value</span>
           </label>
           @if (where == "bottom")
           {
-            <button type="button" class="pg-menus__bulk-remove" hidden aria-describedby="np-menu-pending-delete" data-np-menu-bulk-remove>@T["移除所选项目"]</button>
+            <button type="button" class="pg-menus__bulk-remove" hidden aria-describedby="np-menu-pending-delete" data-np-menu-bulk-remove>@T["MenuEditor.RemoveSelectedItems"].Value</button>
             <div class="pg-menus__pending" id="np-menu-pending-delete" hidden data-np-menu-pending>
-              <p>@T["选择要删除的菜单项列表："]</p>
+              <p>@T["MenuEditor.ListOfMenuItemsToDelete"].Value</p>
               <ul></ul>
             </div>
           }

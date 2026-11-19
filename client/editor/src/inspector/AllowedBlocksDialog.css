@@ -1,0 +1,135 @@
+.npe-c-modal__frame.npe-allowed-blocks {
+  width: 560px;
+  height: 70vh;
+  max-width: calc(100% - 32px);
+  max-height: 70vh;
+}
+
+.npe-allowed-blocks .npe-c-modal__content {
+  padding-top: 4px;
+  padding-bottom: 0;
+}
+
+.npe-allowed-blocks__description {
+  margin: 0 0 16px;
+}
+
+.npe-allowed-blocks__search {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  border: 1px solid var(--npa-wp-border);
+  border-radius: var(--npa-wp-r-xs);
+  padding: 0 8px;
+}
+
+.npe-allowed-blocks__search:focus-within {
+  border-color: var(--npa-wp-accent);
+  box-shadow: var(--npa-wp-ring-focus);
+}
+
+.npe-allowed-blocks__search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.npe-allowed-blocks__all,
+.npe-allowed-blocks__category {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-allowed-blocks__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.npe-allowed-blocks__category {
+  font-weight: 600;
+}
+
+.npe-allowed-blocks__group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.npe-allowed-blocks__group li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--npa-wp-border);
+}
+
+.npe-allowed-blocks .npe-sb-checkbox {
+  margin: 0;
+}
+
+.npe-allowed-blocks .is-mixed .npe-sb-checkbox__box::after {
+  position: absolute;
+  content: "";
+  width: 8px;
+  height: 2px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: var(--npa-wp-surface);
+}
+
+.npe-allowed-blocks .is-mixed input {
+  background: var(--npa-wp-accent);
+  border-color: var(--npa-wp-accent);
+}
+
+.npe-allowed-blocks__empty {
+  padding: 24px 0;
+}
+
+.npe-allowed-blocks__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--npa-wp-border);
+  background: var(--npa-wp-surface);
+}
+
+.npe-allowed-blocks-control > button {
+  width: 100%;
+}
+
+@media (max-width: 599px) {
+  .npe-c-modal__frame.npe-allowed-blocks {
+    --npa-wp-fs-input: 16px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: calc(100dvh - 40px);
+    max-height: calc(100dvh - 40px);
+    margin: auto 0 0;
+    border-radius: var(--npa-wp-r-md) var(--npa-wp-r-md) 0 0;
+  }
+
+  .npe-allowed-blocks .npe-sb-checkbox__input,
+  .npe-allowed-blocks .npe-sb-checkbox__box {
+    width: 24px;
+    height: 24px;
+  }
+
+  .npe-allowed-blocks__search input {
+    font-size: var(--npa-wp-fs-input);
+  }
+}

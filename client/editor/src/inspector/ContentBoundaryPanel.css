@@ -1,0 +1,17 @@
+.npe-content-boundary-settings {
+  padding: 16px;
+  border-bottom: 1px solid var(--npa-wp-separator);
+  color: var(--npa-wp-text);
+  font-family: var(--npa-wp-font-components);
+}
+.npe-content-boundary-settings__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.npe-content-boundary-settings__heading h2 {
+  margin: 0;
+  font-size: var(--npa-wp-fs-md);
+  font-weight: 600;
+}

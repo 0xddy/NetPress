@@ -1,0 +1,141 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "6d3741c79612d9660df2e48147111421",
+      "type": "core/cover",
+      "attrs": {
+        "textColor": "accent-1",
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "customPaddingTop": "200px",
+        "paddingRight": "50",
+        "customPaddingBottom": "200px",
+        "paddingLeft": "50",
+        "minHeight": "100vh",
+        "blockGap": "40",
+        "align": "full",
+        "elements": {
+          "link": {
+            "color": {
+              "text": "var:preset|color|accent-1"
+            }
+          },
+          "heading": {
+            "color": {
+              "text": "var:preset|color|accent-1"
+            }
+          }
+        },
+        "layout": {
+          "type": "constrained"
+        },
+        "src": "/_themes/twentytwentyfive/current/images/coming-soon-bg-image.webp",
+        "alt": "Photo of a field full of flowers, a blue sky and a tree.",
+        "dimRatio": 10
+      },
+      "children": [
+        {
+          "id": "ffaff8168c52c8659be20de2a89d910a",
+          "type": "core/group",
+          "attrs": {
+            "layout": {
+              "type": "flex",
+              "orientation": "vertical",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "c8799ffd0c094b29b6d41e690f810acd",
+              "type": "core/heading",
+              "attrs": {
+                "text": "Event",
+                "level": 2,
+                "align": "center",
+                "style": "text-annotation"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "5c2135104a6fe62fec42a93a2882ae58",
+          "type": "core/heading",
+          "attrs": {
+            "text": "Something great is coming soon",
+            "level": 3,
+            "align": "center",
+            "fontSize": "xx-large"
+          },
+          "children": []
+        },
+        {
+          "id": "4978938013ae75c300ac7d9c817e3cb7",
+          "type": "core/paragraph",
+          "attrs": {
+            "text": "Subscribe to get notified when our website is ready.",
+            "align": "center"
+          },
+          "children": []
+        },
+        {
+          "id": "5cd7c22b7ad79d5059b28b1ccdb0d9d8",
+          "type": "core/buttons",
+          "attrs": {
+            "layout": {
+              "type": "flex",
+              "justifyContent": "center"
+            }
+          },
+          "children": [
+            {
+              "id": "d2e80705dff491a395cc87c6fe6886c6",
+              "type": "core/button",
+              "attrs": {
+                "text": "Subscribe",
+                "style": "fill",
+                "textColor": "contrast",
+                "backgroundColor": "accent-1",
+                "border": {
+                  "color": "var:preset|color|accent-1"
+                },
+                "customCss": "& a{color:var(--np-color-contrast);}"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-coming-soon",
+  "title": "Coming soon",
+  "description": "A full-width cover banner that can be applied to a page or it can work as a single landing page.",
+  "categories": [
+    "twentytwentyfive_page",
+    "featured"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-coming-soon.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "featured"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

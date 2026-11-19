@@ -1,6 +1,10 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Microsoft.Extensions.FileProviders;
+using NetPress.Contents;
+using NetPress.Contents.Taxonomies;
 using NetPress.Hooks;
+using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Routing;
 
@@ -12,12 +16,31 @@ namespace NetPress.Theming.Liquid;
 /// </summary>
 public sealed class TemplateResolver(IFileProvider files)
 {
-    private readonly ConcurrentDictionary<string, string?> _cache = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<(string Candidates, bool PreferTheme), string?> _cache = new();
 
-    /// <summary>按请求生成候选名（不含 <c>templates/</c> 与 <c>.liquid</c>）。</summary>
+    internal bool UseTwentyTwentyFiveHierarchy { get; init; }
+    internal IReadOnlySet<string> AssignedPageTemplates { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    internal static IReadOnlyList<string> FrontPageCandidates { get; } =
+        Array.AsReadOnly<string>(["front-page", "home", "index"]);
+
+    private static IReadOnlyList<string> DefaultPostsPageCandidates { get; } =
+        Array.AsReadOnly<string>(["home", "archive-post", "archive", "index"]);
+
+    private static IReadOnlyList<string> TwentyTwentyFivePostsPageCandidates { get; } =
+        Array.AsReadOnly<string>(["home", "index"]);
+
+    private static IReadOnlyList<string> PostsPageCandidates(bool useTwentyTwentyFiveHierarchy) =>
+        useTwentyTwentyFiveHierarchy ? TwentyTwentyFivePostsPageCandidates : DefaultPostsPageCandidates;
+
+    /// <summary>按请求生成候选名（不含 <c>templates/</c> 与模板扩展名）。</summary>
     /// <param name="request">请求上下文。</param>
     /// <returns>候选名，优先的在前。</returns>
-    public static IReadOnlyList<string> Candidates(IRequestContext request)
+    public static IReadOnlyList<string> Candidates(IRequestContext request) =>
+        Candidates(request, false, false);
+
+    private static IReadOnlyList<string> Candidates(IRequestContext request, bool privacyPolicy,
+        bool useTwentyTwentyFiveHierarchy, IReadOnlySet<string>? assignedPageTemplates = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.Is404)
@@ -27,44 +50,20 @@ public sealed class TemplateResolver(IFileProvider files)
 
         if (request.Content is { } content)
         {
-            var candidates = new List<string>(9);
-            if (request.Route.StaticFrontPage)
-            {
-                candidates.Add("front-page");   // 「阅读」设置选的静态首页：同 WordPress 先找 front-page
-            }
-
-            if (!string.IsNullOrEmpty(content.Template))
-            {
-                candidates.Add(content.Template);
-            }
-
-            if (request.IsAttachment && request.Attachment is { } attachment)
-            {
-                // 附件页照 WordPress：{类型}-{子类型} → {类型} → attachment，再落到媒体类型的单页模板
-                var slash = attachment.MimeType.IndexOf('/', StringComparison.Ordinal);
-                var mimeType = slash > 0 ? attachment.MimeType[..slash] : attachment.MimeType;
-                if (slash > 0 && slash < attachment.MimeType.Length - 1)
-                {
-                    candidates.Add($"attachment-{mimeType}-{attachment.MimeType[(slash + 1)..]}");
-                }
-
-                candidates.Add($"attachment-{mimeType}");
-                candidates.Add("attachment");
-            }
-
-            candidates.Add($"single-{content.Type}-{content.Slug}");
-            candidates.Add($"single-{content.Type}");
-            candidates.Add("single");
-            candidates.Add("index");
-            return candidates;
+            return ContentCandidates(content, request.Route.StaticFrontPage, request.IsAttachment ? request.Attachment : null,
+                privacyPolicy, useTwentyTwentyFiveHierarchy, assignedPageTemplates);
         }
 
         return request.Route.Kind switch
         {
-            RouteKind.FrontPage => ["front-page", "home", "index"],
-            RouteKind.Archive when request.Route.PostsPage => ["home", "archive-post", "archive", "index"],   // 「阅读」设置选的文章页
+            RouteKind.FrontPage => FrontPageCandidates,
+            RouteKind.Archive when request.Route.PostsPage => PostsPageCandidates(useTwentyTwentyFiveHierarchy),
             RouteKind.Archive when request.Route.Type is { } type => [$"archive-{type}", "archive", "index"],
             RouteKind.Archive => ["archive", "index"],
+            RouteKind.TermArchive when request.Term is { Taxonomy: PostFormats.Taxonomy } format =>
+                [$"taxonomy-{PostFormats.Taxonomy}-{format.Slug}", $"taxonomy-post_format-{format.Slug}", $"taxonomy-{PostFormats.Taxonomy}", "taxonomy-post_format", "taxonomy", "archive", "index"],
+            RouteKind.TermArchive when request.Term is { Taxonomy: not ("category" or "tag") } custom =>
+                TaxonomyCandidates(custom),
             RouteKind.TermArchive when request.Term is { } term => [$"taxonomy-{term.Taxonomy}-{term.Slug}", $"taxonomy-{term.Taxonomy}", "taxonomy", "archive", "index"],
             RouteKind.AuthorArchive when request.Author is { } author => [$"author-{author.Slug}", "author", "archive", "index"],
             RouteKind.DateArchive => ["date", "archive", "index"],
@@ -74,41 +73,121 @@ public sealed class TemplateResolver(IFileProvider files)
         };
     }
 
+    private static IReadOnlyList<string> TaxonomyCandidates(Term term)
+    {
+        var prefix = "taxonomy-" + term.Taxonomy;
+        var id = term.Id.ToString(CultureInfo.InvariantCulture);
+        return term.Slug == id ? [prefix + "-" + term.Slug, prefix, "taxonomy", "archive", "index"]
+            : [prefix + "-" + term.Slug, prefix + "-" + id, prefix, "taxonomy", "archive", "index"];
+    }
+
+    private static List<string> ContentCandidates(Content content, bool staticFrontPage, MediaItem? attachment, bool privacyPolicy,
+        bool useTwentyTwentyFiveHierarchy, IReadOnlySet<string>? assignedPageTemplates)
+    {
+        var candidates = new List<string>(9);
+        if (staticFrontPage)
+            candidates.Add("front-page");
+        if (privacyPolicy)
+            candidates.Add("privacy-policy");
+        if (!string.IsNullOrEmpty(content.Template))
+            candidates.Add(content.Template);
+        if (attachment is not null)
+        {
+            // 附件页先匹配 MIME 类型，再匹配媒体单页。
+            var slash = attachment.MimeType.IndexOf('/', StringComparison.Ordinal);
+            var mimeType = slash > 0 ? attachment.MimeType[..slash] : attachment.MimeType;
+            if (slash > 0 && slash < attachment.MimeType.Length - 1)
+                candidates.Add($"attachment-{mimeType}-{attachment.MimeType[(slash + 1)..]}");
+            candidates.Add($"attachment-{mimeType}");
+            candidates.Add("attachment");
+        }
+        candidates.Add($"single-{content.Type}-{content.Slug}");
+        if (content.Type == "page")
+        {
+            var bySlug = $"page-{content.Slug}";
+            var byId = "page-" + content.Id.ToString(CultureInfo.InvariantCulture);
+            if (assignedPageTemplates?.Contains(bySlug) != true)
+                candidates.Add(bySlug);
+            if (byId != bySlug && assignedPageTemplates?.Contains(byId) != true)
+                candidates.Add(byId);
+        }
+        candidates.Add($"single-{content.Type}");
+        if (content.Type == "page")
+            candidates.Add("page");
+        // 二〇二五页面的通用兜底是 singular，文章单篇模板只用于文章等单篇内容。
+        if (content.Type != "page" || !useTwentyTwentyFiveHierarchy)
+            candidates.Add("single");
+        candidates.Add("singular");
+        candidates.Add("index");
+        return candidates;
+    }
+
     /// <summary>解析出模板路径。</summary>
     /// <param name="request">请求上下文。</param>
     /// <param name="hooks">钩子。</param>
     /// <returns>模板路径，如 <c>templates/single-post.liquid</c>。</returns>
     /// <exception cref="FileNotFoundException">没有任何候选存在（核心兜底 index 缺失）。</exception>
-    public string Resolve(IRequestContext request, IHooks hooks)
+    public string Resolve(IRequestContext request, IHooks hooks) => Resolve(request, hooks, false);
+
+    internal string? ResolvePostsPage() => Resolve(PostsPageCandidates(UseTwentyTwentyFiveHierarchy));
+
+    internal string? ResolveContent(Content content, bool staticFrontPage, bool privacyPolicy) =>
+        Resolve(ContentCandidates(content, staticFrontPage, null, privacyPolicy, UseTwentyTwentyFiveHierarchy, AssignedPageTemplates));
+
+    internal string Resolve(IRequestContext request, IHooks hooks, bool privacyPolicy)
     {
         ArgumentNullException.ThrowIfNull(hooks);
-        var candidates = hooks.Apply(TemplateHooks.Candidates, Candidates(request), request);
-        var selected = Resolve(candidates) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
+        var candidates = hooks.Apply(TemplateHooks.Candidates,
+            Candidates(request, privacyPolicy, UseTwentyTwentyFiveHierarchy, AssignedPageTemplates), request);
+        // 具名端点先匹配自己的模板（含核心实现），然后才回退到主题的通用设计。
+        var preferTheme = UseTwentyTwentyFiveHierarchy && request.Route.Kind != RouteKind.Custom;
+        var selected = Resolve(candidates, preferTheme) ?? throw new FileNotFoundException($"没有任何候选模板存在（{string.Join(" → ", candidates)}），核心兜底 index.liquid 缺失");
         return hooks.Apply(TemplateHooks.Selected, selected, new TemplateSelectedArgs(request, candidates));
     }
 
     /// <summary>在候选列表里找第一个存在的模板。</summary>
     /// <param name="candidates">候选名。</param>
     /// <returns>模板路径；都不存在为 <see langword="null"/>。</returns>
-    public string? Resolve(IReadOnlyList<string> candidates)
+    public string? Resolve(IReadOnlyList<string> candidates) => Resolve(candidates, UseTwentyTwentyFiveHierarchy);
+
+    private string? Resolve(IReadOnlyList<string> candidates, bool preferTheme)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var key = string.Join('|', candidates);
-        return _cache.GetOrAdd(key, static (_, state) =>
+        var key = (string.Join('|', candidates), preferTheme);
+        return Volatile.Read(ref _cache).GetOrAdd(key, static (lookup, state) =>
         {
+            string? coreFallback = null;
             foreach (var name in state.candidates)
             {
-                var path = $"templates/{name}.liquid";
-                if (state.files.GetFileInfo(path).Exists)
+                var liquid = $"templates/{name}.liquid";
+                var blocks = $"templates/{name}.json";
+                // 先比较候选，再比较来源层，避免父主题 JSON 遮住子主题的同名 Liquid。
+                if (state.files is LayeredFileProvider layered)
                 {
-                    return path;
+                    var jsonLayer = layered.LayerOf(blocks);
+                    var liquidLayer = layered.LayerOf(liquid);
+                    var useBlocks = jsonLayer >= 0 && (liquidLayer < 0 || jsonLayer <= liquidLayer);
+                    var layer = useBlocks ? jsonLayer : liquidLayer;
+                    if (layer < 0)
+                        continue;
+                    var path = useBlocks ? blocks : liquid;
+                    if (!lookup.PreferTheme || layer < layered.LayerCount - 1)
+                        return path;
+                    coreFallback ??= path;
+                }
+                else
+                {
+                    if (state.files.GetFileInfo(blocks).Exists)
+                        return blocks;
+                    if (state.files.GetFileInfo(liquid).Exists)
+                        return liquid;
                 }
             }
 
-            return null;
+            return coreFallback;
         }, (candidates, files));
     }
 
-    /// <summary>清空缓存。</summary>
-    public void Invalidate() => _cache.Clear();
+    /// <summary>替换缓存快照，失效前开始的选路计算不进入新缓存。</summary>
+    public void Invalidate() => Volatile.Write(ref _cache, new());
 }

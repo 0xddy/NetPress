@@ -88,11 +88,12 @@
   <tr><td><code>/api/v1/content/{type}</code></td><td>任意内容类型的列表与增删改查；类型注册即出现</td></tr>
   <tr><td><code>/api/v1/content/{type}/{id}/revisions</code></td><td>修订</td></tr>
   <tr><td><code>/api/v1/terms/{taxonomy}</code></td><td>术语</td></tr>
-  <tr><td><code>/api/v1/media</code></td><td>上传（分片未做；<code>attachedTo</code>）、列表（<code>attachedTo</code> / <code>unattached</code> / <code>month=yyyyMM</code>）、<code>months</code>、<code>defaults</code>（附件显示设置的缺省与可选尺寸）、元数据（含 <code>attachedTo</code>，0 解开）、<code>{id}/edit</code>（裁剪 / 旋转 / 翻转 / 缩放）与 <code>{id}/restore</code>；响应带 <code>variants</code>、<code>canRestore</code></td></tr>
+  <tr><td><code>/api/v1/media</code></td><td>上传（分片未做；<code>attachedTo</code>）、列表（<code>attachedTo</code> / <code>unattached</code> / <code>month=yyyyMM</code>）、<code>months</code>、<code>defaults</code>（附件显示设置的缺省与可选尺寸）、元数据（含 <code>attachedTo</code>，0 解开）、<code>PUT {id}/description</code>（单独设置或清空附件描述，保留图注和其他字段）、<code>{id}/edit</code>（裁剪 / 旋转 / 翻转 / 缩放）与 <code>{id}/restore</code>；响应带 <code>variants</code>、<code>canRestore</code></td></tr>
   <tr><td><code>/api/v1/users</code>、<code>/api/v1/me</code></td><td>用户、当前用户</td></tr>
   <tr><td><code>/api/v1/comments</code>、<code>/api/v1/menus</code>（<code>PUT /menus/locations</code>）、<code>/api/v1/settings/{key}</code></td><td>评论、菜单、设置</td></tr>
   <tr><td><code>/api/v1/blocks</code>、<code>/api/v1/blocks/render</code></td><td>区块定义、服务端预览</td></tr>
   <tr><td><code>/api/v1/search</code></td><td>跨类型搜索</td></tr>
+  <tr><td><code>/api/v1/abilities</code>、<code>/abilities/{name}</code>、<code>/abilities/{name}/run</code></td><td>当前身份可调用的操作、输入输出 schema 与执行入口；发现和执行均按用户权限及令牌范围检查</td></tr>
   <tr><td><code>/api/v1/admin/plugins</code>、<code>/themes</code>、<code>/jobs</code></td><td>管理端点（需管理能力）</td></tr>
   <tr><td><code>/api/{pluginId}/{version}/…</code></td><td>插件自己的端点</td></tr>
 </table></div>
@@ -123,15 +124,55 @@ hooks.FilterAsync(ApiHooks.ContentResponse.For("event"), async (json, e, ctx) =&
   <li><strong>Webhook</strong>：内置模块，管理员选择要外发的事件（发布、删除、新评论……），按 HMAC 签名发送，失败进任务队列重试。</li>
   <li><strong>GraphQL</strong>：不进核心，可由插件提供（如基于 Hot Chocolate）。</li>
   <li><strong>阶段 3 第 6 周的实现</strong>（见 <a href="../plan/32-progress.html">32</a>）：上表除 <code>/api/v1/media</code> 的分片上传、通用 <code>/api/v1/settings/{key}</code>（现在只有 <code>site</code>）外都已落地；约定里的 Problem Details、分页头（<code>X-Total-Count / X-Total-Pages / Link</code>）、<code>include</code>、ETag 与条件请求已做，<code>fields</code> 裁剪未做。端点在 Shell 自己的路由里（每个 Shell 一份端点表，切换即换），没匹配的请求继续到前端控制器；OpenAPI 文档在 <code>/api/openapi/v1.json</code>、交互页在 <code>/api/docs</code>（Scalar），内容类型与分类法的字段定义由 <code>ContentSchemaTransformer</code> 写进 <code>components.schemas</code>（<code>Content_{type}</code>、<code>Term_{taxonomy}</code>）。插件端点按 <code>shell.Api.Map("v1", api =&gt; …)</code> 挂在 <code>/api/{pluginId}/v1</code>，<code>RequireCapability</code> 是端点过滤器（没登录 401、缺能力 403），<code>ApiHooks.ContentResponse.For(type)</code> 拿到的是 <code>JsonObject</code>。评论的端点与前台表单只在评论模块启用时映射。</li>
-  <li><strong>能力描述</strong>：借鉴 WordPress 6.9 的 Abilities API，插件可以把一组操作声明为机器可读的“能力”（输入 schema、输出 schema、所需权限），自动化工具和 AI 代理（如通过 MCP）据此发现和调用。</li>
+  <li><strong>能力描述</strong>：插件通过 SDK 的 <code>shell.Abilities.Add(AbilityDefinition)</code> 登记操作名称、说明、JSON Schema、所需权限与执行器。注册表记录插件归属，构建期编译 schema，Shell 冻结后只读。<code>IAbilityService</code> 统一完成发现过滤、权限检查、输入校验、执行和输出校验，REST 与后续 MCP 适配共用此入口。JSON Schema 使用 2020-12，输入输出根类型均为对象，引用解析使用独立的本地注册表。</li>
 </ul>
+
+<h3>Webhook 投递</h3>
+<p>启用 <code>netpress.webhooks</code> 后，在“设置 → Webhook 通知”勾选发布内容、永久删除内容或新增评论。三个开关默认关闭。部署方为宿主和 CLI 提供相同的 <code>Webhooks__Endpoint</code> 和 <code>Webhooks__SigningKey</code> 环境变量。每个部署使用一个固定接收地址，支持 HTTPS，本机调试可用回环 HTTP。发送端不跟随重定向。密钥放在部署环境的机密配置中。</p>
+<p>每条 POST 的 JSON 包含 <code>deliveryId</code>、<code>name</code>、<code>occurredAt</code>、<code>objectType</code>、<code>objectId</code>，评论另带所属内容的 <code>contentId</code>。事件名分别为 <code>content.published</code>、<code>content.deleted</code> 和 <code>comment.created</code>。接收方以密钥的 UTF-8 字节对原始请求正文计算 HMAC-SHA256，用固定时间比较校验 <code>X-NetPress-Signature</code> 中 <code>sha256=</code> 后的小写十六进制值，并按 <code>deliveryId</code> 去重。接收成功返回 2xx。网络错误和其他 HTTP 状态由 <code>webhook.deliver</code> 队列退避重试，最多尝试五次。重试沿用原正文和投递 ID；取消订阅或更换地址后，不再投递原任务。</p>
+
+<h3>可调用操作</h3>
+<p>这些端点要求认证，支持现有 Cookie 与个人访问令牌。Cookie 写请求仍需防伪头。<code>GET /api/v1/abilities</code> 返回 <code>{"items":[…]}</code>，定义中包含 <code>name</code>、<code>title</code>、<code>description</code>、<code>inputSchema</code>、<code>outputSchema</code>、<code>requiredCapabilities</code>、<code>readOnly</code>、<code>idempotent</code> 和 <code>pluginId</code>。调用时向 <code>POST /api/v1/abilities/{name}/run</code> 直接提交参数对象，响应为输出对象。</p>
+<div class="tbl-wrap"><table>
+  <tr><th>操作</th><th>输入</th><th>行为</th></tr>
+  <tr><td><code>core.site.get</code></td><td>空对象</td><td>读取站点名、描述、地址、语言和时区</td></tr>
+  <tr><td><code>core.post.create-draft</code></td><td><code>title</code>，可选 <code>text</code>、<code>excerpt</code></td><td>以当前用户为作者创建文章草稿，纯文本经现有区块转换和保存管线处理</td></tr>
+  <tr><td><code>core.post.get</code></td><td><code>id</code></td><td>读取有编辑权限的文章，返回正文和版本号</td></tr>
+  <tr><td><code>core.post.update-draft</code></td><td><code>id</code>、<code>version</code>，可选 <code>title</code>、<code>text</code>、<code>excerpt</code></td><td>修改草稿，保留作者和其他已有数据，沿用乐观并发检查</td></tr>
+</table></div>
+<p>发现列表按权限过滤，直接调用时再次检查。文章读取和修改还要通过对象级编辑授权。输入无效返回 400，未认证为 401，缺权限为 403，未知操作为 404，版本冲突为 409，保存被否决为 422，输出不符 schema 为 500。核心写操作沿用内容校验、钩子、修订与审计管线。</p>
+
+<h3>MCP 适配</h3>
+<p>内置模块 <code>netpress.mcp</code> 启用后，客户端连接 <code>/api/netpress.mcp/v1/mcp</code>，使用 Streamable HTTP 和 Bearer 认证。个人访问令牌与 OAuth 访问令牌的范围均与用户权限取交集。仅携带登录 Cookie 的请求返回 403，匿名请求返回 401。</p>
+<p>适配器使用官方 C# SDK，按请求建立无状态服务。<code>tools/list</code> 将当前可见操作按名称排序，沿用同一份输入输出 schema。<code>tools/call</code> 通过 <code>IAbilityService</code> 执行，成功同时返回结构化结果和 JSON 文本，业务失败返回 <code>isError</code>。每次请求都重新认证和检查权限，撤销令牌立即生效。令牌范围在用户能力钩子之后应用，插件动态授予的权限也受此约束。</p>
+<p>新站点随内置模块启用 MCP，已有站点可在插件页启用。模块随宿主和 CLI 分发，也遵守 SDK 依赖边界。</p>
+
+<h3>OAuth 应用授权</h3>
+<p>OpenIddict 7.7.2 提供授权码与 S256 PKCE。管理员在「用户 → 应用」登记公共客户端，指定完整回调地址和允许申请的能力。回调使用 HTTPS，环回地址可使用 HTTP。用户登录后在同意页确认应用名称与权限，普通用户也可在应用页撤销本人授权。</p>
+<p>命令行通过同一 SDK 服务登记和管理应用。<code>--redirect-uri</code> 与 <code>--scope</code> 可以重复。创建结果包含独立一行的客户端 ID，列表列出名称、回调和允许的能力。</p>
+<pre data-title="OAuth 应用命令"><code class="sh">netpress oauth create --name "MCP 客户端" --redirect-uri "http://127.0.0.1:8765/callback" --scope content:post:create
+netpress oauth list
+netpress oauth delete &lt;clientId&gt;</code></pre>
+<div class="tbl-wrap"><table>
+  <tr><th>端点</th><th>用途</th></tr>
+  <tr><td><code>/.well-known/oauth-authorization-server</code></td><td>授权服务器发现，列出授权、令牌、撤销端点与 S256 支持</td></tr>
+  <tr><td><code>/.well-known/oauth-protected-resource</code></td><td>资源发现，站点基址加末尾斜杠作为 <code>resource</code>，同一标识覆盖 REST 与 MCP</td></tr>
+  <tr><td><code>GET /connect/authorize</code></td><td>校验客户端、回调、资源、范围和 PKCE，显示用户同意页</td></tr>
+  <tr><td><code>POST /connect/authorize</code></td><td>使用登录 Cookie 与防伪令牌提交同意或取消</td></tr>
+  <tr><td><code>POST /connect/token</code></td><td>使用授权码、客户端 ID、回调和 <code>code_verifier</code> 换取访问令牌</td></tr>
+  <tr><td><code>POST /connect/revoke</code></td><td>标准令牌撤销</td></tr>
+  <tr><td><code>GET / POST /api/v1/oauth/applications</code><br><code>DELETE /api/v1/oauth/applications/{clientId}</code></td><td>管理应用，要求站点设置能力与直接登录身份</td></tr>
+  <tr><td><code>GET /api/v1/oauth/grants</code><br><code>DELETE /api/v1/oauth/grants/{id}</code></td><td>列出与撤销当前登录用户的授权</td></tr>
+</table></div>
+<p>授权码有效五分钟且只能兑换一次，访问令牌有效十五分钟。令牌使用站点的数据保护密钥环，每次访问同时校验令牌和授权记录、账户锁定与安全戳，再按用户当前能力和令牌范围取交集。用户改密、撤销授权或撤销令牌后，原访问凭据随即失效。委托身份的能力范围也约束插件动态授予的能力。应用管理与新建个人令牌要求直接登录身份。</p>
+<p>OAuth 默认要求 HTTPS。本地临时 HTTP 宿主可显式设置 <code>Identity:AllowInsecureOAuth=true</code>。部署沿用站点的 <code>keys</code> 目录，站点地址更新会刷新 OAuth 的发行者和资源配置。OIDC 身份令牌与刷新令牌列入后续协议扩展。实现采用 OpenIddict 的数据保护令牌集成。<a href="https://documentation.openiddict.com/integrations/aspnet-core-data-protection">OpenIddict 数据保护说明</a></p>
 
 <h2>认证</h2>
 <div class="tbl-wrap"><table>
   <tr><th>方式</th><th>场景</th></tr>
   <tr><td>Cookie + 防伪令牌</td><td>后台、编辑器、同源前端</td></tr>
   <tr><td>个人访问令牌</td><td>脚本、CI、第三方集成（相当于 WordPress 的应用密码）：前缀可识别、只存哈希、可设能力范围和过期时间、可单独吊销</td></tr>
-  <tr><td>OAuth 2 / OIDC（后期，OpenIddict）</td><td>第三方应用代表用户访问</td></tr>
+  <tr><td>OAuth 2（OpenIddict）</td><td>第三方公共客户端通过授权码与 S256 PKCE 代表用户访问，令牌范围限制其可用能力</td></tr>
   <tr><td>外部登录</td><td>OIDC、GitHub、企业 SSO；社区提供者（如微信）</td></tr>
   <tr><td>通行密钥、TOTP 两步验证</td><td>ASP.NET Core Identity 自带</td></tr>
 </table></div>
@@ -183,7 +224,7 @@ internal sealed class ContentOperationHandler(ICapabilityChecker caps, IHooks ho
     private static string[] EditCapabilities(Content c, ClaimsPrincipal user)
     {
         List&lt;string&gt; required = [c.AuthorId == user.Id() ? Cap.Edit(c.Type) : Cap.EditOthers(c.Type)];
-        if (c.Status == ContentStatus.Published) required.Add(Cap.EditPublished(c.Type));
+        if (c.Status is ContentStatus.Published or ContentStatus.Scheduled) required.Add(Cap.EditPublished(c.Type));
         if (c.Status == ContentStatus.Private) required.Add(Cap.ReadPrivate(c.Type));
         return [.. required];
     }

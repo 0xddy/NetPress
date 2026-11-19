@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Plugins;
@@ -60,7 +61,7 @@ public sealed class PluginInstallOutcome
     /// <summary>审计发现（成功时也可能有警告）。</summary>
     public IReadOnlyList<PluginAuditFinding> Findings { get; init; } = [];
 
-    /// <summary>覆盖了同版本原来装着的包。</summary>
+    /// <summary>覆盖了同 ID 已安装的插件。</summary>
     public bool Replaced { get; init; }
 
     /// <summary>不可变部署模式：没有安装，页面出 403。</summary>
@@ -81,7 +82,7 @@ public sealed class PluginInstallOutcome
 /// 整理成页面要展示的东西；勾了「装完启用」就接着调 <see cref="ShellChanges.EnablePluginAsync"/> 重建站点运行时。
 /// 判定与 <c>POST /admin/plugins/install</c>、<c>install-from-source</c>、<c>install-from-url</c> 一致。装上了写一条审计（<see cref="AdminAuditTrail"/>，审计模块没启用就跳过）。
 /// </summary>
-public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit, ITranslator translator)
+public sealed class PluginInstallService(IPluginInstaller installer, IOptions<PluginOptions> options, ShellChanges changes, AdminContext admin, AdminAuditTrail audit, IStringLocalizer translator)
 {
     /// <summary>审计里能被「强制」越过的发现代码；签名、哈希与包结构类不在其中。</summary>
     private static readonly HashSet<string> Forceable = new(StringComparer.Ordinal)
@@ -101,7 +102,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
     /// <summary>源下拉的选项：「全部源」加每个源。</summary>
     /// <returns>选项。</returns>
     public IReadOnlyList<NpOption> Sources() =>
-        [new NpOption("", translator["全部源"]), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
+        [new NpOption("", translator["PluginInstall.AllSources"].Value), .. options.Value.Sources.Select(static s => new NpOption(s.Name, s.Name))];
 
     /// <summary>在插件源里搜索；给了源名只留这个源的结果。</summary>
     /// <param name="query">关键词。</param>
@@ -165,7 +166,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (input.Id.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = translator["要给包 ID。"] };
+            return new PluginInstallOutcome { Input = input, Error = translator["PluginInstall.APackageIDIsRequired"].Value };
         }
 
         var result = await installer.InstallAsync(input.Id, Trimmed(input.Version), Options(input), cancellationToken);
@@ -186,12 +187,12 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (input.Url.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = translator["要填 .nupkg 插件包的地址。"] };
+            return new PluginInstallOutcome { Input = input, Error = translator["PluginInstall.EnterTheURLOfTheNupkgPluginPackage"].Value };
         }
 
         if (!Uri.TryCreate(input.Url, UriKind.Absolute, out var url))
         {
-            return new PluginInstallOutcome { Input = input, Error = translator["地址不合法：只支持 http:// 或 https:// 开头的完整地址。"] };
+            return new PluginInstallOutcome { Input = input, Error = translator["PluginInstall.TheURLIsNotValidOnlyFullURLsStartingWith"].Value };
         }
 
         var result = await installer.InstallFromUrlAsync(url, Options(input), cancellationToken);
@@ -213,7 +214,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
 
         if (package is null || package.Length == 0)
         {
-            return new PluginInstallOutcome { Input = input, Error = translator["要选一个 .nupkg 文件。"] };
+            return new PluginInstallOutcome { Input = input, Error = translator["PluginInstall.SelectANupkgFile"].Value };
         }
 
         await using var stream = package.OpenReadStream();
@@ -229,9 +230,9 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         ArgumentNullException.ThrowIfNull(finding);
         return finding.Severity switch
         {
-            PluginAuditSeverity.Error => I18n.Mark("错误"),
-            PluginAuditSeverity.Warning => I18n.Mark("警告"),
-            _ => I18n.Mark("提示"),
+            PluginAuditSeverity.Error => I18n.Mark("Fileeditor.Errors"),
+            PluginAuditSeverity.Warning => I18n.Mark("Fileeditor.Warning"),
+            _ => I18n.Mark("PluginInstall.Tip"),
         };
     }
 
@@ -257,10 +258,10 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
         ArgumentNullException.ThrowIfNull(finding);
         if (finding.Severity != PluginAuditSeverity.Error)
         {
-            return I18n.Mark("不拦安装");
+            return I18n.Mark("PluginInstall.DoesNotBlockInstallation");
         }
 
-        return Forceable.Contains(finding.Code) ? I18n.Mark("可强制") : I18n.Mark("不能越过");
+        return Forceable.Contains(finding.Code) ? I18n.Mark("PluginInstall.CanBeForced") : I18n.Mark("PluginInstall.CannotBeForced");
     }
 
     private static PluginInstallOptions Options(PluginInstallInput input) => new()
@@ -291,7 +292,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
                 Sha256 = result.Sha256,
                 Signature = result.Signature,
                 Findings = plain is null ? result.Findings : [],
-                Error = plain?.Message is { } message ? translator["{0}。", message] : null,
+                Error = plain?.Message is { } message ? translator["MediaAction.Label", message].Value : null,
                 CanForce = !input.Force && errors.Count > 0 && errors.TrueForAll(static f => Forceable.Contains(f.Code)),
             };
         }
@@ -302,7 +303,7 @@ public sealed class PluginInstallService(IPluginInstaller installer, IOptions<Pl
             await audit.WriteAsync(PluginAudit.Installed(installedId, result.Version?.ToNormalizedString(), source, result.Sha256), CancellationToken.None);
         }
 
-        var enabled = input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null;
+        var enabled = result.Switched ?? (input.Enable && result.Id is { Length: > 0 } id ? await changes.EnablePluginAsync(id, cancellationToken) : null);
         return new PluginInstallOutcome
         {
             Succeeded = true,

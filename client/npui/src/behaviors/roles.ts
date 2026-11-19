@@ -4,6 +4,8 @@
 // 成了：整行 400ms 淡出后拿掉，tablenav 的「N 项」减一，焦点移到下一行（没有就上一行，都没有就到「名称」框），读屏播报；
 // 没成：底色与停用都撤回，表格上面出一条错误提示。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { NORMAL, fadeOut } from "./slide";
 import { closestFrom, make } from "./util";
 
@@ -20,7 +22,13 @@ export function init(): void {
 }
 
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  ) {
     return;
   }
 
@@ -32,7 +40,7 @@ function onClick(event: MouseEvent): void {
 
   event.preventDefault();
   event.stopPropagation();
-  if (!window.confirm("您即将从您的站点永久删除这个项目。\n此操作无法撤消。\n按「取消」可取消，按「确定」可确认删除。")) {
+  if (!window.confirm(__("Mediapicker.YouAreAboutToPermanentlyDeleteThisItemFromYour"))) {
     return;
   }
 
@@ -62,19 +70,33 @@ async function remove(root: HTMLElement, link: HTMLAnchorElement): Promise<void>
     return;
   }
 
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--npa-flash-delete").trim();
+  const color = getComputedStyle(document.documentElement)
+    .getPropertyValue("--npa-flash-delete")
+    .trim();
   setBusy(row, true, color);
   const body = new FormData();
-  body.set("__RequestVerificationToken", document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ?? "");
+  body.set(
+    "__RequestVerificationToken",
+    document.querySelector<HTMLInputElement>("input[name='__RequestVerificationToken']")?.value ??
+      "",
+  );
   body.set("action", "delete");
   body.set("role", link.dataset["npRoleDelete"] ?? "");
   body.set("ajax", "1");
   let result: { ok?: boolean; message?: string; error?: string };
   try {
-    const response = await fetch(root.dataset["npRoles"] ?? "/admin/_actions/roles", { method: "POST", body, credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch(root.dataset["npRoles"] ?? "/admin/_actions/roles", {
+      method: "POST",
+      body,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
     result = (await response.json()) as typeof result;
   } catch {
-    result = { ok: false, error: "处理您的请求时出现错误，请稍后再试。" };
+    result = {
+      ok: false,
+      error: __("Roles.AnErrorOccurredWhileProcessingYourRequestPleaseTryAgain"),
+    };
   }
 
   root.querySelector(".pg-roles__error")?.remove();
@@ -83,22 +105,35 @@ async function remove(root: HTMLElement, link: HTMLAnchorElement): Promise<void>
     const banner = make("div", "np-banner np-banner--danger pg-roles__error");
     banner.setAttribute("role", "alert");
     const text = make("div", "np-banner__body");
-    text.append(make("span", "np-banner__text", result.error ?? "处理您的请求时出现错误，请稍后再试。"));
+    text.append(
+      make(
+        "span",
+        "np-banner__text",
+        result.error ?? __("Roles.AnErrorOccurredWhileProcessingYourRequestPleaseTryAgain"),
+      ),
+    );
     banner.append(text);
     root.prepend(banner);
     return;
   }
 
   // 焦点：下一行的标题，没有就上一行，都没有就「名称」框（tags.js 的 nextFocus）
-  const next = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>("a.np-cell-title") ?? null;
-  const target = next ?? document.querySelector<HTMLElement>(".pg-terms__form input:not([type='hidden'])");
+  const next =
+    (row.nextElementSibling ?? row.previousElementSibling)?.querySelector<HTMLElement>(
+      "a.np-cell-title",
+    ) ?? null;
+  const target =
+    next ?? document.querySelector<HTMLElement>(".pg-terms__form input:not([type='hidden'])");
   target?.focus();
-  speak(root, result.message ?? "已删除。");
+  speak(root, result.message ?? __("Roles.Deleted"));
   await fadeOut(row, NORMAL);
   row.remove();
   for (const total of root.querySelectorAll(".np-pager__total")) {
-    const count = Math.max(0, (Number.parseInt(total.textContent?.replace(/\D/g, "") ?? "", 10) || 0) - 1);
-    total.textContent = `${count} 项`;
+    const count = Math.max(
+      0,
+      (Number.parseInt(total.textContent?.replace(/\D/g, "") ?? "", 10) || 0) - 1,
+    );
+    total.textContent = sprintf(__("PatternsPanel.Items"), count);
   }
 }
 

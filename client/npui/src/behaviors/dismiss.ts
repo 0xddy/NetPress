@@ -2,6 +2,8 @@
 // 挂载：[data-np-dismiss-button]（点它关掉最近的 [data-np-dismiss] 祖先，值记进 localStorage np.dismissed，上限 100 条；
 // 初始化时把记过的直接隐藏）；[data-np-notices]（容器里可见横幅超过 3 条时只显示前 3 条，末尾插一个「还有 n 条」按钮，点了展开全部）。
 
+import { __, sprintf } from "@netpress/i18n";
+
 import { fadeTo, resetFade, slideUp } from "./slide";
 import { closestFrom, make, readList, writeList } from "./util";
 
@@ -90,9 +92,7 @@ function collapse(container: HTMLElement): void {
   );
 
   // 用户自己关掉的不算；之前被折叠的要算回来（可能已经不到 4 条了）
-  const candidates = banners.filter(
-    (banner) => !banner.hidden || banner.hasAttribute(FOLDED),
-  );
+  const candidates = banners.filter((banner) => !banner.hidden || banner.hasAttribute(FOLDED));
 
   for (const banner of candidates) {
     banner.removeAttribute(FOLDED);
@@ -111,7 +111,7 @@ function collapse(container: HTMLElement): void {
   }
 
   const rest = candidates.length - VISIBLE_LIMIT;
-  const label = `还有 ${rest} 条`;
+  const label = sprintf(__("Dismiss.More"), rest);
   if (existing !== null) {
     existing.textContent = label;
     container.append(existing);

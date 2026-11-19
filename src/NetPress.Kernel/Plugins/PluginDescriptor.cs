@@ -47,6 +47,9 @@ public sealed record PluginDescriptor
     /// <summary>是否内置模块。</summary>
     public bool IsBuiltIn => Origin == PluginOrigin.BuiltIn;
 
+    /// <summary>内置模块是否加入默认站点描述。</summary>
+    internal bool EnabledByDefault { get; init; } = true;
+
     /// <summary><c>{id}@{version}</c>。</summary>
     public string Key => $"{Id}@{Version}";
 

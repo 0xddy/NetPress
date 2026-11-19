@@ -53,6 +53,7 @@ public static class BlockManifestReader
     public const string BlocksFolder = "blocks";
 
     private static readonly JsonElement EmptyAttributes = JsonDocument.Parse("{}").RootElement.Clone();
+    private static readonly string[] DefaultSpacingControls = ["padding", "margin", "blockGap"];
 
     private static readonly Dictionary<string, BlockAttributeType> Types = new(StringComparer.Ordinal)
     {
@@ -163,6 +164,11 @@ public static class BlockManifestReader
         if (manifest.Supports is { } supports)
         {
             builder.Supports(ReadSupports(supports));
+            if (supports.Layout is { ValueKind: JsonValueKind.Object } layout && layout.TryGetProperty("default", out var defaultLayout) &&
+                defaultLayout.ValueKind == JsonValueKind.Object && manifest.Attributes?.ContainsKey("layout") != true)
+            {
+                builder.Attribute(BlockAttributeDefinition.Record("layout") with { Default = defaultLayout.Clone() });
+            }
         }
 
         if (manifest.Parent is { Count: > 0 } parents)
@@ -175,9 +181,39 @@ public static class BlockManifestReader
             builder.UsesContext([.. uses]);
         }
 
+        if (manifest.Ancestor is { Count: > 0 } ancestors)
+        {
+            builder.Ancestor([.. ancestors]);
+        }
+
         if (manifest.ProvidesContext is { Count: > 0 } provides)
         {
             builder.ProvidesContext([.. provides]);
+        }
+
+        if (manifest.BlockHooks is { Count: > 0 } hooks)
+        {
+            foreach (var (anchor, position) in hooks)
+            {
+                if (!BlockRegistry.IsValidName(anchor))
+                {
+                    throw new BlockManifestException($"区块「{name}」的 blockHooks 里的锚点「{anchor}」不是合法的区块名", path); // i18n: ignore — 开发者诊断。
+                }
+
+                if (anchor == name)
+                {
+                    throw new BlockManifestException($"区块「{name}」不能钩在自己上", path); // i18n: ignore — 开发者诊断。
+                }
+
+                builder.Hook(anchor, position switch
+                {
+                    "before" => BlockHookPosition.Before,
+                    "after" => BlockHookPosition.After,
+                    "firstChild" or "first_child" => BlockHookPosition.FirstChild,
+                    "lastChild" or "last_child" => BlockHookPosition.LastChild,
+                    _ => throw new BlockManifestException($"区块「{name}」钩在「{anchor}」上的位置「{position}」不认识：只能是 before / after / firstChild / lastChild", path), // i18n: ignore — 开发者诊断。
+                });
+            }
         }
 
         if (manifest.Cache is { } cache)
@@ -246,6 +282,7 @@ public static class BlockManifestReader
 
         return new BlockAttributeDefinition
         {
+            Bindable = schema.Bindable,
             Name = name,
             Type = type,
             Title = schema.Title,
@@ -298,14 +335,71 @@ public static class BlockManifestReader
         }
     }
 
+    private static Dictionary<string, IReadOnlyList<string>>? ReadDefaultControls(BlockManifestSupports supports)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (category, controls) in new[] { ("border", supports.Border?.DefaultControls), ("color", supports.Color?.DefaultControls), ("typography", supports.Typography?.DefaultControls), ("spacing", supports.Spacing?.DefaultControls) })
+        {
+            if (controls is not null)
+            {
+                // 原生间距面板逐项回落到 true，字典里没有声明的键不能当作 false。
+                result[category] = category == "spacing"
+                    ? DefaultSpacingControls.Where(key => !controls.TryGetValue(key, out var enabled) || enabled).ToArray()
+                    : controls.Where(static item => item.Value).Select(static item => item.Key).ToArray();
+            }
+        }
+        return result.Count > 0 ? result : null;
+    }
+
     private static BlockSupports ReadSupports(BlockManifestSupports supports) => new()
     {
+        Interactivity = supports.Interactivity,
         Align = supports.Align is { Count: > 0 } align ? [.. align] : [],
         BackgroundColor = supports.Color?.Background ?? false,
         TextColor = supports.Color?.Text ?? false,
+        Gradients = supports.Color?.Gradients ?? false,
+        DefaultControls = ReadDefaultControls(supports),
+        Shadow = supports.Shadow?.ValueKind is JsonValueKind.True or JsonValueKind.Object,
+        BorderControls = new[] { supports.Border?.Color == true ? "color" : null, supports.Border?.Width == true ? "width" : null, supports.Border?.Style == true ? "style" : null, supports.Border?.Radius == true ? "radius" : null }
+            .OfType<string>().ToArray(),
+        ElementColors = new[] { supports.Color?.Link == true ? "link" : null, supports.Color?.Heading == true ? "heading" : null, supports.Color?.Button == true ? "button" : null }
+            .OfType<string>().ToArray(),
+        FontSize = supports.Typography?.FontSize ?? false,
+        FontFamily = supports.Typography?.FontFamily ?? supports.Typography?.NativeFontFamily ?? false,
+        FontWeight = supports.Typography?.FontWeight ?? supports.Typography?.NativeFontWeight ?? false,
+        FontStyle = supports.Typography?.FontStyle ?? supports.Typography?.NativeFontStyle ?? false,
+        LineHeight = supports.Typography?.LineHeight ?? false,
+        LetterSpacing = supports.Typography?.LetterSpacing ?? supports.Typography?.NativeLetterSpacing ?? false,
+        TextDecoration = supports.Typography?.TextDecoration ?? supports.Typography?.NativeTextDecoration ?? false,
+        TextTransform = supports.Typography?.TextTransform ?? supports.Typography?.NativeTextTransform ?? false,
+        TextIndent = supports.Typography?.TextIndent ?? false,
+        TextColumns = supports.Typography?.TextColumns ?? false,
+        WritingMode = supports.Typography?.WritingMode ?? supports.Typography?.NativeWritingMode ?? false,
+        FitText = supports.Typography?.FitText ?? false,
         Padding = supports.Spacing?.Padding ?? false,
         Margin = supports.Spacing?.Margin is { Count: > 0 } margin ? [.. margin] : [],
+        MinHeight = supports.Dimensions?.MinHeight ?? false,
+        MinWidth = supports.Dimensions?.MinWidth ?? false,
+        AspectRatio = supports.Dimensions?.AspectRatio ?? false,
+        Layout = supports.Layout is { ValueKind: JsonValueKind.True or JsonValueKind.Object },
+        LayoutJustification = !(supports.Layout is { ValueKind: JsonValueKind.Object } layout && layout.TryGetProperty("allowJustification", out var allow) && allow.ValueKind == JsonValueKind.False),
+        BlockGap = supports.Spacing?.BlockGap ?? false,
+        BlockGapAxes = HasGapAxes(supports.Spacing?.BlockGapValue),
         Anchor = supports.Anchor ?? false,
         ClassName = supports.ClassName ?? true,
+        Lock = supports.Lock ?? true,
+        Renaming = supports.Renaming ?? true,
+        Visibility = supports.Visibility ?? true,
+        TemplateLock = supports.TemplateLock ?? false,
     };
+
+    private static bool HasGapAxes(JsonElement? value)
+    {
+        if (value is not { } gap)
+            return false;
+        var sides = gap.ValueKind == JsonValueKind.Object && gap.TryGetProperty("sides", out var nested) ? nested : gap;
+        return sides.ValueKind == JsonValueKind.Array &&
+            sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "horizontal") &&
+            sides.EnumerateArray().Any(static side => side.ValueKind == JsonValueKind.String && side.GetString() == "vertical");
+    }
 }

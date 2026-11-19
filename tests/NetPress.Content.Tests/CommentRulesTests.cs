@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Comments;
@@ -43,6 +44,7 @@ public sealed class CommentRulesTests
             // 禁用关键词：名字、邮箱、网址、正文、IP 任一命中就进回收站，而且压过别的规则
             var blocklist = new DiscussionSettings { Blocklist = ["广告", "spam.example", "198.51.100."], ModerateAll = true, ApproveKnown = false };
             await AssertStatusAsync(site, blocklist, Draft(post, "乙", "yi@example.com", "来点广告"), CommentStatus.Trashed);
+            await AssertStatusAsync(site, blocklist, Draft(post, "乙", "yi@example.com", "来点广<b>告</b>"), CommentStatus.Trashed);
             await AssertStatusAsync(site, blocklist, Draft(post, "广告哥", "yi@example.com", "你好"), CommentStatus.Trashed);
             await AssertStatusAsync(site, blocklist, Draft(post, "乙", "yi@spam.example", "你好"), CommentStatus.Trashed);
             await AssertStatusAsync(site, blocklist, Draft(post, "乙", "yi@example.com", "你好") with { AuthorUrl = "http://spam.example/x" }, CommentStatus.Trashed);
@@ -55,6 +57,7 @@ public sealed class CommentRulesTests
             // 审核关键词：命中待审，没命中按下面的规则
             var keys = new DiscussionSettings { ModerationKeys = ["赌场"], ApproveKnown = false };
             await AssertStatusAsync(site, keys, Draft(post, "乙", "yi@example.com", "去赌场"), CommentStatus.Pending);
+            await AssertStatusAsync(site, keys, Draft(post, "乙", "yi@example.com", "去赌<b>场</b>"), CommentStatus.Approved);
             await AssertStatusAsync(site, keys, Draft(post, "乙", "yi@example.com", "你好"), CommentStatus.Approved);
 
             // 链接数：到了上限（同 WordPress「含这么多个以上链接」）就待审
@@ -100,12 +103,13 @@ public sealed class CommentRulesTests
     }
 
     [Fact]
-    public void 链接数按协议头数()
+    public void 链接数按实际链接计算()
     {
         Assert.Equal(0, CommentModeration.CountLinks("没有链接"));
         Assert.Equal(0, CommentModeration.CountLinks(null));
         Assert.Equal(2, CommentModeration.CountLinks("看 HTTP://a.example 和 https://b.example"));
-        Assert.Equal(3, CommentModeration.CountLinks("<a href=\"http://a.example\">http://a.example</a> ftp://b.example"));
+        Assert.Equal(2, CommentModeration.CountLinks("<a href=\"http://a.example\">http://a.example</a> ftp://b.example"));
+        Assert.Equal(1, CommentModeration.CountLinks("<a href=\"/page\">内链</a><img src=\"https://a.example/image.png\">"));
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public sealed class CommentRulesTests
         var talk = await SeedPostAsync(site, "talk");
         await using (var scope = site.CreateScope())
         {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, CommentsPerPage = 2 });
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 2 });
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
             var first = (await comments.SaveAsync(Draft(talk, "甲", "jia@example.com", "第一条"), Ct)).Comment!;
             await comments.SaveAsync(Draft(talk, "乙", "yi@example.com", "第二条"), Ct);
@@ -140,20 +144,24 @@ public sealed class CommentRulesTests
         Assert.DoesNotContain("第一条", page2.Body, StringComparison.Ordinal);
         Assert.Contains("href=\"/talk#comments\"", page2.Body, StringComparison.Ordinal);
 
-        // 越界的页码夹到最后一页
-        Assert.Contains("第三条", (await site.SendAsync("/talk?cpage=9", Ct)).Body, StringComparison.Ordinal);
+        // 显式越界页按原生 Walker 的区间返回空，不隐式跳到最后一页。
+        var outside = await site.SendAsync("/talk?cpage=9", Ct);
+        Assert.Equal(StatusCodes.Status200OK, outside.StatusCode);
+        Assert.DoesNotContain("第一条", outside.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第二条", outside.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第三条", outside.Body, StringComparison.Ordinal);
 
-        // 新的在前：第一页换成最新的两条，回复仍按时间
+        // 原生页号仍按旧到新，仅反转当前页顶层顺序，回复仍按时间
         await using (var scope = site.CreateScope())
         {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, CommentsPerPage = 2, NewestFirst = true });
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2, Paginate = true, DefaultLastPage = false, CommentsPerPage = 2, NewestFirst = true });
         }
 
         var newest = await site.SendAsync("/talk", Ct);
-        Assert.Contains("第三条", newest.Body, StringComparison.Ordinal);
         Assert.Contains("第二条", newest.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("第一条", newest.Body, StringComparison.Ordinal);
-        Assert.True(newest.Body.IndexOf("第三条", StringComparison.Ordinal) < newest.Body.IndexOf("第二条", StringComparison.Ordinal));
+        Assert.Contains("第一条", newest.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("第三条", newest.Body, StringComparison.Ordinal);
+        Assert.True(newest.Body.IndexOf("第二条", StringComparison.Ordinal) < newest.Body.IndexOf("第一条", StringComparison.Ordinal));
 
         // 不分页：三条都在，没有分页导航
         await using (var scope = site.CreateScope())
@@ -171,7 +179,7 @@ public sealed class CommentRulesTests
         long top;
         await using (var scope = site.CreateScope())
         {
-            await Save(scope, new DiscussionSettings { ThreadDepth = 2 });
+            await Save(scope, new DiscussionSettings { ThreadDepth = 2, AvatarDefault = "retro", AvatarRating = "PG" });
             var comments = scope.ServiceProvider.GetRequiredService<ICommentStore>();
             top = (await comments.SaveAsync(Draft(threaded, "甲", "jia@example.com", "顶层"), Ct)).Comment!.Id;
             await comments.SaveAsync(Draft(threaded, "乙", "yi@example.com", "第二层") with { ParentId = top }, Ct);
@@ -181,7 +189,12 @@ public sealed class CommentRulesTests
         var two = await site.SendAsync("/reply", Ct);
         Assert.Equal(1, Count(two.Body, "comment-reply-link"));
         Assert.Contains($"href=\"/reply?replytocom={top}#respond\"", two.Body, StringComparison.Ordinal);
-        Assert.Contains("avatar.svg", two.Body, StringComparison.Ordinal);
+        using (var document = new HtmlParser().ParseDocument(two.Body))
+        {
+            var avatars = document.QuerySelectorAll(".comment-avatar");
+            Assert.Equal(2, avatars.Length);
+            Assert.All(avatars, avatar => Assert.EndsWith("?s=48&d=retro&r=pg", avatar.GetAttribute("src"), StringComparison.Ordinal));
+        }
 
         // 点了「回复」：表单带上 parentId 与「取消回复」
         var replying = await site.SendAsync($"/reply?replytocom={top}", Ct);
@@ -196,7 +209,7 @@ public sealed class CommentRulesTests
 
         var flat = await site.SendAsync("/reply", Ct);
         Assert.DoesNotContain("comment-reply-link", flat.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("avatar.svg", flat.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("comment-avatar", flat.Body, StringComparison.Ordinal);
         // 层数不够，?replytocom= 也不认
         Assert.DoesNotContain("name=\"parentId\"", (await site.SendAsync($"/reply?replytocom={top}", Ct)).Body, StringComparison.Ordinal);
 
@@ -208,8 +221,13 @@ public sealed class CommentRulesTests
 
         // 缺省：访客能填名字 / 邮箱，两个都 required
         var guest = await site.SendAsync("/talk", Ct);
-        Assert.Contains("name=\"authorName\" maxlength=\"100\" required", guest.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"authorEmail\" type=\"email\" required", guest.Body, StringComparison.Ordinal);
+        using var guestDocument = new HtmlParser().ParseDocument(guest.Body);
+        var name = Assert.Single(guestDocument.QuerySelectorAll("[name=authorName]"));
+        var email = Assert.Single(guestDocument.QuerySelectorAll("[name=authorEmail]"));
+        Assert.Equal("100", name.GetAttribute("maxlength"));
+        Assert.Equal("email", email.GetAttribute("type"));
+        Assert.True(name.HasAttribute("required"));
+        Assert.True(email.HasAttribute("required"));
 
         // 不要求名字邮箱：去掉 required
         await using (var scope = site.CreateScope())
@@ -218,8 +236,9 @@ public sealed class CommentRulesTests
         }
 
         var loose = await site.SendAsync("/talk", Ct);
-        Assert.Contains("name=\"authorName\" maxlength=\"100\">", loose.Body, StringComparison.Ordinal);
-        Assert.Contains("name=\"authorEmail\" type=\"email\">", loose.Body, StringComparison.Ordinal);
+        using var looseDocument = new HtmlParser().ParseDocument(loose.Body);
+        Assert.False(Assert.Single(looseDocument.QuerySelectorAll("[name=authorName]")).HasAttribute("required"));
+        Assert.False(Assert.Single(looseDocument.QuerySelectorAll("[name=authorEmail]")).HasAttribute("required"));
 
         // 必须登录：没登录就只有登录提示，没有表单
         await using (var scope = site.CreateScope())

@@ -1,0 +1,309 @@
+.npe-image-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 180px;
+  overflow: hidden;
+  border-radius: var(--npa-r-md);
+  background: var(--npa-border-light);
+  color: var(--npa-text-2);
+}
+
+.npe-image-stage__instructions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.npe-image-stage__area {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 24px 24px 0;
+}
+
+.npe-image-stage__frame {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.npe-image-stage__preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.npe-image-stage__preview img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.npe-image-stage__crop {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--npa-text);
+  cursor: move;
+  touch-action: none;
+  outline: none;
+}
+
+.npe-image-stage__shade {
+  position: absolute;
+  inset: 0;
+  background: var(--npa-scrim);
+  pointer-events: none;
+}
+
+.npe-image-stage__crop:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 3px;
+}
+
+.npe-image-stage__grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      to right,
+      transparent 33.1%,
+      var(--npa-surface) 33.1%,
+      var(--npa-surface) 33.4%,
+      transparent 33.4%,
+      transparent 66.4%,
+      var(--npa-surface) 66.4%,
+      var(--npa-surface) 66.7%,
+      transparent 66.7%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 33.1%,
+      var(--npa-surface) 33.1%,
+      var(--npa-surface) 33.4%,
+      transparent 33.4%,
+      transparent 66.4%,
+      var(--npa-surface) 66.4%,
+      var(--npa-surface) 66.7%,
+      transparent 66.7%
+    );
+}
+
+.npe-image-stage__crop:focus-within .npe-image-stage__grid,
+.npe-image-stage__crop:active .npe-image-stage__grid {
+  opacity: 0.5;
+}
+
+.npe-image-stage__handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--npa-focus);
+  border-radius: var(--npa-r-full);
+  background: var(--npa-surface);
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.npe-image-stage__handle::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
+.npe-image-stage__handle:focus-visible {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 3px;
+}
+
+.npe-image-stage__handle--nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+.npe-image-stage__handle--n {
+  top: 0;
+  left: 50%;
+  cursor: ns-resize;
+}
+.npe-image-stage__handle--ne {
+  top: 0;
+  left: 100%;
+  cursor: nesw-resize;
+}
+.npe-image-stage__handle--e {
+  top: 50%;
+  left: 100%;
+  cursor: ew-resize;
+}
+.npe-image-stage__handle--se {
+  top: 100%;
+  left: 100%;
+  cursor: nwse-resize;
+}
+.npe-image-stage__handle--s {
+  top: 100%;
+  left: 50%;
+  cursor: ns-resize;
+}
+.npe-image-stage__handle--sw {
+  top: 100%;
+  left: 0;
+  cursor: nesw-resize;
+}
+.npe-image-stage__handle--w {
+  top: 50%;
+  left: 0;
+  cursor: ew-resize;
+}
+
+.npe-image-stage__straighten {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--npa-sp-2);
+  height: 72px;
+  padding: 0 var(--npa-sp-4);
+}
+
+/* 刻线高度、六像素步距与活动指针取自缓存原生 rotation-ruler。 */
+.npe-image-stage__ruler {
+  position: relative;
+  width: 360px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: none;
+  cursor: ew-resize;
+  container-type: inline-size;
+}
+
+.npe-image-stage__ruler:has(input:focus-visible) {
+  outline: 2px solid var(--npa-focus);
+  outline-offset: 2px;
+  border-radius: var(--npa-wp-r-sm);
+}
+
+.npe-image-stage__strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent 0, currentColor 8px, currentColor calc(100% - 8px), transparent 100%);
+}
+
+.npe-image-stage__ticks {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: block;
+  max-width: none;
+  overflow: visible;
+  color: var(--npa-text);
+  pointer-events: none;
+}
+
+.npe-image-stage__tick {
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.npe-image-stage__tick--minor {
+  opacity: 0.35;
+}
+
+.npe-image-stage__tick--mid {
+  opacity: 0.6;
+}
+
+.npe-image-stage__tick-label {
+  fill: currentColor;
+  font-size: calc(var(--npa-wp-fs-xs) - 1px);
+  font-weight: 400;
+  opacity: 0.45;
+}
+
+.npe-image-stage__active-angle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 14px;
+  transform: translateX(-50%);
+  font-size: var(--npa-wp-fs-sm);
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--npa-text);
+  pointer-events: none;
+}
+
+.npe-image-stage__active-angle > span {
+  position: relative;
+}
+
+.npe-image-stage__active-angle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 60px;
+  height: 100%;
+  transform: translateX(-50%);
+  background: linear-gradient(to right, transparent 0, var(--npa-border-light) 12px, var(--npa-border-light) calc(100% - 12px), transparent 100%);
+
+}
+
+.npe-image-stage__pointer {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  height: 18px;
+  border-radius: calc(var(--npa-r-xs) / 2);
+  background: var(--npa-focus);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.npe-image-stage__ruler input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@container (max-width: 220px) {
+  .npe-image-stage__tick--minor {
+    opacity: 0;
+  }
+}
+
+.npe-image-stage[aria-disabled="true"] .npe-image-stage__ruler {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.npe-image-stage[aria-disabled="true"] .npe-image-stage__crop,
+.npe-image-stage input:disabled,
+.npe-image-stage button:disabled {
+  cursor: default;
+}

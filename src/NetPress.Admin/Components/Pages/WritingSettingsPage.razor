@@ -1,5 +1,5 @@
 @* 撰写设置（照 WordPress options-writing.php）：标题下直接是 .form-table，每个有默认术语的分类法一行「默认文章分类」（按层级缩进的下拉），最后「保存更改」。
-   WordPress 这一页的其余几行（默认文章格式、通过电子邮件发布、更新服务）NetPress 没有对应功能，不画。
+   默认文章形式列出 WordPress 固定形式，与当前主题支持的形式无关；通过电子邮件发布、更新服务没有对应功能，不画。
    Blazor 命名表单接 POST：成功写闪存并回到本页；选的术语不在了（刚被删）就留在页面上报错。 *@
 @page "/admin/settings/writing"
 @inherits AdminPage
@@ -7,15 +7,17 @@
 @inject ITaxonomyRegistry Taxonomies
 @inject IContentTypeRegistry Types
 @inject ITermStore Terms
+@inject WritingSettingsService Formats
+@inject ClassicEditorSelection Editors
 @inject NavigationManager Navigation
-<PageTitle>@T["撰写设置"] · @Admin.Site.Name</PageTitle>
+<PageTitle>@T["WritingSettingsPage.WritingSettings"].Value · @Admin.Site.Name</PageTitle>
 @if (Forbidden)
 {
-  <NpPageHeader Title="@T["撰写设置"]" />
+  <NpPageHeader Title="@T["WritingSettingsPage.WritingSettings"].Value" />
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-<NpPageHeader Title="@T["撰写设置"]" />
+<NpPageHeader Title="@T["WritingSettingsPage.WritingSettings"].Value" />
 
 <form method="post" @formname="writing" @onsubmit="SubmitAsync" class="pg-writing" data-np-confirm-leave>
   <AntiforgeryToken />
@@ -23,9 +25,9 @@
   {
     <NpErrorSummary Errors="_errors" />
   }
-  @if (_rows.Count == 0)
+  @if (_rows.Count == 0 && !_hasPostFormats && _editorSettings is null)
   {
-    <p class="pg-settings__none">@T["这一页还没有可以改的项。"]</p>
+    <p class="pg-settings__none">@T["SettingsPage.ThereIsNothingToChangeOnThisPageYet"].Value</p>
   }
   else
   {
@@ -36,14 +38,39 @@
           <NpSelect Id="@("np-default-" + row.Taxonomy.Name)" Name="@("default." + row.Taxonomy.Name)" Value="@row.Selected" Options="@row.Options" />
         </NpSettingsRow>
       }
+      @if (_hasPostFormats)
+      {
+        <NpSettingsRow For="default_post_format" Label="@T["WritingSettingsPage.DefaultPostFormat"].Value">
+          <NpSelect Id="default_post_format" Name="default_post_format" Value="@_defaultPostFormat" Options="@_formatOptions" />
+        </NpSettingsRow>
+      }
+      @if (_editorSettings is { } editor)
+      {
+        <NpSettingsRow Label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
+          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.DefaultEditorForAllUsers"].Value">
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="classic" checked="@editor.DefaultToClassic" /> @T["ClassicEditor.ClassicEditor"].Value</label>
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.DefaultField" value="block" checked="@(!editor.DefaultToClassic)" /> @T["ClassicEditor.BlockEditor"].Value</label>
+          </fieldset>
+        </NpSettingsRow>
+        <NpSettingsRow Label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
+          <fieldset class="np-fieldset" aria-label="@T["ClassicEditor.AllowUsersToSwitchEditors"].Value">
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="false" checked="@(!editor.AllowSwitching)" /> @T["ClassicEditor.No"].Value</label>
+            <label class="np-check"><input type="radio" name="@ClassicEditorSelection.SwitchField" value="true" checked="@editor.AllowSwitching" /> @T["ClassicEditor.Yes"].Value</label>
+          </fieldset>
+        </NpSettingsRow>
+      }
     </NpSettings>
-    <NpSaveBar Static SaveLabel="@T["保存更改"]" />
+    <NpSaveBar Static SaveLabel="@T["DiscussionSettingsPage.SaveChanges"].Value" />
   }
 </form>
 
 @code {
     private IReadOnlyList<WritingRow> _rows = [];
     private IReadOnlyList<string> _errors = [];
+    private bool _hasPostFormats;
+    private string _defaultPostFormat = "0";
+    private IReadOnlyList<NpOption> _formatOptions = [];
+    private ClassicEditorSettings? _editorSettings;
 
     protected override async Task OnInitializedAsync()
     {
@@ -53,6 +80,15 @@
         }
 
         _rows = await LoadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (Editors.Plugin is not null)
+            _editorSettings = await Editors.ReadAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _hasPostFormats = Taxonomies.Find(PostFormats.Taxonomy) is not null;
+        if (_hasPostFormats)
+        {
+            var format = await Formats.DefaultAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+            _defaultPostFormat = format == PostFormats.Standard ? "0" : format;
+            _formatOptions = [new NpOption("0", Formats.Label(PostFormats.Standard)), .. PostFormats.All.Select(f => new NpOption(f, Formats.Label(f)))];
+        }
     }
 
     private async Task SubmitAsync()
@@ -64,32 +100,66 @@
 
         var cancellationToken = HttpContext.RequestAborted;
         var errors = new List<string>();
+        var defaults = new List<(WritingRow Row, long Id)>();
+        string? postFormat = null;
+        ClassicEditorSettings? submittedEditors = null;
+        var form = HttpContext.Request.Form;
+        if (_editorSettings is not null && (form.ContainsKey(ClassicEditorSelection.DefaultField) || form.ContainsKey(ClassicEditorSelection.SwitchField)))
+        {
+            var defaultValue = form[ClassicEditorSelection.DefaultField].ToString();
+            var switching = form[ClassicEditorSelection.SwitchField].ToString();
+            if (defaultValue is not (ClassicEditorSelection.Classic or ClassicEditorSelection.Block) || switching is not ("true" or "false"))
+                errors.Add(T["ClassicEditor.InvalidEditorSettings"].Value);
+            else
+                submittedEditors = _editorSettings = new(defaultValue == ClassicEditorSelection.Classic, switching == "true");
+        }
+        // 先验证全部字段，避免非法形式或分类使其他设置提前保存；旧客户端未提交的字段保持原值。
+        if (_hasPostFormats && HttpContext.Request.Form.TryGetValue("default_post_format", out var submittedFormat))
+        {
+            var rawFormat = submittedFormat.ToString();
+            if (submittedFormat.Count != 1 || (rawFormat != "0" && !PostFormats.All.Contains(rawFormat, StringComparer.Ordinal)))
+            {
+                errors.Add(T["WritingSettingsPage.InvalidPostFormat"].Value);
+            }
+            else
+            {
+                postFormat = rawFormat == "0" ? PostFormats.Standard : rawFormat;
+                _defaultPostFormat = rawFormat;
+            }
+        }
+
         foreach (var row in _rows)
         {
-            var raw = HttpContext.Request.Form["default." + row.Taxonomy.Name].ToString();
-            if (!long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id))
+            if (!HttpContext.Request.Form.TryGetValue("default." + row.Taxonomy.Name, out var raw))
             {
                 continue;
             }
 
-            try
+            if (raw.Count != 1 || !long.TryParse(raw.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                || await Terms.GetAsync(id, cancellationToken) is not { } term || term.Taxonomy != row.Taxonomy.Name)
             {
-                await Terms.SetDefaultAsync(row.Taxonomy.Name, id, cancellationToken);
+                errors.Add(T["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain", Admin.Localize(row.Taxonomy.PluginId, TermListService.Item(row.Taxonomy))].Value);
+                continue;
             }
-            catch (global::NetPress.Contents.ContentException)
-            {
-                errors.Add(T["选的{0}已经不在了，请重新选。", TermListService.Item(row.Taxonomy)]);
-            }
+
+            defaults.Add((row, id));
         }
 
         if (errors.Count > 0)
         {
             _errors = errors;
-            _rows = await LoadAsync(cancellationToken);
             return;
         }
 
-        AdminFlash.Success(HttpContext.Response, T["设置已保存。"]);
+        var submitted = defaults.ToDictionary(static pair => pair.Row.Taxonomy.Name, static pair => pair.Id, StringComparer.Ordinal);
+        if (await Formats.SaveAsync(submitted, postFormat, submittedEditors, cancellationToken) is { } invalid)
+        {
+            var taxonomy = defaults.First(pair => pair.Row.Taxonomy.Name == invalid).Row.Taxonomy;
+            _errors = [T["WritingSettingsPage.TheYouChoseNoLongerExistsPleaseChooseAgain", Admin.Localize(taxonomy.PluginId, TermListService.Item(taxonomy))].Value];
+            return;
+        }
+
+        AdminFlash.Success(HttpContext.Response, T["DiscussionSettingsPage.SettingsSaved"].Value);
         Navigation.NavigateTo(AdminPaths.WritingSettings);
     }
 
@@ -108,7 +178,7 @@
             var current = await Terms.DefaultAsync(taxonomy.Name, cancellationToken);
             var all = await Terms.QueryAsync(new TermQuery { Taxonomy = taxonomy.Name, PageSize = TermQuery.MaxPageSize, Order = TermOrder.Name }, cancellationToken);
             var options = TermListService.DropdownOptions(all.Items).Select(static o => new NpOption(o.Value, o.Label)).ToList();
-            rows.Add(new WritingRow(taxonomy, T["默认{0}{1}", T[type.Label], TermListService.Item(taxonomy)], current?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), options));
+            rows.Add(new WritingRow(taxonomy, T["WritingSettingsPage.Default", Admin.Localize(type.PluginId, type.Label), Admin.Localize(taxonomy.PluginId, TermListService.Item(taxonomy))].Value, current?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), options));
         }
 
         return rows;

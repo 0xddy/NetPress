@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { describedBy, errorId, FieldFrame, helpId } from "@netpress/editor-sdk";
+
+const hostCss = readFileSync("../npui/src/index.css", "utf8");
+const formCss = readFileSync("../npui/src/components/form.css", "utf8");
+const buttonCss = readFileSync("../npui/src/components/button.css", "utf8");
 
 const hosts: HTMLElement[] = [];
 
@@ -22,7 +27,24 @@ afterEach(() => {
 });
 
 describe("字段外壳", () => {
-  it("画标签、帮助与错误行", () => {
+  it("宿主提供公开的基础表单与按钮类，SDK 字段画标签、帮助与错误行", () => {
+    // 只固定插件指南承诺的类；不约束宿主布局、嵌套结构或编辑器内部类。
+    expect(hostCss).toContain('@import url("./components/form.css")');
+    expect(hostCss).toContain('@import url("./components/button.css")');
+    for (const name of [
+      "np-field",
+      "np-label",
+      "np-help",
+      "np-field-error",
+      "np-input",
+      "np-select",
+      "np-textarea",
+    ]) {
+      expect(formCss).toMatch(new RegExp(`\\.${name}(?=[\\s,{:])`));
+    }
+    for (const name of ["np-btn", "np-btn--sm", "np-btn--primary", "np-btn--ghost"]) {
+      expect(buttonCss).toMatch(new RegExp(`\\.${name}(?=[\\s,{:])`));
+    }
     const host = mount(
       <FieldFrame id="a-alt" label="替代文本" help="给看不到图的人描述它。" error="格式不对">
         <input id="a-alt" />

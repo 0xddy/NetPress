@@ -1,0 +1,275 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "ea71bac30b08e3acce8e7968c4f7129e",
+      "type": "core/query",
+      "name": "News blog query loop",
+      "attrs": {
+        "metadata": {
+          "patternName": "twentytwentyfive/template-query-loop-news-blog"
+        },
+        "postType": "post",
+        "perPage": 10,
+        "offset": 0,
+        "pages": 0,
+        "orderBy": "date",
+        "order": "desc",
+        "search": "",
+        "sticky": "",
+        "inherit": true,
+        "excludeCurrent": false,
+        "query": {
+          "perPage": 10,
+          "pages": 0,
+          "offset": 0,
+          "postType": "post",
+          "order": "desc",
+          "orderBy": "date",
+          "author": "",
+          "search": "",
+          "exclude": [],
+          "sticky": "",
+          "inherit": true,
+          "taxQuery": null,
+          "parents": [],
+          "excludeCurrent": false
+        },
+        "author": null,
+        "authors": [],
+        "exclude": [],
+        "parents": [],
+        "formats": [],
+        "termFilters": [],
+        "taxonomy": "",
+        "terms": ""
+      },
+      "children": [
+        {
+          "id": "47f4fec56d45a985da3ad91c128e2dd1",
+          "type": "core/post-template",
+          "attrs": {},
+          "children": [
+            {
+              "id": "166c3e8639547de79feeeb8bc3bf5fe4",
+              "type": "core/columns",
+              "attrs": {
+                "paddingTop": "50",
+                "paddingBottom": "50",
+                "borderTop": {
+                  "width": "1px",
+                  "color": "var:preset|color|accent-6"
+                },
+                "style": {
+                  "spacing": {
+                    "blockGap": {
+                      "top": "var:preset|spacing|50",
+                      "left": "var:preset|spacing|50"
+                    }
+                  }
+                },
+                "blockGap": {
+                  "top": "var:preset|spacing|50",
+                  "left": "var:preset|spacing|50"
+                }
+              },
+              "children": [
+                {
+                  "id": "a9653e83ba5f2611cdf3d23f038f8709",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "20%"
+                  },
+                  "children": [
+                    {
+                      "id": "68f6e054105ced4649b4738154f895a6",
+                      "type": "core/post-date",
+                      "attrs": {
+                        "isLink": true
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "042984f3950abfac28703f1c9530f98e",
+                  "type": "core/column",
+                  "attrs": {},
+                  "children": [
+                    {
+                      "id": "1f8563abc4d90284c043a9538afb941e",
+                      "type": "core/post-title",
+                      "attrs": {
+                        "linkTarget": "_self"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "d05f7302c63822e1e24f0ec07497e297",
+                      "type": "core/post-terms",
+                      "attrs": {
+                        "letterSpacing": "1.4px",
+                        "textTransform": "uppercase",
+                        "term": "category",
+                        "separator": ", ",
+                        "prefix": "",
+                        "suffix": ""
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "a85b214659955e01ca2285645a764c43",
+                      "type": "core/post-excerpt",
+                      "attrs": {
+                        "fontSize": "medium",
+                        "showMoreOnNewLine": false,
+                        "excerptLength": 55
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "de12dd3a3a8167f8eceefd2e78b2f414",
+                      "type": "core/group",
+                      "attrs": {
+                        "customBlockGap": "0.12em",
+                        "layout": {
+                          "type": "flex",
+                          "flexWrap": "nowrap"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "d290c738d76628ebc30eb41f887f4df8",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Written by",
+                            "textColor": "accent-4",
+                            "fontSize": "small",
+                            "customCss": "& a{color:var(--np-color-accent-4);}"
+                          },
+                          "children": []
+                        },
+                        {
+                          "id": "f2171860299d0f38a5f40b3c2e5eb853",
+                          "type": "core/post-author-name",
+                          "attrs": {
+                            "fontSize": "small",
+                            "isLink": true,
+                            "linkTarget": "_self"
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "7bbc94b16c4c0ac999005ff69d29a560",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "20%"
+                  },
+                  "children": [
+                    {
+                      "id": "b2d4380b51740658c2c92ce387c3b4ca",
+                      "type": "core/post-featured-image",
+                      "attrs": {
+                        "aspectRatio": "1"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "66f241c72d0b7c0cbdb33d89f6fd5ae4",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "40",
+            "paddingBottom": "40",
+            "layout": {
+              "type": "default"
+            }
+          },
+          "children": [
+            {
+              "id": "4a5651a48250a43f1efe84828895d7a3",
+              "type": "core/query-pagination",
+              "attrs": {
+                "layout": {
+                  "type": "flex",
+                  "justifyContent": "space-between"
+                },
+                "paginationArrow": "arrow"
+              },
+              "children": [
+                {
+                  "id": "0321176929d0c5198f319f8d169b3bb3",
+                  "type": "core/query-pagination-previous",
+                  "attrs": {
+                    "label": "Newer Posts"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "b22103d5826bb97b31074d6d9a71613e",
+                  "type": "core/query-pagination-numbers",
+                  "attrs": {},
+                  "children": []
+                },
+                {
+                  "id": "77ac2ebc04b3cdb0035b1103236d9516",
+                  "type": "core/query-pagination-next",
+                  "attrs": {
+                    "label": "Older Posts"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "0eb0f476585928f943852389837974bc",
+          "type": "core/query-no-results",
+          "attrs": {},
+          "children": [
+            {
+              "id": "762f6074847b9831da44695e3b045206",
+              "type": "core/paragraph",
+              "attrs": {
+                "text": "Sorry, but nothing was found. Please try a search with different keywords."
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "8418c28683a72e7e94d4b74fb444f39a",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|70"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/template-query-loop-news-blog",
+  "title": "News blog query loop",
+  "categories": [],
+  "keywords": [],
+  "contentTypes": [],
+  "blockTypes": [],
+  "inserter": false,
+  "upstream": {
+    "file": "patterns/template-query-loop-news-blog.php",
+    "categories": [],
+    "templateTypes": [],
+    "viewportWidth": null,
+    "inserter": false
+  }
+}

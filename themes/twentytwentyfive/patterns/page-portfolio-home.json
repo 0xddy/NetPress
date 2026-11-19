@@ -1,0 +1,1054 @@
+{
+  "v": 1,
+  "blocks": [
+    {
+      "id": "a5e9b49e29e83cad7e73c58a395b5558",
+      "type": "core/group",
+      "attrs": {
+        "align": "full",
+        "layout": {
+          "type": "default"
+        }
+      },
+      "children": [
+        {
+          "id": "ca65892df9ed77b5266270bf403f2d65",
+          "type": "core/group",
+          "attrs": {
+            "paddingTop": "50",
+            "paddingBottom": "50",
+            "align": "full",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "baffb71911fe1eebf86a0e4f4ee80ef5",
+              "type": "core/columns",
+              "attrs": {
+                "paddingTop": "80",
+                "paddingBottom": "50",
+                "align": "wide"
+              },
+              "children": [
+                {
+                  "id": "96948c13f710935eee9a09e5c4123a8e",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "50%"
+                  },
+                  "children": [
+                    {
+                      "id": "819949492b37ca8176bd8ca0635b4109",
+                      "type": "core/heading",
+                      "attrs": {
+                        "text": "My name is Anna Möller and these are some of my photo projects.",
+                        "level": 2,
+                        "blockWidth": "wide",
+                        "fontSize": "x-large"
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "id": "7f88f4b35410bd37c237c8bf8e68fcb1",
+                  "type": "core/column",
+                  "attrs": {
+                    "width": "50%"
+                  },
+                  "children": [
+                    {
+                      "id": "e8960b2146dcf6670cf7225a05c79315",
+                      "type": "core/spacer",
+                      "attrs": {
+                        "height": "var:preset|spacing|20"
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e42d89079cf9034ae5c909a6e8007595",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "e0148639e3ee46ce57e81b162d88d4e9",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "left": "var:preset|spacing|20"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "left": "var:preset|spacing|20"
+            }
+          },
+          "children": [
+            {
+              "id": "c99828a8a858863f288e5b7dfa8c513a",
+              "type": "core/column",
+              "attrs": {
+                "width": "66.66%"
+              },
+              "children": [
+                {
+                  "id": "1cf3c496232a52038683719935c06649",
+                  "type": "core/query",
+                  "attrs": {
+                    "layout": {
+                      "type": "default"
+                    },
+                    "postType": "post",
+                    "perPage": 1,
+                    "offset": 0,
+                    "pages": 0,
+                    "orderBy": "date",
+                    "order": "desc",
+                    "search": "",
+                    "sticky": "ignore",
+                    "inherit": false,
+                    "excludeCurrent": false,
+                    "query": {
+                      "perPage": 1,
+                      "pages": 0,
+                      "offset": 0,
+                      "postType": "post",
+                      "order": "desc",
+                      "orderBy": "date",
+                      "author": "",
+                      "search": "",
+                      "exclude": [],
+                      "sticky": "ignore",
+                      "inherit": false,
+                      "taxQuery": null,
+                      "parents": [],
+                      "excludeCurrent": false
+                    },
+                    "author": null,
+                    "authors": [],
+                    "exclude": [],
+                    "parents": [],
+                    "formats": [],
+                    "termFilters": [],
+                    "taxonomy": "",
+                    "terms": ""
+                  },
+                  "children": [
+                    {
+                      "id": "f068ea23a38800c5e2d30210a72ed927",
+                      "type": "core/post-template",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "f63d52da5485d752bbf03a3e027fc1e1",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "default"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "08f3971d049cf294fd1119ddd494e62c",
+                              "type": "core/post-featured-image",
+                              "attrs": {
+                                "isLink": true,
+                                "aspectRatio": "3/2"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "11bf286fa7186c2775975bb8a9b56d62",
+                              "type": "core/post-title",
+                              "attrs": {
+                                "isLink": true,
+                                "linkTarget": "_self"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "4c02c59c9b258b2086b8e6599146e2d5",
+                              "type": "core/post-terms",
+                              "attrs": {
+                                "fontStyle": "normal",
+                                "fontWeight": "300",
+                                "elements": {
+                                  "link": {
+                                    "color": {
+                                      "text": "var:preset|color|accent-4"
+                                    }
+                                  }
+                                },
+                                "term": "category",
+                                "separator": ", ",
+                                "prefix": "",
+                                "suffix": ""
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "57a8831c075d119e52f628424b2c1c5f",
+                      "type": "core/query-no-results",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "7e2f9017816e8cab306ae245ead652ad",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "29be9ac13e53cb134f4271a1c9fb565f",
+              "type": "core/column",
+              "attrs": {
+                "width": "33.33%"
+              },
+              "children": [
+                {
+                  "id": "2676f727843e6b150bd97ddf8caf0068",
+                  "type": "core/query",
+                  "attrs": {
+                    "layout": {
+                      "type": "default"
+                    },
+                    "postType": "post",
+                    "perPage": 1,
+                    "offset": "1",
+                    "pages": 0,
+                    "orderBy": "date",
+                    "order": "desc",
+                    "search": "",
+                    "sticky": "ignore",
+                    "inherit": false,
+                    "excludeCurrent": false,
+                    "query": {
+                      "perPage": 1,
+                      "pages": 0,
+                      "offset": "1",
+                      "postType": "post",
+                      "order": "desc",
+                      "orderBy": "date",
+                      "author": "",
+                      "search": "",
+                      "exclude": [],
+                      "sticky": "ignore",
+                      "inherit": false,
+                      "taxQuery": null,
+                      "parents": [],
+                      "excludeCurrent": false
+                    },
+                    "author": null,
+                    "authors": [],
+                    "exclude": [],
+                    "parents": [],
+                    "formats": [],
+                    "termFilters": [],
+                    "taxonomy": "",
+                    "terms": ""
+                  },
+                  "children": [
+                    {
+                      "id": "51e2ca583b94d5f805b2c37bdc6eec2e",
+                      "type": "core/post-template",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "fc0ddc23cebe3615e9be570394fb3a76",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "default"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "37038efb2b6e38aa10b9c26f3c70e1b1",
+                              "type": "core/post-featured-image",
+                              "attrs": {
+                                "isLink": true,
+                                "aspectRatio": "3/2"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "db133222917fcdfe097c110998995dfd",
+                              "type": "core/post-title",
+                              "attrs": {
+                                "isLink": true,
+                                "linkTarget": "_self"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "13da207b83bd840447800ffe962d955f",
+                              "type": "core/post-terms",
+                              "attrs": {
+                                "fontStyle": "normal",
+                                "fontWeight": "300",
+                                "elements": {
+                                  "link": {
+                                    "color": {
+                                      "text": "var:preset|color|accent-4"
+                                    }
+                                  }
+                                },
+                                "term": "category",
+                                "separator": ", ",
+                                "prefix": "",
+                                "suffix": ""
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "c8630d036a80e9afaea99bf384ab9bc9",
+                      "type": "core/query-no-results",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "09d138be09316c3848cd01c19b97dbc5",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "17ec2c64f39b7ccaa4506ac518a8533e",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "fac6b981b84b5b08b980337ccd7757d2",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "c1134ad742b9644b5c0d9ad13c7ac9fe",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "0cad431547e378129644f9005732a5e2",
+          "type": "core/query",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            },
+            "postType": "post",
+            "perPage": 3,
+            "offset": "2",
+            "pages": 0,
+            "orderBy": "date",
+            "order": "desc",
+            "search": "",
+            "sticky": "ignore",
+            "inherit": false,
+            "excludeCurrent": false,
+            "query": {
+              "perPage": 3,
+              "pages": 0,
+              "offset": "2",
+              "postType": "post",
+              "order": "desc",
+              "orderBy": "date",
+              "author": "",
+              "search": "",
+              "exclude": [],
+              "sticky": "ignore",
+              "inherit": false,
+              "taxQuery": null,
+              "parents": [],
+              "excludeCurrent": false
+            },
+            "author": null,
+            "authors": [],
+            "exclude": [],
+            "parents": [],
+            "formats": [],
+            "termFilters": [],
+            "taxonomy": "",
+            "terms": ""
+          },
+          "children": [
+            {
+              "id": "fb7d49439b6b5f59e8a6c608f32792f1",
+              "type": "core/post-template",
+              "attrs": {
+                "blockGap": "20",
+                "layout": {
+                  "type": "grid",
+                  "columnCount": 3
+                }
+              },
+              "children": [
+                {
+                  "id": "41c854cd1bec4fab9b1d0100a82e81c8",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "default"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "7f74da1cc0f85c2598a1853d9d875481",
+                      "type": "core/post-featured-image",
+                      "attrs": {
+                        "isLink": true,
+                        "aspectRatio": "3/2"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "fb5d095fdb1e85a797f922d5d14b8888",
+                      "type": "core/post-title",
+                      "attrs": {
+                        "isLink": true,
+                        "linkTarget": "_self"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "a01de8f314fdfc6bf9635d28f65b985f",
+                      "type": "core/post-terms",
+                      "attrs": {
+                        "fontStyle": "normal",
+                        "fontWeight": "300",
+                        "elements": {
+                          "link": {
+                            "color": {
+                              "text": "var:preset|color|accent-4"
+                            }
+                          }
+                        },
+                        "term": "category",
+                        "separator": ", ",
+                        "prefix": "",
+                        "suffix": ""
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "f6b560f4a31802759e3d6efd50c0615a",
+              "type": "core/query-no-results",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "e6942d3b7836d948521953cce467327d",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "9fd980f701fc7cb456bdfde73ea00c31",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "6f445a3ae9c3472164bdcfda1be2f636",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "32318ced0f73ab21449b0b4ff5c16ccf",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        },
+        {
+          "id": "86cceb822816e1d6cf394d0a4b0842b2",
+          "type": "core/columns",
+          "attrs": {
+            "style": {
+              "spacing": {
+                "blockGap": {
+                  "left": "var:preset|spacing|20"
+                }
+              }
+            },
+            "align": "wide",
+            "blockGap": {
+              "left": "var:preset|spacing|20"
+            }
+          },
+          "children": [
+            {
+              "id": "c470984011e6dd96beb759fa9f12a1b2",
+              "type": "core/column",
+              "attrs": {
+                "width": "33.33%"
+              },
+              "children": [
+                {
+                  "id": "994024cf40c705b5bb7bd5664a94ab78",
+                  "type": "core/query",
+                  "attrs": {
+                    "layout": {
+                      "type": "default"
+                    },
+                    "postType": "post",
+                    "perPage": 1,
+                    "offset": "5",
+                    "pages": 0,
+                    "orderBy": "date",
+                    "order": "desc",
+                    "search": "",
+                    "sticky": "ignore",
+                    "inherit": false,
+                    "excludeCurrent": false,
+                    "query": {
+                      "perPage": 1,
+                      "pages": 0,
+                      "offset": "5",
+                      "postType": "post",
+                      "order": "desc",
+                      "orderBy": "date",
+                      "author": "",
+                      "search": "",
+                      "exclude": [],
+                      "sticky": "ignore",
+                      "inherit": false,
+                      "taxQuery": null,
+                      "parents": [],
+                      "excludeCurrent": false
+                    },
+                    "author": null,
+                    "authors": [],
+                    "exclude": [],
+                    "parents": [],
+                    "formats": [],
+                    "termFilters": [],
+                    "taxonomy": "",
+                    "terms": ""
+                  },
+                  "children": [
+                    {
+                      "id": "1215f3cf6df055dbeeb6a38b8c062cbb",
+                      "type": "core/post-template",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "3c4bd9c86d5182eea3825180162f308d",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "default"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "86ae69b7a2129357d48d2f66eabb23b0",
+                              "type": "core/post-featured-image",
+                              "attrs": {
+                                "isLink": true,
+                                "aspectRatio": "3/2"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "1e926d3bd7f7a37e1c40e54768ee9e09",
+                              "type": "core/post-title",
+                              "attrs": {
+                                "isLink": true,
+                                "linkTarget": "_self"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "bd24e87cf3f13fb5b929945cfe39c0e6",
+                              "type": "core/post-terms",
+                              "attrs": {
+                                "fontStyle": "normal",
+                                "fontWeight": "300",
+                                "elements": {
+                                  "link": {
+                                    "color": {
+                                      "text": "var:preset|color|accent-4"
+                                    }
+                                  }
+                                },
+                                "term": "category",
+                                "separator": ", ",
+                                "prefix": "",
+                                "suffix": ""
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "5d230bcbbf3c18726d485f47cfc77c9f",
+                      "type": "core/query-no-results",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "afd4c3af43507da4488a5a0ca010e5e6",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "2eb63f36fd096b4037b75087281e06f3",
+              "type": "core/column",
+              "attrs": {
+                "width": "66.66%"
+              },
+              "children": [
+                {
+                  "id": "ac7122b70311c367703d276bcb25a87d",
+                  "type": "core/query",
+                  "attrs": {
+                    "layout": {
+                      "type": "default"
+                    },
+                    "postType": "post",
+                    "perPage": 1,
+                    "offset": "6",
+                    "pages": 0,
+                    "orderBy": "date",
+                    "order": "desc",
+                    "search": "",
+                    "sticky": "ignore",
+                    "inherit": false,
+                    "excludeCurrent": false,
+                    "query": {
+                      "perPage": 1,
+                      "pages": 0,
+                      "offset": "6",
+                      "postType": "post",
+                      "order": "desc",
+                      "orderBy": "date",
+                      "author": "",
+                      "search": "",
+                      "exclude": [],
+                      "sticky": "ignore",
+                      "inherit": false,
+                      "taxQuery": null,
+                      "parents": [],
+                      "excludeCurrent": false
+                    },
+                    "author": null,
+                    "authors": [],
+                    "exclude": [],
+                    "parents": [],
+                    "formats": [],
+                    "termFilters": [],
+                    "taxonomy": "",
+                    "terms": ""
+                  },
+                  "children": [
+                    {
+                      "id": "cc405dc04f65b1ab288716fc4155cb0f",
+                      "type": "core/post-template",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "96c2a88b84e7a6c3ef8e9fd79c7eba88",
+                          "type": "core/group",
+                          "attrs": {
+                            "blockGap": "20",
+                            "layout": {
+                              "type": "default"
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "6785516a56b8d4c1430443ff467b8185",
+                              "type": "core/post-featured-image",
+                              "attrs": {
+                                "isLink": true,
+                                "aspectRatio": "3/2"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "dd7a8f9c89fbe55c39446d9cb8443b9c",
+                              "type": "core/post-title",
+                              "attrs": {
+                                "isLink": true,
+                                "linkTarget": "_self"
+                              },
+                              "children": []
+                            },
+                            {
+                              "id": "ad25adf9a4c20722edc60b0a4d50fef0",
+                              "type": "core/post-terms",
+                              "attrs": {
+                                "fontStyle": "normal",
+                                "fontWeight": "300",
+                                "elements": {
+                                  "link": {
+                                    "color": {
+                                      "text": "var:preset|color|accent-4"
+                                    }
+                                  }
+                                },
+                                "term": "category",
+                                "separator": ", ",
+                                "prefix": "",
+                                "suffix": ""
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "9b58940231c08133d74bd4fd979a6ef8",
+                      "type": "core/query-no-results",
+                      "attrs": {},
+                      "children": [
+                        {
+                          "id": "8ea509a790e95263c79cdbb5b69222d6",
+                          "type": "core/paragraph",
+                          "attrs": {
+                            "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                          },
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c88c9542ef7c268cf0d73966852509bd",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|70"
+          },
+          "children": []
+        },
+        {
+          "id": "c2206d6fb754807e278f4875ee611c0e",
+          "type": "core/query",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "default"
+            },
+            "postType": "post",
+            "perPage": 3,
+            "offset": "7",
+            "pages": 0,
+            "orderBy": "date",
+            "order": "desc",
+            "search": "",
+            "sticky": "ignore",
+            "inherit": false,
+            "excludeCurrent": false,
+            "query": {
+              "perPage": 3,
+              "pages": 0,
+              "offset": "7",
+              "postType": "post",
+              "order": "desc",
+              "orderBy": "date",
+              "author": "",
+              "search": "",
+              "exclude": [],
+              "sticky": "ignore",
+              "inherit": false,
+              "taxQuery": null,
+              "parents": [],
+              "excludeCurrent": false
+            },
+            "author": null,
+            "authors": [],
+            "exclude": [],
+            "parents": [],
+            "formats": [],
+            "termFilters": [],
+            "taxonomy": "",
+            "terms": ""
+          },
+          "children": [
+            {
+              "id": "658d7351eefb7122bee7e65b28843132",
+              "type": "core/post-template",
+              "attrs": {
+                "blockGap": "20",
+                "layout": {
+                  "type": "grid",
+                  "columnCount": 3
+                }
+              },
+              "children": [
+                {
+                  "id": "3bce4e4c6e4e5a6b9ea2212fd2d240db",
+                  "type": "core/group",
+                  "attrs": {
+                    "blockGap": "20",
+                    "layout": {
+                      "type": "default"
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "25f1f01363ffaa5f2114b35d14fed580",
+                      "type": "core/post-featured-image",
+                      "attrs": {
+                        "isLink": true,
+                        "aspectRatio": "3/2"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "1a17780f40d32fe8daef9f7f52b35f00",
+                      "type": "core/post-title",
+                      "attrs": {
+                        "isLink": true,
+                        "linkTarget": "_self"
+                      },
+                      "children": []
+                    },
+                    {
+                      "id": "3c093e7d8285c9376ca0166127cf67be",
+                      "type": "core/post-terms",
+                      "attrs": {
+                        "fontStyle": "normal",
+                        "fontWeight": "300",
+                        "elements": {
+                          "link": {
+                            "color": {
+                              "text": "var:preset|color|accent-4"
+                            }
+                          }
+                        },
+                        "term": "category",
+                        "separator": ", ",
+                        "prefix": "",
+                        "suffix": ""
+                      },
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "a0b9f3b24f6a07a6bf91736237ccb8cd",
+              "type": "core/query-no-results",
+              "attrs": {},
+              "children": [
+                {
+                  "id": "954fd98ad5574c42940800d96fcfa447",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Sorry, but nothing was found. Please try a search with different keywords."
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "5adf85158b36a395cc04a486f45234ef",
+          "type": "core/separator",
+          "attrs": {
+            "tagName": "hr",
+            "opacity": "alpha-channel",
+            "align": "full"
+          },
+          "children": []
+        },
+        {
+          "id": "9d7bd9b3ddd3c9ce0492c3b5e9b6c49e",
+          "type": "core/spacer",
+          "attrs": {
+            "height": "var:preset|spacing|30"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "b03d4f583aca55eefb53286126925ca6",
+      "type": "core/group",
+      "attrs": {
+        "customMarginTop": "0",
+        "customMarginBottom": "0",
+        "align": "full",
+        "layout": {
+          "type": "constrained"
+        }
+      },
+      "children": [
+        {
+          "id": "02613c6951b0a3aef83b1ffb34c1349f",
+          "type": "core/group",
+          "attrs": {
+            "align": "wide",
+            "layout": {
+              "type": "constrained"
+            }
+          },
+          "children": [
+            {
+              "id": "491c9825de833ae01f61563c515ec442",
+              "type": "core/group",
+              "attrs": {
+                "align": "wide",
+                "layout": {
+                  "type": "default"
+                }
+              },
+              "children": [
+                {
+                  "id": "a4fc6307ba79837d253199576365fa67",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "Twenty Twenty-Five",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "4d9ae5c9b93e25a8dcbb35169302f3e9",
+                  "type": "core/paragraph",
+                  "attrs": {
+                    "text": "email@example.com<br>+1 555 349 1806",
+                    "fontSize": "small"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "slug": "twentytwentyfive/page-portfolio-home",
+  "title": "Portfolio homepage",
+  "description": "A portfolio homepage pattern.",
+  "categories": [
+    "twentytwentyfive_page",
+    "posts"
+  ],
+  "keywords": [
+    "starter"
+  ],
+  "contentTypes": [
+    "page",
+    "template"
+  ],
+  "blockTypes": [
+    "core/post-content"
+  ],
+  "viewportWidth": 1400,
+  "inserter": true,
+  "upstream": {
+    "file": "patterns/page-portfolio-home.php",
+    "categories": [
+      "twentytwentyfive_page",
+      "posts"
+    ],
+    "templateTypes": [],
+    "viewportWidth": "1400",
+    "inserter": true
+  }
+}

@@ -115,7 +115,8 @@ internal static class TermCommands
             foreach (var definition in taxonomies.All.Where(t => only is null || t.Name == only))
             {
                 var page = await store.QueryAsync(TermQuery.For(definition.Name).Paged(1, TermQuery.MaxPageSize), cancellationToken);
-                await runtime.Output.WriteLineAsync($"{definition.Name}（{definition.Label}，{(definition.Hierarchical ? "分层" : "扁平")}，{page.Total} 个）");
+                var label = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizerFactory>().Create(definition.PluginId, string.Empty)[definition.Label].Value;
+                await runtime.Output.WriteLineAsync($"{definition.Name}（{label}，{(definition.Hierarchical ? "分层" : "扁平")}，{page.Total} 个）");
                 foreach (var term in page.Items)
                 {
                     var parent = term.ParentId is { } parentId ? $"，父 #{parentId.ToString(CultureInfo.InvariantCulture)}" : "";

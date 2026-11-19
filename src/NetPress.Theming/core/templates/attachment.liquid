@@ -8,6 +8,6 @@
     {% if file.caption %}<figcaption>{{ file.caption }}</figcaption>{% endif %}
   </figure>
   <p class="attachment-meta">{{ file.file_name }} · {{ file.mime_type }}{% if file.is_image %} · {{ file.width }} × {{ file.height }}{% endif %}</p>
-  {% if file.parent_url %}<p class="attachment-parent"><a href="{{ file.parent_url }}">{{ '返回：{0}' | t | replace: '{0}', file.parent_title }}</a></p>{% endif %}
+  {% if file.parent_url %}<p class="attachment-parent"><a href="{{ file.parent_url }}">{{ "Attachment.BackTo" | t | replace: '{0}', file.parent_title }}</a></p>{% endif %}
   {% endif %}
 </article>

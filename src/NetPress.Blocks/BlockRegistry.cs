@@ -44,6 +44,16 @@ public sealed partial class BlockRegistry : IBlockRegistry, IFreezableRegistry, 
     /// <inheritdoc />
     public void Freeze() => IsFrozen = true;
 
+    /// <summary>构建末期补齐核心的依赖注册表变体，保持原登记位置与归属。</summary>
+    internal void SetVariations(string name, IReadOnlyList<BlockVariation> variations)
+    {
+        EnsureOpen();
+        var original = _byName[name];
+        var updated = original with { Variations = variations, Supports = original.Supports with { Inserter = variations.Count > 0 } };
+        _byName[name] = updated;
+        _ordered[_ordered.IndexOf(original)] = updated;
+    }
+
     /// <inheritdoc />
     public IRegistry ForPlugin(PluginContext plugin)
     {

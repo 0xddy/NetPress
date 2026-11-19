@@ -14,8 +14,7 @@ namespace NetPress.Modules.Comments;
 /// 顺序与 WordPress 一致，命中即止：能审核评论的人、内容的作者在自己的内容下评论，照旧直接通过（wp_allow_comment / wp_check_comment_data）；否则
 /// 「禁止使用的评论关键字」→ 回收站、「必须人工批准」→ 待审、「审核关键词」→ 待审、链接数到上限 → 待审、
 /// 「先前须有评论通过」开着就看这个邮箱（或这个用户）有没有通过过的评论，有则通过、没有则待审；开关关着一律通过。
-/// 匹配的字段同 WordPress（check_comment / wp_check_comment_disallowed_list）：作者名、邮箱、网址、正文（原文与去掉 HTML 标签的各比一次）、IP、
-/// 浏览器用户代理，不分大小写的子串。
+/// 匹配作者名、邮箱、网址、正文、IP、浏览器用户代理，不分大小写；禁词还匹配去掉 HTML 标签后的正文。
 /// </remarks>
 public sealed partial class CommentModeration
 {
@@ -71,7 +70,7 @@ public sealed partial class CommentModeration
             return CommentStatus.Trashed;       // WordPress 的「禁止使用的评论关键字」：直接进回收站
         }
 
-        if (discussion.ModerateAll || Hits(discussion.ModerationKeys, draft) || TooManyLinks(draft.Body, discussion.MaxLinks))
+        if (discussion.ModerateAll || Hits(discussion.ModerationKeys, draft, stripTags: false) || TooManyLinks(draft.Body, discussion.MaxLinks))
         {
             return CommentStatus.Pending;
         }
@@ -108,7 +107,9 @@ public sealed partial class CommentModeration
     /// <param name="keys">关键词，一行一个。</param>
     /// <param name="draft">草稿。</param>
     /// <returns>命中为 <see langword="true"/>。</returns>
-    public static bool Hits(IReadOnlyList<string> keys, CommentDraft draft)
+    public static bool Hits(IReadOnlyList<string> keys, CommentDraft draft) => Hits(keys, draft, stripTags: true);
+
+    private static bool Hits(IReadOnlyList<string> keys, CommentDraft draft, bool stripTags)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(draft);
@@ -117,7 +118,7 @@ public sealed partial class CommentModeration
             return false;
         }
 
-        string?[] fields = [draft.AuthorName, draft.AuthorEmail, draft.AuthorUrl, draft.Body, StripTags(draft.Body), draft.IpAddress, draft.UserAgent];
+        string?[] fields = [draft.AuthorName, draft.AuthorEmail, draft.AuthorUrl, draft.Body, stripTags ? StripTags(draft.Body) : null, draft.IpAddress, draft.UserAgent];
         foreach (var key in keys)
         {
             var needle = key.Trim();
@@ -138,7 +139,7 @@ public sealed partial class CommentModeration
         return false;
     }
 
-    /// <summary>正文里的链接数（<c>http://</c> / <c>https://</c> / <c>ftp://</c> 各算一个，同 WordPress 的 <c>comment_max_links</c>）。</summary>
+    /// <summary>统计正文链接，包含可自动识别的裸地址；带链接的文字和地址只算一次。</summary>
     /// <param name="body">正文。</param>
     /// <returns>链接数。</returns>
     public static int CountLinks(string? body)
@@ -149,18 +150,13 @@ public sealed partial class CommentModeration
         }
 
         var count = 0;
-        var span = body.AsSpan();
-        for (var i = span.IndexOf("://", StringComparison.Ordinal); i >= 0; i = span.IndexOf("://", StringComparison.Ordinal))
+        foreach (var match in LinkCandidates().EnumerateMatches(body))
         {
-            var head = span[..i];
-            if (head.EndsWith("http", StringComparison.OrdinalIgnoreCase)
-                || head.EndsWith("https", StringComparison.OrdinalIgnoreCase)
-                || head.EndsWith("ftp", StringComparison.OrdinalIgnoreCase))
+            var value = body.AsSpan(match.Index, match.Length);
+            if (value[0] != '<' || AnchorLink().IsMatch(value))
             {
                 count++;
             }
-
-            span = span[(i + 3)..];
         }
 
         return count;
@@ -182,6 +178,12 @@ public sealed partial class CommentModeration
 
     [GeneratedRegex("<[^>]*>", RegexOptions.CultureInvariant)]
     private static partial Regex TagPattern();
+
+    [GeneratedRegex("""<a\s[^>]*>(?:.*?</a\s*>)?|<[^>]*>|(?<![\w:])(?:https?://|ftp://|www\.)[^\s<>"']+""", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex LinkCandidates();
+
+    [GeneratedRegex(@"^<a\b[^>]*\shref\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AnchorLink();
 
     /// <summary>链接数到了上限（WordPress：「含这么多个以上链接」，即 ≥）；上限为 0 表示不限。</summary>
     private static bool TooManyLinks(string? body, int maxLinks) => maxLinks > 0 && CountLinks(body) >= maxLinks;

@@ -1,10 +1,16 @@
 @* 单行文本类字段（text / email / url / color）的编辑器：NpInput，输入类型按字段类型。 *@
 @using NetPress.Contents.Fields
-<FieldRow For="@Field.Id" Label="@T[Field.Field.Label]" Required="@Field.Field.Required" Context="stacked">
-  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? T[Field.Field.Label] : null)" Help="@(Field.Field.Description is { } help ? T[help] : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Type="@InputType" MaxLength="@MaxLength" />
+<FieldRow For="@Field.Id" Label="@Metadata[Field.Field.Label].Value" Required="@Field.Field.Required" Context="stacked">
+  <NpInput Name="@Field.Name" Id="@Field.Id" Label="@(stacked ? Metadata[Field.Field.Label].Value : null)" Help="@(Field.Field.Description is { } help ? Metadata[help].Value : null)" Error="@Field.Error" Required="@Field.Field.Required" Disabled="@Field.Disabled" Value="@Field.Text" Type="@InputType" MaxLength="@MaxLength" data-np-binding-text="@(Field.Field.Type == FieldTypes.Text ? "true" : null)" data-np-binding-empty="@(Field.Field.Type == FieldTypes.Text && Field.Text == string.Empty ? "true" : null)" />
 </FieldRow>
 
 @code {
+    /// <summary>父声明的模块翻译器。</summary>
+    [CascadingParameter(Name = "AdminFieldLocalizer")]
+    public IStringLocalizer? FieldLocalizer { get; set; }
+
+    private IStringLocalizer Metadata => FieldLocalizer ?? T;
+
     /// <summary>字段上下文。</summary>
     [Parameter, EditorRequired]
     public AdminFieldContext Field { get; set; } = null!;

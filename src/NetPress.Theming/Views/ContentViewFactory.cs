@@ -1,4 +1,3 @@
-using System.Globalization;
 using NetPress.Blocks;
 using NetPress.Comments;
 using NetPress.Contents;
@@ -26,6 +25,7 @@ public sealed class ContentViewFactory
     private readonly ISiteOptions? _siteOptions;
     private readonly IContentStore? _contents;
     private readonly TimeProvider _time;
+    private readonly ICommentPendingAccess? _pendingAccess;
 
     /// <summary>创建工厂。</summary>
     /// <param name="hooks">钩子。</param>
@@ -40,7 +40,8 @@ public sealed class ContentViewFactory
     /// <param name="siteOptions">站点选项（「讨论」设置的自动关闭天数）；没有就不自动关闭。</param>
     /// <param name="time">时钟（算自动关闭）。</param>
     /// <param name="contents">内容存储（附件页取「上传至」的那条内容）；没有就不给父内容。</param>
-    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null)
+    /// <param name="pendingAccess">本人待审读取凭据及同文章的链接保留。</param>
+    public ContentViewFactory(IHooks hooks, IBlockRenderer blocks, IPermalinkRouter router, IContentTypeRegistry types, ITermStore terms, IUserDirectory users, IMediaLibrary media, ICommentStore comments, IContentPasswordGate? passwordGate = null, ISiteOptions? siteOptions = null, TimeProvider? time = null, IContentStore? contents = null, ICommentPendingAccess? pendingAccess = null)
     {
         ArgumentNullException.ThrowIfNull(hooks);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -62,6 +63,7 @@ public sealed class ContentViewFactory
         _siteOptions = siteOptions;
         _contents = contents;
         _time = time ?? TimeProvider.System;
+        _pendingAccess = pendingAccess;
     }
 
     /// <summary>一批内容的视图（顺序不变），关联已填好。</summary>
@@ -103,11 +105,15 @@ public sealed class ContentViewFactory
         {
             var content = items[i];
             var view = views[i];
+            if (content.Type == "post")
+                view.Format = PostFormats.Standard;
             if (byContent.TryGetValue(content.Id, out var byTaxonomy))
             {
                 foreach (var (taxonomy, terms) in byTaxonomy)
                 {
                     view.Terms[taxonomy] = [.. terms.Select(TermViewOf)];
+                    if (content.Type == "post" && taxonomy == PostFormats.Taxonomy && terms.Count > 0)
+                        view.Format = PostFormats.FromSlug(terms[0].Slug);
                 }
             }
 
@@ -127,50 +133,88 @@ public sealed class ContentViewFactory
             }
 
             view.CommentCount = counts.GetValueOrDefault(content.Id);
-            view.CommentsOpen = content.CommentsOpen && _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true && !AutoClosed(content, autoCloseDays);
+            view.CommentsOpen = content.CommentsOpen && _types.Find(content.Type)?.Supports.HasFlag(ContentFeature.Comments) == true && !CommentRules.IsAutoClosed(content, autoCloseDays, _time);
         }
 
         return views;
     }
 
     /// <summary>
-    /// 某条内容的评论区：已通过的评论树按「讨论」设置排序（<c>NewestFirst</c> 只换顶级评论的顺序，回复照时间）、
+    /// 某条内容的评论区：已通过及受信本人待审评论按「讨论」设置排序（<c>NewestFirst</c> 只换顶级评论的顺序，回复照时间）、
     /// 按 <c>CommentsPerPage</c> 分页（地址里的 <c>?cpage=</c>，同 WordPress）、填头像，并解析 <c>?replytocom=</c>。
+    /// 调用者须先验证所属内容访问与密码；页面入口复用已解析的视图，独立表单使用密码门，避免重复读取整篇正文。
     /// </summary>
     /// <param name="contentId">内容 ID。</param>
     /// <param name="path">内容的路径（分页链接与「取消回复」用）。</param>
-    /// <param name="page">第几页评论（<c>cpage</c>）；越界就夹到最后一页。</param>
+    /// <param name="page">第几页评论（<c>cpage</c>）；0 使用站点默认页，显式正数保留传统主题的原生越界遍历。</param>
     /// <param name="replyTo">正在回复哪条（<c>replytocom</c>）；不在本页或层数不够就当没有。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>评论区视图。</returns>
-    public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 1, long? replyTo = null, CancellationToken cancellationToken = default)
+    public async Task<CommentsView> CommentsAsync(long contentId, string path, int page = 0, long? replyTo = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
+        path = _pendingAccess?.Preserve(path, contentId) ?? path;
         var discussion = _siteOptions is null ? new DiscussionSettings() : await _siteOptions.DiscussionAsync(cancellationToken);
-        var threadDepth = Math.Max(discussion.ThreadDepth, 1);
-        var tree = await _comments.TreeAsync(contentId, cancellationToken);
-        List<CommentNode> top = discussion.NewestFirst ? [.. tree.Reverse()] : [.. tree];
-
+        var threadDepth = CommentRules.ThreadDepth(discussion);
+        var requestedPage = page > 0 ? page : discussion.DefaultLastPage ? int.MaxValue : 1;
+        List<CommentNode> top;
         PaginationView? pagination = null;
-        if (discussion.Paginate && discussion.CommentsPerPage > 0)
+        if (_comments is ICommentThreadStore threads)
         {
-            var size = discussion.CommentsPerPage;
-            var totalPages = Math.Max((int)Math.Ceiling(top.Count / (double)size), 1);
-            var current = Math.Clamp(page, 1, totalPages);
-            pagination = new PaginationView
+            var result = await threads.QueryThreadAsync(new CommentThreadQuery(contentId, requestedPage,
+                discussion.Paginate ? discussion.CommentsPerPage : 0, discussion.NewestFirst ? CommentOrder.NewestFirst : CommentOrder.OldestFirst)
+            { ChronologicalPages = true, Threaded = threadDepth > 1, IncludeOwnPending = true, IncludeOrphans = true, ClampPage = page <= 0 }, cancellationToken).ConfigureAwait(false);
+            top = [.. result.Items];
+            if (result.PageSize > 0)
             {
-                Page = current,
-                TotalPages = totalPages,
-                Total = top.Count,
-                PageSize = size,
-                PrevUrl = current > 1 ? CommentPageUrl(path, current - 1) : null,
-                NextUrl = current < totalPages ? CommentPageUrl(path, current + 1) : null,
-            };
-            top = [.. top.Skip((current - 1) * size).Take(size)];
+                pagination = PageOf(result.Page, result.PageSize, result.Total);
+            }
+        }
+        else
+        {
+            // 旧插件存储仍按原契约回退；内置存储不会读取其他评论页的正文。
+            var tree = await _comments.TreeAsync(contentId, cancellationToken);
+            top = [.. tree];
+            if (threadDepth == 1)
+            {
+                var flat = new List<CommentNode>();
+                var pendingNodes = new Stack<CommentNode>(tree.Reverse());
+                while (pendingNodes.TryPop(out var node))
+                {
+                    flat.Add(new CommentNode(node.Comment, []));
+                    foreach (var child in node.Replies)
+                        pendingNodes.Push(child);
+                }
+                top = [.. flat.OrderBy(node => node.Comment.CreatedAt).ThenBy(node => node.Comment.Id)];
+            }
+            if (discussion.Paginate && discussion.CommentsPerPage > 0)
+            {
+                var size = discussion.CommentsPerPage;
+                var current = Math.Clamp(requestedPage, 1, Math.Max((int)Math.Ceiling(top.Count / (double)size), 1));
+                pagination = PageOf(current, size, top.Count);
+                top = [.. top.Skip((current - 1) * size).Take(size)];
+            }
+            if (discussion.NewestFirst)
+                top.Reverse();
         }
 
-        // 头像：本页评论里的登录用户与他们的头像各一次批量查询；访客的头像由主题给默认图
+        PaginationView PageOf(int current, int size, int total)
+        {
+            var pages = Math.Max((int)Math.Ceiling(total / (double)size), 1);
+            return new PaginationView
+            {
+                Page = current,
+                PageSize = size,
+                Total = total,
+                TotalPages = pages,
+                PrevUrl = current > 1 ? CommentPageUrl(path, current - 1, discussion.DefaultLastPage) : null,
+                NextUrl = current < pages ? CommentPageUrl(path, current + 1, discussion.DefaultLastPage) : null
+            };
+        }
+
+        // 头像：本页的用户和媒体各一次批量查询；自定义头像优先，其余使用讨论设置。
         var avatars = new Dictionary<long, string>();
+        IReadOnlyDictionary<long, User>? avatarUsers = null;
         if (discussion.ShowAvatars)
         {
             var userIds = new List<long>();
@@ -178,6 +222,7 @@ public sealed class ContentViewFactory
             if (userIds.Count > 0)
             {
                 var users = await _users.ForIdsAsync([.. userIds.Distinct()], cancellationToken);
+                avatarUsers = users;
                 var avatarIds = users.Values.Where(static u => u.AvatarMediaId is not null).Select(static u => u.AvatarMediaId!.Value).Distinct().ToList();
                 var items = avatarIds.Count == 0 ? new Dictionary<long, MediaItem>() : await _media.ForIdsAsync(avatarIds, cancellationToken);
                 foreach (var (id, user) in users)
@@ -190,41 +235,64 @@ public sealed class ContentViewFactory
             }
         }
 
-        var views = top.Select(node => Convert(node, 1)).ToList();
+        var views = new List<CommentView>();
+        var pending = new Stack<(CommentNode Node, int Depth, List<CommentView> Target)>();
+        foreach (var node in top.AsEnumerable().Reverse())
+            pending.Push((node, 1, views));
+        var visited = new HashSet<long>();
+        while (pending.TryPop(out var item))
+        {
+            if (!visited.Add(item.Node.Comment.Id))
+                continue;
+            var view = Convert(item.Node, item.Depth);
+            item.Target.Add(view);
+            // 达到讨论嵌套上限后继续显示回复，但与上限项平铺，避免导入深链递归耗尽堆栈。
+            var target = item.Depth < threadDepth ? view.Replies : item.Target;
+            foreach (var reply in item.Node.Replies.Reverse())
+                pending.Push((reply, Math.Min(item.Depth + 1, threadDepth), target));
+        }
         return new CommentsView
         {
             Items = views,
+            HasPending = Flatten(views).Any(static value => value.IsPending),
             Pagination = pagination,
             ShowAvatars = discussion.ShowAvatars,
             RequireLogin = discussion.RequireLogin,
             RequireNameEmail = discussion.RequireNameEmail,
             ThreadDepth = threadDepth,
-            CancelReplyUrl = CommentPageUrl(path, pagination?.Page ?? 1),
+            CancelReplyUrl = CommentPageUrl(path, pagination?.Page ?? 0, discussion.DefaultLastPage),
             ReplyTo = replyTo is { } replyId ? Flatten(views).FirstOrDefault(c => c.Id == replyId && c.CanReply) : null,
         };
 
         static void Collect(IReadOnlyList<CommentNode> nodes, List<long> ids)
         {
-            foreach (var node in nodes)
+            var pending = new Stack<CommentNode>(nodes.Reverse());
+            var visited = new HashSet<long>();
+            while (pending.TryPop(out var node))
             {
+                if (!visited.Add(node.Comment.Id))
+                    continue;
                 if (node.Comment.UserId is { } userId)
                 {
                     ids.Add(userId);
                 }
 
-                Collect(node.Replies, ids);
+                foreach (var reply in node.Replies.Reverse())
+                    pending.Push(reply);
             }
         }
 
         static IEnumerable<CommentView> Flatten(IReadOnlyList<CommentView> views)
         {
-            foreach (var view in views)
+            var pending = new Stack<CommentView>(views.Reverse());
+            var visited = new HashSet<long>();
+            while (pending.TryPop(out var view))
             {
+                if (!visited.Add(view.Id))
+                    continue;
                 yield return view;
-                foreach (var reply in Flatten(view.Replies))
-                {
-                    yield return reply;
-                }
+                foreach (var reply in view.Replies.AsEnumerable().Reverse())
+                    pending.Push(reply);
             }
         }
 
@@ -237,15 +305,25 @@ public sealed class ContentViewFactory
                 ParentId = node.Comment.ParentId,
                 AuthorName = node.Comment.AuthorName,
                 AuthorUrl = node.Comment.AuthorUrl,
-                AvatarUrl = node.Comment.UserId is { } userId ? avatars.GetValueOrDefault(userId) : null,
+                AvatarUrl = AvatarFor(node.Comment),
                 IsByUser = node.Comment.UserId is not null,
+                IsPending = node.Comment.Status == CommentStatus.Pending,
                 Body = new Html(node.Comment.Body),
                 CreatedAt = node.Comment.CreatedAt,
                 Depth = depth,
                 CanReply = canReply,
-                ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 1, node.Comment.Id) : null,
-                Replies = [.. node.Replies.Select(reply => Convert(reply, depth + 1))],
+                ReplyUrl = canReply ? ReplyUrlFor(path, pagination?.Page ?? 0, node.Comment.Id, discussion.DefaultLastPage) : null,
             };
+        }
+
+        string? AvatarFor(Comment comment)
+        {
+            if (!discussion.ShowAvatars)
+                return null;
+            if (comment.UserId is { } userId && avatars.TryGetValue(userId, out var url))
+                return url;
+            var user = comment.UserId is { } id ? avatarUsers?.GetValueOrDefault(id) : null;
+            return GravatarUrl.Create(GravatarUrl.EmailHash(user?.Email ?? comment.AuthorEmail), user?.DisplayName ?? comment.AuthorName, 48, discussion);
         }
     }
 
@@ -332,22 +410,10 @@ public sealed class ContentViewFactory
     }
 
     /// <summary>第 N 页评论的地址（同 WordPress 的 <c>cpage</c>）：第一页不带参数。</summary>
-    private static string CommentPageUrl(string path, int page)
-    {
-        var basePath = path.Length == 0 ? "/" : path;
-        return page <= 1 ? basePath + "#comments" : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}#comments");
-    }
+    private static string CommentPageUrl(string path, int page, bool defaultLastPage) =>
+        CommentLinks.PageFor(path, page == 1 && !defaultLastPage ? 0 : page);
 
-    /// <summary>回复某条评论的地址（同 WordPress 的 <c>replytocom</c>）：带上当前评论页。</summary>
-    private static string ReplyUrlFor(string path, int page, long commentId)
-    {
-        var basePath = path.Length == 0 ? "/" : path;
-        return page <= 1
-            ? string.Create(CultureInfo.InvariantCulture, $"{basePath}?replytocom={commentId}#respond")
-            : string.Create(CultureInfo.InvariantCulture, $"{basePath}?cpage={page}&replytocom={commentId}#respond");
-    }
-
-    /// <summary>「讨论」设置的「自动关闭发布 N 天后的评论」：发布时间加 N 天已过就当关了（同 WordPress 的 close_comments_days_old）。</summary>
-    private bool AutoClosed(Content content, int autoCloseDays) =>
-        autoCloseDays > 0 && content.PublishedAt is { } published && published.AddDays(autoCloseDays) < _time.GetUtcNow();
+    /// <summary>回复链接保留原固定链接的查询串和当前评论页。</summary>
+    private static string ReplyUrlFor(string path, int page, long commentId, bool defaultLastPage) =>
+        CommentLinks.ReplyFor(path, commentId, page == 1 && !defaultLastPage ? 0 : page);
 }
