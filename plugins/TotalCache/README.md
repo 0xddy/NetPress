@@ -72,12 +72,37 @@ Total Cache 管理 NetPress 的匿名页面、共享对象、公开查询、REST
 - **格式转换**。本地媒体目录的静态 JPEG、PNG 保留原文件，首次按请求协商生成 WebP 或 AVIF。根据显式 `Accept` 质量选格式，平局优先 AVIF，`q=0` 禁止该格式。地址加 `?type=original` 可强制取原图。既有动画与无法编码的图片继续使用原件，编码失败的回源响应标记为 `no-store`。源字节、质量、设置和编码器版本参与派生缓存键。图片清理会更新站点世代。
 - **懒加载**。保留首屏指定数量的图片为 eager，并尊重已有 eager、`fetchpriority="high"`、`no-lazy` 和自定义排除词。后续图片使用浏览器的 `loading="lazy"`。内联单图 `background-image` 可独立启用，在接近视口时加载，关闭 JavaScript 时仍可显示。主题样式表中的背景规则沿用原样。
 
-## CDN 静态分发和清理
+## CDN 分发和清理
 
 「性能 → CDN」接受独立的 HTTPS 静态分发域名，可分别选择主题、插件和本地媒体。回环 HTTP 地址可用于本机联调。保持源站路径及已有参数，加入站点交付版本后指向边缘。相对 CSS 图片和字体仍沿对应目录加载，主题的 `current` 地址遵循源站每次重新验证的要求。ES 模块与带完整性校验的标签保留原地址，页面、后台及私密响应走原有路径。边缘应保留查询串，并按 `Vary: Accept` 和 `Vary: Accept-Encoding` 区分表示。使用自定义 CSP 时，把 CDN 域加入相关资源指令。[Varnish 配置示例](examples/varnish.vcl)
 
 部署侧用 `TotalCache__Cdn__PurgeEndpoint` 指定 Varnish 管理监听器的 HTTP(S) 根地址，用 `TotalCache__Cdn__PurgeToken` 注入共享访问令牌。示例需要配置 CDN 主机、源站、管理 ACL 与令牌。管理 API 使用站点配置的 CDN authority 作为 Host，发出带 Bearer 认证的 BAN。带路径时清除该路径的所有查询和编码变体，留空时清除该 CDN 主机的静态对象。仅在边缘返回成功后显示清理完成。
 
-媒体编辑、还原、派生尺寸变更和删除使用现有后台作业清理相关资源。用于自动清理的节点启用 `Jobs__Worker=true`。可用 `netpress job list --type total-cache.cdn-media-purge` 查看处理状态。主题与插件的版本化路径在正常部署时切换，新资源自然回源。精确清理也可回收仍在边缘的旧路径。
+### 供应商连接
+
+凭证由部署提供。在配置树 `TotalCache:Cdn:Sites:<站点规范域名>:Static:<供应商 ID>` 或 `TotalCache:Cdn:Sites:<站点规范域名>:FullSite:<供应商 ID>` 下增加连接项。每个连接的 `PublicBase` 是该分发对应的公开根地址。静态回源填写与后台一致的 CDN 域名。资源推送可以附加目录或容器路径。整站则填写站点设置里的规范地址。后台选择供应商、保存并测试连接。
+
+| 模式 | ID | 连接参数 |
+| --- | --- | --- |
+| CloudFront 静态回源、整站 | `cf2`、`cloudfront` | `DistributionId`。用 AWS 凭证链，或提供 `AccessKey`、`SecretKey` 及可选 `SessionToken`。同一站点的其他别名可列入 `SiteAliases`。独立站点使用独立分发。 |
+| Bunny 静态回源、整站 | `bunnycdn` | `PullZoneId`、`AccessKey`。使用为本站配置的 Pull Zone。精确清理带尾斜杠的路径，需要 Pull Zone 保留查询参数。 |
+| Cloudflare 静态回源、整站 | `cloudflare` | `ZoneId`、`ApiToken`。令牌包含该 Zone 的读取及缓存清理权限。全量清理按已绑定的主机或前缀。 |
+| Rackspace CDN 静态回源 | `rackspace_cdn` | `Username`、`ApiKey`、`ServiceId`，可选 `Region`。站点使用专用 CDN 服务。 |
+| TransparentCDN 整站 | `transparentcdn` | `CompanyId`、`ClientId`、`ClientSecret`。已在服务端为规范域名启用站点。 |
+| S3、兼容存储、CloudFront + S3 推送 | `s3`、`s3_compatible`、`cf` | `Bucket`、可选 `Region` 和 AWS 凭证。兼容存储设置 `Endpoint`、`ForcePathStyle`。`cf` 同时配置 CloudFront 的 `DistributionId`。 |
+| Azure Blob 推送 | `azure`、`azuremi` | `AccountName`、`Container`。共享密钥使用 `AccountKey`。托管身份可配置 `ClientId`，省略时使用系统分配身份。 |
+| Rackspace Cloud Files 推送 | `rscf` | `Username`、`ApiKey`、`Region`、`Container`。容器需要可供已配置的公开 CDN 回源。 |
+| Google Drive 推送 | `google_drive` | `FolderId`、`ClientId`、`ClientSecret`、`RefreshToken`。公开地址由独立只读 HTTP 网关交付，网关以该目录为根保留文件路径和 MIME 类型。可用 [rclone serve http](https://rclone.org/commands/rclone_serve_http/) 提供站点资源目录。 |
+| 自托管 FTP 推送 | `ftp` | `Host`、`Username`、`Password`，可选 `Port`、`Root`、`Encryption`。默认显式 FTPS，可设 `implicit` 或 `none`。公开 Web 根目录指向对应上传目录。 |
+
+推送连接还需要 `SourceOrigin` 指向这个 NetPress 站点的源站监听地址。`KeyPrefix` 可选，公开地址需要映射到桶或服务器上的同一前缀。推送支持按类同步已注册的静态文件、媒体和相对 CSS 依赖，也可通过 API 提交具体文件。同步成功后才改写相应链接。需要按请求协商图片格式或按查询串变换的表示仍由源站提供。媒体上传、编辑、重新生成和删除自动同步，定期同步可用于主题和插件。`netpress job list --type total-cache.cdn-sync` 可查看作业。
+
+### 整站边缘缓存
+
+为选定服务配置规范站点域名，遵循源站缓存期限。边缘规则在缓存查找之前绕过携带 Cookie、Authorization、查询参数的请求，以及登录、后台、API、预览和其他私有路由。公开匿名主题文档由本站通过 `s-maxage` 声明共享有效期。边缘最短 TTL 应设为 0，并遵守 `private`、`no-store` 和 `Set-Cookie`。部署后用匿名、登录和撤回发布三个场景检查命中与失效。 [CloudFront 缓存策略](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html) · [Cloudflare Cookie 绕过](https://developers.cloudflare.com/cache/how-to/cache-rules/examples/bypass-cache-on-cookie/)
+
+多节点源站统一设置 `Caching__TrackDatabaseWrites=true`（已启用宿主页面缓存写入追踪的部署沿用现有配置）。这样边缘清理后的请求回到任一节点，都能看到最新的发布状态。
+
+后台区分服务已清理和已受理。CloudFront 进行中的任务、Cloudflare、Rackspace 和 TransparentCDN 受理后仍按其边缘传播时间生效。精确清理依赖服务的缓存键，请让静态域保留站点生成的版本，使用自定义缓存键或其他变体时可按站点全量清理。用于自动发布或清理的节点启用 `Jobs__Worker=true`。可用 `netpress job list --type total-cache.cdn-media-purge` 查看边缘清理重试状态。
 
 插件依赖含 `IPublicImageVariantPolicy`、`IPublicPageCachePolicy` 和公开页面版本跟踪的宿主。SQLite、PostgreSQL 和 MySQL 站点应先完成宿主迁移。停用插件会暂停其作业，重新启用会读取此前保存的设置。原版 W3 Total Cache 2.11.0 对照见仓库的 `docs/plan/total-cache-reference.html`。

@@ -6,6 +6,11 @@
   <ItemGroup>
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" Private="false" />
     <PackageReference Include="AngleSharp" PrivateAssets="all" />
+    <PackageReference Include="AWSSDK.CloudFront" PrivateAssets="all" />
+    <PackageReference Include="AWSSDK.S3" PrivateAssets="all" />
+    <PackageReference Include="Azure.Identity" PrivateAssets="all" />
+    <PackageReference Include="Azure.Storage.Blobs" PrivateAssets="all" />
+    <PackageReference Include="FluentFTP" PrivateAssets="all" />
     <PackageReference Include="NUglify" PrivateAssets="all" GeneratePathProperty="true" />
     <None Include="$(PkgNUglify)/license.txt" Pack="true" PackagePath="licenses/NUglify.txt" />
     <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />

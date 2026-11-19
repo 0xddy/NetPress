@@ -135,7 +135,7 @@
 <h2>加载与隔离</h2>
 <p>每个插件一个 <code>AssemblyLoadContext</code>。解析规则只有三条：</p>
 <ol>
-  <li><strong>共享程序集</strong>（白名单 <code>SharedAssemblies</code>，与插件构建 SDK 不复制到输出的列表一致：<code>NetPress.Sdk*</code>、<code>NetPress.Testing</code>、<code>Microsoft.AspNetCore.*</code>、<code>Microsoft.Extensions.*</code>、<code>Microsoft.EntityFrameworkCore*</code> 及其提供者与原生绑定 <code>Microsoft.Data.Sqlite*</code>、<code>SQLitePCLRaw.*</code>、<code>Npgsql*</code>、<code>MySql.EntityFrameworkCore</code>、<code>MySql.Data</code>、<code>Fluid*</code>、<code>NuGet.Versioning</code>、<code>System.*</code>、<code>Microsoft.CSharp</code>、<code>Microsoft.Win32.*</code>、<code>Microsoft.JSInterop</code>、<code>netstandard</code>、<code>mscorlib</code>）→ 返回 <code>null</code>，回落到默认上下文。这样插件和宿主看到的 <code>IServiceCollection</code>、<code>Content</code> 是同一个类型。</li>
+  <li><strong>共享程序集。</strong> <code>SharedAssemblies</code> 中声明的宿主契约、EF Core 及提供者、主题运行时和 .NET 框架提供的程序集由默认加载上下文提供。插件和宿主看到的 <code>IServiceCollection</code>、<code>Content</code> 等类型保持一致。作为独立 NuGet 组件提供的 <code>System.*</code> 程序集按普通私有依赖打包，插件的依赖清单随包交付。</li>
   <li><strong>依赖插件导出的程序集</strong> → 交给那个插件的加载上下文解析，保证类型统一。</li>
   <li><strong>其他</strong> → 用 <code>AssemblyDependencyResolver</code> 从插件自己的目录加载，私有。</li>
 </ol>

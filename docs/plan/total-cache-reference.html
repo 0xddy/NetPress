@@ -142,6 +142,15 @@
 </tbody></table></div>
 <p>本批覆盖本地按需转换及 Pull 型静态 CDN。原版云转换的单项和批量入口、供应商推送及整站 CDN 分别记录在自己的台账。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_ImageService_Api.php">原版图片接口</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/CdnEngine_Mirror.php">原版 Mirror</a> · <a href="../../plugins/TotalCache/README.md">NetPress 配置</a></p>
 <p>正式版 <code>1.0.0-preview.0.811</code> 在 Twenty Twenty-Five、两个宿主、PostgreSQL 与 Varnish 7.7.3 上完成中英文 166 次 HTTP 请求。第二节点复用编码字节。首图提前加载，后续图和内联背景在滚动后加载，禁用 JavaScript 时背景也可从 CDN 读取。精确清理覆盖查询和 Accept 的四种变体。主题更新后新资源在边缘重新取得，清理后旧路径返回 404。实际媒体旋转和删除各完成一次清理作业。<a href="context-handoff.md">正式验收记录</a></p>
+
+<h3 id="cdn-provider-delivery">CDN 供应商接入</h3>
+<p>按 <a href="total-cache-reference-capabilities.json">2.11.0 台账</a> 实现静态回源、对象推送和整站分发。原版选项中的四种整站分发在 NetPress 免费开放。增加 Cloudflare 静态回源配置。管理页面保存站点选择，并从部署配置取得已绑定的连接。</p>
+<ul>
+  <li>通用镜像沿用 Varnish 清理协议。CloudFront、Bunny、Rackspace CDN 和 Cloudflare 分别验证连接及清理回执。独立报告已完成和服务已受理。</li>
+  <li>CloudFront 加 S3、Amazon S3 及兼容协议、Azure Blob 的共享密钥与托管身份、Rackspace Cloud Files、Google Drive 和 FTP 实现推送。使用主机作业同步资源，发布清单决定链接是否可以指向远端。Google Drive 的公开交付使用保留路径的只读网关。</li>
+  <li>整站连接支持 Cloudflare、CloudFront、Bunny 和 TransparentCDN。源站仅为匿名公开主题文档提供共享期限。内容和评论变化清理已绑定的边缘，临时失败由现有作业重试。</li>
+</ul>
+<p>运维部署各供应商的分发、私有请求绕过规则和凭证。多节点源站使用数据库写入版本跟踪。<a href="../../plugins/TotalCache/README.md">供应商参数与部署步骤</a></p>
 </article></main>
 </body>
 </html>

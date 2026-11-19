@@ -3,10 +3,10 @@
   "id": "netpress.total-cache",
   "name": "Total Cache",
   "version": "0.0.0",
-  "description": "Page and object caching, public read caches, resource minification, image delivery and static CDN.",
+  "description": "Page and object caching, public read caches, resource optimization, and static and full-site CDN delivery.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.811" },
+  "requires": { "netpress": ">=1.0.0-preview.0.815" },
   "assembly": "NetPress.Plugins.TotalCache.dll",
   "category": "tools"
 }

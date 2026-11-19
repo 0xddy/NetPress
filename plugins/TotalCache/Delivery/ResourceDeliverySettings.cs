@@ -15,10 +15,15 @@ internal sealed record ResourceDeliverySettings
     public string[] LazyExclusions { get; set; } = [];
     public bool CdnEnabled { get; set; }
     public string CdnOrigin { get; set; } = "";
+    public string CdnProvider { get; set; } = CdnProviders.Mirror;
+    public string CdnFullSiteProvider { get; set; } = CdnProviders.None;
+    public int CdnFullSiteTtlSeconds { get; set; } = 300;
+    public int CdnSyncIntervalMinutes { get; set; }
     public bool CdnThemeAssets { get; set; } = true;
     public bool CdnPluginAssets { get; set; } = true;
     public bool CdnMedia { get; set; } = true;
     public Guid Generation { get; set; }
+    public Guid CdnGeneration { get; set; }
 
     internal bool EncodesImages => WebpEnabled || AvifEnabled;
 }
@@ -35,6 +40,10 @@ internal sealed record ResourceDeliveryEdit
     public string[]? LazyExclusions { get; set; }
     public bool? CdnEnabled { get; set; }
     public string? CdnOrigin { get; set; }
+    public string? CdnProvider { get; set; }
+    public string? CdnFullSiteProvider { get; set; }
+    public int? CdnFullSiteTtlSeconds { get; set; }
+    public int? CdnSyncIntervalMinutes { get; set; }
     public bool? CdnThemeAssets { get; set; }
     public bool? CdnPluginAssets { get; set; }
     public bool? CdnMedia { get; set; }
@@ -52,15 +61,19 @@ internal sealed record ResourceDeliveryEdit
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? current.LazyExclusions,
         CdnEnabled = CdnEnabled ?? current.CdnEnabled,
         CdnOrigin = CdnOrigin ?? current.CdnOrigin,
+        CdnProvider = CdnProvider ?? current.CdnProvider,
+        CdnFullSiteProvider = CdnFullSiteProvider ?? current.CdnFullSiteProvider,
+        CdnFullSiteTtlSeconds = CdnFullSiteTtlSeconds ?? current.CdnFullSiteTtlSeconds,
+        CdnSyncIntervalMinutes = CdnSyncIntervalMinutes ?? current.CdnSyncIntervalMinutes,
         CdnThemeAssets = CdnThemeAssets ?? current.CdnThemeAssets,
         CdnPluginAssets = CdnPluginAssets ?? current.CdnPluginAssets,
         CdnMedia = CdnMedia ?? current.CdnMedia,
     };
 }
 
-internal sealed class ResourceDeliverySettingsStore(ISettingStore settings, IDistributedLock writeLock)
+internal sealed class ResourceDeliverySettingsStore(ISettingStore settings, IDistributedLock writeLock, CdnDeployment deployment)
 {
-    private const string Key = TotalCachePlugin.Id + ".delivery";
+    internal const string Key = TotalCachePlugin.Id + ".delivery";
     private ResourceDeliverySettings? _snapshot;
 
     internal async Task<ResourceDeliverySettings> ReadAsync(CancellationToken cancellationToken) =>
@@ -71,16 +84,31 @@ internal sealed class ResourceDeliverySettingsStore(ISettingStore settings, IDis
         await using var lease = await writeLock.AcquireAsync(Key, cancellationToken);
         var previous = await ReadStoredAsync(cancellationToken);
         var next = edit.Apply(previous);
+        if (CdnProviders.Find(next.CdnProvider) is not { Static: true } provider ||
+            next.CdnFullSiteProvider.Length > 0 && CdnProviders.Find(next.CdnFullSiteProvider) is not { FullSite: true })
+        {
+            return null;
+        }
         if (next.CdnOrigin.Length > 0)
         {
-            if (!DeliveryAddress.TryOrigin(next.CdnOrigin, out var origin))
+            if (!CdnDeployment.TryPublicBase(next.CdnOrigin, provider.Push, out var origin))
                 return null;
-            next.CdnOrigin = origin.GetLeftPart(UriPartial.Authority);
+            next.CdnOrigin = origin.AbsoluteUri.TrimEnd('/');
         }
         if (next.CdnEnabled && next.CdnOrigin.Length == 0)
             return null;
+        if (next.CdnEnabled && provider.Push && deployment.Resolve(provider.Id, next.CdnOrigin) is null)
+            return null;
+        if (next.CdnFullSiteProvider.Length > 0 && (deployment.SiteAddress is not { } site ||
+            deployment.Resolve(next.CdnFullSiteProvider, site.AbsoluteUri, fullSite: true) is null ||
+            next.CdnEnabled && next.CdnProvider == next.CdnFullSiteProvider && next.CdnOrigin == site.AbsoluteUri.TrimEnd('/')))
+        {
+            return null;
+        }
         if (JsonElement.DeepEquals(ToJson(previous), ToJson(next)))
             return _snapshot = previous;
+        if ((previous.CdnProvider, previous.CdnOrigin, previous.CdnEnabled) != (next.CdnProvider, next.CdnOrigin, next.CdnEnabled))
+            next.CdnGeneration = Guid.NewGuid();
         return await WriteRevisionAsync(next, cancellationToken);
     }
 

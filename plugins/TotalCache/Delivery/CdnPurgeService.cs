@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -6,7 +7,7 @@ using NetPress.Media;
 
 namespace NetPress.Plugins.TotalCache;
 
-internal enum CdnPurgeOutcome { Completed, Disabled, InvalidPath, Unavailable }
+internal enum CdnPurgeOutcome { Completed, Accepted, Disabled, InvalidPath, Unavailable }
 
 /// <summary>管理面仅发送到部署指定的地址。浏览器分发域名只用于选择边缘主机缓存键。</summary>
 internal sealed class CdnPurgeTransport(IConfiguration? configuration = null) : IDisposable
@@ -44,99 +45,164 @@ internal sealed class CdnPurgeTransport(IConfiguration? configuration = null) : 
     public void Dispose() => _http.Dispose();
 }
 
-internal sealed partial class CdnPurgeService(ResourceDeliverySettingsStore settings, DeliveryAddress address,
+internal sealed class CdnAdapterRegistry(IEnumerable<ICdnEdgeProvider> edge, IEnumerable<ICdnObjectProvider> objects)
+{
+    internal ICdnEdgeProvider? Edge(string id) => edge.FirstOrDefault(provider => provider.Handles(id));
+    internal ICdnObjectProvider? Objects(string id) => objects.FirstOrDefault(provider => provider.Handles(id));
+}
+
+internal sealed class CdnPurgeService(DeliveryAddress address, CdnDeployment deployment, CdnAdapterRegistry adapters,
     CdnPurgeTransport transport, ILogger<CdnPurgeService> logger)
 {
-    internal bool IsConfigured => transport.IsConfigured;
+    internal bool CanPurge(ResourceDeliverySettings config, bool fullSite) => fullSite
+        ? FullSiteConnection(config) is { } full && adapters.Edge(full.Provider) is not null
+        : config.CdnProvider == CdnProviders.Mirror ? transport.IsConfigured : StaticConnection(config) is { } stat && adapters.Edge(stat.Provider) is not null;
 
-    internal async Task<CdnPurgeOutcome> PurgeAsync(string? addressToPurge, CancellationToken cancellationToken)
+    internal bool CanProbe(ResourceDeliverySettings config) => StaticConnection(config) is { } connection &&
+        (adapters.Edge(connection.Provider) is not null || adapters.Objects(connection.Provider) is not null);
+
+    internal CdnConnection? FullSiteConnection(ResourceDeliverySettings config) => config.CdnFullSiteProvider.Length > 0 && deployment.SiteAddress is { } origin
+        ? deployment.Resolve(config.CdnFullSiteProvider, origin.AbsoluteUri, fullSite: true) : null;
+
+    private CdnConnection? StaticConnection(ResourceDeliverySettings config) =>
+        deployment.Resolve(config.CdnProvider, config.CdnOrigin);
+
+    internal async Task<CdnPurgeOutcome> ProbeAsync(ResourceDeliverySettings config, bool fullSite, CancellationToken token)
     {
-        var config = await settings.ReadAsync(cancellationToken);
-        if (!IsConfigured || !config.CdnEnabled || !DeliveryAddress.TryOrigin(config.CdnOrigin, out var cdn))
+        var connection = fullSite ? FullSiteConnection(config) : StaticConnection(config);
+        if (connection is null)
             return CdnPurgeOutcome.Disabled;
-
-        var path = addressToPurge is null ? null : address.PurgePath(addressToPurge);
-        if (addressToPurge is not null && path is null)
-            return CdnPurgeOutcome.InvalidPath;
+        var edge = adapters.Edge(connection.Provider);
+        var objects = fullSite ? null : adapters.Objects(connection.Provider);
+        if (edge is null && objects is null)
+            return CdnPurgeOutcome.Disabled;
 
         try
         {
-            await transport.SendAsync(cdn, path, cancellationToken);
+            if (edge is not null)
+                await edge.ProbeAsync(connection, token);
+            if (objects is not null)
+                await objects.ProbeAsync(connection, token);
             return CdnPurgeOutcome.Completed;
         }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        catch (Exception error) when (CdnFailures.IsRemote(error))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            EdgeRejected(logger, error is HttpRequestException { StatusCode: { } code } ? (int)code : null);
+            token.ThrowIfCancellationRequested();
+            CdnFailures.Log(logger, "probe", error);
             return CdnPurgeOutcome.Unavailable;
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "CDN 静态缓存未确认清理（HTTP {Status}）。")]
-    private static partial void EdgeRejected(ILogger logger, int? status);
+    internal async Task<CdnPurgeOutcome> PurgeAsync(ResourceDeliverySettings config, string? path, bool fullSite, CancellationToken token)
+    {
+        if ((!fullSite && !config.CdnEnabled) || !CanPurge(config, fullSite))
+            return CdnPurgeOutcome.Disabled;
+        var normalized = path is null ? null : fullSite ? SitemapPreloadAddress.ValidatePath(path) : address.PurgePath(path);
+        if (path is not null && normalized is null)
+            return CdnPurgeOutcome.InvalidPath;
+
+        try
+        {
+            var receipt = await PurgePathsAsync(config, normalized is null ? [] : [normalized], fullSite, Guid.NewGuid().ToString("N"), token);
+            return receipt == CdnReceipt.Completed ? CdnPurgeOutcome.Completed : CdnPurgeOutcome.Accepted;
+        }
+        catch (Exception error) when (CdnFailures.IsRemote(error))
+        {
+            token.ThrowIfCancellationRequested();
+            CdnFailures.Log(logger, "purge", error);
+            return CdnPurgeOutcome.Unavailable;
+        }
+    }
+
+    internal async Task<CdnReceipt> PurgePathsAsync(ResourceDeliverySettings config, IReadOnlyList<string> paths, bool fullSite, string requestId, CancellationToken token)
+    {
+        if (!fullSite && config.CdnProvider == CdnProviders.Mirror && transport.IsConfigured && DeliveryAddress.TryOrigin(config.CdnOrigin, out var mirror))
+        {
+            if (paths.Count == 0)
+                await transport.SendAsync(mirror, null, token);
+            else
+                await Task.WhenAll(paths.Select(path => transport.SendAsync(mirror, path, token)));
+            return CdnReceipt.Completed;
+        }
+
+        var connection = fullSite ? FullSiteConnection(config) : StaticConnection(config);
+        if (connection is null || adapters.Edge(connection.Provider) is not { } adapter)
+            throw new CdnProviderException("CDN 清理连接未部署。");
+
+        var prefix = connection.PublicBase.AbsolutePath.TrimEnd('/');
+        var edgePaths = paths.Select(path => prefix + path).ToArray();
+        if (paths.Count == 0 && !fullSite)
+            edgePaths = address.StaticPrefixes.Select(path => prefix + path + "*").ToArray();
+        if (paths.Count > 0 && connection.Provider == "cloudflare" && !fullSite && config.Generation != Guid.Empty)
+        {
+            var version = config.Generation.ToString("N");
+            edgePaths = [.. edgePaths, .. edgePaths.Select(path => $"{path}?__np_delivery={version}")];
+        }
+        return await adapter.PurgeAsync(connection, new CdnEdgeTarget(fullSite, edgePaths, paths.Count == 0, requestId), token);
+    }
 }
 
 internal sealed class CdnPurgeBatch
 {
     public string Origin { get; set; } = "";
+    public string Provider { get; set; } = CdnProviders.Mirror;
     public string[] Paths { get; set; } = [];
+    public bool FullSite { get; set; }
 }
 
-internal sealed class CdnMediaInvalidation(ResourceDeliverySettingsStore settings, DeliveryAddress address, CdnPurgeTransport transport,
-    IMediaLibrary media, IJobQueue queue)
+internal sealed class CdnMediaInvalidation(ResourceDeliverySettingsStore settings, CdnAssetInventory inventory, CdnPurgeService purge,
+    CdnPushSync push, IJobQueue queue)
 {
     internal const string JobType = "total-cache.cdn-media-purge";
 
-    internal async ValueTask InvalidateAsync(IReadOnlyList<MediaItem> items, CancellationToken token)
+    internal async ValueTask InvalidateAsync(IReadOnlyList<MediaItem> items, bool uploaded, CancellationToken token)
     {
-        if (!transport.IsConfigured)
-            return;
         var config = await settings.ReadAsync(token);
-        if (!config.CdnMedia || !config.CdnEnabled || !DeliveryAddress.TryOrigin(config.CdnOrigin, out _))
+        if (!config.CdnMedia || !config.CdnEnabled)
             return;
-
-        var paths = items.Where(static item => item.Storage == "local").SelectMany(Addresses)
-            .Select(address.PurgePath).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
-        if (paths.Length > 0)
-            await queue.EnqueueAsync(JobType, new CdnPurgeBatch { Origin = config.CdnOrigin, Paths = paths }, cancellationToken: token);
-    }
-
-    private IEnumerable<string> Addresses(MediaItem item)
-    {
-        yield return item.Url;
-        foreach (var size in item.Variants.Keys)
-            yield return media.UrlFor(item, size);
-        if (item.OriginalPath is { } original)
-            yield return address.LocalMediaAddress(original);
-        if (item.AnimatedVideoUrl is { } video)
-            yield return video;
-        if (item.AnimatedVideoPosterUrl is { } poster)
-            yield return poster;
+        var paths = inventory.Paths(items);
+        if (paths.Length == 0)
+            return;
+        if (push.CanSync(config))
+        {
+            await push.EnqueueAsync(config, "media", paths, force: false, token);
+        }
+        else if (!uploaded && purge.CanPurge(config, false))
+        {
+            await queue.EnqueueAsync(JobType, new CdnPurgeBatch { Origin = config.CdnOrigin, Provider = config.CdnProvider, Paths = paths }, cancellationToken: token);
+        }
     }
 }
 
-internal sealed class CdnMediaPurgeJob(ResourceDeliverySettingsStore settings, DeliveryAddress address, CdnPurgeTransport transport)
+internal sealed class CdnMediaPurgeJob(ResourceDeliverySettingsStore settings, DeliveryAddress address, CdnDeployment deployment, CdnPurgeService purge)
     : IJobHandler<CdnPurgeBatch>
 {
     public async Task HandleAsync(CdnPurgeBatch payload, JobContext context)
     {
         var token = context.CancellationToken;
         var current = await settings.ReadAsync(token);
-        if (!current.CdnEnabled || !current.CdnMedia || !string.Equals(current.CdnOrigin, payload.Origin, StringComparison.Ordinal) ||
-            !DeliveryAddress.TryOrigin(payload.Origin, out var cdn))
+        if (payload.FullSite)
+        {
+            if (deployment.SiteAddress?.AbsoluteUri != payload.Origin)
+                return;
+            current = current with { CdnFullSiteProvider = payload.Provider };
+        }
+        else if (!current.CdnEnabled || current.CdnOrigin != payload.Origin || current.CdnProvider != payload.Provider)
         {
             return;
         }
-        if (!transport.IsConfigured)
-            throw new JobRetryException("CDN 清理入口不可用。", new InvalidOperationException("部署未配置清理控制面。"));
+
         try
         {
-            await Task.WhenAll(payload.Paths.Select(address.PurgePath).OfType<string>().Select(path => transport.SendAsync(cdn, path, token)));
+            var paths = payload.Paths.Select(path => payload.FullSite ? SitemapPreloadAddress.ValidatePath(path) : address.PurgePath(path))
+                .OfType<string>().Where(path => payload.FullSite || address.CanDistribute(path, current)).ToArray();
+            if (paths.Length > 0 || payload.FullSite && payload.Paths.Length == 0)
+                await purge.PurgePathsAsync(current, paths, payload.FullSite, context.Job.Id.ToString(CultureInfo.InvariantCulture), token);
         }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        catch (Exception error) when (CdnFailures.IsRemote(error))
         {
             token.ThrowIfCancellationRequested();
-            throw new JobRetryException("CDN 未确认清理媒体。", error);
+            throw new JobRetryException("CDN 未确认清理。", new CdnProviderException("边缘清理连接暂不可用。"));
         }
     }
 }

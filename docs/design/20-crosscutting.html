@@ -87,6 +87,15 @@
 <p><code>Media:AllowSvg</code> 默认为 false。开启后，静态图形、渐变、本地片段引用和允许的绘图样式可以保留；脚本、事件、外部资源、动画及外来标签不写入原件。包含 DTD 或无法按 XML 安全解析的文件被拒绝。历史本地 SVG 的原始磁盘文件保留；访问媒体 URL 时只返回清洗过的字节，并设置 sandbox CSP 和 nosniff。条件请求和范围请求也使用这份公开表示。</p>
 <p>使用 S3 时，<code>Media:Storage</code> 设为 <code>s3</code>，配置 <code>Media:S3:Bucket</code>、<code>Region</code> 和 <code>PublicBaseUrl</code>。最后一项是对象实际可公开读取的桶或 CDN 根地址。兼容服务可指定 <code>Endpoint</code> 与 <code>ForcePathStyle</code>，<code>KeyPrefix</code> 将本站对象放入桶内子目录。凭证使用 AWS SDK 标准凭证链，由部署环境提供。换回 <code>local</code> 后，只要仍保留 S3 配置，就能读取旧对象。整站备份需同时保存本地数据目录和相应桶前缀中的对象。</p>
 
+<h3 id="media-storage-extension">具名媒体存储扩展设计</h3>
+<p>WordPress 允许扩展在文件通过校验后接管写入，分别处理附件地址、派生文件元数据和删除。NetPress 在同样的边界使用类型化服务。宿主完成上传校验、权限判断、派生尺寸和附件入库，插件实现所选存储的字节读写和公开地址。<a href="https://developer.wordpress.org/reference/hooks/pre_move_uploaded_file/">上传接管</a> · <a href="https://developer.wordpress.org/reference/hooks/wp_get_attachment_url/">附件 URL</a> · <a href="https://developer.wordpress.org/reference/functions/wp_generate_attachment_metadata/">派生元数据</a> · <a href="https://developer.wordpress.org/reference/functions/wp_delete_attachment_files/">附件清理</a></p>
+<ul>
+  <li>Shell 按稳定名称收录内置和插件存储，<code>Media:Storage</code> 选择新上传的默认项。基座通过解析服务选择 <code>IFileStore</code>，具备条件写入能力的实现使用 <code>IAtomicFileStore</code>。未注册或重名的配置在初始化时报告。</li>
+  <li>新记录保存存储名和对象键。读取、编辑、重生成和删除都解析记录中的存储名，明确切换默认项只影响后续上传。不引入跨版本迁移和双写机制。</li>
+  <li>上传通过校验后才进入选址和写入。现有 <code>MediaHooks.Uploading</code> 用于允许或拒绝上传，<code>Uploaded</code>、<code>Updated</code> 和 <code>Deleted</code> 通知已持久化的状态。站点需要逐件选址时，再给通用选址步骤提供类型化输入。公开 URL 由存储给出，所需的签名或远端代理在交付入口完成。</li>
+  <li>验收使用独立存储插件完成上传、派生尺寸、前台访问、编辑、重生成和删除。切换默认存储后分别验证两组新建附件的原件与派生文件，并验证远端失败时上传结果与入库状态一致。</li>
+</ul>
+
 <h2>搜索</h2>
 <ul>
   <li><strong>接口</strong>：<code>ISearchProvider</code>（索引文档、删除、查询、建议）。内容保存后由任务更新索引，索引文档由钩子 <code>Search.Document</code> 组装，插件可加字段。</li>

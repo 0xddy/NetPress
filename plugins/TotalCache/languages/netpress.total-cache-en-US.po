@@ -62,11 +62,11 @@ msgstr "Daily"
 msgid "Dashboard"
 msgstr "Dashboard"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/regeneration.js:75 plugins/TotalCache/wwwroot/admin/assets.js:215 plugins/TotalCache/wwwroot/admin/total-cache.js:250 plugins/TotalCache/wwwroot/admin/total-cache.js:253 plugins/TotalCache/wwwroot/admin/delivery.js:242
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/regeneration.js:75 plugins/TotalCache/wwwroot/admin/assets.js:215 plugins/TotalCache/wwwroot/admin/total-cache.js:250 plugins/TotalCache/wwwroot/admin/total-cache.js:253 plugins/TotalCache/wwwroot/admin/delivery.js:173 plugins/TotalCache/wwwroot/admin/cdn.js:113
 msgid "Disabled"
 msgstr "Disabled"
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:127 plugins/TotalCache/wwwroot/admin/delivery.js:43
+#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:127 plugins/TotalCache/wwwroot/admin/delivery.js:44
 msgid "Disk"
 msgstr "Disk"
 
@@ -94,7 +94,7 @@ msgstr "Enable scheduled preloading"
 msgid "Enable scheduled purging"
 msgstr "Enable scheduled purging"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/regeneration.js:75 plugins/TotalCache/wwwroot/admin/assets.js:215 plugins/TotalCache/wwwroot/admin/total-cache.js:250 plugins/TotalCache/wwwroot/admin/total-cache.js:254 plugins/TotalCache/wwwroot/admin/delivery.js:242
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:99 plugins/TotalCache/wwwroot/admin/object-cache.js:300 plugins/TotalCache/wwwroot/admin/regeneration.js:75 plugins/TotalCache/wwwroot/admin/assets.js:215 plugins/TotalCache/wwwroot/admin/total-cache.js:250 plugins/TotalCache/wwwroot/admin/total-cache.js:254 plugins/TotalCache/wwwroot/admin/delivery.js:173
 msgid "Enabled"
 msgstr "Enabled"
 
@@ -130,7 +130,7 @@ msgstr "General settings"
 msgid "Hourly"
 msgstr "Hourly"
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:126 plugins/TotalCache/wwwroot/admin/delivery.js:43
+#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:126 plugins/TotalCache/wwwroot/admin/delivery.js:44
 msgid "In-process memory"
 msgstr "In-process memory"
 
@@ -274,7 +274,7 @@ msgstr "Queue a sitemap discovery job to find pages for the background preload b
 msgid "Queueing discovery…"
 msgstr "Queueing discovery…"
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:128 plugins/TotalCache/wwwroot/admin/delivery.js:43
+#: plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:128 plugins/TotalCache/wwwroot/admin/delivery.js:44
 msgid "Redis"
 msgstr "Redis"
 
@@ -290,7 +290,7 @@ msgstr "Refresh discovery status"
 msgid "Refresh object cache status"
 msgstr "Refresh object cache status"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:241 plugins/TotalCache/wwwroot/admin/assets.js:207 plugins/TotalCache/wwwroot/admin/total-cache.js:295 plugins/TotalCache/wwwroot/admin/delivery.js:226
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:241 plugins/TotalCache/wwwroot/admin/assets.js:207 plugins/TotalCache/wwwroot/admin/total-cache.js:295 plugins/TotalCache/wwwroot/admin/delivery.js:156
 msgid "Refreshing…"
 msgstr "Refreshing…"
 
@@ -306,11 +306,11 @@ msgstr "Reuse data from registered cache groups across requests."
 msgid "Save object cache settings"
 msgstr "Save object cache settings"
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:178 plugins/TotalCache/wwwroot/admin/assets.js:206 plugins/TotalCache/wwwroot/admin/total-cache.js:187 plugins/TotalCache/wwwroot/admin/total-cache.js:292 plugins/TotalCache/wwwroot/admin/delivery.js:170 plugins/TotalCache/wwwroot/admin/delivery.js:225
+#: plugins/TotalCache/wwwroot/admin/assets.js:178 plugins/TotalCache/wwwroot/admin/assets.js:206 plugins/TotalCache/wwwroot/admin/total-cache.js:187 plugins/TotalCache/wwwroot/admin/total-cache.js:292 plugins/TotalCache/wwwroot/admin/delivery.js:116 plugins/TotalCache/wwwroot/admin/delivery.js:155
 msgid "Save settings"
 msgstr "Save settings"
 
-#: plugins/TotalCache/wwwroot/admin/object-cache.js:240 plugins/TotalCache/wwwroot/admin/assets.js:206 plugins/TotalCache/wwwroot/admin/total-cache.js:292 plugins/TotalCache/wwwroot/admin/delivery.js:225
+#: plugins/TotalCache/wwwroot/admin/object-cache.js:240 plugins/TotalCache/wwwroot/admin/assets.js:206 plugins/TotalCache/wwwroot/admin/total-cache.js:292 plugins/TotalCache/wwwroot/admin/delivery.js:155
 msgid "Saving…"
 msgstr "Saving…"
 
@@ -478,7 +478,7 @@ msgstr "You do not have permission to change object cache settings."
 msgid "You do not have permission to change page cache settings."
 msgstr "You do not have permission to change page cache settings."
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:99 plugins/TotalCache/wwwroot/admin/total-cache.js:257 plugins/TotalCache/wwwroot/admin/total-cache.js:261 plugins/TotalCache/wwwroot/admin/delivery.js:78
+#: plugins/TotalCache/wwwroot/admin/assets.js:99 plugins/TotalCache/wwwroot/admin/total-cache.js:257 plugins/TotalCache/wwwroot/admin/total-cache.js:261 plugins/TotalCache/wwwroot/admin/delivery.js:79 plugins/TotalCache/wwwroot/admin/cdn.js:79
 msgid "{0} (unavailable)"
 msgstr "{0} (unavailable)"
 
@@ -554,7 +554,7 @@ msgstr "Loading read cache settings…"
 msgid "Match patterns"
 msgstr "Match patterns"
 
-#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:129 plugins/TotalCache/wwwroot/admin/delivery.js:43
+#: plugins/TotalCache/wwwroot/admin/read-cache.js:16 plugins/TotalCache/wwwroot/admin/assets.js:76 plugins/TotalCache/wwwroot/admin/total-cache.js:129 plugins/TotalCache/wwwroot/admin/delivery.js:44
 msgid "Memcached"
 msgstr "Memcached"
 
@@ -886,7 +886,7 @@ msgstr "Manual mode minifies the selected handles when the page uses them."
 msgid "Maximum age (seconds)"
 msgstr "Maximum age (seconds)"
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:123
+#: plugins/TotalCache/wwwroot/admin/assets.js:123 plugins/TotalCache/wwwroot/admin/cdn.js:183
 msgid "Media"
 msgstr "Media"
 
@@ -926,7 +926,7 @@ msgstr "Minify JavaScript"
 msgid "No asset handles are registered."
 msgstr "No asset handles are registered."
 
-#: plugins/TotalCache/wwwroot/admin/assets.js:186 plugins/TotalCache/wwwroot/admin/assets.js:207 plugins/TotalCache/wwwroot/admin/delivery.js:179 plugins/TotalCache/wwwroot/admin/delivery.js:226
+#: plugins/TotalCache/wwwroot/admin/assets.js:186 plugins/TotalCache/wwwroot/admin/assets.js:207 plugins/TotalCache/wwwroot/admin/delivery.js:125 plugins/TotalCache/wwwroot/admin/delivery.js:156
 msgid "Reload saved settings"
 msgstr "Reload saved settings"
 
@@ -958,99 +958,87 @@ msgstr "You do not have permission to change asset delivery settings."
 msgid "CDN"
 msgstr "CDN"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:126
+#: plugins/TotalCache/wwwroot/admin/cdn.js:60
 msgid "CDN origin"
 msgstr "CDN origin"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:261
+#: plugins/TotalCache/wwwroot/admin/cdn.js:289
 msgid "CDN purge completed."
 msgstr "CDN purge completed."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:265
-msgid "CDN purging is disabled. Reload the saved settings before trying again."
-msgstr "CDN purging is disabled. Reload the saved settings before trying again."
-
-#: plugins/TotalCache/wwwroot/admin/delivery.js:181
+#: plugins/TotalCache/wwwroot/admin/delivery.js:131
 msgid "Clear optimized image cache"
 msgstr "Clear optimized image cache"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:222
-msgid "Configure a CDN purge service in the deployment to purge files."
-msgstr "Configure a CDN purge service in the deployment to purge files."
-
-#: plugins/TotalCache/wwwroot/admin/delivery.js:244
+#: plugins/TotalCache/wwwroot/admin/delivery.js:175
 msgid "Delivery settings saved."
 msgstr "Delivery settings saved."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:221
-msgid "Enable and save the CDN to purge its files."
-msgstr "Enable and save the CDN to purge its files."
-
-#: plugins/TotalCache/wwwroot/admin/delivery.js:125
+#: plugins/TotalCache/wwwroot/admin/cdn.js:58
 msgid "Enable the CDN"
 msgstr "Enable the CDN"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:55
+#: plugins/TotalCache/wwwroot/admin/delivery.js:56
 msgid "Enter a whole number from 0 to 20. These items load immediately."
 msgstr "Enter a whole number from 0 to 20. These items load immediately."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:41
+#: plugins/TotalCache/wwwroot/admin/delivery.js:42
 msgid "Enter a whole number from 1 to 100."
 msgstr "Enter a whole number from 1 to 100."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:123
+#: plugins/TotalCache/wwwroot/admin/cdn.js:50
 msgid "Enter an HTTPS or loopback HTTP origin with an optional port."
 msgstr "Enter an HTTPS or loopback HTTP origin with an optional port."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:59
+#: plugins/TotalCache/wwwroot/admin/delivery.js:60
 msgid "Enter one matching term per line, up to 64 terms of 200 characters each."
 msgstr "Enter one matching term per line, up to 64 terms of 200 characters each."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:264 plugins/TotalCache/wwwroot/admin/delivery.js:293
+#: plugins/TotalCache/wwwroot/admin/cdn.js:209
 msgid "Enter the path to a single public static file on this site."
 msgstr "Enter the path to a single public static file on this site."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:46
+#: plugins/TotalCache/wwwroot/admin/delivery.js:47
 msgid "Generate AVIF images"
 msgstr "Generate AVIF images"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:45
+#: plugins/TotalCache/wwwroot/admin/delivery.js:46
 msgid "Generate WebP images"
 msgstr "Generate WebP images"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:164
+#: plugins/TotalCache/wwwroot/admin/delivery.js:110
 msgid "Image and loading settings"
 msgstr "Image and loading settings"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:37
+#: plugins/TotalCache/wwwroot/admin/delivery.js:38
 msgid "Image optimization"
 msgstr "Image optimization"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:47
+#: plugins/TotalCache/wwwroot/admin/delivery.js:48
 msgid "Image quality"
 msgstr "Image quality"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:63
+#: plugins/TotalCache/wwwroot/admin/delivery.js:64
 msgid "Items to load immediately"
 msgstr "Items to load immediately"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:51
+#: plugins/TotalCache/wwwroot/admin/delivery.js:52
 msgid "Lazy loading"
 msgstr "Lazy loading"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:64
+#: plugins/TotalCache/wwwroot/admin/delivery.js:65
 msgid "Lazy loading exclusions"
 msgstr "Lazy loading exclusions"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:61
+#: plugins/TotalCache/wwwroot/admin/delivery.js:62
 msgid "Lazy-load images"
 msgstr "Lazy-load images"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:62
+#: plugins/TotalCache/wwwroot/admin/delivery.js:63
 msgid "Lazy-load inline backgrounds"
 msgstr "Lazy-load inline backgrounds"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:233
+#: plugins/TotalCache/wwwroot/admin/delivery.js:163
 msgid "Loading delivery settings…"
 msgstr "Loading delivery settings…"
 
@@ -1058,70 +1046,214 @@ msgstr "Loading delivery settings…"
 msgid "Media delivery"
 msgstr "Media delivery"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:48
+#: plugins/TotalCache/wwwroot/admin/delivery.js:49
 msgid "Optimized image storage"
 msgstr "Optimized image storage"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:181
+#: plugins/TotalCache/wwwroot/admin/cdn.js:163 plugins/TotalCache/wwwroot/admin/cdn.js:241
 msgid "Purge all static CDN files"
 msgstr "Purge all static CDN files"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:193
+#: plugins/TotalCache/wwwroot/admin/cdn.js:173 plugins/TotalCache/wwwroot/admin/cdn.js:242
 msgid "Purge this CDN file"
 msgstr "Purge this CDN file"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:129
+#: plugins/TotalCache/wwwroot/admin/cdn.js:63
 msgid "Serve media through the CDN"
 msgstr "Serve media through the CDN"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:128
+#: plugins/TotalCache/wwwroot/admin/cdn.js:62
 msgid "Serve plugin assets through the CDN"
 msgstr "Serve plugin assets through the CDN"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:127
+#: plugins/TotalCache/wwwroot/admin/cdn.js:61
 msgid "Serve theme assets through the CDN"
 msgstr "Serve theme assets through the CDN"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:164
-msgid "Static file delivery"
-msgstr "Static file delivery"
-
-#: plugins/TotalCache/wwwroot/admin/delivery.js:189
+#: plugins/TotalCache/wwwroot/admin/cdn.js:171 plugins/TotalCache/wwwroot/admin/cdn.js:243
 msgid "Static file path"
 msgstr "Static file path"
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:268
+#: plugins/TotalCache/wwwroot/admin/cdn.js:283
 msgid "The CDN purge could not be completed."
 msgstr "The CDN purge could not be completed."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:266
-msgid "The CDN purge service could not confirm the purge. Check the deployment settings and try again."
-msgstr "The CDN purge service could not confirm the purge. Check the deployment settings and try again."
-
-#: plugins/TotalCache/wwwroot/admin/delivery.js:248
+#: plugins/TotalCache/wwwroot/admin/delivery.js:180
 msgid "The delivery settings could not be loaded."
 msgstr "The delivery settings could not be loaded."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:247
+#: plugins/TotalCache/wwwroot/admin/delivery.js:180
 msgid "The delivery settings could not be saved."
 msgstr "The delivery settings could not be saved."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:268
+#: plugins/TotalCache/wwwroot/admin/delivery.js:216
 msgid "The optimized image cache could not be cleared."
 msgstr "The optimized image cache could not be cleared."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:261
+#: plugins/TotalCache/wwwroot/admin/delivery.js:214
 msgid "The optimized image cache was cleared."
 msgstr "The optimized image cache was cleared."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:13
+#: plugins/TotalCache/wwwroot/admin/delivery.js:14
 msgid "The server returned invalid media and CDN settings."
 msgstr "The server returned invalid media and CDN settings."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:61
+#: plugins/TotalCache/wwwroot/admin/delivery.js:62
 msgid "Uses the browser’s built-in lazy loading for eligible images."
 msgstr "Uses the browser’s built-in lazy loading for eligible images."
 
-#: plugins/TotalCache/wwwroot/admin/delivery.js:172
+#: plugins/TotalCache/wwwroot/admin/delivery.js:118
 msgid "You do not have permission to change delivery settings."
 msgstr "You do not have permission to change delivery settings."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:182
+msgid "All enabled static files"
+msgstr "All enabled static files"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:160
+msgid "CDN action scope"
+msgstr "CDN action scope"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:302
+msgid "CDN connection test passed."
+msgstr "CDN connection test passed."
+
+#: plugins/TotalCache/wwwroot/admin/delivery.js:110
+msgid "CDN settings"
+msgstr "CDN settings"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:321
+msgid "CDN synchronization could not be queued."
+msgstr "CDN synchronization could not be queued."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:200
+msgid "CDN synchronization failed after all retry attempts."
+msgstr "CDN synchronization failed after all retry attempts."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:199
+msgid "CDN synchronization failed and is waiting for a retry."
+msgstr "CDN synchronization failed and is waiting for a retry."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:198
+msgid "CDN synchronization finished."
+msgstr "CDN synchronization finished."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:196
+msgid "CDN synchronization has been queued."
+msgstr "CDN synchronization has been queued."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:197
+msgid "CDN synchronization is running."
+msgstr "CDN synchronization is running."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:65
+msgid "Caches eligible public pages through the full-site connection configured in the deployment."
+msgstr "Caches eligible public pages through the full-site connection configured in the deployment."
+
+#: plugins/TotalCache/wwwroot/admin/delivery.js:179 plugins/TotalCache/wwwroot/admin/cdn.js:194
+msgid "Check the CDN provider connection in the deployment and try again."
+msgstr "Check the CDN provider connection in the deployment and try again."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:240
+msgid "Configure a connection for this CDN provider in the deployment."
+msgstr "Configure a connection for this CDN provider in the deployment."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:239
+msgid "Enable and save the CDN to use its actions."
+msgstr "Enable and save the CDN to use its actions."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:53
+msgid "Enter 0 to disable scheduled sync, or a whole number from 15 to 1440 minutes."
+msgstr "Enter 0 to disable scheduled sync, or a whole number from 15 to 1440 minutes."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:52
+msgid "Enter a whole number from 30 to 3600 seconds."
+msgstr "Enter a whole number from 30 to 3600 seconds."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:51
+msgid "Enter an HTTPS or loopback HTTP address with an optional port and path prefix."
+msgstr "Enter an HTTPS or loopback HTTP address with an optional port and path prefix."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:208
+msgid "Enter the path to a single public page on this site."
+msgstr "Enter the path to a single public page on this site."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:55
+msgid "Full-site cache lifetime (seconds)"
+msgstr "Full-site cache lifetime (seconds)"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:150
+msgid "Full-site pages"
+msgstr "Full-site pages"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:65
+msgid "Full-site provider"
+msgstr "Full-site provider"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:112
+msgid "Generic Mirror"
+msgstr "Generic Mirror"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:183
+msgid "Plugin assets"
+msgstr "Plugin assets"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:243
+msgid "Public page path"
+msgstr "Public page path"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:241
+msgid "Purge all CDN pages"
+msgstr "Purge all CDN pages"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:242
+msgid "Purge this CDN page"
+msgstr "Purge this CDN page"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:56
+msgid "Scheduled sync interval (minutes)"
+msgstr "Scheduled sync interval (minutes)"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:112
+msgid "Self-hosted / FTP Upload"
+msgstr "Self-hosted / FTP Upload"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:59
+msgid "Static file provider"
+msgstr "Static file provider"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:149
+msgid "Static files"
+msgstr "Static files"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:184
+msgid "Sync CDN files"
+msgstr "Sync CDN files"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:186
+msgid "Sync scope"
+msgstr "Sync scope"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:161
+msgid "Test CDN connection"
+msgstr "Test CDN connection"
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:301
+msgid "The CDN connection test failed."
+msgstr "The CDN connection test failed."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:257
+msgid "The CDN job status could not be loaded."
+msgstr "The CDN job status could not be loaded."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:287
+msgid "The CDN provider accepted the purge request."
+msgstr "The CDN provider accepted the purge request."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:251 plugins/TotalCache/wwwroot/admin/cdn.js:322
+msgid "The server returned an invalid CDN job status."
+msgstr "The server returned an invalid CDN job status."
+
+#: plugins/TotalCache/wwwroot/admin/cdn.js:182
+msgid "Theme assets"
+msgstr "Theme assets"

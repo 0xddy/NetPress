@@ -92,6 +92,8 @@ public sealed class PluginCatalogTests : IDisposable
     [InlineData("SQLitePCLRaw.core", true)]
     [InlineData("Npgsql", true)]
     [InlineData("System.Text.Json", true)]
+    [InlineData("System.IO.Hashing", false)]
+    [InlineData("System.ClientModel", false)]
     [InlineData("Fluid.ViewEngine", true)]
     [InlineData("Newtonsoft.Json", false)]
     [InlineData("Ical.Net", false)]

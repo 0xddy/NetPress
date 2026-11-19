@@ -33,7 +33,7 @@ internal sealed class DeliveryAddress(ISiteInfo site, IConfiguration? configurat
         return AssetCategory.Other;
     }
 
-    internal string? Rewrite(string address, ResourceDeliverySettings config)
+    internal string? Rewrite(string address, ResourceDeliverySettings config, IReadOnlyDictionary<string, string>? published = null)
     {
         if (LocalAddress(address) is not { } local || !TryPath(local, out var path))
             return null;
@@ -41,7 +41,22 @@ internal sealed class DeliveryAddress(ISiteInfo site, IConfiguration? configurat
         var encoded = kind == AssetCategory.Media && config.EncodesImages
             && (path.Value!.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.Value.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
                 path.Value.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
-        var mirror = config.CdnEnabled && Mirror(kind, config) && TryOrigin(config.CdnOrigin, out _);
+        var provider = CdnProviders.Find(config.CdnProvider);
+        var mirror = config.CdnEnabled && provider is not null && Includes(kind, config) &&
+            CdnDeployment.TryPublicBase(config.CdnOrigin, provider.Push, out _);
+        if (mirror && provider is { Push: true })
+        {
+            // 对象存储按路径交付一个表示。需要额外协商或指定精简表示时保留源站地址。
+            if (!encoded && !local.Contains("__np_min=", StringComparison.Ordinal) &&
+                published?.TryGetValue(path.ToUriComponent(), out var version) == true)
+            {
+                local = QueryHelpers.AddQueryString(local, "__np_push", version);
+            }
+            else
+            {
+                mirror = false;
+            }
+        }
         if (!encoded && !mirror)
             return null;
         if (config.Generation != Guid.Empty)
@@ -60,6 +75,11 @@ internal sealed class DeliveryAddress(ISiteInfo site, IConfiguration? configurat
     internal bool IsSameOrigin(string address) => LocalAddress(address) is not null;
 
     internal string LocalMediaAddress(string path) => _media.ToUriComponent() + "/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
+    internal IReadOnlyList<string> StaticPrefixes => ["/_themes/", "/_plugins/", "/_content/", _media.ToUriComponent() + "/"];
+
+    internal bool CanDistribute(string path, ResourceDeliverySettings config) =>
+        TryPath(path, out var decoded) && Includes(Category(decoded), config);
 
     private string? LocalAddress(string address)
     {
@@ -86,7 +106,7 @@ internal sealed class DeliveryAddress(ISiteInfo site, IConfiguration? configurat
             !path.Value.Split('/').Any(static segment => segment is "." or "..");
     }
 
-    private static bool Mirror(AssetCategory category, ResourceDeliverySettings config) => category switch
+    private static bool Includes(AssetCategory category, ResourceDeliverySettings config) => category switch
     {
         AssetCategory.Theme => config.CdnThemeAssets,
         AssetCategory.Plugin => config.CdnPluginAssets,

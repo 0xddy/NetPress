@@ -1,3 +1,12 @@
+# Total Cache CDN 供应商与整站分发 · 2026-11-20
+
+- 本批沿用 W3 Total Cache 2.11.0 台账。13 项静态配置覆盖原版 12 项并加入 Cloudflare，另提供 Cloudflare、CloudFront、Bunny、TransparentCDN 的整站选项。部署负责编排分发和凭证。推送完成后用共享发布清单改写链接，后台作业处理媒体变化、定期同步和边缘重试。[原版与实现对照](total-cache-reference.html#cdn-provider-delivery) · [部署文档](../../plugins/TotalCache/README.md)
+- 主管负责站点配置、发布和清理作业、匿名 HTML 交付策略、AWS 与 FTP 接口、打包和整合。独立任务负责其他供应商协议、双语后台及协议和双节点验收。沿用通用请求、内容、评论和媒体钩子。基座与插件构建 SDK 修复独立 `System.*` NuGet 组件的私有打包和加载，插件依赖清单随包分发。
+- `1.0.0-preview.0.815` 安装包 SHA-256 `939efb8606621e90581d26bc3fb40440b33c324e73ed2970327653c52b90e3f0`。同版 Host 和 CLI 双节点运行 88 次宿主 HTTP 及 12 次对象读回。Twenty Twenty-Five CSS、字体和媒体实际发布到 SeaweedFS S3，跨节点更新链接，删除后原件和编辑副本均返回 404。Varnish 7.7 匿名 MISS → HIT，Cookie 和查询请求 BYPASS。模拟 Cloudflare 清理先返回 503，作业重试后触发真实 BAN，边缘随后 MISS / 404。启用数据库写入版本跟踪后，两个节点在撤回后 0、1、5、15 秒返回私有 404。
+- FTP 实服完成上传、覆盖读回和重复删除。AWS 签名及 CloudFront 清理、Azure Blob 与托管身份、Rackspace、Drive、Bunny、Cloudflare 和 TransparentCDN 的云控制面使用环回测试。商业云账号与实际边缘传播仍需对应账户联调。证据位于 `/Volumes/NetPress-TotalCache/cdn-providers/verification/`。
+- 整库 Release 构建零警告并生成 44 个包，格式检查、插件模板、Release 内核与架构测试通过。共享磁盘负载下浏览器导航出现超时，完整 Debug 与浏览器回归仍待确认。构建和测试日志位于 `/Volumes/NetPress-TotalCache/cdn-providers/logs/`。
+- 单独记录了按稳定名称注册第三方媒体存储的基座设计。按新建数据验证注册、写入、派生文件和删除。[具名媒体存储扩展设计](../design/20-crosscutting.html#media-storage-extension)
+
 # Total Cache 本地图片交付、懒加载与 CDN · 2026-11-19
 
 - 开发与提交在当前共享工作区完成。产品源码 `cb65220e`，正式宿主、插件、SDK 和 CLI 为 `1.0.0-preview.0.811`。原版独立 WordPress 7.1.3 / W3 Total Cache 2.11.0 Free 已核对云 WebP 转换、撤回、图片和背景延迟加载、Generic Mirror 实际命中及原版 Varnish 清理请求。结束后恢复参考站。[原版与实现对照](total-cache-reference.html#media-delivery-and-cdn)

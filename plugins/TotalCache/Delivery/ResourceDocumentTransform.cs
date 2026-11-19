@@ -9,7 +9,8 @@ using NetPress.Assets;
 namespace NetPress.Plugins.TotalCache;
 
 /// <summary>仅改写涉及公开资源的开标签。保留主题其余 HTML、CSP 标记和脚本字节。</summary>
-internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore settings, DeliveryAddress addresses, IAssetRegistry assets, IAssetQueue queue)
+internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore settings, DeliveryAddress addresses, IAssetRegistry assets, IAssetQueue queue,
+    CdnPublication publication)
     : IPublicDocumentTransform
 {
     internal const string BackgroundHandle = "netpress.total-cache.lazy-background";
@@ -21,6 +22,7 @@ internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore se
         var config = await settings.ReadAsync(cancellationToken);
         if (!config.EncodesImages && !config.LazyImages && !config.LazyBackgrounds && !config.CdnEnabled)
             return null;
+        var published = await publication.PublishedAsync(config, cancellationToken);
 
         using var document = new HtmlParser(new HtmlParserOptions { IsKeepingSourceReferences = true, IsScripting = true }).ParseDocument(html);
         var usesOwnOrigin = document.QuerySelector("base[href]")?.GetAttribute("href") is not { } baseAddress ||
@@ -46,7 +48,7 @@ internal sealed class ResourceDocumentTransform(ResourceDeliverySettingsStore se
                 imageIndex++;
             }
 
-            string? Rewrite(string url) => usesOwnOrigin ? addresses.Rewrite(url, config) : null;
+            string? Rewrite(string url) => usesOwnOrigin ? addresses.Rewrite(url, config, published) : null;
             RewriteAsset(element, Rewrite);
             if (element.GetAttribute("style") is { } style && (backgroundScript is not null || usesOwnOrigin && config.CdnEnabled) &&
                 InlineBackground.TryRewrite(style, Rewrite, backgroundScript is not null && !excluded) is { } background)

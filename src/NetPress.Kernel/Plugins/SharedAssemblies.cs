@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace NetPress.Kernel.Plugins;
 
@@ -25,7 +26,6 @@ public static class SharedAssemblies
         "MySql.Data",
         "Fluid",
         "NuGet.Versioning",
-        "System.",
         "Microsoft.CodeAnalysis",
         "Microsoft.CSharp",
         "Microsoft.Win32.",
@@ -50,6 +50,12 @@ public static class SharedAssemblies
     public static bool IsShared(string simpleName)
     {
         ArgumentNullException.ThrowIfNull(simpleName);
+        // System.* NuGet 组件也可以由插件私带。只有运行时实际提供的框架程序集共享。
+        if (simpleName.StartsWith("System.", StringComparison.Ordinal) &&
+            File.Exists(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), simpleName + ".dll")))
+        {
+            return true;
+        }
         foreach (var prefix in Prefixes)
         {
             if (prefix.EndsWith('.'))
