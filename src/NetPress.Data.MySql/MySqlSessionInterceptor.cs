@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
 
@@ -16,13 +17,13 @@ internal sealed class MySqlSessionInterceptor : DbConnectionInterceptor
     {
         using var command = connection.CreateCommand();
         command.CommandText = ConfigureSession;
-        command.ExecuteNonQuery();
+        command.ExecuteObservedNonQuery();
     }
 
     public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = ConfigureSession;
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteObservedNonQueryAsync(cancellationToken);
     }
 }

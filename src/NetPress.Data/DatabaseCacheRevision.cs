@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data;
 
@@ -89,7 +90,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                 {
                     // 首个实际缓存请求激活观察。数据库负责等候此前已经写入、尚未提交的业务事务。
                     command.CommandText = $"UPDATE {PublicOutputRevisionTables.Name} SET observing = 1 WHERE id = 1 AND observing = 0";
-                    await command.ExecuteNonQueryAsync(cancellationToken);
+                    await command.ExecuteObservedNonQueryAsync(cancellationToken);
                     version = await ReadVersionAsync(command, includeEditorial, cancellationToken);
                     if (version.Revision < 1)
                         throw new InvalidOperationException("数据库未能启用公开输出版本。");
@@ -101,7 +102,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
             else
             {
                 command.CommandText = query;
-                var value = await command.ExecuteScalarAsync(cancellationToken);
+                var value = await command.ExecuteObservedScalarAsync(cancellationToken);
                 if (value is null or DBNull)
                     throw new InvalidOperationException("数据库未返回有效的缓存版本。");
                 var marker = Convert.ToString(value, CultureInfo.InvariantCulture);
@@ -131,7 +132,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
         if (!includeEditorial)
         {
             command.CommandText = query;
-            var value = await command.ExecuteScalarAsync(cancellationToken);
+            var value = await command.ExecuteObservedScalarAsync(cancellationToken);
             if (value is null or DBNull)
                 throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
             var revision = Convert.ToInt64(value, CultureInfo.InvariantCulture);
@@ -142,7 +143,7 @@ public sealed class DatabaseCacheRevision(DbConnection connection, string query)
                    CASE WHEN editorial_revision = revision THEN editorial_base ELSE revision END
             FROM {PublicOutputRevisionTables.Name} WHERE id = 1
             """;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
             throw new InvalidOperationException("数据库未返回有效的公开输出版本。");
         return new PublicOutputVersion(Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),

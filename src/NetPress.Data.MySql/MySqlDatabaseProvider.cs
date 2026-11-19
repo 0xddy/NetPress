@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using MySql.Data.MySqlClient;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
 
@@ -109,7 +110,7 @@ public sealed class MySqlDatabaseProvider : IDatabaseProvider, IDatabaseCacheRev
         for (var index = 0; index < count; index++)
         {
             parameter.Value = Guid.NewGuid().ToString("D");
-            ids[index] = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+            ids[index] = Convert.ToInt64(await command.ExecuteObservedScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
         }
         await database.Contents.Where(row => ids.Contains(row.Id)).ExecuteDeleteAsync(cancellationToken);
         return ids;

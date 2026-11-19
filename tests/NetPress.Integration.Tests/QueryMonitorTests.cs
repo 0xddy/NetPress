@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Net.Http.Json;
@@ -12,6 +13,9 @@ using Microsoft.Extensions.Logging;
 using NetPress.Blocks;
 using NetPress.Contents;
 using NetPress.Data;
+using NetPress.Data.MySql;
+using NetPress.Data.PostgreSql;
+using NetPress.Diagnostics;
 using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
@@ -20,6 +24,7 @@ using NetPress.Plugins.QueryMonitor;
 using NetPress.Rendering;
 using NetPress.Testing;
 using NetPress.Users;
+using Npgsql;
 
 namespace NetPress.Integration.Tests;
 
@@ -32,11 +37,16 @@ public sealed class QueryMonitorTests
     private const string Article = "/query-monitor-fixture";
     private const string ProbeId = "test.query-monitor-probe";
     private const string PrivateLiteral = "qm-private-sql-value";
+    private const string AdoPrivateLiteral = "qm-private-ado-value";
 
-    [Fact]
-    public async Task 实际请求可由本人查看诊断且匿名和其他用户无法读取()
+    [Theory]
+    [InlineData("sqlite")]
+    [InlineData("mysql")]
+    [InlineData("postgresql")]
+    public async Task 实际请求可由本人查看诊断且匿名和其他用户无法读取(string engine)
     {
         var cancellation = TestContext.Current.CancellationToken;
+        await using var database = await ProbeDatabase.CreateAsync(engine, cancellation);
         var themes = Directory.CreateTempSubdirectory("netpress-query-monitor-");
         try
         {
@@ -60,7 +70,7 @@ public sealed class QueryMonitorTests
             });
             await using var fixture = new ShellFixture();
             await using var site = await fixture.CreateSiteAsync(
-                new TestSiteOptions { ThemesPath = themes.FullName, Theme = "fixture" },
+                new TestSiteOptions { Database = database?.Configuration, ThemesPath = themes.FullName, Theme = "fixture" },
                 [posts, probe, typeof(QueryMonitorPlugin)], cancellationToken: cancellation);
             var saved = await site.Content.SaveAsync(new ContentDraft("post")
             {
@@ -110,19 +120,41 @@ public sealed class QueryMonitorTests
             Assert.Contains(frontId, publicPage.Body, StringComparison.Ordinal);
 
             var front = await GetAsync($"{Requests}/{frontId}", StatusCodes.Status200OK, owner);
-            var events = ReadJson(front).GetProperty("events").EnumerateArray().ToArray();
+            var data = ReadJson(front);
+            var events = data.GetProperty("events").EnumerateArray().ToArray();
             Assert.Contains(events, item => IsCategory(item, "template"));
             Assert.Contains(events, item => IsCategory(item, "hook") && item.GetProperty("component").GetString() == ProbeId);
-            var probes = events.Where(item => IsCategory(item, "sql") && item.GetProperty("component").GetString() == ProbeId).ToArray();
-            var reads = probes.Where(item => !item.GetProperty("failed").GetBoolean()).ToArray();
+            var sql = events.Where(item => IsCategory(item, "sql")).ToArray();
+            Assert.Equal(sql.Length, data.GetProperty("queryCount").GetInt32());
+            // MySQL 可能在同一钩子下设置连接会话。只数夹具自己的 SELECT。
+            var probes = sql.Where(item => item.GetProperty("component").GetString() == ProbeId &&
+                item.GetProperty("label").GetString() == "SELECT").ToArray();
+            Assert.Equal(5, probes.Length);
+
+            var efProbes = probes.Where(item => item.GetProperty("sqlSource").GetString() == "efCore").ToArray();
+            var reads = efProbes.Where(item => !item.GetProperty("failed").GetBoolean()).ToArray();
             Assert.Equal(2, reads.Length);
             Assert.Equal("SELECT", reads[0].GetProperty("label").GetString());
             Assert.Contains("?", reads[0].GetProperty("detail").GetString(), StringComparison.Ordinal);
             Assert.False(string.IsNullOrEmpty(reads[0].GetProperty("sqlKey").GetString()));
             Assert.Equal(reads[0].GetProperty("sqlKey").GetString(), reads[1].GetProperty("sqlKey").GetString());
-            Assert.Single(probes, item => item.GetProperty("failed").GetBoolean());
+            Assert.Single(efProbes, item => item.GetProperty("failed").GetBoolean());
+
+            var adoProbes = probes.Where(item => item.GetProperty("sqlSource").GetString() == "adoNet").ToArray();
+            var adoRead = Assert.Single(adoProbes, item => !item.GetProperty("failed").GetBoolean());
+            Assert.Equal("SELECT", adoRead.GetProperty("label").GetString());
+            Assert.Contains("?", adoRead.GetProperty("detail").GetString(), StringComparison.Ordinal);
+            Assert.Single(adoProbes, item => item.GetProperty("failed").GetBoolean());
             Assert.Contains(events, item => IsCategory(item, "log") && item.GetProperty("label").GetString() == "probe-work");
             Assert.DoesNotContain(PrivateLiteral, front.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain(AdoPrivateLiteral, front.Body, StringComparison.Ordinal);
+
+            var memory = data.GetProperty("memory");
+            var peak = memory.GetProperty("managedHeapPeakBytes").GetInt64();
+            Assert.InRange(memory.GetProperty("managedHeapStartBytes").GetInt64(), 0L, peak);
+            Assert.InRange(memory.GetProperty("managedHeapEndBytes").GetInt64(), 0L, peak);
+            Assert.True(memory.GetProperty("managedAllocatedBytes").GetInt64() >= 0);
+            Assert.True(memory.GetProperty("sampleCount").GetInt32() >= 2);
 
             var contentApi = $"/api/v1/content/post/{post.Id}?include=false";
             var api = await GetAsync(contentApi, StatusCodes.Status200OK, owner);
@@ -213,7 +245,49 @@ public sealed class QueryMonitorTests
 
     private static bool IsCategory(JsonElement item, string category) => item.GetProperty("category").GetString() == category;
 
-    /// <summary>在实际前台渲染钩子里发出一条可归因并可检查脱敏的 SQL。</summary>
+    private sealed class ProbeDatabase(IDatabaseProvider provider, string connectionString, Func<ValueTask> cleanup) : IAsyncDisposable
+    {
+        public (IDatabaseProvider Provider, string ConnectionString) Configuration => (provider, connectionString);
+
+        public static async ValueTask<ProbeDatabase?> CreateAsync(string engine, CancellationToken cancellationToken)
+        {
+            if (engine == "sqlite")
+                return null;
+
+            if (engine == "mysql")
+            {
+                Assert.SkipUnless(!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NETPRESS_TEST_MYSQL")),
+                    "设 NETPRESS_TEST_MYSQL 才运行 MySQL Query Monitor 场景");
+                var mysql = new MySqlTestDatabase();
+                await mysql.InitializeAsync(cancellationToken);
+                return new ProbeDatabase(new MySqlDatabaseProvider(), mysql.GetConnectionString(), mysql.DisposeAsync);
+            }
+
+            var external = Environment.GetEnvironmentVariable("NETPRESS_TEST_POSTGRES");
+            Assert.SkipUnless(!string.IsNullOrWhiteSpace(external), "设 NETPRESS_TEST_POSTGRES 才运行 PostgreSQL Query Monitor 场景");
+            var settings = new NpgsqlConnectionStringBuilder(external!) { Pooling = false };
+            if (string.IsNullOrWhiteSpace(settings.Database))
+                settings.Database = "postgres";
+            var admin = settings.ConnectionString;
+            var name = $"np_qm_{Guid.NewGuid():N}";
+            await ExecuteAsync($"CREATE DATABASE \"{name}\"", cancellationToken);
+            settings.Database = name;
+            return new ProbeDatabase(new PostgreSqlDatabaseProvider(), settings.ConnectionString,
+                () => ExecuteAsync($"DROP DATABASE IF EXISTS \"{name}\"", CancellationToken.None));
+
+            async ValueTask ExecuteAsync(string sql, CancellationToken cancellation)
+            {
+                await using var connection = new NpgsqlConnection(admin);
+                await connection.OpenAsync(cancellation);
+                await using var command = new NpgsqlCommand(sql, connection);
+                await command.ExecuteNonQueryAsync(cancellation);
+            }
+        }
+
+        public ValueTask DisposeAsync() => cleanup();
+    }
+
+    /// <summary>在实际前台渲染钩子里发出可归因并可检查脱敏的 EF Core 和 ADO.NET 命令。</summary>
     public sealed class SqlProbePlugin : Plugin
     {
         public override void Configure(IShellBuilder shell) =>
@@ -233,7 +307,34 @@ public sealed class QueryMonitorTests
                 {
                     // 这条预期的查询错误供面板归因；页面仍应成功渲染。
                 }
+                await RunAdoProbeAsync(db.Database.GetDbConnection(), hook.CancellationToken);
                 return html;
             }, id: "select-fixture");
+
+        private static async Task RunAdoProbeAsync(DbConnection connection, CancellationToken cancellationToken)
+        {
+            var openedHere = connection.State != ConnectionState.Open;
+            if (openedHere)
+                await connection.OpenAsync(cancellationToken);
+
+            try
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT '" + AdoPrivateLiteral + "';";
+                var value = await command.ExecuteObservedScalarAsync(cancellationToken);
+                Assert.Equal(AdoPrivateLiteral, Assert.IsType<string>(value));
+
+                command.CommandText = "SELECT * FROM qm_fixture_missing_table";
+                await Assert.ThrowsAnyAsync<DbException>(async () =>
+                {
+                    await command.ExecuteObservedScalarAsync(cancellationToken);
+                });
+            }
+            finally
+            {
+                if (openedHere)
+                    await connection.CloseAsync();
+            }
+        }
     }
 }

@@ -9,12 +9,17 @@ using NetPress.Shells;
 namespace NetPress.Plugins.QueryMonitor;
 
 internal sealed record MonitorEvent(string Category, string Label, string Component, string Caller,
-    double StartMs, double DurationMs, bool Failed, string? Detail, string? SqlKey);
+    double StartMs, double DurationMs, bool Failed, string? Detail, string? SqlKey,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SqlSource);
 
 internal record RequestSummary(string Id, string Method, string Path, int Status, double ElapsedMs,
     int QueryCount, double QueryMs, DateTimeOffset StartedAt, int Dropped);
 
-internal sealed record RequestReport([property: JsonIgnore] RequestSummary Summary, MonitorEvent[] Events, Dictionary<string, string> Environment)
+internal sealed record RequestMemory(long ManagedHeapStartBytes, long ManagedHeapEndBytes,
+    long ManagedHeapPeakBytes, long ManagedAllocatedBytes, int SampleCount);
+
+internal sealed record RequestReport([property: JsonIgnore] RequestSummary Summary, MonitorEvent[] Events,
+    Dictionary<string, string> Environment, RequestMemory Memory)
     : RequestSummary(Summary.Id, Summary.Method, Summary.Path, Summary.Status, Summary.ElapsedMs,
         Summary.QueryCount, Summary.QueryMs, Summary.StartedAt, Summary.Dropped);
 
@@ -33,6 +38,8 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
     private readonly byte[] _fingerprintKey = RandomNumberGenerator.GetBytes(32);
     private readonly Dictionary<Guid, (string Component, string Caller)> _callers = [];
     private readonly long _start = Stopwatch.GetTimestamp();
+    private readonly long _allocationAtStart = GC.GetTotalAllocatedBytes();
+    private readonly long _heapAtStart = GC.GetTotalMemory(forceFullCollection: false);
     private readonly string _method = request.Method;
     private readonly string _path = Clip(request.Path.Value ?? "/", 240);
     private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal)
@@ -50,6 +57,9 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
     private int _queryCount;
     private double _queryMs;
     private int _dropped;
+    private long _heapPeak;
+    private int _sampleCount = 1;
+    private RequestMemory? _memory;
 
     internal Task Completion => _completion.Task;
     internal MonitorCollector Owner { get; } = owner;
@@ -59,7 +69,7 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
     internal DateTimeOffset StartedAt { get; } = clock.GetUtcNow();
 
     internal void Add(string category, string label, string component, string caller, double durationMs,
-        bool failed = false, string? detail = null, string? sqlKey = null, double offsetMs = 0)
+        bool failed = false, string? detail = null, string? sqlKey = null, double offsetMs = 0, string? sqlSource = null)
     {
         lock (_gate)
         {
@@ -81,7 +91,7 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
             _counts[category] = count + 1;
             _events.Add(new MonitorEvent(category, Clip(label, 256), Clip(component, 200), Clip(caller, 200),
                 Math.Max(0, Stopwatch.GetElapsedTime(_start).TotalMilliseconds - durationMs - offsetMs), durationMs,
-                failed, detail is null ? null : Clip(detail, 2048), sqlKey));
+                failed, detail is null ? null : Clip(detail, 2048), sqlKey, sqlSource));
         }
     }
 
@@ -136,8 +146,29 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
     internal void Finish()
     {
         lock (_gate)
-            _finishedMs ??= Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
+        {
+            if (!_finishedMs.HasValue)
+            {
+                _finishedMs = Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
+                var heapAtEnd = GC.GetTotalMemory(forceFullCollection: false);
+                _memory = new RequestMemory(_heapAtStart, heapAtEnd,
+                    Math.Max(_heapPeak, Math.Max(_heapAtStart, heapAtEnd)),
+                    Math.Max(0, GC.GetTotalAllocatedBytes() - _allocationAtStart), _sampleCount + 1);
+            }
+        }
         _completion.TrySetResult();
+    }
+
+    internal void ObserveManagedHeap(long bytes)
+    {
+        lock (_gate)
+        {
+            if (!_finishedMs.HasValue)
+            {
+                _heapPeak = Math.Max(_heapPeak, bytes);
+                _sampleCount++;
+            }
+        }
     }
 
     internal RequestSummary Summary()
@@ -152,7 +183,10 @@ internal sealed class RequestTrace(MonitorCollector owner, long userId, string? 
     internal RequestReport Report()
     {
         lock (_gate)
-            return new RequestReport(Summary(), [.. _events.OrderBy(static e => e.StartMs)], new(_environment, StringComparer.Ordinal));
+        {
+            return new RequestReport(Summary(), [.. _events.OrderBy(static e => e.StartMs)],
+                new(_environment, StringComparer.Ordinal), _memory!);
+        }
     }
 
     private static string Clip(string text, int length) => text.Length > length ? text[..length] : text;

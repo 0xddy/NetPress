@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data;
 
@@ -53,7 +54,7 @@ public sealed partial class ReplicaQuery
             await using var command = replica.Database.GetDbConnection().CreateCommand();
             command.Transaction = transaction.GetDbTransaction();
             command.CommandText = $"SELECT revision FROM {PublicOutputRevisionTables.Name} WHERE id = 1 AND observing = 1";
-            var observed = await command.ExecuteScalarAsync(timeout.Token);
+            var observed = await command.ExecuteObservedScalarAsync(timeout.Token);
             if (observed is not null and not DBNull && Convert.ToInt64(observed, CultureInfo.InvariantCulture) == revision
                 && await replica.Sites.AsNoTracking().AnyAsync(site => site.Uid == uid, timeout.Token))
             {

@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.MySql;
 
@@ -24,7 +25,7 @@ internal static class MySqlPublicOutputRevision
             Task<int> ExecuteAsync(string text)
             {
                 command.CommandText = text;
-                return command.ExecuteNonQueryAsync(cancellationToken);
+                return command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
             async Task<List<string>> ColumnsAsync(string table)
@@ -35,7 +36,7 @@ internal static class MySqlPublicOutputRevision
                 name.ParameterName = "table";
                 name.Value = table;
                 command.Parameters.Add(name);
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
                     names.Add(reader.GetString(0));
                 command.Parameters.Clear();
@@ -56,7 +57,7 @@ internal static class MySqlPublicOutputRevision
 
             var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             command.CommandText = "SELECT TRIGGER_NAME, ACTION_STATEMENT FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()";
-            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
             {
                 while (await reader.ReadAsync(cancellationToken))
                     existing.Add(reader.GetString(0), reader.GetString(1));
@@ -109,7 +110,7 @@ internal static class MySqlPublicOutputRevision
                         finally
                         {
                             command.CommandText = "UNLOCK TABLES";
-                            await command.ExecuteNonQueryAsync(CancellationToken.None);
+                            await command.ExecuteObservedNonQueryAsync(CancellationToken.None);
                         }
                     }
                     else

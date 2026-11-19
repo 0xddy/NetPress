@@ -1,3 +1,4 @@
+using NetPress.Diagnostics;
 using NetPress.Plugins;
 using Npgsql;
 
@@ -18,7 +19,7 @@ public sealed class PostgresAdvisoryLock(string connectionString) : IDistributed
             await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@name)::bigint)", connection))
             {
                 command.Parameters.AddWithValue("name", name);
-                await command.ExecuteNonQueryAsync(cancellationToken);
+                await command.ExecuteObservedNonQueryAsync(cancellationToken);
             }
 
             return new Handle(connection, name);
@@ -38,7 +39,7 @@ public sealed class PostgresAdvisoryLock(string connectionString) : IDistributed
             {
                 await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtext(@name)::bigint)", connection);
                 command.Parameters.AddWithValue("name", name);
-                await command.ExecuteNonQueryAsync();
+                await command.ExecuteObservedNonQueryAsync();
             }
             finally
             {

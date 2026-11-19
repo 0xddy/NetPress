@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using NetPress.Diagnostics;
 
 namespace NetPress.Data.Sqlite;
 
@@ -23,14 +24,14 @@ internal static class SqlitePublicOutputRevision
         Task<int> ExecuteAsync(string text)
         {
             command.CommandText = text;
-            return command.ExecuteNonQueryAsync(cancellationToken);
+            return command.ExecuteObservedNonQueryAsync(cancellationToken);
         }
 
         async Task<List<string>> ColumnsAsync(string table)
         {
             var names = new List<string>();
             command.CommandText = $"PRAGMA main.table_xinfo({sql.DelimitIdentifier(table)})";
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            await using var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
                 names.Add(reader.GetString(1));
             return names;
@@ -48,7 +49,7 @@ internal static class SqlitePublicOutputRevision
 
         var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         command.CommandText = "SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'";
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        await using (var reader = await command.ExecuteObservedReaderAsync(cancellationToken: cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
                 existing.Add(reader.GetString(0), reader.GetString(1));

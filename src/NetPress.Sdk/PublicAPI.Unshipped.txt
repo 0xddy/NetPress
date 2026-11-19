@@ -1,4 +1,21 @@
 #nullable enable
+NetPress.Diagnostics.DbCommandCompleted
+NetPress.Diagnostics.DbCommandCompleted.Id.get -> System.Guid
+NetPress.Diagnostics.DbCommandCompleted.CommandType.get -> System.Data.CommandType
+NetPress.Diagnostics.DbCommandCompleted.CommandText.get -> string!
+NetPress.Diagnostics.DbCommandCompleted.Provider.get -> string!
+NetPress.Diagnostics.DbCommandCompleted.Duration.get -> System.TimeSpan
+NetPress.Diagnostics.DbCommandCompleted.Failed.get -> bool
+NetPress.Diagnostics.DbCommandDiagnostics
+const NetPress.Diagnostics.DbCommandDiagnostics.ListenerName = "NetPress.Database" -> string!
+const NetPress.Diagnostics.DbCommandDiagnostics.CommandExecuting = "NetPress.Database.CommandExecuting" -> string!
+const NetPress.Diagnostics.DbCommandDiagnostics.CommandCompleted = "NetPress.Database.CommandCompleted" -> string!
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedNonQuery(this System.Data.Common.DbCommand! command) -> int
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedNonQueryAsync(this System.Data.Common.DbCommand! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedScalar(this System.Data.Common.DbCommand! command) -> object?
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedScalarAsync(this System.Data.Common.DbCommand! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedReader(this System.Data.Common.DbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default) -> System.Data.Common.DbDataReader!
+static NetPress.Diagnostics.DbCommandDiagnostics.ExecuteObservedReaderAsync(this System.Data.Common.DbCommand! command, System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Data.Common.DbDataReader!>!
 NetPress.Contents.IContentCommitParticipant
 NetPress.Contents.IContentCommitParticipant.PrepareSaveAsync(NetPress.Contents.ContentSaved! change, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NetPress.Contents.IContentCommitParticipant.PrepareDeleteAsync(NetPress.Contents.ContentRef content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

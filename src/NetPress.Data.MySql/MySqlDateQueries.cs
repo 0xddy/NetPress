@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NetPress.Contents;
 using NetPress.Data.Entities;
+using NetPress.Diagnostics;
 using NodaTime;
 
 namespace NetPress.Data.MySql;
@@ -59,7 +60,7 @@ internal sealed class MySqlDateQueries
                 Add("@o" + index, interval.WallOffset.Seconds);
             }
             command.CommandText = sql.ToString();
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            await command.ExecuteObservedNonQueryAsync(cancellationToken);
         }
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
