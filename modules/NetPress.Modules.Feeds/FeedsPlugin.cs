@@ -158,7 +158,7 @@ internal static class FeedHandler
             items);
         var xml = atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel);
         var cacheControl = hasProtected || settings.FullText ? "private, no-store" : "public,max-age=300";
-        return Takeover.Handled<IResult>(new StaticResult(xml, atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cacheControl));
+        return Takeover.Handled(StaticResult.Create(http, xml, atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cacheControl));
     }
 
     /// <summary><c>&lt;head&gt;</c> 里的 feed 链接：站点 feed，列表页再加本列表的 feed。</summary>

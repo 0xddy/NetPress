@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -7,8 +9,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using NetPress.Assets;
+using NetPress.Caching;
 using NetPress.Data;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Packages;
 using NetPress.Kernel.Shells;
 using NetPress.Kernel.Themes;
@@ -98,6 +103,7 @@ public static class ServiceCollectionExtensions
             shell.AddScoped<ILoginOutRenderer, LoginOutRenderer>();
             shell.AddScoped<AssetQueue>();
             shell.AddScoped<IAssetQueue>(static shellServices => shellServices.GetRequiredService<AssetQueue>());
+            shell.AddSingleton(sp => new HostedAssetDelivery(context, sp.GetRequiredService<IThemeExtensions>()));
             shell.AddScoped<IPageRenderer, FluidPageRenderer>();
         }));
         services.AddSingleton<IShellRegistryContributor, FormRegistryContributor>();
@@ -112,6 +118,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellThemeContributor, ThemeConfigurator>();
         services.AddSingleton<IShellPipelineContributor, ThemePreviewPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeStylesPipeline>();
+        services.AddSingleton<IShellPipelineContributor, HostedAssetPipeline>();
         services.AddSingleton<IShellPipelineContributor, EditorStylesPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeContentAssetsPipeline>();
         services.AddSingleton<IShellPipelineContributor, ThemeScreenshotsPipeline>();
@@ -276,8 +283,18 @@ public static class ServiceCollectionExtensions
                 }
 
                 http.Response.ContentType = "text/css; charset=utf-8";
-                http.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
-                await http.Response.WriteAsync(css, http.RequestAborted);
+                var rule = await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Asset, http.RequestAborted);
+                if (rule is null)
+                {
+                    http.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+                    await http.Response.WriteAsync(css, http.RequestAborted);
+                    return;
+                }
+
+                var bytes = Encoding.UTF8.GetBytes(css);
+                var tag = rule.ETag ? new EntityTagHeaderValue("\"" + Convert.ToHexStringLower(SHA256.HashData(bytes)) + "\"", isWeak: true) : null;
+                var result = Results.File(bytes, http.Response.ContentType, entityTag: tag);
+                await PublicResponseDelivery.ExecuteAsync(http, rule, result.ExecuteAsync);
             });
         }
     }

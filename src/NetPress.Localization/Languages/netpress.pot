@@ -13626,13 +13626,13 @@ msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:569
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:575
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:86
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:91
 msgid "Media.Album"
 msgstr ""
 
 #: client/npui/src/behaviors/media-picker.ts:565
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:571
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:85
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:90
 msgid "Media.Artist"
 msgstr ""
 
@@ -13647,7 +13647,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:597
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:598
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:618
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:84
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:89
 msgid "Media.AttachmentDescription"
 msgstr ""
 
@@ -13670,7 +13670,7 @@ msgstr ""
 #: client/npui/src/behaviors/media-picker.ts:1478
 #: client/npui/src/media/native-player.ts:20
 #: src/NetPress.Admin/Components/Pages/MediaLibrary.razor:505
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:90
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:95
 msgid "Media.Duration"
 msgstr ""
 
@@ -13679,7 +13679,7 @@ msgstr ""
 msgid "Media.FlipMustBeHorizontalOrVertical"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:89
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:94
 msgid "Media.Genre"
 msgstr ""
 
@@ -13721,7 +13721,7 @@ msgstr ""
 msgid "Media.TheUploadedToContentDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:88
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:93
 msgid "Media.TrackNumber"
 msgstr ""
 
@@ -13729,7 +13729,7 @@ msgstr ""
 msgid "Media.UploadedToLabel"
 msgstr ""
 
-#: src/NetPress.Media/ServiceCollectionExtensions.cs:87
+#: src/NetPress.Media/ServiceCollectionExtensions.cs:92
 msgid "Media.Year"
 msgstr ""
 

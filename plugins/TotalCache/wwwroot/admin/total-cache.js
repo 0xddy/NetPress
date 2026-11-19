@@ -1,9 +1,10 @@
 import { ApiError, apiFetch, pluginApi } from "@netpress/editor-sdk";
+import { assetDeliveryPanel } from "./assets.js";
 import { objectCachePanel } from "./object-cache.js";
 import { readCachePanel } from "./read-cache.js";
 import { regenerationPanel } from "./regeneration.js";
 import {
-  button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minLifetime,
+  browserCacheUrl, button, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, minifyUrl, minLifetime,
   isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, regenerationUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
 } from "./shared.js";
 
@@ -42,6 +43,8 @@ export default function mount(el, ctx) {
   const isSettings = activeUrl === settingsUrl;
   const isObjectCache = activeUrl === objectCacheUrl;
   const isRegeneration = activeUrl === regenerationUrl;
+  const isMinify = activeUrl === minifyUrl;
+  const isBrowserCache = activeUrl === browserCacheUrl;
   const isDashboard = activeUrl === dashboardUrl;
   const api = pluginApi(ctx, ctx.page);
   const numberFormat = new Intl.NumberFormat(ctx.locale);
@@ -52,8 +55,12 @@ export default function mount(el, ctx) {
   const settingsTab = tab(settingsUrl, t("General settings"), activeUrl);
   const objectTab = tab(objectCacheUrl, t("Object Cache"), activeUrl);
   const regenerationTab = tab(regenerationUrl, t("Page regeneration"), activeUrl);
+  const minifyTab = tab(minifyUrl, t("Minify"), activeUrl);
+  const browserCacheTab = tab(browserCacheUrl, t("Browser cache"), activeUrl);
   navigation.append(dashboardTab, objectTab);
   if (isRegeneration) navigation.append(regenerationTab);
+  navigation.append(minifyTab);
+  if (isBrowserCache) navigation.append(browserCacheTab);
   const loadStatus = node("div");
   loadStatus.setAttribute("aria-live", "polite");
   const pagePanel = node("div");
@@ -64,16 +71,18 @@ export default function mount(el, ctx) {
   host.append(navigation, content);
   el.append(host);
   let loading = false;
-  const settingsAccess = { page: false, object: false, read: false, regeneration: false };
+  const settingsAccess = { page: false, object: false, read: false, regeneration: false, assets: false };
 
   function setSettingsAccess(panel, canConfigure) {
     settingsAccess[panel] = canConfigure;
     if (Object.values(settingsAccess).some(Boolean)) {
       if (!settingsTab.parentNode) navigation.insertBefore(settingsTab, objectTab);
-      if (!regenerationTab.parentNode) navigation.append(regenerationTab);
+      if (!regenerationTab.parentNode) navigation.insertBefore(regenerationTab, minifyTab);
+      if (!browserCacheTab.parentNode) navigation.append(browserCacheTab);
     } else {
       settingsTab.remove();
       if (!isRegeneration) regenerationTab.remove();
+      if (!isBrowserCache) browserCacheTab.remove();
     }
   }
 
@@ -405,30 +414,29 @@ export default function mount(el, ctx) {
     }
   }
 
-  if (isRegeneration) {
+  if (isMinify || isBrowserCache) {
+    content.append(assetDeliveryPanel({ request, signal, isMinify,
+      onAccess: (canConfigure) => setSettingsAccess("assets", canConfigure) }));
+  } else if (isRegeneration) {
     content.append(regenerationPanel({ request, signal, locale: ctx.locale,
       onAccess: (canConfigure) => setSettingsAccess("regeneration", canConfigure) }));
-    return () => {
-      controller.abort();
-      host.remove();
-    };
-  }
-
-  if (!isObjectCache) content.append(pagePanel);
-  content.append(objectCachePanel({
-    request,
-    signal,
-    numberFormat,
-    isSettings,
-    isObjectCache,
-    onAccess: (canConfigure) => setSettingsAccess("object", canConfigure),
-  }));
-  if (isSettings) {
-    content.append(readCachePanel({ request, signal, onAccess: (canConfigure) => setSettingsAccess("read", canConfigure) }));
-  }
-  if (!isObjectCache) {
-    content.append(preloadPanel);
-    void load();
+  } else {
+    if (!isObjectCache) content.append(pagePanel);
+    content.append(objectCachePanel({
+      request,
+      signal,
+      numberFormat,
+      isSettings,
+      isObjectCache,
+      onAccess: (canConfigure) => setSettingsAccess("object", canConfigure),
+    }));
+    if (isSettings) {
+      content.append(readCachePanel({ request, signal, onAccess: (canConfigure) => setSettingsAccess("read", canConfigure) }));
+    }
+    if (!isObjectCache) {
+      content.append(preloadPanel);
+      void load();
+    }
   }
   return () => {
     controller.abort();

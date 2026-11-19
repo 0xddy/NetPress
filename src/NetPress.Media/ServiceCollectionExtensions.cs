@@ -1,11 +1,16 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Net.Http.Headers;
+using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Jobs;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
 using NetPress.Users;
@@ -99,6 +104,9 @@ public static class ServiceCollectionExtensions
     /// <summary>上传目录按 <see cref="MediaOptions.PublicPath"/> 对外：只出已知类型、长期缓存、禁嗅探；上传目录里不执行任何内容。</summary>
     private sealed class UploadsPipeline(MediaOptions options) : IShellPipelineContributor
     {
+        private const string DefaultCacheControl = "public,max-age=604800";
+        private const string SvgType = "image/svg+xml";
+
         public int Order => 110;
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
@@ -113,6 +121,7 @@ public static class ServiceCollectionExtensions
             var files = new PhysicalFileProvider(root);
             var publicPath = new PathString(options.PublicPath.TrimEnd('/'));
             var types = NativeMediaTypes.ContentTypes();
+            var policies = app.ApplicationServices.GetRequiredService<IServiceProviderIsService>();
             // 历史站点曾允许原样保存 SVG。访客、WXR 下载与范围请求都只能取到清洗后的表示。
             app.Use(async (http, next) =>
             {
@@ -139,11 +148,57 @@ public static class ServiceCollectionExtensions
                 }
                 http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
                 http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-                http.Response.Headers.CacheControl = "public,max-age=604800";
-                var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
-                await Results.File(bytes, "image/svg+xml", lastModified: file.LastModified,
-                    entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{hash}\""), enableRangeProcessing: true).ExecuteAsync(http);
+                http.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
+                var rule = await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted);
+                var tag = rule is { ETag: false } ? null :
+                    new EntityTagHeaderValue($"\"{Convert.ToHexStringLower(SHA256.HashData(bytes))}\"", WeakValidator(http, rule, SvgType));
+                var output = Results.File(bytes, SvgType, lastModified: rule is { LastModified: false } ? null : file.LastModified,
+                    entityTag: tag, enableRangeProcessing: AllowsRange(http, rule));
+                await PublicResponseDelivery.ExecuteAsync(http, rule, output.ExecuteAsync);
             });
+            if (policies.IsService(typeof(IPublicResponsePolicy)))
+            {
+                app.Use(async (http, next) =>
+                {
+                    if ((!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) ||
+                        http.GetEndpoint()?.RequestDelegate is not null ||
+                        !http.Request.Path.StartsWithSegments(publicPath, out var relative) ||
+                        !types.TryGetContentType(relative.Value ?? "", out var mime) ||
+                        files.GetFileInfo(relative.Value ?? "") is not { Exists: true, IsDirectory: false } file ||
+                        await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Media, http.RequestAborted) is not { } rule)
+                    {
+                        await next(http);
+                        return;
+                    }
+
+                    // 沿用静态文件中间件的时间和长度验证器。FileResult 按范围从现有文件流传输。
+                    Stream stream;
+                    try
+                    {
+                        stream = file.CreateReadStream();
+                    }
+                    catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        await next(http);
+                        return;
+                    }
+                    await using (stream)
+                    {
+                        var modified = file.LastModified;
+                        var version = (modified.ToFileTime() - modified.Ticks % TimeSpan.TicksPerSecond) ^ stream.Length;
+                        var tag = rule.ETag ? new EntityTagHeaderValue($"\"{Convert.ToString(version, 16)}\"", WeakValidator(http, rule, mime)) : null;
+                        http.Response.Headers.TryAdd(HeaderNames.CacheControl, DefaultCacheControl);
+                        SetFileSafetyHeaders(http.Response, mime);
+                        // 原静态文件管线只处理 GET 的范围请求，HEAD 仍声明所支持的单位。
+                        var head = HttpMethods.IsHead(http.Request.Method);
+                        if (head)
+                            http.Response.Headers.AcceptRanges = "bytes";
+                        var output = Results.File(stream, mime, lastModified: rule.LastModified ? modified : null,
+                            entityTag: tag, enableRangeProcessing: !head && AllowsRange(http, rule));
+                        await PublicResponseDelivery.ExecuteAsync(http, rule, output.ExecuteAsync);
+                    }
+                });
+            }
             app.UseStaticFiles(new StaticFileOptions
             {
                 RequestPath = publicPath,
@@ -152,15 +207,26 @@ public static class ServiceCollectionExtensions
                 ServeUnknownFileTypes = false,
                 OnPrepareResponse = static response =>
                 {
-                    response.Context.Response.Headers.CacheControl = "public,max-age=604800";
-                    response.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-                    var mime = response.Context.Response.ContentType ?? "";
-                    if (NativeMediaTypes.DownloadOnly(mime))
-                    {
-                        response.Context.Response.Headers.ContentDisposition = "attachment";
-                    }
+                    response.Context.Response.Headers.CacheControl = DefaultCacheControl;
+                    SetFileSafetyHeaders(response.Context.Response, response.Context.Response.ContentType ?? "");
                 },
             });
+        }
+
+        private static bool WeakValidator(HttpContext http, PublicResponseRule? rule, string mime) =>
+            rule is { Gzip: true } or { Brotli: true } &&
+            (mime == SvgType || ResponseCompressionDefaults.MimeTypes.Contains(mime, StringComparer.OrdinalIgnoreCase)) &&
+            !http.Request.Headers.ContainsKey(HeaderNames.Range) && !http.Request.Headers.ContainsKey(HeaderNames.IfMatch);
+
+        private static bool AllowsRange(HttpContext http, PublicResponseRule? rule) =>
+            http.Request.GetTypedHeaders().IfRange is not { } validator ||
+            (validator.EntityTag is not null ? rule is not { ETag: false } : rule is not { LastModified: false });
+
+        private static void SetFileSafetyHeaders(HttpResponse response, string mime)
+        {
+            response.Headers["X-Content-Type-Options"] = "nosniff";
+            if (NativeMediaTypes.DownloadOnly(mime))
+                response.Headers.ContentDisposition = "attachment";
         }
     }
 }

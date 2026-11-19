@@ -120,6 +120,16 @@
 </tbody>
 </table></div>
 <p>原版依据见 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Extension_AlwaysCached_Plugin.php">Always Cached</a> 和 <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Enterprise_Dbcache_WpdbInjection_Cluster.php">数据库集群</a>。完整后台截图与 HTTP 记录由 <a href="context-handoff.md">接续记录</a> 索引。</p>
+<h2 id="asset-delivery">资源精简、浏览器缓存和压缩</h2>
+<p>使用独立 WordPress 7.1.3 和发行版 W3 Total Cache 2.11.0 Free 保存各项配置。Chromium 验证主题内注册资源的布局与执行顺序，HTTP 分别核对 Caddy 的原始文件、W3 PHP 产物和加载原版规则的 Apache 静态夹具。三个模块在 NetPress 中均可免费启用。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th scope="col">功能</th><th scope="col">原版运行结果</th><th scope="col">NetPress 交付</th></tr></thead>
+<tbody>
+<tr><th scope="row">Minify</th><td>Auto 为 CSS 和 JS 各生成组合资源。Manual 选择主题、模板、位置和有序文件，保存后的样式及执行顺序正确。内联精简、文件排除和清理有实测。原文件编辑后可以从原派生 URL 读取新产物，单独更新媒体查询标记可切换生成链接。</td><td>自动选择已登记的本地 CSS 和经典脚本，手动按句柄选择，支持排除及可选 HTML、内联精简。按文件保留相对引用、依赖属性和执行顺序。来源字节与配置参与链接版本。ES 模块保留 URL 身份，外链和完整性校验继续使用原资源。</td></tr>
+<tr><th scope="row">浏览器缓存</th><td>CSS/JS、HTML/XML、媒体分别保存 777、888、999 秒。Caddy 上原版的 PHP 产物应用到期规则。Apache 加载生成规则后，三组的 ETag 及 Last-Modified 条件请求返回空 304。</td><td>宿主按类别应用期限和验证器。静态条件请求和 Range 使用 ASP.NET Core 的文件处理。公开动态文档声明身份分区，有逐请求 CSP 随机数时 ETag 跟随实际字节。客户端期限与服务器缓存各自生效。</td></tr>
+<tr><th scope="row">gzip 与 Brotli</th><td>原版 Free 可打开两种编码，Apache 与 PHP 处理路径均校验解码字节。相同质量值的选择依路径而定，原版 Disk Basic 的部分 q=0 组合仍返回 gzip。</td><td>按显式质量值选编码，平局优先 Brotli，q=0 的编码不能由通配符重新开启。共享输出缓存保存原始字节，传输时协商内容编码。可压缩的公开文件声明 <code>Vary: Accept-Encoding</code>。</td></tr>
+</tbody></table></div>
+<p>本次范围为本地资源精简和源站 HTTP 交付。按模板组合、查询字符串兼容选项、临界 CSS、脚本延迟及 CDN 继续按各自台账核对。<a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/Minify_Plugin.php">Minify 源码</a> · <a href="https://github.com/BoldGrid/w3-total-cache/blob/2.11.0/BrowserCache_Environment.php">浏览器缓存规则</a> · <a href="context-handoff.md">实测记录</a></p>
 </article></main>
 </body>
 </html>

@@ -4014,3 +4014,34 @@ NetPress.Caching.PublicPageCacheRule.KeepDuringEditorialChanges.init -> void
 NetPress.Jobs.IJobQueue.MakeDueAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 NetPress.Jobs.JobRetryException
 NetPress.Jobs.JobRetryException.JobRetryException(string! message, System.Exception! innerException) -> void
+NetPress.Caching.IPublicResponsePolicy
+NetPress.Caching.IPublicResponsePolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, NetPress.Caching.PublicResponseKind kind, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Caching.PublicResponseRule?>
+NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Asset = 0 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Document = 1 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseKind.Media = 2 -> NetPress.Caching.PublicResponseKind
+NetPress.Caching.PublicResponseRule
+NetPress.Caching.PublicResponseRule.PublicResponseRule() -> void
+NetPress.Caching.PublicResponseRule.Brotli.get -> bool
+NetPress.Caching.PublicResponseRule.Brotli.init -> void
+NetPress.Caching.PublicResponseRule.ETag.get -> bool
+NetPress.Caching.PublicResponseRule.ETag.init -> void
+NetPress.Caching.PublicResponseRule.Expires.get -> bool
+NetPress.Caching.PublicResponseRule.Expires.init -> void
+NetPress.Caching.PublicResponseRule.Gzip.get -> bool
+NetPress.Caching.PublicResponseRule.Gzip.init -> void
+NetPress.Caching.PublicResponseRule.LastModified.get -> bool
+NetPress.Caching.PublicResponseRule.LastModified.init -> void
+NetPress.Caching.PublicResponseRule.MaxAge.get -> System.TimeSpan?
+NetPress.Caching.PublicResponseRule.MaxAge.init -> void
+NetPress.Assets.IPublicAssetTransformPolicy
+NetPress.Assets.IPublicAssetTransformPolicy.EvaluateAsync(Microsoft.AspNetCore.Http.HttpContext! http, NetPress.Assets.AssetDefinition! asset, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<NetPress.Assets.PublicAssetTransform?>
+NetPress.Assets.IPublicAssetTransformPolicy.Transform(NetPress.Assets.AssetDefinition! asset, System.ReadOnlyMemory<byte> content) -> byte[]?
+NetPress.Assets.IPublicDocumentTransform
+NetPress.Assets.IPublicDocumentTransform.TransformAsync(Microsoft.AspNetCore.Http.HttpContext! http, string! html, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string?>
+NetPress.Assets.PublicAssetTransform
+NetPress.Assets.PublicAssetTransform.PublicAssetTransform(string! partition, System.TimeSpan lifetime) -> void
+NetPress.Assets.PublicAssetTransform.Lifetime.get -> System.TimeSpan
+NetPress.Assets.PublicAssetTransform.Partition.get -> string!
+NetPress.Assets.PublicAssetTransform.StoreKey.get -> string?
+NetPress.Assets.PublicAssetTransform.StoreKey.init -> void

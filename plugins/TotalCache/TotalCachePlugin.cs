@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Admin;
+using NetPress.Assets;
 using NetPress.Caching;
 using NetPress.Contents;
 using NetPress.Routing;
@@ -22,6 +23,11 @@ public sealed class TotalCachePlugin : Plugin
         ArgumentNullException.ThrowIfNull(services);
         services.AddScoped<PageCacheSettingsStore>();
         services.AddScoped<PageRegeneration>();
+        services.AddScoped<AssetDeliverySettingsStore>();
+        services.AddScoped<TotalCacheAssetPolicy>();
+        services.AddScoped<IPublicAssetTransformPolicy>(static resolver => resolver.GetRequiredService<TotalCacheAssetPolicy>());
+        services.AddScoped<IPublicDocumentTransform>(static resolver => resolver.GetRequiredService<TotalCacheAssetPolicy>());
+        services.AddScoped<IPublicResponsePolicy>(static resolver => resolver.GetRequiredService<TotalCacheAssetPolicy>());
         services.AddScoped<IPublicPageCachePolicy, SitePagePolicy>();
         services.AddScoped<ReadCacheSettingsStore>();
         services.AddScoped<IPublicReadCachePolicy, SiteReadPolicy>();
@@ -75,6 +81,24 @@ public sealed class TotalCachePlugin : Plugin
             Style = "admin/total-cache.css",
         });
         shell.Admin.Menu.AddChild(Id, Id + ":regeneration", "Page regeneration", AdminPath + "/regeneration", order: 30, capability: Manage);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/minify",
+            Title = "Minify",
+            Capabilities = [Manage, Purge],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":minify", "Minify", AdminPath + "/minify", order: 40, capability: [Manage, Purge]);
+        shell.Admin.Pages.Module(new AdminModulePage
+        {
+            Url = AdminPath + "/browser-cache",
+            Title = "Browser cache",
+            Capabilities = [Manage],
+            Module = "admin/total-cache.js",
+            Style = "admin/total-cache.css",
+        });
+        shell.Admin.Menu.AddChild(Id, Id + ":browser", "Browser cache", AdminPath + "/browser-cache", order: 50, capability: Manage);
         shell.Api.Map("v1", TotalCacheApi.Map);
         SitemapPreload.Register(shell.Jobs);
         shell.Jobs.Add<PageRegenerationJob, RegenerationJobPayload>(PageRegeneration.Type);

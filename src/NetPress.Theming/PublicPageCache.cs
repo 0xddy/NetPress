@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
 using NetPress.Data;
+using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 using NetPress.Plugins;
 using NetPress.Routing;
@@ -215,15 +216,17 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
     {
         var response = http.Response;
         var headers = response.Headers;
+        var storage = PublicResponseDelivery.ReadSourceCacheHeaders(http);
         return !http.User.Identities.Any(static identity => identity.IsAuthenticated) && PublicReadCache.AllowsCookies(http.Request, rule.PublicCookies)
             && !http.Request.Headers.ContainsKey(HeaderNames.Authorization) && response.StatusCode == StatusCodes.Status200OK && !headers.ContainsKey(HeaderNames.SetCookie)
             // 公开 Cookie 已进入分区，带授权的请求已回源。
             && headers.GetCommaSeparatedValues(HeaderNames.Vary).All(value =>
                 string.Equals(value, HeaderNames.Cookie, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase) || rule.VaryByHeaders.Contains(value, StringComparer.OrdinalIgnoreCase))
-            && !headers.ContainsKey(HeaderNames.ContentEncoding)
-            && !headers.ContainsKey(HeaderNames.Pragma) && !headers.ContainsKey(HeaderNames.Expires)
-            && (!headers.TryGetValue(HeaderNames.CacheControl, out var raw) || (CacheControlHeaderValue.TryParse(raw.ToString(), out var policy)
+                string.Equals(value, HeaderNames.Authorization, StringComparison.OrdinalIgnoreCase) || rule.VaryByHeaders.Contains(value, StringComparer.OrdinalIgnoreCase)
+                || string.Equals(value, HeaderNames.AcceptEncoding, StringComparison.OrdinalIgnoreCase) && PublicResponseDelivery.HasEncodingVariation(http))
+            && (!headers.ContainsKey(HeaderNames.ContentEncoding) || PublicResponseDelivery.HasTransportEncoding(http))
+            && !headers.ContainsKey(HeaderNames.Pragma) && !storage.Expires
+            && (storage.CacheControl is not { } raw || (CacheControlHeaderValue.TryParse(raw, out var policy)
                 && !policy.NoStore && !policy.Private && !policy.NoCache && policy.MaxAge != TimeSpan.Zero && policy.SharedMaxAge != TimeSpan.Zero));
     }
 
@@ -307,7 +310,8 @@ internal sealed class PublicPageCacheRequest(IOutputCacheStore store, string pat
         lock (_tags)
             tags = [.. _tags];
         var expiry = rule.Lifetime;
-        var policy = response.GetTypedHeaders().CacheControl;
+        var source = PublicResponseDelivery.ReadSourceCacheHeaders(response.HttpContext);
+        var policy = CacheControlHeaderValue.TryParse(source.CacheControl, out var parsed) ? parsed : null;
         if (policy?.MaxAge is { } maxAge && maxAge < expiry)
             expiry = maxAge;
         if (policy?.SharedMaxAge is { } sharedMaxAge && sharedMaxAge < expiry)

@@ -115,7 +115,7 @@ internal static class CommentFeeds
             site.Absolute(FeedHandler.FeedUrl(owner is null ? SitePrefix : page, suffix)), site.Description, site.Locale,
             items.Count > 0 ? items.Max(static item => item.Updated) : services.GetRequiredService<TimeProvider>().GetUtcNow(), items);
         var cache = owners.Values.Any(static item => item.IsProtected || !item.IsPublished || item.Type == MediaContentType.Name) ? "private, no-store" : "public,max-age=300";
-        return Takeover.Handled<IResult>(new StaticResult(atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel),
+        return Takeover.Handled(StaticResult.Create(http, atom ? FeedWriter.Atom(channel) : FeedWriter.Rss(channel),
             atom ? "application/atom+xml; charset=utf-8" : "application/rss+xml; charset=utf-8", cache));
     }
 

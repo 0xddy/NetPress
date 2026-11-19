@@ -70,23 +70,26 @@ internal static partial class SitemapHandler
 
         if (path == "/sitemap.xml")
         {
-            return Takeover.Handled<IResult>(new StaticResult(await IndexAsync(services, cancellationToken), "application/xml; charset=utf-8", MaxAge));
+            return Takeover.Handled(Sitemap(await IndexAsync(services, cancellationToken)));
         }
 
         if (TaxonomyPattern().Match(path) is { Success: true } taxonomyMatch)
         {
             var xml = await TaxonomyAsync(taxonomyMatch.Groups[1].Value, services, cancellationToken);
-            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled<IResult>(new StaticResult(xml, "application/xml; charset=utf-8", MaxAge));
+            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled(Sitemap(xml));
         }
 
         if (ContentPattern().Match(path) is { Success: true } contentMatch)
         {
             var page = contentMatch.Groups[2].Success ? int.Parse(contentMatch.Groups[2].Value, CultureInfo.InvariantCulture) : 1;
             var xml = await ContentAsync(contentMatch.Groups[1].Value, page, services, cancellationToken);
-            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled<IResult>(new StaticResult(xml, "application/xml; charset=utf-8", MaxAge));
+            return xml is null ? Takeover.Unhandled<IResult>() : Takeover.Handled(Sitemap(xml));
         }
 
         return Takeover.Unhandled<IResult>();
+
+        IResult Sitemap(string xml) =>
+            StaticResult.Sitemap(services.GetService<IHttpContextAccessor>()?.HttpContext, xml, MaxAge);
     }
 
     /// <summary>「阅读」设置里「对搜索引擎的可见性」；没有设置存储（裸壳）时按可见算。</summary>

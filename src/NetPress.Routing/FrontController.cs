@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 using NetPress.Blocks;
@@ -8,6 +11,7 @@ using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
 using NetPress.Hooks;
+using NetPress.Kernel.Http;
 using NetPress.Media;
 using NetPress.Rendering;
 using NetPress.Settings;
@@ -327,7 +331,7 @@ public sealed class FrontController : IPublicRequestDispatcher
         var intercepted = await _hooks.TakeoverAsync(RequestHooks.Intercept, resolved, cancellationToken);
         if (intercepted.Handled && intercepted.Value is { } result)
         {
-            await result.ExecuteAsync(http);
+            await SendInterceptedAsync(http, result, cancellationToken);
         }
         else if (redirect is not null)
         {
@@ -354,6 +358,58 @@ public sealed class FrontController : IPublicRequestDispatcher
                 await _renderer.RenderAsync(http, _request, cancellationToken);
             }
         }
+    }
+
+    private static async Task SendInterceptedAsync(HttpContext http, IResult result, CancellationToken cancellationToken)
+    {
+        // 订阅和站点地图明确生成公开的 200 XML。保留其他接管响应的原行为。
+        if (result is not ContentHttpResult { StatusCode: StatusCodes.Status200OK, ResponseContent: { } body } content ||
+            !IsPublicDocument(http.Request.Path, content.ContentType) ||
+            http.Response.GetTypedHeaders().CacheControl?.Public != true)
+        {
+            await result.ExecuteAsync(http);
+            return;
+        }
+
+        var rule = await PublicResponseDelivery.SelectAsync(http, PublicResponseKind.Document, cancellationToken);
+        if (rule is { ETag: true } && !http.Response.Headers.ContainsKey(HeaderNames.ETag))
+        {
+            http.Response.StatusCode = StatusCodes.Status200OK;
+            var bytes = Encoding.UTF8.GetBytes(body);
+            var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            // 不用生成时刻冒充源文档的 Last-Modified。
+            result = Results.File(bytes, content.ContentType, entityTag: new EntityTagHeaderValue($"\"{hash}\"", isWeak: true));
+        }
+        else if (HttpMethods.IsHead(http.Request.Method))
+        {
+            http.Response.StatusCode = StatusCodes.Status200OK;
+            http.Response.ContentType = content.ContentType;
+            http.Response.ContentLength = Encoding.UTF8.GetByteCount(body);
+            await PublicResponseDelivery.ExecuteAsync(http, rule, static _ => Task.CompletedTask, variesByIdentity: true);
+            return;
+        }
+        await PublicResponseDelivery.ExecuteAsync(http, rule, result.ExecuteAsync, variesByIdentity: true);
+    }
+
+    private static bool IsPublicDocument(PathString path, string? contentType)
+    {
+        if (!MediaTypeHeaderValue.TryParse(contentType, out var mediaType) ||
+            mediaType.Charset.HasValue && !mediaType.Charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        var type = mediaType.MediaType.Value;
+        if (string.Equals(type, "application/rss+xml", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(type, "application/atom+xml", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return (string.Equals(type, "application/xml", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(type, "text/xml", StringComparison.OrdinalIgnoreCase)) &&
+            path.Value is { } value && (value == "/sitemap.xml" ||
+                value.StartsWith("/sitemap-", StringComparison.Ordinal) && value.EndsWith(".xml", StringComparison.Ordinal) &&
+                value.LastIndexOf('/') == 0);
     }
 
     private static void SetVisitorCacheHeaders(HttpContext http, bool passwordProtected = false)

@@ -1849,7 +1849,12 @@
             "scope": "记录匿名页面响应，样式 GET 和 HEAD 返回 200，条件 GET 返回 304"
           }
         ],
-        "note": "已验证夹具样式的缓存响应头及条件请求。其他服务器和资源类型按适配验收扩展。"
+        "note": "已在独立站核对 Caddy 上的 PHP Minify、Disk Basic 和原版 Apache 规则。分别验证 CSS/JS、HTML/XML、媒体的期限字段，以及各路径的条件请求、编码协商和差异。"
+      },
+      "netpressImplementation": {
+        "summary": "三类公开响应可独立控制 Cache-Control、Expires、验证器和 gzip/Brotli。文件保留条件、HEAD、Range；整页缓存保留未编码的字节。查询参数兼容选项仍在对照范围。",
+        "reference": "total-cache-reference.html#asset-delivery",
+        "access": "free"
       }
     },
     {
@@ -1920,7 +1925,12 @@
             "scope": "恢复默认界面采集条件"
           }
         ],
-        "note": "开关与产物行为各有验收。后端依赖和可用条件见 minifierEngines。"
+        "note": "已实测 Auto 和 Manual 组合、HTML/内联与排除、清理和版本标记。原版以主题、模板和位置组织手动组合，源码入口与运行证据分别保留。"
+      },
+      "netpressImplementation": {
+        "summary": "复用已登记队列。CSS、经典 JS 按文件精简，手动选择或排除句柄，可选 HTML 和内联精简。来源和配置参与资源版本。保留依赖、相对引用及模块身份，按模板组合另行跟踪。",
+        "reference": "total-cache-reference.html#asset-delivery",
+        "access": "free"
       }
     },
     {

@@ -6,7 +6,7 @@
   "description": "Cache public pages, objects, read-only queries, REST responses and template fragments.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.804" },
+  "requires": { "netpress": ">=1.0.0-preview.0.808" },
   "assembly": "NetPress.Plugins.TotalCache.dll",
   "category": "tools"
 }

@@ -39,6 +39,11 @@
 <p>SQLite、PostgreSQL 和 MySQL 的核心及插件迁移为业务表设置事务内版本跟踪。首次实际使用公开页面缓存才激活版本计数。站点 UUID、Shell 描述版本、已提交的数据库版本、路径及区域性共同限定输出，使用共享后端时，同站节点可以读取相同条目。后台任务与审计日志写入不推进公开版本。依赖这些表、外部服务、时间或用户位置的页面应调用 <code>Exclude()</code>，或提供能区分输出的有效分区。渲染回填会复查版本并回收跨过失效的旧代写入。</p>
 <p><code>Caching:TrackDatabaseWrites</code> 可独立开启对象缓存的跨连接写观察。SQLite 使用 <code>PRAGMA main.data_version</code>，PostgreSQL 使用完整事务快照，MySQL 使用数据库写入计数。本地观察代数按 Shell 生成。<a href="21-object-cache.html#versioning">共享缓存版本设计</a> · <a href="../plan/32-progress.html#phase9-site-benchmark">阶段 9 宿主基准</a> · <a href="../plan/total-cache-reference.html">Total Cache 行为对照</a></p>
 
+<h3 id="public-response-delivery">公开资源与 HTTP 交付</h3>
+<p>扩展可在 Shell 注册 <code>IPublicResponsePolicy</code>，为已确认公开的资源、文档和媒体声明有效期、验证器与允许的内容编码。宿主合并多条策略时采用更短的期限和共同允许的选项。身份、Cookie、私密响应、原始缓存限制和已有编码在交付边界判断。浏览器缓存相关响应头与服务器的共享正文期限分别计算。公开动态文档用 <code>Vary: Cookie, Authorization</code> 区分可能的身份表示。</p>
+<p>主题输出经过 <code>AssetHooks.Enqueue</code> 和依赖排序，<code>IPublicAssetTransformPolicy</code> 可为已登记、由宿主管理且没有完整性校验的文件选择派生表示。来源字节、资源标识与稳定变换分区生成链接版本，变换应保持原目录中的相对引用与执行语义。发布相同资源的节点可用同一具名输出存储复用派生字节。<code>IPublicDocumentTransform</code> 可在已完成的公开 HTML 上工作。不同的缓存产品可以选择同一契约接入。</p>
+<p>宿主使用 ASP.NET Core 的文件验证器、范围请求和压缩流。gzip、Brotli 与 identity 的取舍遵循 <code>Accept-Encoding</code> 质量值，统一声明 <code>Vary</code>。跨编码共享的内容标签为弱 ETag，条件 GET 或 HEAD 可返回空 304。整页缓存保存编码前的 HTML；每次交付仍执行正常的 CSP 随机数替换。</p>
+
 <h2>后台任务</h2>
 <pre data-title="任务表"><code class="sql">CREATE TABLE jobs (
     id           BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,

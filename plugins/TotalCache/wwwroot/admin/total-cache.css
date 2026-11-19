@@ -174,6 +174,22 @@
   margin: 0;
 }
 
+.total-cache-asset-fields .total-cache-asset-handle-picker,
+.total-cache-asset-fields .total-cache-browser-group {
+  margin: var(--npa-sp-3) 0;
+  padding: 0 var(--npa-sp-3) var(--npa-sp-2);
+  border: 1px solid var(--npa-border);
+}
+
+.total-cache-asset-fields legend {
+  padding-inline: var(--npa-sp-1);
+  color: var(--npa-text-heading);
+}
+
+.total-cache-asset-handle-picker code + .np-help {
+  display: block;
+}
+
 @media (min-width: 1050px) {
   .total-cache-panels--dashboard {
     grid-template-columns: repeat(2, minmax(0, 1fr));

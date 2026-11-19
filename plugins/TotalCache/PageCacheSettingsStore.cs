@@ -89,7 +89,8 @@ internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDi
     private static partial void CleanupFailed(ILogger logger, Exception error);
 }
 
-internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheSettingsStore reads) : IPublicPageCachePolicy
+internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheSettingsStore reads,
+    AssetDeliverySettingsStore assets) : IPublicPageCachePolicy
 {
     public async ValueTask<PublicPageCacheRule?> EvaluateAsync(HttpContext http, CancellationToken cancellationToken = default)
     {
@@ -103,8 +104,14 @@ internal sealed class SitePagePolicy(PageCacheSettingsStore settings, ReadCacheS
         var vary = SiteReadPolicy.Vary(http, groups.Groups);
         if (variant.Bypass)
             return new PublicPageCacheRule(TimeSpan.Zero);
+        var partition = $"{config.Tag}:{groups.Generation:N}:{variant.Partition}";
+        var assetGeneration = (await assets.ReadAsync(cancellationToken)).Generation;
+        if (assetGeneration != Guid.Empty)
+        {
+            partition += $":{assetGeneration:N}";
+        }
         http.Items[typeof(SitePagePolicy)] = config;
-        return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), $"{config.Tag}:{groups.Generation:N}:{variant.Partition}")
+        return new PublicPageCacheRule(TimeSpan.FromSeconds(config.LifetimeSeconds), partition)
         {
             StoreKey = config.Storage == "memory" ? null : config.Storage,
             PublicCookies = variant.Cookies,
@@ -151,4 +158,7 @@ internal sealed record PreloadJobView(long Id, string Status);
 [JsonSerializable(typeof(ObjectCacheView))]
 [JsonSerializable(typeof(ReadCacheConfiguration))]
 [JsonSerializable(typeof(ReadCacheView))]
+[JsonSerializable(typeof(AssetDeliverySettings))]
+[JsonSerializable(typeof(AssetDeliveryEdit))]
+[JsonSerializable(typeof(AssetDeliveryView))]
 internal sealed partial class TotalCacheJson : JsonSerializerContext;

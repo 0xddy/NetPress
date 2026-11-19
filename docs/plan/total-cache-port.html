@@ -33,7 +33,7 @@
   <tbody>
     <tr><th scope="row">内容、评论与设置生命周期</th><td>复用 <code>ContentHooks</code>、<code>CommentHooks</code> 和 <code>SettingsHooks.Changed</code>，按旧 URL、新 URL 和依赖标签定位失效范围。需要与文章变更一起持久化的清理任务，使用现有 <code>IContentCommitParticipant</code> 和同作用域的 <code>IJobQueue</code> 入队，提交后再调用 CDN。后台清理与自动失效共用执行逻辑。</td></tr>
     <tr><th scope="row">页面与对象缓存</th><td><code>IPageCacheFeature</code> 支持排除请求和登记依赖，<code>IObjectCache</code> 提供按键与标签操作。强类型组使用 <code>IGroupedObjectCache</code>，插件从已登记的组中选择共享期限和非持久组，清理时调用 <code>ISharedObjectCacheControl</code>。宿主的显式路径保留一分钟有效期。首批新增的 <code>IPublicPageCachePolicy</code> 允许扩展声明匿名请求的共享期限与分区，复用同一套主题渲染、输出存储及版本检查。身份检查、CSP 随机数和响应允许条件由宿主执行。<a href="../design/20-crosscutting.html#public-page-cache">页面缓存契约</a></td></tr>
-    <tr><th scope="row">媒体与资源输出</th><td><code>MediaHooks.Uploaded</code>、<code>Edited</code> 和 <code>Deleted</code> 驱动派生图片的生成、更新和清理。<code>AssetHooks.Enqueue</code> 可调整本页排队的已注册资源。最终 URL 输出和受控 HTML 转换须到实际渲染位置核查。CDN 地址规则、压缩器选项和供应商协议位于插件内部。</td></tr>
+    <tr><th scope="row">媒体与资源输出</th><td><code>MediaHooks.Uploaded</code>、<code>Edited</code> 和 <code>Deleted</code> 驱动派生图片的生成、更新和清理。<code>AssetHooks.Enqueue</code> 可调整本页队列。<code>IPublicAssetTransformPolicy</code> 和 <code>IPublicDocumentTransform</code> 接入已登记资源及公开 HTML。<code>IPublicResponsePolicy</code> 声明浏览器缓存规则与允许的编码。CDN 地址规则、压缩器选项和供应商协议由相应插件维护。<a href="../design/20-crosscutting.html#public-response-delivery">宿主交付契约</a></td></tr>
     <tr><th scope="row">插件装配与运维</th><td>插件入口只登记能力、模块页、API、作业与订阅。后台、命令行和定时作业调用相同的清理、预热、配置发布用例。用普通方法表达内部流程，在存储后端、编码器和外部服务确实存在不同实现时设置适配接口。站点设置、任务状态及凭据有明确的存储归属和生命周期。</td></tr>
   </tbody>
 </table></div>
@@ -51,6 +51,7 @@
 <p>第二批交付了页面磁盘与 Redis 存储、失效规则和站点地图预热。对象缓存管理接入宿主的 C# 分组契约，可管理公开分类法路径、WordPress.tv 播放器元数据及第三方共享组。仪表盘提供对象清理与本站全部清理。对象缓存页可以设置首次清理时间及重复间隔，由现有 Jobs 工作者执行。<a href="total-cache-reference.html#second-batch">第二批实现与验收</a> · <a href="total-cache-reference.html#object-management">对象缓存后台对照</a> · <a href="total-cache-reference.html#object-scheduled-purge">定时清理对照</a> · <a href="../design/21-object-cache.html#site-management">站点对象缓存契约</a></p>
 <p>本轮接入 Memcached、显式只读查询、请求分组、公开 REST 和 Liquid／区块片段。带授权条件的原版条目分别记录免费后台实测与固定版本源码依据。<a href="total-cache-reference.html#public-read-batch">五项逐项对照</a> · <a href="../design/21-object-cache.html#public-read">公开读取 SDK 契约</a></p>
 <p>页面再生与数据库读副本沿用 NetPress 的发布版本、任务和主库契约。两项均可免费启用。<a href="total-cache-reference.html#regeneration-and-read-replica">参考行为与本批对应项</a> · <a href="../design/20-crosscutting.html#page-regeneration-and-read-replica">宿主设计</a></p>
+<p>资源精简、浏览器缓存和压缩可免费启用。通过通用策略复用主题队列、输出存储、文件验证器和压缩流。<a href="total-cache-reference.html#asset-delivery">资源交付对照</a></p>
 
 <h2 id="acceptance">发布验收</h2>
 <ul>
