@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetPress.Contents;
 using NetPress.Contents.Taxonomies;
 using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Media;
 using NetPress.Sites;
 
@@ -518,7 +519,7 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
 
     private DateTime Local(DateTimeOffset at) => SiteTime.LocalClock(at, _site?.Current.TimeZone);
 
-    /// <summary><c>%category%</c>：文章的分类目录里 ID 最小的那个的 slug（同 WordPress）；没有分类时给缺省分类（ID 最小的分类目录）。</summary>
+    /// <summary><c>%category%</c> 优先使用扩展选择的已关联分类，否则使用 ID 最小的分类。</summary>
     private string? CategorySlug(Content? content)
     {
         if (_scopes is null)
@@ -536,7 +537,11 @@ public sealed partial class PermalinkRouter : ISlugPermalinkRouter
         var terms = db.Terms.AsNoTracking().Where(static t => t.Taxonomy == PermalinkSettings.CategoryTaxonomy);
         if (content is not null && content.Terms.TryGetValue(PermalinkSettings.CategoryTaxonomy, out var ids) && ids.Count > 0)
         {
-            var assigned = terms.Where(t => ids.Contains(t.Id)).OrderBy(static t => t.Id).Select(static t => t.Slug).FirstOrDefault();
+            var fallback = ids.Min();
+            var selected = scope.ServiceProvider.GetService<IHooks>()?
+                .Apply(PermalinkHooks.PrimaryTerm.For(PermalinkSettings.CategoryTaxonomy), fallback, content) ?? fallback;
+            var assigned = terms.Where(t => ids.Contains(t.Id)).OrderByDescending(t => t.Id == selected)
+                .ThenBy(static t => t.Id).Select(static t => t.Slug).FirstOrDefault();
             if (assigned is not null)
             {
                 return assigned;

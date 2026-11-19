@@ -12,6 +12,8 @@ internal sealed class SeoSettings
     public string SiteName { get; set; } = "";
     public string AlternateName { get; set; } = "";
     public string Representation { get; set; } = "organization";
+    public long? RepresentativeUserId { get; set; }
+    public string RepresentativeImage { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string Logo { get; set; } = "";
     public string DefaultImage { get; set; } = "";
@@ -64,6 +66,7 @@ internal sealed class SeoFeatures
     public bool SeoAnalysis { get; set; } = true;
     public bool Readability { get; set; } = true;
     public bool InclusiveLanguage { get; set; }
+    public bool TextLinkCounter { get; set; } = true;
     public bool OpenGraph { get; set; } = true;
     public bool Twitter { get; set; } = true;
     public bool Schema { get; set; } = true;
@@ -112,6 +115,9 @@ internal sealed class SeoRule
 [JsonSerializable(typeof(SeoAuthorProfile))]
 [JsonSerializable(typeof(SeoAuthorEntry))]
 [JsonSerializable(typeof(SeoAuthorDirectory))]
+[JsonSerializable(typeof(SeoAuthorChoice))]
+[JsonSerializable(typeof(SeoAuthorSocial))]
+[JsonSerializable(typeof(SeoLinkCounts))]
 internal sealed partial class SeoJson : JsonSerializerContext;
 
 internal sealed class SeoEditorData
@@ -127,6 +133,7 @@ internal sealed class SeoEditorData
     public bool SiteIndexable { get; set; } = true;
     public bool RecentDefaultTitles { get; set; }
     public bool RecentDefaultDescriptions { get; set; }
+    public Dictionary<string, string> PrimaryFields { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal sealed class SeoTermEditorData

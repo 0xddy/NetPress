@@ -4045,3 +4045,5 @@ NetPress.Assets.PublicAssetTransform.Lifetime.get -> System.TimeSpan
 NetPress.Assets.PublicAssetTransform.Partition.get -> string!
 NetPress.Assets.PublicAssetTransform.StoreKey.get -> string?
 NetPress.Assets.PublicAssetTransform.StoreKey.init -> void
+NetPress.Routing.PermalinkHooks
+static readonly NetPress.Routing.PermalinkHooks.PrimaryTerm -> NetPress.Hooks.KeyedFilterHook<long, NetPress.Contents.Content!>!

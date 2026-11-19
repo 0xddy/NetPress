@@ -1,5 +1,6 @@
-import { action, base, bindForm, button, card, field, heading, help, imageUrlField, input, link, lines, node, notice, number, qualityName, query,
+import { action, base, bindForm, button, card, field, heading, help, input, link, lines, node, notice, number, qualityName, query,
   row, select, stack, statusHost, subheading, submit, t, textarea } from "./shared.js";
+import { linkedAuthorHelp, representationFields } from "./identity.js";
 
 const setupUrl = (step) => `${base}/setup${query({ step })}`;
 const settingsUrl = (section) => `${base}/settings${query({ section })}`;
@@ -198,33 +199,31 @@ export function setupPage(app) {
       !site.indexable ? notice(t("Search engine indexing is disabled for this site."), "warning") : null,
       row(action(t("Continue"), setupUrl(2), true)));
   } else {
-    const form = node("form", { class: "seo-stack" });
+    const controls = node("fieldset", { class: "seo-form-fields" });
     let update;
     if (current === 2) {
-      const representation = select("representation", settings.representation, [
-        ["organization", t("Organization")], ["person", t("Person")],
-      ]);
-      const displayName = input("displayName", settings.displayName, { maxLength: 150, placeholder: site.name });
-      const logo = imageUrlField("logo", settings.logo, t("Logo or portrait URL"),
-        t("Enter an absolute HTTP(S) URL or a site-relative path starting with /."));
-      form.append(help(t("Choose who the website represents in structured data.")),
-        field(t("This website represents"), representation),
-        field(t("Representative name"), displayName),
-        logo.root);
-      update = () => ({ representation: representation.value, displayName: displayName.value, logo: logo.control.value });
+      const draft = { ...settings };
+      controls.append(representationFields(app, draft, app.signal));
+      update = () => draft;
     } else if (current === 3) {
       const profiles = textarea("profiles", (settings.profiles ?? []).join("\n"));
       const twitterSite = input("twitterSite", settings.twitterSite, { maxLength: 50 });
-      form.append(field(t("Social profile URLs"), profiles, t("Enter one public profile URL per line.")),
+      const author = linkedAuthorHelp(app, settings);
+      if (author) controls.append(author);
+      controls.append(field(t("Social profile URLs"), profiles, t("Enter one public profile URL per line.")),
         field(t("X account"), twitterSite, t("Enter the account handle, for example @netpress.")));
       update = () => ({ profiles: lines(profiles.value), twitterSite: twitterSite.value });
     } else {
-      form.append(help(t("Your site’s default SEO settings are ready. You can revisit the setup or update your site settings at any time.")));
+      controls.append(help(t("Your site’s default SEO settings are ready. You can revisit the setup or update your site settings at any time.")));
       update = () => ({ setupComplete: true });
     }
-    form.append(status, row(back, submit(next)));
+    controls.append(row(back, submit(next)));
+    const form = node("form", { class: "seo-stack" }, controls, status);
     bindForm(app, form, status, async () => {
-      await app.saveSettings({ ...settings, ...update() });
+      const draft = { ...settings, ...update() };
+      controls.disabled = true;
+      try { await app.saveSettings(draft); }
+      finally { controls.disabled = false; }
       if (app.disposed) return;
       if (current < 4) location.assign(setupUrl(current + 1));
       else form.replaceChildren(notice(t("Site SEO setup is complete."), "success"),

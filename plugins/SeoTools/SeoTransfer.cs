@@ -152,13 +152,15 @@ internal sealed class SeoTransfer(
                 throw new InvalidDataException("Choose a Site SEO settings export with schema version 1.");
             }
 
-            // 版本由目标站管理。保留目标站的本地页面选择。
+            // 版本由目标站管理。页面与代表用户的 ID 只在目标站内有效。
             data.Remove("version");
             data.Remove("llmsPages");
+            data.Remove("representativeUserId");
             var settings = data.Deserialize(SeoJson.Default.SeoSettings)
                 ?? throw new InvalidDataException("The Site SEO settings export is empty.");
             settings.Version = current.Version;
             settings.LlmsPages = [.. current.LlmsPages];
+            settings.RepresentativeUserId = current.RepresentativeUserId;
             return settings;
         }
         catch (Exception error) when (error is JsonException or ArgumentException)

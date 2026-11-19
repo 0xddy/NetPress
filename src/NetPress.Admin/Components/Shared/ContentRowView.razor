@@ -232,6 +232,7 @@
                 ContentColumnKind.Date => "pg-list__col-date",
                 ContentColumnKind.Taxonomy => "pg-list__col-tax",
                 ContentColumnKind.Comments => "pg-list__col-comments",
+                ContentColumnKind.Field or ContentColumnKind.Computed => "pg-list__col-extension",
                 _ => null,
             }) is { Length: > 0 } value ? value : null;
     }

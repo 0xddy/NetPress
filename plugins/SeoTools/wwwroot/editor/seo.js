@@ -22,15 +22,19 @@ export default function mount(el, ctx) {
   const base = site.url || view.location.origin;
   const siteName = data.siteName || site.name;
   const formatNumber = new Intl.NumberFormat(ctx.locale || undefined);
+  const templateVariables = data.primaryFields?.category ? [...variables, "%%primary_category%%"] : variables;
   const initial = ctx.get();
   let documentAddress = initial.url;
   let documentAddressSlug = initial.slug;
   const fieldUpdates = [];
   const updates = [];
   const assessmentUpdates = [];
+  const termRequests = new view.AbortController();
+  let categoryNames;
   const plainText = doc.createElement("textarea");
   let renderFrame = null;
   let assessmentSignature = null;
+  let linkRequest;
 
   function node(tag, attrs = {}, ...children) {
     const item = doc.createElement(tag);
@@ -102,6 +106,69 @@ export default function mount(el, ctx) {
     return node("div", { class: "npseo-field" }, node("label", { class: "np-label", for: inputId }, label), select);
   }
 
+  function primaryTermFields() {
+    if (!data.primaryFields || !ctx.taxonomies) return [];
+    const controls = [];
+    for (const taxonomy of ctx.taxonomies) {
+      if (!taxonomy.hierarchical || !Object.hasOwn(data.primaryFields, taxonomy.name)) continue;
+      const field = data.primaryFields[taxonomy.name];
+      const names = new Map((taxonomy.terms ?? []).map(({ id, name }) => [String(id), name]));
+      if (taxonomy.name === "category") categoryNames = names;
+      const inputId = `${id}-${field}`;
+      const empty = node("option", { value: "" }, t("No primary term"));
+      const select = node("select", { id: inputId, class: "np-select" }, empty);
+      const label = taxonomy.name === "category" ? t("Primary category") : sprintf(t("Primary term in {0}"), taxonomy.label);
+      const control = node("div", { class: "npseo-field", hidden: "" }, node("label", { class: "np-label", for: inputId }, label), select);
+      let options = new Map();
+
+      async function loadTermName(termId) {
+        try {
+          const response = await view.fetch(`/api/v1/terms/${encodeURIComponent(taxonomy.name)}/${encodeURIComponent(termId)}`, {
+            mode: "same-origin", signal: termRequests.signal,
+          });
+          if (!response.ok) return;
+          const term = await response.json();
+          if (termRequests.signal.aborted || String(term.id) !== termId || typeof term.name !== "string" || !term.name) return;
+          names.set(termId, term.name);
+          const option = options.get(termId);
+          if (option) {
+            updateText(option, term.name);
+            schedule();
+          }
+        } catch {
+          // Keep the ID label when the term name cannot be loaded.
+        }
+      }
+
+      select.addEventListener("change", () => {
+        const assigned = ctx.get().terms?.[taxonomy.name] ?? [];
+        if (assigned.length > 1 && (!select.value || assigned.some((termId) => String(termId) === select.value))) {
+          ctx.setField(field, select.value);
+        }
+        schedule();
+      });
+      fieldUpdates.push(({ fields, terms }) => {
+        const assigned = new Set((terms?.[taxonomy.name] ?? []).map(String));
+        control.hidden = assigned.size < 2;
+        if (control.hidden) assigned.clear();
+        if (assigned.size !== options.size || [...assigned].some((termId) => !options.has(termId))) {
+          options = new Map([...assigned].map((termId) => {
+            if (!names.has(termId)) {
+              names.set(termId, null);
+              void loadTermName(termId);
+            }
+            return [termId, node("option", { value: termId }, names.get(termId) ?? sprintf(t("Term #{0}"), termId))];
+          }));
+          select.replaceChildren(empty, ...options.values());
+        }
+        const value = String(fields[field] ?? "");
+        select.value = options.has(value) ? value : "";
+      });
+      controls.push(control);
+    }
+    return controls;
+  }
+
   function toggle(label, onChange) {
     const input = node("input", { type: "checkbox" });
     input.addEventListener("change", () => { onChange(input.checked); schedule(); });
@@ -117,7 +184,7 @@ export default function mount(el, ctx) {
     };
     field.input.addEventListener("blur", remember);
     const picker = node("select", { class: "np-select np-select--sm npseo-variables", "aria-label": t("Insert a template variable") },
-      node("option", { value: "" }, t("Insert variable")), ...variables.map((token) => node("option", { value: token }, token)));
+      node("option", { value: "" }, t("Insert variable")), ...templateVariables.map((token) => node("option", { value: token }, token)));
     picker.addEventListener("change", () => {
       if (picker.value && field.input.value.length - (end - start) + picker.value.length <= field.input.maxLength) {
         field.input.setRangeText(picker.value, start, end, "end");
@@ -336,7 +403,10 @@ export default function mount(el, ctx) {
       return plainText.value.replace(/\s+/gu, " ").trim();
     };
     const separator = data.separator ?? "-";
-    const parts = { title: state.title, page: "", sep: separator, sitename: siteName, sitedesc: data.siteDescription, excerpt: state.excerpt, excerpt_only: state.excerpt };
+    const categoryId = String(state.fields[data.primaryFields?.category] ?? "");
+    const primaryCategory = state.terms?.category?.some((termId) => String(termId) === categoryId) ? categoryNames?.get(categoryId) : "";
+    const parts = { title: state.title, page: "", sep: separator, sitename: siteName, sitedesc: data.siteDescription,
+      excerpt: state.excerpt, excerpt_only: state.excerpt, primary_category: primaryCategory };
     const expand = (pattern) => {
       if (!pattern) return "";
       let output = plain(pattern.replace(/%%([a-z_][a-z0-9_]*)%%/giu, (_, key) => parts[key.toLowerCase()] ?? ""));
@@ -380,6 +450,7 @@ export default function mount(el, ctx) {
   if (features.inclusiveLanguage === true) root.append(analysisPanel(t("Inclusive language"), ({ body, title }) =>
     inclusiveChecks(`${title ?? ""} ${body.text}`, ctx.locale, t), t("Add text to see inclusive language suggestions.")));
   root.append(node("div", { class: "npseo-panel-action" }, search.open), search.dialog);
+  root.append(...primaryTermFields());
 
   if (features.openGraph !== false || features.twitter !== false) {
     const groups = node("div", { class: "npseo-stack" });
@@ -408,6 +479,32 @@ export default function mount(el, ctx) {
   const readingEaseValue = node("dd");
   const readingEaseRow = node("div", { hidden: "" }, node("dt", {}, t("Flesch reading ease (estimate)")), readingEaseValue);
   stats.append(readingEaseRow);
+  if (features.textLinkCounter === true) {
+    const rows = [["outgoing", t("Outgoing internal links")], ["incoming", t("Incoming internal links")]];
+    const counts = new Map(rows.map(([key, label]) => {
+      const value = node("dd", {}, "—");
+      stats.append(node("div", {}, node("dt", {}, label), value));
+      return [key, value];
+    }));
+    let requested;
+    fieldUpdates.push(({ id: contentId, version }) => {
+      const signature = `${contentId}:${version}`;
+      if (signature === requested) return;
+      requested = signature;
+      linkRequest?.abort();
+      if (!contentId) return;
+      const request = linkRequest = new AbortController();
+      void view.fetch(`/api/netpress.seo-tools/v1/links/${encodeURIComponent(contentId)}`, {
+        headers: { Accept: "application/json" }, cache: "no-store", signal: request.signal,
+      }).then(response => response.ok ? response.json() : null).catch(() => null).then(result => {
+        if (request.signal.aborted) return;
+        for (const [key, value] of counts) {
+          const count = result?.[key];
+          updateText(value, typeof count === "number" ? formatNumber.format(count) : "—");
+        }
+      });
+    });
+  }
   let previousCopy = null;
   updates.push(({ body }) => {
     const copy = body.parts.join("\n");
@@ -456,6 +553,8 @@ export default function mount(el, ctx) {
   update();
   return () => {
     unsubscribe();
+    termRequests.abort();
+    linkRequest?.abort();
     assessment?.stop();
     if (renderFrame !== null) view.cancelAnimationFrame(renderFrame);
     if (search.dialog.open) search.dialog.close();

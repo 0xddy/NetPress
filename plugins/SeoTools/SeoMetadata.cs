@@ -19,7 +19,7 @@ namespace NetPress.Plugins.SeoTools;
 /// <summary>为主题与公开 API 生成同一份元数据。</summary>
 internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions options, IPermalinkRouter router,
     IContentStore contents, IMediaLibrary media, IUserDirectory users, SeoBreadcrumbs breadcrumbs, IHttpContextAccessor http,
-    IContentTypeRegistry types, SeoAccounts accounts)
+    IContentTypeRegistry types, SeoAccounts accounts, ITermStore terms)
 {
     private readonly Dictionary<long, SeoAuthorFacts?> _authors = [];
 
@@ -52,7 +52,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             return null;
 
         var rule = Rule(page, settings);
-        var presentation = Describe(page, settings, site, rule);
+        var presentation = Describe(page, settings, site, rule, primaryCategory: await PrimaryCategoryAsync(content, cancellationToken));
         var image = await ImageAsync(page, settings, cancellationToken);
         return await BuildGraphAsync(page, settings, site, rule, presentation, image, cancellationToken);
     }
@@ -99,7 +99,8 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var fields = page.Content?.Fields ?? page.Term?.Fields;
         var authorProfile = page.Author is { } author
             ? (await accounts.ReadAsync(author.Id, cancellationToken)).Author : null;
-        var presentation = Describe(page, settings, site, rule, authorProfile);
+        var primaryCategory = await PrimaryCategoryAsync(page.Content, cancellationToken);
+        var presentation = Describe(page, settings, site, rule, authorProfile, primaryCategory);
         var (title, description, url, siteName, excerpt, expand) = presentation;
         var index = visible && !page.NotFound && !page.Search && (!settings.NoIndexPaged || page.Route.Page <= 1)
             && (page.Route.Kind != RouteKind.AuthorArchive || page.ArchiveHasContent || settings.IndexEmptyAuthorArchive)
@@ -122,6 +123,9 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var ogDescription = expand(fields?.GetText(SeoFields.OpenGraphDescription)) ?? expand(rule.SocialDescription) ?? description ?? excerpt ?? SeoText.Plain(site.Description);
         var ogImage = SeoText.Url(site, fields?.GetText(SeoFields.OpenGraphImage)) ?? SeoText.Url(site, rule.SocialImage) ?? image;
         var ogType = page is { Content.Type: "post", Route.PostsPage: false, Home: false } ? "article" : page.Author is not null ? "profile" : "website";
+        var articleAuthor = ogType == "article" && (settings.Features.OpenGraph || settings.Features.Twitter)
+            && page.Content?.AuthorId is { } byline
+            ? await AuthorFactsAsync(byline, null, null, site, settings, cancellationToken) : null;
         if (settings.Features.OpenGraph)
         {
             Meta(html, "property", "og:locale", site.Locale.Replace('-', '_'));
@@ -133,6 +137,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             Meta(html, "property", "og:image", ogImage);
             if (ogType == "article" && page.Content is { } article)
             {
+                Meta(html, "property", "article:author", articleAuthor?.Facebook);
                 Meta(html, "property", "article:published_time", Iso(article.PublishedAt));
                 Meta(html, "property", "article:modified_time", Iso(article.UpdatedAt));
             }
@@ -140,8 +145,12 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         if (settings.Features.Twitter)
         {
+            var representative = await RepresentativeAsync(settings, site, cancellationToken);
+            var account = representative?.XHandle ?? settings.TwitterSite;
             Meta(html, "name", "twitter:card", "summary_large_image");
-            Meta(html, "name", "twitter:site", settings.TwitterSite);
+            Meta(html, "name", "twitter:site", account);
+            if (ogType == "article")
+                Meta(html, "name", "twitter:creator", articleAuthor?.XHandle ?? account);
             Twitter(html, "title", expand(fields?.GetText(SeoFields.TwitterTitle)), settings.Features.OpenGraph ? ogTitle : title, settings.Features.OpenGraph);
             Twitter(html, "description", expand(fields?.GetText(SeoFields.TwitterDescription)), settings.Features.OpenGraph ? ogDescription : description ?? excerpt, settings.Features.OpenGraph);
             Twitter(html, "image", SeoText.Url(site, fields?.GetText(SeoFields.TwitterImage)), settings.Features.OpenGraph ? ogImage : image, settings.Features.OpenGraph);
@@ -166,7 +175,14 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         return (presentation.Title, presentation.Description, SeoText.Url(site, path, canonical: true));
     }
 
-    private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule, SeoAuthorProfile? author = null)
+    private async Task<string?> PrimaryCategoryAsync(Content? content, CancellationToken cancellationToken)
+    {
+        var id = content is null ? 0 : SeoPrimaryTerms.Choose(content, "category", 0);
+        return id > 0 ? (await terms.GetAsync(id, cancellationToken))?.Name : null;
+    }
+
+    private SeoPresentation Describe(SeoPage page, SeoSettings settings, SiteInfo site, SeoRule rule,
+        SeoAuthorProfile? author = null, string? primaryCategory = null)
     {
         var fields = page.Content?.Fields ?? page.Term?.Fields;
         var siteName = SeoText.Plain(settings.SiteName) ?? site.Name;
@@ -183,6 +199,7 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
             ["excerpt_only"] = excerpt,
             ["term_title"] = page.Term?.Name,
             ["term_description"] = page.Term?.Description,
+            ["primary_category"] = primaryCategory,
             ["name"] = page.Author?.DisplayName,
             ["searchphrase"] = page.Route.Search,
             ["date"] = page.Content?.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ArchiveDate(page.Route),
@@ -202,13 +219,19 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
         var authorId = page.Content?.AuthorId ?? page.Author?.Id;
         var author = authorId is { } id && (page.Author is not null || (!page.Route.PostsPage && SeoGraph.ArticleType(page, rule) != "None"))
             ? await AuthorFactsAsync(id, page.Author, authorProfile, site, settings, cancellationToken) : null;
+        var representative = await RepresentativeAsync(settings, site, cancellationToken);
         var trail = await breadcrumbs.ForAsync(page, settings, cancellationToken);
-        var logo = SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
+        var portrait = settings.Representation == "person" ? SeoText.Url(site, settings.RepresentativeImage) ?? representative?.Image : null;
+        var logo = portrait ?? SeoText.Url(site, settings.Logo) ?? (site.LogoId is { } logoId ? await ImageAsync(logoId, cancellationToken) : null);
         var publisher = SeoText.Plain(settings.DisplayName) ?? presentation.SiteName;
         var facts = new SeoGraphFacts(presentation.Url, presentation.Title, presentation.Description, presentation.SiteName,
-            publisher, logo, image, author, trail);
+            publisher, logo, image, author, representative, trail);
         return SeoGraph.Build(site, settings, page, rule, facts);
     }
+
+    private Task<SeoAuthorFacts?> RepresentativeAsync(SeoSettings settings, SiteInfo site, CancellationToken cancellationToken) =>
+        settings is { Representation: "person", RepresentativeUserId: { } id }
+            ? AuthorFactsAsync(id, null, null, site, settings, cancellationToken) : Task.FromResult<SeoAuthorFacts?>(null);
 
     private async Task<SeoAuthorFacts?> AuthorFactsAsync(long id, User? author, SeoAuthorProfile? profile, SiteInfo site,
         SeoSettings settings, CancellationToken cancellationToken)
@@ -222,11 +245,15 @@ internal sealed class SeoMetadata(SeoStore store, ISiteInfo sites, ISiteOptions 
 
         profile ??= (await accounts.ReadAsync(id, cancellationToken)).Author;
         var archive = settings.AuthorArchive ? SeoText.Url(site, router.AuthorArchiveFor(author.Slug)) : null;
-        var profiles = profile.Profiles.Prepend(author.Website).Select(value => SeoText.Url(site, value))
+        var x = SeoSocial.XHandle(profile.Social?.GetValueOrDefault("x"));
+        var platformUrls = profile.Social?.Where(static item => item.Key != "x").Select(static item => item.Value) ?? [];
+        var profiles = profile.Profiles.Concat(platformUrls).Prepend(author.Website)
+            .Append(x is null ? null : "https://x.com/" + x[1..]).Select(value => SeoText.Url(site, value))
             .OfType<string>().Where(value => value != archive).Distinct(StringComparer.Ordinal).ToArray();
         var image = author.AvatarMediaId is { } mediaId ? await ImageAsync(mediaId, cancellationToken) : null;
         return _authors[id] = new SeoAuthorFacts(site.Absolute("/") + "#author-" + id.ToString(CultureInfo.InvariantCulture),
-            SeoText.Plain(author.DisplayName) ?? "", archive, SeoText.Plain(author.Bio), SeoText.Plain(profile.Pronouns), image, profiles);
+            SeoText.Plain(author.DisplayName) ?? "", archive, SeoText.Plain(author.Bio), SeoText.Plain(profile.Pronouns), image, profiles,
+            SeoText.Url(site, profile.Social?.GetValueOrDefault("facebook")), x);
     }
 
     private sealed record SeoPresentation(string Title, string? Description, string Url, string SiteName, string? Excerpt, Func<string?, string?> Expand);

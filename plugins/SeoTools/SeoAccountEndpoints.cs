@@ -15,6 +15,10 @@ internal static class SeoAccountEndpoints
     {
         api.MapGet("/preferences", ReadPreferencesAsync);
         api.MapPut("/preferences", SavePreferencesAsync);
+        api.MapGet("/author-social", ReadSocialAsync);
+        api.MapPut("/author-social", SaveSocialAsync);
+        api.MapGet("/representatives", SearchAuthorsAsync).RequireCapability(SeoToolsPlugin.Manage);
+        api.MapGet("/representatives/{id:long}", ReadRepresentativeAsync).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/authors", SearchAuthorsAsync).RequireCapability(Capabilities.UsersEdit);
         api.MapGet("/authors/{id:long}", ReadAuthorAsync).RequireCapability(Capabilities.UsersEdit);
         api.MapPut("/authors/{id:long}", SaveAuthorAsync).RequireCapability(Capabilities.UsersEdit);
@@ -57,10 +61,35 @@ internal static class SeoAccountEndpoints
         }, cancellationToken);
         return Results.Json(new SeoAuthorDirectory
         {
-            Items = [.. result.Items.Select(static user => new SeoAuthorChoice { Id = user.Id, Name = user.DisplayName, Slug = user.Slug })],
+            Items = [.. result.Items.Select(Choice)],
             Page = result.Page,
             TotalPages = Math.Max(1, (int)Math.Ceiling((double)result.Total / result.PageSize)),
         }, SeoJson.Default.SeoAuthorDirectory);
+    }
+
+    private static async Task<IResult> ReadRepresentativeAsync(long id, IUserDirectory users, CancellationToken cancellationToken) =>
+        await users.GetAsync(id, cancellationToken) is { } user
+            ? Results.Json(Choice(user), SeoJson.Default.SeoAuthorChoice) : Results.NotFound();
+
+    private static SeoAuthorChoice Choice(User user) => new() { Id = user.Id, Name = user.DisplayName, Slug = user.Slug };
+
+    private static async Task<IResult> ReadSocialAsync(ICurrentUser current, SeoAccounts accounts, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id || await current.GetUserAsync(cancellationToken) is null)
+            return CapabilityEndpointExtensions.Unauthenticated();
+        var profile = (await accounts.ReadAsync(id, cancellationToken)).Author;
+        return Results.Json(new SeoAuthorSocial { Version = profile.Version, Social = profile.Social ?? [] }, SeoJson.Default.SeoAuthorSocial);
+    }
+
+    private static async Task<IResult> SaveSocialAsync(HttpContext http, ICurrentUser current, SeoAccounts accounts,
+        ISiteInfo sites, CancellationToken cancellationToken)
+    {
+        if (current.Id is not { } id || await current.GetUserAsync(cancellationToken) is null)
+            return CapabilityEndpointExtensions.Unauthenticated();
+        var social = await SeoApi.ReadAsync(http, SeoJson.Default.SeoAuthorSocial, 32 * 1024);
+        social.Social = SeoSocial.Normalize(social.Social, sites.Current);
+        var saved = await accounts.SaveSocialAsync(id, social, cancellationToken);
+        return saved is null ? Conflict(http) : Results.Json(saved, SeoJson.Default.SeoAuthorSocial);
     }
 
     private static async Task<IResult> ReadAuthorAsync(long id, IUserDirectory users, SeoAccounts accounts, SeoStore store,
@@ -103,6 +132,8 @@ internal static class SeoAccountEndpoints
         profile.Description = profile.Description.Trim();
         profile.Pronouns = SeoText.Plain(profile.Pronouns) ?? "";
         profile.Profiles = [.. urls.Distinct(StringComparer.Ordinal)];
+        if (profile.Social is not null)
+            profile.Social = SeoSocial.Normalize(profile.Social, sites.Current);
         var saved = await accounts.SaveAuthorAsync(id, profile, cancellationToken);
         return saved is null ? Conflict(http) : Results.Json(saved, SeoJson.Default.SeoAuthorProfile);
     }

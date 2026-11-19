@@ -1,6 +1,6 @@
 import { __, type BlockTree } from "@netpress/editor-sdk";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { DocumentPanelInfo } from "../data";
+import type { DocumentPanelInfo, TaxonomyInfo } from "../data";
 import type { PostRecord } from "../post";
 import { useApp } from "../services";
 import { PanelBody } from "../components/PanelBody";
@@ -8,7 +8,7 @@ import { cleanForSlug, decodeSlug, permalinkPreview } from "./post/format";
 
 type FieldValue = string | boolean | readonly string[];
 type FieldControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "template" | "version" | "fields"> & {
+type PanelState = Pick<PostRecord, "id" | "type" | "title" | "slug" | "excerpt" | "url" | "body" | "featuredMediaId" | "template" | "version" | "fields" | "terms"> & {
   readonly protected: boolean;
   readonly featuredMediaUrl: string | null;
   readonly mediaRevision: number;
@@ -20,6 +20,7 @@ type PanelContext = {
   readonly site: { readonly name: string; readonly url: string };
   readonly data: unknown;
   readonly session: object;
+  readonly taxonomies: readonly TaxonomyInfo[];
   get(): PanelState;
   subscribe(listener: () => void): () => void;
   setField(name: string, value: FieldValue): boolean;
@@ -63,8 +64,8 @@ function isFlag(checkboxes: readonly HTMLInputElement[]): boolean {
   return checkboxes.length === 1 && input?.value === "true" && !input.closest(".np-choice-list");
 }
 
-function isText(input: FieldControl): input is HTMLInputElement | HTMLTextAreaElement {
-  return input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement && ["text", "url", "email", "color", "search", "tel"].includes(input.type);
+function isScalar(input: FieldControl): input is HTMLInputElement | HTMLTextAreaElement {
+  return input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement && ["text", "url", "email", "color", "search", "tel", "number"].includes(input.type);
 }
 
 function readField(controls: readonly FieldControl[]): FieldValue | undefined {
@@ -73,7 +74,7 @@ function readField(controls: readonly FieldControl[]): FieldValue | undefined {
   if (controls.every(isCheckbox)) return isFlag(controls) && isCheckbox(first) ? first.checked : controls.filter(input => input.checked).map(input => input.value);
   if (controls.length !== 1) return undefined;
   if (first instanceof HTMLSelectElement) return first.multiple ? Array.from(first.selectedOptions, option => option.value) : first.value || undefined;
-  return isText(first) ? first.value : undefined;
+  return isScalar(first) ? first.value : undefined;
 }
 
 function markEmptyChoice(form: HTMLFormElement, name: string, empty: boolean): void {
@@ -116,8 +117,9 @@ function writeField(form: HTMLFormElement, name: string, value: FieldValue, mark
       first.value = value;
     }
   } else {
-    if (controls.length !== 1 || !isText(first) || first.readOnly || typeof value !== "string") return false;
+    if (controls.length !== 1 || !isScalar(first) || first.readOnly || typeof value !== "string") return false;
     if (first.maxLength >= 0 && value.length > first.maxLength) return false;
+    if (first instanceof HTMLInputElement && first.type === "number" && value !== "" && !Number.isFinite(Number(value))) return false;
     first.value = value;
   }
   first.dispatchEvent(new Event("input", { bubbles: true }));
@@ -270,8 +272,9 @@ function DocumentPanel({ panel, prePublish = false }: {
       site: { name: app.data.site.name, url: app.data.site.url },
       data: panel.data,
       session: session.key,
+      taxonomies: app.data.taxonomies,
       get() {
-        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, template, version, password, fields: savedFields } = app.post.current();
+        const { id, type, title, slug: currentSlug, excerpt, url, featuredMediaId, template, version, password, fields: savedFields, terms } = app.post.current();
         const { record, bodyDirty } = app.post.get();
         const savedSlug = record.slug;
         const effectiveSlug = currentSlug || savedSlug;
@@ -284,7 +287,7 @@ function DocumentPanel({ panel, prePublish = false }: {
           return [name, controls.length ? readField(controls) : savedFields[name]];
         }));
         return {
-          id, type, title, slug, excerpt, url: address, body, fields: visibleFields,
+          id, type, title, slug, excerpt, url: address, body, fields: visibleFields, terms,
           featuredMediaId, featuredMediaUrl: mediaUrl, template, version, mediaRevision: session.mediaRevision, protected: password !== null,
           persistedBody: id !== null && !bodyDirty ? record.body : null,
         };

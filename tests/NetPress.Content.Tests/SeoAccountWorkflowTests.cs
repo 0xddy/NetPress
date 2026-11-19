@@ -139,6 +139,40 @@ public sealed class SeoAccountWorkflowTests
         Assert.Contains(updated.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture), map, StringComparison.Ordinal);
         using var restored = await parser.ParseDocumentAsync((await site.SendAsync(archivePath, Ct)).Body, Ct);
         Assert.Equal($"{author.GetProperty("name").GetString()} - SEO Workshop", restored.Title);
+
+        const string socialApi = Api + "/author-social";
+        Assert.Equal(StatusCodes.Status401Unauthorized, (await ApiClient.GetAsync(site, socialApi, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await ApiClient.GetAsync(site, Api + "/representatives", users.Author, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(authorId, Assert.Single(ApiClient.Json(await ApiClient.GetAsync(site, Api + "/representatives?search=author",
+            users.Admin, cancellationToken: Ct)).GetProperty("items").EnumerateArray()).GetProperty("id").GetInt64());
+        var social = new { Version = 2, Social = new { X = "https://twitter.com/field_guide", Facebook = "https://www.facebook.com/field-guide" } };
+        var wrongSite = new { Version = 2, Social = new { Facebook = "https://example.test/field-guide" } };
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", socialApi, wrongSite, users.Author, cancellationToken: Ct)).StatusCode);
+        var socialResult = await ApiClient.SendAsync(site, "PUT", socialApi, social, users.Author, cancellationToken: Ct);
+        Assert.Equal(StatusCodes.Status200OK, socialResult.StatusCode);
+        Assert.Equal("@field_guide", ApiClient.Json(socialResult).GetProperty("social").GetProperty("x").GetString());
+        Assert.Equal(StatusCodes.Status409Conflict, (await ApiClient.SendAsync(site, "PUT", authorApi, reset, users.Admin, cancellationToken: Ct)).StatusCode);
+        Assert.Equal(3, ApiClient.Json(await ApiClient.GetAsync(site, authorApi, users.Admin, cancellationToken: Ct))
+            .GetProperty("settings").GetProperty("version").GetInt32());
+
+        var settings = JsonNode.Parse((await ApiClient.GetAsync(site, Api + "/settings", users.Admin, cancellationToken: Ct)).Body)!;
+        settings["representation"] = "person";
+        settings["representativeUserId"] = long.MaxValue;
+        Assert.Equal(StatusCodes.Status400BadRequest, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", settings, users.Admin, cancellationToken: Ct)).StatusCode);
+        settings["representativeUserId"] = authorId;
+        settings["representativeImage"] = "/portrait.png";
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(site, "PUT", Api + "/settings", settings, users.Admin, cancellationToken: Ct)).StatusCode);
+        using var linked = await parser.ParseDocumentAsync((await site.SendAsync("/field-guide", Ct)).Body, Ct);
+        var linkedGraph = Graph(linked);
+        var linkedPerson = Node(linkedGraph, "Person");
+        Assert.Equal(personId, linkedPerson["@id"]!.GetValue<string>());
+        Assert.Equal(personId, Node(linkedGraph, "Article")["publisher"]!["@id"]!.GetValue<string>());
+        Assert.Equal(personId, Node(linkedGraph, "WebSite")["publisher"]!["@id"]!.GetValue<string>());
+        Assert.Contains(linkedPerson["sameAs"]!.AsArray(), node => node!.GetValue<string>() == "https://x.com/field_guide");
+        Assert.Equal(SiteUrl + "/portrait.png", linkedPerson["image"]!["url"]!.GetValue<string>());
+        Assert.Equal(social.Social.Facebook, linked.QuerySelector("meta[property='article:author']")?.GetAttribute("content"));
+        Assert.Equal("@field_guide", linked.QuerySelector("meta[name='twitter:creator']")?.GetAttribute("content"));
+        Assert.Equal("@field_guide", linked.QuerySelector("meta[name='twitter:site']")?.GetAttribute("content"));
     }
 
     private static JsonNode Panel(IHtmlDocument page) =>

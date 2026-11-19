@@ -2432,3 +2432,123 @@ msgstr "Author SEO"
 #: plugins/SeoTools/wwwroot/admin/account.js:52
 msgid "All analysis is disabled for this site."
 msgstr "All analysis is disabled for this site."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:89
+msgid "An author is linked."
+msgstr "An author is linked."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:147
+msgid "Choose {0}"
+msgstr "Choose {0}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Count links between published content and show the counts in the content list and editor."
+msgstr "Count links between published content and show the counts in the content list and editor."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:28
+msgid "Edit author SEO"
+msgstr "Edit author SEO"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:27
+msgid "Enable the text link counter in Site features to rebuild link counts."
+msgstr "Enable the text link counter in Site features to rebuild link counts."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:14
+msgid "Enter an X username such as @netpress or an X profile URL."
+msgstr "Enter an X username such as @netpress or an X profile URL."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:17
+msgid "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+msgstr "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:79
+msgid "Link an author to use their display name and public profile in the site’s structured data."
+msgstr "Link an author to use their display name and public profile in the site’s structured data."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:23
+msgid "Link count rebuild queued."
+msgstr "Link count rebuild queued."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:91
+msgid "No author is linked. You can enter a representative name manually."
+msgstr "No author is linked. You can enter a representative name manually."
+
+#: plugins/SeoTools/wwwroot/admin/account.js:53 plugins/SeoTools/wwwroot/admin/account.js:129
+msgid "Public social profiles"
+msgstr "Public social profiles"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:26
+msgid "Queue a rebuild of link counts for published content."
+msgstr "Queue a rebuild of link counts for published content."
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Rebuild link counts"
+msgstr "Rebuild link counts"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:46
+msgid "Representative image URL"
+msgstr "Representative image URL"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "Site structure"
+msgstr "Site structure"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60 plugins/SeoTools/wwwroot/admin/tools.js:25
+msgid "Text link counter"
+msgstr "Text link counter"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:123
+msgid "The linked author is unavailable. Unlink them or choose another author."
+msgstr "The linked author is unavailable. Unlink them or choose another author."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:33
+msgid "The linked author’s public profiles are managed in their author settings."
+msgstr "The linked author’s public profiles are managed in their author settings."
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:90
+msgid "Unlink author"
+msgstr "Unlink author"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:344 plugins/SeoTools/wwwroot/admin/account.js:26
+msgid "Your social profiles"
+msgstr "Your social profiles"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117
+msgid "Primary category"
+msgstr "Primary category"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117
+msgid "Primary term in {0}"
+msgstr "Primary term in {0}"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:115
+msgid "No primary term"
+msgstr "No primary term"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:151
+msgid "Term #{0}"
+msgstr "Term #{0}"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:72
+msgid "Primary term ID"
+msgstr "Primary term ID"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:181 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Outgoing internal links"
+msgstr "Outgoing internal links"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:182 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Incoming internal links"
+msgstr "Incoming internal links"
+
+#: plugins/SeoTools/SeoSocial.cs:24 plugins/SeoTools/SeoSocial.cs:29 plugins/SeoTools/SeoSocial.cs:41
+msgid "Enter valid author social profiles."
+msgstr "Enter valid author social profiles."
+
+#: plugins/SeoTools/SeoSocial.cs:35
+msgid "Enter a valid X username or profile URL."
+msgstr "Enter a valid X username or profile URL."
+
+#: plugins/SeoTools/SeoStore.cs:26
+msgid "Select an existing user as the site representative."
+msgstr "Select an existing user as the site representative."

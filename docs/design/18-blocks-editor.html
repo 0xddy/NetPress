@@ -209,6 +209,7 @@ public sealed class EventCardBlock(IContentStore contents) : BlockRenderer&lt;Ev
 
 <h3>JS 编辑模块</h3>
 <p><code>ContentEditorHooks.Panels</code> 给内容类型添加文档面板。可在 <code>ContentEditorPanel.PrePublishModule</code> 指定同源模块，编辑器进入发布确认时在原生折叠面板中调用 <code>mount(el, ctx)</code>。模块与侧栏可用 <code>ctx.session</code> 共享本次编辑会话的数据，用 <code>get()</code> 和 <code>subscribe()</code> 读取即时内容和已声明字段。确认页只读，<code>openDocumentPanel()</code> 关闭确认并打开对应侧栏。模块按正常面板顺序加载，折叠或退出时卸载并取消订阅。加载失败时显示宿主提示，发布与审核操作继续可用。</p>
+<p><code>ctx.taxonomies</code> 提供当前会话的分类法、已加载术语和本地化标签。<code>ctx.get().terms</code> 是按分类法分组的当前术语 ID，随原生选择更新。<code>setField()</code> 支持正常字段表单中的数字控件，值以数字字符串传入，空字符串清除选择。字段、术语和权限均由原有内容保存管线校验。</p>
 <pre data-title="插件的编辑器模块（editor/event-card.tsx）"><code class="ts">import { defineBlockEditor, InspectorPanel, ContentPicker } from "@netpress/editor-sdk";
 
 export default defineBlockEditor&lt;{ event?: { id: number }; showMap: boolean }&gt;({

@@ -15223,7 +15223,7 @@ msgstr ""
 msgid "Module.TheMountPointHasNoModuleURL"
 msgstr ""
 
-#: client/editor/src/app/sidebar/DocumentPanels.tsx:343
+#: client/editor/src/app/sidebar/DocumentPanels.tsx:346
 #: client/npui/src/behaviors/module.ts:169
 #: src/NetPress.Admin/Components/Pages/ModulePage.razor:25
 msgid "Module.ThePageScriptDidNotLoad"

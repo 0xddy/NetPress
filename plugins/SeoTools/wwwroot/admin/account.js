@@ -1,32 +1,38 @@
 import { action, base, bindForm, card, createApp, field, help, input, link, lines, node, notice, number, query,
   row, safeUrl, showError, stack, statusHost, submit, t, textarea, toggle } from "./shared.js";
+import { socialFields } from "./identity.js";
 
 const authorsPath = `${base}/authors`;
+const preferencesPath = `${base}/preferences`;
+const socialPath = `${base}/author-social`;
 
 export default function mount(el, ctx) {
   const host = node("div", { class: "seo-admin" });
   const app = createApp(host, ctx);
   const body = node("div", { class: "seo-content seo-form-width" });
   const status = statusHost();
-  const authors = app.url.pathname.replace(/\/$/, "") === authorsPath;
+  const active = app.url.pathname.replace(/\/$/, "");
+  const authors = active === authorsPath;
   const user = app.url.searchParams.get("user") ?? "";
   const author = /^[1-9]\d{0,18}$/.test(user) ? user : "";
   const search = (app.url.searchParams.get("search") ?? "").trim().slice(0, 150);
   const page = Math.min(1_000_000, Math.max(1, Number.parseInt(app.url.searchParams.get("page"), 10) || 1));
   const directoryUrl = authorsPath + query({ search, page: page > 1 ? page : null });
-  const back = authors
-    ? author ? action(t("Back to authors"), directoryUrl) : action(t("Author archives"), `${base}/settings?section=author`)
-    : action(t("Back to your profile"), "/admin/account");
-  if (!authors || author || app.can("manage")) host.append(row(back));
+  if (authors) {
+    if (author) host.append(row(action(t("Back to authors"), directoryUrl)));
+    else if (app.can("manage")) host.append(row(action(t("Author archives"), `${base}/settings?section=author`)));
+  } else {
+    host.append(row(action(t("Back to your profile"), "/admin/account"), active === socialPath
+      ? action(t("SEO analysis preferences"), preferencesPath) : action(t("Your social profiles"), socialPath)));
+  }
   host.append(status, body);
   el.append(host);
 
   async function load() {
     status.replaceChildren(notice(t("Loading…")));
     try {
-      const content = !authors ? await preferencesPage(app)
-        : author ? await authorPage(app, author)
-          : await directoryPage(app, search, page);
+      const content = authors ? await (author ? authorPage(app, author) : directoryPage(app, search, page))
+        : await (active === socialPath ? selfSocialPage(app) : preferencesPage(app));
       if (app.disposed) return;
       body.replaceChildren(content);
       status.replaceChildren();
@@ -37,6 +43,14 @@ export default function mount(el, ctx) {
 
   void load();
   return () => app.dispose();
+}
+
+async function selfSocialPage(app) {
+  const path = "/author-social";
+  const initial = await app.request(path);
+  const social = socialFields(initial.social);
+  return saveForm(app, path, initial, () => ({ social: social.read() }), (saved) => social.update(saved.social),
+    card(t("Public social profiles"), social.root));
 }
 
 async function preferencesPage(app) {
@@ -90,9 +104,10 @@ async function authorPage(app, author) {
   const index = toggle("noIndex", t("Exclude this author archive from search results"), settings.noIndex);
   const pronouns = input("pronouns", settings.pronouns, { maxLength: 100 });
   const profiles = textarea("profiles", settings.profiles.join("\n"), { rows: 5 });
+  const social = socialFields(settings.social);
   const read = (data) => ({
     title: data.get("title"), description: data.get("description"), noIndex: data.has("noIndex"),
-    pronouns: data.get("pronouns"), profiles: lines(data.get("profiles")),
+    pronouns: data.get("pronouns"), profiles: lines(data.get("profiles")), social: social.read(),
   });
   return stack(card(t("Selected author"), stack(
     node("div", {}, node("strong", {}, name), help(slug)),
@@ -103,6 +118,7 @@ async function authorPage(app, author) {
     index.querySelector("input").checked = saved.noIndex;
     pronouns.value = saved.pronouns;
     profiles.value = saved.profiles.join("\n");
+    social.update(saved.social);
   }, card(t("Search appearance"), stack(
     help(t("Leave the title and description blank to use the site’s author archive defaults.")),
     field(t("SEO title"), title), field(t("Meta description"), description), index,
@@ -110,7 +126,7 @@ async function authorPage(app, author) {
     help(t("These details can appear in structured data for the author archive and public articles.")),
     field(t("Pronouns"), pronouns),
     field(t("Public profile URLs"), profiles, t("Enter up to 10 absolute HTTP or HTTPS URLs, one per line.")),
-  ))));
+  )), card(t("Public social profiles"), social.root)));
 }
 
 function saveForm(app, path, initial, read, update, ...sections) {

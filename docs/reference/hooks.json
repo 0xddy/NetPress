@@ -594,6 +594,19 @@
       ]
     },
     {
+      "name": "permalink.primary-term",
+      "kind": "filter",
+      "keyed": true,
+      "value": "long",
+      "args": "Content",
+      "owner": "PermalinkHooks",
+      "namespace": "NetPress.Routing",
+      "field": "PrimaryTerm",
+      "assembly": "NetPress.Sdk",
+      "summary": "选择固定链接中分类法段使用的已关联术语 ID，以分类法名为键。 无效选择回退到宿主默认术语。处理器同步执行，仅读取传入的内容快照。",
+      "wordPress": []
+    },
+    {
       "name": "query.building",
       "kind": "filter",
       "keyed": false,

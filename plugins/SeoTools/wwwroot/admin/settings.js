@@ -1,5 +1,6 @@
 import { action, base, bindForm, button, card, field, heading, help, imageUrlField, input, link, lines, node, notice, number, query, row,
   select, showError, stack, statusHost, submit, t, textarea, toggle } from "./shared.js";
+import { representationFields } from "./identity.js";
 
 const settingsPath = `${base}/settings`;
 const sectionUrl = (section, field) => settingsPath + query({ section, field });
@@ -38,6 +39,7 @@ function fields(target) {
 }
 
 function siteFeatures(settings) {
+  settings.features.textLinkCounter ??= true;
   const features = fields(settings.features);
   const groups = [
     [t("Writing"), [
@@ -53,6 +55,9 @@ function siteFeatures(settings) {
       ["sitemap", t("XML sitemaps"), t("Publish a sitemap for content that search engines may index.")],
       ["metadataApi", t("Metadata API"), t("Expose resolved SEO metadata through the public API.")],
       ["breadcrumbs", t("Breadcrumbs"), t("Show breadcrumb trails in supported themes and blocks. The Structured data setting controls breadcrumb JSON-LD separately.")],
+    ]],
+    [t("Site structure"), [
+      ["textLinkCounter", t("Text link counter"), t("Count links between published content and show the counts in the content list and editor.")],
     ]],
   ];
   const hasSchemaMap = settings.features.schema && settings.features.schemaAggregation;
@@ -72,16 +77,12 @@ function identity(app, settings) {
     f.image("defaultImage", t("Default social image URL"), t("Used when the page has no other eligible sharing image.")));
 }
 
-function representation(app, settings) {
+function representation(app, settings, signal) {
   const f = fields(settings);
   const profiles = textarea("profiles", (settings.profiles ?? []).join("\n"), { rows: 5 });
   profiles.addEventListener("input", () => { settings.profiles = lines(profiles.value); });
   return [
-    card(t("Site representation"),
-      f.select("representation", t("This website represents"), [["organization", t("Organization")], ["person", t("Person")]],
-        t("Choose the entity shown in the site’s structured data.")),
-      f.text("displayName", t("Representative name"), t("Leave empty to use the website name."), 150, { placeholder: settings.siteName || app.data.site.name }),
-      f.image("logo", t("Logo or portrait URL"), t("Enter an absolute HTTP(S) URL or a site-relative path starting with /."))),
+    card(t("Site representation"), representationFields(app, settings, signal)),
     card(t("Social profiles"),
       field(t("Social profile URLs"), profiles, t("Enter one public profile URL per line.")),
       f.text("twitterSite", t("X account"), t("Enter the account handle, for example @netpress."), 50)),
@@ -283,7 +284,7 @@ function sectionGroups(app, settings) {
     [t("General"), [
       ["features", t("Site features"), () => siteFeatures(settings)],
       ["site", t("Site basics"), () => identity(app, settings)],
-      ["representation", t("Site representation"), () => representation(app, settings)],
+      ["representation", t("Site representation"), (signal) => representation(app, settings, signal)],
       ["verification", t("Site verification"), () => verification(settings)],
     ]],
     [t("Content types"), [

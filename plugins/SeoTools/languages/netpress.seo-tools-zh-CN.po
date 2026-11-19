@@ -2432,3 +2432,123 @@ msgstr "作者 SEO"
 #: plugins/SeoTools/wwwroot/admin/account.js:52
 msgid "All analysis is disabled for this site."
 msgstr "本站已关闭所有分析。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:89
+msgid "An author is linked."
+msgstr "已绑定一位作者。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:147
+msgid "Choose {0}"
+msgstr "选择 {0}"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60
+msgid "Count links between published content and show the counts in the content list and editor."
+msgstr "统计已发布内容正文内的站内链接，在内容列表和编辑器中显示。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:28
+msgid "Edit author SEO"
+msgstr "编辑作者 SEO"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:27
+msgid "Enable the text link counter in Site features to rebuild link counts."
+msgstr "请先在站点功能中启用正文链接计数。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:14
+msgid "Enter an X username such as @netpress or an X profile URL."
+msgstr "请输入 X 用户名（例如 @netpress）或 X 资料网址。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:17
+msgid "Enter public profile URLs for the corresponding platforms. Clear a field to remove its link."
+msgstr "填写相应平台的公开资料网址。清空字段可移除该链接。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:79
+msgid "Link an author to use their display name and public profile in the site’s structured data."
+msgstr "绑定作者后，站点结构化数据会使用该作者的显示名称和公开资料。"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:23
+msgid "Link count rebuild queued."
+msgstr "链接计数重建已加入队列。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:91
+msgid "No author is linked. You can enter a representative name manually."
+msgstr "尚未绑定作者。也可以手动填写代表姓名。"
+
+#: plugins/SeoTools/wwwroot/admin/account.js:53 plugins/SeoTools/wwwroot/admin/account.js:129
+msgid "Public social profiles"
+msgstr "公开社交资料"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:26
+msgid "Queue a rebuild of link counts for published content."
+msgstr "将已发布内容的链接计数更新加入后台队列。"
+
+#: plugins/SeoTools/wwwroot/admin/tools.js:19
+msgid "Rebuild link counts"
+msgstr "重建链接计数"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:46
+msgid "Representative image URL"
+msgstr "代表人物图片网址"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:59
+msgid "Site structure"
+msgstr "站点结构"
+
+#: plugins/SeoTools/wwwroot/admin/settings.js:60 plugins/SeoTools/wwwroot/admin/tools.js:25
+msgid "Text link counter"
+msgstr "正文链接计数"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:123
+msgid "The linked author is unavailable. Unlink them or choose another author."
+msgstr "已绑定的作者不可用。可解除绑定或选择其他作者。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:33
+msgid "The linked author’s public profiles are managed in their author settings."
+msgstr "已绑定作者的公开资料在作者设置中管理。"
+
+#: plugins/SeoTools/wwwroot/admin/identity.js:90
+msgid "Unlink author"
+msgstr "解除作者绑定"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:344 plugins/SeoTools/wwwroot/admin/account.js:26
+msgid "Your social profiles"
+msgstr "我的社交资料"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117
+msgid "Primary category"
+msgstr "主分类"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:117
+msgid "Primary term in {0}"
+msgstr "{0}的主术语"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:115
+msgid "No primary term"
+msgstr "自动使用默认术语"
+
+#: plugins/SeoTools/wwwroot/editor/seo.js:151
+msgid "Term #{0}"
+msgstr "术语 #{0}"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:72
+msgid "Primary term ID"
+msgstr "主术语 ID"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:181 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Outgoing internal links"
+msgstr "出站内链"
+
+#: plugins/SeoTools/SeoToolsPlugin.cs:182 plugins/SeoTools/wwwroot/editor/seo.js:474
+msgid "Incoming internal links"
+msgstr "入站内链"
+
+#: plugins/SeoTools/SeoSocial.cs:24 plugins/SeoTools/SeoSocial.cs:29 plugins/SeoTools/SeoSocial.cs:41
+msgid "Enter valid author social profiles."
+msgstr "请输入相应平台的有效公开资料网址。"
+
+#: plugins/SeoTools/SeoSocial.cs:35
+msgid "Enter a valid X username or profile URL."
+msgstr "请输入有效的 X 用户名或资料网址。"
+
+#: plugins/SeoTools/SeoStore.cs:26
+msgid "Select an existing user as the site representative."
+msgstr "请选择本站已有的用户作为站点代表。"

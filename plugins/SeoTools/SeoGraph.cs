@@ -6,10 +6,10 @@ using NetPress.Sites;
 namespace NetPress.Plugins.SeoTools;
 
 internal sealed record SeoGraphFacts(string Url, string Title, string? Description, string SiteName, string Publisher,
-    string? Logo, string? Image, SeoAuthorFacts? Author, IReadOnlyList<SeoCrumb> Trail);
+    string? Logo, string? Image, SeoAuthorFacts? Author, SeoAuthorFacts? Representative, IReadOnlyList<SeoCrumb> Trail);
 
 internal sealed record SeoAuthorFacts(string Id, string Name, string? Url, string? Bio, string? Pronouns,
-    string? Image, IReadOnlyList<string> Profiles);
+    string? Image, IReadOnlyList<string> Profiles, string? Facebook, string? XHandle);
 
 /// <summary>把站点、页面及其从属节点连接成一份 Schema.org 图。</summary>
 internal static class SeoGraph
@@ -20,16 +20,13 @@ internal static class SeoGraph
     {
         var root = site.Absolute("/");
         var siteId = root + "#website";
-        var publisherId = root + "#publisher";
+        var publisherId = facts.Representative?.Id ?? root + "#publisher";
         var pageId = facts.Url + "#webpage";
-        var publisher = Node(settings.Representation == "person" ? "Person" : "Organization", publisherId);
-        publisher["name"] = facts.Publisher;
-        publisher["url"] = root;
+        var publisher = facts.Representative is { } representative
+            ? Person(representative) : SitePublisher(site, settings, facts.Publisher, publisherId);
+        publisher["url"] ??= root;
         if (facts.Logo is { } logo)
             publisher[settings.Representation == "person" ? "image" : "logo"] = new JsonObject { ["@type"] = "ImageObject", ["url"] = logo };
-        var profiles = settings.Profiles.Select(profile => SeoText.Url(site, profile)).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
-        if (profiles.Length > 0)
-            publisher["sameAs"] = new JsonArray([.. profiles.Select(static profile => (JsonNode?)JsonValue.Create(profile))]);
 
         var website = Node("WebSite", siteId);
         website["url"] = root;
@@ -56,7 +53,8 @@ internal static class SeoGraph
 
         if (facts.Author is { } author)
         {
-            graph.Add(Person(author));
+            if (author.Id != publisherId)
+                graph.Add(Person(author));
             if (page.Author is not null)
                 webPage["mainEntity"] = Reference(author.Id);
         }
@@ -65,6 +63,16 @@ internal static class SeoGraph
             AddArticle(graph, webPage, article, articleType, facts, publisherId);
 
         return graph;
+    }
+
+    private static JsonObject SitePublisher(SiteInfo site, SeoSettings settings, string name, string id)
+    {
+        var publisher = Node(settings.Representation == "person" ? "Person" : "Organization", id);
+        publisher["name"] = name;
+        var profiles = settings.Profiles.Select(profile => SeoText.Url(site, profile)).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        if (profiles.Length > 0)
+            publisher["sameAs"] = new JsonArray([.. profiles.Select(static profile => (JsonNode?)JsonValue.Create(profile))]);
+        return publisher;
     }
 
     internal static string ArticleType(SeoPage page, SeoRule rule)

@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text.Json;
 using NetPress.Settings;
 using NetPress.Sites;
+using NetPress.Users;
 
 namespace NetPress.Plugins.SeoTools;
 
 /// <summary>按站点保存 SEO 配置，并对并发覆盖使用同一把跨实例锁。</summary>
-internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributedLock locks)
+internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributedLock locks, IUserDirectory users)
 {
     private Task<SeoSettings>? _read;
 
@@ -19,6 +20,11 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
         var current = await ReadAsync(cancellationToken);
         if (current.Version != settings.Version)
             return null;
+        if (settings.RepresentativeUserId is { } id && id != current.RepresentativeUserId
+            && await users.GetAsync(id, cancellationToken) is null)
+        {
+            throw new InvalidDataException("Select an existing user as the site representative.");
+        }
 
         settings.Version = checked(current.Version + 1);
         var value = JsonSerializer.SerializeToElement(settings, SeoJson.Default.SeoSettings);
@@ -57,7 +63,7 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
 
         if (settings.Representation is not ("organization" or "person") || settings.LlmsMode is not ("off" or "auto" or "manual")
             || settings.ContentTypes.Count > 100 || settings.Taxonomies.Count > 100 || settings.Profiles.Length > 20 || settings.LlmsPages.Length > 100
-            || settings.LlmsPages.Any(static id => id <= 0))
+            || settings.RepresentativeUserId is <= 0 || settings.LlmsPages.Any(static id => id <= 0))
         {
             throw new InvalidDataException("One or more SEO settings are invalid.");
         }
@@ -89,6 +95,7 @@ internal sealed class SeoStore(ISettingStore store, ISiteInfo site, IDistributed
         Text(settings.RssBefore, 4000);
         Text(settings.RssAfter, 4000);
         Link(settings.Logo);
+        Link(settings.RepresentativeImage);
         Link(settings.DefaultImage);
         foreach (var profile in settings.Profiles)
             Link(profile);

@@ -36,6 +36,12 @@ internal static class SeoApi
         api.MapGet("/dashboard", static async (string? type, string? taxonomy, long? term, SeoContentAdmin admin, CancellationToken cancellationToken) =>
             Results.Json(await admin.DashboardAsync(type, taxonomy, term, cancellationToken))).RequireCapability(SeoToolsPlugin.Manage);
         api.MapGet("/assessment/{id:long}", ReadAssessmentAsync);
+        api.MapGet("/links/{id:long}", ReadLinksAsync);
+        api.MapPost("/links/rebuild", static async (HttpContext http) =>
+        {
+            _ = await SeoLinkBackfill.QueueAsync(http.RequestServices, http.RequestAborted);
+            return Results.NoContent();
+        }).RequireCapability(SeoToolsPlugin.Manage);
         api.MapPost("/assessment", PreviewAssessmentAsync);
         api.MapPost("/terms/{taxonomy}/{id:long}/assessment", SeoTermAdmin.PreviewAsync);
         api.MapGet("/bulk", static async (string? type, string? search, string? status, string? quality, string? readability, string? image, string? taxonomy, long? term,
@@ -65,6 +71,21 @@ internal static class SeoApi
         if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
             return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, ContentOperation.Edit, content.Type, content));
         return Results.Json(await assessments.GetAsync(content, cancellationToken), SeoJson.Default.SeoAssessment);
+    }
+
+    private static async Task<IResult> ReadLinksAsync(long id, HttpContext http, IContentStore contents, IContentTypeRegistry types,
+        IContentAuthorizer authorizer, SeoLinkGraph links, CancellationToken cancellationToken)
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+            return CapabilityEndpointExtensions.Unauthenticated();
+        if (await contents.GetAsync(id, cancellationToken) is not { } content
+            || types.Find(content.Type) is not { } type || !SeoToolsPlugin.IsManagedType(type))
+        {
+            return Results.NotFound();
+        }
+        if (!await authorizer.CanAsync(http.User, ContentOperation.Edit, content, cancellationToken))
+            return CapabilityEndpointExtensions.Forbidden(authorizer.RequiredCapabilities(http.User, ContentOperation.Edit, content.Type, content));
+        return Results.Json(await links.ReadAsync(content, cancellationToken), SeoJson.Default.SeoLinkCounts);
     }
 
     private static async Task<IResult> PreviewAssessmentAsync(HttpContext http, IContentStore contents, IContentTypeRegistry types,

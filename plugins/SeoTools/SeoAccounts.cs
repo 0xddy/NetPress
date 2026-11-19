@@ -36,9 +36,24 @@ internal sealed class SeoAccounts(IDocumentStore<SeoAccountDocument> documents, 
             return null;
         profile.Version = checked(current.Author.Version + 1);
         profile.UpdatedAt = clock.GetUtcNow();
+        profile.Social ??= current.Author.Social;
         current.Author = profile;
         await documents.SaveAsync(Collection, Key(id), current, cancellationToken);
         return profile;
+    }
+
+    public async Task<SeoAuthorSocial?> SaveSocialAsync(long id, SeoAuthorSocial social, CancellationToken cancellationToken)
+    {
+        await using var lease = await locks.AcquireAsync(Lock(id), cancellationToken);
+        var current = await ReadAsync(id, cancellationToken);
+        if (current.Author.Version != social.Version || await users.GetAsync(id, cancellationToken) is null)
+            return null;
+        social.Version = checked(current.Author.Version + 1);
+        current.Author.Version = social.Version;
+        current.Author.Social = social.Social;
+        current.Author.UpdatedAt = clock.GetUtcNow();
+        await documents.SaveAsync(Collection, Key(id), current, cancellationToken);
+        return social;
     }
 
     public async ValueTask DeleteAsync(long id, CancellationToken cancellationToken)
@@ -82,6 +97,13 @@ internal sealed class SeoAuthorProfile
     public bool NoIndex { get; set; }
     public string Pronouns { get; set; } = "";
     public string[] Profiles { get; set; } = [];
+    public Dictionary<string, string>? Social { get; set; }
+}
+
+internal sealed class SeoAuthorSocial
+{
+    public int Version { get; set; }
+    public Dictionary<string, string> Social { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal sealed class SeoAuthorEntry
