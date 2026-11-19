@@ -42,7 +42,7 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
 
     public ValueTask DisposeAsync() => cleanup is null ? ValueTask.CompletedTask : cleanup();
 
-    public static async Task<ContentQueryDatabase> CreateExternalPostgreSqlAsync(CancellationToken cancellationToken)
+    public static async Task<ContentQueryDatabase> CreateExternalPostgreSqlAsync(CancellationToken cancellationToken, IInterceptor? capture = null)
     {
         var external = Environment.GetEnvironmentVariable("NETPRESS_TEST_POSTGRES");
         Assert.SkipUnless(!string.IsNullOrWhiteSpace(external), "设 NETPRESS_TEST_POSTGRES 才运行 PostgreSQL 内容查询场景");
@@ -53,7 +53,8 @@ internal sealed class ContentQueryDatabase(IDatabaseProvider provider, string? c
         settings.Database = $"np_content_{Guid.NewGuid():N}";
         var name = settings.Database;
         await ExecuteAsync($"CREATE DATABASE \"{name}\"", cancellationToken);
-        return new ContentQueryDatabase(new PostgreSqlDatabaseProvider(), settings.ConnectionString,
+        var provider = new PostgreSqlDatabaseProvider();
+        return new ContentQueryDatabase(capture is null ? provider : new CaptureProvider<PostgreSqlDatabaseProvider>(provider, capture), settings.ConnectionString,
             () => ExecuteAsync($"DROP DATABASE IF EXISTS \"{name}\"", CancellationToken.None));
 
         async ValueTask ExecuteAsync(string sql, CancellationToken cancellation)

@@ -34,6 +34,7 @@ public sealed class MenuStore : IMenuStore
     private readonly IContentStore _contents;
     private readonly ITermStore _terms;
     private readonly IPermalinkRouter _router;
+    private List<MenuRecord>? _renderMenus;
 
     /// <summary>创建存储。</summary>
     /// <param name="db">核心数据库上下文。</param>
@@ -107,6 +108,7 @@ public sealed class MenuStore : IMenuStore
 
         slug = await EnsureUniqueSlugAsync(slug!, draft.Id, cancellationToken);
         var locations = draft.Locations.Distinct(StringComparer.Ordinal).ToList();
+        _renderMenus = null;
         await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
 
         // 一个位置只能挂一个菜单：别的菜单占着就摘下来
@@ -215,6 +217,7 @@ public sealed class MenuStore : IMenuStore
             }
         }
 
+        _renderMenus = null;
         await using var transaction = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
         var rows = await _db.Menus.OrderBy(static m => m.Id).ToListAsync(cancellationToken);
         foreach (var menuId in assignments.Values.OfType<long>().Distinct())
@@ -277,32 +280,60 @@ public sealed class MenuStore : IMenuStore
     public async Task<Menu?> ForLocationAsync(string location, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
-        var rows = await _db.Menus.AsNoTracking().OrderBy(static m => m.Id).ToListAsync(cancellationToken);
-        var row = rows.FirstOrDefault(m => DeserializeLocations(m.Locations).Contains(location, StringComparer.Ordinal));
+        var rows = await ReadMenusByIdAsync(cancellationToken);
+        var row = FindLocation(rows, location);
         return row is null ? null : await MapAsync(row, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveAsync(string location, CancellationToken cancellationToken = default)
     {
-        return await ResolveItemsAsync(await ForLocationAsync(location, cancellationToken), cancellationToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(location);
+        var rows = await ReadRenderMenusAsync(cancellationToken);
+        return await ResolveItemsAsync(FindLocation(rows, location), cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ResolvedMenuItem>> ResolveFallbackAsync(CancellationToken cancellationToken = default)
     {
-        var rows = await _db.Menus.AsNoTracking().OrderByDescending(static row => row.Id).ToListAsync(cancellationToken);
-        var selected = rows.Find(static row => DeserializeLocations(row.Locations).Contains("primary", StringComparer.Ordinal))
-            ?? rows.Find(static row => row.Slug == "primary") ?? rows.FirstOrDefault();
-        return selected is null ? [] : await ResolveItemsAsync(await MapAsync(selected, cancellationToken), cancellationToken);
+        var rows = await ReadRenderMenusAsync(cancellationToken);
+        var selected = rows.FindLast(static row => DeserializeLocations(row.Locations).Contains("primary", StringComparer.Ordinal))
+            ?? rows.FindLast(static row => row.Slug == "primary") ?? rows.LastOrDefault();
+        return await ResolveItemsAsync(selected, cancellationToken);
     }
 
-    private Task<IReadOnlyList<ResolvedMenuItem>> ResolveItemsAsync(Menu? menu, CancellationToken cancellationToken) =>
-        menu is null ? Task.FromResult<IReadOnlyList<ResolvedMenuItem>>([]) : menu.ResolveItemsAsync(_contents, _terms, _router, cancellationToken);
+    private static MenuRecord? FindLocation(List<MenuRecord> rows, string location) =>
+        rows.Find(row => DeserializeLocations(row.Locations).Contains(location, StringComparer.Ordinal));
+
+    private Task<List<MenuRecord>> ReadMenusByIdAsync(CancellationToken cancellationToken) =>
+        _db.Menus.AsNoTracking().OrderBy(static row => row.Id).ToListAsync(cancellationToken);
+
+    // 同一渲染作用域的各位置和空导航回退共用菜单位置快照。事务内始终从数据库读取。
+    private async Task<List<MenuRecord>> ReadRenderMenusAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_db.Database.CurrentTransaction is not null || System.Transactions.Transaction.Current is not null)
+        {
+            _renderMenus = null;
+            return await ReadMenusByIdAsync(cancellationToken);
+        }
+
+        return _renderMenus ??= await ReadMenusByIdAsync(cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<ResolvedMenuItem>> ResolveItemsAsync(MenuRecord? row, CancellationToken cancellationToken)
+    {
+        if (row is null)
+            return [];
+
+        var menu = await MapAsync(row, cancellationToken);
+        return await menu.ResolveItemsAsync(_contents, _terms, _router, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
+        _renderMenus = null;
         var row = await _db.Menus.SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
         if (row is null)
         {
