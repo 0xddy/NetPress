@@ -9,7 +9,24 @@ using NetPress.Kernel.Shells;
 
 namespace NetPress.Caching;
 
-internal sealed record SharedObjectCache(IDistributedCache? Storage, string? Provider, string Prefix, SiteSnapshotProvider Site);
+internal sealed record SharedObjectCache(IDistributedCache? Storage, string? Provider, string Prefix, SiteSnapshotProvider Site) : ISharedObjectCacheControl
+{
+    public string? SitePrefix
+    {
+        get
+        {
+            var site = Storage is null ? Guid.Empty : Site.Current.Uid;
+            return site == Guid.Empty ? null : $"{Prefix}:{site:N}";
+        }
+    }
+
+    public async ValueTask InvalidateAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (SitePrefix is { } prefix)
+            await Storage!.SetAsync(prefix, Guid.NewGuid().ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
+    }
+}
 
 internal static class ObjectCacheRegistration
 {
@@ -37,6 +54,7 @@ internal static class ObjectCacheRegistration
             var prefix = $"netpress:objects:v1:{GroupedObjectCache.Hash(instance)}:{GroupedObjectCache.Hash(provider ?? "")}";
             return new SharedObjectCache(storage, provider, prefix, sp.GetRequiredService<SiteSnapshotProvider>());
         });
+        shell.AddSingleton<ISharedObjectCacheControl>(static sp => sp.GetRequiredService<SharedObjectCache>());
         shell.AddHybridCache();
         shell.AddOptions<HybridCacheOptions>()
             .Configure<SharedObjectCache>(static (options, shared) =>

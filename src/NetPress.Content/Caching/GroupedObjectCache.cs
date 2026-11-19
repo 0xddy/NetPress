@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace NetPress.Caching;
 
 internal sealed partial class GroupedObjectCache(IServiceProvider services, IServiceScopeFactory scopes, HybridCache cache,
-    SharedObjectCache shared, ILogger<GroupedObjectCache> logger) : IGroupedObjectCache
+    SharedObjectCache shared, IEnumerable<ISharedObjectCachePolicy> policies, ILogger<GroupedObjectCache> logger) : IGroupedObjectCache
 {
     private static readonly HybridCacheEntryOptions ReadOnly = new()
     {
@@ -25,12 +25,11 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         Flags = HybridCacheEntryFlags.DisableLocalCache | HybridCacheEntryFlags.DisableDistributedCache,
     };
 
-    public bool SharedEnabled => shared.Storage is not null && shared.Site.Current.Uid != Guid.Empty;
+    public bool SharedEnabled => shared.SitePrefix is not null;
 
     public async ValueTask<CacheLookup<T>> TryGetAsync<T>(ObjectCacheGroup<T> group, string key, CancellationToken cancellationToken = default)
     {
-        var local = Local(group);
-        var physical = await KeyAsync(group, key, local, create: false, bestEffort: true, sourceVersion: null, cancellationToken);
+        var (physical, local, _) = await EntryAsync(group, key, null, create: false, bestEffort: true, sourceVersion: null, cancellationToken);
         if (physical is null)
             return default;
         if (local is not null)
@@ -42,15 +41,14 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
 
     public async ValueTask<T> GetOrCreateAsync<T>(ObjectCacheGroup<T> group, string key, CancellationToken cancellationToken = default)
     {
-        var local = Local(group);
-        var physical = await KeyAsync(group, key, local, create: true, bestEffort: true, sourceVersion: null, cancellationToken);
+        var (physical, local, lifetime) = await EntryAsync(group, key, null, create: true, bestEffort: true, sourceVersion: null, cancellationToken);
         if (physical is null)
             return (await LoadAsync<T>(scopes, group.Id, key, cancellationToken)).Value!;
         if (local is not null)
         {
             if (local.Get<T>(physical) is { Found: true } hit)
                 return hit.Value!;
-            var result = await cache.GetOrCreateAsync(physical, (scopes, group.Id, key, local, physical, group.DefaultTtl),
+            var result = await cache.GetOrCreateAsync(physical, (scopes, group.Id, key, local, physical, lifetime),
                 static async (state, token) =>
                 {
                     var value = state.local.Get<T>(state.physical);
@@ -58,7 +56,7 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
                     {
                         value = await LoadAsync<T>(state.scopes, state.Id, state.key, token);
                         token.ThrowIfCancellationRequested();
-                        state.local.Set(state.physical, value, state.DefaultTtl);
+                        state.local.Set(state.physical, value, state.lifetime);
                     }
                     return new LocalFill<T>(value);
                 }, MergeOnly, cancellationToken: cancellationToken);
@@ -67,23 +65,25 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
 
         var sharedValue = await cache.GetOrCreateAsync(physical, (scopes, group.Id, key),
             static (state, token) => LoadAsync<T>(state.scopes, state.Id, state.key, token),
-            SharedOptions(group.DefaultTtl), cancellationToken: cancellationToken);
+            SharedOptions(lifetime), cancellationToken: cancellationToken);
         return sharedValue.Value!;
     }
 
     public async ValueTask SetAsync<T>(ObjectCacheGroup<T> group, string key, T value, TimeSpan? ttl = null, string? sourceVersion = null,
         CancellationToken cancellationToken = default)
     {
-        var local = Local(group);
-        var lifetime = ttl ?? group.DefaultTtl;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lifetime, TimeSpan.Zero, nameof(ttl));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(lifetime, group.MaximumTtl, nameof(ttl));
+        ArgumentNullException.ThrowIfNull(group);
+        if (ttl is { } requested)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(requested, TimeSpan.Zero, nameof(ttl));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(requested, group.MaximumTtl, nameof(ttl));
+        }
         if (group.ReadVersion is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sourceVersion);
         }
 
-        var physical = await KeyAsync(group, key, local, create: true, bestEffort: true, sourceVersion, cancellationToken);
+        var (physical, local, lifetime) = await EntryAsync(group, key, ttl, create: true, bestEffort: true, sourceVersion, cancellationToken);
         if (physical is null)
             return;
         var entry = new CacheLookup<T>(true, value);
@@ -99,8 +99,7 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
 
     public async ValueTask RemoveAsync<T>(ObjectCacheGroup<T> group, string key, CancellationToken cancellationToken = default)
     {
-        var local = Local(group);
-        var physical = await KeyAsync(group, key, local, create: false, bestEffort: false, sourceVersion: null, cancellationToken);
+        var (physical, local, _) = await EntryAsync(group, key, null, create: false, bestEffort: false, sourceVersion: null, cancellationToken);
         if (physical is null)
             return;
         if (local is not null)
@@ -117,8 +116,9 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
     {
         cancellationToken.ThrowIfCancellationRequested();
         var local = Local(group);
-        if (Prefix(group, local) is not { } prefix)
+        if ((local?.Id ?? shared.SitePrefix) is not { } scope)
             return;
+        var prefix = Prefix(group, scope);
 
         if (local is not null)
         {
@@ -126,6 +126,11 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         }
         else
         {
+            if (policies.Any())
+            {
+                var request = services.GetRequiredKeyedService<LocalObjectCache>(ObjectCacheScope.Request);
+                request.Invalidate(Prefix(group, request.Id));
+            }
             await shared.Storage!.SetAsync(prefix, Guid.NewGuid().ToByteArray(), new DistributedCacheEntryOptions(), cancellationToken);
         }
     }
@@ -138,30 +143,58 @@ internal sealed partial class GroupedObjectCache(IServiceProvider services, ISer
         return group.Scope == ObjectCacheScope.SiteShared ? null : services.GetRequiredKeyedService<LocalObjectCache>(group.Scope);
     }
 
-    private string? Prefix<T>(ObjectCacheGroup<T> group, LocalObjectCache? local)
-    {
-        var key = FormattableString.Invariant($"{Hash(group.Id)}:{group.ContractVersion}");
-        if (local is not null)
-            return $"{local.Id}:{key}";
-        var site = shared.Storage is null ? Guid.Empty : shared.Site.Current.Uid;
-        return site == Guid.Empty ? null : FormattableString.Invariant($"{shared.Prefix}:{site:N}:{key}");
-    }
+    private static string Prefix<T>(ObjectCacheGroup<T> group, string scope) =>
+        FormattableString.Invariant($"{scope}:{Hash(group.Id)}:{group.ContractVersion}");
 
-    private async ValueTask<string?> KeyAsync<T>(ObjectCacheGroup<T> group, string key, LocalObjectCache? local,
+    private async ValueTask<(string? Key, LocalObjectCache? Local, TimeSpan Lifetime)> EntryAsync<T>(ObjectCacheGroup<T> group, string key, TimeSpan? ttl,
         bool create, bool bestEffort, string? sourceVersion, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         cancellationToken.ThrowIfCancellationRequested();
-        if (Prefix(group, local) is not { } prefix)
-            return null;
+        var local = Local(group);
+        var lifetime = ttl ?? group.DefaultTtl;
+        if ((local?.Id ?? shared.SitePrefix) is not { } scope)
+            return (null, local, lifetime);
 
+        List<string>? partitions = null;
+        if (local is null)
+        {
+            foreach (var policy in policies)
+            {
+                if (await policy.EvaluateAsync(group.Id, cancellationToken) is not { } rule)
+                    continue;
+                if (rule.MaximumLifetime <= TimeSpan.Zero)
+                {
+                    local = services.GetRequiredKeyedService<LocalObjectCache>(ObjectCacheScope.Request);
+                }
+                else if (rule.MaximumLifetime < lifetime)
+                {
+                    lifetime = rule.MaximumLifetime;
+                }
+                if (rule.Partition.Length > 0)
+                    (partitions ??= []).Add(Uri.EscapeDataString(rule.Partition));
+            }
+        }
+
+        // 站点和组各使用一个稳定的版本键。清理只切换其值，逐条缓存仍由 TTL 回收。
+        Guid? siteGeneration = null;
+        if (local is null)
+        {
+            siteGeneration = await SharedGenerationAsync(scope, create, bestEffort, cancellationToken);
+            if (siteGeneration is null)
+                return (null, local, lifetime);
+        }
+        var prefix = Prefix(group, local?.Id ?? scope);
         var generation = local is not null ? local.Generation(prefix)
             : await SharedGenerationAsync(prefix, create, bestEffort, cancellationToken);
         if (generation is null)
-            return null;
+            return (null, local, lifetime);
 
         var version = group.ReadVersion is { } read ? sourceVersion ?? await read(services, cancellationToken) : "";
-        return version is null ? null : FormattableString.Invariant($"{prefix}:{generation:N}:{Hash(version)}:{Hash(key)}");
+        var partition = partitions is null ? "" : ":" + Hash(string.Join(',', partitions));
+        var siteVersion = siteGeneration is { } current ? $":{current:N}" : "";
+        var physical = version is null ? null : FormattableString.Invariant($"{prefix}{siteVersion}:{generation:N}:{Hash(version)}{partition}:{Hash(key)}");
+        return (physical, local, lifetime);
     }
 
     private async ValueTask<Guid?> SharedGenerationAsync(string prefix, bool create, bool bestEffort, CancellationToken cancellationToken)

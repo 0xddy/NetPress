@@ -21,9 +21,41 @@ public enum ObjectCacheScope
 /// <param name="Value">命中的值。</param>
 public readonly record struct CacheLookup<T>(bool Found, T? Value);
 
+/// <summary>通过依赖注入枚举已登记的缓存组，可按范围管理不同值类型的组。</summary>
+public interface IObjectCacheGroup
+{
+    /// <summary>包含所有者和名称的稳定服务键。</summary>
+    string Id { get; }
+
+    /// <summary>登记时选择的可见范围。</summary>
+    ObjectCacheScope Scope { get; }
+}
+
+/// <summary>管理本站在已选共享后端中的对象缓存。</summary>
+public interface ISharedObjectCacheControl
+{
+    /// <summary>当前 Shell 选定的具名后端，未配置时为空。</summary>
+    string? Provider { get; }
+
+    /// <summary>切换本站全部共享组的版本，包括其它节点登记的组。后端失败时向调用方报告。</summary>
+    ValueTask InvalidateAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>站点共享组的最长存活时间与分区。非正期限将组限制在当前请求或任务的服务作用域。</summary>
+/// <param name="MaximumLifetime">允许共享的最长时间。</param>
+/// <param name="Partition">用于隔离不同设置或数据视图的稳定标识。</param>
+public sealed record SharedObjectCacheRule(TimeSpan MaximumLifetime, string Partition = "");
+
+/// <summary>为已登记的站点共享组限制持久化。宿主组合有效分区并取最短期限。</summary>
+public interface ISharedObjectCachePolicy
+{
+    /// <summary>返回适用于此组的规则。空结果表示沿用其它规则。</summary>
+    ValueTask<SharedObjectCacheRule?> EvaluateAsync(string groupId, CancellationToken cancellationToken = default);
+}
+
 /// <summary>绑定插件、名称、类型和过期规则的组句柄。</summary>
 /// <typeparam name="T">组内的值类型。</typeparam>
-public sealed class ObjectCacheGroup<T>
+public sealed class ObjectCacheGroup<T> : IObjectCacheGroup
 {
     /// <summary>建立一个可以向 Shell 登记的缓存组。</summary>
     /// <param name="owner">所属插件的稳定 ID。</param>
@@ -157,6 +189,7 @@ public static class ObjectCacheServiceExtensions
             throw new InvalidOperationException($"Object cache group '{group.Id}' is already registered.");
         }
 
+        services.AddSingleton<IObjectCacheGroup>(group);
         services.AddKeyedSingleton(group.Id, group);
         services.AddKeyedScoped<IObjectCacheLoader<T>, TLoader>(group.Id);
         return services;
