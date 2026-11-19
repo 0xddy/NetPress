@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.Playwright;
 
@@ -257,7 +258,10 @@ public sealed class MediaFlowTests(HostFixture host) : E2EFlow(host)
             var rejected = await visitor.APIRequest.GetAsync(Host.Url($"/media/{relative}/{file}"));
             Assert.Equal(415, rejected.Status);
             Assert.Equal("no-store", rejected.Headers["cache-control"]);
-            Assert.Empty(await rejected.BodyAsync());
+            Assert.StartsWith("application/problem+json", rejected.Headers["content-type"], StringComparison.Ordinal);
+            using var problem = JsonDocument.Parse(await rejected.BodyAsync());
+            Assert.Equal(415, problem.RootElement.GetProperty("status").GetInt32());
+            Assert.Equal("Errors.UnsupportedMediaType", problem.RootElement.GetProperty("code").GetString());
         }
 
         var browser = await visitor.NewPageAsync();

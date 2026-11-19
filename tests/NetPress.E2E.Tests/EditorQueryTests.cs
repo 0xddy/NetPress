@@ -7,8 +7,8 @@ namespace NetPress.E2E.Tests;
 /// <summary>真实插入器建立循环查询，经设置、切换预览、撤销、发布与重开验证同一份文章模板。</summary>
 public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
 {
-    /// <summary>使用已登录页面的 cookie 与防伪令牌创建查询数据。</summary>
-    private const string CreateScript = """
+    /// <summary>使用已登录页面的 cookie 与防伪令牌准备和还原查询数据。</summary>
+    private const string WriteFixtureScript = """
         async (payload) => {
           const script = document.querySelector('script[data-np-ctx]');
           const ctx = script ? JSON.parse(script.textContent) : null;
@@ -17,14 +17,15 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
           const header = ctx?.csrf?.header ?? meta?.dataset.header ?? 'X-CSRF-Token';
           const token = ctx?.csrf?.token ?? meta?.content ?? '';
           if (!token) throw new Error('缺少 CSRF 令牌');
+          const method = payload.method ?? 'POST';
           const response = await fetch(apiBase + payload.path, {
-            method: 'POST',
+            method,
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', [header]: token },
             body: JSON.stringify(payload.body),
           });
           const text = await response.text();
-          if (!response.ok) throw new Error('POST ' + payload.path + ' ' + response.status + ' ' + text.slice(0, 400));
+          if (!response.ok) throw new Error(method + ' ' + payload.path + ' ' + response.status + ' ' + text.slice(0, 400));
           return JSON.parse(text);
         }
         """;
@@ -40,11 +41,35 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         page.PageError += static (_, error) => Console.WriteLine("[query 页面错误] " + error);
 
         var prefix = "E2EQuery" + Guid.NewGuid().ToString("N");
+        var stickyIds = new List<long>();
+        try
+        {
+            var terms = await SeedAsync(page, prefix, stickyIds);
+            await RunScenarioAsync(page, prefix, terms);
+        }
+        finally
+        {
+            // 只还原本场景的置顶记录，避免它们进入同站点其他场景的首页或文章页。
+            foreach (var id in stickyIds)
+            {
+                var restored = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new
+                {
+                    path = FormattableString.Invariant($"/content/post/{id}"),
+                    method = "PUT",
+                    body = new { sticky = false },
+                });
+                Assert.False(restored.GetProperty("sticky").GetBoolean());
+            }
+        }
+    }
+
+    /// <summary>在已准备文章和分类的站点中验证查询编辑与访客输出。</summary>
+    private async Task RunScenarioAsync(IPage page, string prefix, QueryTerms terms)
+    {
         var alpha = prefix + " Alpha";
         var beta = prefix + " Beta";
         var gamma = prefix + " Gamma";
         var draft = prefix + " Draft";
-        var terms = await SeedAsync(page, prefix);
 
         await OpenBlockEditorAsync(page);
         var title = "循环查询验收文章 " + Guid.NewGuid().ToString("N")[..8];
@@ -56,13 +81,15 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await starter.GetByRole(AriaRole.Button, new() { Name = "选择", Exact = true }).ClickAsync();
         var picker = page.GetByRole(AriaRole.Dialog, new() { Name = "选择一个样板", Exact = true });
         await ExpectVisibleAsync(picker);
-        await picker.GetByRole(AriaRole.Searchbox, new() { Name = "搜索", Exact = true }).FillAsync("特色图");
-        var pattern = picker.GetByRole(AriaRole.Option, new() { Name = "文章列表：特色图与标题", Exact = true });
+        await picker.GetByRole(AriaRole.Searchbox, new() { Name = "搜索", Exact = true }).FillAsync("网格");
+        var pattern = picker.GetByRole(AriaRole.Option, new() { Name = "网格", Exact = true });
         await ExpectVisibleAsync(pattern);
         await Assertions.Expect(picker.GetByRole(AriaRole.Option)).ToHaveCountAsync(1);
         await pattern.ClickAsync();
         await Assertions.Expect(picker).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator(".npe-query-template__list.is-grid")).ToHaveCountAsync(1);
+        await Assertions.Expect(page.Locator(".npe-query-template__list")).ToHaveCSSAsync("display", "grid");
+        // 已插入的样板先显示内容概览，编辑样板后才开放查询设置。
+        await page.Locator(".npe-block-tab").GetByRole(AriaRole.Button, new() { Name = "编辑样板", Exact = true }).ClickAsync();
         await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true })).ToHaveValueAsync("6");
         await page.Locator(".npe-app__header").GetByRole(AriaRole.Button, new() { Name = "撤销", Exact = true }).ClickAsync();
         await ExpectVisibleAsync(starter);
@@ -90,7 +117,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(list.Locator("li .np-post-date time").Nth(2))
             .ToHaveAttributeAsync("datetime", "2025-02-01T08:00:00+08:00");
 
-        var sort = panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true });
+        var sort = panel.GetByRole(AriaRole.Combobox, new() { Name = "排序依据", Exact = true });
         var sticky = panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true });
         await sort.SelectOptionAsync("title/desc");
         await sticky.SelectOptionAsync("ignore");
@@ -179,7 +206,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         panel = await SelectQueryAsync(page);
         await Assertions.Expect(panel.GetByRole(AriaRole.Radio, new() { Name = "自定义", Exact = true })).ToBeCheckedAsync();
         await Assertions.Expect(panel.GetByRole(AriaRole.Textbox, new() { Name = "关键字", Exact = true })).ToHaveValueAsync(prefix);
-        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "排序", Exact = true })).ToHaveValueAsync("title/desc");
+        await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "排序依据", Exact = true })).ToHaveValueAsync("title/desc");
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox, new() { Name = "置顶文章", Exact = true })).ToHaveValueAsync("");
         await Assertions.Expect(panel.GetByRole(AriaRole.Spinbutton, new() { Name = "每页项目", Exact = true })).ToHaveValueAsync("2");
         await ExpectVisibleAsync(panel.GetByText(terms.CategoryName, new() { Exact = true }));
@@ -195,10 +222,15 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         var paginationPanel = await SelectBlockAsync(page, "分页");
         await paginationPanel.GetByRole(AriaRole.Radio, new() { Name = "箭", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToContainTextAsync("→");
-        await paginationPanel.GetByRole(AriaRole.Checkbox, new() { Name = "显示标签文本", Exact = true }).UncheckAsync();
+        var showLabel = paginationPanel.GetByRole(AriaRole.Switch, new() { Name = "显示标签文本", Exact = true });
+        await showLabel.UncheckAsync();
         await Assertions.Expect(page.Locator(".npe-doc .np-query-pagination")).ToContainTextAsync("←");
-        await paginationPanel.GetByRole(AriaRole.Checkbox, new() { Name = "显示标签文本", Exact = true }).CheckAsync();
-        await page.Locator(".npe-doc .np-query-pagination-next").GetByRole(AriaRole.Textbox, new() { Name = "下一页链接", Exact = true }).FillAsync("继续阅读");
+        await showLabel.CheckAsync();
+        var nextLabel = page.Locator(".npe-doc .np-query-pagination-next").GetByRole(AriaRole.Textbox, new() { Name = "下一页链接", Exact = true });
+        await nextLabel.ClickAsync();
+        Assert.True(await nextLabel.EvaluateAsync<bool>("element => element.contains(element.ownerDocument.getSelection()?.anchorNode)"));
+        await page.Keyboard.InsertTextAsync("继续阅读");
+        await Assertions.Expect(nextLabel).ToHaveTextAsync("继续阅读");
         var paginationFontSize = await page.EvaluateAsync<string>("""
             () => {
               const probe = document.createElement('span');
@@ -217,6 +249,14 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await ScreenshotAsync(page, "editor-query-page-numbers.png");
         Assert.DoesNotContain((await page.RunAxe()).Violations, v => v.Impact is "critical" or "serious");
         await UpdateAsync(page);
+        using (var updated = JsonDocument.Parse(await FetchBodyAsync(page, id)))
+        {
+            var pagination = updated.RootElement.GetProperty("blocks")[0].GetProperty("children").EnumerateArray()
+                .Single(block => block.GetProperty("type").GetString() == "core/query-pagination");
+            var next = pagination.GetProperty("children").EnumerateArray()
+                .Single(block => block.GetProperty("type").GetString() == "core/query-pagination-next");
+            Assert.Equal("继续阅读", next.GetProperty("attrs").GetProperty("label").GetString());
+        }
 
         var permalink = await PermalinkAsync(page, id);
         await guest.Page.GotoAsync(permalink + (permalink.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "keep=query-test");
@@ -225,7 +265,9 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(navigation);
         await Assertions.Expect(navigation.Locator(".np-query-pagination-previous")).ToHaveCountAsync(0);
         await Assertions.Expect(frontContent.Locator(".np-query-no-results")).ToHaveCountAsync(0);
-        await navigation.GetByRole(AriaRole.Link, new() { Name = "继续阅读", Exact = true }).ClickAsync();
+        var nextPage = navigation.Locator(".np-query-pagination-next");
+        await Assertions.Expect(nextPage).ToHaveAccessibleNameAsync("继续阅读");
+        await nextPage.ClickAsync();
         Assert.Contains("keep=query-test", guest.Page.Url, StringComparison.Ordinal);
         await Assertions.Expect(front.Locator(".np-post-title")).ToHaveTextAsync([gamma]);
         await Assertions.Expect(navigation.Locator("[aria-current=page]")).ToHaveTextAsync("2");
@@ -280,14 +322,14 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         var titles = new[] { prefix + " Alpha", prefix + " Beta", prefix + " Gamma" };
         foreach (var title in titles)
         {
-            await admin.Page.EvaluateAsync<JsonElement>(CreateScript, new
+            await admin.Page.EvaluateAsync<JsonElement>(WriteFixtureScript, new
             {
                 path = "/content/page",
                 body = new { title, status = "published", text = "查询分页测试数据。" },
             });
         }
 
-        var post = await admin.Page.EvaluateAsync<JsonElement>(CreateScript, new
+        var post = await admin.Page.EvaluateAsync<JsonElement>(WriteFixtureScript, new
         {
             path = "/content/post",
             body = new
@@ -435,20 +477,20 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         };
     }
 
-    /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，并核验 REST 写入结果。</summary>
-    private static async Task<QueryTerms> SeedAsync(IPage page, string prefix)
+    /// <summary>以固定发布日期建三篇公开文章与一篇置顶草稿，记录需清除置顶的文章并核验 REST 写入结果。</summary>
+    private static async Task<QueryTerms> SeedAsync(IPage page, string prefix, List<long> stickyIds)
     {
         var categoryName = "分类" + prefix[^8..];
         var childName = "子分类" + prefix[^8..];
         var tagName = "标签" + prefix[^8..];
         var excludedTagName = "排除标签" + prefix[^8..];
-        var category = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/category", body = new { name = categoryName } });
+        var category = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new { path = "/terms/category", body = new { name = categoryName } });
         var categoryId = category.GetProperty("id").GetInt64();
-        var child = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/category", body = new { name = childName, parentId = categoryId } });
+        var child = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new { path = "/terms/category", body = new { name = childName, parentId = categoryId } });
         var childId = child.GetProperty("id").GetInt64();
-        var tag = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/tag", body = new { name = tagName } });
+        var tag = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new { path = "/terms/tag", body = new { name = tagName } });
         var tagId = tag.GetProperty("id").GetInt64();
-        var excludedTag = await page.EvaluateAsync<JsonElement>(CreateScript, new { path = "/terms/tag", body = new { name = excludedTagName } });
+        var excludedTag = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new { path = "/terms/tag", body = new { name = excludedTagName } });
         var excludedTagId = excludedTag.GetProperty("id").GetInt64();
         var posts = new[]
         {
@@ -459,7 +501,7 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
         };
         foreach (var post in posts)
         {
-            var created = await page.EvaluateAsync<JsonElement>(CreateScript, new
+            var created = await page.EvaluateAsync<JsonElement>(WriteFixtureScript, new
             {
                 path = "/content/post",
                 body = new
@@ -476,7 +518,13 @@ public sealed class EditorQueryTests(HostFixture host) : E2EFlow(host)
                     },
                 },
             });
-            using var content = JsonDocument.Parse(await FetchContentAsync(page, created.GetProperty("id").GetInt64()));
+            var id = created.GetProperty("id").GetInt64();
+            if (post.Sticky)
+            {
+                stickyIds.Add(id);
+            }
+
+            using var content = JsonDocument.Parse(await FetchContentAsync(page, id));
             var stored = content.RootElement;
             Assert.Equal(prefix + " " + post.Suffix, stored.GetProperty("title").GetString());
             Assert.Equal(post.Status, stored.GetProperty("status").GetString());

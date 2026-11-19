@@ -94,7 +94,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
     {
         await OpenBlockEditorAsync(page);
         await FillTitleAsync(page, "区块排版验收 " + Guid.NewGuid().ToString("N")[..8]);
-        await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
         await page.Locator("#npe-code-editor-body").FillAsync(Fixture);
         await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > p, .npe-doc > h3, .npe-doc > ol, .npe-doc > hr")).ToHaveCountAsync(4);
@@ -113,7 +113,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await OpenPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 0);
         var panel = Typography(page);
-        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["排版", "背景", "边框", "元素"]);
+        await Assertions.Expect(page.Locator(".npe-typography > .npe-typography__heading > h2")).ToHaveTextAsync(["样式", "排版", "背景", "边框", "元素"]);
         await Assertions.Expect(page.Locator(".npe-typography details, .npe-typography summary")).ToHaveCountAsync(0);
         await Assertions.Expect(panel.GetByRole(AriaRole.Button, new() { Name = "颜色", Exact = true })).ToHaveCountAsync(1);
         await Assertions.Expect(panel.GetByRole(AriaRole.Combobox)).ToHaveCountAsync(0);
@@ -133,7 +133,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await selectedSize.ClickAsync();
         BlockAttrs(expected, 0)["fontSize"] = size.Slug;
         await SaveAndAssertAsync(page, id, expected);
-        var presetPixels = await LengthPixelsAsync(page, size.Value);
+        var presetPixels = await LengthPixelsAsync(page, size.Value, canvasViewport: true);
         await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", CssPixels(presetPixels));
         await panel.GetByRole(AriaRole.Button, new() { Name = "设置自定义尺寸", Exact = true }).ClickAsync();
         await SaveAndAssertAsync(page, id, expected);
@@ -149,7 +149,8 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         BlockAttrs(expected, 0).Remove("fontSize");
         BlockAttrs(expected, 0)["customFontSize"] = "24px";
         await SaveAndAssertAsync(page, id, expected);
-        await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", "24px");
+        var custom = await ProbeCustomTypographyAsync(Paragraph(page), "24px");
+        await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", custom[0]);
         var slider = panel.GetByRole(AriaRole.Slider, new() { Name = "字号", Exact = true });
         await slider.FocusAsync();
         await slider.PressAsync("ArrowRight");
@@ -163,7 +164,8 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(sizeInput).ToHaveValueAsync("1.6");
         BlockAttrs(expected, 0)["customFontSize"] = "1.6rem";
         await SaveAndAssertAsync(page, id, expected);
-        await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", CssPixels(await LengthPixelsAsync(page, "1.6rem")));
+        custom = await ProbeCustomTypographyAsync(Paragraph(page), "1.6rem");
+        await Assertions.Expect(Paragraph(page)).ToHaveCSSAsync("font-size", custom[0]);
         await panel.GetByRole(AriaRole.Button, new() { Name = "使用预设尺寸", Exact = true }).ClickAsync();
         await Assertions.Expect(sizes.Locator("[aria-checked=true]")).ToHaveCountAsync(0);
         await SaveAndAssertAsync(page, id, expected);
@@ -172,13 +174,11 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
 
         // 所有可选项由更多菜单展开；字体来自本站 palette，外观默认同时清除字重与字形。
         var menu = await OpenTypographyMenuAsync(page);
-        foreach (var label in new[] { "颜色", "尺寸" })
-        {
-            var fixedItem = menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = label, Exact = true });
-            await Assertions.Expect(fixedItem).ToBeDisabledAsync();
-            await Assertions.Expect(fixedItem).ToHaveAttributeAsync("aria-checked", "true");
-        }
-        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox)).ToHaveCountAsync(13);
+        var fixedColor = menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "颜色", Exact = true });
+        await Assertions.Expect(fixedColor).ToBeDisabledAsync();
+        await Assertions.Expect(fixedColor).ToHaveAttributeAsync("aria-checked", "true");
+        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitem, new() { Name = "尺寸 重置", Exact = true })).ToBeEnabledAsync();
+        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox)).ToHaveCountAsync(OptionalLabels.Length + 1);
         foreach (var label in OptionalLabels)
         {
             await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 " + label, Exact = true }))
@@ -262,7 +262,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await panel.GetByRole(AriaRole.Switch, new() { Name = "首字下沉", Exact = true }).CheckAsync();
         BlockAttrs(expected, 0)["dropCap"] = true;
         await SaveAndAssertAsync(page, id, expected);
-        await AssertTypographyCssAsync(page, Paragraph(page), family, foreground, background);
+        await AssertTypographyCssAsync(Paragraph(page), family, foreground, background);
         await AssertBackgroundPaddingAsync(Paragraph(page));
         await AssertDropCapAsync(Paragraph(page), active: true);
         await Paragraph(page).ClickAsync();
@@ -325,7 +325,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await CloseMenuAsync(page);
         await SelectTopLevelBlockAsync(page, 1);
         await TopLevelBlockRow(page, 2).Locator(".npe-lv__button").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 2 区块。");
         foreach (var target in new[] { 1, 2 })
         {
@@ -343,7 +343,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await SaveAndAssertAsync(page, id, styled);
         await SelectTopLevelBlockAsync(page, 1);
         await TopLevelBlockRow(page, 2).Locator(".npe-lv__button").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 2 区块。");
         await SaveAndAssertAsync(page, id, expected);
         foreach (var target in new[] { 1, 2 })
@@ -355,8 +355,8 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(menu.GetByRole(AriaRole.Menuitemcheckbox, new() { NameRegex = new Regex("首字下沉") })).ToHaveCountAsync(0);
             await CloseMenuAsync(page);
         }
-        await AssertTypographyCssAsync(page, page.Locator(".npe-doc > h3"), family, foreground, background);
-        await AssertTypographyCssAsync(page, page.Locator(".npe-doc > ol"), family, foreground, background);
+        await AssertTypographyCssAsync(page.Locator(".npe-doc > h3"), family, foreground, background);
+        await AssertTypographyCssAsync(page.Locator(".npe-doc > ol"), family, foreground, background);
         await SelectTopLevelBlockAsync(page, 3);
         await Assertions.Expect(Typography(page)).ToHaveCountAsync(0);
         await ScreenshotAsync(page, "06-unsupported-block");
@@ -369,7 +369,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(Typography(page).GetByRole(AriaRole.Combobox, new() { Name = "字体", Exact = true })).ToHaveTextAsync(family.Name);
         await Assertions.Expect(Typography(page).GetByRole(AriaRole.Switch, new() { Name = "首字下沉", Exact = true })).ToBeCheckedAsync();
         await SaveAndAssertAsync(page, id, expected);
-        await AssertTypographyCssAsync(page, Paragraph(page), family, foreground, background);
+        await AssertTypographyCssAsync(Paragraph(page), family, foreground, background);
         await ScreenshotAsync(page, "07-reopened");
         await ScanAccessibilityAsync(page, "07-reopened");
         await PublishAsync(page);
@@ -386,7 +386,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
             var heading = front.Locator("#typography-heading");
             var list = front.Locator("ol.typography-source");
             foreach (var block in new[] { paragraph, heading, list })
-                await AssertTypographyCssAsync(front, block, family, foreground, background);
+                await AssertTypographyCssAsync(block, family, foreground, background);
             await Assertions.Expect(paragraph).ToHaveTextAsync("Typography Alpha，保留强调正文。");
             await Assertions.Expect(paragraph.Locator("strong")).ToHaveTextAsync("强调正文");
             await Assertions.Expect(heading).ToHaveTextAsync("Heading Beta 保留标题");
@@ -676,12 +676,13 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(date).ToHaveTextAsync("2026/10/08");
         await Assertions.Expect(date.Locator("a")).ToHaveCountAsync(0);
         await Assertions.Expect(image.Locator("img")).ToHaveAttributeAsync("alt", "B5 真实特色图");
-        await SelectTopLevelBlockAsync(page, 0);
+        await SelectThemeBlockStylesAsync(page, 0);
         var border = page.GetByRole(AriaRole.Region, new() { Name = "边框", Exact = true });
+        await ExpectVisibleAsync(border);
         if (await border.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true }).CountAsync() == 0)
         {
-            await page.GetByRole(AriaRole.Button, new() { Name = "边框 选项", Exact = true }).ClickAsync();
-            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "边框", Exact = true }).ClickAsync();
+            await border.GetByRole(AriaRole.Button, new() { Name = "边框 选项", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "显示 边框", Exact = true }).ClickAsync();
             await CloseMenuAsync(page);
         }
         await border.GetByRole(AriaRole.Spinbutton, new() { Name = "边框宽度", Exact = true }).FillAsync("3");
@@ -724,7 +725,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         expected = dateStyled.DeepClone();
         await SaveAndAssertAsync(page, id, expected);
 
-        await SelectTopLevelBlockAsync(page, 1);
+        await SelectThemeBlockStylesAsync(page, 1);
         foreach (var (label, kind, value) in new[] { ("内边距", "Padding", "16"), ("外边距", "Margin", "20") })
         {
             await ShowDimensionsAsync(page, label);
@@ -752,7 +753,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await UndoEditorAsync(page);
         expected = imageStyled.DeepClone();
         await SaveAndAssertAsync(page, id, expected);
-        await SelectTopLevelBlockAsync(page, 2);
+        await SelectThemeBlockStylesAsync(page, 2);
         await ShowDimensionsAsync(page, "区块间距");
         var gapRow = page.Locator(".npe-dimensions .npe-spacing-row").Filter(new() { Has = page.GetByRole(AriaRole.Slider, new() { Name = "区块间距", Exact = true }) });
         await gapRow.GetByRole(AriaRole.Button, new() { Name = "设置自定义值", Exact = true }).ClickAsync();
@@ -807,6 +808,15 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         await front.GotoAsync(await PermalinkAsync(page, id));
         await AssertThemeBlocksCssAsync(front.Locator(".np-post-date.b5-date"), front.Locator("figure.b5-featured"), front.Locator("nav.b5-navigation"));
         await ScreenshotAsync(front, "10-theme-blocks-published");
+    }
+
+    /// <summary>选中主题区块并打开其检查器的样式标签。</summary>
+    private static async Task SelectThemeBlockStylesAsync(IPage page, int index)
+    {
+        await SelectTopLevelBlockAsync(page, index);
+        var styles = page.Locator(".npe-block-tab").GetByRole(AriaRole.Tab, new() { Name = "样式", Exact = true });
+        await styles.ClickAsync();
+        await Assertions.Expect(styles).ToHaveAttributeAsync("aria-selected", "true");
     }
 
     /// <summary>只在隐藏时展开尺寸入口，显示操作本身不写入属性。</summary>
@@ -918,7 +928,7 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
     /// <summary>等待当前保存请求结束再只读获取 REST 正文，比较整树而非只比较排版属性。</summary>
     private static async Task SaveAndAssertAsync(IPage page, long id, JsonNode expected)
     {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
+        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+KeyS"),
             response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
         Assert.True(response.Ok, await response.TextAsync());
         await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");
@@ -962,20 +972,21 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         return palette;
     }
 
-    /// <summary>用独立元素解析主题尺寸，覆盖 px、rem 与随视口变化的 clamp 预设。</summary>
-    private static async Task<double> LengthPixelsAsync(IPage page, string value)
+    /// <summary>用独立元素解析主题尺寸。画布预设以编辑器视口宽度计算流体字号。</summary>
+    private static async Task<double> LengthPixelsAsync(IPage page, string value, bool canvasViewport = false)
     {
         Assert.True(await page.EvaluateAsync<bool>("value => CSS.supports('font-size', value)", value), "主题字号应为合法 CSS 尺寸：" + value);
         return await page.EvaluateAsync<double>("""
-            value => {
+            ({value, canvasViewport}) => {
+              const root = canvasViewport ? document.querySelector('.npe-canvas') : document.body;
               const probe = document.createElement('span');
               probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
-              probe.style.fontSize = value;
-              document.body.append(probe);
+              probe.style.fontSize = canvasViewport ? value.replace(/vw\b/gi, 'cqw') : value;
+              root.append(probe);
               try { return parseFloat(getComputedStyle(probe).fontSize); }
               finally { probe.remove(); }
             }
-            """, value);
+            """, new { value, canvasViewport });
     }
 
     /// <summary>生成与浏览器 computed style 一致的像素表示。</summary>
@@ -988,16 +999,38 @@ public sealed class EditorTypographyTests(HostFixture host) : E2EFlow(host)
         return $"rgb({int.Parse(value.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)}, {int.Parse(value.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)}, {int.Parse(value.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture)})";
     }
 
-    /// <summary>核对渲染后的排版 CSS，画布与发布页使用同一断言。</summary>
-    private static async Task AssertTypographyCssAsync(IPage page, ILocator block, Preset family, Preset foreground, Preset background)
+    /// <summary>以作者字号与主题的流体规则为输入，在相同视口求取实际排版尺寸。</summary>
+    private static async Task<string[]> ProbeCustomTypographyAsync(ILocator block, string size)
     {
-        var pixels = await LengthPixelsAsync(page, "1.6rem");
-        await Assertions.Expect(block).ToHaveCSSAsync("font-size", CssPixels(pixels));
+        var declaration = await block.EvaluateAsync<string>("block => block.style.fontSize");
+        Assert.Contains(size, declaration, StringComparison.Ordinal);
+        return await block.EvaluateAsync<string[]>("""
+            (block, { size, declaration }) => {
+              const root = block.closest('.npe-canvas') ?? document.body;
+              const property = '--npe-font-size-' + size.replaceAll('.', '_');
+              const probe = document.createElement('span');
+              probe.style.cssText = 'position:absolute;visibility:hidden;font-size:' + declaration
+                + ';line-height:1.8;letter-spacing:.05em';
+              probe.style.setProperty(property, getComputedStyle(block).getPropertyValue(property));
+              root.append(probe);
+              try {
+                const style = getComputedStyle(probe);
+                return [style.fontSize, style.lineHeight, style.letterSpacing];
+              } finally { probe.remove(); }
+            }
+            """, new { size, declaration });
+    }
+
+    /// <summary>核对渲染后的排版 CSS，画布与发布页使用同一断言。</summary>
+    private static async Task AssertTypographyCssAsync(ILocator block, Preset family, Preset foreground, Preset background)
+    {
+        var metrics = await ProbeCustomTypographyAsync(block, "1.6rem");
+        await Assertions.Expect(block).ToHaveCSSAsync("font-size", metrics[0]);
         await Assertions.Expect(block).ToHaveCSSAsync("font-family", family.Value);
         await Assertions.Expect(block).ToHaveCSSAsync("font-weight", "700");
         await Assertions.Expect(block).ToHaveCSSAsync("font-style", "italic");
-        await Assertions.Expect(block).ToHaveCSSAsync("line-height", CssPixels(pixels * 1.8));
-        await Assertions.Expect(block).ToHaveCSSAsync("letter-spacing", CssPixels(pixels * 0.05));
+        await Assertions.Expect(block).ToHaveCSSAsync("line-height", metrics[1]);
+        await Assertions.Expect(block).ToHaveCSSAsync("letter-spacing", metrics[2]);
         await Assertions.Expect(block).ToHaveCSSAsync("text-decoration-line", "underline");
         await Assertions.Expect(block).ToHaveCSSAsync("text-transform", "uppercase");
         await Assertions.Expect(block).ToHaveCSSAsync("color", Rgb(foreground.Value));

@@ -73,7 +73,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 Interlocked.Increment(ref saveRequests);
         }
         page.Request += CountSave;
-        await page.Keyboard.PressAsync("Control+KeyS");
+        await page.Keyboard.PressAsync("ControlOrMeta+KeyS");
         await Assertions.Expect(source).ToBeFocusedAsync();
         await Assertions.Expect(page.Locator(".npe-block-html__feedback [role=alert]")).ToBeVisibleAsync();
         // 两帧后检查请求与正文，避免把尚未分派的保存误判成已被阻止。
@@ -185,13 +185,13 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var bold = page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { NameRegex = new Regex("粗体|加粗") });
         await bold.ClickAsync();
         await Assertions.Expect(editorCode.Locator("strong")).ToHaveTextAsync("<strong>");
-        await page.Keyboard.PressAsync("Control+z");
+        await page.Keyboard.PressAsync("ControlOrMeta+z");
         await Assertions.Expect(editorCode.Locator("strong")).ToHaveCountAsync(0);
-        await page.Keyboard.PressAsync("Control+Shift+z");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+z");
         await Assertions.Expect(editorCode.Locator("strong")).ToHaveTextAsync("<strong>");
         await CaptureEditorAsync(page, "code-format", "selected-bold");
         await editorCode.Locator("strong").EvaluateAsync("element => element.ownerDocument.getSelection().selectAllChildren(element)");
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         var linkEditor = page.Locator(".npe-wlink[role=dialog]");
         await Assertions.Expect(linkEditor.Locator(".npe-wlink__input")).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("https://example.test/snippet");
@@ -259,7 +259,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
 
     private static async Task SaveSiteChangesAsync(IPage page)
     {
-        await page.Keyboard.PressAsync("Control+s");
+        await page.Keyboard.PressAsync("ControlOrMeta+s");
         var changes = page.Locator(".npe-site-changes");
         await changes.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
         await Assertions.Expect(changes).ToHaveCountAsync(0);
@@ -271,6 +271,15 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         if (await panel.GetAttributeAsync("open") is null)
             await panel.Locator("summary").ClickAsync();
         return panel;
+    }
+
+    /// <summary>切到窄屏时编辑器自动收起桌面设置栏，通过顶栏重新打开区块设置。</summary>
+    private static async Task ReopenCompactBlockSettingsAsync(IPage page)
+    {
+        var toggle = page.Locator(".npe-header__sidebar-toggle");
+        await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-expanded", "false");
+        await toggle.ClickAsync();
+        await page.Locator(".npe-sidebar__tabs").GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
     }
 
     private static async Task CheckScopedCssAsync(IPage page, IPage front, long id, string rules)
@@ -357,7 +366,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(start).ToHaveValueAsync("7");
         await CaptureEditorAsync(page, "list-parent", "settings");
         await inspector.GetByRole(AriaRole.Tab, new() { Name = "样式", Exact = true }).ClickAsync();
-        await inspector.GetByRole(AriaRole.Radio, new() { Name = "复选标记" }).ClickAsync();
+        var checkmarks = inspector.GetByRole(AriaRole.Button, new() { Name = "复选标记", Exact = true });
+        await checkmarks.ClickAsync();
+        await Assertions.Expect(checkmarks).ToHaveAttributeAsync("aria-current", "true");
         await Assertions.Expect(page.Locator("#ranked")).ToHaveClassAsync(new Regex("is-style-checkmark-list"));
         var settings = inspector.GetByRole(AriaRole.Tab, new() { Name = "设置", Exact = true });
         await settings.ClickAsync();
@@ -458,9 +469,9 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await CaptureEditorAsync(page, "quote", "citation");
             await toolbar.GetByRole(AriaRole.Button, new() { Name = "移除引文", Exact = true }).ClickAsync();
             await Assertions.Expect(cite).ToBeHiddenAsync();
-            await page.Keyboard.PressAsync("Control+z");
+            await page.Keyboard.PressAsync("ControlOrMeta+z");
             await Assertions.Expect(cite).ToHaveTextAsync(author);
-            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+s"),
                 r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
             var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0);
             Assert.Equal("html", saved["citationFormat"]!.GetValue<string>());
@@ -470,7 +481,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(quote.Locator("cite")).ToHaveTextAsync(author);
             // 引文工具栏操作原生引文选区，不能改变父引用或其子段落。
             await cite.ClickAsync();
-            await page.Keyboard.PressAsync("Home");
+            await MoveEditorCaretAsync(page, "Home");
             for (var i = 0; i < "示例作者".Length; i++)
                 await page.Keyboard.PressAsync("Shift+ArrowRight");
             Assert.Equal("示例作者", await cite.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
@@ -478,7 +489,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await formats.GetByRole(AriaRole.Button, new() { Name = "粗体", Exact = true }).ClickAsync();
             await Assertions.Expect(cite.Locator("strong")).ToHaveTextAsync("示例作者");
             await CaptureEditorAsync(page, "quote", "format-toolbar");
-            await page.Keyboard.PressAsync("Control+k");
+            await page.Keyboard.PressAsync("ControlOrMeta+k");
             var addressInput = page.Locator(".npe-wlink[role=dialog] .npe-wlink__input");
             await addressInput.FillAsync("https://example.test/author");
             var newTab = page.Locator(".npe-wlink[role=dialog] .npe-wlink__toggle");
@@ -494,7 +505,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await addressInput.FillAsync("https://example.test/empty");
             await addressInput.PressAsync("Enter");
             await Assertions.Expect(page.Locator("#empty-quote cite a")).ToHaveTextAsync("https://example.test/empty");
-            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+            await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+s"),
                 r => r.Request.Method == "PUT" && new Uri(r.Url).AbsolutePath == $"/api/v1/content/post/{id}");
             front = await session.Context.NewPageAsync();
             await front.GotoAsync(await PermalinkAsync(page, id));
@@ -622,10 +633,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var paragraph = page.Locator("#footnote-p");
         var cite = page.Locator("#footnote-cite cite[contenteditable=true]");
         var list = page.Locator(".npe-footnotes");
+        var notes = list.Locator("li:has([data-footnote-editable])");
         async Task<string> AddAsync(ILocator target, ILocator toolbar, string note)
         {
-            await target.ClickAsync();
-            await page.Keyboard.PressAsync("End");
+            await SelectInlineTextAsync(target, collapseAtEnd: true);
             await toolbar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
             await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "脚注", Exact = true }).ClickAsync();
             var reference = target.Locator("sup.fn");
@@ -639,7 +650,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         }
         var first = await AddAsync(paragraph, page.Locator(".npe-wbt"), "脚注甲");
         var second = await AddAsync(cite, page.Locator(".npe-quote-format-toolbar"), "脚注乙");
-        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(2);
+        await Assertions.Expect(notes).ToHaveCountAsync(2);
         await UpdateAsync(page);
         await page.ReloadAsync();
         await Assertions.Expect(paragraph.Locator("sup.fn")).ToHaveTextAsync("1");
@@ -655,7 +666,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Backspace");
         await Assertions.Expect(paragraph.Locator("sup.fn")).ToHaveCountAsync(0);
         await Assertions.Expect(cite.Locator("sup.fn")).ToHaveTextAsync("1");
-        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(1);
+        await Assertions.Expect(notes).ToHaveCountAsync(1);
         await UndoEditorAsync(page);
         await Assertions.Expect(list.Locator($"[id='{first}']")).ToHaveTextAsync("脚注甲");
         await Assertions.Expect(cite.Locator("sup.fn")).ToHaveTextAsync("2");
@@ -664,7 +675,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await list.Locator($"a[href='#{footnote}-link']").ClickAsync();
             await page.Keyboard.PressAsync("Backspace");
         }
-        await Assertions.Expect(list.Locator("li")).ToHaveCountAsync(0);
+        await Assertions.Expect(notes).ToHaveCountAsync(0);
+        await Assertions.Expect(list).ToHaveClassAsync(new Regex(@"\bis-empty-footnotes\b"));
         await UpdateAsync(page);
         var saved = JsonNode.Parse(await FetchBodyAsync(page, id))!;
         var tail = saved["blocks"]!.AsArray().Last()!;
@@ -673,6 +685,19 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await front.ReloadAsync();
         await Assertions.Expect(front.Locator(".np-block-footnotes")).ToHaveCountAsync(0);
     }
+
+    /// <summary>在实际编辑目标内选择原生文字范围，避免视口滚动后的默认点击落在相邻区块。</summary>
+    private static Task<string> SelectInlineTextAsync(ILocator target, bool collapseAtEnd = false) =>
+        target.EvaluateAsync<string>("""
+            (element, collapseAtEnd) => {
+              element.scrollIntoView({ block: 'center', inline: 'nearest' });
+              element.closest('[contenteditable=true]').focus({ preventScroll: true });
+              const selection = element.ownerDocument.getSelection();
+              selection.selectAllChildren(element);
+              if (collapseAtEnd) selection.collapseToEnd();
+              return selection.toString();
+            }
+            """, collapseAtEnd);
 
     private static async Task CheckInlineMathAsync(IPage page, IPage front, long id)
     {
@@ -684,9 +709,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var source = popup.GetByRole(AriaRole.Textbox);
         async Task ConvertAsync(ILocator target, ILocator toolbar)
         {
-            await target.ClickAsync();
-            await page.Keyboard.PressAsync("Home");
-            await page.Keyboard.PressAsync("Shift+End");
+            Assert.NotEmpty(await SelectInlineTextAsync(target));
             await toolbar.GetByRole(AriaRole.Button, new() { Name = "更多", Exact = true }).ClickAsync();
             await page.GetByRole(AriaRole.Menuitemcheckbox, new() { Name = "数学", Exact = true }).ClickAsync();
             await Assertions.Expect(source).ToBeVisibleAsync();
@@ -735,7 +758,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         async Task InsertAsync(ILocator target, ILocator toolbar)
         {
             await target.ClickAsync();
-            await page.Keyboard.PressAsync("End");
+            await MoveEditorCaretAsync(page, "End");
             await page.Keyboard.PressAsync("Shift+ArrowLeft");
             await page.Keyboard.PressAsync("Shift+ArrowLeft");
             Assert.Equal("替换", await page.EvaluateAsync<string>("() => getSelection().toString()"));
@@ -745,8 +768,8 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await Assertions.Expect(target.Locator("img[src]")).ToHaveClassAsync(new Regex($"wp-image-{imageId}"));
         }
         await paragraph.ClickAsync();
-        await page.Keyboard.PressAsync("Home");
-        await page.Keyboard.PressAsync("Shift+End");
+        await MoveEditorCaretAsync(page, "Home");
+        await MoveEditorCaretAsync(page, "Shift+End");
         await OpenPickerAsync(bar);
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(paragraph).ToHaveTextAsync("插图替换");
@@ -801,10 +824,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await CaptureEditorAsync(page, "inline-language", direction);
             await popup.GetByRole(AriaRole.Button, new() { Name = "应用" }).ClickAsync();
         }
-        await paragraph.ClickAsync();
-        await page.Keyboard.PressAsync("Home");
-        await page.Keyboard.PressAsync("Shift+End");
-        Assert.Equal("引用外正文", await paragraph.EvaluateAsync<string>("el => el.ownerDocument.getSelection().toString()"));
+        Assert.Equal("引用外正文", await SelectInlineTextAsync(paragraph));
         await PickAsync(toolbar, "键盘输入");
         await Assertions.Expect(paragraph.Locator("kbd")).ToHaveTextAsync("引用外正文");
         await LanguageAsync(toolbar, "fr", "rtl");
@@ -815,8 +835,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await UndoEditorAsync(page);
         await Assertions.Expect(paragraph.Locator("bdo[lang=fr]")).ToHaveTextAsync("引用外正文");
 
-        await cite.Locator("strong").ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await SelectInlineTextAsync(cite, collapseAtEnd: true);
         await page.Keyboard.PressAsync("Shift+ArrowLeft");
         await PickAsync(citationToolbar, "键盘输入");
         await Assertions.Expect(cite.Locator("kbd")).ToHaveTextAsync("乙");
@@ -1032,14 +1051,25 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.InRange(desktop.Width, 559, 561);
         Assert.InRange(desktop.Height, 629, 631);
         await CaptureEditorAsync(page, "quote-allowed", "desktop");
-        await page.SetViewportSizeAsync(390, 844);
-        var phone = await dialog.BoundingBoxAsync();
-        Assert.NotNull(phone);
-        Assert.InRange(phone.Width, 389, 391);
-        Assert.InRange(phone.Height, 803, 805);
-        Assert.InRange(phone.Y, 39, 41);
-        await CaptureEditorAsync(page, "quote-allowed", "phone");
-        await page.SetViewportSizeAsync(viewport.Width, viewport.Height);
+        try
+        {
+            await page.SetViewportSizeAsync(390, 844);
+            await ReopenCompactBlockSettingsAsync(page);
+            await OpenAdvancedAsync(page);
+            await manage.ClickAsync();
+            await Assertions.Expect(code).Not.ToBeCheckedAsync();
+            await dialog.EvaluateAsync("frame => Promise.all(frame.getAnimations().map(animation => animation.finished))");
+            var phone = await dialog.BoundingBoxAsync();
+            Assert.NotNull(phone);
+            Assert.InRange(phone.Width, 389, 391);
+            Assert.InRange(phone.Height, 803, 805);
+            Assert.InRange(phone.Y, 39, 41);
+            await CaptureEditorAsync(page, "quote-allowed", "phone");
+        }
+        finally
+        {
+            await page.SetViewportSizeAsync(viewport.Width, viewport.Height);
+        }
         var all = dialog.GetByRole(AriaRole.Checkbox, new() { Name = "全选", Exact = true });
         await all.CheckAsync();
         await all.UncheckAsync();
@@ -1088,7 +1118,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         try
         {
             await itemText.ClickAsync();
-            await page.Keyboard.PressAsync("End");
+            await MoveEditorCaretAsync(page, "End");
             Assert.True(await itemText.EvaluateAsync<bool>("p => p.closest('.npe-doc').contains(document.activeElement) && p.contains(getSelection()?.anchorNode)"));
             await page.Keyboard.PressAsync("Enter");
             await Assertions.Expect(quote.Locator("li")).ToHaveCountAsync(2);
@@ -1228,6 +1258,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                     Assert.InRange(desktop.Height, 497, 500);
                     await CaptureEditorAsync(page, "text-global", "paragraph-review");
                     await page.SetViewportSizeAsync(390, 844);
+                    await ReopenCompactBlockSettingsAsync(page);
+                    await (await OpenAdvancedAsync(page)).GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
+                    await Assertions.Expect(modal.Locator("tbody th")).ToHaveCountAsync(5);
+                    await modal.EvaluateAsync("frame => Promise.all(frame.getAnimations().map(animation => animation.finished))");
                     var mobile = await modal.BoundingBoxAsync();
                     Assert.NotNull(mobile);
                     Assert.InRange(mobile.Width, 389, 391);
@@ -1288,7 +1322,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await ChooseAsync("对齐", "全幅");
                 await SelectTopLevelBlockAsync(page, 1);
                 await ChooseAsync("对齐", "宽幅");
-                var updated = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+s"),
+                var updated = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+s"),
                     response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
                 Assert.True(updated.Ok);
                 var persisted = JsonNode.Parse(await FetchBodyAsync(page, id))!;
@@ -1341,7 +1375,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
                 await review.GetByRole(AriaRole.Checkbox, new() { Name = "字母实例", Exact = true }).UncheckAsync();
                 await review.GetByRole(AriaRole.Button, new() { Name = "应用", Exact = true }).ClickAsync();
                 await Assertions.Expect(page.Locator("#plain-p")).ToHaveCSSAsync("font-style", "italic");
-                await page.Keyboard.PressAsync("Control+s");
+                await page.Keyboard.PressAsync("ControlOrMeta+s");
                 var saveChanges = page.Locator(".npe-site-changes");
                 await saveChanges.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
                 await Assertions.Expect(saveChanges).ToHaveCountAsync(0);
@@ -1688,7 +1722,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         var buttonLink = page.GetByRole(AriaRole.Dialog, new() { Name = "按钮链接", Exact = true });
         await Assertions.Expect(buttonLink).ToBeVisibleAsync();
         await page.Keyboard.PressAsync("Escape");
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         await buttonLink.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
         await buttonLink.GetByRole(AriaRole.Combobox).FillAsync("/updated-button");
         await buttonLink.GetByRole(AriaRole.Combobox).PressAsync("Enter");
@@ -1831,20 +1865,20 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await vertical.PressAsync("End");
         await horizontal.PressAsync("Home");
         await horizontal.PressAsync("ArrowRight");
+        await Assertions.Expect(horizontal).ToHaveAttributeAsync("aria-valuetext", "最小");
         var group = page.Locator(".npe-doc .np-buttons");
-        var row = await group.EvaluateAsync<string>("el => getComputedStyle(el).rowGap");
-        var column = await group.EvaluateAsync<string>("el => getComputedStyle(el).columnGap");
-        Assert.NotEqual(row, column);
+        await AssertButtonGapsAsync(group);
         await UpdateAsync(page);
         var saved = BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0)["buttonGap"]!.AsObject();
-        Assert.NotEqual(saved["top"]!.GetValue<string>(), saved["left"]!.GetValue<string>());
+        Assert.Equal("var:preset|spacing|80", saved["top"]!.GetValue<string>());
+        Assert.Equal("var:preset|spacing|10", saved["left"]!.GetValue<string>());
         await front.ReloadAsync();
         var published = front.Locator(".np-buttons");
-        await Assertions.Expect(published).ToHaveCSSAsync("row-gap", row);
-        await Assertions.Expect(published).ToHaveCSSAsync("column-gap", column);
+        await AssertButtonGapsAsync(published);
         await page.ReloadAsync();
         await OpenBlockPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 0);
+        await AssertButtonGapsAsync(group);
         var advanced = await OpenAdvancedAsync(page);
         await advanced.GetByRole(AriaRole.Button, new() { Name = "全局应用", Exact = true }).ClickAsync();
         var review = page.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("全局应用.*按钮") });
@@ -1858,13 +1892,34 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await SaveSiteChangesAsync(page);
             Assert.Null(BlockAttrs(JsonNode.Parse(await FetchBodyAsync(page, id))!, 0)["buttonGap"]);
             await front.ReloadAsync();
-            await Assertions.Expect(published).ToHaveCSSAsync("row-gap", row);
-            await Assertions.Expect(published).ToHaveCSSAsync("column-gap", column);
+            await AssertButtonGapsAsync(published);
         }
         finally
         {
             await RestoreThemeSettingsAsync(page, themeUrl, previous);
         }
+    }
+
+    /// <summary>在当前画布或前台解析主题间距预设，分别校验行距和列距。</summary>
+    private static async Task AssertButtonGapsAsync(ILocator group)
+    {
+        // 响应式预设按画布或页面的宽度计算，两个界面可以得到不同像素值。
+        var expected = await group.EvaluateAsync<string[]>("""
+            element => {
+              const probe = document.createElement('div');
+              probe.style.cssText = 'position:absolute;visibility:hidden;display:grid;gap:var(--np-spacing-80) var(--np-spacing-10)';
+              (element.closest('.npe-canvas') ?? element.parentElement).append(probe);
+              try {
+                const css = getComputedStyle(probe);
+                return [css.rowGap, css.columnGap];
+              } finally {
+                probe.remove();
+              }
+            }
+            """);
+        Assert.NotEqual(expected[0], expected[1]);
+        await Assertions.Expect(group).ToHaveCSSAsync("row-gap", expected[0]);
+        await Assertions.Expect(group).ToHaveCSSAsync("column-gap", expected[1]);
     }
 
     private static async Task AssertHtmlMediaFrontAsync(IPage page)
@@ -1945,7 +2000,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await toolbar.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
         var rich = dialog.Locator(".npc-content[contenteditable=true]");
         await rich.Locator("p").First.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("丢弃");
         var mediaButton = dialog.Locator("button[data-cmd=media]");
         await mediaButton.ClickAsync();
@@ -1963,7 +2018,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await toolbar.GetByRole(AriaRole.Button, new() { Name = "编辑", Exact = true }).ClickAsync();
         await Assertions.Expect(rich.Locator("p").First).ToHaveTextAsync("第一段");
         await rich.Locator("p").First.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("已编辑");
         await CaptureEditorAsync(page, "separator-classic", "classic-dialog");
         await dialog.GetByRole(AriaRole.Button, new() { Name = "保存", Exact = true }).ClickAsync();
@@ -1999,6 +2054,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Escape");
         var viewport = page.ViewportSize!;
         await page.SetViewportSizeAsync(390, 844);
+        await ReopenCompactBlockSettingsAsync(page);
         await gradientRow.ClickAsync();
         var phoneBox = await gradient.BoundingBoxAsync();
         Assert.NotNull(phoneBox);
@@ -2066,7 +2122,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
             await ApplyMarginAsync();
             var pending = JsonNode.Parse(await (await page.APIRequest.GetAsync(endpoint)).TextAsync());
             Assert.True(JsonNode.DeepEquals(state, pending));
-            await page.Keyboard.PressAsync("Control+s");
+            await page.Keyboard.PressAsync("ControlOrMeta+s");
             var panel = page.Locator(".npe-site-changes");
             await Assertions.Expect(panel).ToBeVisibleAsync();
             await panel.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
@@ -2201,25 +2257,26 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "段落：更改区块类型或样式");
         await switcher.ClickAsync();
         var items = page.Locator("[role=menu] [role=menuitemradio]");
-        await Assertions.Expect(items).ToHaveTextAsync(["段落", "标题", "列表", "引用", "引文", "预格式", "诗", "代码"]);
+        await Assertions.Expect(items).ToHaveTextAsync(["段落", "标题", "列表", "引用", "引文", "预格式", "诗", "代码", "栏目", "详情"]);
         await items.Filter(new LocatorFilterOptions { HasText = "标题" }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("第一段");
         await Assertions.Expect(page.Locator(".npe-live")).ToHaveTextAsync("已变成标题");
 
-        await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "标题：更改区块类型或样式");
+        await Assertions.Expect(switcher).ToHaveAttributeAsync("aria-label", "二级标题：更改区块类型或样式");
         await toolbar.Locator(".npe-wbt__mover-btn[aria-label=下移]").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > *").First).ToHaveTextAsync("第二段");
         await Assertions.Expect(toolbar.Locator(".npe-wbt__mover-btn[aria-label=下移]")).ToBeDisabledAsync();
 
-        // 键盘：Ctrl Alt ↑ 上移回去，Ctrl Shift D 重复一份
+        // 用 Ctrl+Alt+↑ 上移，再用平台主修饰键加 Shift+D 重复一份
         await page.Keyboard.PressAsync("Control+Alt+ArrowUp");
         await Assertions.Expect(page.Locator(".npe-doc > *").First).ToHaveTextAsync("第一段");
-        await page.Keyboard.PressAsync("Control+Shift+d");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+d");
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveCountAsync(2);
 
         // 在块内只放光标，从工具栏把手拖到末段下方，移动完整标题且不生成副本。
-        await page.Locator(".npe-doc").FocusAsync();
-        await page.Keyboard.PressAsync("Control+Home");
+        var firstHeading = page.Locator(".npe-doc > h2").First;
+        await SelectInlineTextAsync(firstHeading, collapseAtEnd: true);
+        await Assertions.Expect(firstHeading).ToHaveClassAsync(new Regex(@"\bnpe-selected\b"));
         var lastBlock = page.Locator(".npe-doc > *").Last;
         var lastBox = (await lastBlock.BoundingBoxAsync())!;
         await toolbar.Locator(".npe-wbt__drag").DragToAsync(lastBlock, new()
@@ -2261,7 +2318,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-more-menu > button").ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = "偏好设置", Exact = true }).ClickAsync();
         var preferences = page.GetByRole(AriaRole.Dialog, new() { Name = "偏好设置", Exact = true });
-        await preferences.GetByRole(AriaRole.Button, new() { Name = "区块", Exact = true }).ClickAsync();
+        await preferences.GetByRole(AriaRole.Tab, new() { Name = "区块", Exact = true }).ClickAsync();
         var mostUsed = preferences.GetByRole(AriaRole.Switch, new() { Name = "显示最常用区块", Exact = true });
         await Assertions.Expect(mostUsed).Not.ToBeCheckedAsync();
         await mostUsed.CheckAsync();
@@ -2292,7 +2349,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("正文");
 
-        await page.Keyboard.PressAsync("Shift+Alt+o");
+        await PressEditorAccessKeyAsync(page, "KeyO");
         var list = page.Locator(".npe-lv");
         await ExpectVisibleAsync(list);
         await Assertions.Expect(list.Locator("table[role=treegrid]")).ToHaveAttributeAsync("aria-label", "区块导航结构");
@@ -2304,16 +2361,17 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await rows.First.Locator(".npe-lv__button").ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveClassAsync(new Regex("ProseMirror-selectednode"));
 
-        // 关掉概览：焦点回画布，区块工具栏跟着出来，指着刚选中的那个标题
+        // 关掉概览：焦点回到顶栏触发按钮，画布选区和对应工具栏保持。
         await page.Locator(".npe-list-view-panel button[aria-label=关闭]").ClickAsync();
         await Assertions.Expect(list).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
-        await Assertions.Expect(page.Locator(".npe-wbt__switcher button")).ToHaveAttributeAsync("aria-label", "标题：更改区块类型或样式");
+        await Assertions.Expect(page.Locator(".npe-header__overview-toggle")).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveClassAsync(new Regex("ProseMirror-selectednode"));
+        await Assertions.Expect(page.Locator(".npe-wbt__switcher button")).ToHaveAttributeAsync("aria-label", "二级标题：更改区块类型或样式");
 
         // —— 步骤：行内格式与链接（并进区块工具栏的「文字格式」一组） ——
         page = await OpenEditorAsync(session);
         await page.Keyboard.TypeAsync("加粗这段");
-        await page.Keyboard.PressAsync("Shift+Home");
+        await MoveEditorCaretAsync(page, "Shift+Home");
         // 输入态先在画布内记录鼠标基线，第二次真实移动恢复工具栏并保留文字选区。
         await page.Locator(".npe-doc > p").First.HoverAsync(new() { Position = new() { X = 4, Y = 4 } });
         await page.Locator(".npe-doc > p").First.HoverAsync(new() { Position = new() { X = 8, Y = 8 } });
@@ -2324,10 +2382,10 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc strong")).ToHaveTextAsync("加粗这段");
         await Assertions.Expect(formats.Locator("button[aria-label=粗体]")).ToHaveAttributeAsync("aria-pressed", "true");
 
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         var popover = page.Locator(".npe-wlink[role=dialog]");
         await ExpectVisibleAsync(popover);
-        // 后台的命令面板不该被同一个 Ctrl K 打开；地址框拿到焦点再打字
+        // 后台的命令面板不该被同一个链接快捷键打开；地址框拿到焦点再打字
         await Assertions.Expect(page.Locator(".np-cmdk-q")).ToHaveCountAsync(0);
         await Assertions.Expect(popover.Locator(".npe-wlink__input")).ToBeFocusedAsync();
         await page.Keyboard.TypeAsync("example.com/a");
@@ -2371,7 +2429,7 @@ public sealed class EditorInteractionTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(list.Locator("tr[aria-selected=true][aria-level='2']")).ToHaveCountAsync(2);
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > .npe-multi")).ToHaveCountAsync(2);
         await children.First.GetByRole(AriaRole.Button, new() { Name = "选项", Exact = true }).ClickAsync();
-        await page.GetByRole(AriaRole.Menuitem, new() { Name = "创建副本", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex("^创建副本") }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group > p")).ToHaveTextAsync(["二", "三", "二", "三"]);
         await SaveDraftAsync(page);
         await page.ReloadAsync();

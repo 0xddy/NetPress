@@ -121,7 +121,8 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
         await inserter.GetByRole(AriaRole.Option, new() { Name = "导航", Exact = true }).ClickAsync();
         await inserter.GetByRole(AriaRole.Button, new() { Name = "关闭区块插入器", Exact = true }).ClickAsync();
         var navigation = page.Locator(".npe-doc .npe-navigation");
-        await navigation.Locator(":scope > .npe-navigation-appender").ClickAsync();
+        await navigation.Locator("button.npe-navigation-appender").ClickAsync();
+        await page.Locator(".npe-quick").GetByRole(AriaRole.Option, new() { Name = "自定义链接", Exact = true }).ClickAsync();
         var label = navigation.Locator(".npe-navigation-label").First;
         await label.FillAsync("栏目");
         await OpenBindingsAsync(page, label);
@@ -137,6 +138,9 @@ public sealed class EditorBindingTests(HostFixture host) : E2EFlow(host)
         await page.Locator(".npe-wbt").GetByRole(AriaRole.Button, new() { Name = "添加子菜单", Exact = true }).ClickAsync();
         var submenu = navigation.Locator(".npe-navigation-submenu");
         await Assertions.Expect(submenu.Locator(":scope > .npe-navigation-items > p > strong")).ToHaveTextAsync("栏目");
+        var submenuToggle = submenu.Locator(".npe-region-submenu-toggle");
+        if (await submenuToggle.GetAttributeAsync("aria-expanded") == "false")
+            await submenuToggle.ClickAsync();
         var child = submenu.Locator(".npe-navigation-label");
         await child.FillAsync("当前页面");
         await OpenBindingsAsync(page, child);

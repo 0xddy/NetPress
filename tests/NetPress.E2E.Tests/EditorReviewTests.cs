@@ -34,13 +34,13 @@ public sealed class EditorReviewTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(heading).ToHaveTextAsync("相同的标题正文");
         await Assertions.Expect(heading).ToHaveClassAsync(new Regex("ProseMirror-selectednode"));
         await heading.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync(" 已修正");
         await Assertions.Expect(heading).ToHaveTextAsync("相同的标题正文 已修正");
         await Assertions.Expect(page.Locator(".npe-doc > h4")).ToHaveTextAsync("相同的标题正文");
-        var level = page.Locator(".npe-block-tab").GetByRole(AriaRole.Spinbutton, new() { Name = "级别", Exact = true });
-        await level.FillAsync("3");
-        await level.DispatchEventAsync("input");
+        await page.Keyboard.PressAsync("Escape");
+        await page.Locator(".npe-wbt__switcher button").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "三级标题", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group h3")).ToHaveTextAsync("相同的标题正文 已修正");
         // 提示来自上次正式保存，未保存的修正不能提前清掉诊断。
         await ExpectVisibleAsync(notice);

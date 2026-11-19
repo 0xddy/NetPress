@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Web;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -48,7 +49,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(canvas);
         await FillTitleAsync(page, "修订对比（改）");
         await page.Locator(".npe-doc > p").First.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("追加的几个字");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.TypeAsync("新加的第二段。");
@@ -58,7 +59,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         // 可视修订只读展示正式快照；进入前未保存的内容仍属于编辑器，退出必须原样保留。
         await FillTitleAsync(page, "修订对比（尚未保存）");
         await page.Locator(".npe-doc > p").Last.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("退出修订后仍保留的未保存正文");
         await postTab.ClickAsync();
         var compare = page.Locator(".npe-post-revisions button");
@@ -77,18 +78,25 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await ExpectCountAsync(preview.Locator("[contenteditable=true], input, textarea"), 0);
         await Assertions.Expect(page.Locator("iframe.npe-visual-revision-canvas")).ToHaveAttributeAsync("sandbox", "allow-same-origin");
         var changes = visual.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "显示更改", Exact = true });
+        var rail = visual.Locator(".npe-revision-rail");
         await Assertions.Expect(changes).ToHaveAttributeAsync("aria-pressed", "true");
         await changes.ClickAsync();
         await Assertions.Expect(changes).ToHaveAttributeAsync("aria-pressed", "false");
+        await Assertions.Expect(rail).ToBeHiddenAsync();
         await ExpectCountAsync(preview.Locator("ins, del"), 0);
         await changes.ClickAsync();
+        await Assertions.Expect(rail).ToBeVisibleAsync();
         await CaptureViewportAsync(page, "editor-revisions", "01-visual-changes.png");
-        var marker = preview.Locator(".npe-revision-rail button").First;
+        var marker = rail.GetByRole(AriaRole.Button).First;
         var markerName = await marker.GetAttributeAsync("aria-label");
         Assert.Contains("段落", markerName, StringComparison.Ordinal);
+        var markerBlock = await marker.GetAttributeAsync("data-revision-rail-block");
+        Assert.False(string.IsNullOrEmpty(markerBlock));
         await marker.ClickAsync();
         await Assertions.Expect(visual.GetByRole(AriaRole.Tab, new LocatorGetByRoleOptions { Name = "区块" })).ToHaveAttributeAsync("aria-selected", "true");
-        await Assertions.Expect(preview.Locator("[data-revision-block].is-selected")).ToBeFocusedAsync();
+        var selectedBlock = preview.Locator("[data-revision-block].is-selected");
+        await Assertions.Expect(selectedBlock).ToHaveAttributeAsync("data-revision-block", markerBlock);
+        await Assertions.Expect(selectedBlock).ToBeFocusedAsync();
         await visual.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "退出", Exact = true }).ClickAsync();
         await ExpectVisibleAsync(canvas);
         await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("修订对比（尚未保存）");
@@ -107,41 +115,55 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         await compare.ClickAsync();
         await ExpectTextAsync(preview.Locator("body"), "修订对比（改）");
         var classic = visual.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "打开经典修订版本界面", Exact = false });
-        var classicHref = await classic.GetAttributeAsync("href") ?? "";
-        Assert.Contains($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions?revision=", classicHref, StringComparison.Ordinal);
-        await classic.ClickAsync();
+        var editPath = $"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}";
+        var visualUrl = new Uri(page.Url);
+        var selectedRevision = HttpUtility.ParseQueryString(visualUrl.Query)["revision"];
+        Assert.Matches(@"^\d+$", selectedRevision ?? "");
+        var classicUrl = new Uri(visualUrl, await classic.GetAttributeAsync("href") ?? "");
+        Assert.Equal(editPath + "/revisions", classicUrl.AbsolutePath);
+        var classicQuery = HttpUtility.ParseQueryString(classicUrl.Query);
+        Assert.Equal("block", classicQuery["editor"]);
+        Assert.Equal(selectedRevision, classicQuery["revision"]);
+        var classicPage = await page.RunAndWaitForPopupAsync(() => classic.ClickAsync());
+        classicPage.SetDefaultTimeout(Timeout);
 
         // —— 步骤：对比页（照 WordPress revision.php）：每次正式保存都给「保存后的那一版」留一条修订，所以两稿留下两个刻度；
         // 缺省指着最后一个（当前修订版本），和前一版（第一稿）比；当前版本的「恢复此版本」是灰的，「下一个」也是灰的 ——
-        await ExpectTextAsync(page.Locator("h1"), "比较《修订对比（改）》的修订版本");
-        await ExpectCountAsync(page.Locator(".npe-revs__ticks > div"), 1);
-        var toMeta = page.Locator(".npe-revs__diff-meta--to");
+        await ExpectTextAsync(classicPage.Locator("h1"), "比较《修订对比（改）》的修订版本");
+        await ExpectCountAsync(classicPage.Locator(".npe-revs__ticks > div"), 1);
+        var toMeta = classicPage.Locator(".npe-revs__diff-meta--to");
         await ExpectTextAsync(toMeta.Locator(".npe-revs__byline"), "当前修订版本由");
-        await Assertions.Expect(page.Locator(".npe-revs__restore")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
-        await Assertions.Expect(page.Locator(".npe-revs__next button")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
+        await Assertions.Expect(classicPage.Locator(".npe-revs__restore")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
+        await Assertions.Expect(classicPage.Locator(".npe-revs__next button")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = Timeout });
         // 只有两版时没有「比较任意两个版本」（WordPress：少于 3 个修订就藏起来）
-        await ExpectCountAsync(page.Locator(".npe-revs__toggle"), 0);
+        await ExpectCountAsync(classicPage.Locator(".npe-revs__toggle"), 0);
 
         // 「已删除 | 已添加」两栏：正文是异步取的，下面每条断言都自己等
-        await ExpectTextAsync(page.Locator(".npe-revs__fields > h2").First, "标题");
-        await ExpectTextAsync(page.Locator(".npe-revs__added ins").First, "（改）");
-        await ExpectTextAsync(page.Locator(".npe-revs__added ins").Nth(1), "追加的几个字");
-        await ExpectTextAsync(page.Locator(".npe-revs__added").Nth(2), "新加的第二段。");
-        await ExpectTextAsync(page.Locator(".npe-revs__context").Last, "第二段不动。");
-        await CaptureViewportAsync(page, "editor-revisions", "02-classic-diff.png");
+        await ExpectTextAsync(classicPage.Locator(".npe-revs__fields > h2").First, "标题");
+        await ExpectTextAsync(classicPage.Locator(".npe-revs__added ins").First, "（改）");
+        await ExpectTextAsync(classicPage.Locator(".npe-revs__added ins").Nth(1), "追加的几个字");
+        await ExpectTextAsync(classicPage.Locator(".npe-revs__added").Nth(2), "新加的第二段。");
+        await ExpectTextAsync(classicPage.Locator(".npe-revs__context").Last, "第二段不动。");
+        await CaptureViewportAsync(classicPage, "editor-revisions", "02-classic-diff.png");
 
         // —— 步骤：「上一个」：指着第一稿（和空的比，全是添加），地址栏换成 ?revision=…，「恢复此版本」能点 ——
-        await page.Locator(".npe-revs__prev button").ClickAsync();
+        await classicPage.Locator(".npe-revs__prev button").ClickAsync();
         await ExpectTextAsync(toMeta.Locator(".npe-revs__byline"), "作出的版本");
-        await page.WaitForURLAsync(new Regex(@"/revisions\?revision=\d+$"), new PageWaitForURLOptions { Timeout = Timeout });
-        await ExpectCountAsync(page.Locator(".npe-revs__deleted"), 0);
+        await classicPage.WaitForURLAsync(url =>
+        {
+            var revision = HttpUtility.ParseQueryString(new Uri(url).Query)["revision"];
+            return revision != selectedRevision && long.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+        }, new PageWaitForURLOptions { Timeout = Timeout });
+        await ExpectCountAsync(classicPage.Locator(".npe-revs__deleted"), 0);
 
         // —— 步骤：恢复此版本：不再确认（同 WordPress），成功后回编辑页并弹「文章已还原到在 … 的版本。」，回到第一稿的样子 ——
-        await page.Locator(".npe-revs__restore").ClickAsync();
-        await page.WaitForURLAsync(
-            new Regex($@"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}$"),
+        await classicPage.Locator(".npe-revs__restore").ClickAsync();
+        await classicPage.WaitForURLAsync(
+            url => new Uri(url).AbsolutePath == editPath,
             new PageWaitForURLOptions { Timeout = Timeout });
-        await ExpectTextAsync(page.Locator(".np-toast"), "文章已还原到在");
+        await ExpectTextAsync(classicPage.Locator(".np-toast"), "文章已还原到在");
+        await classicPage.CloseAsync();
+        await page.GotoAsync(editPath);
 
         await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync(
             "修订对比", new LocatorAssertionsToHaveTextOptions { Timeout = Timeout });
@@ -180,30 +202,40 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
         Assert.Equal(3, snapshots.Count);
         page.Request -= TrackSnapshot;
         await CaptureViewportAsync(page, "editor-revisions", "03-visual-timeline.png");
-        await classic.ClickAsync();
+        var pairPage = await page.RunAndWaitForPopupAsync(() => classic.ClickAsync());
 
         // —— 步骤：恢复本身也存成了一条修订（恢复前的「当前版本」仍换得回来）：三个刻度，有了「比较任意两个版本」 ——
-        await ExpectVisibleAsync(page.Locator(".npe-revs__toggle input"));
-        Assert.True(await page.Locator(".npe-revs__ticks > div").CountAsync() >= 2, "恢复之后应该多出一条修订。");
+        await ExpectVisibleAsync(pairPage.Locator(".npe-revs__toggle input"));
+        Assert.True(await pairPage.Locator(".npe-revs__ticks > div").CountAsync() >= 2, "恢复之后应该多出一条修订。");
 
         // 比较任意两个版本：两个把手，「从：」那一行露出来，地址栏 ?from=…&to=…
-        await page.Locator(".npe-revs__toggle input").CheckAsync();
-        await ExpectCountAsync(page.Locator(".npe-revs__handle"), 2);
-        await ExpectVisibleAsync(page.Locator(".npe-revs__diff-meta--from"));
-        await page.WaitForURLAsync(new Regex(@"/revisions\?from=\d+&to=\d+$"), new PageWaitForURLOptions { Timeout = Timeout });
-        await CaptureViewportAsync(page, "editor-revisions", "04-classic-two-versions.png");
+        await pairPage.Locator(".npe-revs__toggle input").CheckAsync();
+        await ExpectCountAsync(pairPage.Locator(".npe-revs__handle"), 2);
+        await ExpectVisibleAsync(pairPage.Locator(".npe-revs__diff-meta--from"));
+        await pairPage.WaitForURLAsync(url =>
+        {
+            var query = HttpUtility.ParseQueryString(new Uri(url).Query);
+            return long.TryParse(query["from"], NumberStyles.None, CultureInfo.InvariantCulture, out var from)
+                && long.TryParse(query["to"], NumberStyles.None, CultureInfo.InvariantCulture, out var to)
+                && from != to;
+        }, new PageWaitForURLOptions { Timeout = Timeout });
+        await CaptureViewportAsync(pairPage, "editor-revisions", "04-classic-two-versions.png");
+        await pairPage.CloseAsync();
 
         // 可视界面直接恢复第二稿，必须真的写回，并生成第四条正式修订。
-        await page.GotoAsync($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}");
+        await page.GotoAsync(editPath);
         await ExpectVisibleAsync(canvas);
         await postTab.ClickAsync();
         await compare.ClickAsync();
+        await ExpectTextAsync(preview.Locator("body"), "第二段不动。");
         await Assertions.Expect(slider).ToHaveValueAsync("2");
         await slider.FocusAsync();
         await Assertions.Expect(slider).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("ArrowLeft");
         await Assertions.Expect(slider).ToHaveValueAsync("1");
-        await ExpectTextAsync(preview.Locator("body"), "修订对比（改）");
+        await Assertions.Expect(preview.Locator(".npe-revision-title")).ToHaveTextAsync("修订对比");
+        await ExpectTextAsync(visual.Locator(".npe-vr__entry[aria-current=true]"), "修订对比（改）");
+        await ExpectTextAsync(preview.Locator("body"), "新加的第二段。");
         await visual.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "恢复", Exact = true }).ClickAsync();
         await ExpectVisibleAsync(canvas);
         await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("修订对比（改）");
@@ -213,6 +245,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
 
         // 第二个真实编辑页保存新版本后，旧可视会话恢复必须收到版本冲突，不能覆盖新稿。
         await compare.ClickAsync();
+        await ExpectTextAsync(preview.Locator("body"), "新加的第二段。");
         await Assertions.Expect(slider).ToHaveValueAsync("3");
         await slider.FocusAsync();
         await page.Keyboard.PressAsync("Home");
@@ -259,7 +292,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
             async () =>
             {
                 await paragraph.ClickAsync();
-                await page.Keyboard.PressAsync("End");
+                await MoveEditorCaretAsync(page, "End");
                 await page.Keyboard.TypeAsync("十秒后自动保存");
             },
             AutosaveGlob,
@@ -284,7 +317,7 @@ public sealed class EditorRevisionsTests(HostFixture host) : E2EFlow(host)
 
         // —— 步骤：预览先存后看：再打几个字不保存，点「预览」→ 先 flush 再把新窗导到 ?autosave=1 ——
         await paragraph.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("预览前没正式保存的字");
         var popup = await page.RunAndWaitForPopupAsync(() => PreviewAsync(page));
         // window.open 先开的是空窗，flush 完才导过去

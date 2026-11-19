@@ -83,6 +83,8 @@ public sealed class EditorColorsTests(HostFixture host) : E2EFlow(host)
         var pickerWidth = await Format(page).EvaluateAsync<double>("element => element.closest('.npe-c-popover__content').getBoundingClientRect().width");
         Assert.Equal(216d, pickerWidth, 2);
         Assert.Equal("visible", await Format(page).EvaluateAsync<string>("element => getComputedStyle(element.closest('.npe-c-popover__content')).overflow"));
+        // 淡入途中，axe 会把前景色按弹层透明度混入白底。
+        await Assertions.Expect(page.Locator(".npe-color-palette__picker")).ToHaveCSSAsync("opacity", "1");
         await AssertNoSevereAccessibilityAsync(page, "02-picker");
         await CaptureEditorAsync(page, "block-colors", "02-picker");
         await page.Keyboard.PressAsync("Escape");

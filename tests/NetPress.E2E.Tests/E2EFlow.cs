@@ -82,7 +82,7 @@ public abstract partial class E2EFlow(HostFixture host)
     {
         // 表单导航后，服务器输出的列表已可见，快捷键要等本页行为层注册完成。
         await page.Locator("html.np-js").WaitForAsync();
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         await page.Locator("[data-np-cmdk-input]").FillAsync("已保存的视图");
         await Assertions.Expect(page.Locator("[data-np-cmdk-list] [data-np-cmdk-id='netpress:saved-list-views']")).ToBeVisibleAsync();
         await page.Keyboard.PressAsync("Enter");
@@ -132,7 +132,7 @@ public abstract partial class E2EFlow(HostFixture host)
         await heading.ClickAsync();
         if (!string.IsNullOrEmpty(await heading.TextContentAsync()))
         {
-            await page.Keyboard.PressAsync("Control+a");
+            await page.Keyboard.PressAsync("ControlOrMeta+a");
         }
 
         await page.Keyboard.TypeAsync(title);
@@ -142,6 +142,13 @@ public abstract partial class E2EFlow(HostFixture host)
     /// <summary>平台访问键与编辑器按浏览器报告的平台选择。</summary>
     protected static Task<bool> UsesAppleKeyboardAsync(IPage page) =>
         page.EvaluateAsync<bool>("() => /Mac|iPhone|iPad/.test(navigator.platform)");
+
+    /// <summary>发送编辑器在当前浏览器平台上的访问快捷键。</summary>
+    protected static async Task PressEditorAccessKeyAsync(IPage page, string key)
+    {
+        var modifiers = await UsesAppleKeyboardAsync(page) ? "Control+Alt" : "Shift+Alt";
+        await page.Keyboard.PressAsync($"{modifiers}+{key}");
+    }
 
     /// <summary>在正文中移动光标或扩展选区。Apple 平台的 Home/End 不移动文本光标。</summary>
     protected static async Task MoveEditorCaretAsync(IPage page, string key)

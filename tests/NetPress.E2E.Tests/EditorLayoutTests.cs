@@ -56,7 +56,7 @@ public sealed class EditorLayoutTests(HostFixture host) : E2EFlow(host)
     {
         await OpenBlockEditorAsync(page);
         await FillTitleAsync(page, "布局验收 " + TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
-        await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
         await page.Locator("#npe-code-editor-body").FillAsync(Fixture);
         await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
         await SaveDraftAsync(page);

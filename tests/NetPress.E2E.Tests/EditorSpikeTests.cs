@@ -100,17 +100,17 @@ public sealed class EditorSpikeTests : IAsyncLifetime
 
         for (var i = 0; i < 12 && await page.EvaluateAsync<int>("() => window.spike.blockCount()") > 5; i++)
         {
-            await page.Keyboard.PressAsync("Control+z");
+            await page.Keyboard.PressAsync("ControlOrMeta+z");
         }
 
         Assert.Equal(5, await page.EvaluateAsync<int>("() => window.spike.blockCount()"));
-        await page.Keyboard.PressAsync("Control+y");
+        await page.Keyboard.PressAsync("ControlOrMeta+y");
         Assert.Equal(6, await page.EvaluateAsync<int>("() => window.spike.blockCount()"));
 
         // —— 步骤：快捷键加粗落到行内标记 ——
         page = await OpenAsync(3);
         await page.EvaluateAsync("() => window.spike.selectLast()");
-        await page.Keyboard.PressAsync("Control+b");
+        await page.Keyboard.PressAsync("ControlOrMeta+b");
         Console.WriteLine($"[spike] bold key: {await page.EvaluateAsync<JsonElement>("() => window.lastKey")}");
         var bold = (await TreeAsync(page)).GetProperty("blocks")[2];
         var text = bold.GetProperty("attrs").GetProperty("text").GetString()!;

@@ -145,13 +145,13 @@ public sealed class ExtendInteractionTests(HostFixture host) : E2EFlow(host)
         // 当前文件所在的目录展开，其余收起；树能用方向键走
         await Assertions.Expect(page.Locator("[data-np-tree] a[aria-current='true']")).ToBeVisibleAsync();
 
-        // —— 步骤：改一下，Ctrl+S：就地保存，出「文件修改成功。」 ——
+        // —— 步骤：改一下，按保存快捷键就地保存，出「文件修改成功。」 ——
         await page.EvaluateAsync(Stay);
         var area = page.Locator("#np-tpl-content");
         await area.ClickAsync();
-        await page.Keyboard.PressAsync("Control+End");
+        await MoveEditorCaretAsync(page, "Control+End");
         await page.Keyboard.TypeAsync("\n{% comment %}E2E{% endcomment %}");
-        await page.Keyboard.PressAsync("Control+s");
+        await page.Keyboard.PressAsync("ControlOrMeta+s");
         await Assertions.Expect(page.Locator("[data-np-file-notices]")).ToContainTextAsync("文件修改成功。", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
         await Assertions.Expect(page.Locator(".pg-templates__restore")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
         Assert.True(await page.EvaluateAsync<bool>(Stayed));

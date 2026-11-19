@@ -85,7 +85,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
         // 多选末尾两段，一次应用隐藏两段，一次撤销恢复两段。
         await Row(page, 5).Locator(".npe-lv__button").ClickAsync();
         await Row(page, 6).Locator(".npe-lv__button").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         dialog = await DialogAsync(page, multiple: true);
         await OmitChoice(dialog).CheckAsync();
         await ApplyAsync(dialog);
@@ -99,7 +99,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
         // 快捷键的取消恢复列表行焦点，再从画布快捷键应用桌面限制。
         var rowButton = Row(page, 1).Locator(".npe-lv__button");
         await rowButton.ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         dialog = await DialogAsync(page);
         await OmitChoice(dialog).CheckAsync();
         await page.Keyboard.PressAsync("Escape");
@@ -107,7 +107,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(rowButton).ToBeFocusedAsync();
         await ExpectSavedAsync(page);
         await Paragraph(page, 1).ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         dialog = await DialogAsync(page);
         await DeviceChoice(dialog, 0).CheckAsync();
         await SaveShotAsync(page, "03-partial-dialog", dialog);
@@ -142,7 +142,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
 
         // 清空设备限制，保存 REST 应省略 visibility；撤销只恢复该次可见性设置。
         await rowButton.ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         dialog = await DialogAsync(page);
         await ExpectChoicesAsync(dialog, false, 0);
         await DeviceChoice(dialog, 0).UncheckAsync();
@@ -215,7 +215,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
         await ScanAccessibilityAsync(page, "06-reopened-hiddenstate");
         Assert.Equal(finalBody, await FetchBodyAsync(page, id));
         await Row(page, 5).Locator(".npe-lv__button").ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         dialog = await DialogAsync(page);
         await ExpectChoicesAsync(dialog, false, 0, 1, 2);
         await Assertions.Expect(ApplyButton(dialog)).ToBeDisabledAsync();
@@ -366,7 +366,7 @@ public sealed class EditorVisibilityTests(HostFixture host) : E2EFlow(host)
     private static async Task SetDevicesAsync(IPage page, int paragraph, int[] devices)
     {
         await Row(page, paragraph).Locator(".npe-lv__button").ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+KeyH");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+KeyH");
         var dialog = await DialogAsync(page);
         foreach (var device in devices)
             await DeviceChoice(dialog, device).CheckAsync();

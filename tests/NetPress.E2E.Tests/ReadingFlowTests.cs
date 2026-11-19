@@ -66,7 +66,7 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
         var blog = await CreateAsync(page, "page", Request($"博客 {tag}", $"blog-{tag}", "文章都列在这一页。"));
         var blogUrl = blog.GetProperty("url").GetString()!;
 
-        // 三篇文章：都是「现在」发布的，所以是站点上最新的三篇（文章页是归档路由，置顶不上浮）
+        // 三篇文章按顺序发布，组成文章页的最新分页窗口。其他场景会清理各自的置顶，避免首屏追加页外文章。
         var titles = new List<string>();
         for (var i = 1; i <= 3; i++)
         {
@@ -102,7 +102,12 @@ public sealed class ReadingFlowTests(HostFixture host) : E2EFlow(host)
             // 第 2 页：剩下那一篇；「下一页」的地址按文章页的 slug 拼
             await Assertions.Expect(visitor.Locator(".np-query-pagination-next")).ToHaveAttributeAsync("href", blogUrl + "/page/2");
             await visitor.GotoAsync(blogUrl + "/page/2");
-            await Assertions.Expect(visitor.Locator(".np-query-pagination [aria-current=page]")).ToHaveTextAsync("2");
+            // 文章正文也能包含自己的分页，用返回文章归档首页的上一页链接定位主分页。
+            var archivePagination = visitor.Locator(".np-query-pagination").Filter(new()
+            {
+                Has = visitor.Locator($"a.np-query-pagination-previous[href='{blogUrl}']"),
+            });
+            await Assertions.Expect(archivePagination.Locator("[aria-current=page]")).ToHaveTextAsync("2");
             await Assertions.Expect(visitor.Locator("main")).ToContainTextAsync(titles[0]);
 
             // 做了首页的那一页，自己的固定链接照常还能打开

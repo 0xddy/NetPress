@@ -380,12 +380,14 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
             <script>alert('markdown-e2e')</script>
             """;
-        var code = page.Locator(".npe-doc pre[data-np-markdown] > code");
-        await ExpectVisibleAsync(code);
+        var markdown = page.Locator(".npe-doc pre[data-np-markdown]");
+        var code = markdown.Locator(":scope > code");
+        await ExpectVisibleAsync(markdown);
+        await Assertions.Expect(code).ToHaveCountAsync(1);
         // 使用浏览器剪贴板与原生粘贴键，确保空行和 Markdown 标记经过真实作者输入路径。
         await session.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"], new() { Origin = Host.BaseUrl });
         await page.EvaluateAsync("text => navigator.clipboard.writeText(text)", source);
-        await page.Locator(".npe-doc pre[data-np-markdown]").ClickAsync();
+        await markdown.ClickAsync();
         await page.Keyboard.PressAsync("ControlOrMeta+KeyV");
         // 系统剪贴板可能转换换行格式；先验证输入完整，再以实际粘贴值检查持久化的逐字往返。
         await Assertions.Expect(code).ToHaveTextAsync(new Regex("^" + Regex.Escape(source.ReplaceLineEndings("\n")).Replace("\\n", "\\r?\\n", StringComparison.Ordinal) + "$"));
@@ -507,16 +509,20 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         await Assertions.Expect(table.Locator("tr")).ToHaveCountAsync(3);
         await RevealToolbarAsync(table);
-        await slot.Locator("button[aria-label=表格]").ClickAsync();
+        await slot.GetByRole(AriaRole.Button, new() { Name = "编辑表格", Exact = true }).ClickAsync();
         await page.Locator("[role=menu] [role^=menuitem]", new PageLocatorOptions { HasText = "第一行是表头" }).ClickAsync();
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
         // 选择第二列的正文格，整列（含表头）右对齐，第一列继续继承默认方向。
         await table.Locator("tr").Nth(1).Locator("td").Nth(1).ClickAsync();
         await slot.GetByRole(AriaRole.Button, new() { Name = "更改列对齐方式", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Menuitemradio, new() { Name = "列右对齐", Exact = true }).ClickAsync();
-        await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
-        await Assertions.Expect(table.Locator("tr").First.Locator("td").Nth(1)).ToHaveCSSAsync("text-align", "right");
-        await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
+        var headerCell = table.Locator("tbody > tr:first-child > th:nth-child(2)");
+        var alignedBodyCells = table.Locator("tbody > tr > td:nth-child(2).has-text-align-right");
+        var alignedFirstColumn = table.Locator("tr > :first-child[class*='has-text-align-']");
+        await Assertions.Expect(headerCell).ToHaveClassAsync("has-text-align-right");
+        await Assertions.Expect(headerCell).ToHaveCSSAsync("text-align", "right");
+        await Assertions.Expect(alignedBodyCells).ToHaveCountAsync(2);
+        await Assertions.Expect(alignedFirstColumn).ToHaveCountAsync(0);
 
         await page.Keyboard.PressAsync("Escape");
 
@@ -583,8 +589,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await front.CloseAsync();
         await page.ReloadAsync();
         await Assertions.Expect(table).ToHaveAttributeAsync("data-header", "");
-        await Assertions.Expect(table.Locator("td:nth-child(2).has-text-align-right")).ToHaveCountAsync(3);
-        await Assertions.Expect(table.Locator("td:nth-child(1)[class*='has-text-align-']")).ToHaveCountAsync(0);
+        await Assertions.Expect(headerCell).ToHaveClassAsync("has-text-align-right");
+        await Assertions.Expect(alignedBodyCells).ToHaveCountAsync(2);
+        await Assertions.Expect(alignedFirstColumn).ToHaveCountAsync(0);
 
         // 同一张已发布图片：装饰开关清除可访问文案，撤销恢复，保存后的前台保持相同语义。
         await CheckDecorativeImageAsync(page, permalink);
@@ -604,8 +611,8 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(embed).ToHaveAttributeAsync("data-state", "ready");
         await Assertions.Expect(embed).ToHaveAttributeAsync("data-provider", "bilibili");
-        await Assertions.Expect(embed.Locator("iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
-        await Assertions.Expect(embed).ToContainTextAsync("哔哩哔哩");
+        const string playerUrl = "https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&autoplay=0";
+        await Assertions.Expect(embed.Locator("iframe")).ToHaveAttributeAsync("src", playerUrl);
 
         // —— 步骤：不支持的地址留在表单里并提示 ——
         await InsertAsync(page, "嵌入");
@@ -632,7 +639,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         front.SetDefaultTimeout(Timeout);
         await front.GotoAsync(galleryLink);
         main = front.Locator("main");
-        await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", new Regex("player\\.bilibili\\.com"));
+        await Assertions.Expect(main.Locator("figure.np-embed iframe")).ToHaveAttributeAsync("src", playerUrl);
         await Assertions.Expect(main.Locator("figure.np-gallery img")).ToHaveCountAsync(2);
         Assert.Equal("flex", await main.Locator("figure.np-gallery").EvaluateAsync<string>("el => getComputedStyle(el).display"));
     }
@@ -654,7 +661,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         }
 
         await page.Keyboard.TypeAsync("右下");
-        var tableMenu = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "表格", Exact = true });
+        var tableMenu = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "编辑表格", Exact = true });
         var merge = page.GetByRole(AriaRole.Menuitem, new() { Name = "合并单元格", Exact = true });
         var split = page.GetByRole(AriaRole.Menuitem, new() { Name = "拆分单元格", Exact = true });
         await RevealToolbarAsync(table);
@@ -909,7 +916,9 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await OpenBlockPanelsAsync(page);
         await SelectTopLevelBlockAsync(page, 1);
         var image = page.Locator("figure.npe-image");
-        var img = image.Locator(".npe-image__body img");
+        const string imageBodySelector = "figure.npe-image .npe-image__body";
+        var imageBody = page.Locator(imageBodySelector);
+        var img = imageBody.Locator("img");
         var caption = image.Locator("figcaption");
         var settings = page.Locator(".npe-block-tab");
         var decorative = settings.GetByRole(AriaRole.Checkbox, new() { Name = "标记为装饰", Exact = true });
@@ -925,9 +934,27 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             await tab.ClickAsync();
             await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true");
         }
+        async Task SelectImageAsync()
+        {
+            // Undo 可能重建预览节点。每帧用当前 DOM 取坐标，再通过负责选区的容器点击图片中心。
+            var geometry = await page.WaitForFunctionAsync("""
+                selector => {
+                  const body = document.querySelector(selector);
+                  const bitmap = body?.querySelector('img');
+                  if (!bitmap) return null;
+                  const rect = bitmap.getBoundingClientRect();
+                  if (!rect.width || !rect.height) return null;
+                  const container = body.getBoundingClientRect();
+                  return [rect.left - container.left + rect.width / 2, rect.top - container.top + rect.height / 2];
+                }
+                """, imageBodySelector);
+            var point = await geometry.JsonValueAsync<float[]>();
+            await geometry.DisposeAsync();
+            await imageBody.ClickAsync(new() { Position = new() { X = point[0], Y = point[1] } });
+        }
         async Task OpenImageLinkAsync()
         {
-            await img.ClickAsync();
+            await SelectImageAsync();
             await linkButton.ClickAsync();
             await Assertions.Expect(linkDialog).ToBeVisibleAsync();
         }
@@ -998,8 +1025,8 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(caption).ToBeHiddenAsync();
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
-        // 设置栏正在持有焦点时画布浮栏会隐藏；点击图片本身，避免宽外壳的中心碰到缩放手柄。
-        await img.ClickAsync();
+        // 设置栏正在持有焦点时画布浮栏会隐藏，先回到图片区块。
+        await SelectImageAsync();
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label='链接'], .npe-wbt button[aria-label='链接（已设置）']")).ToHaveCountAsync(0);
         var replace = page.Locator(".npe-wbt__slot").GetByRole(AriaRole.Button, new() { Name = "替换", Exact = true });
         await Assertions.Expect(replace).ToBeEnabledAsync();
@@ -1018,7 +1045,8 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
 
         // 实际选择媒体后仍为装饰图；撤销替换后再走浏览器文件选择入口。
-        await img.ClickAsync();
+        var originalSource = await img.GetAttributeAsync("src") ?? throw new InvalidOperationException("图片缺少地址。");
+        await SelectImageAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "打开媒体库", Exact = true }).ClickAsync();
         await picker.GetByRole(AriaRole.Option, new() { Name = libraryReplacement.GetProperty("title").GetString(), Exact = true }).ClickAsync();
@@ -1029,12 +1057,12 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
         await Assertions.Expect(image.Locator(".npe-image__link")).ToHaveCountAsync(0);
         await UndoEditorAsync(page);
-        await img.ClickAsync();
+        await Assertions.Expect(img).ToHaveAttributeAsync("src", originalSource);
+        await SelectImageAsync();
         await replace.ClickAsync();
-        var beforeUpload = await img.GetAttributeAsync("src") ?? "";
         var chooser = await page.RunAndWaitForFileChooserAsync(() => replacement.GetByRole(AriaRole.Menuitem, new() { Name = "上传", Exact = true }).ClickAsync());
         await chooser.SetFilesAsync(Png("replacement.png", (120, 70, 30)));
-        await Assertions.Expect(img).Not.ToHaveAttributeAsync("src", beforeUpload);
+        await Assertions.Expect(img).Not.ToHaveAttributeAsync("src", originalSource);
         await Assertions.Expect(img).ToHaveAttributeAsync("src", new Regex("^/media/"));
         await Assertions.Expect(img).ToHaveAttributeAsync("role", "none");
         await Assertions.Expect(img).ToHaveAttributeAsync("alt", "");
@@ -1051,7 +1079,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
 
         // URL 编辑取消不改变图片；应用解除媒体 ID，保留作者文案和说明，保存后可撤销。
         var source = await img.GetAttributeAsync("src") ?? throw new InvalidOperationException("图片缺少地址。");
-        await img.ClickAsync();
+        await SelectImageAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Button, new() { Name = "编辑链接", Exact = true }).ClickAsync();
         await replacement.Locator("input[type=text]").FillAsync(source + "?cancelled=1");
@@ -1073,7 +1101,7 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             Assert.False(attrs.TryGetProperty("url", out _));
             Assert.Equal("封面说明", attrs.GetProperty("caption").GetString());
         }
-        await img.ClickAsync();
+        await SelectImageAsync();
         await replace.ClickAsync();
         await replacement.GetByRole(AriaRole.Menuitem, new() { Name = "重置", Exact = true }).ClickAsync();
         await Assertions.Expect(image).ToHaveAttributeAsync("data-state", "empty");
@@ -1191,16 +1219,26 @@ public sealed class EditorBlocksTests(HostFixture host) : E2EFlow(host)
             var fullHeight = slot.GetByRole(AriaRole.Button, new() { Name = "全高", Exact = true });
             var initialHeight = await cover.EvaluateAsync<string>("el => el.style.minHeight");
             var initialComputedHeight = await cover.EvaluateAsync<string>("el => getComputedStyle(el).minHeight");
+            var canvasHeight = await page.Locator(".npe-app__canvas").EvaluateAsync<string>("el => getComputedStyle(el).height");
             await fullHeight.ClickAsync();
             await Assertions.Expect(fullHeight).ToHaveAttributeAsync("aria-pressed", "true");
-            Assert.Equal("100vh", await cover.EvaluateAsync<string>("el => el.style.minHeight"));
-            await Assertions.Expect(cover).ToHaveCSSAsync("min-height", await page.EvaluateAsync<string>("() => innerHeight + 'px'"));
+            Assert.Equal("calc(100 * var(--npe-cover-viewport-height-unit, 1vh))", await cover.EvaluateAsync<string>("el => el.style.minHeight"));
+            await Assertions.Expect(cover).ToHaveCSSAsync("min-height", canvasHeight);
             await fullHeight.ClickAsync();
             await Assertions.Expect(fullHeight).ToHaveAttributeAsync("aria-pressed", "false");
             Assert.Equal(initialHeight, await cover.EvaluateAsync<string>("el => el.style.minHeight"));
             await Assertions.Expect(cover).ToHaveCSSAsync("min-height", initialComputedHeight);
-            await paragraph.ClickAsync();
-            await MoveEditorCaretAsync(page, "End");
+            var textEnd = await paragraph.EvaluateAsync<float[]>("""
+                element => {
+                  const range = element.ownerDocument.createRange();
+                  range.selectNodeContents(element);
+                  const text = range.getBoundingClientRect();
+                  const box = element.getBoundingClientRect();
+                  return [text.right - box.left - 1, text.top - box.top + text.height / 2];
+                }
+                """);
+            await paragraph.ClickAsync(new() { Position = new() { X = textEnd[0], Y = textEnd[1] } });
+            Assert.True(await paragraph.EvaluateAsync<bool>("element => element.contains(element.ownerDocument.getSelection().anchorNode)"));
             await page.Keyboard.TypeAsync("：真实封面正文");
             const string text = "封面说明：真实封面正文";
             await Assertions.Expect(paragraph).ToHaveTextAsync(text);

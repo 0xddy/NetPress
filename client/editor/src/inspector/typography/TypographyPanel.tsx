@@ -538,7 +538,6 @@ function TypographySession({
       return {
         id,
         label,
-        ariaLabel: sprintf(__("DimensionsPanel.Reset"), label),
         shortcut: __("ColorRow.Reset"),
         closeOnSelect: false,
         onSelect: () => reset(names),

@@ -55,7 +55,7 @@ public abstract partial class E2EFlow
     /// <param name="expected">预期区块树。</param>
     protected static async Task SaveBodyAndAssertAsync(IPage page, long id, JsonNode expected)
     {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
+        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+KeyS"),
             response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
         Assert.True(response.Ok, await response.TextAsync());
         await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");

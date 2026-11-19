@@ -229,22 +229,26 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
         await Assertions.Expect(label).ToHaveTextAsync("密码保护");
         var permalink = await page.Locator("[data-np-slug] a").First.GetAttributeAsync("href");
         Assert.False(string.IsNullOrEmpty(permalink), "没有拿到固定链接。");
+        var postId = ContentIdOf(page.Url);
 
         // —— 步骤：列表：标题后面「— 密码保护」；快速编辑再勾上「置顶这篇文章」→「— 密码保护, 置顶」 ——
-        await page.GotoAsync("/admin/content/post?q=" + Uri.EscapeDataString(title));
-        var row = page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title });
+        var listUrl = "/admin/content/post?q=" + Uri.EscapeDataString(title);
+        await page.GotoAsync(listUrl);
+        var row = page.Locator(FormattableString.Invariant($"tr[data-np-row='{postId}']"));
         await Assertions.Expect(row.Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护");
         await row.HoverAsync();
         await row.Locator("[data-np-quick-edit]").ClickAsync();
         await Assertions.Expect(page.Locator("[data-np-inline-field=password]")).ToHaveValueAsync(password);
-        await page.CheckAsync("[data-np-inline-sticky]");
-        await page.ClickAsync("[data-np-inline-save]");
-        await Assertions.Expect(page.Locator("tr[data-np-inline-row]")).ToHaveCountAsync(0);
-        await Assertions.Expect(page.Locator("tr[data-np-row]", new PageLocatorOptions { HasText = title }).Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护, 置顶");
-
-        // —— 步骤：前台：访客先看到密码表单，输对了才看到正文 ——
-        await using (var guest = await VisitAsync())
+        var sticky = page.Locator("[data-np-inline-sticky]");
+        try
         {
+            await sticky.CheckAsync();
+            await page.ClickAsync("[data-np-inline-save]");
+            await Assertions.Expect(page.Locator("tr[data-np-inline-row]")).ToHaveCountAsync(0);
+            await Assertions.Expect(row.Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护, 置顶");
+
+            // —— 步骤：前台：访客先看到密码表单，输对了才看到正文 ——
+            await using var guest = await VisitAsync();
             guest.Page.SetDefaultTimeout(Timeout);
             await guest.Page.GotoAsync(permalink!);
             var form = guest.Page.Locator(".post-password-form");
@@ -254,6 +258,17 @@ public sealed class ContentInteractionFlowTests(HostFixture host) : E2EFlow(host
             await form.Locator("input[type=submit]").ClickAsync();
             await Assertions.Expect(guest.Page.Locator("body")).ToContainTextAsync("密码保护的正文。");
             await Assertions.Expect(guest.Page.Locator(".post-password-form")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            // 仅清除本篇文章的置顶，保留密码保护与发布状态。
+            await page.GotoAsync(listUrl);
+            await row.HoverAsync();
+            await row.Locator("[data-np-quick-edit]").ClickAsync();
+            await sticky.UncheckAsync();
+            await page.ClickAsync("[data-np-inline-save]");
+            await Assertions.Expect(page.Locator("tr[data-np-inline-row]")).ToHaveCountAsync(0);
+            await Assertions.Expect(row.Locator(".np-cell-state")).ToHaveTextAsync("— 密码保护");
         }
 
         // —— 步骤：新建：标题框失焦后按标题问一次固定链接，那一行才露出来 ——

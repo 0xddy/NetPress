@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Deque.AxeCore.Commons;
 using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 
@@ -37,6 +38,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         var editPath = new Uri(page.Url).PathAndQuery;
         await using var classicEditor = await ClassicEditorScope.OpenAsync(page.Context, defaultToClassic: false, allowSwitching: true);
 
+        const string themeSettingsPath = "/admin/themes/twentytwentyfive/settings";
         (string Name, string Path)[] pages =
         [
             ("仪表盘", "/admin"),
@@ -48,7 +50,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
             ("菜单 · 管理位置", "/admin/menus?action=locations"),
             ("站点设置", "/admin/settings"),
             ("应用", "/admin/applications"),
-            ("主题设置", "/admin/themes/twentytwentyfive/settings"),
+            ("主题设置", themeSettingsPath),
         ];
 
         foreach (var (name, path) in pages)
@@ -67,7 +69,10 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
                     .ToHaveCSSAsync("text-decoration-line", "underline");
             }
 
-            await ScanAsync(page, $"{name}（{path}）");
+            // 预览 iframe 禁止运行脚本。axe 4.14.0 在帧内等待计时器，导致主题设置扫描挂起。
+            // 扫描宿主页面及 iframe 元素，保留预览的沙箱设置。上游修复：dequelabs/axe-core-nuget#300。
+            var options = path == themeSettingsPath ? new AxeRunOptions { Iframes = false } : null;
+            await ScanAsync(page, $"{name}（{path}）", options);
         }
 
         // —— 步骤：区块编辑页（刚发的那一篇）：新外壳是整页应用，没有后台页头，等外壳与画布挂好再扫 ——
@@ -170,7 +175,7 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
         await ExpectVisibleAsync(canvas);
         await FillTitleAsync(page, rich + "（改）");
         await page.Locator(".npe-doc > p").First.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await MoveEditorCaretAsync(page, "End");
         await page.Keyboard.TypeAsync("追加的几个字");
         await SaveDraftAsync(page);
 
@@ -199,9 +204,20 @@ public sealed class AccessibilityTests(HostFixture host, ITestOutputHelper outpu
     /// <summary>扫一个状态：跑一次 axe，全部违例记进报告，严重的攒进失败列表。</summary>
     /// <param name="page">页面（已经在要扫的状态上）。</param>
     /// <param name="name">状态名（报告里的一段标题）。</param>
-    private async Task ScanAsync(IPage page, string name)
+    /// <param name="options">当前页面的扫描选项。</param>
+    private async Task ScanAsync(IPage page, string name, AxeRunOptions? options = null)
     {
-        var result = await page.RunAxe();
+        output.WriteLine($"运行 axe {name}");
+        AxeResult result;
+        try
+        {
+            result = await page.RunAxe(options).WaitAsync(TimeSpan.FromMilliseconds(Timeout), TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException exception)
+        {
+            throw new TimeoutException($"axe 扫描超时 {name}（{page.Url}）", exception);
+        }
+
         var violations = result.Violations;
         var severe = violations.Where(static v => Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase)).ToList();
         var mild = violations.Where(static v => !Severe.Contains(v.Impact, StringComparer.OrdinalIgnoreCase)).ToList();

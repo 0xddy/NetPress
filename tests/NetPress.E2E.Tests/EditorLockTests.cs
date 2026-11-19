@@ -55,8 +55,7 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await CloseMenuAsync(page);
 
         await ExpectDeleteBlockedAsync(page, paragraph, ParagraphText);
-        await paragraph.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await PlaceCaretAtEndAsync(paragraph);
         await page.Keyboard.TypeAsync("，文字修改成功。");
         await Assertions.Expect(paragraph).ToHaveTextAsync(EditedText);
         await Assertions.Expect(toolbar).ToHaveCountAsync(0);
@@ -367,10 +366,8 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
     private static async Task ExpectInsertionDisabledAsync(IPage page)
     {
         var menu = await OpenOptionsAsync(page);
-        foreach (var name in new[] { "创建副本", "在之前添加", "在之后添加" })
-        {
-            await Assertions.Expect(menu.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex("^" + name) })).ToBeDisabledAsync();
-        }
+        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex("^创建副本") })).ToBeDisabledAsync();
+        await Assertions.Expect(menu.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex("^在(之前|之后)添加") })).ToHaveCountAsync(0);
 
         await ExpectRemovalHiddenAsync(menu);
         await CloseMenuAsync(page);
@@ -383,17 +380,25 @@ public sealed class EditorLockTests(HostFixture host) : E2EFlow(host)
         await ExpectMoveLockedAsync(page);
         await ExpectInsertionDisabledAsync(page);
         await ExpectDeleteBlockedAsync(page, block, text);
-        await block.ClickAsync();
-        await page.Keyboard.PressAsync("End");
+        await PlaceCaretAtEndAsync(block);
         var group = page.Locator(".npe-doc > .npe-group");
         await page.Keyboard.PressAsync("Enter");
         await page.Keyboard.PressAsync("Control+Alt+y");
-        await page.Keyboard.PressAsync("Control+Shift+d");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+d");
         await Assertions.Expect(group.Locator("p")).ToHaveTextAsync([ChildText, NestedText]);
         await Assertions.Expect(group.Locator(".npe-group")).ToHaveCountAsync(1);
         await Assertions.Expect(block).ToHaveTextAsync(text);
         await RestoreToolbarAsync(block);
     }
+
+    /// <summary>在锁住结构的正文中定位插入点，后续按键验证由编辑器处理。</summary>
+    private static async Task PlaceCaretAtEndAsync(ILocator block) =>
+        await block.EvaluateAsync("""
+            element => {
+              element.closest('.npe-doc').focus();
+              element.ownerDocument.getSelection().collapse(element, element.childNodes.length);
+            }
+            """);
 
     /// <summary>输入或方向键后以两次不同坐标的真实移动退出输入态，保留文字及区块选区。</summary>
     private static async Task RestoreToolbarAsync(ILocator block)

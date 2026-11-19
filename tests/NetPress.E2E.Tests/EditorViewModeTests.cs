@@ -24,10 +24,11 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await title.FocusAsync();
         // WP 画布独立于后台语言，中文回退与一般按钮、组件标签各自的字体栈分别核对。
         await Assertions.Expect(page.Locator(".npe-canvas")).ToHaveAttributeAsync("lang", "");
-        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("font-family", new Regex("BlinkMacSystemFont"));
+        var adminFont = new Regex("""^-apple-system, (?:BlinkMacSystemFont|"?system-ui"?), "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif$""");
+        await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("font-family", adminFont);
         await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("color", "rgb(239, 240, 242)");
         await Assertions.Expect(page.Locator(".npe-header__publish")).ToHaveCSSAsync("background-color", "rgb(56, 88, 233)");
-        await Assertions.Expect(page.Locator(".npe-post-row__label").First).ToHaveCSSAsync("font-family", new Regex("BlinkMacSystemFont"));
+        await Assertions.Expect(page.Locator(".npe-post-row__label").First).ToHaveCSSAsync("font-family", adminFont);
         await Assertions.Expect(page.Locator(".npe-post-card__title")).ToHaveCSSAsync("font-family", new Regex("system-ui"));
         await Assertions.Expect(page.Locator(".npe-c-tabs__tab").First).ToHaveCSSAsync("font-family", new Regex("system-ui"));
         await Assertions.Expect(title).ToBeFocusedAsync();
@@ -76,7 +77,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > h1")).ToHaveTextAsync("第二段文字");
         await page.Keyboard.PressAsync("Shift+Alt+0");
         await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(2);
-        await page.Keyboard.PressAsync("Shift+Home");
+        await MoveEditorCaretAsync(page, "Shift+Home");
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label=粗体]")).ToBeEnabledAsync();
         await page.Keyboard.PressAsync("Shift+Alt+d");
         await Assertions.Expect(page.Locator(".npe-doc :is(s,del)")).ToHaveTextAsync("第二段文字");
@@ -88,7 +89,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc code")).ToHaveCountAsync(0);
         await page.Keyboard.PressAsync("ArrowRight");
 
-        await page.Keyboard.PressAsync("Shift+Alt+h");
+        await PressEditorAccessKeyAsync(page, "KeyH");
         var shortcuts = page.Locator(".npe-shortcuts[role=dialog]");
         await Assertions.Expect(shortcuts).ToHaveCSSAsync("opacity", "1");
         var shortcutsBox = (await shortcuts.BoundingBoxAsync())!;
@@ -116,7 +117,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await ExpectVisibleAsync(page.Locator("#npe-toolbar-dock .npe-wbt"));
         await Assertions.Expect(page.Locator("#npe-toolbar-dock .npe-wbt")).ToHaveCSSAsync("height", "64px");
         await Assertions.Expect(page.Locator("#npe-toolbar-dock .npe-wbt button[aria-label=粗体]")).ToHaveCSSAsync("height", "32px");
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         await command.FillAsync("顶部工具栏");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(page.Locator("#npe-toolbar-dock")).ToHaveCountAsync(0);
@@ -126,7 +127,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-doc > p").Last).ToHaveCSSAsync("opacity", "1");
         await ToggleViewAsync(page, "焦点模式");
         await page.Locator(".npe-doc > p").Last.ClickAsync();
-        await page.Keyboard.PressAsync("Control+Shift+Backslash");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Backslash");
         await Assertions.Expect(page.Locator(".npe-app")).ToHaveClassAsync(new Regex("is-distraction-free"));
         await Assertions.Expect(page.Locator(".npe-app__sidebar")).ToBeHiddenAsync();
         await Assertions.Expect(page.Locator("#np-adminbar")).ToBeHiddenAsync();
@@ -134,7 +135,7 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-app__header")).ToHaveCSSAsync("opacity", "0");
         await page.Mouse.MoveAsync(700, 30);
         await Assertions.Expect(page.Locator(".npe-app__header")).ToHaveCSSAsync("opacity", "1");
-        await page.Keyboard.PressAsync("Control+Shift+Backslash");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Backslash");
         await ExpectVisibleAsync(page.Locator(".npe-app__sidebar"));
 
         // 从插入器拖一个新区块，保留原选区的文字，落下只插一次。
@@ -182,10 +183,10 @@ public sealed class EditorViewModeTests(HostFixture host) : E2EFlow(host)
         // 点击首字进入文本编辑；段落中部的大片空白也可触发区块选择。
         await linkedParagraph.ClickAsync(new() { Position = new Position { X = 3, Y = 8 } });
         await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
-        await page.Keyboard.PressAsync("Home");
-        await page.Keyboard.PressAsync("Shift+End");
+        await MoveEditorCaretAsync(page, "Home");
+        await MoveEditorCaretAsync(page, "Shift+End");
         await Assertions.Expect(page.Locator(".npe-wbt button[aria-label=链接]")).ToBeEnabledAsync();
-        await page.Keyboard.PressAsync("Control+k");
+        await page.Keyboard.PressAsync("ControlOrMeta+k");
         await page.Locator(".npe-wlink__input").FillAsync(targetTitle);
         await Assertions.Expect(page.Locator(".npe-wlink-search__item")).ToHaveCountAsync(1);
         await page.Keyboard.PressAsync("ArrowDown");

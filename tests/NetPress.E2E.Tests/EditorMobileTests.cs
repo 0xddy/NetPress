@@ -83,7 +83,7 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             await page.SetViewportSizeAsync(783, 844);
             await Assertions.Expect(sidebar).ToHaveCSSAsync("width", "280px");
             await page.SetViewportSizeAsync(390, 844);
-            await TapAsync(settings);
+            // 回到紧凑视口时设置栏自动收起，文档概览保留先前的开关。
             await Assertions.Expect(settings).ToHaveAttributeAsync("aria-expanded", "false");
             await Assertions.Expect(left).ToBeVisibleAsync();
             await TapAsync(overview);
@@ -156,7 +156,7 @@ public sealed class EditorMobileTests(HostFixture host) : E2EFlow(host)
             stage = "触摸保存草稿按钮";
             // 选中区块不产生文档改动；追加文字使按钮即使在自动保存后也可点击。
             await TapAsync(page.Locator(".npe-doc > p").Nth(1));
-            await page.Keyboard.PressAsync("Control+End");
+            await MoveEditorCaretAsync(page, "Control+End");
             await page.Keyboard.InsertTextAsync("已核对。");
             await TapAsync(page.Locator(".npe-header__save-draft"));
             await Assertions.Expect(page.Locator(".npe-saved-state.is-saved")).ToHaveTextAsync("已保存");

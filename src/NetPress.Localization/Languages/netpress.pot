@@ -2054,7 +2054,7 @@ msgstr ""
 #: client/editor/src/inspector/BackgroundImageRow.tsx:239
 #: client/editor/src/inspector/BackgroundImageRow.tsx:243
 #: client/editor/src/inspector/BackgroundImageRow.tsx:289
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:589
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:588
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:174
 msgid "BackgroundImage.Image"
 msgstr ""
@@ -2142,7 +2142,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:343
 #: client/editor/src/inspector/query/QueryPanel.tsx:402
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:552
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:551
 msgid "BindingsPanel.HideAndReset"
 msgstr ""
 
@@ -2175,7 +2175,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:497
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:697
 #: client/editor/src/inspector/supports.tsx:286
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:565
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:564
 msgid "BindingsPanel.ResetAll"
 msgstr ""
 
@@ -2189,7 +2189,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:344
 #: client/editor/src/inspector/query/QueryPanel.tsx:403
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:659
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:552
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:551
 msgid "BindingsPanel.Show"
 msgstr ""
 
@@ -2411,8 +2411,8 @@ msgid "BlockPanel.Transform"
 msgstr ""
 
 #: client/editor/src/inspector/BlockPanel.tsx:1000
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:860
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:868
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:859
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:867
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:19
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:27
 msgid "BlockPanel.Typography"
@@ -3572,8 +3572,8 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:147
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:152
 #: client/editor/src/inspector/supports.tsx:114
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:702
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:726
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:701
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:725
 #: client/editor/src/toolbar/GalleryLinkControl.tsx:146
 #: client/editor/src/toolbar/segments.tsx:117
 #: client/npui/src/behaviors/comment-edit.ts:167
@@ -3611,8 +3611,8 @@ msgstr ""
 #: client/editor/src/inspector/OverlayColorPanel.tsx:49
 #: client/editor/src/inspector/colors/ColorRow.tsx:23
 #: client/editor/src/inspector/supports.tsx:362
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:581
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:591
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:580
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:590
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:61
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:175
 #: src/NetPress.Admin/Components/Shared/ThemeDesignColorPicker.razor:2
@@ -3676,7 +3676,7 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:651
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:683
 #: client/editor/src/inspector/supports.tsx:277
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:542
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:541
 #: client/editor/src/toolbar/AudioControls.tsx:222
 #: client/editor/src/toolbar/VideoControls.tsx:195
 #: src/NetPress.Admin/Components/Pages/ThemeSettingsPage.razor:240
@@ -4992,8 +4992,8 @@ msgstr ""
 #: client/editor/src/inspector/supports.tsx:138
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:90
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:352
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:616
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:646
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:615
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:645
 #: client/editor/src/schema/definitions.ts:453
 #: client/editor/src/schema/definitions.ts:1667
 #: client/editor/src/schema/definitions.ts:1850
@@ -8089,7 +8089,6 @@ msgstr ""
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:656
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:681
 #: client/editor/src/inspector/supports.tsx:275
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:541
 #: src/NetPress.Admin/Components/Shared/ThemeDesignLayout.razor:18
 msgid "DimensionsPanel.Reset"
 msgstr ""
@@ -8106,7 +8105,7 @@ msgstr ""
 
 #: client/editor/src/inspector/BackgroundImageRow.tsx:371
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:634
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:583
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:582
 #: client/editor/src/schema/definitions.ts:692
 #: client/npui/src/behaviors/media-picker.ts:626
 #: src/NetPress.Blocks/Core/CoreBlocks.cs:280
@@ -10320,7 +10319,7 @@ msgstr ""
 #: client/editor/src/inspector/OverlayColorPanel.tsx:226
 #: client/editor/src/inspector/colors/GradientRow.tsx:199
 #: client/editor/src/inspector/colors/GradientRow.tsx:232
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:593
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:592
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:47
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:59
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:176
@@ -12671,7 +12670,7 @@ msgstr ""
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:186
 #: client/editor/src/inspector/layout/LayoutPanel.tsx:405
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:670
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:557
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:556
 msgid "LayoutPanel.IsNowVisible"
 msgstr ""
 
@@ -13411,7 +13410,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:491
 #: client/editor/src/classic/tools-dialog.ts:387
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:606
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:605
 #: client/editor/src/toolbar/BlockFormats.tsx:205
 #: client/editor/src/toolbar/InlineToolbar.tsx:191
 #: client/npui/src/behaviors/quicktags.ts:26
@@ -13506,7 +13505,7 @@ msgstr ""
 
 #: client/editor/src/classic/main.ts:492
 #: client/editor/src/classic/tools-dialog.ts:388
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:622
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:621
 #: client/editor/src/toolbar/BlockFormats.tsx:214
 #: client/editor/src/toolbar/InlineToolbar.tsx:192
 #: client/npui/src/behaviors/quicktags.ts:37
@@ -13550,7 +13549,7 @@ msgid "Main.SpecialCharacter"
 msgstr ""
 
 #: client/editor/src/classic/main.ts:341
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:710
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:709
 #: client/editor/src/toolbar/InlineToolbar.tsx:200
 #: client/editor/src/toolbar/format-options.ts:10
 msgid "Main.Strikethrough"
@@ -20025,7 +20024,7 @@ msgstr ""
 #: client/editor/src/inspector/query/QueryPanel.tsx:585
 #: client/editor/src/inspector/query/QueryPanel.tsx:627
 #: client/editor/src/inspector/spacing/DimensionsPanel.tsx:726
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:987
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:986
 msgid "QueryPanel.AllOptionsAreCurrentlyHidden"
 msgstr ""
 
@@ -23746,7 +23745,7 @@ msgid "SiteSettingsPage.WeekStartsOn"
 msgstr ""
 
 #: client/editor/src/inspector/labels.ts:46
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:604
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:603
 #: client/npui/src/behaviors/password-field.ts:36
 #: client/npui/src/behaviors/password.ts:24
 #: src/NetPress.Api/Endpoints/MediaEndpoints.cs:123
@@ -24189,8 +24188,8 @@ msgstr ""
 #: client/editor/src/inspector/ElementsPanel.tsx:206
 #: client/editor/src/inspector/NavigationColorPanel.tsx:24
 #: client/editor/src/inspector/supports.tsx:366
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:955
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:967
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:954
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:966
 msgid "Supports.Background"
 msgstr ""
 
@@ -27477,16 +27476,16 @@ msgstr ""
 msgid "TypographyPanel.Appearance"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:964
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:963
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBackground.razor:13
 msgid "TypographyPanel.BackgroundOptions"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:608
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:607
 msgid "TypographyPanel.Black"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:732
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:731
 msgid "TypographyPanel.Capitalize"
 msgstr ""
 
@@ -27495,7 +27494,7 @@ msgstr ""
 msgid "TypographyPanel.Decoration"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:777
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:776
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:61
 msgid "TypographyPanel.DecreaseColumns"
 msgstr ""
@@ -27512,15 +27511,15 @@ msgstr ""
 msgid "TypographyPanel.DropCap"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:609
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:608
 msgid "TypographyPanel.ExtraBlack"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:607
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:606
 msgid "TypographyPanel.ExtraBold"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:601
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:600
 msgid "TypographyPanel.ExtraLight"
 msgstr ""
 
@@ -27528,16 +27527,16 @@ msgstr ""
 msgid "TypographyPanel.FitText"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:830
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:829
 msgid "TypographyPanel.FitTextHelp"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:830
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:829
 msgid "TypographyPanel.FitTextResetHelp"
 msgstr ""
 
 #: client/editor/src/inspector/typography/TypographyPanel.tsx:481
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:920
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:919
 msgid "TypographyPanel.FitTextSmallWarning"
 msgstr ""
 
@@ -27562,11 +27561,11 @@ msgstr ""
 msgid "TypographyPanel.FontSize"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:810
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:809
 msgid "TypographyPanel.Horizontal"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:777
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:776
 #: src/NetPress.Admin/Components/Shared/ThemeDesignBlockField.razor:65
 msgid "TypographyPanel.IncreaseColumns"
 msgstr ""
@@ -27592,7 +27591,7 @@ msgstr ""
 msgid "TypographyPanel.LetterSpacing"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:602
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:601
 msgid "TypographyPanel.Light"
 msgstr ""
 
@@ -27609,7 +27608,7 @@ msgstr ""
 msgid "TypographyPanel.LineIndent"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:731
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:730
 msgid "TypographyPanel.Lowercase"
 msgstr ""
 
@@ -27618,12 +27617,12 @@ msgstr ""
 msgid "TypographyPanel.Orientation"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:603
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:623
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:602
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:622
 msgid "TypographyPanel.Regular"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:605
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:604
 msgid "TypographyPanel.SemiBold"
 msgstr ""
 
@@ -27635,11 +27634,11 @@ msgstr ""
 msgid "TypographyPanel.SetCustomSize"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:847
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:846
 msgid "TypographyPanel.ShowALargeInitialLetter"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:846
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:845
 msgid "TypographyPanel.ShowingLargeInitialLetter"
 msgstr ""
 
@@ -27648,22 +27647,22 @@ msgstr ""
 msgid "TypographyPanel.TextColumns"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:600
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:599
 msgid "TypographyPanel.Thin"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:865
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:864
 #: src/NetPress.Admin/Components/Shared/ThemeDesignTypographyControls.razor:21
 msgid "TypographyPanel.TypographyOptions"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:705
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:704
 #: client/editor/src/toolbar/BlockFormats.tsx:158
 #: client/editor/src/toolbar/InlineToolbar.tsx:195
 msgid "TypographyPanel.Underline"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:730
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:729
 msgid "TypographyPanel.Uppercase"
 msgstr ""
 
@@ -27673,7 +27672,7 @@ msgstr ""
 msgid "TypographyPanel.UseSizePreset"
 msgstr ""
 
-#: client/editor/src/inspector/typography/TypographyPanel.tsx:815
+#: client/editor/src/inspector/typography/TypographyPanel.tsx:814
 msgid "TypographyPanel.Vertical"
 msgstr ""
 

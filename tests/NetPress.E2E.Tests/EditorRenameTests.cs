@@ -113,7 +113,7 @@ public sealed class EditorRenameTests(HostFixture host) : E2EFlow(host)
 
         // 画布单选快捷键打开弹窗，清空恢复默认名；保存后仍能独立撤销这一笔名称变更。
         await paragraphs.ClickAsync();
-        await page.Keyboard.PressAsync("Control+Alt+KeyR");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyR");
         dialog = await RenameDialogAsync(page, CustomName);
         await dialog.GetByRole(AriaRole.Textbox, new() { Name = "显示名称", Exact = true }).FillAsync("");
         await SaveRenameAsync(dialog);
@@ -133,14 +133,14 @@ public sealed class EditorRenameTests(HostFixture host) : E2EFlow(host)
         var rowButton = rows.First.Locator(".npe-lv__button");
         await rowButton.ClickAsync();
         await Assertions.Expect(rowButton).ToBeFocusedAsync();
-        await page.Keyboard.PressAsync("Control+Alt+KeyR");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyR");
         dialog = await RenameDialogAsync(page, CustomName);
         await dialog.GetByRole(AriaRole.Textbox, new() { Name = "显示名称", Exact = true }).FillAsync(CancelledName);
         await page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
         await Assertions.Expect(rowButton).ToBeFocusedAsync();
         await ExpectLabelsAsync(page, CustomName, 1);
-        await page.Keyboard.PressAsync("Control+Alt+KeyR");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyR");
         dialog = await RenameDialogAsync(page, CustomName);
         await dialog.GetByRole(AriaRole.Textbox, new() { Name = "显示名称", Exact = true }).FillAsync(FinalName);
         await SaveRenameAsync(dialog);
@@ -167,7 +167,7 @@ public sealed class EditorRenameTests(HostFixture host) : E2EFlow(host)
         await rows.First.Locator(".npe-lv__button").ClickAsync();
         await page.Keyboard.PressAsync("ArrowDown");
         await Assertions.Expect(rows.Last.Locator(".npe-lv__button")).ToBeFocusedAsync();
-        await page.Keyboard.PressAsync("Control+Alt+KeyR");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyR");
         dialog = await RenameDialogAsync(page, FinalName);
         await dialog.GetByRole(AriaRole.Textbox, new() { Name = "显示名称", Exact = true }).FillAsync(cursorName);
         await SaveRenameAsync(dialog);
@@ -188,7 +188,7 @@ public sealed class EditorRenameTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.Locator(".npe-block-card__description")).ToHaveTextAsync(description);
         await Assertions.Expect(page.Locator(".npe-wbt__switcher button"))
             .ToHaveAttributeAsync("aria-label", "段落：更改区块类型或样式");
-        await page.Keyboard.PressAsync("Control+Alt+KeyR");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyR");
         dialog = await RenameDialogAsync(page, FinalName);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "取消", Exact = true }).ClickAsync();
         await Assertions.Expect(dialog).ToHaveCountAsync(0);

@@ -95,16 +95,15 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         Assert.InRange(layout.GetProperty("controlLeftInset").GetDouble(), 15.5, 16.5);
         Assert.InRange(layout.GetProperty("controlRightInset").GetDouble(), 15.5, 16.5);
 
-        // —— 步骤：变成标题（区块工具栏的切换器）：区块一组里出现「级别」，改成 3 画布变 h3 ——
+        // —— 步骤：通过区块工具栏变换成二级标题，再改成三级标题 ——
         await page.Keyboard.TypeAsync("一节");
         await page.Keyboard.PressAsync("Escape");
         await page.Locator(".npe-wbt__switcher button").ClickAsync();
         await page.Locator("[role=menu] [role=menuitemradio]", new PageLocatorOptions { HasText = "标题" }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h2")).ToHaveTextAsync("一节");
-        await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("标题");
-        var level = block.Locator("input[type=number]").First;
-        await level.FillAsync("3");
-        await level.DispatchEventAsync("input");
+        await Assertions.Expect(block.Locator(".npe-block-card__title")).ToHaveTextAsync("二级标题");
+        await page.Locator(".npe-wbt__switcher button").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "三级标题", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > h3")).ToHaveTextAsync("一节");
 
         // —— 步骤：高级 → 锚点：画布节点拿到 id，存下来的区块树里有 anchor ——
@@ -122,7 +121,7 @@ public sealed class EditorInspectorTests(HostFixture host) : E2EFlow(host)
         await page.Keyboard.TypeAsync("/组");
         await page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(page.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
-        await page.Keyboard.PressAsync("Shift+Alt+o");
+        await PressEditorAccessKeyAsync(page, "KeyO");
         var list = page.Locator(".npe-lv");
         await ExpectVisibleAsync(list);
         await list.Locator(".npe-lv__button").First.ClickAsync();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Web;
 using Microsoft.Playwright;
 
 namespace NetPress.E2E.Tests;
@@ -312,7 +313,14 @@ public sealed class EditorPluginBlocksTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(rendered.Locator("h3")).ToHaveTextAsync(secondHeading);
         await Assertions.Expect(rendered).ToContainTextAsync(venue);
         var classic = visual.GetByRole(AriaRole.Link, new() { Name = "打开经典修订版本界面", Exact = false });
-        Assert.Contains($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions?revision=", await classic.GetAttributeAsync("href") ?? "", StringComparison.Ordinal);
+        var visualUrl = new Uri(page.Url);
+        var revision = HttpUtility.ParseQueryString(visualUrl.Query)["revision"];
+        Assert.Matches(@"^\d+$", revision ?? "");
+        var classicUrl = new Uri(visualUrl, await classic.GetAttributeAsync("href") ?? "");
+        Assert.Equal($"/admin/content/post/{id.ToString(CultureInfo.InvariantCulture)}/revisions", classicUrl.AbsolutePath);
+        var classicQuery = HttpUtility.ParseQueryString(classicUrl.Query);
+        Assert.Equal("block", classicQuery["editor"]);
+        Assert.Equal(revision, classicQuery["revision"]);
         await visual.GetByRole(AriaRole.Button, new() { Name = "退出", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-post-title")).ToHaveTextAsync("未保存的插件修订草稿");
         await SelectUpcomingAsync(page);

@@ -125,7 +125,7 @@ export function VisualRevisionView({ app, selection, select, exit, restored, dir
   return (
     <VisualRevisionScreen
       app={app}
-      contentTitle={type === "post" || type === "page" ? app.post.current().title : undefined}
+      contentTitle={type === "post" || type === "page" ? app.post.get().record.title : undefined}
       design={type === "navigation" || type === "pattern" ? type : undefined}
       entries={entries ?? []}
       selectedId={index >= 0 ? selected! : null}

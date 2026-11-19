@@ -68,7 +68,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
     {
         await OpenBlockEditorAsync(page);
         await FillTitleAsync(page, "样式剪贴板验收 " + Guid.NewGuid().ToString("N")[..8]);
-        await page.Keyboard.PressAsync("Control+Shift+Alt+KeyM");
+        await page.Keyboard.PressAsync("ControlOrMeta+Shift+Alt+KeyM");
         await page.Locator("#npe-code-editor-body").FillAsync(Fixture);
         await page.GetByRole(AriaRole.Button, new() { Name = "退出代码编辑器", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".npe-doc > p")).ToHaveCountAsync(3);
@@ -137,7 +137,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
 
         // 一来源广播到段落和标题，列表 CtrlAltV 一次事务，一次撤销恢复两个目标。
         await SelectRangeAsync(page, 3, 4);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 2 区块。");
         expected = pristine.DeepClone();
         Attrs(expected, 3)["align"] = "center";
@@ -156,7 +156,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         await CloseMenuAsync(page);
         await ExpectSavedAsync(page);
         await SelectRangeAsync(page, 3, 4);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 2 区块。");
         expected = pristine.DeepClone();
         Attrs(expected, 3)["align"] = "center";
@@ -168,7 +168,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         // 空样式来源清除已有样式，画布快捷键不能改动标题级别、锚点及正文。
         await CopyStylesFromRowAsync(page, 6);
         await SelectHeadingAsync(page);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 标题。");
         var cleared = expected.DeepClone();
         Attrs(cleared, 4).Remove("align");
@@ -200,7 +200,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
 
         // 组到标题只传双方支持的属性，宽幅对齐与文字对齐语义分别保存。
         await SelectHeadingAsync(page);
-        await page.Keyboard.PressAsync("Control+Alt+KeyV");
+        await page.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(page, "粘贴样式到 标题。");
         Attrs(expected, 4)["className"] = "source-group";
         Attrs(expected, 4)["backgroundColor"] = "surface";
@@ -214,7 +214,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         await OpenBlockEditorAsync(other);
         await FillTitleAsync(other, "跨页面区块剪贴板 " + Guid.NewGuid().ToString("N")[..8]);
         await other.Locator(".npe-doc > p").FillAsync("跨页目标正文。");
-        await other.Keyboard.PressAsync("Control+Alt+KeyV");
+        await other.Keyboard.PressAsync("ControlOrMeta+Alt+KeyV");
         await ExpectSnackbarAsync(other, "粘贴样式到 段落。");
         await Assertions.Expect(other.Locator(".npe-doc > p")).ToHaveClassAsync(new Regex("\\bsource-group\\b"));
         await SaveDraftAsync(other);
@@ -226,26 +226,26 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("primary", Attrs(crossPageBody, 0)["textColor"]!.GetValue<string>());
         Assert.Equal("30", Attrs(crossPageBody, 0)["padding"]!.GetValue<string>());
 
-        // 普通完整复制与原生 CtrlC 都输出同一 v1 树，CtrlV 保留已知及未知子树数据并重发所有 ID。
+        // 普通完整复制与原生复制快捷键都输出同一 v1 树，粘贴保留已知及未知子树数据并重发所有 ID。
         await page.BringToFrontAsync();
         await WriteClipboardAsync(page, "等待整块复制");
         menu = await OpenListMenuAsync(page, 2);
-        await menu.GetByRole(AriaRole.Menuitem, new() { Name = "复制", Exact = true }).ClickAsync();
+        await menu.GetByRole(AriaRole.Menuitem, new() { NameRegex = new Regex(@"^复制(?:\s|$)") }).ClickAsync();
         await WaitForClipboardAsync(page, groupClipboard);
         await other.BringToFrontAsync();
         await other.Locator(".npe-doc > p").ClickAsync();
         await other.Keyboard.PressAsync("Escape");
         await Assertions.Expect(other.Locator(".npe-doc > p")).ToHaveClassAsync(new Regex("ProseMirror-selectednode"));
-        await other.Keyboard.PressAsync("Control+KeyV");
+        await other.Keyboard.PressAsync("ControlOrMeta+KeyV");
         await Assertions.Expect(other.Locator(".npe-doc > .npe-group")).ToHaveCountAsync(1);
         var copied = await SaveBodyAsync(other, otherId);
         AssertFreshCopy(Blocks(groupClipboard)[0]!, Assert.Single(Blocks(copied)), []);
         await OpenListAsync(other);
         await Row(other, 0).Locator(".npe-lv__button").ClickAsync();
         await other.Keyboard.PressAsync("Enter");
-        await other.Keyboard.PressAsync("Control+KeyC");
+        await other.Keyboard.PressAsync("ControlOrMeta+KeyC");
         await WaitForClipboardAsync(other, ClipboardTree(Blocks(copied)[0]!));
-        await other.Keyboard.PressAsync("Control+KeyV");
+        await other.Keyboard.PressAsync("ControlOrMeta+KeyV");
         var recopied = await SaveBodyAsync(other, otherId);
         AssertFreshCopy(Blocks(groupClipboard)[0]!, Assert.Single(Blocks(recopied)), BlockIds(Blocks(copied)[0]!));
         await ScreenshotAsync(other, "05-full-block-roundtrip");
@@ -329,12 +329,15 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
         await Row(page, last).Locator(".npe-lv__button").ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
     }
 
-    /// <summary>点击标题后等待画布选区及焦点同步，再发送画布快捷键。</summary>
+    /// <summary>从列表选择标题，按回车将该区块的选区和焦点送回画布。</summary>
     private static async Task SelectHeadingAsync(IPage page)
     {
-        await page.Locator(".npe-doc > h3").ClickAsync();
+        await OpenListAsync(page);
+        var row = Row(page, 4).Locator(".npe-lv__button");
+        await row.ClickAsync();
+        await row.PressAsync("Enter");
         await Assertions.Expect(page.Locator(".npe-wbt__switcher button"))
-            .ToHaveAttributeAsync("aria-label", "标题：更改区块类型或样式");
+            .ToHaveAttributeAsync("aria-label", "三级标题：更改区块类型或样式");
         await Assertions.Expect(page.Locator(".npe-doc")).ToBeFocusedAsync();
     }
 
@@ -447,7 +450,7 @@ public sealed class EditorStylesTests(HostFixture host) : E2EFlow(host)
     /// <summary>等待本次 CtrlS 的保存响应，避免上一条通知造成旧正文误判。</summary>
     private static async Task<JsonNode> SaveBodyAsync(IPage page, long id)
     {
-        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("Control+KeyS"),
+        var response = await page.RunAndWaitForResponseAsync(() => page.Keyboard.PressAsync("ControlOrMeta+KeyS"),
             response => response.Request.Method == "PUT" && new Uri(response.Url).AbsolutePath == $"/api/v1/content/post/{id}");
         Assert.True(response.Ok, await response.TextAsync());
         await ExpectSavedAsync(page);

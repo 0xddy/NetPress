@@ -85,11 +85,13 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "更改格式：引语" })).ToBeFocusedAsync();
         await ExpectVisibleAsync(page.GetByRole(AriaRole.Button, new() { Name = $"更改作者：{authorName}", Exact = true }));
         var slugButton = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^更改链接：") });
-        await Assertions.Expect(slugButton).ToHaveTextAsync("untitled");
+        // 共享站点已有无别名文章时，服务端会为缺省建议加上查重后缀。
+        var untitled = new Regex(@"^untitled(?:-(?:[2-9]|[1-9][0-9]+))?$");
+        await Assertions.Expect(slugButton).ToHaveTextAsync(untitled);
         await slugButton.ClickAsync();
         var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "别名" });
         var slugInput = dialog.GetByRole(AriaRole.Textbox, new() { Name = "别名" });
-        await Assertions.Expect(slugInput).ToHaveValueAsync("untitled");
+        await Assertions.Expect(slugInput).ToHaveValueAsync(untitled);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "关闭" }).ClickAsync();
         await FillTitleAsync(page, title);
         await Assertions.Expect(slugButton).ToHaveTextAsync(slug);
@@ -290,7 +292,7 @@ public sealed class EditorFlowTests(HostFixture host) : E2EFlow(host)
             }
             await FillTitleAsync(page, "不应随回收站保存的题名");
             await canvas.ClickAsync();
-            await page.Keyboard.PressAsync("End");
+            await MoveEditorCaretAsync(page, "End");
             await page.Keyboard.TypeAsync("不应随回收站保存的正文");
             await page.GetByRole(AriaRole.Tab, new() { Name = "文章", Exact = true }).ClickAsync();
             using var beforeTrash = JsonDocument.Parse(await FetchContentAsync(page, id));

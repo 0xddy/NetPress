@@ -157,7 +157,7 @@ it("手机侧栏单独重置默认排版与颜色，保留控件、同设备链�
   const options = (key: string) => ui.querySelector<HTMLButtonElement>(`button[aria-label="${__(key)}"]`)!;
   const items = () => [...document.querySelectorAll<HTMLButtonElement>('.npe-c-menu button[role^="menuitem"]')];
   const reset = (label: string) => items().find((item) =>
-    item.getAttribute("aria-label") === sprintf(__("DimensionsPanel.Reset"), label))!;
+    item.getAttribute("aria-label") === null && item.textContent === label + __("ColorRow.Reset"))!;
   const marker = (label: string) => items().find((item) => item.textContent === label)!;
   const expectMarker = (label: string) => {
     const item = marker(label);
