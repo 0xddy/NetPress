@@ -95,6 +95,7 @@
     <tr><th scope="row">NetPress 执行</th><td>插件使用现有 Jobs 队列、延迟作业、唯一键和失败重试。当前轮先登记下一轮。两个节点同时处理或重复投递时，宿主合并已完成的对象失效。已预热的页面继续从页面缓存读取。后台显示站点时区与下次执行时间。</td></tr>
   </tbody>
 </table></div>
+<p>NetPress 提交 <code>818df0ba</code> 的 <code>1.0.0-preview.0.790</code> 包在共享 PostgreSQL 与 Redis 的两个独立宿主完成实测。两个 worker 同时越过到期时间，只有一个作业成功一次，Redis 本站对象版本写入一次。B 的前两次对象读取分别回源 1 次、0 次。站点地图发现及其两个批处理成功后，B 首访两篇文章均命中，定时清对象后的首次匿名访问仍全部命中。改期和关闭后的旧轮都没有写入对象版本。<a href="context-handoff.md">双节点、后台及发布验收记录</a></p>
 </article></main>
 </body>
 </html>
