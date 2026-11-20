@@ -24,7 +24,7 @@ public sealed class MediaOptions
     /// <summary>是否允许 SVG（默认禁止；开启后只存储清洗过的静态矢量图）。</summary>
     public bool AllowSvg { get; set; }
 
-    /// <summary>新上传使用的存储名：local 或 s3。</summary>
+    /// <summary>新上传使用的具名存储。默认 <c>local</c>，也可选择配置好的 <c>s3</c> 或插件注册的名称。</summary>
     public string Storage { get; set; } = "local";
 
     /// <summary>配置后即使当前写入本地，也可继续读取已入库的 S3 媒体。</summary>

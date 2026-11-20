@@ -18,6 +18,7 @@ internal sealed class ThemeFontFace
     public int Weight { get; set; }
     public int MaxWeight { get; set; }
     public string Format { get; set; } = "";
+    public string Storage { get; set; } = "local";
     [JsonIgnore] public string Slug => "np-font-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Family.ToUpperInvariant())))[..24];
     [JsonIgnore] public string Url => $"/_np/theme-fonts/{Id:N}";
     [JsonIgnore] public string Path => $"site-fonts/{Id:N}.{Format}";
@@ -49,8 +50,9 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
 
     internal async Task<ThemeFontFace?> UploadAsync(ReadOnlyMemory<byte> data, ThemeFontMetadata metadata, CancellationToken cancellationToken)
     {
-        if (services.GetService(typeof(IFileStore)) is not IFileStore files)
+        if (services.GetService(typeof(IFileStoreResolver)) is not IFileStoreResolver stores)
             return null;
+        var files = stores.Default;
         var digest = Convert.ToHexStringLower(SHA256.HashData(data.Span));
         await using var lease = await writeLock.AcquireAsync(Setting, cancellationToken);
         var faces = await ReadAsync(cancellationToken);
@@ -66,6 +68,7 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
             Weight = metadata.Weight,
             MaxWeight = metadata.MaxWeight,
             Format = metadata.Format,
+            Storage = files.Name,
             Digest = digest,
         };
         using var stream = new MemoryStream(data.ToArray(), writable: false);
@@ -78,7 +81,7 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
         {
             // 设置钩子可能在提交后报错。确认没有清单引用才回收文件。
             if (!(await ReadAsync(CancellationToken.None)).Any(face => face.Id == item.Id))
-                await DeleteFileAsync(files, item, CancellationToken.None);
+                await DeleteFileAsync(stores, item, CancellationToken.None);
             throw;
         }
         return item;
@@ -86,7 +89,7 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
 
     internal async Task<bool> DeleteAsync(string slug, Guid? faceId, CancellationToken cancellationToken)
     {
-        if (services.GetService(typeof(IFileStore)) is not IFileStore files)
+        if (services.GetService(typeof(IFileStoreResolver)) is not IFileStoreResolver stores)
             return false;
         await using var lease = await writeLock.AcquireAsync(Setting, cancellationToken);
         var faces = await ReadAsync(cancellationToken);
@@ -100,7 +103,7 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
         var deleted = new HashSet<Guid>();
         foreach (var face in removed)
         {
-            if (await DeleteFileAsync(files, face, CancellationToken.None))
+            if (await DeleteFileAsync(stores, face, CancellationToken.None))
                 deleted.Add(face.Id);
         }
         if (deleted.Count > 0)
@@ -110,12 +113,12 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
 
     internal async Task<(Stream Stream, string ContentType)?> OpenAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (services.GetService(typeof(IFileStore)) is not IFileStore files ||
+        if (services.GetService(typeof(IFileStoreResolver)) is not IFileStoreResolver stores ||
             (await ListAsync(cancellationToken)).FirstOrDefault(face => face.Id == id) is not { } entry)
         {
             return null;
         }
-        var stream = await files.OpenReadAsync(entry.Path, cancellationToken);
+        var stream = await stores.GetRequired(entry.Storage).OpenReadAsync(entry.Path, cancellationToken);
         return stream is null ? null : (stream, entry.ContentType);
     }
 
@@ -140,11 +143,11 @@ internal sealed partial class ThemeFontLibrary(ISettingStore settings, ISettingB
         return batch.ExecuteAsync(ct => settings.SaveAsync(Setting, json, cancellationToken: ct), cancellationToken);
     }
 
-    private async Task<bool> DeleteFileAsync(IFileStore files, ThemeFontFace face, CancellationToken cancellationToken)
+    private async Task<bool> DeleteFileAsync(IFileStoreResolver stores, ThemeFontFace face, CancellationToken cancellationToken)
     {
         try
         {
-            await files.DeleteAsync(face.Path, cancellationToken);
+            await stores.GetRequired(face.Storage).DeleteAsync(face.Path, cancellationToken);
             return true;
         }
         catch (Exception error) when (error is not OperationCanceledException)

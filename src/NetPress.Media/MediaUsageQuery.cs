@@ -10,7 +10,7 @@ namespace NetPress.Media;
 
 /// <summary>按需分批检查现存内容，每页额外查找一条可见引用以确定是否可以继续翻页。</summary>
 internal sealed class MediaUsageQuery(NetPressDbContext db, IMediaLibrary library, IContentStore contents,
-    IContentAuthorizer authorizer, IContentTypeRegistry types, IBlockRegistry blocks, ISiteInfo site, IFileStore files) : IMediaUsageQuery
+    IContentAuthorizer authorizer, IContentTypeRegistry types, IBlockRegistry blocks, ISiteInfo site, IFileStoreResolver files) : IMediaUsageQuery
 {
     public async Task<MediaUsagePage> FindAsync(long mediaId, ClaimsPrincipal user, long after = 0, int limit = 20, CancellationToken cancellationToken = default)
     {
@@ -21,7 +21,7 @@ internal sealed class MediaUsageQuery(NetPressDbContext db, IMediaLibrary librar
         }
         var urls = item.Variants.Keys.Select(size => library.UrlFor(item, size)).Append(item.Url);
         if (item.OriginalPath is { } original)
-            urls = urls.Append(ConfiguredFileStores.For(files, item.Storage).PublicUrl(original));
+            urls = urls.Append(files.GetRequired(item.Storage).PublicUrl(original));
         var matcher = new MediaReferenceMatcher(mediaId, new Uri(site.Current.Url), urls, blocks);
         var results = new List<MediaContentUsage>();
         var emptyBody = BlockTree.Empty.ToJson();

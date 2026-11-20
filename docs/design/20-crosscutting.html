@@ -87,14 +87,17 @@
 <p><code>Media:AllowSvg</code> 默认为 false。开启后，静态图形、渐变、本地片段引用和允许的绘图样式可以保留；脚本、事件、外部资源、动画及外来标签不写入原件。包含 DTD 或无法按 XML 安全解析的文件被拒绝。历史本地 SVG 的原始磁盘文件保留；访问媒体 URL 时只返回清洗过的字节，并设置 sandbox CSP 和 nosniff。条件请求和范围请求也使用这份公开表示。</p>
 <p>使用 S3 时，<code>Media:Storage</code> 设为 <code>s3</code>，配置 <code>Media:S3:Bucket</code>、<code>Region</code> 和 <code>PublicBaseUrl</code>。最后一项是对象实际可公开读取的桶或 CDN 根地址。兼容服务可指定 <code>Endpoint</code> 与 <code>ForcePathStyle</code>，<code>KeyPrefix</code> 将本站对象放入桶内子目录。凭证使用 AWS SDK 标准凭证链，由部署环境提供。换回 <code>local</code> 后，只要仍保留 S3 配置，就能读取旧对象。整站备份需同时保存本地数据目录和相应桶前缀中的对象。</p>
 
-<h3 id="media-storage-extension">具名媒体存储扩展设计</h3>
+<h3 id="media-storage-extension">注册和切换媒体存储</h3>
 <p>WordPress 允许扩展在文件通过校验后接管写入，分别处理附件地址、派生文件元数据和删除。NetPress 在同样的边界使用类型化服务。宿主完成上传校验、权限判断、派生尺寸和附件入库，插件实现所选存储的字节读写和公开地址。<a href="https://developer.wordpress.org/reference/hooks/pre_move_uploaded_file/">上传接管</a> · <a href="https://developer.wordpress.org/reference/hooks/wp_get_attachment_url/">附件 URL</a> · <a href="https://developer.wordpress.org/reference/functions/wp_generate_attachment_metadata/">派生元数据</a> · <a href="https://developer.wordpress.org/reference/functions/wp_delete_attachment_files/">附件清理</a></p>
-<ul>
-  <li>Shell 按稳定名称收录内置和插件存储，<code>Media:Storage</code> 选择新上传的默认项。基座通过解析服务选择 <code>IFileStore</code>，具备条件写入能力的实现使用 <code>IAtomicFileStore</code>。未注册或重名的配置在初始化时报告。</li>
-  <li>新记录保存存储名和对象键。读取、编辑、重生成和删除都解析记录中的存储名，明确切换默认项只影响后续上传。不引入跨版本迁移和双写机制。</li>
-  <li>上传通过校验后才进入选址和写入。现有 <code>MediaHooks.Uploading</code> 用于允许或拒绝上传，<code>Uploaded</code>、<code>Updated</code> 和 <code>Deleted</code> 通知已持久化的状态。站点需要逐件选址时，再给通用选址步骤提供类型化输入。公开 URL 由存储给出，所需的签名或远端代理在交付入口完成。</li>
-  <li>验收使用独立存储插件完成上传、派生尺寸、前台访问、编辑、重生成和删除。切换默认存储后分别验证两组新建附件的原件与派生文件，并验证远端失败时上传结果与入库状态一致。</li>
-</ul>
+<p>插件实现 <code>IFileStore</code>，由 <code>PublicUrl</code> 返回对象的公开读取地址。后端支持原子创建时，实现 <code>IAtomicFileStore</code>，以便并发上传时保留已有文件。插件在 <code>ConfigureServices(IServiceCollection services, PluginContext context)</code> 中注册实现。</p>
+<pre><code>services.AddKeyedSingleton&lt;IFileStore, ExampleStore&gt;("example.media");</code></pre>
+<p>注册键必须与 <code>IFileStore.Name</code> 完全一致。名称长 1 至 50 个字符，以小写 ASCII 字母或数字开头，其余字符可用小写 ASCII 字母、数字、点、下划线和连字符。正常 Shell 构建会拒绝重名、键与名称不一致或未注册的默认存储。安全模式可用于检查配置，缺失的默认存储会拒绝写入。</p>
+<ol>
+  <li>首次部署时保留默认存储 <code>local</code>，启用插件并配置该后端的公开读取地址。</li>
+  <li>在同一站点将 <code>Media:Storage</code> 设为注册名（环境变量示例为 <code>Media__Storage=example.media</code>），重启宿主以读取新配置。新媒体和新上传的字体写入新默认存储。</li>
+  <li>已有文件留在原处。读取、编辑、重新生成派生尺寸和删除时，宿主按记录中的存储名定位原件及派生文件。只要仍有文件引用该存储，就要保留其提供者和配置。</li>
+</ol>
+<p>插件可直接注入 <code>IFileStore</code> 使用默认存储，也可通过 <code>IFileStoreResolver.Default</code> 取得默认实例，或调用 <code>GetRequired(string name)</code> 取得记录指定的存储。插件自设上传入口时调用 <code>IMediaLibrary.UploadAsync</code>，沿用宿主的校验、派生和入库流程。扩展可通过 <code>MediaHooks.Uploading</code> 审核上传，通过 <code>MediaHooks.Uploaded</code>、<code>MediaHooks.Updated</code> 和 <code>MediaHooks.Deleted</code> 接收附件变更通知。</p>
 
 <h2>搜索</h2>
 <ul>

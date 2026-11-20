@@ -1,3 +1,12 @@
+# 基座具名媒体存储 · 2026-11-20
+
+- 在当前共享工作区开发。Shell 按名称注册 `IFileStore`，`IFileStoreResolver` 提供默认实例与按名解析。`Media:Storage` 选择后续写入的默认项。原件、派生图、动画伴生文件、音频封面与新上传的字体按各自文件记录路由。沿用现有媒体存储字段与通用钩子。[注册与部署](../design/20-crosscutting.html#media-storage-extension)
+- 主管负责 SDK、注册校验、媒体和字体集成、打包及回归。独立任务负责路由与 Shell 勘察、单站点场景测试、文档和安装包实测。候选 Shell 无法解析默认存储或包含重名时保持原 Shell。安全模式可进入恢复界面，涉及缺失存储的写入会报错。
+- `1.0.0-preview.0.817` Host、CLI 和 SDK 用独立包 `fixture.media` `0.1.0` 实测，插件包 SHA-256 `71c15b12ad33da2eeba399cea227ff8817e47436039a3d89e2539eca188e34bb`。固定容器的隔离站口 5525 三次启动，默认项 `local → fixture.media → local`。上传否决返回 422，成功上传返回 201 并触发钩子。核对原件、150×150 缩略图及后端实际字节。切回后编辑、还原及删除具名附件，当前文件、未编辑附件与各自派生对象按记录移除，历史编辑 URL 可继续读取。隔离文件和进程已清理，5518 健康。证据 `/Volumes/NetPress-TotalCache/named-media-storage/acceptance/http.log`。
+- 同版插件在原件写入异常时返回 500。核对媒体列表、成功回调、插件临时文件和本地目录，均无该次上传产生的记录或文件。清除故障后在同站继续上传及读取。证据 `/Volumes/NetPress-TotalCache/named-media-storage/acceptance-write-failure/http.log`。
+- 整库 Debug 和 Release 构建均零警告。复用 MySQL 和 PostgreSQL 实例，测试的 SQLite 与临时文件放在容器临时目录。两套回归各 975 项通过、64 项条件跳过、0 失败。Release PostgreSQL 集成首次并行运行出现版本计数断言失败，串行重跑 24 项通过。后台装站用例使用 `TZ=Asia/Shanghai` 重跑通过。CLI 在刷新本批改动对应的翻译清单源码引用后通过。
+- 新增具名存储场景和固定开发容器中的 Chromium 媒体后台回归通过。改动文件格式检查通过，整库格式检查报告基座已有的 `SeoLinkOrderTests.cs` 导入排序。最终测试记录 `/Volumes/NetPress-TotalCache/named-media-storage/logs/completed-gates.tsv`。
+
 # Total Cache CDN 供应商与整站分发 · 2026-11-20
 
 - 本批沿用 W3 Total Cache 2.11.0 台账。13 项静态配置覆盖原版 12 项并加入 Cloudflare，另提供 Cloudflare、CloudFront、Bunny、TransparentCDN 的整站选项。部署负责编排分发和凭证。推送完成后用共享发布清单改写链接，后台作业处理媒体变化、定期同步和边缘重试。[原版与实现对照](total-cache-reference.html#cdn-provider-delivery) · [部署文档](../../plugins/TotalCache/README.md)

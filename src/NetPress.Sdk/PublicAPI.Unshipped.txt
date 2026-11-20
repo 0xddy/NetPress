@@ -2815,6 +2815,9 @@ NetPress.Caching.IPageCacheFeature.Exclude() -> void
 NetPress.Caching.IPageCacheFeature.AddTag(string! tag) -> void
 NetPress.Media.IAtomicFileStore
 NetPress.Media.IAtomicFileStore.TryCreateAsync(string! path, System.IO.Stream! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+NetPress.Media.IFileStoreResolver
+NetPress.Media.IFileStoreResolver.Default.get -> NetPress.Media.IFileStore!
+NetPress.Media.IFileStoreResolver.GetRequired(string! name) -> NetPress.Media.IFileStore!
 NetPress.Contents.PostFormats
 const NetPress.Contents.PostFormats.Standard = "standard" -> string!
 const NetPress.Contents.PostFormats.Taxonomy = "post-format" -> string!

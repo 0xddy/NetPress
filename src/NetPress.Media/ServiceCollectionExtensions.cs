@@ -6,13 +6,19 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
 using NetPress.Caching;
 using NetPress.Contents;
+using NetPress.Data;
+using NetPress.Hooks;
 using NetPress.Jobs;
 using NetPress.Kernel.Http;
 using NetPress.Kernel.Shells;
 using NetPress.Localization;
+using NetPress.Settings;
+using NetPress.Sites;
 using NetPress.Users;
 
 namespace NetPress.Media;
@@ -48,25 +54,25 @@ public static class ServiceCollectionExtensions
         options.UploadsDirectory ??= Path.Combine(Path.GetTempPath(), "netpress", "uploads");
         services.AddSingleton(options);
         services.AddSingleton<IShellRegistryContributor, MediaRegistryContributor>();
-        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, _) =>
+        services.AddSingleton<IShellServiceContributor>(static host => new DelegateShellServiceContributor((shell, context) =>
         {
             var settings = host.GetRequiredService<MediaOptions>();
             shell.AddSingleton(settings);
-            shell.AddSingleton<IFileStore>(_ =>
-            {
-                var local = new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath);
-                return settings.Storage.ToLowerInvariant() switch
-                {
-                    "local" when string.IsNullOrWhiteSpace(settings.S3.Bucket) => local,
-                    "local" => new ConfiguredFileStores(local, new S3FileStore(settings.S3)),
-                    "s3" => new ConfiguredFileStores(new S3FileStore(settings.S3), local),
-                    _ => throw new InvalidOperationException($"未知媒体存储「{settings.Storage}」。"),
-                };
-            });
+            shell.AddKeyedSingleton<IFileStore>("local", (_, _) => new LocalFileStore(settings.UploadsDirectory!, settings.PublicPath));
+            if (!string.IsNullOrWhiteSpace(settings.S3.Bucket))
+                shell.AddKeyedSingleton<IFileStore>("s3", (_, _) => new S3FileStore(settings.S3));
+
+            shell.AddSingleton<IFileStoreResolver>(provider => FileStoreResolver.Build(provider, shell, settings, requireDefault: !context.IsSafeMode));
+            shell.AddSingleton<IFileStore>(static provider => DefaultFileStore.For(provider.GetRequiredService<IFileStoreResolver>().Default));
             // 插件要换图像库，就在自己的 Configure 里再注册一个 IImageResizer（后注册的赢）
             shell.AddSingleton<IImageResizer, SkiaImageResizer>();
             shell.AddSingleton<PublicImageCodec>();
-            shell.AddScoped<IMediaLibrary, MediaLibrary>();
+            shell.AddScoped<IMediaLibrary>(static provider => new MediaLibrary(
+                provider.GetRequiredService<NetPressDbContext>(), provider.GetRequiredService<IFileStoreResolver>(),
+                provider.GetRequiredService<IContentStore>(), provider.GetRequiredService<IHooks>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<MediaOptions>(), provider.GetRequiredService<ILogger<MediaLibrary>>(),
+                provider.GetService<ISiteOptions>(), provider.GetService<IImageResizer>(), provider.GetService<IImageSizeRegistry>(),
+                provider.GetService<ISiteInfo>(), provider.GetService<IStringLocalizer>()));
             shell.AddScoped<IMediaUsageQuery, MediaUsageQuery>();
         }));
         services.AddSingleton<IShellPipelineContributor, UploadsPipeline>();
@@ -112,6 +118,15 @@ public static class ServiceCollectionExtensions
 
         public void Configure(IApplicationBuilder app, ShellBuildContext context)
         {
+            // 插件服务已登记，查验媒体配置。安全模式仍可启动，但无法写入未注册的默认存储。
+            try
+            {
+                _ = app.ApplicationServices.GetRequiredService<IFileStoreResolver>();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                throw new ShellBuildException(ShellBuildStep.Freeze, null, $"媒体存储校验失败：{error.Message}", error);
+            }
             if (context.HostServices.GetService<IWebHostEnvironment>() is null)
             {
                 return;
