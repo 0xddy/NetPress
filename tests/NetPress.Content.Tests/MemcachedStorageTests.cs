@@ -1,11 +1,15 @@
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetPress.Caching;
 using NetPress.Data.Sqlite;
+using NetPress.Plugins.MemcachedCache;
+using NetPress.Plugins.RedisCache;
+using NetPress.Sites;
 using NetPress.Testing;
 
 namespace NetPress.Contents.Tests;
@@ -13,6 +17,7 @@ namespace NetPress.Contents.Tests;
 /// <summary>通过部署用的真实 Memcached 验证两节点共用对象与页面，同一缓存服务中的站点各自清理。</summary>
 public sealed class MemcachedStorageTests
 {
+    private const string Api = "/api/netpress.memcached-cache/v1";
     private static readonly ObjectCacheGroup<string> Feed = new("scenario", "memcached-feed", ObjectCacheScope.SiteShared, TimeSpan.FromMinutes(5));
 
     [Fact]
@@ -26,7 +31,6 @@ public sealed class MemcachedStorageTests
         {
             ["ConnectionStrings:memcached"] = endpoint,
             ["ObjectCache:Instance"] = instance,
-            ["ObjectCache:Provider"] = "core.memcached",
         }).Build();
         await using var factory = new SiteFactory();
         await using var first = await CreateAsync(factory);
@@ -37,8 +41,13 @@ public sealed class MemcachedStorageTests
         var groups = first.Services.GetRequiredService<IGroupedObjectCache>();
         var secondGroups = second.Services.GetRequiredService<IGroupedObjectCache>();
         var isolatedGroups = otherSite.Services.GetRequiredService<IGroupedObjectCache>();
+        Assert.True(groups.SharedEnabled);
+        Assert.True(secondGroups.SharedEnabled);
+        Assert.Equal(first.Services.GetRequiredService<ISiteInfo>().Current.Uid, second.Services.GetRequiredService<ISiteInfo>().Current.Uid);
         var key = "订阅与页面/" + new string('文', 300);
         await groups.SetAsync(Feed, key, "会员无关的快照", cancellationToken: token);
+        var remoteLookup = await secondGroups.TryGetAsync(Feed, key, token);
+        Assert.True(remoteLookup.Found);
         Assert.Equal("会员无关的快照", await secondGroups.GetOrCreateAsync(Feed, key, token));
         Assert.False((await isolatedGroups.TryGetAsync(Feed, key, token)).Found);
         await isolatedGroups.SetAsync(Feed, key, "第二站", cancellationToken: token);
@@ -83,10 +92,51 @@ public sealed class MemcachedStorageTests
         Assert.Null(store.Get(directKey));
         await store.RemoveAsync(directKey, token);
         store.Remove(directKey);
+        var priorObject = instance + ":prior-namespace";
+        await store.SetAsync(priorObject, content, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime }, token);
 
-        Task<TestSite> CreateAsync(SiteFactory builder) => builder.CreateAsync([],
+        const string settings = Api + "/settings";
+        var users = await TestUsers.CreateAsync(first, token);
+        var configured = ApiClient.Json(await ApiClient.GetAsync(first, settings, users.Admin, cancellationToken: token));
+        var live = new { host = configured.GetProperty("host").GetString(), port = configured.GetProperty("port").GetInt32(), enabled = true };
+        using var unused = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        unused.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var unavailable = new { host = (string?)"127.0.0.1", port = ((IPEndPoint)unused.LocalEndPoint!).Port, enabled = true };
+        Assert.True(ApiClient.Json(await ApiClient.SendAsync(first, "POST", Api + "/test", live, users.Admin, cancellationToken: token)).GetProperty("success").GetBoolean());
+        Assert.False(ApiClient.Json(await ApiClient.SendAsync(first, "POST", Api + "/test", unavailable, users.Admin, cancellationToken: token)).GetProperty("success").GetBoolean());
+        Assert.Equal(content, await pages.GetAsync("archive", token));
+        Assert.Equal(content, await store.GetAsync(priorObject, token));
+
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(first, "PUT", settings, live with { enabled = false }, users.Admin, cancellationToken: token)).StatusCode);
+        Assert.False(groups.SharedEnabled);
+        Assert.Equal("重新加载", await groups.GetOrCreateAsync(Feed, "停用后回源", token));
+        await WaitForRemoteAsync(() => !secondGroups.SharedEnabled);
+        Assert.Equal(StatusCodes.Status200OK, (await ApiClient.SendAsync(first, "PUT", settings, live, users.Admin, cancellationToken: token)).StatusCode);
+        Assert.True(groups.SharedEnabled);
+        Assert.Null(await pages.GetAsync("archive", token));
+        Assert.Null(await store.GetAsync(priorObject, token));
+        await WaitForRemoteAsync(() => secondGroups.SharedEnabled);
+        Assert.Null(await remote.GetAsync("archive", token));
+        await pages.SetAsync("archive", content, ["theme"], lifetime, token);
+        Assert.Equal(content, await remote.GetAsync("archive", token));
+
+        Assert.Equal(StatusCodes.Status204NoContent, (await ApiClient.SendAsync(first, "DELETE", settings, user: users.Admin, cancellationToken: token)).StatusCode);
+        Assert.True(groups.SharedEnabled);
+        Assert.Null(await pages.GetAsync("archive", token));
+
+        Task<TestSite> CreateAsync(SiteFactory builder) => builder.CreateAsync([typeof(MemcachedCachePlugin)],
             kernel => kernel.AddShellServices((shell, _) => shell.AddObjectCacheGroup<string, FeedLoader>(Feed)),
             null, null, true, token, hostServices: host => host.AddSingleton<IConfiguration>(configuration));
+
+        async Task WaitForRemoteAsync(Func<bool> condition)
+        {
+            otherNode.Fixture.Clock.Advance(TimeSpan.FromSeconds(5));
+            for (var attempt = 0; attempt < 80 && !condition(); attempt++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), token);
+            }
+            Assert.True(condition(), "另一个节点没有读取已提交的 Memcached 设置。");
+        }
     }
 
     [Fact]
@@ -102,10 +152,11 @@ public sealed class MemcachedStorageTests
             ["ObjectCache:Provider"] = "core.memcached",
         }).Build();
         await using var factory = new SiteFactory();
-        await using var site = await factory.CreateAsync([],
+        await using var site = await factory.CreateAsync([typeof(MemcachedCachePlugin), typeof(RedisCachePlugin)],
             kernel => kernel.AddShellServices((shell, _) => shell.AddObjectCacheGroup<string, FeedLoader>(Feed)),
             null, null, true, token, hostServices: host => host.AddSingleton<IConfiguration>(configuration));
         var groups = site.Services.GetRequiredService<IGroupedObjectCache>();
+        Assert.True(groups.SharedEnabled);
         Assert.Equal("重新加载", await groups.GetOrCreateAsync(Feed, "断连", token));
         await Assert.ThrowsAsync<IOException>(() => groups.InvalidateGroupAsync(Feed, token).AsTask());
         var pages = site.Services.GetRequiredKeyedService<IOutputCacheStore>("memcached");

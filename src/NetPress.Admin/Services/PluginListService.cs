@@ -152,14 +152,7 @@ public sealed class PluginListService(
         var updates = updater.Available.ToDictionary(static u => u.Id, StringComparer.Ordinal);
         var observations = updater.Observations.Where(o => o.Until > clock.Now).ToDictionary(static o => o.Id, StringComparer.Ordinal);
         var capabilities = await admin.GetCapabilitiesAsync(cancellationToken);
-        var settingsByPlugin = settingsPages.All.Where(page => capabilities.Contains(page.Capability))
-            .GroupBy(static page => page.PluginId, StringComparer.Ordinal)
-            .ToDictionary(static group => group.Key, static group => AdminPaths.SettingsPage(group.First().Key), StringComparer.Ordinal);
-        foreach (var group in modulePages.All.Where(page => page.IsPluginSettings && AdminContext.Satisfies(capabilities, page.Capabilities))
-            .GroupBy(static page => page.PluginId, StringComparer.Ordinal))
-        {
-            settingsByPlugin[group.Key] = group.First().Url;
-        }
+        var settingsByPlugin = PluginSettingsLinks.Resolve(settingsPages, modulePages, capabilities);
 
         var rows = new List<PluginListRow>();
         foreach (var id in catalog.Plugins.Select(static p => p.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))

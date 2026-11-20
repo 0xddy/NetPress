@@ -13,7 +13,7 @@ public sealed class RedisCachePlugin : Plugin
 {
     internal const string Id = "netpress.redis-cache";
     internal const string Manage = "redis-cache:manage";
-    internal const string AdminPath = "/admin/redis-cache";
+    internal const string AdminPath = "/admin/cache-connections/redis";
     private const string Objects = "core.redis";
     private const string Pages = "redis";
 

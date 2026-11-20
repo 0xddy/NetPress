@@ -4,6 +4,10 @@
                       ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
                       GlobalPropertiesToRemove="OutputPath;OutDir"
                       OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.redis-cache" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj"
+                      ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" ExcludeAssets="all"
+                      GlobalPropertiesToRemove="OutputPath;OutDir"
+                      OutputItemType="_NetPressBundledPluginEntry" BundleId="netpress.memcached-cache" />
   </ItemGroup>
 
   <!-- 只部署插件产物。项目引用负责构建顺序，不把插件或其依赖加入宿主依赖图。 -->

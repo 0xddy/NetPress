@@ -3683,6 +3683,19 @@ static readonly NetPress.Routing.RequestHooks.Authenticated -> NetPress.Hooks.Ac
 static readonly NetPress.Routing.RequestHooks.Starting -> NetPress.Hooks.TakeoverHook<Microsoft.AspNetCore.Http.HttpContext!, Microsoft.AspNetCore.Http.IResult!>!
 NetPress.Admin.AdminModulePage.IsPluginSettings.get -> bool
 NetPress.Admin.AdminModulePage.IsPluginSettings.init -> void
+NetPress.Admin.AdminModulePage.Aliases.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NetPress.Admin.AdminModulePage.Aliases.init -> void
+NetPress.Admin.AdminModulePage.SettingsGroup.get -> NetPress.Admin.AdminSettingsGroup?
+NetPress.Admin.AdminModulePage.SettingsGroup.init -> void
+NetPress.Admin.AdminSettingsGroup
+NetPress.Admin.AdminSettingsGroup.AdminSettingsGroup(string! url, string! title, string! textDomain = "netpress") -> void
+NetPress.Admin.AdminSettingsGroup.TextDomain.get -> string!
+NetPress.Admin.AdminSettingsGroup.Title.get -> string!
+NetPress.Admin.AdminSettingsGroup.Url.get -> string!
+NetPress.Admin.AdminSettingsGroups
+NetPress.Sites.SiteInfo.Uid.get -> System.Guid
+NetPress.Sites.SiteInfo.Uid.init -> void
+static NetPress.Admin.AdminSettingsGroups.CacheConnections.get -> NetPress.Admin.AdminSettingsGroup!
 NetPress.Rendering.ContentEditorHooks
 NetPress.Rendering.ContentEditorPanel
 NetPress.Rendering.ContentEditorPanel.<Clone>$() -> NetPress.Rendering.ContentEditorPanel!

@@ -61,13 +61,46 @@ public sealed partial class AdminPageRegistry : IAdminPageRegistry, IFreezableRe
             throw new ArgumentException($"JS 应用页「{page.Url}」没有标题", nameof(page));
         }
 
-        if (_pages.TryGetValue(url, out var existing))
+        if (page.SettingsGroup is { } group &&
+            (!UrlPattern().IsMatch(group.Url) || !url.StartsWith(group.Url + "/", StringComparison.Ordinal) ||
+             string.IsNullOrWhiteSpace(group.Title) || string.IsNullOrWhiteSpace(group.TextDomain)))
         {
-            throw new InvalidOperationException($"JS 应用页「{url}」已由 {existing.PluginId} 登记");
+            throw new ArgumentException($"设置页「{url}」必须属于有效的具名分组", nameof(page));
+        }
+
+        if (page.SettingsGroup is { } settings && _pages.ContainsKey(settings.Url))
+        {
+            throw new InvalidOperationException($"设置分组「{settings.Url}」已用作页面地址");
+        }
+
+        var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { url };
+        foreach (var alias in page.Aliases.Select(Normalize))
+        {
+            if (!UrlPattern().IsMatch(alias) || !addresses.Add(alias))
+            {
+                throw new ArgumentException($"页面「{url}」的别名「{alias}」无效或重复", nameof(page));
+            }
+        }
+
+        foreach (var address in addresses)
+        {
+            if (_pages.TryGetValue(address, out var existing))
+            {
+                throw new InvalidOperationException($"JS 应用页「{address}」已由 {existing.PluginId} 登记");
+            }
+
+            if (page.SettingsGroup?.Url == address || _ordered.Any(p => p.SettingsGroup?.Url == address))
+            {
+                throw new InvalidOperationException($"地址「{address}」已用作设置分组");
+            }
         }
 
         var stored = page with { Url = url, PluginId = pluginId };
-        _pages[url] = stored;
+        foreach (var address in addresses)
+        {
+            _pages.Add(address, stored);
+        }
+
         _ordered.Add(stored);
     }
 

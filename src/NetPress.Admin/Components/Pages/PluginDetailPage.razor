@@ -220,6 +220,10 @@
     }
     else
     {
+      @if (m.SettingsUrl is { } settingsUrl)
+      {
+        <a class="np-btn" href="@settingsUrl" data-enhance-nav="false">@T["CommandPalette.Settings"].Value</a>
+      }
       <button type="submit" form="np-plugin-actions" name="action" value="@("disable:" + Id)" class="np-btn" data-np-long="@T["Long.RebuildingTheSiteRuntime"].Value">@T["PluginDetailPage.Deactivate"].Value</button>
       @if (m.UpdateAvailable is { } headUpdate)
       {

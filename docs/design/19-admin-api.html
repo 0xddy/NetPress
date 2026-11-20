@@ -29,6 +29,20 @@
 
 <p><strong>阶段 6 第 1 周的实现</strong>（见 <a href="../plan/37-admin-phase6.html">37</a>、<a href="../plan/32-progress.html">32</a>）：Blazor 的服务与端点都在 Shell 里（后台子系统的服务贡献者 + 内核新加的 <code>IShellEndpointContributor</code>，由 API 子系统的端点管线调用）；页面默认静态 SSR + 增强导航，<code>blazor.web.js</code> 由 npui.js 启动以挂重连处理器；插件程序集里带 <code>@page "/admin/…"</code> 的组件自动参与路由，不在 <code>/admin/</code> 下的不映射；组件库是独立模块 <code>NetPress.UI</code>（NP/UI）。菜单注册表 <code>shell.Admin.Menu</code>、命令面板 <code>shell.Admin.Commands</code>、通知钩子 <code>Admin.Notices</code> 已落地，内容类型的菜单项按 <code>ShowInAdmin</code> 自动生成；<code>[AdminPage]</code> 特性没有做——插件页面直接用 <code>@page</code>，菜单项的地址指向它即可；JS 应用页（<code>AdminPage.Module</code>）留到插件管理那周。</p>
 
+<h3 id="shared-settings-groups">共享设置入口</h3>
+<p>插件通过 <code>AdminModulePage.SettingsGroup</code> 把模块页放入同一个「设置」入口。后台根据启用插件与当前用户的权限生成菜单。只有一个可见成员时直接显示该表单，有多个时显示标签。每个标签有独立地址，只加载选中模块的脚本与数据。</p>
+<pre data-title="登记缓存连接设置"><code class="cs">var group = AdminSettingsGroups.CacheConnections;
+shell.Admin.Pages.Module(new AdminModulePage
+{
+    Url = group.Url + "/example",
+    SettingsGroup = group,
+    Title = "Example Cache",
+    Module = "admin/settings.js",
+    Capabilities = ["example-cache:manage"],
+    IsPluginSettings = true,
+});</code></pre>
+<p><code>IsPluginSettings</code> 让插件列表与详情直接链接到当前插件的设置。其他扩展也可以用 <code>new AdminSettingsGroup(url, title, textDomain)</code> 定义一组相关页面，由多个插件共用。旧书签可在模块页的 <code>Aliases</code> 中声明。保存、连接测试和数据访问由各模块自己的 API 授权并执行。</p>
+
 <h2>声明式界面</h2>
 <h3>列表页</h3>
 <p>每个内容类型自动得到一个通用数据视图：表格 / 网格切换、搜索、按状态 / 作者 / 术语 / 可索引字段筛选、排序、分页、批量操作、行内操作、保存的视图。插件通过声明扩展：</p>

@@ -9,6 +9,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <ProjectReference Include="../../plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
+    <ProjectReference Include="../../plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <ProjectReference Include="../../plugins/SeoTools/NetPress.Plugins.SeoTools.csproj" />
     <ProjectReference Include="../../plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
     <ProjectReference Include="../../src/NetPress.Sdk/NetPress.Sdk.csproj" />
@@ -18,6 +19,7 @@
     <ProjectReference Include="../../src/NetPress.Data.PostgreSql/NetPress.Data.PostgreSql.csproj" />
     <ProjectReference Include="../../src/NetPress.Data.MySql/NetPress.Data.MySql.csproj" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="EnyimMemcachedCore" />
     <ProjectReference Include="../../src/NetPress.Content/NetPress.Content.csproj" />
     <ProjectReference Include="../../src/NetPress.Routing/NetPress.Routing.csproj" />
     <ProjectReference Include="../../src/NetPress.Theming/NetPress.Theming.csproj" />

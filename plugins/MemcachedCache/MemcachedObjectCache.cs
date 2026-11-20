@@ -2,28 +2,37 @@ using System.Buffers.Binary;
 using Enyim.Caching.Memcached.Results;
 using Microsoft.Extensions.Caching.Distributed;
 
-namespace NetPress.Caching;
+namespace NetPress.Plugins.MemcachedCache;
 
 /// <summary>以有界物理键存储框架字节值；同时设置绝对及滑动期限时始终使用较早者。</summary>
-internal sealed class MemcachedObjectCache(MemcachedStorage storage, TimeProvider clock) : IDistributedCache
+internal sealed class MemcachedObjectCache(MemcachedBackend backend, TimeProvider clock) : IDistributedCache
 {
     private const int HeaderLength = 24;
 
     public byte[]? Get(string key)
     {
-        var physical = Key(key);
-        return Unpack(physical, storage.Read(physical), includeValue: true, CancellationToken.None);
+        using var storage = backend.TryAcquire();
+        if (storage is null)
+            return null;
+        var physical = Key(storage, key);
+        return Unpack(storage, physical, storage.Read(physical), includeValue: true, CancellationToken.None);
     }
 
     public async Task<byte[]?> GetAsync(string key, CancellationToken token = default)
     {
-        var physical = Key(key);
-        return Unpack(physical, await storage.ReadAsync(physical, token), includeValue: true, token);
+        token.ThrowIfCancellationRequested();
+        // HybridCache 在 Shell 准备就绪前预读失效记录；此时没有连接是一次未命中。
+        using var storage = backend.TryAcquire();
+        if (storage is null)
+            return null;
+        var physical = Key(storage, key);
+        return Unpack(storage, physical, await storage.ReadAsync(physical, token), includeValue: true, token);
     }
 
     public void Set(string key, byte[] value, DistributedCacheEntryOptions options)
     {
-        var physical = Key(key);
+        using var storage = backend.Acquire();
+        var physical = Key(storage, key);
         var (entry, lifetime) = Pack(value, options);
         if (entry is null)
             storage.Remove(physical);
@@ -31,11 +40,15 @@ internal sealed class MemcachedObjectCache(MemcachedStorage storage, TimeProvide
             storage.Store(physical, entry, lifetime);
     }
 
-    public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
+    public async Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
     {
-        var physical = Key(key);
+        using var storage = backend.Acquire();
+        var physical = Key(storage, key);
         var (entry, lifetime) = Pack(value, options);
-        return entry is null ? storage.RemoveAsync(physical, token) : storage.StoreAsync(physical, entry, lifetime, token);
+        if (entry is null)
+            await storage.RemoveAsync(physical, token);
+        else
+            await storage.StoreAsync(physical, entry, lifetime, token);
     }
 
     private (byte[]? Entry, TimeSpan Lifetime) Pack(byte[] value, DistributedCacheEntryOptions options)
@@ -60,21 +73,31 @@ internal sealed class MemcachedObjectCache(MemcachedStorage storage, TimeProvide
 
     public void Refresh(string key)
     {
-        var physical = Key(key);
-        Unpack(physical, storage.Read(physical), includeValue: false, CancellationToken.None);
+        using var storage = backend.Acquire();
+        var physical = Key(storage, key);
+        Unpack(storage, physical, storage.Read(physical), includeValue: false, CancellationToken.None);
     }
 
     public async Task RefreshAsync(string key, CancellationToken token = default)
     {
-        var physical = Key(key);
-        Unpack(physical, await storage.ReadAsync(physical, token), includeValue: false, token);
+        using var storage = backend.Acquire();
+        var physical = Key(storage, key);
+        Unpack(storage, physical, await storage.ReadAsync(physical, token), includeValue: false, token);
     }
 
-    public void Remove(string key) => storage.Remove(Key(key));
+    public void Remove(string key)
+    {
+        using var storage = backend.Acquire();
+        storage.Remove(Key(storage, key));
+    }
 
-    public Task RemoveAsync(string key, CancellationToken token = default) => storage.RemoveAsync(Key(key), token);
+    public async Task RemoveAsync(string key, CancellationToken token = default)
+    {
+        using var storage = backend.Acquire();
+        await storage.RemoveAsync(Key(storage, key), token);
+    }
 
-    private byte[]? Unpack(string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
+    private byte[]? Unpack(MemcachedStorage storage, string physical, IGetOperationResult<byte[]> result, bool includeValue, CancellationToken token)
     {
         if (!result.Success || result.Value is not { Length: >= HeaderLength } entry)
             return null;
@@ -96,11 +119,11 @@ internal sealed class MemcachedObjectCache(MemcachedStorage storage, TimeProvide
         return includeValue ? entry[HeaderLength..] : null;
     }
 
-    private string Key(string key)
+    private static string Key(MemcachedStorage storage, string key)
     {
         ArgumentNullException.ThrowIfNull(key);
         var scope = storage.SitePrefix ?? throw new IOException("未安装站点不能使用共享对象缓存。");
-        return scope + ":o:" + GroupedObjectCache.Hash(key);
+        return scope + ":o:" + MemcachedStorage.Hash(key);
     }
 
     private static long Add(long ticks, long duration) => ticks + Math.Min(duration, DateTime.MaxValue.Ticks - ticks);

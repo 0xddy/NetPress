@@ -228,6 +228,7 @@ internal static class SourceMessages
         ["AdminNotice.ViewLoaders"] = ["\u67E5\u770B\u52A0\u8F7D\u5668"],
         ["AdminNotice.ViewTheReason"] = ["\u67E5\u770B\u539F\u56E0"],
         ["AdminNotice.ViewUpdates"] = ["\u67E5\u770B\u66F4\u65B0"],
+        ["AdminSettings.CacheConnections"] = ["\u7F13\u5B58\u8FDE\u63A5"],
         ["AdminTopbar.AddNew"] = ["\u65B0\u5EFA"],
         ["AdminTopbar.EditProfile"] = ["\u7F16\u8F91\u4E2A\u4EBA\u8D44\u6599"],
         ["AdminTopbar.Howdy"] = ["\u60A8\u597D\uFF0C"],

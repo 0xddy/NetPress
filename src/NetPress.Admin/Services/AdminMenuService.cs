@@ -17,7 +17,7 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
 /// 「外观 → 主题」带主题更新计数（<paramref name="themeInstaller"/>，没有主题子系统时为 <see langword="null"/>）。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IAdminPageRegistry modulePages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
     private int _themeUpdateCount;
@@ -34,7 +34,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
         }
 
         var owned = await admin.GetCapabilitiesAsync(cancellationToken);
-        var entries = Compose();
+        var entries = Compose(owned);
         ThemeUpdates(entries, themeUpdateCount);
         IList<AdminMenuEntry> tree = entries;
         if (hooks.HasHandlers(AdminHooks.Menu))
@@ -58,7 +58,7 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
     }
 
     /// <summary>登记项与内容类型项合并成一棵（还没过滤的）树。</summary>
-    private List<AdminMenuEntry> Compose()
+    private List<AdminMenuEntry> Compose(IReadOnlySet<string> owned)
     {
         var entries = new List<AdminMenuEntry>();
         var byId = new Dictionary<string, AdminMenuEntry>(StringComparer.Ordinal);
@@ -207,6 +207,33 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
             foreach (var child in children)
             {
                 parent.Children.Add(ToEntry(child));
+            }
+        }
+
+        if (settingsEntry is not null)
+        {
+            var groups = modulePages.All
+                .Where(page => page.SettingsGroup is not null && AdminContext.Satisfies(owned, page.Capabilities))
+                .Select(static page => page.SettingsGroup!)
+                .DistinctBy(static group => group.Url)
+                .ToList();
+            if (groups.Count > 0 && !AdminContext.Satisfies(owned, settingsEntry.Capabilities))
+            {
+                // 单独获授模块管理权限的用户也能进入分组。常规站点设置仍遵守原来的上级权限。
+                settingsEntry.Children.Clear();
+                settingsEntry.Capabilities = [];
+            }
+
+            foreach (var group in groups)
+            {
+                settingsEntry.Children.Add(new AdminMenuEntry
+                {
+                    Id = "settings:group:" + group.Url,
+                    Label = admin.Localize(group.TextDomain, group.Title),
+                    Icon = settingsEntry.Icon,
+                    Url = group.Url,
+                    Order = 100,
+                });
             }
         }
 

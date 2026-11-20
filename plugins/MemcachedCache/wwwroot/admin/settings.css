@@ -1,0 +1,5 @@
+.memcached-cache-settings { max-inline-size: 48rem; }
+.memcached-cache-settings [hidden] { display: none; }
+.memcached-cache-settings #memcached-cache-feedback { margin-block-end: 12px; }
+.memcached-cache-settings .memcached-cache-settings__enabled { margin-block: 12px 20px; }
+.memcached-cache-settings #memcached-cache-port { width: 8em; }

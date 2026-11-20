@@ -1303,6 +1303,11 @@ msgstr "View the reason"
 msgid "AdminNotice.ViewUpdates"
 msgstr "View updates"
 
+#. 缓存连接
+#: src/NetPress.Sdk/Admin/AdminPages.cs:23
+msgid "AdminSettings.CacheConnections"
+msgstr "Cache connections"
+
 #. 新建
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:51
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40

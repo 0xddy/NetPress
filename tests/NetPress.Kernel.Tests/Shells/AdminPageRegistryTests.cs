@@ -65,4 +65,17 @@ public sealed class AdminPageRegistryTests
 
         Assert.Throws<ArgumentException>(() => registry.Module(Page(url)));
     }
+
+    [Fact]
+    public void 别名只指向规范页面且不能占用分组入口()
+    {
+        var registry = new AdminPageRegistry();
+        var group = new AdminSettingsGroup("/admin/shared", "共享设置");
+        registry.Module(Page(group.Url + "/first") with { SettingsGroup = group, Aliases = ["/admin/legacy"] });
+        Assert.Same(Assert.Single(registry.All), registry.Find("/admin/legacy/"));
+        Assert.Throws<InvalidOperationException>(() => registry.Module(Page("/admin/second") with { Aliases = ["/admin/unused", "/admin/legacy"] }));
+        Assert.Null(registry.Find("/admin/unused"));
+        Assert.Throws<InvalidOperationException>(() => registry.Module(Page(group.Url)));
+        Assert.Throws<ArgumentException>(() => registry.Module(Page("/admin/other") with { SettingsGroup = group }));
+    }
 }

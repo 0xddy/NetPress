@@ -1,3 +1,13 @@
+# 缓存连接设置与可选 Memcached 适配器 · 2026-11-20
+
+- 本批从 `9ea316b` 接续，在当前共享工作区完成。后台「设置 → 缓存连接」由启用插件登记生成。只有一个有权访问的连接时直接显示表单，多个连接按标签展示。旧 Redis 书签以及插件列表和详情页的设置链接会进入对应表单。[后台扩展契约](../design/19-admin-api.html#shared-settings-groups)
+- 基座提供具名对象缓存和输出存储。Redis、Memcached 插件独立维护连接、权限和读写测试。「启用」让当前连接供已选用它的缓存功能使用。缓存对象的选择、页面策略、失效和预热由业务插件决定。Memcached 作为可选随附插件分发，保留 `core.memcached`、`memcached` 及原部署连接配置；启用该适配器后可在后台覆盖部署配置。[对象缓存扩展](../design/21-object-cache.html) · [Memcached 配置](../../plugins/MemcachedCache/README.md)
+- 主管负责 SDK 分组、菜单与路由、站点标识、集成回归及发布。三个独立任务分别负责插件表单、Memcached 存储及打包、双节点与浏览器验收。预览站沿用 5518 和现有 Redis `host.docker.internal:26379`。Redis 和 Total Cache 均升级为 `1.0.0-preview.0.819`，Memcached 在预览站默认停用。现有对象缓存选用 `core.redis`，页面缓存保持关闭。
+- 正式安装包在隔离的两台宿主、同一 PostgreSQL 站点、真实 Redis 与 Memcached 1.6.45 上通过 132 次 HTTP 操作。已验证无提供方、单表单、双标签、权限筛选、候选测试隔离、分别保存与删除、跨节点对象和页面命中、清理、断线回源及恢复。Memcached 断线时清理返回 503，Redis 仍可服务。桌面和 390 像素宽的中文界面截图、请求记录及清理证明位于 `/Volumes/NetPress-TotalCache/cache-connections/acceptance/run.cbrTaNxh/`。
+
+- 在站点副本升级成功后更新现有容器。最终宿主与 CLI 目录为 `/opt/netpress-runtimes/cache-connections-819-2fcd250b1613/`。实站 Chromium 确认单入口、单 Redis 表单、只请求一次 Redis 设置，旧书签重定向到 Redis 标签。实际连接测试成功，临时令牌已撤销。部署前备份位于容器 `/lab/sites/tt5/backups/before-cache-connections-819.hx9Wtem2/`，宿主归档、47 个安装包和验收记录位于外置目录 `/Volumes/NetPress-TotalCache/cache-connections/`。
+- Release 和 Debug 构建均为零警告。按配置汇总后各 1,049 项通过、4 项条件跳过、0 失败，其中 Chromium 各 59 项全部通过。三个性能基准和独立 S3 验收按原条件跳过。Release 的后台回焦、拖拽及重定向场景在相同产物上串行复验通过。CLI 重新生成原文清单后复验通过，另用程序集内的源文件校验和核对了两个配置的改动源码，重编受旧增量缓存影响的测试产物并复跑。改动文件格式检查通过，整库格式检查仍报告既有的 `SeoLinkOrderTests.cs` 导入排序。最终报告在 `cache-connections/test-results/verification.json` 和 `cache-connections/browser-accounting.json`。本批以本地标签 `v1.0.0-preview.0.819` 对应源码。
+
 # 可选 Redis 对象缓存与页面缓存 · 2026-11-20
 
 - 直接在当前共享工作区开发，基座起点为 `2e7ef39`。主管负责通用提供方登记、缓存路由、Redis 适配器、Total Cache 接线与部署。独立任务分别负责随附插件的发现和打包、双语管理页和凭据设置、双节点及浏览器验收。Redis ACL 与 TLS 在单独的临时站点复验。

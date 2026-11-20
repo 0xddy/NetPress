@@ -67,9 +67,6 @@ internal static class ObjectCacheRegistration
         var configuration = context.HostServices.GetService<IConfiguration>();
         var selected = configuration?["ObjectCache:Provider"]?.Trim();
         var instance = configuration?["ObjectCache:Instance"] ?? "default";
-        if (configuration?.GetConnectionString("memcached") is { } endpoint && !string.IsNullOrWhiteSpace(endpoint))
-            MemcachedStorage.Register(shell, endpoint, instance);
-
         shell.AddKeyedSingleton<IDistributedCache, MemoryDistributedCache>(LocalOnly);
         shell.AddSingleton(sp =>
         {

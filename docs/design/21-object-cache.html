@@ -79,7 +79,7 @@ public interface IObjectCacheLoader&lt;T&gt;
 <p>插件通过 <code>ConfigureServices</code> 登记具名 <code>IDistributedCache</code>，并可用 <code>CacheStoreRegistration&lt;IDistributedCache&gt;</code> 公布后端及其配置状态。只有一个公布的后端时，宿主自动选用；多个提供方共存时，用 <code>ObjectCache:Provider</code> 显式选择。仅注册具名服务的现有插件仍可显式选用。停用选中的提供方后，共享组回源，请求与 Shell 组继续使用各自内存。一个服务键重复注册仍会触发候选 Shell 校验。</p>
 <pre data-title="插件登记共享存储"><code class="csharp">services.AddKeyedSingleton&lt;IDistributedCache, ExampleCache&gt;("example.cache");
 services.AddSingleton(new CacheStoreRegistration&lt;IDistributedCache&gt;("example.cache"));</code></pre>
-<p>主题与业务插件通过 <code>IGroupedObjectCache</code> 访问对象。输出存储使用 <code>IOutputCacheStore</code>，可同样公布给管理页。官方 Redis Cache 通过这两个契约提供服务，独立保存连接配置和管理客户端。Total Cache 管理缓存策略及清理。管理员可以只使用 Redis Cache，也可以选用第三方提供方。</p>
+<p>主题与业务插件通过 <code>IGroupedObjectCache</code> 访问对象。输出存储使用 <code>IOutputCacheStore</code>，可同样公布给管理页。Redis Cache 和 Memcached Cache 通过这两个契约独立提供服务，在「设置 → 缓存连接」分别配置。启用连接插件后可以测试和保存对应连接。管理员可以分别启停连接。保存并启用后，选用该后端的共享对象组即可读写。页面缓存开关、缓存范围、内容变更后的失效和预热规则由 Total Cache 等业务插件定义。共享对象缓存选 Redis 时设置 <code>ObjectCache:Provider=core.redis</code>，选 Memcached 时设置 <code>ObjectCache:Provider=core.memcached</code>。</p>
 
 <h2 id="versioning">共享缓存的失效方式</h2>
 <p>两种方式共用同一套 SDK 和存储后端，组登记时选择。共享键包含部署实例、站点、组、契约版本与业务键。同站节点共用 <code>ObjectCache:Instance</code>，缺省为 <code>default</code>。恢复数据库时切换标识。清组在缓存后端切换本组的命名空间，由 TTL 回收旧条目。组版本记录缺失时使用新值，避免重新使用仍有条目的命名空间。</p>
@@ -98,7 +98,7 @@ services.AddSingleton(new CacheStoreRegistration&lt;IDistributedCache&gt;("examp
 
 <h2 id="delivery">试点与验收</h2>
 <ol>
-  <li><strong>启用共享。</strong> 启用官方 Redis Cache，在「设置 → Redis Cache」测试并保存连接。多节点共用站点数据库与数据保护密钥环。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
+  <li><strong>启用共享。</strong> 启用所需的缓存插件，在「设置 → 缓存连接」测试、启用并保存连接。Memcached 使用已有的 <code>ConnectionStrings:memcached</code> 作为部署默认值，后台保存的配置优先。多节点共用站点数据库，Redis 密码还依赖共享的数据保护密钥环。组的查找、写入、逐键删除和清组沿用同一 SDK。<code>SharedEnabled</code> 可用于选择仍使用进程内缓存的业务路径。</li>
   <li><strong>共享试点。</strong> WordPress.tv 的公开视频 ID 和尺寸按 TTL 共享。公开分类法的祖先路径按事务版本失效，术语存储负责判断是否直接读取当前事务。可在 SQLite、MySQL 和 PostgreSQL 核对版本，再用两个宿主连接同一 Redis 验证写入、失效、回源和站点隔离。</li>
 </ol>
 <div class="tbl-wrap"><table>

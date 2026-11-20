@@ -18,6 +18,36 @@ public sealed partial class ModulePageTests
     private static string AcmeVersion => TypePluginSource.Describe(typeof(AcmePlugin)).Version.ToNormalizedString();
 
     [Fact]
+    public async Task 设置分组按用户权限显示菜单与标签且只加载当前模块()
+    {
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(GroupedSettingsTestPlugin)], Ct);
+        var root = AdminSettingsGroups.CacheConnections.Url;
+        var dashboard = await site.GetAsync("/admin", site.Admin, Ct);
+        Assert.Contains($"href=\"{root}\"", dashboard.Body, StringComparison.Ordinal);
+        var both = await site.GetAsync(root + "/b", site.Admin, Ct);
+        Assert.Equal(StatusCodes.Status200OK, both.StatusCode);
+        Assert.Contains("缓存连接", both.Body, StringComparison.Ordinal);
+        Assert.Contains("role=\"tablist\"", both.Body, StringComparison.Ordinal);
+        Assert.Contains($"href=\"{root}/a\"", both.Body, StringComparison.Ordinal);
+        Assert.Contains("/provider-b.js\"", both.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("/provider-a.js\"", both.Body, StringComparison.Ordinal);
+        Assert.Single(CtxPattern().Matches(both.Body));
+
+        var only = await site.GetAsync(root, site.Author, Ct);
+        Assert.Equal(StatusCodes.Status200OK, only.StatusCode);
+        Assert.Contains($"href=\"{root}\"", only.Body, StringComparison.Ordinal);
+        Assert.Contains("/provider-a.js\"", only.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("role=\"tablist\"", only.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("provider-b", only.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"/admin/settings/reading\"", only.Body, StringComparison.Ordinal);
+        Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(root + "/b", site.Author, Ct)).StatusCode);
+        var denied = await site.GetAsync(root, site.Subscriber, Ct);
+        Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+        Assert.DoesNotContain("data-np-mount=\"module\"", denied.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain($"href=\"{root}\"", denied.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 挂载点能力import_map与缺省不发CSP()
     {
         await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
@@ -110,4 +140,17 @@ public sealed partial class ModulePageTests
     /// <summary>每一个 <c>&lt;script</c> 开标签（含属性）。</summary>
     [GeneratedRegex("<script[^>]*>")]
     private static partial Regex ScriptPattern();
+}
+
+/// <summary>给站点管理员及内容作者分授两页，验证分组独立于具体适配器。</summary>
+public sealed class GroupedSettingsTestPlugin : Plugin
+{
+    /// <inheritdoc />
+    public override void Configure(IShellBuilder shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        var group = AdminSettingsGroups.CacheConnections;
+        shell.Admin.Pages.Module(new AdminModulePage { Url = group.Url + "/a", Title = "A", Module = "provider-a.js", Capabilities = [NetPress.Users.Capabilities.Content("post", NetPress.Users.Capabilities.Edit)], SettingsGroup = group });
+        shell.Admin.Pages.Module(new AdminModulePage { Url = group.Url + "/b", Title = "B", Module = "provider-b.js", Capabilities = [NetPress.Users.Capabilities.SiteSettings], SettingsGroup = group });
+    }
 }

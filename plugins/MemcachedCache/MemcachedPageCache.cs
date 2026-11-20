@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using Microsoft.AspNetCore.OutputCaching;
 
-namespace NetPress.Caching;
+namespace NetPress.Plugins.MemcachedCache;
 
 /// <summary>标签按站点拥有独立的随机版本。版本被清理或驱逐时，关联正文立即失去命中资格。</summary>
-internal sealed class MemcachedPageCache(MemcachedStorage storage, TimeProvider clock) : IOutputCacheStore
+internal sealed class MemcachedPageCache(MemcachedBackend backend, TimeProvider clock) : IOutputCacheStore
 {
     private const int HeaderBytes = sizeof(long) + sizeof(int);
     private const int TagBytes = 32;
@@ -15,9 +15,10 @@ internal sealed class MemcachedPageCache(MemcachedStorage storage, TimeProvider 
     public async ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var storage = backend.Acquire();
         if (storage.SitePrefix is not { } scope)
             return null;
-        var page = await storage.ReadAsync(scope + ":p:" + GroupedObjectCache.Hash(key), cancellationToken);
+        var page = await storage.ReadAsync(scope + ":p:" + MemcachedStorage.Hash(key), cancellationToken);
         if (!page.Success || page.Value is not { Length: >= HeaderBytes } entry ||
             BinaryPrimitives.ReadInt64LittleEndian(entry) <= clock.GetUtcNow().UtcTicks)
         {
@@ -45,9 +46,10 @@ internal sealed class MemcachedPageCache(MemcachedStorage storage, TimeProvider 
     public async ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var storage = backend.Acquire();
         if (storage.SitePrefix is not { } scope || validFor <= TimeSpan.Zero || tags?.Length > MaximumTags)
             return;
-        var hashes = (tags ?? []).Distinct(StringComparer.Ordinal).Select(GroupedObjectCache.Hash).ToArray();
+        var hashes = (tags ?? []).Distinct(StringComparer.Ordinal).Select(MemcachedStorage.Hash).ToArray();
         var offset = HeaderBytes + hashes.Length * TagRecordBytes;
         var entry = new byte[checked(offset + value.Length)];
         var now = clock.GetUtcNow().UtcTicks;
@@ -68,13 +70,14 @@ internal sealed class MemcachedPageCache(MemcachedStorage storage, TimeProvider 
                 version.CopyTo(entry, tagOffset + TagBytes);
             }
         }
-        await storage.StoreAsync(scope + ":p:" + GroupedObjectCache.Hash(key), entry, validFor, cancellationToken);
+        await storage.StoreAsync(scope + ":p:" + MemcachedStorage.Hash(key), entry, validFor, cancellationToken);
     }
 
     public async ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var storage = backend.Acquire();
         if (storage.SitePrefix is { } scope)
-            await storage.RemoveAsync(scope + ":t:" + GroupedObjectCache.Hash(tag), cancellationToken);
+            await storage.RemoveAsync(scope + ":t:" + MemcachedStorage.Hash(tag), cancellationToken);
     }
 }

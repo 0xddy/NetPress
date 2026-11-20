@@ -6,7 +6,7 @@
   "description": "Shared Redis storage for site objects and cached responses.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.818" },
+  "requires": { "netpress": ">=1.0.0-preview.0.819" },
   "assembly": "NetPress.Plugins.RedisCache.dll",
   "category": "tools"
 }

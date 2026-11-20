@@ -13,21 +13,20 @@ namespace NetPress.Plugins.RedisCache;
 /// <summary>登记后台连接设置与仅管理员可调用的连接检测。</summary>
 internal static class RedisAdmin
 {
-    private const string Title = "Redis Cache";
-
     internal static void Register(IShellBuilder shell)
     {
         shell.Capabilities.Add(RedisCachePlugin.Manage, "Manage Redis cache settings", CoreRoles.Administrator);
         shell.Admin.Pages.Module(new AdminModulePage
         {
             Url = RedisCachePlugin.AdminPath,
-            Title = Title,
+            Title = "Redis",
             Capabilities = [RedisCachePlugin.Manage],
             Module = "admin/settings.js",
             Style = "admin/settings.css",
             IsPluginSettings = true,
+            SettingsGroup = AdminSettingsGroups.CacheConnections,
+            Aliases = ["/admin/redis-cache"],
         });
-        shell.Admin.Menu.AddChild(AdminMenuIds.Settings, RedisCachePlugin.Id, Title, RedisCachePlugin.AdminPath, capability: RedisCachePlugin.Manage);
         shell.Api.Map("v1", Map);
     }
 

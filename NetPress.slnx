@@ -74,6 +74,7 @@
     <Project Path="plugins/Redirection/NetPress.Plugins.Redirection.csproj" />
     <Project Path="plugins/TotalCache/NetPress.Plugins.TotalCache.csproj" />
     <Project Path="plugins/RedisCache/NetPress.Plugins.RedisCache.csproj" />
+    <Project Path="plugins/MemcachedCache/NetPress.Plugins.MemcachedCache.csproj" />
     <Project Path="plugins/Redirection/Contracts/NetPress.Plugins.Redirection.Contracts.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">

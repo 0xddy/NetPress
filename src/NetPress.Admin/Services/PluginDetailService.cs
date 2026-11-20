@@ -55,6 +55,9 @@ public sealed record PluginDetailModel
     /// <summary>已启用的版本；未启用为 <see langword="null"/>。</summary>
     public string? EnabledVersion { get; init; }
 
+    /// <summary>当前用户可以访问的插件设置页。</summary>
+    public string? SettingsUrl { get; init; }
+
     /// <summary>依赖它的已启用插件（含间接依赖）。</summary>
     public IReadOnlyList<string> Dependents { get; init; } = [];
 
@@ -142,7 +145,9 @@ public sealed record PluginDetailModel
 /// <see cref="IPluginUpdater"/>（可用更新 / 观察期）、<see cref="IPluginInstaller"/>（已安装版本表）与站点描述（是否启用、依赖它的插件）。
 /// 请求作用域；不碰站点描述与插件状态（只读，写操作都走 <c>POST /admin/_actions/plugins</c>）。
 /// </summary>
-public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, IPluginInstaller installer, ShellBuildContext context, IOptions<PluginOptions> options)
+public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater,
+    IPluginInstaller installer, ShellBuildContext context, IOptions<PluginOptions> options, IAdminSettingsRegistry settingsPages,
+    IAdminPageRegistry modulePages, AdminContext admin)
 {
     /// <summary>加载详情；<paramref name="version"/> 给了且是已安装的版本就按它显示清单，否则按启用的版本，都没有就取目录给出的第一个。</summary>
     /// <param name="id">插件 ID。</param>
@@ -175,6 +180,9 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
         var observation = updater.FindObservation(id);
         var previous = observation?.From ?? state?.PreviousVersion;
         var installed = installer.Installed().Where(p => p.Id == id).OrderByDescending(static p => p.InstalledAt).ToList();
+        var settingsUrl = isEnabled
+            ? PluginSettingsLinks.Resolve(settingsPages, modulePages, await admin.GetCapabilitiesAsync(cancellationToken)).GetValueOrDefault(id)
+            : null;
 
         return new PluginDetailModel
         {
@@ -185,6 +193,7 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
             Origin = selected.Origin.ToString().ToLowerInvariant(),
             Enabled = isEnabled,
             EnabledVersion = enabledVersion,
+            SettingsUrl = settingsUrl,
             Dependents = isEnabled ? PluginDependents.Of(catalog, descriptor, id) : [],
             Suspended = state?.IsSuspended ?? false,
             SuspendedReason = state?.SuspendedReason,
@@ -228,5 +237,24 @@ public sealed class PluginDetailService(IPluginCatalog catalog, IPluginStateStor
         var inRange = isEnabled && VersionConstraint.TryParse(constraint, out var range) && range is not null && VersionConstraint.Satisfies(range, enabledRef.Version);
         var satisfied = conflict ? !inRange : inRange;
         return new PluginDetailRelation(id, found.Count > 0 ? found[0].Manifest.Name : null, constraint, found.Count > 0, isEnabled, isEnabled ? enabledRef.Version.ToNormalizedString() : null, satisfied);
+    }
+}
+
+/// <summary>按登记顺序取用户可访问的设置页，插件标记的模块页优先。</summary>
+internal static class PluginSettingsLinks
+{
+    internal static IReadOnlyDictionary<string, string> Resolve(IAdminSettingsRegistry settingsPages, IAdminPageRegistry modulePages,
+        IReadOnlySet<string> capabilities)
+    {
+        var links = settingsPages.All.Where(page => capabilities.Contains(page.Capability))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => AdminPaths.SettingsPage(group.First().Key), StringComparer.Ordinal);
+        foreach (var group in modulePages.All.Where(page => page.IsPluginSettings && AdminContext.Satisfies(capabilities, page.Capabilities))
+            .GroupBy(static page => page.PluginId, StringComparer.Ordinal))
+        {
+            links[group.Key] = group.First().Url;
+        }
+
+        return links;
     }
 }
