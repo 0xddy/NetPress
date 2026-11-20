@@ -360,7 +360,7 @@
 <div class="tbl-wrap"><table>
   <tr><th>部件</th><th>规格</th><th>接口</th></tr>
   <tr><td>顶部</td><td>「添加插件」（P20）、「检查更新」；不可变模式横幅（隐藏添加 / 卸载 / 更新）；目录问题列表（路径 + 原因，可折叠）</td><td><code>POST /admin/plugins/updates/check</code>；<code>problems</code> 来自列表响应</td></tr>
-  <tr><td>筛选标签</td><td>全部 / 已启用 / 已停用 / 内置 / 已安装 / 开发目录 / 有更新 / 被熔断</td><td>前端过滤 <code>GET /admin/plugins</code></td></tr>
+  <tr><td>筛选标签</td><td>全部 / 已启用 / 已停用 / 内置 / 已安装 / 开发目录 / 有更新 / 被熔断。内置模块只在「内置」中显示，随附插件可在「全部」及对应状态筛选中查看。</td><td>服务端筛选 <code>GET /admin/plugins</code></td></tr>
   <tr><td>行</td><td>名称 + ID + 描述；版本（同一插件装了多个版本时一版本一行，启用的那行高亮，其余灰显「未启用的版本」）；来源标签（内置 / 已安装 / 开发目录）；状态（启用 / 停用 / <strong>已熔断</strong> + 原因悬停 / 观察期中）；更新（「1.1.0 可用」+ 更新按钮；自动更新开关）；操作：启用 / 停用 / 详情 / 更新 / 回滚 / 恢复 / 卸载</td><td>响应字段：<code>id、name、version、description、origin、enabled、dependents、suspended、suspendedReason、autoUpdate、updateAvailable</code></td></tr>
   <tr><td>启用</td><td>长操作（G4）；失败展示步骤 / 插件 / 原因</td><td><code>POST /{id}/enable</code></td></tr>
   <tr><td>停用</td><td>先请求，409 时弹「以下插件依赖它，将一并停用：…」确认 → 带 <code>withDependents=true</code> 再发</td><td><code>POST /{id}/disable[?withDependents=true]</code></td></tr>

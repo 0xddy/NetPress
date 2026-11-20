@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Shells;
 using NetPress.Modules.Posts;
 
@@ -12,50 +13,72 @@ public sealed partial class PluginsTests
 {
     private const string Path = "/admin/plugins";
     private const string AcmeId = "netpress.tests.acme-plugin";
+    private const string AcmeRow = $"data-plugin=\"{AcmeId}\" data-name=";
+    private const string PostsRow = "data-plugin=\"netpress.posts\" data-name=";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task 列表能力门槛与脚本动作()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), new TypePluginSource.Entry(typeof(AcmePlugin), Origin: PluginOrigin.Bundled)], Ct);
 
         // —— 步骤：管理员看到插件列表、标签页与搜索 ——
         var page = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Equal(StatusCodes.Status200OK, page.StatusCode);
         var html = page.Body;
-        Assert.Contains("netpress.posts", html, StringComparison.Ordinal);
-        Assert.Contains("acme", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(PostsRow, html, StringComparison.Ordinal);
+        Assert.Contains(AcmeRow, html, StringComparison.Ordinal);
         Assert.Contains("已启用", html, StringComparison.Ordinal);
         Assert.Contains("检查更新", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/admin/plugins/add\"", html, StringComparison.Ordinal);
         Assert.Contains($"value=\"disable:{AcmeId}\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-long=", html, StringComparison.Ordinal);
         Assert.Contains("value=\"bulk-enable\"", html, StringComparison.Ordinal);   // 批量操作
-        // 视图链接（照 WordPress：「全部」总在，其余没有插件就不列）：全部 / 已启用 / 内置 有，没有已停用、开发目录、有更新、被暂停
+        // 「全部」和「已启用」各统计一个随宿主分发的插件，「内置」单独统计文章模块。
         foreach (var label in new[] { "全部", "已启用", "内置" })
         {
-            Assert.Contains(">" + label + "<span class=\"np-views__count\">", html, StringComparison.Ordinal);
+            Assert.Contains($">{label}<span class=\"np-views__count\">（1）</span>", html, StringComparison.Ordinal);
         }
 
-        foreach (var label in new[] { "已停用", "开发目录", "有更新", "被暂停" })
+        foreach (var label in new[] { "已停用", "已安装", "开发目录", "有更新", "被暂停" })
         {
             Assert.DoesNotContain(">" + label + "<span class=\"np-views__count\">", html, StringComparison.Ordinal);
         }
 
-        var searched = await site.GetAsync(Path + "?q=acme", site.Admin, Ct);
-        Assert.Contains("acme", searched.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("value=\"disable:netpress.posts\"", searched.Body, StringComparison.Ordinal);
+        var enabledOnly = await site.GetAsync(Path + "?filter=enabled", site.Admin, Ct);
+        Assert.Contains(AcmeRow, enabledOnly.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(PostsRow, enabledOnly.Body, StringComparison.Ordinal);
 
         var disabledOnly = await site.GetAsync(Path + "?filter=disabled", site.Admin, Ct);
         Assert.Contains("没有匹配的插件", disabledOnly.Body, StringComparison.Ordinal);
+
+        Assert.Contains($"href=\"{Path}?filter=builtin\"", html, StringComparison.Ordinal);
+        var builtInOnly = await site.GetAsync(Path + "?filter=builtin", site.Admin, Ct);
+        Assert.Contains(PostsRow, builtInOnly.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(AcmeRow, builtInOnly.Body, StringComparison.Ordinal);
+
+        // 搜索只查当前视图里的插件。
+        var searched = await site.GetAsync(Path + "?q=acme", site.Admin, Ct);
+        Assert.Contains(AcmeRow, searched.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(PostsRow, searched.Body, StringComparison.Ordinal);
+
+        var searchedPosts = await site.GetAsync(Path + "?q=netpress.posts", site.Admin, Ct);
+        Assert.Contains("没有匹配的插件", searchedPosts.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(PostsRow, searchedPosts.Body, StringComparison.Ordinal);
+
+        var searchedBuiltIn = await site.GetAsync(Path + "?filter=builtin&q=netpress.posts", site.Admin, Ct);
+        Assert.Contains(PostsRow, searchedBuiltIn.Body, StringComparison.Ordinal);
+
+        var searchedAcmeInBuiltIn = await site.GetAsync(Path + "?filter=builtin&q=acme", site.Admin, Ct);
+        Assert.Contains("没有匹配的插件", searchedAcmeInBuiltIn.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(AcmeRow, searchedAcmeInBuiltIn.Body, StringComparison.Ordinal);
 
         // 页面上挂好脚本要的东西：即时搜索、批量更新 / 删除、详情窗
         Assert.Contains("data-np-live-search", html, StringComparison.Ordinal);
         Assert.Contains("value=\"bulk-update\"", html, StringComparison.Ordinal);
         Assert.Contains("value=\"bulk-delete\"", html, StringComparison.Ordinal);
         Assert.Contains("data-np-plugin-modal", html, StringComparison.Ordinal);
-        Assert.Contains($"data-plugin=\"{AcmeId}\" data-name=", html, StringComparison.Ordinal);
 
         // —— 步骤：没有能力的人打不开也动不了 ——
         Assert.Equal(StatusCodes.Status403Forbidden, (await site.GetAsync(Path, site.Editor, Ct)).StatusCode);
@@ -143,7 +166,7 @@ public sealed partial class PluginsTests
     [Fact]
     public async Task 停用启用与批量操作重建站点运行时()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(AcmePlugin)], Ct);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), new TypePluginSource.Entry(typeof(AcmePlugin), Origin: PluginOrigin.Bundled)], Ct);
         var (token, cookie) = await CsrfAsync(site, site.Admin);
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie };
 
@@ -160,6 +183,12 @@ public sealed partial class PluginsTests
 
         var list = await site.GetAsync(Path, site.Admin, Ct);
         Assert.Contains($"value=\"enable:{AcmeId}\"", list.Body, StringComparison.Ordinal);
+        Assert.Contains("已停用<span class=\"np-views__count\">（1）</span>", list.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("已启用<span class=\"np-views__count\">", list.Body, StringComparison.Ordinal);
+        var disabledOnly = await site.GetAsync(Path + "?filter=disabled", site.Admin, Ct);
+        Assert.Contains(AcmeRow, disabledOnly.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(PostsRow, disabledOnly.Body, StringComparison.Ordinal);
+
         // 新 Shell 换了防伪密钥？没有——数据保护是宿主级的，旧令牌继续可用
         var (token2, cookie2) = await CsrfAsync(site, site.Admin);
         var enabled = await site.FormAsync(Endpoints.PluginActionEndpoints.PluginsPath, Fields(("action", $"enable:{AcmeId}"), ("returnUrl", Path), ("__RequestVerificationToken", token2)), site.Admin, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Cookie"] = cookie2 }, Ct);

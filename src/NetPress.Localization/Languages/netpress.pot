@@ -16838,7 +16838,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:356
 #: src/NetPress.Admin/Services/DashboardService.cs:174
-#: src/NetPress.Admin/Services/PluginListService.cs:196
+#: src/NetPress.Admin/Services/PluginListService.cs:197
 #: src/NetPress.Admin/Services/TransferService.cs:162
 #: src/NetPress.Admin/Services/TransferService.cs:168
 msgid "PatternsPanel.All"
@@ -17445,7 +17445,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:339
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:164
-#: src/NetPress.Admin/Services/PluginListService.cs:197
+#: src/NetPress.Admin/Services/PluginListService.cs:198
 #: src/NetPress.Admin/Services/PluginListService.cs:267
 msgid "PluginDetailPage.Active"
 msgstr ""
@@ -17553,7 +17553,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:346
 #: src/NetPress.Admin/Services/PluginListService.cs:179
-#: src/NetPress.Admin/Services/PluginListService.cs:201
+#: src/NetPress.Admin/Services/PluginListService.cs:202
 msgid "PluginDetailPage.DevelopmentDirectory"
 msgstr ""
 
@@ -18147,7 +18147,7 @@ msgid "PluginInstallPage.YouDoNotHaveAnyPluginsYet"
 msgstr ""
 
 #: src/NetPress.Admin/Services/PluginListService.cs:178
-#: src/NetPress.Admin/Services/PluginListService.cs:199
+#: src/NetPress.Admin/Services/PluginListService.cs:200
 msgid "PluginList.BuiltIn"
 msgstr ""
 
@@ -18156,12 +18156,12 @@ msgstr ""
 msgid "PluginList.Bundled"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:198
+#: src/NetPress.Admin/Services/PluginListService.cs:199
 #: src/NetPress.Admin/Services/PluginListService.cs:270
 msgid "PluginList.Inactive"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:203
+#: src/NetPress.Admin/Services/PluginListService.cs:204
 msgid "PluginList.Paused"
 msgstr ""
 
@@ -18169,7 +18169,7 @@ msgstr ""
 msgid "PluginList.ToRollsBackAutomaticallyOnError"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:202
+#: src/NetPress.Admin/Services/PluginListService.cs:203
 msgid "PluginList.UpdateAvailable"
 msgstr ""
 
@@ -18320,7 +18320,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:53
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:240
 #: src/NetPress.Admin/Services/PluginListService.cs:181
-#: src/NetPress.Admin/Services/PluginListService.cs:200
+#: src/NetPress.Admin/Services/PluginListService.cs:201
 #: src/NetPress.Admin/Services/SiteSettingsService.cs:306
 msgid "Plugins.InstalledStatus"
 msgstr ""

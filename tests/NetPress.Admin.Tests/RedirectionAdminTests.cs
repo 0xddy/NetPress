@@ -21,7 +21,9 @@ public sealed partial class RedirectionAdminTests
     [Fact]
     public async Task 插件列表设置快捷入口遵守语言权限与启停状态()
     {
-        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), typeof(RedirectionPlugin), typeof(RedirectionAdminLocalePlugin), typeof(AcmePlugin)], Ct);
+        var redirection = new TypePluginSource.Entry(typeof(RedirectionPlugin), Origin: PluginOrigin.Installed);
+        var acme = new TypePluginSource.Entry(typeof(AcmePlugin), Origin: PluginOrigin.Bundled);
+        await using var site = await AdminSite.CreateAsync([typeof(PostsPlugin), redirection, typeof(RedirectionAdminLocalePlugin), acme], Ct);
         const string settingsLink = "href=\"/admin/redirection/options\"";
         foreach (var locale in new[] { "zh-CN", "en-US" })
         {

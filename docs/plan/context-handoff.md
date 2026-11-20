@@ -1,3 +1,10 @@
+# 插件列表默认隐藏内置模块 · 2026-11-20
+
+- 「全部」「已启用」「已停用」及其他日常筛选按随附、已安装及开发目录中的插件计算行数和计数。内置模块集中在现有「内置」筛选，搜索只查当前筛选中的条目。随附的 Redis、Memcached 仍在「全部」中。[插件列表规格](35-admin-pages-spec.html)
+- NetPress `1.0.0-preview.0.822` 已更新到 5518。隔离站和实站均看到 5 个插件和 12 个内置模块，实站在 1440、390 像素视口切换成功。菜单、评论和文章与页面模块仍处于启用状态。实站记录在 `/Volumes/NetPress-TotalCache/plugin-list-822/deployment/verification.json`。
+- 主管负责服务端筛选、经典编辑器测试夹具、最终发布和实站验证。独立任务分别交付后台与浏览器回归、构建与完整门禁。
+- Debug 和 Release 整库构建均为零警告。两种配置各有 997 项通过，57 项条件跳过，0 项失败，包含各 6 项 Chromium 实测。改动文件格式检查通过，整库仍报告 `SeoLinkOrderTests.cs` 首行既有的导入排序问题。报告在 `/Volumes/NetPress-TotalCache/plugin-list-822/test-results/verification.json`。
+
 # Total Cache 菜单与缓存连接标签 · 2026-11-20
 
 - 独立安装的 Total Cache 插件以自己的名称显示在后台一级菜单。提交 `2168310` 对应插件包 `1.0.0-preview.0.820`。5518 已启用该包，桌面和手机菜单均为单行。

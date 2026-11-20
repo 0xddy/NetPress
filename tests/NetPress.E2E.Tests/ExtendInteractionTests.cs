@@ -21,21 +21,25 @@ public sealed class ExtendInteractionTests(HostFixture host) : E2EFlow(host)
         await using var session = await SignInAsync();
         var page = session.Page;
 
-        // —— 步骤：插件列表边输入边搜：停顿 500ms 后换掉列表，地址跟着改，标题后出「搜索结果：」 ——
+        // —— 步骤：打开「内置」后即时搜索 Feed：停顿 500ms 后换掉列表，地址跟着改，标题后出「搜索结果：」 ——
         await page.GotoAsync("/admin/plugins");
         var rows = page.Locator(".pg-plugins__table tbody tr[data-plugin]:not([data-plugin-notice])");
-        await Assertions.Expect(rows.First).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
-        var all = await rows.CountAsync();
+        var feed = page.Locator(".pg-plugins__table tbody tr[data-plugin='netpress.feeds']:not([data-plugin-notice])");
+        await Assertions.Expect(feed).ToHaveCountAsync(0);
+        await page.Locator(".pg-plugins .np-views a[href='/admin/plugins?filter=builtin']").ClickAsync();
+        await Assertions.Expect(feed).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
+        var builtInCount = await rows.CountAsync();
         await page.EvaluateAsync(Stay);
 
         await page.Locator("#np-plugin-search").PressSequentiallyAsync("feed", new LocatorPressSequentiallyOptions { Delay = 50 });
         await page.WaitForURLAsync(new Regex(@"q=feed"), new PageWaitForURLOptions { Timeout = Timeout });
+        Assert.Contains("filter=builtin", page.Url, StringComparison.Ordinal);
         await Assertions.Expect(page.Locator(".pg-plugins__subtitle")).ToContainTextAsync("搜索结果：feed", new LocatorAssertionsToContainTextOptions { Timeout = Timeout });
-        await Assertions.Expect(rows).Not.ToHaveCountAsync(all, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(rows).Not.ToHaveCountAsync(builtInCount, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
         Assert.True(await page.EvaluateAsync<bool>(Stayed));
 
         // —— 步骤：「查看详情」开详情窗（不跳页）：焦点在关闭按钮，Esc 关掉、焦点回到链接 ——
-        var details = rows.First.Locator("a[data-np-plugin-modal]");
+        var details = feed.Locator("a[data-np-plugin-modal]");
         await details.ClickAsync();
         var window = page.Locator("#np-tb-window");
         await Assertions.Expect(window.Locator(".pg-pinfo h1")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = Timeout });
@@ -47,9 +51,12 @@ public sealed class ExtendInteractionTests(HostFixture host) : E2EFlow(host)
         Assert.Equal("查看详情", await page.EvaluateAsync<string>("document.activeElement.textContent"));
         Assert.True(await page.EvaluateAsync<bool>(Stayed));
 
-        // —— 步骤：Esc 清空搜索框：回到全部 ——
+        // —— 步骤：Esc 清空内置搜索，再点「全部」回到默认列表 ——
         await page.Locator("#np-plugin-search").PressAsync("Escape");
-        await Assertions.Expect(rows).ToHaveCountAsync(all, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await Assertions.Expect(rows).ToHaveCountAsync(builtInCount, new LocatorAssertionsToHaveCountOptions { Timeout = Timeout });
+        await page.Locator(".pg-plugins .np-views a[href='/admin/plugins']").ClickAsync();
+        await page.WaitForURLAsync(new Regex(@"/admin/plugins$"), new PageWaitForURLOptions { Timeout = Timeout });
+        await Assertions.Expect(feed).ToHaveCountAsync(0);
 
         // —— 步骤：先上传测试插件包（不启用）；没选文件时「立即安装」灰掉（common.js） ——
         await page.GotoAsync("/admin/plugins/add?tab=upload");

@@ -6,6 +6,7 @@ namespace NetPress.E2E.Tests;
 internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
 {
     private const string Id = "netpress.classic-editor";
+    private const string BuiltInPluginsPath = "/admin/plugins?filter=builtin";
     private const string PluginRow = "tbody tr[data-plugin='" + Id + "']";
 
     public static async Task<ClassicEditorScope> OpenAsync(IBrowserContext context, bool defaultToClassic, bool allowSwitching)
@@ -14,7 +15,7 @@ internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
         var scope = new ClassicEditorScope(page);
         try
         {
-            await page.GotoAsync("/admin/plugins");
+            await page.GotoAsync(BuiltInPluginsPath);
             var row = page.Locator(PluginRow).First;
             await Assertions.Expect(row).ToContainTextAsync("内置");
             await row.Locator($"button[value='enable:{Id}']").ClickAsync();
@@ -48,7 +49,7 @@ internal sealed class ClassicEditorScope(IPage settingsPage) : IAsyncDisposable
     {
         try
         {
-            await settingsPage.GotoAsync("/admin/plugins");
+            await settingsPage.GotoAsync(BuiltInPluginsPath);
             var row = settingsPage.Locator(PluginRow).First;
             if (await row.CountAsync() == 0)
                 return;
