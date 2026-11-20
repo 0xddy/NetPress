@@ -61,7 +61,7 @@ public sealed class TotalCachePlugin : Plugin
             Style = "admin/total-cache.css",
             IsPluginSettings = true,
         });
-        shell.Admin.Menu.Add(Id, "Performance", AdminPath, icon: "chart", order: 80, capability: [Manage, Purge]);
+        shell.Admin.Menu.Add(Id, "Total Cache", AdminPath, icon: "chart", order: 80, capability: [Manage, Purge]);
         shell.Admin.Menu.AddChild(Id, Id + ":dashboard", "Performance dashboard", AdminPath, order: 0, capability: [Manage, Purge]);
         shell.Admin.Menu.AddChild(Id, Id + ":settings", "General settings", AdminPath + "/settings", order: 10, capability: Manage);
         shell.Admin.Pages.Module(new AdminModulePage

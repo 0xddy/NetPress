@@ -222,10 +222,6 @@ msgstr "Pages per preload batch"
 msgid "Paused"
 msgstr "Paused"
 
-#: plugins/TotalCache/TotalCachePlugin.cs:64
-msgid "Performance"
-msgstr "Performance"
-
 #: plugins/TotalCache/TotalCachePlugin.cs:50 plugins/TotalCache/TotalCachePlugin.cs:65
 msgid "Performance dashboard"
 msgstr "Performance dashboard"
@@ -445,6 +441,10 @@ msgstr "The sitemap discovery job could not be queued."
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:96
 msgid "The Total Cache API is unavailable."
 msgstr "The Total Cache API is unavailable."
+
+#: plugins/TotalCache/TotalCachePlugin.cs:64
+msgid "Total Cache"
+msgstr "Total Cache"
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:14
 msgid "Twice daily"

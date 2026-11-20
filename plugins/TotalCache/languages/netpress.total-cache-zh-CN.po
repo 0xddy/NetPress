@@ -222,10 +222,6 @@ msgstr "每批预热页数"
 msgid "Paused"
 msgstr "已暂停"
 
-#: plugins/TotalCache/TotalCachePlugin.cs:64
-msgid "Performance"
-msgstr "性能"
-
 #: plugins/TotalCache/TotalCachePlugin.cs:50 plugins/TotalCache/TotalCachePlugin.cs:65
 msgid "Performance dashboard"
 msgstr "性能仪表盘"
@@ -445,6 +441,10 @@ msgstr "无法将站点地图发现任务加入队列。"
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:96
 msgid "The Total Cache API is unavailable."
 msgstr "Total Cache API 尚不可用。"
+
+#: plugins/TotalCache/TotalCachePlugin.cs:64
+msgid "Total Cache"
+msgstr "Total Cache"
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:14
 msgid "Twice daily"
