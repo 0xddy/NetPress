@@ -2,9 +2,8 @@
 // 挂载：[data-np-mount="module"]，模块地址在 data-np-module，可选样式表在 data-np-style，ctx 是子元素 script[data-np-ctx] 里的 JSON。
 // 约定：模块默认导出 mount(el, ctx)，返回 unmount()。共享依赖（react 等）由后台的 import map 提供。
 // 外壳换页后给已摘掉的元素调 unmount，文档离开且不会进入浏览器往返缓存时全部卸掉。
-// 增强导航（站内点「写文章」等）会按服务端的 HTML 同步整页：挂载点元素可能被原样复用、里面模块画的东西被换回服务端的样子，
-// <head> 里脚本加的样式表也会被拿掉。所以：挂上时给挂载点打 data-np-mounted，同步后这个属性没了就先卸旧的再重挂；
-// 样式表每次挂载都看一眼还在不在，不在就补上。
+// 客户端接管挂载点后标为 data-permanent。增强导航遇到服务端新返回的无标记挂载点时会替换整个节点，
+// 旧模块的卸载回调只能清理旧节点。同步 <head> 可能移除动态样式表，每次挂载时按需补上。
 
 import { __, sprintf } from "@netpress/i18n";
 
@@ -91,6 +90,7 @@ async function mount(el: HTMLElement, load: Importer): Promise<void> {
   // 先占位：同一轮里不会挂两次，失败后也不会反复重试
   const current = { unmount: null as Unmount | null };
   mounted.set(el, current);
+  el.toggleAttribute("data-permanent", true);
   el.setAttribute(STAMP, "");
   const url = el.dataset["npModule"] ?? "";
   if (url.length === 0) {

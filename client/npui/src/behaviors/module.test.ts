@@ -62,6 +62,26 @@ describe('[data-np-mount="module"]', () => {
     expect(unmount).toHaveBeenCalledTimes(1);
   });
 
+  it("增强导航切换模块时，旧模块清空自己的节点后新页面仍能读取上下文", async () => {
+    document.body.innerHTML = page();
+    const previous = mount();
+    await mountModules(() => Promise.resolve({ default: (el) => () => el.replaceChildren() }));
+
+    // Blazor 对旧节点与服务端新节点的 data-permanent 值作比较，值不同就整节点替换。
+    const next = document.createElement("template");
+    next.innerHTML = page();
+    const replacement = next.content.querySelector<HTMLElement>(".pg-module")!;
+    expect(previous.getAttribute("data-permanent")).not.toBe(replacement.getAttribute("data-permanent"));
+    previous.replaceWith(replacement);
+    document.dispatchEvent(new Event("blazor:enhancedload"));
+
+    const render = vi.fn();
+    await mountModules(() => Promise.resolve({ default: render }));
+    expect(render).toHaveBeenCalledWith(replacement, CTX);
+    expect(previous.childElementCount).toBe(0);
+    expect(replacement.querySelector("script[data-np-ctx]")?.textContent).toBe(JSON.stringify(CTX));
+  });
+
   it("浏览器从往返缓存恢复时保留模块，文档销毁时卸载", async () => {
     document.body.innerHTML = page();
     const unmount = vi.fn();
