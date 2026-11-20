@@ -28,6 +28,14 @@ compose() {
   docker compose --env-file "$NP_DEV_STATE/reference.env" -f "$tool_dir/compose.yaml" "$@"
 }
 
+container_env() {
+  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n "s/^$2=//p"
+}
+
+connection_value() {
+  printf '"%s"' "${1//\"/\"\"}"
+}
+
 build_dev() {
   # Docker 的上下文只需 Dockerfile，避免上传仓库或读取 exFAT 的 AppleDouble 元数据。
   mkdir -p "$NP_DEV_STATE/image-context"
@@ -103,7 +111,41 @@ PHP
     shift
     if [[ $command == shell ]]; then compose exec dev bash "$@"; else compose exec -T dev "$@"; fi
     ;;
-  site)
+  db-exec)
+    shift
+    runner=netpress-tt5-dev-1
+    if [[ ${1:-} == --runner ]]; then
+      runner=${2:?请指定已有的测试容器}
+      shift 2
+    fi
+    if [[ $# == 0 ]]; then
+      printf >&2 '请传入要在共享数据库上运行的命令。\n'
+      exit 2
+    fi
+    docker start "$runner" netpress-mysql-84 netpress-postgres-compat >/dev/null
+    if [[ $(docker inspect --format '{{if index .NetworkSettings.Networks "netpress-tt5_default"}}connected{{end}}' "$runner") != connected ]]; then
+      docker network connect netpress-tt5_default "$runner"
+    fi
+    mysql_password=$(container_env netpress-mysql-84 MYSQL_ROOT_PASSWORD)
+    postgres_password=$(container_env netpress-postgres-compat POSTGRES_PASSWORD)
+    postgres_user=$(container_env netpress-postgres-compat POSTGRES_USER)
+    if [[ -z $mysql_password || -z $postgres_password ]]; then
+      printf >&2 '现有 MySQL 或 PostgreSQL 容器缺少测试连接所需的凭据。\n'
+      exit 1
+    fi
+    mysql_connection="Server=mysql-84;User ID=root;Password=$(connection_value "$mysql_password");SslMode=Disabled;AllowPublicKeyRetrieval=True"
+    postgres_connection="Host=postgres-compat;Database=postgres;Username=$(connection_value "${postgres_user:-postgres}");Password=$(connection_value "$postgres_password")"
+    printf '%s\0' "$mysql_connection" "$postgres_connection" | docker exec -i "$runner" bash -ec '
+      IFS= read -r -d "" NETPRESS_TEST_MYSQL
+      IFS= read -r -d "" NETPRESS_TEST_POSTGRES
+      export NETPRESS_TEST_MYSQL NETPRESS_TEST_POSTGRES
+      exec "$@"
+    ' bash "$@"
+    ;;
+  site|stack)
+    if [[ $1 == stack ]]; then
+      docker start netpress-mysql-84 netpress-postgres-compat
+    fi
     compose start dev >/dev/null
     site_url=http://127.0.0.1:5518
     if curl --silent --fail --max-time 3 "$site_url/health" >/dev/null; then
@@ -139,7 +181,7 @@ PHP
     compose up -d --no-build --no-deps dev
     ;;
   *)
-    printf >&2 '用法：bash eng/dev/reuse.sh {start [service...]|site|tools|browsers|init-reference|sync [文件...]|shell|exec 命令|stop|ps|rebuild-dev}\n'
+    printf >&2 '用法：bash eng/dev/reuse.sh {start [service...]|site|stack|tools|browsers|init-reference|sync [文件...]|shell|exec 命令|db-exec 命令|stop|ps|rebuild-dev}\n'
     exit 2
     ;;
 esac
