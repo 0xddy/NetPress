@@ -134,10 +134,26 @@ public sealed record Content
     };
 }
 
+/// <summary>正式保存正文时，对已有正文和修订的处理方式。</summary>
+public enum ContentBodyUpdate
+{
+    /// <summary>校验并保存传入的正文。</summary>
+    Replace,
+
+    /// <summary>仅修改其他内容属性，沿用数据库中的正文。</summary>
+    KeepExisting,
+
+    /// <summary>在同一事务中保留可恢复的旧修订后替换正文。</summary>
+    ReplaceWithRevision,
+}
+
 /// <summary>要保存的内容。新内容 <see cref="Id"/> 为 <see langword="null"/>；修改已有内容时带 ID 与读到的版本号。</summary>
 /// <param name="Type">内容类型。</param>
 public sealed record ContentDraft(string Type)
 {
+    /// <summary>已有正文的写入方式。</summary>
+    public ContentBodyUpdate BodyUpdate { get; init; }
+
     /// <summary>新建导入内容时可设置的稳定来源键，最多 64 个字符。编辑既有内容时保留原键。</summary>
     public string? ImportKey { get; init; }
 
@@ -223,7 +239,7 @@ public sealed record ContentDraft(string Type)
     /// <returns>相等时为 <see langword="true"/>。</returns>
     public bool Equals(ContentDraft? other) =>
         other is not null
-        && Type == other.Type && Id == other.Id && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
+        && Type == other.Type && Id == other.Id && BodyUpdate == other.BodyUpdate && Version == other.Version && Status == other.Status && Slug == other.Slug && Title == other.Title
         && Excerpt == other.Excerpt && Body.Equals(other.Body) && ContentFields.Equal(Fields, other.Fields) && ContentTerms.Equal(Terms, other.Terms)
         && Format == other.Format && FeaturedMediaId == other.FeaturedMediaId && AllowUnfilteredHtml == other.AllowUnfilteredHtml && AllowCustomCss == other.AllowCustomCss
         && AuthorId == other.AuthorId && ParentId == other.ParentId && SortOrder == other.SortOrder && Template == other.Template

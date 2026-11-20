@@ -35,8 +35,12 @@ internal sealed class ClassicEditorSelection(IServiceProvider services)
             return settings.DefaultToClassic ? Classic : Block;
         if (requested is Classic or Block)
             return requested;
+        if (content is not null && await Plugin.ReadLastEditorAsync(content, cancellationToken) is { } lastClassic)
+        {
+            return lastClassic ? Classic : Block;
+        }
         if (content is { Body.IsEmpty: false })
-            return ContentEditService.ClassicHtml(content.Body) is null ? Block : Classic;
+            return ContentEditService.HasStructuredBody(content) ? Block : Classic;
 
         var preference = user.GetUserId() is { } id ? await Plugin.ReadPreferenceAsync(id, cancellationToken) : null;
         return (preference ?? settings.DefaultToClassic) ? Classic : Block;

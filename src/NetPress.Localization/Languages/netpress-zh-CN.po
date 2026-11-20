@@ -27068,7 +27068,16 @@ msgid "ClassicEditor.SiteDefault"
 msgstr "站点默认"
 
 msgid "ClassicEditor.ConversionWarning"
-msgstr "在经典编辑器中保存会把当前区块转为 HTML，区块结构将丢失。"
+msgstr "保存转换后，正文将成为一段 HTML。可在修订版本中恢复原区块。"
+
+msgid "ClassicEditor.ConvertBody"
+msgstr "转换为经典正文"
+
+msgid "ClassicEditor.ProtectedBody"
+msgstr "这篇内容使用区块。编辑标题、分类等信息时会保留原区块。"
+
+msgid "ClassicEditor.ViewBlockHtml"
+msgstr "查看区块生成的 HTML"
 
 msgid "SiteIcon.AppPreview"
 msgstr "应用图标预览"

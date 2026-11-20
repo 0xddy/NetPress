@@ -225,8 +225,11 @@ export async function loadPost(
 }
 
 /** 只有支持修订且具有对比页入口的文章才请求修订计数。 */
-function revisionCountQuery(data: EditorPageData | undefined): string {
-  return data?.type.supports.includes("revisions") && data.urls.revisions ? "?revisionCount=1" : "";
+function revisionCountQuery(data: EditorPageData | undefined, creating = false): string {
+  const query = new URLSearchParams();
+  if (data?.type.supports.includes("revisions") && data.urls.revisions) query.set("revisionCount", "1");
+  if (creating && data?.urls.classic) query.set("editor", "block");
+  return query.size ? "?" + query.toString() : "";
 }
 
 export interface PostStoreOptions {
@@ -345,7 +348,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       if (!isNew) payload.version = state.record.version;
       const json = await apiFetch<Record<string, unknown>>(
         context,
-        `${isNew ? base : `${base}/${post.id}`}${kind === "trash" ? "" : revisionCountQuery(data)}`,
+        `${isNew ? base : `${base}/${post.id}`}${kind === "trash" ? "" : revisionCountQuery(data, isNew)}`,
         {
           method: isNew ? "POST" : "PUT",
           body: payload,
@@ -435,7 +438,7 @@ export function createPostStore(options: PostStoreOptions): PostStore {
       set({ saving: "save", error: null, edits: { ...state.edits, customFields } });
       try {
         const json = await apiFetch<Record<string, unknown>>(context,
-          `${isNew ? base : `${base}/${existing.id}`}${revisionCountQuery(data)}`, {
+          `${isNew ? base : `${base}/${existing.id}`}${revisionCountQuery(data, isNew)}`, {
             method: isNew ? "POST" : "PUT",
             body: isNew ? { status: "draft", customFields } : { version: existing.version, customFields },
             fetcher: options.fetcher,

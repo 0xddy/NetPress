@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Primitives;
 using NetPress.Api.Models;
@@ -349,6 +350,12 @@ public static class ContentEndpoints
             {
                 return CapabilityEndpointExtensions.Forbidden([required]);
             }
+        }
+
+        if (http.Request.Query["editor"] == "block" && !definition.BlockEditorOnly && definition.Has(ContentFeature.Body) &&
+            http.RequestServices.GetService<NetPress.Admin.IClassicEditor>() is { } editors && (await editors.ReadSettingsAsync(cancellationToken)).AllowSwitching)
+        {
+            editors.SetCreationEditor(definition.Name, classic: false);
         }
 
         var result = await contents.SaveAsync(draft, cancellationToken);

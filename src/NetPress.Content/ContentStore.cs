@@ -183,6 +183,15 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             before = Map(row, (await LoadTermsAsync([row.Id], cancellationToken)).GetValueOrDefault(row.Id) ?? EmptyTerms);
         }
 
+        if (before is not null && draft.BodyUpdate == ContentBodyUpdate.KeepExisting)
+        {
+            draft = draft with { Body = before.Body };
+        }
+        if (draft.BodyUpdate == ContentBodyUpdate.ReplaceWithRevision && (before is null || !type.Has(ContentFeature.Revisions)))
+        {
+            throw new ContentException("转换正文需要已有内容和修订支持。");
+        }
+
         var title = draft.Title.Trim();
         var slug = draft.Slug?.Trim();
         if (string.IsNullOrEmpty(slug))
@@ -236,7 +245,9 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Fields = validation.Fields,
             CustomFields = customFields,
             Terms = terms,
-            Body = _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
+            Body = draft.BodyUpdate == ContentBodyUpdate.KeepExisting && before is not null && before.Body.Equals(draft.Body)
+                ? before.Body
+                : _blockSanitizer.Sanitize(draft.Body, new SanitizeContext(draft.AllowUnfilteredHtml) { AllowCustomCss = draft.AllowCustomCss }),
             Slug = await EnsureUniqueSlugAsync(type.Name, draft.Slug!, draft.Id, cancellationToken),
         };
 
@@ -361,6 +372,10 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
                 var revisionAuthorId = _currentUser?.Id ?? draft.AuthorId;
                 var publishing = row.Status == ContentStatus.Published && (before is null || !before.IsPublished);
                 var changed = before is null || before.Title != row.Title || before.Excerpt != row.Excerpt || !before.Body.Equals(draft.Body) || !ContentFields.Equal(before.Fields, draft.Fields) || SerializeCustomFields(before.CustomFields) != row.CustomFields;
+                if (before is not null && draft.BodyUpdate == ContentBodyUpdate.ReplaceWithRevision && !before.Body.Equals(draft.Body))
+                {
+                    await EnsurePreviousRevisionAsync(before, cancellationToken);
+                }
                 if (changed || publishing)
                 {
                     revisionRow = new ContentRevisionRecord
@@ -387,7 +402,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
 
             if (revisionRow is not null && type.RevisionsToKeep > 0)
             {
-                var keep = type.RevisionsToKeep;
+                var keep = draft.BodyUpdate == ContentBodyUpdate.ReplaceWithRevision ? Math.Max(2, type.RevisionsToKeep) : type.RevisionsToKeep;
                 var autosave = RevisionKindName(RevisionKind.Autosave);
                 var stale = await _db.ContentRevisions.Where(r => r.ContentId == contentId && r.Kind != autosave)
                     .OrderByDescending(static r => r.CreatedAt).ThenByDescending(static r => r.Id).Skip(keep).Select(static r => r.Id).ToListAsync(cancellationToken);
@@ -1132,6 +1147,34 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         return [.. rows.Select(MapRevision)];
     }
 
+    // 已有站点或导入数据可能缺少当前版本的正式修订。与转换一起提交，冲突或否决时一并撤销。
+    private async Task EnsurePreviousRevisionAsync(Content before, CancellationToken cancellationToken)
+    {
+        var latest = await OrderedRevisions(before.Id, includeAutosaves: false).FirstOrDefaultAsync(cancellationToken);
+        var body = before.Body.ToJson();
+        var fields = SerializeFields(before.Fields);
+        var customFields = SerializeCustomFields(before.CustomFields);
+        if (latest is not null && latest.Body == body && latest.Title == before.Title && latest.Excerpt == before.Excerpt &&
+            latest.Fields == fields && latest.CustomFields == customFields)
+        {
+            return;
+        }
+
+        _db.ContentRevisions.Add(new ContentRevisionRecord
+        {
+            ContentId = before.Id,
+            Kind = RevisionKindName(RevisionKind.Manual),
+            AuthorId = before.AuthorId,
+            Title = before.Title,
+            Excerpt = before.Excerpt,
+            Body = body,
+            Fields = fields,
+            CustomFields = customFields,
+            CreatedAt = before.UpdatedAt.UtcDateTime,
+        });
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     private IQueryable<ContentRevisionRecord> OrderedRevisions(long contentId, bool includeAutosaves)
     {
         var source = _db.ContentRevisions.AsNoTracking().Where(r => r.ContentId == contentId);
@@ -1187,6 +1230,7 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
             Title = revision.Title,
             Excerpt = revision.Excerpt,
             Body = revision.Body,
+            BodyUpdate = revision.Body.Equals(content.Body) ? ContentBodyUpdate.KeepExisting : ContentBodyUpdate.ReplaceWithRevision,
             Fields = revision.Fields,
             CustomFields = revision.CustomFields,
         };
@@ -1218,6 +1262,19 @@ public sealed partial class ContentStore : IContentOutlineStore, IContentDateSto
         if (!await _db.LockContentForAutosaveAsync(id, type.Name, cancellationToken))
         {
             throw new ContentNotFoundException(id);
+        }
+
+        if (draft.BodyUpdate != ContentBodyUpdate.Replace)
+        {
+            var stored = await _db.Contents.AsNoTracking().Where(c => c.Id == id).Select(c => new { c.Version, c.Body }).SingleAsync(cancellationToken);
+            if (stored.Version != draft.Version)
+            {
+                throw new ContentConflictException(id, draft.Version);
+            }
+            if (draft.BodyUpdate == ContentBodyUpdate.KeepExisting)
+            {
+                draft = draft with { Body = BlockTree.Parse(stored.Body) };
+            }
         }
 
         var autosave = RevisionKindName(RevisionKind.Autosave);

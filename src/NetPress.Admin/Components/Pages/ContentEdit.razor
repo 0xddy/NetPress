@@ -12,7 +12,6 @@
 @using NetPress.Contents.Taxonomies
 @using NetPress.Rendering
 @inject IContentTypeRegistry Types
-@inject IContentStore Contents
 @inject ContentEditService Edit
 @inject ClassicEditorSelection Editors
 @inject AdminClock Clock
@@ -53,7 +52,7 @@
     ClassicFormBody(m),
     EventCallback.Factory.Create(this, SubmitAsync),
     T["ContentEdit.TheChangesYouMadeWillBeLostIfYouNavigate"].Value,
-    m.Existing is null ? null : Endpoints.ContentEditEndpoints.AutosavePath))
+    m.Existing is not null && m.Type.Has(ContentFeature.Revisions) ? Endpoints.ContentEditEndpoints.AutosavePath : null))
 
 @code {
     private RenderFragment ClassicFormBody(ContentEditModel m) => __builder =>
@@ -166,22 +165,16 @@
 
         _title = Id is null ? NewLabel : T["ContentEdit.Edit", TypeLabel].Value;
         var cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
-        if (Id is { } id)
-        {
-            _existing = await Contents.GetAsync(id, cancellationToken);
-            if (_existing is null || _existing.Type != _definition.Name)
-            {
-                _definition = null;
-                Navigation.NotFound();
-                return;
-            }
-        }
-
         // POST 也要先把表单渲染出来（Blazor 按 @formname 找表单再派发提交），SubmitAsync 失败时再用用户填的值重组
         _screen = AdminScreenOptions.Read(HttpContext, "edit." + Type);
         _canSwitch = await Editors.CanSwitchAsync(_definition, cancellationToken);
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
         var editor = query.TryGetValue("editor", out var chosen) ? chosen.ToString() : null;
+        // 同一篇的其他作者可在本表单打开后切换编辑器，提交仍按当前表单选择，再由站点策略校验。
+        if (HttpContext is { Request.HasFormContentType: true } post && HttpMethods.IsPost(post.Request.Method))
+        {
+            editor = (await post.Request.ReadFormAsync(cancellationToken))["mode"].ToString() == ContentEditService.Modes.Blocks ? ClassicEditorSelection.Block : ClassicEditorSelection.Classic;
+        }
         var back = query.TryGetValue("siteEditorBack", out var address) ? address.ToString() : null;
         _siteEditorReturn = _definition.Name switch
         {
@@ -202,6 +195,8 @@
             Forbid(denied);
             return;
         }
+
+        _existing = model.Existing;
 
         // 区块编辑器模块的上下文（与 JS 应用页同一份形状）
         _nonce = HttpContext is { } http ? AdminNonce.For(http) : Nonce.Value;
@@ -227,6 +222,10 @@
             }
         }
 
+        if (_canSwitch && model.Existing is { } opened && !model.InTrash && HttpContext is { } request && HttpMethods.IsGet(request.Request.Method))
+        {
+            await Editors.Plugin!.RememberEditorAsync(opened, model.Input.Mode == ContentEditService.Modes.Classic, cancellationToken);
+        }
         _model = model;
     }
 
@@ -283,6 +282,10 @@
         }
         else
         {
+            if (_canSwitch && _existing is null)
+            {
+                Editors.Plugin!.SetCreationEditor(_definition.Name, input.Mode == ContentEditService.Modes.Classic);
+            }
             outcome = await Edit.SaveAsync(_definition, _existing, input, fieldErrors, action, Admin.Principal, cancellationToken);
         }
 
@@ -342,10 +345,6 @@
         }
       </Actions>
     </NpPageHeader>
-    @if (m.Existing is { Body.IsEmpty: false } existing && ContentEditService.ClassicHtml(existing.Body) is null)
-    {
-      <NpBanner Tone="NpTone.Warning">@T["ClassicEditor.ConversionWarning"].Value</NpBanner>
-    }
 
     @if (locked)
     {
@@ -410,6 +409,22 @@
         @if (supportsBody)
         {
           <input type="hidden" name="mode" value="@ContentEditService.Modes.Classic" />
+          @if (ContentEditService.HasStructuredBody(m.Existing) || input.ProtectedBody)
+          {
+            <div class="pg-post__conversion">
+              <input type="hidden" name="protectedBody" value="1" />
+              <p>@T["ClassicEditor.ProtectedBody"].Value</p>
+              @if (_definition.Has(ContentFeature.Revisions) && !locked)
+              {
+                <label class="np-check"><input type="checkbox" name="convertBody" value="1" checked="@input.ConvertBody" /> @T["ClassicEditor.ConvertBody"].Value</label>
+                <p class="np-help">@T["ClassicEditor.ConversionWarning"].Value</p>
+              }
+              <details class="pg-post__block-source">
+                <summary>@T["ClassicEditor.ViewBlockHtml"].Value</summary>
+                <pre>@input.Content</pre>
+              </details>
+            </div>
+          }
           <div class="npc-wrap is-html" id="np-classic" data-np-word-count="np-word-count" data-np-content-id="@_existing?.Id">
             <div class="npc-tools">
               <div class="npc-media np-hide-if-no-js">

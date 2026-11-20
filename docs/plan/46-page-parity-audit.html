@@ -156,6 +156,12 @@
 <p>前一批独立包原型已实测经典与块的站点锁定、伪造经典表单返回 403、个人偏好回读、样板始终用块、经典草稿保存重开、列表切换入口及停用回到默认。证据 <code>artifacts/classic-editor-plugin/run-162feba32b4643a4b90240bac5cca473/summary.json</code>。</p>
 <p>随附版本通过 CLI 新站安装前后列出、直接启用和停用，以及后台内置列表启停的 6 项相关浏览器测试。Release 与隔离 Debug 各 761 项通过、57 项按环境门控跳过。证据 <code>artifacts/classic-editor-bundled/</code>。</p>
 
+<h3 id="classic-editor-history">P-011 后续：单篇编辑器与正文转换（2026-11-21）</h3>
+<p>站点启用内置经典编辑器并允许切换时，每篇文章或页面分别记录上次打开的编辑器。授权作者打开已有内容后立即记录；通过编辑器首次创建草稿时随正文事务记录。新稿沿用个人或站点默认。已有文章从普通入口打开时优先采用所有作者共享的上次选择。只有缺少记录且正文非空时才检查顶层区块。单个 <code>core/freeform</code> 且 <code>html</code> 属性为字符串时使用经典编辑器；判断过程仅读取字段类型，正文长度不影响所需的字符串分配。禁止切换时以站点设置为准，块专用类型由块编辑器打开。单篇记忆独立于文章版本。参考 <a href="https://github.com/WordPress/classic-editor/blob/49ad2e4760a536d6c333653a638b716cfbfa88be/classic-editor.php#L563-L640">WordPress Classic Editor 1.7.0 的单篇记忆</a>及<a href="https://github.com/WordPress/classic-editor/blob/49ad2e4760a536d6c333653a638b716cfbfa88be/classic-editor.php#L310-L331">缺少记录时的区块标记检查</a>。</p>
+<p>经典表单默认保护结构化正文。改标题、分类等信息和自动保存都会保留原区块；需要编辑 HTML 时，勾选「转换为经典正文」再保存。正式转换在同一事务中保留转换前的可恢复修订，历史记录缺失时补建。未启用修订的内容类型可以修改其他字段，其结构化正文在经典表单中只读。区块编辑器保存新稿后可直接切换到同一篇文章。</p>
+
+<p>已验证双作者从普通编辑入口接续、受保护表单的并发自动保存、缺失历史的转换与恢复，以及单个经典区块的 ID 和名称保留。256 KiB 经典旧稿完整回显。已加载的 4 KiB 与 4 MiB 文章分别使用一个经典块或四个段落块，四组各判断 1,280 次，执行线程新增托管分配均为 0 B。见<a href="../../artifacts/classic-editor-switch/performance/result.log">大正文判定实测</a>。真实 Chromium 场景从编辑器第一次保存直接切换，回读保存后的区块树与 HTML。<a href="../../artifacts/classic-editor-switch/03-protected-body.png">保护状态</a> · <a href="../../artifacts/classic-editor-switch/04-confirmed-conversion.png">确认转换后的编辑区</a></p>
+
 <h2 id="netpress-only">NetPress 独有页面与组件复核</h2>
 <p>本批覆盖八个侧栏入口及其子状态。参考 WordPress 7.1.4 的分类目录、用户和个人资料列表、撰写与讨论表单、主题文件编辑器、模板部件列表。隔离测试站以 1082、390、320px 采集 63 个页面状态，记录角色、应用、审计的填充数据。<a href="../../artifacts/admin-unique-ui/run-001038e56a6442589ad0c614f81e6360/summary.json">改前测量</a>。</p>
 <table><thead><tr><th>编号</th><th>入口</th><th>发现与验收</th></tr></thead><tbody>

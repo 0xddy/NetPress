@@ -46,6 +46,12 @@
   .pg-post { grid-template-columns: minmax(0, 1fr); }
 }
 
+.pg-post__conversion { padding: var(--npa-sp-3); border: 1px solid var(--npa-border); background: var(--npa-surface); }
+.pg-post__conversion p { margin: 0 0 var(--npa-sp-2); }
+.pg-post__conversion:not(:has([name="convertBody"]:checked)) + .npc-wrap,
+.pg-post__conversion:has([name="convertBody"]:checked) .pg-post__block-source { display: none; }
+.pg-post__block-source pre { max-height: 18em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* 标题框：40 高、1.7em（22px）字、内边距 3 / 8；下面一行固定链接 */
 .pg-post__titlediv { position: relative; min-height: 73px; }
 .pg-post__title-prompt {

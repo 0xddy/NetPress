@@ -27068,7 +27068,16 @@ msgid "ClassicEditor.SiteDefault"
 msgstr "Site Default"
 
 msgid "ClassicEditor.ConversionWarning"
-msgstr "Saving in the classic editor converts the current blocks to HTML. The block structure will be lost."
+msgstr "Saving the conversion replaces the blocks with HTML. You can restore the original blocks from revisions."
+
+msgid "ClassicEditor.ConvertBody"
+msgstr "Convert to classic content"
+
+msgid "ClassicEditor.ProtectedBody"
+msgstr "This content uses blocks. Editing the title, categories or other details preserves the original blocks."
+
+msgid "ClassicEditor.ViewBlockHtml"
+msgstr "View HTML generated from the blocks"
 
 msgid "SiteIcon.AppPreview"
 msgstr "App icon preview"

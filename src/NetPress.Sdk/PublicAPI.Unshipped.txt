@@ -39,6 +39,15 @@ static NetPress.Admin.ClassicEditorSettings.operator !=(NetPress.Admin.ClassicEd
 static NetPress.Admin.ClassicEditorSettings.operator ==(NetPress.Admin.ClassicEditorSettings? left, NetPress.Admin.ClassicEditorSettings? right) -> bool
 NetPress.Admin.IClassicEditor
 NetPress.Admin.IClassicEditor.Form(Microsoft.AspNetCore.Components.RenderFragment! content, Microsoft.AspNetCore.Components.EventCallback onSubmit, string! leaveMessage, string? autosaveUrl) -> Microsoft.AspNetCore.Components.RenderFragment!
+NetPress.Admin.IClassicEditor.ReadLastEditorAsync(NetPress.Contents.Content! content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
+NetPress.Admin.IClassicEditor.RememberEditorAsync(NetPress.Contents.Content! content, bool classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+NetPress.Admin.IClassicEditor.SetCreationEditor(string! contentType, bool classic) -> void
+NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.KeepExisting = 1 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.Replace = 0 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentBodyUpdate.ReplaceWithRevision = 2 -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentDraft.BodyUpdate.get -> NetPress.Contents.ContentBodyUpdate
+NetPress.Contents.ContentDraft.BodyUpdate.init -> void
 NetPress.Admin.IClassicEditor.ReadPreferenceAsync(long userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool?>!
 NetPress.Admin.IClassicEditor.ReadSettingsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<NetPress.Admin.ClassicEditorSettings!>!
 NetPress.Admin.IClassicEditor.SavePreferenceAsync(long userId, bool? classic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
