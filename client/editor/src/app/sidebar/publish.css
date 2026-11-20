@@ -7,6 +7,10 @@
   margin: 0;
 }
 
+.npe-publish-panel__schedule {
+  padding-block-start: 5px;
+}
+
 .npe-publish-panel__recommendation {
   margin: 16px 0;
   font-size: var(--npa-wp-fs-md);

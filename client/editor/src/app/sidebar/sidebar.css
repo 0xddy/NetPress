@@ -204,12 +204,23 @@
 .npe-sb-datetime__time {
   display: flex;
   align-items: center;
-  gap: 4px;
+  border: 1px solid var(--npa-wp-border-input);
+  border-radius: var(--npa-wp-r-xs);
+  background: var(--npa-wp-surface);
 }
 
-.npe-sb-datetime__number {
-  width: 56px;
+.npe-sb-datetime__time .npe-sb-datetime__number {
+  width: 35px;
+  height: 38px;
+  padding: 0;
+  border: 0;
   text-align: center;
+  appearance: textfield;
+}
+
+.npe-sb-datetime__number::-webkit-inner-spin-button,
+.npe-sb-datetime__number::-webkit-outer-spin-button {
+  appearance: none;
 }
 
 .npe-sb-datetime__colon {
@@ -230,6 +241,11 @@
 
 .npe-sb-datetime__meridiem {
   flex-shrink: 0;
+}
+
+.npe-sb-datetime__meridiem .npe-sb-toggle-group__option {
+  min-width: 42px;
+  padding-inline: 8px;
 }
 
 /* —— 月历 —— */

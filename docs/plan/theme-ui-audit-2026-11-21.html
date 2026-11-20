@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>主题管理界面巡检 · NetPress</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body data-page="plan/theme-ui-audit-2026-11-21.html" data-root="../">
+<main class="main"><article class="page">
+<h1>主题管理界面巡检</h1>
+<p>2026-11-21。对照 NetPress 5518（部署 <code>plugin-list-822-1c81b2570383</code>，简体中文）与本机 WordPress 7.1.3 / Twenty Twenty-Five 1.5（英文）。源码基准 <code>2eb6c38</code>。以 Chromium 的 1440、390、320 px 为主要视口，用实站操作、DOM 尺寸、截图和源码相互验证。不同站点的内容、语言和已安装插件单独注明。</p>
+<p>主管负责发布时间修复、设计入口及跨页复核。三组分别核查样板与区域、导航与菜单、模板与内页。两台现有站只用于观察和可取消的交互，写入及回读使用同容器临时 SQLite 站 5549。截图、测量及各组逐项明细放在本地 <code>artifacts/theme-ui-audit-20261121/</code>。</p>
+
+<h2 id="publish-time">已修复的发布时间面板</h2>
+<p>发布前检查新增「发布 / 现在」行。「现在」清除计划时间并回到当前月份。文章侧栏清除时间时也回到当前月份。发布前检查、文章侧栏和日期区块工具栏共用更紧凑的时、分输入样式。1440 px 实测折叠标题到「时间」为 45 px，补齐修前 0 px 与 WordPress 的差距。紧凑的小时和分钟合框与原版整体宽度约 76 px 一致。390 px 无输入框越界。浏览器实际选择未来时间后点击「现在」，恢复「发布：立即」。</p>
+<p>WordPress 在浏览器与站点时区不同时显示时间区旁的时区提示，本站日期选择器内该提示仍有区别。源码见 <code>client/editor/src/app/sidebar/PublishPanel.tsx</code>、<code>post/rows.tsx</code>、<code>sidebar.css</code>，原版安装文件 <code>wp-includes/js/dist/block-editor.js:84406</code> 和 <code>components.js:42099</code>。</p>
+<p>验证通过：编辑器 TypeScript 类型检查、改动 CSS 的 Stylelint、Vite 正式资源构建、162 个测试文件和 1141 项前端测试。浏览器验证用隔离构建的 JS/CSS 加载到本地预览，未替换共享站运行资源。主题写入测试结束后已停止临时 5549，5518 健康检查通过。</p>
+
+<h2 id="coverage">入口与内页覆盖</h2>
+<table>
+<thead><tr><th>入口</th><th>实测入口与操作</th><th>可回读的写入</th></tr></thead>
+<tbody>
+<tr><td>设计入口与共同页面框架</td><td>两站均以键盘打开导航、样板、模板并走浏览器返回。NetPress 三宽均可走通，回焦到原入口。1440 px 两站预览框均从 x300、y48 起，三项入口均高 40 px，三宽文档均未发生整页横向溢出。</td><td>工作区返回、保存复核及窄屏检查分见下列各组。</td></tr>
+<tr><td>样板</td><td>站点编辑器与独立目录，主题分类、搜索空结果、网格和表格、分页、单项预览、更多菜单、添加、导入、模板部件目录和内页。对照原版 <code>site-editor.php?p=/pattern</code>，以及 <code>postType=wp_template_part</code> 的分区视图。</td><td>隔离站新建页眉部件，进独立画布改内容并保存，重新打开读回。</td></tr>
+<tr><td>导航</td><td>站点编辑器导航目录、单导航、右侧预览、编辑画布、详情、无效 ID、更多菜单以及重命名与删除确认。对照原版 <code>site-editor.php?p=/navigation</code>，分开记录菜单内页与站点预览。</td><td>隔离站经典菜单可生成独立共享导航，并通过重命名、增加链接、复核保存和重新打开读回。</td></tr>
+<tr><td>菜单</td><td>独立经典菜单页，菜单选择、新建、条目管理、布局与高级属性、管理位置和空状态。WordPress TT5 未开启经典菜单页，在相同主题下直接访问 <code>nav-menus.php</code> 返回不可用，按产品入口差异记录。</td><td>隔离站创建菜单、添加条目、拒绝无效地址、键盘与鼠标重排、删除条目、分配位置。保存后后台重新读到菜单，前台也读到链接及自定义 CSS 类。</td></tr>
+<tr><td>模板</td><td>站点编辑器及主题详情目录、主题/作者筛选、搜索无结果、三种布局、404 卡片、网格更多菜单、新建选择与自定义向导、设备预览、块画布、返回及源码入口。原版 <code>site-editor.php?p=/template</code>。</td><td>隔离站新建自定义模板，保存审阅提交，目录重新搜索读回，改名后再次命中。</td></tr>
+<tr><td>区域</td><td><code>/admin/themes/current/regions</code> 和全部七个区域的独立画布。按功能对照 WordPress 模板部件，同时核对同一区域从样板子页打开的返回路径。TT5 原版不提供独立的主题区域菜单。</td><td>共享区仍为只读。写入验证使用同一编辑器和独立新建的页眉部件。</td></tr>
+</tbody>
+</table>
+
+<h2 id="findings">已确认问题与验收条件</h2>
+<table>
+<thead><tr><th>编号</th><th>可重现的现象</th><th>源码入口与修复验收</th></tr></thead>
+<tbody>
+<tr id="npth-01"><td>NPTH-01 样板操作对话框</td><td>导入 JSON 和复制样板在 1440、320 px 均显示在视口左上角，前端就绪后仍未归位。普通「添加样板」会居中。</td><td><code>PatternWorkspacePage.razor:338–349</code>，<code>pattern-workspace.css</code>。修复后以两类对话框居中、标题与按键均可见、取消恢复焦点为验收。</td></tr>
+<tr id="npth-02"><td>NPTH-02 模板更多操作定位</td><td>1440 px 模板网格按钮位于 x537、y190，菜单两次间歇出现在 x0、y0。另一次同页正常，320 px 实测定位正常。原版菜单贴靠触发点。</td><td><code>TemplateWorkspacePage.razor:917–929</code>、<code>NpDropdown.razor:3</code>、<code>client/npui/src/behaviors/anchor.ts:24–106</code>。首次打开、滚动后再开、布局切换后三种情况都须正确定位。</td></tr>
+<tr id="npth-03"><td>NPTH-03 模板操作键盘焦点</td><td>模板更多菜单在 1440、320 px 打开后，ArrowDown 仍留在触发按钮。原版可进入菜单项。Escape 双端均可关闭。</td><td>同 NPTH-02 的触发器和菜单，检查菜单角色、初始焦点、方向键、Home/End 和退出回焦。</td></tr>
+<tr id="npth-04"><td>NPTH-04 区域内页返回</td><td>从独立「区域」进入 Header 部件，320 px 顶部没有返回入口。从样板的「页眉」进入同一部件时有返回，并可回分类。</td><td><code>RegionEditorPage.razor</code> 的画布上下文和 <code>RegionsPage.razor</code> 的内页链接。修复后窄屏不借助浏览器按钮也可回原目录。</td></tr>
+<tr id="npth-05"><td>NPTH-05 导航空结果</td><td>页面列表接口 HTTP 200 且列表为空，导航预览却显示「页面列表：无法获取页面」。用户无法区分没有已发布页面与请求失败。两站源码都会复用错误字样，按本站的易用性问题记录。</td><td><code>client/editor/src/canvas/views/page-list.ts:57–71</code>，对照原版 <code>block-library.js:52046–52062</code>。验收 HTTP 200 空列表、网络失败、有内容三种结果分别显示。</td></tr>
+<tr id="npth-06"><td>NPTH-06 窄屏顶栏控件相互遮挡</td><td>在启用 Query Monitor 的 5518，320 px 下扩展按钮 x250–302、头像按钮 x273–325，命中区域交叠 29 px。390 px 实测分离。</td><td><code>AdminTopbar.razor</code> 的扩展链接循环和账户区、<code>client/npui/src/components/shell.css</code> 的不收缩项目、<code>plugins/QueryMonitor/QueryMonitorPlugin.cs:50</code> 的注入。应在有扩展按钮时复验所有主题入口，两个命中区域均独立。</td></tr>
+<tr id="npth-07"><td>NPTH-07 样板分页位置</td><td>桌面网格第 1 页分页位于 y1953.5，滚动目录后可到达 y819.5。原版分页在可见目录底部。</td><td><code>PatternWorkspacePage.razor:267,1027,1119</code>。比较网格、表格、最后一页和窄屏的分页可达性，滚到底可操作不等于控件固定可见。</td></tr>
+<tr id="npth-08"><td>NPTH-08 模板窄屏首屏和表格</td><td>320 px 的同一 y110 内容起点，本站搜索框 y212、首卡 y260，WordPress 为 y187、y233。本站表格作者列还会被右侧固定操作列遮盖分割。</td><td><code>template-workspace.css:176–194,249–279</code>、<code>site-editor.css:699–710</code>。验收 320/390 的目录节奏与表格可读性，桌面已对齐的网格列宽保留。</td></tr>
+<tr id="npth-09"><td>NPTH-09 部件弹窗首帧</td><td>添加模板部件对话框尚未初始化时，关闭按钮可出现在视口右上；脚本就绪后回到对话框内。实际等待导航完成后，Escape 可回原分类。</td><td><code>pattern-workspace.css:381–385</code>。在慢加载和有无脚本的初始态检查关闭按钮位置及取消回路。</td></tr>
+<tr id="npth-10"><td>NPTH-10 模板列表初始预览</td><td>切到列表且未点选模板时，WordPress 右侧有首页预览。本站右侧完全空白，选中 404 模板后正常加载其预览。</td><td>检查 <code>TemplateWorkspacePage.razor</code> 未选中时传给共用预览框的 URL。验收初始、选中、取消选中及返回四个状态。</td></tr>
+<tr id="npth-11"><td>NPTH-11 样板预览中的内容被挤窄</td><td>「关于」分类的 <code>Cover with big heading</code> 在 320 px 独立预览内页，270 px 框内部约 210 px 的有效宽度将 <code>Stories</code> 拆成两行。桌面同素材的本站卡片还带约 10 px 白边。<code>Grid with videos</code> 在原版显示六块占位图，本站仅有标题及空白。</td><td><code>PatternWorkspacePage.razor:51–63,1268–1274</code>、<code>pattern-workspace.css:176–187</code>、<code>PatternWorkspaceEndpoints.cs:47–56</code>。以同一素材复验缩放、多语言长词、占位内容和窄屏内页。</td></tr>
+<tr id="npth-12"><td>NPTH-12 导航根页预览上下文</td><td>1440 px 两站预览框起点相同。只有一条导航时，WordPress 根页保留有页眉和正文的首页预览，打开该导航详情才切换到独立菜单。本站根页自动选中并直接切到独立菜单画布。</td><td><code>NavigationManagerPage.razor:64–77,126–134</code>，原版 <code>edit-site.js:54550–54600</code>。分别检查无菜单、单菜单、多菜单及打开详情。</td></tr>
+<tr id="npth-13"><td>NPTH-13 导航画布浏览器返回</td><td>从设计进入导航再打开画布，按浏览器后退，本站直接回设计页。原版回退出前的同一导航详情。本站画布内的返回按钮可正常回到编辑入口。</td><td><code>client/editor/src/app/App.tsx:79–101</code> 使用 <code>replaceState</code>。验收浏览器前进、后退、画布的返回按钮以及焦点恢复。</td></tr>
+<tr id="npth-14"><td>NPTH-14 空菜单库缺少位置页签</td><td>空菜单库直接打开 <code>/admin/menus?action=locations</code> 可看到两个位置，却仅显示「编辑菜单」页签，且没有当前项。新建一份菜单后，「管理位置」正常出现。</td><td><code>MenuEditor.razor:43–47,60–107,415–419</code>、<code>MenuEditorService.cs:275–277</code>。验收空库有清晰当前位置与创建入口，有菜单时仍能挂载及回读。</td></tr>
+<tr id="npth-15"><td>NPTH-15 导航更多菜单外部关闭</td><td>390 px 打开导航的更多菜单，点击外部文字，原版收起，本地仍保持打开。双方重命名弹层的 Escape 和回焦均通过。</td><td><code>NavigationManagerPage.razor</code> 的操作菜单和 <code>NavigationWorkspacePanel.tsx</code> 的独立处理。以指针点击外部、Escape、再次打开和焦点回到触发器验收。</td></tr>
+</tbody>
+</table>
+
+<h2 id="differences-and-limits">视觉差异、边界与后续验收</h2>
+<ul>
+<li>样板同素材卡片约有 10 px 的预览白边，原版预览贴合卡片。标题、锁图标的视觉层级也不同。模板卡片的作者呈现、320 px 向导按钮与 WordPress 的图标卡片也有造型差异。分别在同素材或同一步骤下比较，避免以语言或原始排序造成的差异判断故障。</li>
+<li>390 px 导航的重命名弹层，WordPress 贴底全宽，本地居中且宽 350 px。NetPress 目录默认首项高亮并额外提供一个编辑入口，底栏使用较窄的描边已保存状态。两站动作顺序相同并均无页面横向溢出。详细尺寸和截图见导航组。</li>
+<li>未在共享环境执行删除、恢复、发布或设置写入。少数据条件下的多页模板分页、部分角色权限、真实手机软键盘和触控设备未能重新验收，详见分组明细。既有 W03/W04/W06 和后续验收可作回归依据。</li>
+</ul>
+<p>分组证据：<a href="../../artifacts/theme-ui-audit-20261121/patterns-regions/report.md">样板与七个区域</a>、<a href="../../artifacts/theme-ui-audit-20261121/navigation-menus/report.txt">导航与经典菜单</a>、<a href="../../artifacts/theme-ui-audit-20261121/templates/report.md">模板和内页</a>、<a href="../../artifacts/theme-ui-audit-20261121/shell/shell.json">设计入口与回焦测量</a>、<a href="../../artifacts/theme-ui-audit-20261121/publish/netpress.png">发布前检查修后截图</a>。</p>
+<p>阶段：发布时间已修复。主题部分为本轮集中巡检问题清单。可按共享弹层与键盘、窄屏目录和区域返回、导航的数据空态分批修正，验收按上表复现条件执行。</p>
+</article></main>
+</body>
+</html>
