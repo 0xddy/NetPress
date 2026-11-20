@@ -3693,6 +3693,8 @@ NetPress.Admin.AdminSettingsGroup.TextDomain.get -> string!
 NetPress.Admin.AdminSettingsGroup.Title.get -> string!
 NetPress.Admin.AdminSettingsGroup.Url.get -> string!
 NetPress.Admin.AdminSettingsGroups
+NetPress.Plugins.PluginManifest.SettingsTabs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NetPress.Plugins.PluginManifest.SettingsTabs.set -> void
 NetPress.Sites.SiteInfo.Uid.get -> System.Guid
 NetPress.Sites.SiteInfo.Uid.init -> void
 static NetPress.Admin.AdminSettingsGroups.CacheConnections.get -> NetPress.Admin.AdminSettingsGroup!

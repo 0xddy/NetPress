@@ -1,3 +1,10 @@
+# Total Cache 菜单与缓存连接标签 · 2026-11-20
+
+- 独立安装的 Total Cache 插件以自己的名称显示在后台一级菜单。提交 `2168310` 对应插件包 `1.0.0-preview.0.820`。5518 已启用该包，桌面和手机菜单均为单行。
+- 5518 的基座及随附缓存适配器已更新至 `1.0.0-preview.0.821`。「设置 → 缓存连接」以标签展示已安装的适配器。Redis 表单读到已保存的端口 `26379`。Memcached 标签显示启用提示。第三方插件可通过清单声明停用时显示的标签。[设置分组契约](../design/19-admin-api.html#shared-settings-groups)
+- 主管负责通用清单、权限与路由、菜单、实站和发布。独立任务分别交付双语资源与文档、HTTP 权限场景、整库构建与回归。隔离站在同一版本验证了两种适配器的全部四种启停组合。5518 在 1440 和 390 像素视口验证了标签来回切换，停用标签没有挂载插件模块或请求其 API。实站记录在 `/Volumes/NetPress-TotalCache/cache-tabs-821/deployment/verification.json`。
+- Debug 和 Release 整库构建均为零警告。每种配置在默认套件及四项浏览器实测中合计 995 项通过，59 项条件跳过，0 项失败。改动文件的格式检查通过，整库仍报告 `SeoLinkOrderTests.cs` 首行既有的导入排序问题。测试汇总在 `/Volumes/NetPress-TotalCache/cache-tabs-821/test-results/verification.json`。
+
 # 缓存连接设置与可选 Memcached 适配器 · 2026-11-20
 
 - 本批从 `9ea316b` 接续，在当前共享工作区完成。后台「设置 → 缓存连接」由启用插件登记生成。只有一个有权访问的连接时直接显示表单，多个连接按标签展示。旧 Redis 书签以及插件列表和详情页的设置链接会进入对应表单。[后台扩展契约](../design/19-admin-api.html#shared-settings-groups)

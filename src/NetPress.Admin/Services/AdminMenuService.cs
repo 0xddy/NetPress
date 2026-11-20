@@ -17,7 +17,7 @@ public sealed record AdminMenuSection(AdminMenuGroup? Group, IReadOnlyList<Admin
 /// → 空分组隐藏、只剩一个子项的父级折成那一项 → 分组内按顺序排。请求作用域。
 /// 「外观 → 主题」带主题更新计数（<paramref name="themeInstaller"/>，没有主题子系统时为 <see langword="null"/>）。
 /// </summary>
-public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, IAdminPageRegistry modulePages, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
+public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRegistry contentTypes, ITaxonomyRegistry taxonomies, IAdminSettingsRegistry settingsPages, AdminSettingsTabs settingsTabs, IHooks hooks, AdminContext admin, IStringLocalizer translator, NetPress.Kernel.Themes.IThemeInstaller? themeInstaller = null)
 {
     private IReadOnlyList<AdminMenuSection>? _sections;
     private int _themeUpdateCount;
@@ -212,9 +212,8 @@ public sealed class AdminMenuService(IAdminMenuRegistry registry, IContentTypeRe
 
         if (settingsEntry is not null)
         {
-            var groups = modulePages.All
-                .Where(page => page.SettingsGroup is not null && AdminContext.Satisfies(owned, page.Capabilities))
-                .Select(static page => page.SettingsGroup!)
+            var groups = settingsTabs.Visible(owned)
+                .Select(static tab => tab.Group)
                 .DistinctBy(static group => group.Url)
                 .ToList();
             if (groups.Count > 0 && !AdminContext.Satisfies(owned, settingsEntry.Capabilities))

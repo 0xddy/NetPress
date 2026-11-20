@@ -1308,6 +1308,11 @@ msgstr "View updates"
 msgid "AdminSettings.CacheConnections"
 msgstr "Cache connections"
 
+#. 「{0}」插件尚未启用，启用后即可在此配置。
+#: src/NetPress.Admin/Components/Pages/ModulePage.razor:36
+msgid "AdminSettings.PluginInactive"
+msgstr "The {0} plugin is inactive. Activate it to configure its settings here."
+
 #. 新建
 #: src/NetPress.Admin/Components/Shell/AdminTopbar.razor:51
 #: src/NetPress.Admin/Services/AdminCommandService.cs:40

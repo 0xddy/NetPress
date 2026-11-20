@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using NuGet.Versioning;
 
 namespace NetPress.Plugins;
@@ -14,7 +15,7 @@ namespace NetPress.Plugins;
 /// 参数化构造路径，JSON 里缺省的集合会被赋成 <see langword="null"/> 而不是保留初始化器给的空集合。
 /// 通过 <see cref="Parse"/> 或 <see cref="LoadAsync"/> 读取即可得到校验过的清单。
 /// </remarks>
-public sealed record PluginManifest
+public sealed partial record PluginManifest
 {
     /// <summary>JSON Schema 地址，可选。</summary>
     [JsonPropertyName("$schema")]
@@ -74,6 +75,9 @@ public sealed record PluginManifest
 
     /// <summary>分类，用于插件页展示。</summary>
     public string? Category { get; set; }
+
+    /// <summary>在已有后台设置分组中展示的标签：成员页的规范地址 → 简短标题。插件停用时仅显示启用提示。</summary>
+    public IReadOnlyDictionary<string, string> SettingsTabs { get; set; } = ReadOnlyDictionary<string, string>.Empty;
 
     /// <summary>解析清单并校验。</summary>
     /// <param name="json">清单内容。</param>
@@ -154,6 +158,11 @@ public sealed record PluginManifest
             errors.Add($"assembly「{Assembly}」应为主程序集文件名，以 .dll 结尾。");
         }
 
+        if (SettingsTabs is null || SettingsTabs.Any(static tab => !SettingsTabUrl().IsMatch(tab.Key) || string.IsNullOrWhiteSpace(tab.Value)))
+        {
+            errors.Add("settingsTabs 应将 /admin/ 下的分组成员地址映射到非空的标签名称。");
+        }
+
         foreach (var (name, map) in new[] { ("dependencies", Dependencies), ("optionalDependencies", OptionalDependencies), ("conflicts", Conflicts) })
         {
             foreach (var (key, constraint) in map)
@@ -214,6 +223,9 @@ public sealed record PluginManifest
             throw new PluginManifestException(errors);
         }
     }
+
+    [GeneratedRegex(@"\A/admin/(?:[a-z0-9_-]+/)+[a-z0-9_-]+\z")]
+    private static partial Regex SettingsTabUrl();
 }
 
 /// <summary><see cref="PluginManifest"/> 的 JSON 源生成上下文。</summary>

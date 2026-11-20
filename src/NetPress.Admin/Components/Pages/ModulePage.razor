@@ -2,6 +2,7 @@
 @page "/admin/{*Path:nonfile}"
 @inherits AdminPage
 @inject IAdminPageRegistry Pages
+@inject AdminSettingsTabs SettingsTabs
 @inject IReadOnlyList<PluginContext> Plugins
 @inject AdminNonce Nonce
 @inject AdminModuleContextFactory ModuleContext
@@ -18,15 +19,22 @@
   <ForbiddenPanel Required="RequiredCapabilities" />
   return;
 }
-@if (_members.Count > 1)
+@if (_selected is { } selected)
 {
-  <NpTabs Id="settings-group" Label="@_title" Value="@(_page!.Url)">
+  <NpTabs Id="settings-group" Label="@_title" Value="@selected.Url">
     @foreach (var member in _members)
     {
       <NpTab Value="@member.Url" Label="@Admin.Localize(member.PluginId, member.Title)" Href="@member.Url">
-        @if (member == _page)
+        @if (member == selected)
         {
-          @Mount
+          if (member.Page is not null)
+          {
+            @Mount
+          }
+          else
+          {
+            <NpAlert>@T["AdminSettings.PluginInactive", member.InactivePluginName!].Value</NpAlert>
+          }
         }
       </NpTab>
     }
@@ -34,17 +42,14 @@
 }
 else
 {
-  @if (_group is not null && _page is not null)
-  {
-    <h2 class="np-h2">@Admin.Localize(_page.PluginId, _page.Title)</h2>
-  }
   @Mount
 }
 
 @code {
     private AdminModulePage? _page;
     private AdminSettingsGroup? _group;
-    private IReadOnlyList<AdminModulePage> _members = [];
+    private AdminSettingsTab? _selected;
+    private IReadOnlyList<AdminSettingsTab> _members = [];
     private string _title = "";
     private string? _module;
     private string? _style;
@@ -72,33 +77,39 @@ else
     {
         var url = AdminPaths.Root + "/" + (Path ?? "").Trim('/');
         _page = Pages.Find(url);
-        _group = _page?.SettingsGroup ?? Pages.All.FirstOrDefault(p => string.Equals(p.SettingsGroup?.Url, url, StringComparison.OrdinalIgnoreCase))?.SettingsGroup;
+        _group = _page is not null ? _page.SettingsGroup : SettingsTabs.All.FirstOrDefault(tab =>
+            string.Equals(tab.Group.Url, url, StringComparison.OrdinalIgnoreCase) || string.Equals(tab.Url, url, StringComparison.OrdinalIgnoreCase))?.Group;
         if (_group is not null)
         {
             _title = Admin.Localize(_group.TextDomain, _group.Title);
             var owned = await Admin.GetCapabilitiesAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
-            _members = Pages.All.Where(p => p.SettingsGroup?.Url == _group.Url && AdminContext.Satisfies(owned, p.Capabilities))
-                .OrderBy(static p => p.Url, StringComparer.Ordinal)
-                .ToList();
-            _page ??= _members.FirstOrDefault();
+            _members = SettingsTabs.Visible(owned).Where(tab => tab.Group.Url == _group.Url).ToList();
+            _selected = string.Equals(url, _group.Url, StringComparison.OrdinalIgnoreCase)
+                ? _members.FirstOrDefault()
+                : _members.FirstOrDefault(tab => string.Equals(tab.Url, _page?.Url ?? url, StringComparison.OrdinalIgnoreCase));
+            if (_selected is null)
+            {
+                Forbid(_page?.Capabilities ?? []);
+                return;
+            }
+
+            _page = _selected.Page;
             if (_page is null)
             {
-                Forbid([]);
                 return;
             }
         }
         else if (_page is not null)
         {
             _title = Admin.Localize(_page.PluginId, _page.Title);
+            if (!await RequireAsync(_page.Capabilities))
+            {
+                return;
+            }
         }
         else
         {
             Navigation.NotFound();
-            return;
-        }
-
-        if (!await RequireAsync(_page.Capabilities))
-        {
             return;
         }
 

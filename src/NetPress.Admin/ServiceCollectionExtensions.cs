@@ -74,6 +74,7 @@ public static class ServiceCollectionExtensions
             shell.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizer<NpText>, NpTextLocalizer>();
             shell.AddScoped(static sp => new AdminNonce(sp.GetService<IHttpContextAccessor>()));
             shell.AddScoped<AdminModuleContextFactory>();
+            shell.AddScoped<AdminSettingsTabs>();
             shell.AddScoped<AdminContext>();
             shell.AddSingleton<AdminFormats>();
             shell.AddScoped<AdminClock>();
