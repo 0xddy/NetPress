@@ -1,5 +1,5 @@
 import { ApiError } from "@netpress/editor-sdk";
-import { button, failure, feedback, field, inRange, node, numberField, settingsRow, switchRow, t } from "./shared.js";
+import { button, failure, feedback, field, inRange, node, numberField, setStorageOptions, settingsRow, switchRow, t } from "./shared.js";
 
 const maxAge = 31536000;
 const minifyFlags = ["minifyEnabled", "minifyCss", "minifyJavaScript", "minifyHtml", "minifyInlineCss", "minifyInlineJavaScript"];
@@ -73,7 +73,6 @@ function minifyFields(fields, signal) {
   const mode = field("select", "minifyMode", "minify-mode", "np-select");
   mode.append(option("auto", t("Automatic")), option("manual", t("Manual")));
   const storage = field("select", "storage", "assets-storage", "np-select");
-  const storageLabels = new Map([["memory", t("In-process memory")], ["disk", t("Disk")], ["redis", t("Redis")], ["memcached", t("Memcached")]]);
   const included = handlePicker("included-handles", t("Included asset handles"), t("Manual mode minifies the selected handles when the page uses them."));
   const excluded = handlePicker("excluded-handles", t("Excluded asset handles"), t("Automatic mode skips the selected handles."));
   fields.append(
@@ -94,11 +93,7 @@ function minifyFields(fields, signal) {
     sync(config) {
       flags.forEach((control, index) => { control.checked = config[minifyFlags[index]]; });
       mode.value = config.minifyMode;
-      storage.replaceChildren(...[...storageLabels].map(([key, label]) => {
-        const available = config.availableStorage.includes(key);
-        return option(key, available ? label : t("{0} (unavailable)", label), !available);
-      }));
-      storage.value = config.storage;
+      setStorageOptions(storage, config.availableStorage, config.storage);
       included.sync(config.registeredHandles, config.includedHandles);
       excluded.sync(config.registeredHandles, config.excludedHandles);
       syncMode();

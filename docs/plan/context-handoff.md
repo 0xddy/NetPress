@@ -1,3 +1,12 @@
+# 可选 Redis 对象缓存与页面缓存 · 2026-11-20
+
+- 直接在当前共享工作区开发，基座起点为 `2e7ef39`。主管负责通用提供方登记、缓存路由、Redis 适配器、Total Cache 接线与部署。独立任务分别负责随附插件的发现和打包、双语管理页和凭据设置、双节点及浏览器验收。Redis ACL 与 TLS 在单独的临时站点复验。
+- 官方插件 `netpress.redis-cache` 随宿主和 CLI 分发，站点可以独立启停或用安装包升级。主题与插件沿用 `IGroupedObjectCache`，第三方提供方可登记具名的 `IDistributedCache` 或 `IOutputCacheStore`。Total Cache 负责选用存储、组策略与清理。Redis 的服务器、ACL 和 TLS 在「设置 → Redis 缓存」管理。[SDK 设计](../design/21-object-cache.html) · [插件配置和多节点条件](../../plugins/RedisCache/README.md)
+- 冻结版本 `1.0.0-preview.0.818` 在两个宿主、共享 PostgreSQL 和真实 Redis 上完成 151 次 HTTP 请求。对象回源次数依次为 1、0、1、0，页面依次为 MISS、HIT、MISS、HIT。断开缓存网络后两节点继续回源，清理返回 503。恢复后清理返回 204，宿主进程无需重启。未保存的候选配置独立于正在服务的连接。另用命名 ACL、匹配的 TLS 证书、错误密码、错误主机名与不受信任的 CA 验证连接测试。外置证据目录为 `redis-provider/acceptance/run.103Frszt` 和 `redis-provider/acl-tls`。
+- Debug 和 Release 整库构建零警告，打包 46 个。两种配置各 1,044 项通过、5 项条件跳过、0 失败，包含各 59 个浏览器场景。浏览器夹具补齐静态资源与 Chrome 路径，并对超时及剪贴板场景串行复验。真实数据库复用 MySQL 和 PostgreSQL。改动文件格式检查通过，整库检查报告原有 `SeoLinkOrderTests.cs` 的导入排序。按项目与配置汇总的结果在 `redis-provider/test-results/verification.json`。
+- 现有 5518 站点先用数据库副本演练，再备份并升级宿主、CLI 和 Total Cache，启用随附的 Redis Cache。通过站点管理 API 测试并保存已选的本机开发 Redis，容器内为 `host.docker.internal:26379`。对象缓存为 `core.redis / available`，页面缓存保留原有的关闭设置。两个正式插件包的 SHA-256 在 `redis-provider/packages.sha256`，站点验证在 `redis-provider/deployment/live.log`。
+- 交付时合入共享基座后台导航提交 `3758a91`。同版宿主重新发布，70 条后台静态资源端点通过校验，两个插件包的 SHA-256 一致。9 项导航测试通过，Chromium 在 Total Cache 和 Redis 设置间三次切换均能操作新页面、测试连接并重新读取设置。5518 重启后再次核对公开响应、实际 JS、Redis 读写测试与缓存状态。最终证据在 `redis-provider/deployment/final-rollout.log` 和 `redis-provider/latest-ui/enhanced-navigation/result.json`。
+
 # 基座具名媒体存储 · 2026-11-20
 
 - 在当前共享工作区开发。Shell 按名称注册 `IFileStore`，`IFileStoreResolver` 提供默认实例与按名解析。`Media:Storage` 选择后续写入的默认项。原件、派生图、动画伴生文件、音频封面与新上传的字体按各自文件记录路由。沿用现有媒体存储字段与通用钩子。[注册与部署](../design/20-crosscutting.html#media-storage-extension)

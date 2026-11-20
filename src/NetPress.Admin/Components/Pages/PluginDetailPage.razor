@@ -92,7 +92,7 @@
           }
         </li>
         <li><strong>@T["CommentEdit.Status"].Value</strong><span class="@StatusClass">@StatusLabel</span></li>
-        <li><strong>@T["PluginDetailPage.Source"].Value</strong>@OriginLabel@(m.Installed.Count > 0 ? T["Comments.Label", m.Installed[0].Source].Value : "")</li>
+        <li><strong>@T["PluginDetailPage.Source"].Value</strong>@OriginLabel@(m.IsInstalled && m.Installed.FirstOrDefault(v => v.Version == m.DisplayVersion) is { } package ? T["Comments.Label", package.Source].Value : "")</li>
         @if (m.Authors.Count > 0)
         {
           <li><strong>@T["ExportPage.Author"].Value</strong>@string.Join(T["InserterLibrary.Label"].Value, m.Authors)</li>
@@ -201,11 +201,11 @@
       {
         <span class="pg-pinfo__note">@T["PluginDetailPage.BuiltInModulesCannotBeUninstalled"].Value</span>
       }
-      else if (m.Enabled)
+      else if (m.IsInstalled && m.Enabled)
       {
         <span class="pg-pinfo__note">@T["PluginDetailPage.ItMustBeDeactivatedBeforeItCanBeDeleted"].Value</span>
       }
-      else if (m.CanUninstallPackages)
+      else if (m.IsInstalled && m.CanUninstallPackages)
       {
         <a class="pg-pinfo__delete" href="@UninstallUrl(_section, "1")">@T["Common.Delete"].Value</a>
       }
@@ -340,6 +340,7 @@
     {
         "builtin" => T["PluginDetailPage.BuiltInModules"].Value,
         "development" => T["PluginDetailPage.DevelopmentDirectory"].Value,
+        "bundled" => T["PluginList.Bundled"].Value,
         _ => T["Plugins.InstalledStatus"].Value,
     };
 
@@ -371,7 +372,7 @@
         _uninstallVersion = _section == "versions" && Uninstall is not null
             ? _model.Installed.FirstOrDefault(version => CanRemoveVersion(_model, version) && version.Version == Uninstall)
             : null;
-        _uninstalling = _uninstallVersion is not null || (_model.CanUninstallPackages && !_model.IsBuiltIn && !_model.Enabled && Uninstall == "1");
+        _uninstalling = _uninstallVersion is not null || (_model.IsInstalled && _model.CanUninstallPackages && !_model.Enabled && Uninstall == "1");
         _disableBlocked = _model.Enabled && _model.Dependents.Count > 0 && string.Equals(Disable, Id, StringComparison.Ordinal);
     }
 
@@ -399,7 +400,7 @@
     }
 
     private static bool CanRemoveVersion(PluginDetailModel model, PluginDetailVersion version) =>
-        model.CanUninstallPackages && model.Installed.Count > 1 && !version.IsEnabled && version.Version != model.ObservationFrom;
+        model.CanUninstallPackages && model.AvailableVersions.Count > 1 && !version.IsEnabled && version.Version != model.ObservationFrom;
 
     private static string PermissionText(string permission) => KnownPermissions.GetValueOrDefault(permission, permission);
 

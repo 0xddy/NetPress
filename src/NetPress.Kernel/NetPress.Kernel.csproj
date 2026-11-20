@@ -19,4 +19,14 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 
+  <!-- 记录实际框架引用的程序集名，自包含发布也能用同一份清单判断类型共享。 -->
+  <Target Name="NetPressRecordFrameworkAssemblies" BeforeTargets="SplitResourcesByCulture" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <_NetPressFrameworkAssembly Include="@(ReferencePath->'%(Filename)')" Condition="'%(ReferencePath.FrameworkReferenceName)' != ''" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)NetPress.FrameworkAssemblies.txt" LogicalName="NetPress.FrameworkAssemblies.txt" />
+      <FileWrites Include="$(IntermediateOutputPath)NetPress.FrameworkAssemblies.txt" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)NetPress.FrameworkAssemblies.txt" Lines="@(_NetPressFrameworkAssembly)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
 </Project>

@@ -9,6 +9,7 @@ using NetPress.Kernel.Plugins;
 using NetPress.Kernel.Tests.Shells;
 using NetPress.Shells;
 using NetPress.Testing;
+using NuGet.Versioning;
 
 namespace NetPress.Kernel.Tests.Plugins;
 
@@ -85,6 +86,55 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
             Assert.Same(running, site.ShellHost.Current);
             Assert.Equal(TestPackages.Sha256(package), Assert.Single(installer.Installed()).Sha256);
             Assert.Equal(package, await File.ReadAllBytesAsync(Path.Combine(directory, "package.nupkg"), Ct));
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    [Fact]
+    public async Task 随附插件可启停并切换到安装版()
+    {
+        var root = NewRoot();
+        try
+        {
+            var bundledRoot = Path.Combine(root, "bundled-plugins");
+            var bundledDirectory = Path.Combine(bundledRoot, SampleId);
+            Directory.CreateDirectory(bundledDirectory);
+            File.Copy(Path.Combine(TestPackages.SampleDirectory, TestPackages.AssemblyFile), Path.Combine(bundledDirectory, TestPackages.AssemblyFile));
+            File.Copy(Path.Combine(TestPackages.SampleDirectory, "plugin.json"), Path.Combine(bundledDirectory, "plugin.json"));
+            await using var fixture = new ShellFixture();
+            await using var site = await CreateSiteAsync(fixture, root, hostServices: services =>
+                services.AddSingleton<IPluginSource>(new BundledPluginSource(bundledRoot)));
+
+            var defaults = await site.ShellHost.CreateDefaultDescriptorAsync(cancellationToken: Ct);
+            Assert.DoesNotContain(defaults.Plugins, static p => p.Id == SampleId);
+            var bundled = Assert.Single(site.Catalog.Find(SampleId));
+            Assert.Equal(PluginOrigin.Bundled, bundled.Origin);
+            await EnableAsync(site, bundled);
+            Assert.Equal(PluginOrigin.Bundled, site.Shell.Plugins.Single(static p => p.Context.Id == SampleId).Loaded.Descriptor.Origin);
+
+            var installedVersion = new SemanticVersion(bundled.Version.Major, bundled.Version.Minor, bundled.Version.Patch + 1);
+            var package = TestPackages.Build(Manifest("\"description\": \"安装版\"", installedVersion.ToNormalizedString()));
+            var installer = Installer(site);
+            var installed = await InstallAsync(installer, package);
+
+            Assert.True(installed.Succeeded, Why(installed));
+            Assert.NotNull(installed.Switched);
+            Assert.True(installed.Switched.Succeeded);
+            Assert.Equal([PluginOrigin.Installed, PluginOrigin.Bundled], site.Catalog.Find(SampleId).Select(static p => p.Origin));
+            var active = site.Shell.Plugins.Single(static p => p.Context.Id == SampleId);
+            Assert.Equal(PluginOrigin.Installed, active.Loaded.Descriptor.Origin);
+            Assert.Equal(installedVersion, active.Context.Version);
+
+            var disabled = await site.ShellHost.ReloadAsync(defaults with { Version = site.Shell.Descriptor.Version + 1 }, Ct);
+            Assert.True(disabled.Succeeded, disabled.Error?.Message);
+            Assert.DoesNotContain(site.Shell.Plugins, static p => p.Context.Id == SampleId);
+            await site.Store.SaveAsync(site.Shell.Descriptor, Ct);
+            var removed = await installer.UninstallAsync(SampleId, installedVersion, Ct);
+            Assert.True(removed.Succeeded, removed.Message);
+            Assert.Equal(PluginOrigin.Bundled, Assert.Single(site.Catalog.Find(SampleId)).Origin);
         }
         finally
         {
@@ -373,12 +423,12 @@ public sealed class PluginInstallerTests : IClassFixture<UninstallCallbackPlugin
     }
 
     /// <summary>示例插件的清单，末尾按需加一段属性（requires / dependencies / conflicts）。</summary>
-    private static string Manifest(string property) =>
+    private static string Manifest(string property, string? version = null) =>
         $$"""
         {
           "id": "{{SampleId}}",
           "name": "HelloHooks 示例",
-          "version": "{{TestPackages.SampleVersion}}",
+          "version": "{{version ?? TestPackages.SampleVersion}}",
           "assembly": "{{TestPackages.AssemblyFile}}",
           {{property}}
         }

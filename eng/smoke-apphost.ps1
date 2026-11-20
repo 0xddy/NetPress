@@ -163,7 +163,7 @@ try {
         ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL = "http://127.0.0.1:$(Get-FreePort)";
         ASPIRE_ALLOW_UNSECURED_TRANSPORT = 'true';
         DcpPublisher__RandomizePorts = 'true'; DcpPublisher__ResourceNameSuffix = $suffix;
-        DcpPublisher__WaitForResourceCleanup = 'true';
+        DcpPublisher__WaitForResourceCleanup = 'true'; Redis__Enabled = 'true';
         Postgres__DataVolume = $volume; NetPress__DataDirectory = $data; ArtifactsPath = $buildArtifacts
     }
     # 参数名包含连字符，不能通过普通环境变量名称写法推导。

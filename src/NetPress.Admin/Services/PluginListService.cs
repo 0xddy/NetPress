@@ -180,7 +180,13 @@ public sealed class PluginListService(
             {
                 Plugin = plugin,
                 Enabled = enabled,
-                OriginLabel = plugin.Origin switch { PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value, PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value, _ => translator["Plugins.InstalledStatus"].Value },
+                OriginLabel = plugin.Origin switch
+                {
+                    PluginOrigin.BuiltIn => translator["PluginList.BuiltIn"].Value,
+                    PluginOrigin.Development => translator["PluginDetailPage.DevelopmentDirectory"].Value,
+                    PluginOrigin.Bundled => translator["PluginList.Bundled"].Value,
+                    _ => translator["Plugins.InstalledStatus"].Value,
+                },
                 Status = Status(enabled, suspended, state, observation),
                 State = state,
                 UpdateAvailable = enabled && updates.TryGetValue(id, out var update) ? update.Latest.ToNormalizedString() : null,

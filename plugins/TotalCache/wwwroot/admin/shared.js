@@ -31,6 +31,27 @@ export function node(tag, className, text) {
   return element;
 }
 
+const storageNames = new Map([
+  ["memory", () => t("In-process memory")], ["disk", () => t("Disk")], ["redis", () => t("Redis")], ["memcached", () => t("Memcached")],
+]);
+
+export function storageLabel(key) {
+  return storageNames.get(key)?.() ?? key;
+}
+
+export function setStorageOptions(select, available, selected) {
+  const keys = new Set([...storageNames.keys(), ...available, selected]);
+  select.replaceChildren(...Array.from(keys, (key) => {
+    const label = storageLabel(key);
+    const enabled = available.includes(key);
+    const item = node("option", "", enabled ? label : t("{0} (unavailable)", label));
+    item.value = key;
+    item.disabled = !enabled;
+    return item;
+  }));
+  select.value = selected;
+}
+
 export function tab(url, label, activeUrl) {
   const link = node("a", "np-tabs__item", label);
   link.href = url;

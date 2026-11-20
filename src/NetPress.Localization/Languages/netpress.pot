@@ -725,154 +725,154 @@ msgstr ""
 msgid "Admin.ActivationFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:218
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:225
 msgid "Admin.AddWithDependentsTrueToDeactivateThemToo"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:349
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:356
 msgid "Admin.AllVersions"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:549
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:584
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:556
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:591
 msgid "Admin.AreaOfThemeHasNoContent"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:153
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:160
 msgid "Admin.AutoUpdatesDisabled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:153
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:160
 msgid "Admin.AutoUpdatesEnabled"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:472
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:479
 msgid "Admin.CannotPreview"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:147
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:154
 msgid "Admin.CannotRestore"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:144
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:151
 msgid "Admin.CannotRollBack"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:162
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:169
 msgid "Admin.CannotTripTheBreaker"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:361
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:368
 msgid "Admin.CannotUninstall"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:140
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:147
 msgid "Admin.CannotUpdate"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:349
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:356
 msgid "Admin.DataDeleted"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:349
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:356
 msgid "Admin.DeletedPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:355
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:362
 msgid "Admin.FailedToUninstallPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:378
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:385
 msgid "Admin.InstalledPluginPackage"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:745
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:770
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:752
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:777
 msgid "Admin.JobDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:774
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:781
 msgid "Admin.JobDoesNotExistOrIsRunning"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:162
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:169
 msgid "Admin.Label"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:160
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:167
 msgid "Admin.ManuallyDeactivatedAndFlaggedByAnAdministrator"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:378
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:385
 msgid "Admin.OverwroteInstalledPlugin"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:154
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:161
 msgid "Admin.PluginHasNoActivationRecordThereIsNoneUntilIt"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:415
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:422
 msgid "Admin.PluginPackageWasInstalledButActivatingItFailed"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:576
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:583
 msgid "Admin.ProvideBodyABlockTreeOrText"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:219
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:226
 msgid "Admin.ShellBuildFailedTheSiteDescriptionWasNotChanged"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:734
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:741
 msgid "Admin.StatusMustBeOneOf"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:752
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:759
 msgid "Admin.TheJobTypeIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:291
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:298
 msgid "Admin.ThePackageIDIsRequired"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:220
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:227
 msgid "Admin.TheSiteDescriptionWasJustChanged"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:217
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:224
 msgid "Admin.TheThemeSRequirementsAreNotMetTheSiteDescription"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:570
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:577
 msgid "Admin.ThemeDoesNotDeclareAreaAvailable"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:494
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:504
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:520
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:540
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:557
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:591
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:602
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:615
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:656
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:666
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:678
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:501
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:511
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:527
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:547
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:564
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:598
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:609
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:622
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:663
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:673
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:685
 msgid "Admin.ThemeDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:513
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:534
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:520
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:541
 msgid "Admin.ThemeHasNoOverrideFor"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:317
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:324
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:186
 msgid "Admin.UrlMustBeAFullAddressStartingWithHttpOr"
 msgstr ""
 
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:137
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:335
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:144
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:342
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:157
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:268
 msgid "Admin.VersionIsNotAValidSemanticVersion"
@@ -1053,9 +1053,9 @@ msgid "AdminNotice.GoToSiteHealth"
 msgstr ""
 
 #: src/NetPress.Admin/Services/AdminNoticeService.cs:97
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:197
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:358
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:387
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:204
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:365
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:394
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:243
 #: src/NetPress.Api/Endpoints/ThemePackageEndpoints.cs:297
 msgid "AdminNotice.ImmutableDeploymentMode"
@@ -3585,8 +3585,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Fields/ChoiceFieldEditor.razor:41
 #: src/NetPress.Admin/Components/Pages/CommentEdit.razor:158
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:150
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:453
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:455
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:454
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:456
 #: src/NetPress.Admin/Components/Shared/ThemeDesignOptions.razor:52
 #: src/NetPress.Admin/Services/TermListService.cs:297
 msgid "ColorControl.None"
@@ -4436,8 +4436,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/Dashboard.razor:287
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:290
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:95
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:475
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:563
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:476
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:564
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:398
 #: src/NetPress.UI/NpText.cs:34
 msgid "Comments.Label"
@@ -5044,7 +5044,7 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PatternWorkspacePage.razor:1376
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:210
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:255
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:538
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:539
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:195
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:243
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:295
@@ -5448,7 +5448,7 @@ msgstr ""
 #: client/editor/src/inspector/GallerySettingsPanel.tsx:361
 #: client/editor/src/schema/definitions.ts:579
 #: client/editor/src/schema/definitions.ts:1198
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:528
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:529
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:142
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:154
 #: src/NetPress.Admin/Components/Pages/TemplateWorkspacePage.razor:198
@@ -7514,7 +7514,7 @@ msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:233
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:344
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:482
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:483
 msgid "DiagnosticsPage.AvailableUpdates"
 msgstr ""
 
@@ -7670,7 +7670,7 @@ msgid "DiagnosticsPage.ImmutableDeployment"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:347
-#: src/NetPress.Admin/Services/PluginListService.cs:263
+#: src/NetPress.Admin/Services/PluginListService.cs:269
 msgid "DiagnosticsPage.InObservationPeriod"
 msgstr ""
 
@@ -7691,7 +7691,7 @@ msgid "DiagnosticsPage.Keyed"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/DiagnosticsPage.razor:421
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:423
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:424
 msgid "DiagnosticsPage.Kind"
 msgstr ""
 
@@ -9053,12 +9053,12 @@ msgstr ""
 msgid "Errors.BadRequest"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:444
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:461
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:445
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:462
 #: src/NetPress.Api/ApiSupport.cs:66
 #: src/NetPress.Api/ApiSupport.cs:83
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:216
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:218
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:223
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:225
 #: src/NetPress.Api/RequestErrors.cs:112
 msgid "Errors.Conflict"
 msgstr ""
@@ -9073,7 +9073,7 @@ msgstr ""
 
 #: src/NetPress.Api/ApiSupport.cs:63
 #: src/NetPress.Api/ApiSupport.cs:80
-#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:215
+#: src/NetPress.Api/Endpoints/AdminEndpoints.cs:222
 #: src/NetPress.Api/RequestErrors.cs:111
 msgid "Errors.NotFound"
 msgstr ""
@@ -12127,8 +12127,8 @@ msgstr ""
 #: client/editor/src/inserter/InserterLibrary.tsx:348
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:50
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:98
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:453
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:455
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:454
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:456
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:351
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:355
 #: src/NetPress.Admin/Endpoints/PluginActionEndpoints.cs:388
@@ -13345,8 +13345,8 @@ msgstr ""
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:219
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:223
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:226
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:490
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:512
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:491
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:513
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:160
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:169
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:173
@@ -16829,7 +16829,7 @@ msgstr ""
 #: src/NetPress.Admin/Services/CommentListService.cs:347
 #: src/NetPress.Admin/Services/ContentListService.cs:356
 #: src/NetPress.Admin/Services/DashboardService.cs:174
-#: src/NetPress.Admin/Services/PluginListService.cs:197
+#: src/NetPress.Admin/Services/PluginListService.cs:203
 #: src/NetPress.Admin/Services/TransferService.cs:162
 #: src/NetPress.Admin/Services/TransferService.cs:168
 msgid "PatternsPanel.All"
@@ -17422,22 +17422,22 @@ msgstr ""
 msgid "PluginDetail.PluginDoesNotExist"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:522
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:523
 msgid "PluginDetailPage.ABuiltInModuleWithNoSeparateInstallationPackage"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:501
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:502
 msgid "PluginDetailPage.ACircuitTripDuringThisPeriodRollsBackToAutomatically"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:412
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:413
 msgid "PluginDetailPage.Activated"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:335
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:164
-#: src/NetPress.Admin/Services/PluginListService.cs:198
-#: src/NetPress.Admin/Services/PluginListService.cs:268
+#: src/NetPress.Admin/Services/PluginListService.cs:204
+#: src/NetPress.Admin/Services/PluginListService.cs:274
 msgid "PluginDetailPage.Active"
 msgstr ""
 
@@ -17467,7 +17467,7 @@ msgstr ""
 msgid "PluginDetailPage.BuiltInModules"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:557
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:558
 msgid "PluginDetailPage.BuiltInModulesAreNeverTripped"
 msgstr ""
 
@@ -17479,11 +17479,11 @@ msgstr ""
 msgid "PluginDetailPage.Category"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:423
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:424
 msgid "PluginDetailPage.CurrentState"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:431
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:432
 msgid "PluginDetailPage.Currently"
 msgstr ""
 
@@ -17498,12 +17498,12 @@ msgstr ""
 msgid "PluginDetailPage.Deactivate"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:573
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:578
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:574
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:579
 msgid "PluginDetailPage.DeactivateAndMark"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:578
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:579
 msgid "PluginDetailPage.DeactivateAndMarkItAsTripped"
 msgstr ""
 
@@ -17534,7 +17534,7 @@ msgstr ""
 msgid "PluginDetailPage.DeletePlugin"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:436
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:437
 msgid "PluginDetailPage.Dependencies"
 msgstr ""
 
@@ -17543,8 +17543,8 @@ msgid "PluginDetailPage.DependencyRelationships"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:342
-#: src/NetPress.Admin/Services/PluginListService.cs:183
-#: src/NetPress.Admin/Services/PluginListService.cs:202
+#: src/NetPress.Admin/Services/PluginListService.cs:186
+#: src/NetPress.Admin/Services/PluginListService.cs:208
 msgid "PluginDetailPage.DevelopmentDirectory"
 msgstr ""
 
@@ -17552,7 +17552,7 @@ msgstr ""
 msgid "PluginDetailPage.EnqueueAndProcessTheJobsInTheQueue"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:452
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:453
 msgid "PluginDetailPage.ExportedContracts"
 msgstr ""
 
@@ -17571,12 +17571,12 @@ msgid "PluginDetailPage.IUnderstandThisCannotBeUndone"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:336
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:415
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:416
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:273
 msgid "PluginDetailPage.Inactive"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:528
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:529
 msgid "PluginDetailPage.Installed"
 msgstr ""
 
@@ -17585,7 +17585,7 @@ msgstr ""
 msgid "PluginDetailPage.InstalledPlugins"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:519
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:520
 msgid "PluginDetailPage.InstalledVersion"
 msgstr ""
 
@@ -17593,11 +17593,11 @@ msgstr ""
 msgid "PluginDetailPage.ItDeclaresThesePermissionsInItsManifest"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:566
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:567
 msgid "PluginDetailPage.ItFailedTooManyTimesAndWasPausedAutomatically"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:522
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:523
 msgid "PluginDetailPage.ItHasNotBeenInstalledThroughPackageManagementYet"
 msgstr ""
 
@@ -17610,7 +17610,7 @@ msgid "PluginDetailPage.ItsOwnDocumentStoreSettingsAndActivationStateWillAll"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:173
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:561
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:562
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:75
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:397
 msgid "PluginDetailPage.Label"
@@ -17628,11 +17628,11 @@ msgstr ""
 msgid "PluginDetailPage.MakeOutboundHTTPRequestsForExampleWebhookCallbacks"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:461
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:462
 msgid "PluginDetailPage.NoConflicts"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:448
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:449
 msgid "PluginDetailPage.NoDependenciesOptionalDependenciesOrConflictsDeclared"
 msgstr ""
 
@@ -17644,15 +17644,15 @@ msgstr ""
 msgid "PluginDetailPage.NoPermissionsDeclared"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:517
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:518
 msgid "PluginDetailPage.NoPreviousVersionWasRecorded"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:572
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:573
 msgid "PluginDetailPage.NoRecentErrors"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:496
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:497
 msgid "PluginDetailPage.NoUpdatesAvailable"
 msgstr ""
 
@@ -17660,36 +17660,36 @@ msgstr ""
 msgid "PluginDetailPage.NotActivated"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:505
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:506
 msgid "PluginDetailPage.NotInTheObservationWindow"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:415
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:416
 msgid "PluginDetailPage.NotInstalled"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:461
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:462
 msgid "PluginDetailPage.NotMet"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:431
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:432
 msgid "PluginDetailPage.NotSatisfied"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:498
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:499
 msgid "PluginDetailPage.ObservationPeriod"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:568
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:569
 msgid "PluginDetailPage.OnceItIsFixedClickResumeBelowToEnableIt"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:440
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:441
 msgid "PluginDetailPage.OptionalDependencies"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:334
-#: src/NetPress.Admin/Services/PluginListService.cs:258
+#: src/NetPress.Admin/Services/PluginListService.cs:264
 msgid "PluginDetailPage.Paused"
 msgstr ""
 
@@ -17723,7 +17723,7 @@ msgstr ""
 msgid "PluginDetailPage.ReadsAndWritesItsOwnDocumentStore"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:575
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:576
 msgid "PluginDetailPage.ReasonForDeactivation"
 msgstr ""
 
@@ -17752,11 +17752,11 @@ msgstr ""
 msgid "PluginDetailPage.RegistersTaxonomies"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:454
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:455
 msgid "PluginDetailPage.ReplacedCoreServices"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:429
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:430
 msgid "PluginDetailPage.RequiresHost"
 msgstr ""
 
@@ -17764,11 +17764,11 @@ msgstr ""
 msgid "PluginDetailPage.RequiresNetPressVersion"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:507
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:508
 msgid "PluginDetailPage.RollBack"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:512
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:513
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:325
 msgid "PluginDetailPage.RollBackTo"
 msgstr ""
@@ -17777,12 +17777,12 @@ msgstr ""
 msgid "PluginDetailPage.RuntimeStatus"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:431
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:461
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:432
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:462
 msgid "PluginDetailPage.Satisfied"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:528
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:529
 msgid "PluginDetailPage.SignedBy"
 msgstr ""
 
@@ -17790,7 +17790,7 @@ msgstr ""
 msgid "PluginDetailPage.Source"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:423
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:424
 msgid "PluginDetailPage.TargetAndVersion"
 msgstr ""
 
@@ -17798,15 +17798,15 @@ msgstr ""
 msgid "PluginDetailPage.TextDomain"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:511
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:512
 msgid "PluginDetailPage.ThePreviousVersionWas"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:501
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:502
 msgid "PluginDetailPage.Until"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:490
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:491
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:405
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:89
 #: src/NetPress.Admin/Components/Pages/ThemesPage.razor:265
@@ -17818,14 +17818,14 @@ msgid "PluginDetailPage.UpdateTo"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:273
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:528
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:529
 #: src/NetPress.Admin/Components/Pages/PluginInstallPage.razor:213
 #: src/NetPress.Admin/Components/Pages/PluginsPage.razor:342
 #: src/NetPress.Admin/Services/ThemeInstallService.cs:154
 msgid "PluginDetailPage.Version"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:486
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:487
 msgid "PluginDetailPage.VersionIsNowAvailable"
 msgstr ""
 
@@ -18137,25 +18137,30 @@ msgstr ""
 msgid "PluginInstallPage.YouDoNotHaveAnyPluginsYet"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:183
-#: src/NetPress.Admin/Services/PluginListService.cs:200
+#: src/NetPress.Admin/Services/PluginListService.cs:185
+#: src/NetPress.Admin/Services/PluginListService.cs:206
 msgid "PluginList.BuiltIn"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:199
-#: src/NetPress.Admin/Services/PluginListService.cs:271
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:343
+#: src/NetPress.Admin/Services/PluginListService.cs:187
+msgid "PluginList.Bundled"
+msgstr ""
+
+#: src/NetPress.Admin/Services/PluginListService.cs:205
+#: src/NetPress.Admin/Services/PluginListService.cs:277
 msgid "PluginList.Inactive"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:204
+#: src/NetPress.Admin/Services/PluginListService.cs:210
 msgid "PluginList.Paused"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:263
+#: src/NetPress.Admin/Services/PluginListService.cs:269
 msgid "PluginList.ToRollsBackAutomaticallyOnError"
 msgstr ""
 
-#: src/NetPress.Admin/Services/PluginListService.cs:203
+#: src/NetPress.Admin/Services/PluginListService.cs:209
 msgid "PluginList.UpdateAvailable"
 msgstr ""
 
@@ -18220,7 +18225,7 @@ msgid "Plugins.Activating"
 msgstr ""
 
 #: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:84
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:535
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:536
 msgid "Plugins.ActiveAnnotation"
 msgstr ""
 
@@ -18254,7 +18259,7 @@ msgstr ""
 msgid "Plugins.Deactivating"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:538
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:539
 msgid "Plugins.DeleteVersion"
 msgstr ""
 
@@ -18302,11 +18307,11 @@ msgstr ""
 msgid "Plugins.InstallNowNamed"
 msgstr ""
 
-#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:343
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:344
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:53
 #: src/NetPress.Admin/Components/Pages/ThemeInstallPage.razor:240
-#: src/NetPress.Admin/Services/PluginListService.cs:183
-#: src/NetPress.Admin/Services/PluginListService.cs:201
+#: src/NetPress.Admin/Services/PluginListService.cs:188
+#: src/NetPress.Admin/Services/PluginListService.cs:207
 #: src/NetPress.Admin/Services/SiteSettingsService.cs:306
 msgid "Plugins.InstalledStatus"
 msgstr ""

@@ -40,11 +40,14 @@ public sealed record PluginDetailModel
     /// <summary>一句话描述。</summary>
     public string? Description { get; init; }
 
-    /// <summary>来源：<c>builtin</c> / <c>development</c> / <c>installed</c>。</summary>
+    /// <summary>来源：<c>builtin</c> / <c>development</c> / <c>installed</c> / <c>bundled</c>。</summary>
     public required string Origin { get; init; }
 
     /// <summary>内置模块：不能卸载、不能设自动更新、不会被熔断（35 §D P19–P21）。</summary>
     public bool IsBuiltIn => string.Equals(Origin, "builtin", StringComparison.Ordinal);
+
+    /// <summary>当前查看的是可卸载的安装包。</summary>
+    public bool IsInstalled => string.Equals(Origin, "installed", StringComparison.Ordinal);
 
     /// <summary>是否已启用。</summary>
     public bool Enabled { get; init; }

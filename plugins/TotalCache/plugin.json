@@ -6,7 +6,7 @@
   "description": "Page and object caching, public read caches, resource optimization, and static and full-site CDN delivery.",
   "authors": ["NetPress"],
   "license": "Apache-2.0",
-  "requires": { "netpress": ">=1.0.0-preview.0.815" },
+  "requires": { "netpress": ">=1.0.0-preview.0.818" },
   "assembly": "NetPress.Plugins.TotalCache.dll",
   "category": "tools"
 }

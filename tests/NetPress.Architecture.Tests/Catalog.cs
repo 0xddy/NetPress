@@ -27,6 +27,7 @@ internal static class Catalog
     [
         "NetPress.Plugins.QueryMonitor",
         "NetPress.Plugins.Redirection",
+        "NetPress.Plugins.RedisCache",
         "NetPress.Plugins.SeoTools",
         "NetPress.Plugins.TotalCache",
         "NetPress.Modules.Posts",
@@ -54,6 +55,7 @@ internal static class Catalog
     {
         ["NetPress.Plugins.QueryMonitor"] = typeof(Plugins.QueryMonitor.QueryMonitorPlugin).Assembly,
         ["NetPress.Plugins.Redirection"] = typeof(Plugins.Redirection.RedirectionPlugin).Assembly,
+        ["NetPress.Plugins.RedisCache"] = typeof(Plugins.RedisCache.RedisCachePlugin).Assembly,
         ["NetPress.Plugins.SeoTools"] = typeof(Plugins.SeoTools.SeoToolsPlugin).Assembly,
         ["NetPress.Plugins.TotalCache"] = typeof(Plugins.TotalCache.TotalCachePlugin).Assembly,
         ["NetPress.Sdk"] = typeof(Plugin).Assembly,

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NetPress.Plugins.RedisCache</RootNamespace>
+    <Description>可选的 Redis 对象缓存与输出缓存提供方。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.OutputCaching.StackExchangeRedis" PrivateAssets="all" />
+    <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="wwwroot/" />
+    <Content Include="languages/**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="languages/" />
+  </ItemGroup>
+</Project>

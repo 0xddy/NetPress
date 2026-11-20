@@ -1,7 +1,7 @@
 import { ApiError } from "@netpress/editor-sdk";
 import {
   button, failure, feedback, field, inRange, maxLifetime, minLifetime,
-  isExclusion, maxExclusionCount, node, numberField, settingsRow, switchRow, t,
+  isExclusion, maxExclusionCount, setStorageOptions, node, numberField, settingsRow, switchRow, t,
 } from "./shared.js";
 
 const maxGroups = 32;
@@ -10,12 +10,6 @@ const maxPatternLength = 256;
 const maxNameLength = 64;
 const namesPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const fragmentGroupPattern = /^[a-z0-9._-]{1,64}$/;
-const storageLabels = new Map([
-  ["memory", t("In-process memory")],
-  ["disk", t("Disk")],
-  ["redis", t("Redis")],
-  ["memcached", t("Memcached")],
-]);
 const sources = new Map([
   ["user-agent", t("User agent")],
   ["referer", t("Referrer")],
@@ -33,8 +27,8 @@ function assertSettings(settings) {
       !inRange(settings.lifetimeSeconds, minLifetime, maxLifetime) ||
       (settings.excludedQueryPaths !== undefined && (!Array.isArray(settings.excludedQueryPaths) ||
         !settings.excludedQueryPaths.every((path) => typeof path === "string"))) ||
-      !storageLabels.has(settings.storage) || !Array.isArray(settings.availableStorage) ||
-      !settings.availableStorage.every((key) => storageLabels.has(key)) || !Array.isArray(settings.groups) ||
+      typeof settings.storage !== "string" || !Array.isArray(settings.availableStorage) ||
+      !settings.availableStorage.every((key) => typeof key === "string") || !Array.isArray(settings.groups) ||
       !settings.groups.every((group) => group && typeof group.name === "string" && sources.has(group.source) &&
         typeof group.enabled === "boolean" && typeof group.cache === "boolean" &&
         Array.isArray(group.patterns) && group.patterns.every((pattern) => typeof pattern === "string"))) {
@@ -226,14 +220,7 @@ export function readCachePanel({ request, signal, onAccess }) {
     for (const [key, control] of enabled) control.checked = settings[key];
     lifetime.value = String(settings.lifetimeSeconds);
     exclusions.value = (settings.excludedQueryPaths ?? []).join("\n");
-    storage.replaceChildren(...Array.from(storageLabels, ([key, label]) => {
-      const available = settings.availableStorage.includes(key);
-      const option = node("option", "", available ? label : t("{0} (unavailable)", label));
-      option.value = key;
-      option.disabled = !available;
-      return option;
-    }));
-    storage.value = settings.storage;
+    setStorageOptions(storage, settings.availableStorage, settings.storage);
     editors.splice(0, editors.length, ...settings.groups.map(makeEditor));
     list.replaceChildren(...editors.map((editor) => editor.section));
     form.hidden = false;

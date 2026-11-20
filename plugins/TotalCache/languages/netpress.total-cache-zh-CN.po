@@ -51,8 +51,8 @@ msgid "Choose an available cache storage."
 msgstr "请选择可用的缓存存储方式。"
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:212
-msgid "Configure a shared object cache provider in the deployment to enable shared caching."
-msgstr "请在部署配置中设置对象缓存提供者，再启用共享缓存。"
+msgid "Enable and configure a shared object cache provider, such as the Redis Cache plugin."
+msgstr "启用并配置一个共享对象缓存提供方，例如 Redis Cache 插件。"
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:15
 msgid "Daily"
@@ -279,8 +279,8 @@ msgid "Redis"
 msgstr "Redis"
 
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:269
-msgid "Redis requires a connection configured in the deployment."
-msgstr "使用 Redis 需要在部署配置中设置连接。"
+msgid "Enable the Redis Cache plugin and configure its connection under Settings."
+msgstr "启用 Redis Cache 插件，然后在「设置」中配置 Redis 连接。"
 
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:214 plugins/TotalCache/wwwroot/admin/total-cache.js:295
 msgid "Refresh discovery status"

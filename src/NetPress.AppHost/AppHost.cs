@@ -1,16 +1,18 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var redis = builder.AddRedis("redis");
-
 // 收测试邮件
 var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "latest")
     .WithHttpEndpoint(targetPort: 8025, name: "http")
     .WithEndpoint(targetPort: 1025, name: "smtp", scheme: "tcp");
 
 var host = builder.AddProject<Projects.NetPress_Host>("host")
-    .WithReference(redis)
     .WithEnvironment("Mail__Host", mailpit.GetEndpoint("smtp"))
     .WithExternalHttpEndpoints();
+
+if (bool.TryParse(builder.Configuration["Redis:Enabled"], out var runRedis) && runRedis)
+{
+    host.WithReference(builder.AddRedis("redis"));
+}
 
 switch ((builder.Configuration["Database:Provider"] ?? "postgresql").ToLowerInvariant())
 {

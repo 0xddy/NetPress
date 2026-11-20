@@ -3555,6 +3555,7 @@ internal static class SourceMessages
         ["PluginInstallPage.YouCanAlsoEnterTheURLOfANupkgPlugin"] = ["\u4E5F\u53EF\u4EE5\u586B .nupkg \u63D2\u4EF6\u5305\u7684\u5730\u5740\uFF0C\u4ECE\u5730\u5740\u5B89\u88C5\uFF08\u7531\u670D\u52A1\u5668\u4E0B\u8F7D\uFF09\u3002"],
         ["PluginInstallPage.YouDoNotHaveAnyPluginsYet"] = ["\u60A8\u73B0\u5728\u8FD8\u6CA1\u6709\u4EFB\u4F55\u63D2\u4EF6\u3002"],
         ["PluginList.BuiltIn"] = ["\u5185\u7F6E"],
+        ["PluginList.Bundled"] = ["\u968F\u9644"],
         ["PluginList.Inactive"] = ["\u5DF2\u505C\u7528"],
         ["PluginList.Paused"] = ["\u88AB\u6682\u505C"],
         ["PluginList.ToRollsBackAutomaticallyOnError"] = ["\u81F3 {0}\uFF0C\u51FA\u9519\u4F1A\u81EA\u52A8\u56DE\u6EDA"],

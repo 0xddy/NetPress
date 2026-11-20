@@ -28,22 +28,23 @@ internal sealed record PageCacheConfiguration
 
 /// <summary>配置与清理共用站点锁。已提交的配置世代决定命中资格，回收旧条目属于存储维护。</summary>
 internal sealed partial class PageCacheSettingsStore(ISettingStore settings, IDistributedLock writeLock, IServiceProvider services,
-    ILogger<PageCacheSettingsStore> logger)
+    ILogger<PageCacheSettingsStore> logger, IEnumerable<CacheStoreRegistration<IOutputCacheStore>> stores)
 {
     internal const string Key = TotalCachePlugin.Id + ".page-cache";
-    private static readonly string[] StorageKeys = ["memory", "disk", "redis", "memcached"];
 
     public async Task<PageCacheConfiguration> ReadAsync(CancellationToken cancellationToken) =>
         await settings.GetAsync(Key, TotalCacheJson.Default.PageCacheConfiguration, cancellationToken) ?? new PageCacheConfiguration();
 
-    public string[] AvailableStorage() => StorageKeys.Where(storage => Output(storage) is not null).ToArray();
+    public string[] AvailableStorage() => stores.Where(static store => store.IsConfigured).Select(static store => store.Name)
+        .Prepend("memory").Distinct(StringComparer.Ordinal).Where(name => Output(name) is not null).ToArray();
 
-    public IOutputCacheStore? Output(string storage) => storage switch
+    public IOutputCacheStore? Output(string storage)
     {
-        "memory" => services.GetService<IOutputCacheStore>(),
-        "disk" or "redis" or "memcached" => services.GetKeyedService<IOutputCacheStore>(storage),
-        _ => null,
-    };
+        if (storage == "memory")
+            return services.GetService<IOutputCacheStore>();
+        return stores.Any(store => store.Name == storage && store.IsConfigured)
+            ? services.GetKeyedService<IOutputCacheStore>(storage) : null;
+    }
 
     public async Task<PageCacheConfiguration> UpdateAsync(PageCacheEdit? edit, CancellationToken cancellationToken)
     {

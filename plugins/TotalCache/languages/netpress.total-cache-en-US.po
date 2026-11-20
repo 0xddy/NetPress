@@ -51,8 +51,8 @@ msgid "Choose an available cache storage."
 msgstr "Choose an available cache storage."
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:212
-msgid "Configure a shared object cache provider in the deployment to enable shared caching."
-msgstr "Configure a shared object cache provider in the deployment to enable shared caching."
+msgid "Enable and configure a shared object cache provider, such as the Redis Cache plugin."
+msgstr "Enable and configure a shared object cache provider, such as the Redis Cache plugin."
 
 #: plugins/TotalCache/wwwroot/admin/object-cache.js:15
 msgid "Daily"
@@ -279,8 +279,8 @@ msgid "Redis"
 msgstr "Redis"
 
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:269
-msgid "Redis requires a connection configured in the deployment."
-msgstr "Redis requires a connection configured in the deployment."
+msgid "Enable the Redis Cache plugin and configure its connection under Settings."
+msgstr "Enable the Redis Cache plugin and configure its connection under Settings."
 
 #: plugins/TotalCache/wwwroot/admin/total-cache.js:214 plugins/TotalCache/wwwroot/admin/total-cache.js:295
 msgid "Refresh discovery status"

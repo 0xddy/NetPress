@@ -273,7 +273,8 @@ public sealed class CliTests : IDisposable
 
         var unknown = await RunAsync("plugin", "enable", "acme.missing");
         Assert.Equal(1, unknown.ExitCode);
-        Assert.Contains("没有安装", unknown.Error, StringComparison.Ordinal);
+        Assert.Contains("插件 acme.missing 不在目录中", unknown.Error, StringComparison.Ordinal);
+        Assert.Contains("随附插件", unknown.Error, StringComparison.Ordinal);
 
         var enable = await RunAsync("plugin", "enable", "netpress.seo");
         Assert.Equal(0, enable.ExitCode);

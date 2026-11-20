@@ -542,7 +542,7 @@ public sealed class PluginInstaller(IOptions<PluginOptions> options, IPluginCata
         var activePackage = active is { Id: not null } selected && candidates.Count > 0
             ? candidates.FirstOrDefault(p => p.Version == selected.Version) ?? candidates[0]
             : null;
-        var replacesActive = active is { Id: not null } && activePackage is not { Origin: not PluginOrigin.Installed };
+        var replacesActive = active is { Id: not null } && (activePackage is null || activePackage.Origin is PluginOrigin.Installed or PluginOrigin.Bundled);
         ShellChangeResult? switched = null;
         IReadOnlyList<StoredPackageInfo> stored = [];
         var extracted = await pipeline.ExtractAsync(temp, target, new PackageExtractOptions

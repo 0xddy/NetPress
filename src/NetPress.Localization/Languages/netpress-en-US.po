@@ -13513,6 +13513,12 @@ msgstr "You do not have any plugins yet."
 msgid "PluginList.BuiltIn"
 msgstr "Built-in"
 
+#. 随附
+#: src/NetPress.Admin/Components/Pages/PluginDetailPage.razor:343
+#: src/NetPress.Admin/Services/PluginListService.cs:187
+msgid "PluginList.Bundled"
+msgstr "Bundled"
+
 #. 已停用
 #: src/NetPress.Admin/Services/PluginListService.cs:188
 #: src/NetPress.Admin/Services/PluginListService.cs:260

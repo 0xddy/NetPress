@@ -53,6 +53,7 @@ internal sealed class MemcachedStorage(MemcachedClient client, SiteSnapshotProvi
         });
         shell.AddKeyedSingleton<IDistributedCache, MemcachedObjectCache>("core.memcached");
         shell.AddKeyedSingleton<IOutputCacheStore, MemcachedPageCache>("memcached");
+        shell.AddSingleton(new CacheStoreRegistration<IOutputCacheStore>("memcached"));
     }
 
     public IGetOperationResult<byte[]> Read(string key) => CheckRead(client.ExecuteGet<byte[]>(key));

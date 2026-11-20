@@ -94,8 +94,15 @@ public static class AdminEndpoints
     private static async Task<IResult> ListPluginsAsync(IPluginCatalog catalog, IPluginStateStore states, IPluginUpdater updater, ShellBuildContext context, CancellationToken cancellationToken)
     {
         await catalog.RefreshAsync(cancellationToken);
-        // 已安装的包可能同时装着几个版本：只有描述里指定的那个版本算启用；内置 / 开发目录只有一个版本，描述里的版本号过时也算
-        var enabledVersions = context.Descriptor.Plugins.ToDictionary(static p => p.Id, static p => p.Version, StringComparer.Ordinal);
+        var enabledEntries = new HashSet<PluginDescriptor>();
+        foreach (var plugin in context.Descriptor.Plugins)
+        {
+            var candidates = catalog.Find(plugin.Id);
+            if (candidates.Count > 0)
+            {
+                enabledEntries.Add(candidates.FirstOrDefault(p => p.Version == plugin.Version) ?? candidates[0]);
+            }
+        }
         var all = await states.LoadAsync(cancellationToken);
         var updates = updater.Available.ToDictionary(static u => u.Id, static u => u.Latest.ToNormalizedString(), StringComparer.Ordinal);
         var list = catalog.Plugins
@@ -103,7 +110,7 @@ public static class AdminEndpoints
             .Select(p =>
             {
                 var state = all.GetValueOrDefault(p.Id);
-                var isEnabled = enabledVersions.TryGetValue(p.Id, out var enabledVersion) && (p.Origin != PluginOrigin.Installed || enabledVersion == p.Version);
+                var isEnabled = enabledEntries.Contains(p);
                 return new PluginResponse(
                     p.Id,
                     p.Manifest.Name,

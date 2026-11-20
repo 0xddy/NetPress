@@ -6,7 +6,7 @@ import { readCachePanel } from "./read-cache.js";
 import { regenerationPanel } from "./regeneration.js";
 import {
   browserCacheUrl, button, cdnUrl, dashboardUrl, duration, failure, feedback, field, inRange, maxLifetime, mediaDeliveryUrl, minifyUrl, minLifetime,
-  isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, regenerationUrl, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
+  isExclusion, isSitePath, maxExclusionCount, node, numberField, objectCacheUrl, regenerationUrl, setStorageOptions, storageLabel, settingsRow, settingsUrl, summaryRow, switchRow, t, tab,
 } from "./shared.js";
 
 const maxSitemapLength = 1024;
@@ -122,13 +122,6 @@ export default function mount(el, ctx) {
     let pending = null;
     let discovery = null;
     const discoveryStates = preloadStates();
-    const storageLabels = new Map([
-      ["memory", t("In-process memory")],
-      ["disk", t("Disk")],
-      ["redis", t("Redis")],
-      ["memcached", t("Memcached")],
-    ]);
-
     const card = node("section", "np-card");
     const head = node("div", "np-card__head");
     const cacheState = node("span");
@@ -252,21 +245,12 @@ export default function mount(el, ctx) {
       lifetimeSummary.textContent = duration(settings.lifetimeSeconds, numberFormat);
       regenerationSummary.textContent = !settings.regenerationEnabled || !settings.enabled ? t("Disabled")
         : settings.regenerationAvailable ? t("Enabled") : t("Unavailable");
-      const storageLabel = storageLabels.get(settings.storage) ?? settings.storage;
+      const label = storageLabel(settings.storage);
       storageSummary.textContent = settings.availableStorage.includes(settings.storage)
-        ? storageLabel : t("{0} (unavailable)", storageLabel);
-      const options = [];
-      for (const [key, label] of storageLabels) {
-        const available = settings.availableStorage.includes(key);
-        const option = node("option", "", available ? label : t("{0} (unavailable)", label));
-        option.value = key;
-        option.disabled = !available;
-        options.push(option);
-      }
-      storage.replaceChildren(...options);
-      storage.value = settings.storage;
+        ? label : t("{0} (unavailable)", label);
+      setStorageOptions(storage, settings.availableStorage, settings.storage);
       storageHelp.textContent = settings.availableStorage.includes("redis") ? ""
-        : t("Redis requires a connection configured in the deployment.");
+        : t("Enable the Redis Cache plugin and configure its connection under Settings.");
       enabled.checked = settings.enabled;
       lifetime.value = String(settings.lifetimeSeconds);
       archives.checked = settings.cacheArchives;

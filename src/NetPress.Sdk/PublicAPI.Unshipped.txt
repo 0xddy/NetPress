@@ -3990,6 +3990,10 @@ static NetPress.Caching.ObjectCacheServiceExtensions.AddObjectCacheGroup<T, TLoa
 ~override NetPress.Caching.CacheLookup<T>.Equals(object obj) -> bool
 ~override NetPress.Caching.CacheLookup<T>.ToString() -> string
 NetPress.Caching.IObjectCacheGroup
+NetPress.Caching.CacheStoreRegistration<TStore>
+NetPress.Caching.CacheStoreRegistration<TStore>.CacheStoreRegistration(string! name, System.Func<bool>? isConfigured = null) -> void
+NetPress.Caching.CacheStoreRegistration<TStore>.IsConfigured.get -> bool
+NetPress.Caching.CacheStoreRegistration<TStore>.Name.get -> string!
 NetPress.Caching.IObjectCacheGroup.Id.get -> string!
 NetPress.Caching.IObjectCacheGroup.Scope.get -> NetPress.Caching.ObjectCacheScope
 NetPress.Caching.ISharedObjectCacheControl

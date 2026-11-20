@@ -1,0 +1,12 @@
+{
+  "$schema": "https://netpress.dev/schemas/plugin.v1.json",
+  "id": "netpress.redis-cache",
+  "name": "Redis Cache",
+  "version": "0.0.0",
+  "description": "Shared Redis storage for site objects and cached responses.",
+  "authors": ["NetPress"],
+  "license": "Apache-2.0",
+  "requires": { "netpress": ">=1.0.0-preview.0.818" },
+  "assembly": "NetPress.Plugins.RedisCache.dll",
+  "category": "tools"
+}

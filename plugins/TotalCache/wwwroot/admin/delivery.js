@@ -1,6 +1,6 @@
 import { ApiError } from "@netpress/editor-sdk";
 import { cdnActions, cdnSettings, validCdnSettings } from "./cdn.js";
-import { button, failure, feedback, field, inRange, maxExclusionCount, node, numberField, settingsRow, switchRow, t } from "./shared.js";
+import { button, failure, feedback, field, inRange, maxExclusionCount, node, numberField, setStorageOptions, settingsRow, switchRow, t } from "./shared.js";
 
 const booleans = ["webpEnabled", "avifEnabled", "lazyImages", "lazyBackgrounds", "cdnEnabled", "cdnThemeAssets",
   "cdnPluginAssets", "cdnMedia", "canConfigure", "canPurge", "cdnPurgeAvailable"];
@@ -41,7 +41,6 @@ function mediaSettings(fields, signal) {
   const quality = numberField("imageQuality", "image-quality", 1, 100);
   const qualityHelp = t("Enter a whole number from 1 to 100.");
   const storage = field("select", "imageStorage", "image-storage", "np-select");
-  const stores = [["memory", t("In-process memory")], ["disk", t("Disk")], ["redis", t("Redis")], ["memcached", t("Memcached")]];
   conversion.append(
     switchRow(t("Generate WebP images"), webp),
     switchRow(t("Generate AVIF images"), avif),
@@ -74,14 +73,7 @@ function mediaSettings(fields, signal) {
       webp.checked = config.webpEnabled;
       avif.checked = config.avifEnabled;
       quality.value = String(config.imageQuality);
-      storage.replaceChildren(...stores.map(([key, label]) => {
-        const available = config.availableStorage.includes(key);
-        const option = node("option", "", available ? label : t("{0} (unavailable)", label));
-        option.value = key;
-        option.disabled = !available;
-        return option;
-      }));
-      storage.value = config.imageStorage;
+      setStorageOptions(storage, config.availableStorage, config.imageStorage);
       images.checked = config.lazyImages;
       backgrounds.checked = config.lazyBackgrounds;
       eager.value = String(config.lazyEagerCount);

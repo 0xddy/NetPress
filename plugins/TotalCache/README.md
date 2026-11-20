@@ -4,7 +4,7 @@ Total Cache 管理 NetPress 的匿名页面、共享对象、公开查询、REST
 
 ## 对象缓存
 
-在「性能 → 对象缓存」查看本站的共享后端、连接状态和已登记的共享组。使用内置 Redis 时，同站各节点设置 `ObjectCache__Provider=core.redis`、相同的 `ConnectionStrings__redis` 和相同的 `ObjectCache__Instance`（默认为 `default`）。其它插件可通过现有 DI 登记具名 `IDistributedCache`。首次进入时继承部署的显式选择。管理页单独显示保存的开关与当前节点实测的连接状态。
+在「设置 → Redis Cache」配置并测试官方 Redis 插件的连接。管理员只需为站点保存一次。只有一个公布的对象缓存提供方时，宿主自动选择它；同时使用多个提供方时，在各节点用相同的 `ObjectCache__Provider` 显式选择（Redis 为 `core.redis`）。「性能 → 对象缓存」显示共享后端、连通性和已登记的共享组。
 
 共享对象的最长存活时间默认为 180 秒，可设为 1 至 86400 秒。实际存活时间取条目与站点设置的较短值。非持久组以 `所有者/组名` 标识，只在一次请求或后台任务内复用。关闭站点共享时，已配置后端的共享组也按请求复用。每个使用共享组的服务作用域读一次本站管理设置，后续对象操作复用这份快照。设置保存后，新请求从新分区读取。
 
@@ -18,7 +18,7 @@ Total Cache 管理 NetPress 的匿名页面、共享对象、公开查询、REST
 
 - 内存是每个宿主节点自身的默认存储。
 - 磁盘默认从宿主数据目录的 `cache/pages/` 下创建 `netpress-output-v1`。`Caching__Pages__DiskPath` 可指定父目录。同机节点可配置同一个本地目录，由原子文件替换保证读到完整条目。写入时按间隔清理过期文件，目录大小目标为 128 MiB。
-- Redis 由宿主的 `ConnectionStrings__redis` 提供连接串。使用同一个 Redis 数据库的节点可共享页面输出。密钥在部署配置中读取，管理 API 的存储选项只返回已经配置的后端名称。
+- Redis 由可独立启停的官方 Redis Cache 插件提供。在「设置 → Redis Cache」保存连接后，页面及公开读取等设置即可选择 Redis。
 - Memcached 由宿主的 `ConnectionStrings__memcached` 提供，例如 `cache.internal:11211`。同站各节点使用同一地址和 `ObjectCache__Instance`。如需共享对象，另设 `ObjectCache__Provider=core.memcached`。后台可分别给页面与公开读取选择 Memcached。
 
 公开内容发生提交或撤回，评论、术语、站点和主题等公开依赖变更时，站点输出版本作废。新版本的请求从源站渲染，同时同步进程内的对象缓存。运维作业和审计写入不改变公开版本。仪表盘的「清除页面缓存」通过 `total-cache:purge` 能力推进整个站点的版本。正常的配置保存使用 `total-cache:manage`。旧条目在存储后端故障期间仍会失去命中资格，物理回收可等待存储恢复或条目到期。
