@@ -85,6 +85,23 @@
 </table>
 <p>Debug、Release 构建零警告，编辑器和共享 UI 共 1413 项前端测试通过。两套 .NET 全量回归初跑的失败均在翻译清单生成检查；清单重新生成后，Debug、Release 各复跑并通过 24 项受影响测试。格式、CLI 冒烟、宿主健康检查通过。手机验证使用 Chromium 窄视口。</p>
 <p>部署后证据：<a href="../../artifacts/theme-ui-repair-20261121/deployed/patterns/results.json">样板与模板部件</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/templates/result.json">模板目录及预览</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/navigation/verification.json">导航与菜单</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/regions-all/regions.json">七个区域的返回路径</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployed/toolbar/measure.json">顶栏命中区域</a>、<a href="../../artifacts/theme-ui-repair-20261121/deployment.log">部署与健康检查</a>。</p>
+
+<h2 id="pattern-content-parity">样板内容与预览复核</h2>
+<p>5518 已部署 <code>1.0.0-preview.0.829</code>，源码 <code>5081580d8c11</code>。切换前校验 SQLite 备份，切换后健康检查通过且首页返回 HTTP 200。</p>
+<p>逐项比对 Twenty Twenty-Five 1.5 的 98 份样板源码、36 张原版图片，以及两站默认目录的 70 个样板标识。两站目录集合一致，其余 28 个样板由主题标记为隐藏插入入口。WordPress 核心的专用查询及导航样板、公共目录与用户样板按实际来源核对。</p>
+<table>
+<thead><tr><th>样板或区块</th><th>修复与 WordPress 对照</th></tr></thead>
+<tbody>
+<tr><td>Post format name</td><td>只读样板预览缺少实际文章形式时显示字段名称。已有文章形式继续用真实绑定值。</td></tr>
+<tr><td>Photo blog posts 及其他文章查询</td><td>有真实文章但缺特色图时，在样板预览显示与区块比例相符的占位；原图可用时显示原图。无文章时沿用查询真实结果并显示样板的无结果段落。WordPress 的只读编辑预览另会显示分页示意和编辑提示。</td></tr>
+<tr><td>Logos 与 Landing page for podcast</td><td>两项中的 5 个无来源图片均按原尺寸显示灰色占位。原版的空视频仍按原块数显示占位。</td></tr>
+<tr><td>Audio format 与定价卡</td><td>原版真实插图与待替换音频控件仍可见，播放器按画布限宽；标记为可堆叠的列在 781 px 及以下堆叠。</td></tr>
+</tbody>
+</table>
+<p>主管负责 5518 实测、预览接线、样式和统一验收。主题源码组逐份比对并修复文章形式绑定；渲染组查明查询空白的来源并复用特色图占位；参考组盘点 WordPress 可见目录并取证。<a href="../../artifacts/theme-pattern-parity-20261121/theme-source/report.md">主题源码逐项报告</a>、<a href="../../artifacts/theme-pattern-parity-20261121/wp-render-contract/report.md">WordPress 三宽截图和源码</a>、<a href="../../artifacts/theme-pattern-parity-20261121/netpress-render-source/report.txt">NetPress 渲染路径</a>。</p>
+<p>最终部署后，1440、390、320 px 逐一打开 70 项的目录卡片和详情，共 420 个预览状态。可见真实图片均正常加载，未发现空白预览或横向溢出。<a href="../../artifacts/theme-pattern-parity-20261121/live/assertions.json">三宽断言</a>、<a href="../../artifacts/theme-pattern-parity-20261121/live/screens/320/twentytwentyfive_template-query-loop-photo-blog.png">320 px 摄影样板</a>、<a href="../../artifacts/theme-pattern-parity-20261121/live/screens/320/twentytwentyfive_logos.png">320 px 品牌标志</a>、<a href="../../artifacts/theme-pattern-parity-20261121/deployment.log">部署与健康检查</a>。</p>
+<p>最终版本同时通过原台账 15 项的三宽复验。包含样板与参照站 48 项观察、模板 16 项观察、导航及菜单 27 项观察、五个入口的 15 次顶栏命中验证，以及 21 条区域返回路径。<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/patterns/results.json">样板与部件</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/templates/result.json">模板</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/navigation/verification.json">导航与菜单</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/toolbar/measure.json">顶栏</a>、<a href="../../artifacts/theme-pattern-parity-20261121/recheck-15/regions-all/regions.json">区域</a>。</p>
+<p>Debug、Release 构建零警告。两套全量回归各通过 961 项，各有 99 项按环境条件跳过。最后调整空图位样式和测试格式后，按配置各复跑 21 项受影响测试并全部通过，格式和 CLI 冒烟检查通过。<a href="../../artifacts/theme-pattern-parity-20261121/test-debug.log">Debug 全量日志</a>、<a href="../../artifacts/theme-pattern-parity-20261121/test-release.log">Release 全量日志</a>。</p>
 </article></main>
 </body>
 </html>
